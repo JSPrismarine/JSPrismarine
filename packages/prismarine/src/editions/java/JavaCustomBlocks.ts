@@ -17,7 +17,8 @@ import { collisionShapeOf } from '@jsprismarine/blocks/geometry';
 import type { BorrowedBlockPool } from '@jsprismarine/java-packs/borrowedBlocks';
 import { BORROWED_BLOCKS, propertiesOf, variantSpelling } from '@jsprismarine/java-packs/borrowedBlocks';
 import type { JavaBorrowedBlock, JavaCustomBlockState } from '@jsprismarine/java-packs/convert';
-import { BLOCK_STATES } from '@jsprismarine/protocol/java/versions/newest';
+import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
+import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
 
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import { isRecord } from '../../utils/isRecord';
@@ -43,6 +44,8 @@ const isReal = (pool: BorrowedBlockPool, properties: Readonly<Record<string, str
  */
 export const borrowedPoolOf = (pool: BorrowedBlockPool): string[] => {
     const lent: string[] = [];
+    // The states' names and values, which are the same in every release that has the block.
+    const { BLOCK_STATES } = NEWEST_JAVA_RELEASE.tables;
     for (let id = 0; id < BLOCK_STATES.size; id++) {
         const state = BLOCK_STATES.stateOf(id);
         if (state?.name !== pool.block || isReal(pool, state.properties)) continue;
@@ -132,16 +135,19 @@ const lookOf = (state: BedrockBlockState): Look => ({
     ...(turns(state.rotation) && turns(state.rotationPivot) ? { rotationPivot: state.rotationPivot } : {})
 });
 
-/** The Java state id a borrowed state's key spells. */
-const javaStateIdOf = (borrowed: string): number | undefined => {
+/** The Java state id a borrowed state's key spells, in a release's ids. */
+const javaStateIdOf = (
+    borrowed: string,
+    tables: JavaProtocol['tables'] = NEWEST_JAVA_RELEASE.tables
+): number | undefined => {
     const { block, variant } = borrowedOf(borrowed);
-    return BLOCK_STATES.idOf(block, propertiesOf(variant));
+    return tables.BLOCK_STATES.idOf(block, propertiesOf(variant));
 };
 
 /** The content's custom block states, each with the borrowed state it is sent as. */
 export class JavaCustomBlocks {
-    /** Each custom state's Java state id, by its network runtime id. */
-    private readonly javaIds = new Map<number, number>();
+    /** Each custom state's borrowed state, by its network runtime id, which names a Java state in every release. */
+    private readonly javaIds = new Map<number, string>();
     /** The states each borrowed block draws, by block. */
     private readonly drawn = new Map<string, JavaCustomBlockState[]>();
     /** The block model each custom block's first drawn state uses, by identifier, for its item. */
@@ -221,7 +227,7 @@ export class JavaCustomBlocks {
                     this.unplaced++;
                     continue;
                 }
-                this.javaIds.set(state.runtimeId, javaId);
+                this.javaIds.set(state.runtimeId, borrowed);
                 if (modelsByLook.has(key)) continue;
                 const base = blockModelKey(identifier);
                 const count = (modelCounts.get(base) ?? 0) + 1;
@@ -238,9 +244,17 @@ export class JavaCustomBlocks {
         await this.assignments.save();
     }
 
-    /** The Java state a custom block state is sent as, or undefined for one that borrows none. */
-    public javaStateOf(runtimeId: number): number | undefined {
-        return this.javaIds.get(runtimeId);
+    /**
+     * The Java state a custom block state is sent as, or undefined for one that borrows none.
+     * @param runtimeId - The custom state's runtime id.
+     * @param tables - The tables of the release the client speaks, whose state id is given.
+     */
+    public javaStateOf(
+        runtimeId: number,
+        tables: JavaProtocol['tables'] = NEWEST_JAVA_RELEASE.tables
+    ): number | undefined {
+        const borrowed = this.javaIds.get(runtimeId);
+        return borrowed === undefined ? undefined : javaStateIdOf(borrowed, tables);
     }
 
     /** The block model a custom block draws with, for its item, or undefined for one never drawn. */

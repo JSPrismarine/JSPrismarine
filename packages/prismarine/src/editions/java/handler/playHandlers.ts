@@ -384,8 +384,8 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
         difficulty: ((difficulty % JAVA_DIFFICULTIES) + JAVA_DIFFICULTIES) % JAVA_DIFFICULTIES
     })),
     intentHandler(SetCarriedItem, ({ slot }) => javaHotbarIntentOf(slot)),
-    intentHandler(SetCreativeModeSlot, (stack, { services }) =>
-        javaCreativeSlotIntentOf(stack, services.items, services.options.customItems)
+    intentHandler(SetCreativeModeSlot, (stack, { connection, services }) =>
+        javaCreativeSlotIntentOf(stack, services.itemsOf(connection.protocol), services.options.customItems)
     ),
     // The death screen's button, the end of the credits, and the requests of the statistics and
     // game rules screens. The client sends the same respawn for the credits' end as for the death

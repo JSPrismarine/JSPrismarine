@@ -10,7 +10,7 @@ import type { KeyObject } from 'node:crypto';
 
 import type { PacketHandler } from '@jsprismarine/protocol/handler/PacketHandler';
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
-import { javaPacketId } from '@jsprismarine/protocol/java/packet/JavaPacket';
+import { javaPacketIdIn } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
 
 import type { EditionTranslation } from '../editionTranslation';
@@ -27,8 +27,8 @@ export interface JavaServices {
     readonly askSessionServer: typeof hasJoined;
     /** The session id every `Login Success` carries, one for as long as the server runs, as vanilla's is. */
     readonly sessionId: string;
-    /** Java item ids to the world's items, for the stacks a creative client sends. */
-    readonly items: EditionTranslation<string, number | undefined>;
+    /** Java item ids to the world's items, in a release's ids, for the stacks a creative client sends. */
+    itemsOf(release: JavaProtocol): EditionTranslation<string, number | undefined>;
 }
 
 /** What a Java handler is handed beside the packet. */
@@ -94,7 +94,9 @@ export class JavaPacketHandlers {
             const { phase } = handler.packet;
             let ids = table.get(phase);
             if (ids === undefined) table.set(phase, (ids = new Map()));
-            ids.set(javaPacketId(protocol, handler.packet), handler);
+            // A handler of a packet another release added, such as 26.4's `Options Applied`.
+            const id = javaPacketIdIn(protocol, handler.packet);
+            if (id !== undefined) ids.set(id, handler);
         }
         this.byRelease.set(protocol, table);
         return table;

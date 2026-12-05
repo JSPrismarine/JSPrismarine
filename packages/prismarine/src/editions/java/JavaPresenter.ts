@@ -20,7 +20,6 @@ import type {
     SectionBlock
 } from '@jsprismarine/protocol/java/packet/play';
 import { LevelChunkWithLight, LightUpdate } from '@jsprismarine/protocol/java/chunk/levelChunk';
-import { configuredRegistry } from '@jsprismarine/protocol/java/packet/itemStack';
 import {
     JavaAbilityFlag,
     PlayerAbilities,
@@ -155,17 +154,8 @@ import { AttributeIds } from '@jsprismarine/protocol/bedrock/wire/structures/Att
 import { bedrockIdentifierToJava } from '@jsprismarine/mapping';
 import type { NBTTagCompound } from '@jsprismarine/nbt';
 import type { StatusEffect, StatusEffectChange } from '../../entity/StatusEffect';
-import {
-    BLOCK_STATES,
-    CONFIGURATION,
-    ENTITY_DATA,
-    ENTITY_TYPES,
-    ITEMS,
-    MAP_DECORATION_TYPES,
-    MOB_EFFECTS,
-    VILLAGER_PROFESSIONS,
-    VILLAGER_TYPES
-} from '@jsprismarine/protocol/java/versions/newest';
+import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
+import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 import { withAddonFallbacks } from './javaTextFallbacks';
 import { hyphenatedUuid } from '@jsprismarine/protocol/java/wire/javaTypes';
@@ -258,6 +248,7 @@ import { BEACON_DATA_LEVELS, BEACON_DATA_PRIMARY, BEACON_DATA_SECONDARY, beaconE
 import { shownEntityStateOf } from '../../player/presenter/shownEntityState';
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import type { EditionTranslation } from './editionTranslation';
+import { writesJavaCommandTree } from '@jsprismarine/protocol/java/packet/commandNodes';
 import { javaCommandNodesOf } from './javaCommands';
 import { javaStatisticsOf } from './javaStatistics';
 import { CLEARED_CRACKS, javaCrackBreakerOf } from './javaMining';
@@ -286,13 +277,19 @@ import {
     javaWaterloggedOf
 } from './editionTranslation';
 
+/**
+ * An entry's place in a registry the configuration sent a client of a release.
+ * @param tables - The release's tables.
+ * @param registry - The registry, such as `minecraft:chat_type`.
+ * @param entry - The entry.
+ * @returns Its network id, or -1 for one the registry lacks.
+ */
+const configuredIndexOf = ({ CONFIGURATION }: JavaProtocol['tables'], registry: string, entry: string): number =>
+    CONFIGURATION.registries.find((each) => each.registry === registry)?.entries.indexOf(entry) ?? -1;
+
 /** `minecraft:chat`'s place in the chat types the configuration sent, which a player's line is shown as. */
-const CHAT_TYPE = Math.max(
-    0,
-    CONFIGURATION.registries
-        .find(({ registry }) => registry === 'minecraft:chat_type')
-        ?.entries.indexOf('minecraft:chat') ?? 0
-);
+const chatTypeOf = (tables: JavaProtocol['tables']): number =>
+    Math.max(0, configuredIndexOf(tables, 'minecraft:chat_type', 'minecraft:chat'));
 
 /** The longest line `Player Chat Message` carries, which a Java chat box cannot exceed. */
 const MAX_PLAYER_CHAT = 256;
@@ -327,9 +324,6 @@ const JAVA_PLAYER_EVENTS: Readonly<Record<ShownPlayerEvent, { readonly event: nu
     // 1 plays the curse's sound, which a silent elder guardian leaves out; none is silent here.
     'elder-guardian-curse': { event: GUARDIAN_ELDER_EFFECT, value: 1 }
 };
-
-/** The damage types the client was configured with, which a damage event names. */
-const DAMAGE_TYPES: ReadonlySet<string> = new Set(configuredRegistry('minecraft:damage_type'));
 
 /** The damage type a blow of a type the client was not configured with goes out as. */
 const GENERIC_DAMAGE = 'minecraft:generic';
@@ -533,8 +527,11 @@ interface JavaMenuData {
     readonly properties: ReadonlyMap<number, number>;
     /** The menu's property for the total, and the total, for a menu with a progress arrow. */
     readonly total?: { readonly property: number; readonly value: number };
-    /** The value the menu takes for a property, by the id the block reports it under, where the two differ. */
-    readonly shownValue?: (id: number, value: number) => number;
+    /**
+     * The value the menu takes for a property, by the id the block reports it under, where the two
+     * differ, in the ids of the client's release.
+     */
+    readonly shownValue?: (id: number, value: number, tables: JavaProtocol['tables']) => number;
 }
 
 /**
@@ -542,7 +539,7 @@ interface JavaMenuData {
  * `minecraft:mob_effect` registry plus one, or 0 for none. The block reports the Bedrock effect id.
  * @javaSource BeaconMenu.encodeEffect
  */
-const javaBeaconEffectOf = (bedrockId: number): number => {
+const javaBeaconEffectOf = (bedrockId: number, { MOB_EFFECTS }: JavaProtocol['tables']): number => {
     const effect = beaconEffectOfId(bedrockId);
     const id = effect === null || effect === undefined ? undefined : MOB_EFFECTS.idOf(effect);
     return id === undefined ? 0 : id + 1;
@@ -558,7 +555,7 @@ const JAVA_BEACON_DATA: JavaMenuData = {
         [BEACON_DATA_PRIMARY, 1],
         [BEACON_DATA_SECONDARY, 2]
     ]),
-    shownValue: (id, value) => (id === BEACON_DATA_LEVELS ? value : javaBeaconEffectOf(value))
+    shownValue: (id, value, tables) => (id === BEACON_DATA_LEVELS ? value : javaBeaconEffectOf(value, tables))
 };
 
 /**
@@ -650,11 +647,13 @@ const JAVA_EQUIPMENT_SLOTS: readonly (readonly [keyof ShownEquipment, JavaEquipm
  * @param javaType - The Java entity type, such as `minecraft:zombie_villager`.
  * @param field - The field as Java names it, such as `LivingEntity.DATA_HEALTH_ID`.
  * @param serializer - The serializer the server writes the value with.
+ * @param tables - The tables of the release the client speaks, whose entity data layout places the field.
  */
 export const javaFieldIndex = (
     javaType: string | undefined,
     field: string,
-    serializer: JavaEntityDataSerializer
+    serializer: JavaEntityDataSerializer,
+    { ENTITY_DATA }: JavaProtocol['tables'] = NEWEST_JAVA_RELEASE.tables
 ): number | undefined => {
     const found = javaType === undefined ? undefined : ENTITY_DATA.fieldOf(javaType, field);
     return found?.serializer === serializer ? found.index : undefined;
@@ -687,9 +686,14 @@ const BABY_FIELDS = [
  * @param state - The state.
  * @param javaType - The Java entity type the client was shown, such as `minecraft:villager`,
  * which says where each field goes. Without one, nothing is sent.
+ * @param tables - The tables of the release the client speaks.
  * @returns The entity data entries.
  */
-export const javaEntityDataOf = (state: ShownEntityState, javaType: string | undefined): JavaEntityDataEntry[] => {
+export const javaEntityDataOf = (
+    state: ShownEntityState,
+    javaType: string | undefined,
+    tables: JavaProtocol['tables'] = NEWEST_JAVA_RELEASE.tables
+): JavaEntityDataEntry[] => {
     const flags =
         (state.onFire ? JavaEntityFlag.OnFire : 0) |
         (state.sneaking ? JavaEntityFlag.Crouching : 0) |
@@ -708,27 +712,37 @@ export const javaEntityDataOf = (state: ShownEntityState, javaType: string | und
               ? JavaPose.Crouching
               : JavaPose.Standing;
     const entries: JavaEntityDataEntry[] = [];
-    const flagsAt = javaFieldIndex(javaType, 'Entity.DATA_SHARED_FLAGS_ID', JavaEntityDataSerializer.Byte);
+    const flagsAt = javaFieldIndex(javaType, 'Entity.DATA_SHARED_FLAGS_ID', JavaEntityDataSerializer.Byte, tables);
     if (flagsAt !== undefined)
         entries.push({ index: flagsAt, serializer: JavaEntityDataSerializer.Byte, value: flags });
-    const poseAt = javaFieldIndex(javaType, 'Entity.DATA_POSE', JavaEntityDataSerializer.Pose);
+    const poseAt = javaFieldIndex(javaType, 'Entity.DATA_POSE', JavaEntityDataSerializer.Pose, tables);
     if (poseAt !== undefined) entries.push({ index: poseAt, serializer: JavaEntityDataSerializer.Pose, value: pose });
-    const babyAt = BABY_FIELDS.map((field) => javaFieldIndex(javaType, field, JavaEntityDataSerializer.Boolean)).find(
-        (index) => index !== undefined
-    );
+    const babyAt = BABY_FIELDS.map((field) =>
+        javaFieldIndex(javaType, field, JavaEntityDataSerializer.Boolean, tables)
+    ).find((index) => index !== undefined);
     if (babyAt !== undefined)
         entries.push({ index: babyAt, serializer: JavaEntityDataSerializer.Boolean, value: state.baby === true });
     // The bed an entity that has lain in one lies in, which only a living entity has a field for.
-    const bedAt = javaFieldIndex(javaType, 'LivingEntity.SLEEPING_POS_ID', JavaEntityDataSerializer.OptionalBlockPos);
+    const bedAt = javaFieldIndex(
+        javaType,
+        'LivingEntity.SLEEPING_POS_ID',
+        JavaEntityDataSerializer.OptionalBlockPos,
+        tables
+    );
     if (state.bed !== undefined && bedAt !== undefined)
         entries.push({ index: bedAt, serializer: JavaEntityDataSerializer.OptionalBlockPos, value: state.bed });
-    const beamAt = javaFieldIndex(javaType, 'EndCrystal.DATA_BEAM_TARGET', JavaEntityDataSerializer.OptionalBlockPos);
+    const beamAt = javaFieldIndex(
+        javaType,
+        'EndCrystal.DATA_BEAM_TARGET',
+        JavaEntityDataSerializer.OptionalBlockPos,
+        tables
+    );
     if (state.beam !== undefined && beamAt !== undefined)
         entries.push({ index: beamAt, serializer: JavaEntityDataSerializer.OptionalBlockPos, value: state.beam });
     const villagerAt = VILLAGER_DATA_FIELDS.map((field) =>
-        javaFieldIndex(javaType, field, JavaEntityDataSerializer.VillagerData)
+        javaFieldIndex(javaType, field, JavaEntityDataSerializer.VillagerData, tables)
     ).find((index) => index !== undefined);
-    const villager = state.villager === undefined ? undefined : javaVillagerDataOf(state.villager);
+    const villager = state.villager === undefined ? undefined : javaVillagerDataOf(state.villager, tables);
     if (villager !== undefined && villagerAt !== undefined)
         entries.push({ index: villagerAt, serializer: JavaEntityDataSerializer.VillagerData, value: villager });
     // A boat's paddles, which a client turns while their field is set.
@@ -736,7 +750,7 @@ export const javaEntityDataOf = (state: ShownEntityState, javaType: string | und
         ['AbstractBoat.DATA_ID_PADDLE_LEFT', state.paddles?.left === true],
         ['AbstractBoat.DATA_ID_PADDLE_RIGHT', state.paddles?.right === true]
     ] as const) {
-        const at = javaFieldIndex(javaType, field, JavaEntityDataSerializer.Boolean);
+        const at = javaFieldIndex(javaType, field, JavaEntityDataSerializer.Boolean, tables);
         if (at !== undefined) entries.push({ index: at, serializer: JavaEntityDataSerializer.Boolean, value: rowing });
     }
     return entries;
@@ -759,15 +773,18 @@ const NEW_ENTITY_STATE: ShownEntityState = {
  * {@link JavaPresenter.showEntityState} compares it: {@link NEW_ENTITY_STATE}, so a state that is
  * no more than that needs no send. Which fields the type has decides how many values that is.
  */
-const newEntityDataOf = (javaType: string | undefined): string =>
-    JSON.stringify(javaEntityDataOf(NEW_ENTITY_STATE, javaType).map(({ value }) => value));
+const newEntityDataOf = (javaType: string | undefined, tables: JavaProtocol['tables']): string =>
+    JSON.stringify(javaEntityDataOf(NEW_ENTITY_STATE, javaType, tables).map(({ value }) => value));
 
 /**
  * A villager's data by the ids a Java client knows its type and its profession by, or undefined
  * for one this release has no entry for.
  * @javaSee Villager.DATA_VILLAGER_DATA
  */
-const javaVillagerDataOf = ({ type, profession, level }: ShownVillager): JavaVillagerData | undefined => {
+const javaVillagerDataOf = (
+    { type, profession, level }: ShownVillager,
+    { VILLAGER_TYPES, VILLAGER_PROFESSIONS }: JavaProtocol['tables']
+): JavaVillagerData | undefined => {
     const typeId = VILLAGER_TYPES.idOf(type);
     const professionId = VILLAGER_PROFESSIONS.idOf(profession);
     return typeId === undefined || professionId === undefined
@@ -791,14 +808,16 @@ export const SKIN_PARTS_FIELD = 'Avatar.DATA_PLAYER_MODE_CUSTOMISATION';
  * @param entityId - The player's entity id.
  * @param parts - One bit a part, as a Java client's settings name them.
  * @param javaType - The Java type the client was shown the player as, which places the field.
+ * @param tables - The tables of the release the client speaks.
  * @returns The packet, with no entries for a type without skin parts.
  */
 export const javaSkinPartsOf = (
     entityId: number,
     parts: number,
-    javaType: string | undefined
+    javaType: string | undefined,
+    tables: JavaProtocol['tables'] = NEWEST_JAVA_RELEASE.tables
 ): JavaPayload<typeof SetEntityData> => {
-    const index = javaFieldIndex(javaType, SKIN_PARTS_FIELD, JavaEntityDataSerializer.Byte);
+    const index = javaFieldIndex(javaType, SKIN_PARTS_FIELD, JavaEntityDataSerializer.Byte, tables);
     return {
         entityId,
         entries: index === undefined ? [] : [{ index, serializer: JavaEntityDataSerializer.Byte, value: parts }]
@@ -902,20 +921,12 @@ export const gametypeOfJava = (mode: number): Gametype =>
             ? Gametype.ADVENTURE
             : Gametype.SURVIVAL;
 
-/** The dimension type registry a client was configured with, in network id order. */
-const DIMENSION_TYPES: readonly string[] =
-    CONFIGURATION.registries.find(({ registry }) => registry === 'minecraft:dimension_type')?.entries ?? [];
-
 /**
  * The Overworld's world clock, by its index in the `minecraft:world_clock` registry a client was
  * configured with: the clock its sky draws from.
  */
-const OVERWORLD_CLOCK = Math.max(
-    0,
-    (CONFIGURATION.registries.find(({ registry }) => registry === 'minecraft:world_clock')?.entries ?? []).indexOf(
-        'minecraft:overworld'
-    )
-);
+const overworldClockOf = (tables: JavaProtocol['tables']): number =>
+    Math.max(0, configuredIndexOf(tables, 'minecraft:world_clock', 'minecraft:overworld'));
 
 /** Java's spelling of the vanilla dimensions, which a `dimension_type` id and its level share. */
 const OVERWORLD = 'minecraft:overworld';
@@ -927,12 +938,18 @@ const NETHER = 'minecraft:the_nether';
  * with, a custom one, is drawn as the Overworld's.
  * @param dimension - The dimension the player is in.
  * @param gamemode - The player's game mode.
+ * @param tables - The tables of the release the client speaks, whose dimension types it was configured with.
  * @returns The spawn fields.
  */
-export const javaSpawnInfoOf = ({ id, seaLevel }: ShownDimension, gamemode: Gametype) => {
-    const index = DIMENSION_TYPES.indexOf(id);
+export const javaSpawnInfoOf = (
+    { id, seaLevel }: ShownDimension,
+    gamemode: Gametype,
+    tables: JavaProtocol['tables'] = NEWEST_JAVA_RELEASE.tables
+) => {
+    const index = configuredIndexOf(tables, 'minecraft:dimension_type', id);
     return {
-        dimensionType: index === -1 ? Math.max(0, DIMENSION_TYPES.indexOf(OVERWORLD)) : index,
+        dimensionType:
+            index === -1 ? Math.max(0, configuredIndexOf(tables, 'minecraft:dimension_type', OVERWORLD)) : index,
         dimension: id,
         hashedSeed: 0n,
         gameMode: javaGameModeOf(gamemode),
@@ -1077,7 +1094,9 @@ export class JavaPresenter implements SessionPresenter {
     private nextTeleport = 2;
     /** The players the client was shown, by entity, whose profiles leave its tab list with them. */
     private readonly shownPlayers = new Map<bigint, string>();
-    private readonly entities = javaEntityTranslation();
+    private readonly entities: EditionTranslation<string, number | undefined>;
+    /** The tables of the release the client speaks, which the ids it is sent come from. */
+    private readonly tables: JavaProtocol['tables'];
     /** The shared flags and pose each shown entity was last sent, as `flags,pose`. */
     private readonly entityData = new Map<bigint, string>();
     /** Who holds each shown entity's leash as the client was last told; an entity left out is led by nobody. */
@@ -1108,6 +1127,12 @@ export class JavaPresenter implements SessionPresenter {
      * @param items - Bedrock item identifiers to Java item ids, which every Java session can share.
      * @param columns - The world's chunks as a Java client is sent them, which every Java session
      *   can share.
+     * @param customItems - The custom items, which a stack shows as its base item with a model.
+     * @param chat - The connection's secure chat.
+     * @param chatSessionOf - The chat session a listed player's client named.
+     * @param addonTextOf - An addon's own text for a translation key.
+     * @param release - The release the client speaks, whose ids it is sent; `blocks`, `items` and
+     *   `columns` must give the ids of the same release.
      */
     public constructor(
         private readonly send: JavaSend,
@@ -1118,8 +1143,11 @@ export class JavaPresenter implements SessionPresenter {
         private readonly customItems?: Pick<JavaCustomItems, 'stackOf'>,
         private readonly chat?: JavaChat,
         private readonly chatSessionOf: (uuid: string) => JavaChatSession | undefined = () => undefined,
-        private readonly addonTextOf: (key: string) => string | undefined = () => undefined
+        private readonly addonTextOf: (key: string) => string | undefined = () => undefined,
+        private readonly release: JavaProtocol = NEWEST_JAVA_RELEASE
     ) {
+        this.tables = release.tables;
+        this.entities = javaEntityTranslation(release.tables);
         // The client's own player is never shown through `showEntity`, but its state and its skin
         // parts are sent all the same.
         this.javaTypes.set(ownRuntimeId, 'minecraft:player');
@@ -1190,9 +1218,9 @@ export class JavaPresenter implements SessionPresenter {
     private readonly soundTranslations: JavaSoundTranslations = {
         entityTypeOf: (bedrockType) => {
             const id = this.entities.toJava(bedrockType);
-            return id === undefined ? undefined : ENTITY_TYPES.nameOf(id);
+            return id === undefined ? undefined : this.tables.ENTITY_TYPES.nameOf(id);
         },
-        blockOf: (runtimeId) => BLOCK_STATES.stateOf(this.blocks.toJava(runtimeId))?.name
+        blockOf: (runtimeId) => this.tables.BLOCK_STATES.stateOf(this.blocks.toJava(runtimeId))?.name
     };
 
     /** The storage screen open on the client, and how many of its slots are the block's. */
@@ -1211,7 +1239,7 @@ export class JavaPresenter implements SessionPresenter {
         if (stack === null) return null;
         // A custom item is its base item naming its own model, under what the stack itself sets.
         const custom = this.items.toJava(stack.name) === undefined ? this.customItems?.stackOf(stack.name) : undefined;
-        const item = custom === undefined ? this.items.toJava(stack.name) : ITEMS.idOf(custom.base);
+        const item = custom === undefined ? this.items.toJava(stack.name) : this.tables.ITEMS.idOf(custom.base);
         if (item === undefined) return null;
         const slots = (stack.contents ?? []).map((slot) => this.javaStackOf(slot));
         const last = slots.findLastIndex((slot) => slot !== null);
@@ -1234,7 +1262,14 @@ export class JavaPresenter implements SessionPresenter {
     public async sendTime({ dayTime, gameTime, advancing }: ShownTime): Promise<void> {
         this.send(SetTime, {
             gameTime: BigInt(gameTime),
-            clocks: [{ clock: OVERWORLD_CLOCK, totalTicks: BigInt(dayTime), partialTick: 0, rate: advancing ? 1 : 0 }]
+            clocks: [
+                {
+                    clock: overworldClockOf(this.tables),
+                    totalTicks: BigInt(dayTime),
+                    partialTick: 0,
+                    rate: advancing ? 1 : 0
+                }
+            ]
         });
     }
 
@@ -1386,7 +1421,7 @@ export class JavaPresenter implements SessionPresenter {
             this.shownPlayers.set(runtimeId, facts.player.uuid);
         }
         this.vanished.delete(runtimeId);
-        const javaType = ENTITY_TYPES.nameOf(type);
+        const javaType = this.tables.ENTITY_TYPES.nameOf(type);
         if (javaType === undefined) this.javaTypes.delete(runtimeId);
         else this.javaTypes.set(runtimeId, javaType);
         const turned = TAIL_FACING_TYPES.has(facts.type);
@@ -1432,7 +1467,8 @@ export class JavaPresenter implements SessionPresenter {
             const itemAt = javaFieldIndex(
                 javaType,
                 'FireworkRocketEntity.DATA_ID_FIREWORKS_ITEM',
-                JavaEntityDataSerializer.ItemStack
+                JavaEntityDataSerializer.ItemStack,
+                this.tables
             );
             if (itemAt !== undefined)
                 entries.push({
@@ -1443,7 +1479,8 @@ export class JavaPresenter implements SessionPresenter {
             const attachedAt = javaFieldIndex(
                 javaType,
                 'FireworkRocketEntity.DATA_ATTACHED_TO_TARGET',
-                JavaEntityDataSerializer.OptionalUnsignedInt
+                JavaEntityDataSerializer.OptionalUnsignedInt,
+                this.tables
             );
             if (attachedAt !== undefined)
                 entries.push({
@@ -1454,13 +1491,14 @@ export class JavaPresenter implements SessionPresenter {
             const angleAt = javaFieldIndex(
                 javaType,
                 'FireworkRocketEntity.DATA_SHOT_AT_ANGLE',
-                JavaEntityDataSerializer.Boolean
+                JavaEntityDataSerializer.Boolean,
+                this.tables
             );
             if (angleAt !== undefined)
                 entries.push({ index: angleAt, serializer: JavaEntityDataSerializer.Boolean, value: shotAtAngle });
             if (entries.length > 0) this.send(SetEntityData, { entityId: Number(runtimeId), entries });
         }
-        const valueAt = javaFieldIndex(javaType, 'ExperienceOrb.DATA_VALUE', JavaEntityDataSerializer.Int);
+        const valueAt = javaFieldIndex(javaType, 'ExperienceOrb.DATA_VALUE', JavaEntityDataSerializer.Int, this.tables);
         if (facts.experience !== undefined && valueAt !== undefined) {
             this.send(SetEntityData, {
                 entityId: Number(runtimeId),
@@ -1483,10 +1521,10 @@ export class JavaPresenter implements SessionPresenter {
     public async showEntityState(runtimeId: bigint, state: ShownEntityState): Promise<void> {
         this.showLeashHolder(runtimeId, state.leashHolder);
         const javaType = this.javaTypes.get(runtimeId);
-        const entries = javaEntityDataOf(state, javaType);
+        const entries = javaEntityDataOf(state, javaType, this.tables);
         if (entries.length === 0) return;
         const shown = JSON.stringify(entries.map(({ value }) => value));
-        if ((this.entityData.get(runtimeId) ?? newEntityDataOf(javaType)) === shown) return;
+        if ((this.entityData.get(runtimeId) ?? newEntityDataOf(javaType, this.tables)) === shown) return;
         this.entityData.set(runtimeId, shown);
         this.send(SetEntityData, { entityId: Number(runtimeId), entries });
     }
@@ -1510,7 +1548,7 @@ export class JavaPresenter implements SessionPresenter {
      */
     public async showSkinParts(runtimeId: bigint, parts: number): Promise<void> {
         if (runtimeId === this.ownRuntimeId) this.ownSkinParts = parts;
-        const skin = javaSkinPartsOf(Number(runtimeId), parts, this.javaTypes.get(runtimeId));
+        const skin = javaSkinPartsOf(Number(runtimeId), parts, this.javaTypes.get(runtimeId), this.tables);
         if (skin.entries.length > 0) this.send(SetEntityData, skin);
     }
 
@@ -1564,7 +1602,8 @@ export class JavaPresenter implements SessionPresenter {
         const index = javaFieldIndex(
             this.javaTypes.get(runtimeId),
             'ItemEntity.DATA_ITEM',
-            JavaEntityDataSerializer.ItemStack
+            JavaEntityDataSerializer.ItemStack,
+            this.tables
         );
         if (index === undefined) return;
         this.send(SetEntityData, {
@@ -1602,7 +1641,8 @@ export class JavaPresenter implements SessionPresenter {
         const health = javaFieldIndex(
             this.javaTypes.get(runtimeId),
             'LivingEntity.DATA_HEALTH_ID',
-            JavaEntityDataSerializer.Float
+            JavaEntityDataSerializer.Float,
+            this.tables
         );
         if (health === undefined) return;
         this.send(SetEntityData, {
@@ -1688,8 +1728,8 @@ export class JavaPresenter implements SessionPresenter {
                 sections.set(key, section);
             }
             const mapped = this.blocks.toJava(runtimeId);
-            const main = facing === undefined ? mapped : javaStateFacing(mapped, facing);
-            const state = waterlogged ? javaWaterloggedOf(main) : main;
+            const main = facing === undefined ? mapped : javaStateFacing(mapped, facing, this.tables);
+            const state = waterlogged ? javaWaterloggedOf(main, this.tables) : main;
             const block = { state, x: x & 15, y: y & 15, z: z & 15 };
             section.blocks.set((block.x << 8) | (block.z << 4) | block.y, block);
         }
@@ -1785,7 +1825,9 @@ export class JavaPresenter implements SessionPresenter {
         const entityId = Number(runtimeId);
         this.send(DamageEvent, {
             entityId,
-            sourceType: DAMAGE_TYPES.has(damageType) ? damageType : GENERIC_DAMAGE,
+            // A damage event names one of the damage types the client was configured with.
+            sourceType:
+                configuredIndexOf(this.tables, 'minecraft:damage_type', damageType) >= 0 ? damageType : GENERIC_DAMAGE,
             sourceCause: cause === undefined ? null : Number(cause),
             sourceDirect: direct === undefined ? null : Number(direct),
             sourcePosition: null
@@ -1832,7 +1874,9 @@ export class JavaPresenter implements SessionPresenter {
                 decorations === undefined
                     ? null
                     : decorations.flatMap(({ type, x, y, rotation }) =>
-                          MAP_DECORATION_TYPES.idOf(type) === undefined ? [] : [{ type, x, y, rotation, name: null }]
+                          this.tables.MAP_DECORATION_TYPES.idOf(type) === undefined
+                              ? []
+                              : [{ type, x, y, rotation, name: null }]
                       ),
             patch: patch === undefined ? null : { ...patch, colors: Buffer.from(patch.colors) }
         });
@@ -1867,7 +1911,7 @@ export class JavaPresenter implements SessionPresenter {
      * @javaSee ServerLevel.runBlockEvents
      */
     public async showBlockEvent({ x, y, z, type, value, block }: ShownBlockEvent): Promise<void> {
-        const name = BLOCK_STATES.stateOf(this.blocks.toJava(block))?.name;
+        const name = this.tables.BLOCK_STATES.stateOf(this.blocks.toJava(block))?.name;
         if (name === undefined) return;
         this.send(BlockEvent, { position: { x, y, z }, action: type & 0xff, parameter: value & 0xff, block: name });
     }
@@ -2069,7 +2113,10 @@ export class JavaPresenter implements SessionPresenter {
         const trade = window.trade;
         if (trade === undefined) return;
         const javaType = this.entities.toJava(trade.trader.getType());
-        const title = javaTradeTitleOf(trade.title, javaType === undefined ? undefined : ENTITY_TYPES.nameOf(javaType));
+        const title = javaTradeTitleOf(
+            trade.title,
+            javaType === undefined ? undefined : this.tables.ENTITY_TYPES.nameOf(javaType)
+        );
         this.openScreen = { window: window.windowId, size: MERCHANT_SLOTS, screen: WindowTypes.TRADE };
         this.send(OpenScreen, { window: window.windowId, menu: 'minecraft:merchant', title: { translate: title } });
         await this.showTradeOffers(window);
@@ -2110,7 +2157,7 @@ export class JavaPresenter implements SessionPresenter {
         // A stack no Java item stands for is shown as a barrier rather than left out, so each offer keeps its place.
         const stackOf = (stack: TradeStack): JavaItemStack =>
             this.javaStackOf(shownStackOf(tradeItemOf(stack))) ?? {
-                item: ITEMS.idOf('minecraft:barrier') ?? 0,
+                item: this.tables.ITEMS.idOf('minecraft:barrier') ?? 0,
                 count: stack.count
             };
         const offers = trade.source.offers(trade.context()).map((live) => javaMerchantOfferOf(live, stackOf));
@@ -2174,7 +2221,7 @@ export class JavaPresenter implements SessionPresenter {
             this.send(ContainerSetData, {
                 window: open.window,
                 property,
-                value: menu.shownValue?.(id, value) ?? value
+                value: menu.shownValue?.(id, value, this.tables) ?? value
             });
         }
         if (menu.total !== undefined && open.totalShown !== true) {
@@ -2285,7 +2332,7 @@ export class JavaPresenter implements SessionPresenter {
     public async showStatusEffect(runtimeId: bigint, effect: StatusEffect, change: StatusEffectChange): Promise<void> {
         if (runtimeId !== this.ownRuntimeId) return;
         const java = bedrockIdentifierToJava('mob_effect', effect.id);
-        if (java === undefined || MOB_EFFECTS.idOf(java) === undefined) return;
+        if (java === undefined || this.tables.MOB_EFFECTS.idOf(java) === undefined) return;
         const entityId = Number(runtimeId);
         if (change === 'remove') {
             this.send(RemoveMobEffect, { entityId, effect: java });
@@ -2364,9 +2411,9 @@ export class JavaPresenter implements SessionPresenter {
         const dataToKeep = keepData ? KEEP_ALL_DATA : 0;
         if (replacesWorld) {
             const away = dimension.id === NETHER ? OVERWORLD : NETHER;
-            this.send(Respawn, { ...javaSpawnInfoOf({ ...dimension, id: away }, gamemode), dataToKeep });
+            this.send(Respawn, { ...javaSpawnInfoOf({ ...dimension, id: away }, gamemode, this.tables), dataToKeep });
         }
-        this.send(Respawn, { ...javaSpawnInfoOf(dimension, gamemode), dataToKeep });
+        this.send(Respawn, { ...javaSpawnInfoOf(dimension, gamemode, this.tables), dataToKeep });
         this.send(GameEvent, { event: START_WAITING_FOR_LEVEL_CHUNKS, value: 0 });
         if (!keepData) {
             await this.showSkinParts(this.ownRuntimeId, this.ownSkinParts);
@@ -2398,6 +2445,9 @@ export class JavaPresenter implements SessionPresenter {
      * knows the values of asks for them with `Command Suggestion`.
      */
     public async showCommands({ graph }: ShownCommands): Promise<void> {
+        // A release whose command tree the protocol package does not write is sent none, and its
+        // player types commands without the client's completion.
+        if (!writesJavaCommandTree(this.release.protocolVersion)) return;
         this.send(Commands, javaCommandNodesOf(graph()));
     }
 
@@ -2549,7 +2599,7 @@ export class JavaPresenter implements SessionPresenter {
             this.send(SystemChat, { content: this.withFallbacks(javaTextOf(message)), overlay: false });
             return;
         }
-        const chatType = { type: CHAT_TYPE, name: message.sourceName, target: null };
+        const chatType = { type: chatTypeOf(this.tables), name: message.sourceName, target: null };
         if (!this.lists(sender.uuid) || message.message.length > MAX_PLAYER_CHAT) {
             this.send(DisguisedChat, { message: message.message, chatType });
             return;

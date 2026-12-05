@@ -14,6 +14,8 @@ import {
     SKIN_WIDTH
 } from '@jsprismarine/auth/DefaultSkin';
 import { DisconnectReason } from '@jsprismarine/minecraft';
+import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
+import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 import type { InetAddress } from '@jsprismarine/raknet';
 import Skin from '@jsprismarine/protocol/bedrock/wire/structures/skin/Skin';
@@ -39,7 +41,8 @@ import type { ConnectionId } from '../../network/transport/ConnectionId';
 import { TransportNames } from '../../network/transport/Transport';
 import type { TransportConnection } from '../../network/transport/Transport';
 import type { JavaProfile } from './javaAuth';
-import { javaBlockTranslation, javaItemTranslation } from './editionTranslation';
+import type { EditionTranslation } from './editionTranslation';
+import { javaBiomeTranslation, javaBlockTranslation, javaItemTranslation } from './editionTranslation';
 import type { JavaTexturesProperty } from './javaSkin';
 import { DEFAULT_SKIN_ID, fetchJavaSkin, texturesPropertyOf } from './javaSkin';
 import type { JavaSend } from './JavaPresenter';
@@ -161,6 +164,8 @@ export interface JavaPlayers {
      * @param protocolVersion - The Java protocol version the client speaks.
      * @param roundTripTime - The round trip time the connection's keep-alives measure, in
      *   milliseconds, or undefined before the first answer. Left out, the player has no ping.
+     * @param release - The release the client speaks, whose ids it is shown the world in; the
+     *   newest when left out.
      * @returns The session, where the player's feet are, and the dimension they are in; undefined
      *   when the join ended before the player was in the world, because a later login of the same
      *   account replaced it or a `playerSpawn` listener cancelled it.
@@ -176,7 +181,8 @@ export interface JavaPlayers {
         hangUp: (reason: JavaText) => Promise<void>,
         protocolVersion: number,
         chat?: JavaChat,
-        roundTripTime?: () => number | undefined
+        roundTripTime?: () => number | undefined,
+        release?: JavaProtocol
     ): Promise<
         | {
               readonly session: PlayerSession;
@@ -274,12 +280,33 @@ export const javaPlayersOf = (
     fetchSkin: (textures: JavaTexturesProperty) => Promise<Skin | undefined> = (textures) => fetchJavaSkin(textures)
 ): JavaPlayers => {
     const report = (error: unknown) => server.getLogger().error(error);
-    // One cache of Java block states, items and chunk columns for every Java session, rather than one each.
-    const blocks = javaBlockTranslation(() => server.getContent(), {
-        javaStateOf: (runtimeId) => server.getJavaCustomBlocks().javaStateOf(runtimeId)
-    });
-    const items = javaItemTranslation();
-    const columns = new JavaChunkTranslator(blocks);
+    // One cache of Java block states, items and chunk columns for every Java session of a release,
+    // rather than one each: a release's ids are its own.
+    const translations = new Map<
+        JavaProtocol,
+        {
+            readonly blocks: EditionTranslation<number, number>;
+            readonly items: EditionTranslation<string, number | undefined>;
+            readonly columns: JavaChunkTranslator;
+        }
+    >();
+    const translationsOf = (release: JavaProtocol) => {
+        let found = translations.get(release);
+        if (found === undefined) {
+            const blocks = javaBlockTranslation(
+                () => server.getContent(),
+                { javaStateOf: (runtimeId) => server.getJavaCustomBlocks().javaStateOf(runtimeId, release.tables) },
+                release.tables
+            );
+            found = {
+                blocks,
+                items: javaItemTranslation(release.tables),
+                columns: new JavaChunkTranslator(blocks, javaBiomeTranslation(release.tables), release.tables)
+            };
+            translations.set(release, found);
+        }
+        return found;
+    };
     // Each Java player's chat session, by its UUID, which a client listing the player is shown.
     const chatSessions = new Map<string, JavaChatSession>();
 
@@ -302,8 +329,10 @@ export const javaPlayersOf = (
             hangUp,
             protocolVersion,
             chat,
-            roundTripTime
+            roundTripTime,
+            release = NEWEST_JAVA_RELEASE
         ) => {
+            const { blocks, items, columns } = translationsOf(release);
             // A new login starts without a session until its client names one.
             chatSessions.delete(profile.id);
             const connection = new JavaClientConnection(
@@ -351,7 +380,8 @@ export const javaPlayersOf = (
                             server.getJavaCustomItems(),
                             chat,
                             (uuid) => chatSessions.get(uuid),
-                            (key) => server.getJavaResourcePacks().addonTextOf(key)
+                            (key) => server.getJavaResourcePacks().addonTextOf(key),
+                            release
                         ))
                 });
                 if (session === null) return undefined;

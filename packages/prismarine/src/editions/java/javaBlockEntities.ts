@@ -10,7 +10,8 @@ import type { SignFace } from '@jsprismarine/block-behaviors/rules/sign';
 import { SIGN_FIELD, signStateOf } from '@jsprismarine/block-behaviors/rules/sign';
 import { BLOCK_FACES } from '@jsprismarine/blocks';
 import { NBTTagCompound, Types } from '@jsprismarine/nbt';
-import { BLOCK_STATES } from '@jsprismarine/protocol/java/versions/newest';
+import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
+import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
 
 import { blockEntityRecord } from '../../blockentity/contentRecord';
 
@@ -67,10 +68,15 @@ export const javaBlockEntityOf = (compound: NBTTagCompound): JavaBlockEntity | u
  * Bedrock's down, up, north, south, west, east order, which is also `BLOCK_FACES`.
  * @param javaId - The Java state id.
  * @param facing - Bedrock's facing byte.
+ * @param tables - The release the id is in; the newest when left out.
  * @returns The state's id, or the one given for a state with no `facing` or a byte out of range.
  * @javaSee ShulkerBoxBlock.getStateForPlacement
  */
-export const javaStateFacing = (javaId: number, facing: number): number => {
+export const javaStateFacing = (
+    javaId: number,
+    facing: number,
+    { BLOCK_STATES }: JavaProtocol['tables'] = NEWEST_JAVA_RELEASE.tables
+): number => {
     const face = BLOCK_FACES[facing];
     const state = BLOCK_STATES.stateOf(javaId);
     if (face === undefined || state === undefined || !('facing' in state.properties)) return javaId;

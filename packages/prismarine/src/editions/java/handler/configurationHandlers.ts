@@ -19,7 +19,6 @@ import {
 } from '@jsprismarine/protocol/java/packet/configuration';
 import { offerResourcePackOrFinish } from '../javaResourcePack';
 import { PlayDisconnect } from '@jsprismarine/protocol/java/packet/play';
-import { CONFIGURATION } from '@jsprismarine/protocol/java/versions/newest';
 
 import type { TranslationKey } from '../../../chat/ConsoleText';
 import { englishOf } from '../../../chat/ConsoleText';
@@ -56,8 +55,8 @@ export const beginConfiguration = ({ connection, services }: JavaContext): void 
         channel: 'minecraft:brand',
         data: brandPayload(services.options.brand)
     });
-    connection.send(FeatureFlags, { features: CONFIGURATION.features });
-    connection.send(ClientboundKnownPacks, { packs: CONFIGURATION.knownPacks });
+    connection.send(FeatureFlags, { features: connection.protocol.tables.CONFIGURATION.features });
+    connection.send(ClientboundKnownPacks, { packs: connection.protocol.tables.CONFIGURATION.knownPacks });
 };
 
 /** The client's settings and brand, the keep-alives, the known packs answer and the step into play. */
@@ -78,7 +77,7 @@ export const CONFIGURATION_HANDLERS: readonly JavaPacketHandler[] = [
      */
     javaHandler(ServerboundKnownPacks, async ({ packs }, context) => {
         const { connection } = context;
-        const missing = CONFIGURATION.knownPacks.find(
+        const missing = connection.protocol.tables.CONFIGURATION.knownPacks.find(
             (needed) =>
                 !packs.some(
                     (pack) =>
@@ -91,10 +90,10 @@ export const CONFIGURATION_HANDLERS: readonly JavaPacketHandler[] = [
             });
             return connection.close();
         }
-        for (const { registry, entries } of CONFIGURATION.registries) {
+        for (const { registry, entries } of connection.protocol.tables.CONFIGURATION.registries) {
             connection.send(RegistryData, { registry, entries: entries.map((id) => ({ id, data: null })) });
         }
-        connection.send(UpdateTags, { registries: CONFIGURATION.tags });
+        connection.send(UpdateTags, { registries: connection.protocol.tables.CONFIGURATION.tags });
         // The server's resource pack comes last, as vanilla's task does, and its answer finishes.
         await offerResourcePackOrFinish(context);
     }),

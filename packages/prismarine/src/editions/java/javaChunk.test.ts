@@ -11,8 +11,8 @@ import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import type { BlockEntity } from '../../blockentity/BlockEntity';
 import { stub } from '../../testing/stub.test.helper';
 import Chunk from '../../world/chunk/Chunk';
-import { JAVA_BIOMES } from './editionTranslation';
-import { JAVA_SECTION_KINDS, JavaChunkTranslator } from './javaChunk';
+import { javaBiomesOf } from './editionTranslation';
+import { JavaChunkTranslator, javaSectionKindsOf } from './javaChunk';
 import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 
 /** A chunk of a default flat world: bedrock, two dirt and grass, from the bottom of the overworld. */
@@ -38,7 +38,7 @@ describe('JavaChunkTranslator', () => {
             LevelChunkWithLight,
             readJavaPacketId(encodeJavaPacket(NEWEST_JAVA_RELEASE, LevelChunkWithLight, column)).body
         );
-        const sections = decodeSections(read.data, 24, JAVA_SECTION_KINDS);
+        const sections = decodeSections(read.data, 24, javaSectionKindsOf());
         const bottom = sections[0]!;
 
         expect([0, 1, 2, 3, 4].map((y) => bottom.blocks[y * 256 + 5 * 16 + 7])).toEqual([
@@ -50,7 +50,7 @@ describe('JavaChunkTranslator', () => {
         ]);
         expect([bottom.blockCount, bottom.fluidCount, sections[1]!.blockCount]).toEqual([1024, 0, 0]);
         // A new chunk's biome is plains, as vanilla's flat world's is.
-        expect(new Set(Array.from(bottom.biomes))).toEqual(new Set([JAVA_BIOMES.indexOf('minecraft:plains')]));
+        expect(new Set(Array.from(bottom.biomes))).toEqual(new Set([javaBiomesOf().indexOf('minecraft:plains')]));
         expect(new Set(unpackHeightmap(read.heightmaps[0]!.data, 384))).toEqual(new Set([4]));
     });
 
@@ -62,7 +62,7 @@ describe('JavaChunkTranslator', () => {
         chunk.setBlockRuntimeId(7, -60, 5, BlockRuntimeIds.getByName('minecraft:water'), 1);
         chunk.setBlockRuntimeId(8, -60, 5, slab);
 
-        const bottom = decodeSections(new JavaChunkTranslator().columnOf(chunk).data, 24, JAVA_SECTION_KINDS)[0]!;
+        const bottom = decodeSections(new JavaChunkTranslator().columnOf(chunk).data, 24, javaSectionKindsOf())[0]!;
 
         expect([bottom.blocks[4 * 256 + 5 * 16 + 7], bottom.blocks[4 * 256 + 5 * 16 + 8]]).toEqual([
             BLOCK_STATES.idOf('minecraft:oak_slab', { type: 'bottom', waterlogged: 'true' }),
@@ -112,7 +112,7 @@ describe('JavaChunkTranslator', () => {
         const bottom = decodeSections(
             new JavaChunkTranslator().columnOf(withEntities).data,
             24,
-            JAVA_SECTION_KINDS
+            javaSectionKindsOf()
         )[0]!;
         const at = (x: number) => bottom.blocks[5 * 256 + 1 * 16 + x];
 
