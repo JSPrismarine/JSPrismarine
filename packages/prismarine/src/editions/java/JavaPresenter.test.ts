@@ -2197,3 +2197,34 @@ describe("a boat's paddles", () => {
         ).toBe(true);
     });
 });
+
+describe("a horse's stand and a camel's dash", () => {
+    const still = {
+        onFire: false,
+        sneaking: false,
+        sprinting: false,
+        swimming: false,
+        invisible: false,
+        gliding: false,
+        sleeping: false
+    };
+    const valueAt = (entries: ReturnType<typeof javaEntityDataOf>, index: number | undefined) =>
+        entries.find((entry) => entry.index === index)?.value;
+
+    it("sets the stand bit of a standing horse's flags, and clears it once it is down", () => {
+        const flags = ENTITY_DATA.fieldOf('minecraft:horse', 'AbstractHorse.DATA_ID_FLAGS')?.index;
+        expect(valueAt(javaEntityDataOf({ ...still, standing: true }, 'minecraft:horse'), flags)).toBe(32);
+        expect(valueAt(javaEntityDataOf(still, 'minecraft:horse'), flags)).toBe(0);
+    });
+
+    it("sets a dashing camel's dash", () => {
+        const dash = ENTITY_DATA.fieldOf('minecraft:camel', 'Camel.DASH')?.index;
+        expect(valueAt(javaEntityDataOf({ ...still, dashing: true }, 'minecraft:camel'), dash)).toBe(true);
+        expect(valueAt(javaEntityDataOf(still, 'minecraft:camel'), dash)).toBe(false);
+    });
+
+    it('writes neither into an entity that has no such field', () => {
+        const entries = javaEntityDataOf({ ...still, standing: true, dashing: true }, 'minecraft:pig');
+        expect(entries.some(({ value }) => value === 32 || value === true)).toBe(false);
+    });
+});

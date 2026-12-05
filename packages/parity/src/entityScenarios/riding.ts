@@ -4,20 +4,30 @@ import type { EntityRef } from '@jsprismarine/commands/host';
 import { testCommandHost } from '@jsprismarine/commands/testing';
 import type { EntityPosition } from '@jsprismarine/entities';
 import { loadJavaEnglish } from '@jsprismarine/prismarine/advancement/javaEnglish';
+import { actorMetadataProjection } from '@jsprismarine/prismarine/entity/data/actorMetadata';
 import type { DataEntity } from '@jsprismarine/prismarine/entity/data/DataEntity';
 import { dimensionChangingDelayOf } from '@jsprismarine/prismarine/entity/PortalContact';
+import { Item } from '@jsprismarine/prismarine/item/Item';
 
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
 import type { RealStack } from '../serverStack.ts';
 import { serverContent } from '../serverStack.ts';
-import { javaAncestry, javaMethodOf, pushedNumbers } from './javaEntityCode.ts';
+import {
+    javaAncestry,
+    javaEntityClassName,
+    javaMethodOf,
+    numberBeforeWrite,
+    numberNear,
+    pushedNumbers
+} from './javaEntityCode.ts';
 import { SANDBOX_ORIGIN, inSandbox } from './sandbox.ts';
 import type { EntitySubject } from './subjects.ts';
 import { javaEntityIds, mappedEntity } from './subjects.ts';
 
 /**
  * Riding a vehicle: what a boat or a minecart takes on board by touch, a player pushing the
- * minecart it rides, how long a vehicle refuses portals after one, and `/ride`. Each scenario runs
+ * minecart it rides, how long a vehicle refuses portals after one, `/ride`, a horse rearing and a
+ * camel dashing. Each scenario runs
  * the server's entity runtime and reads Java's side from the pinned jar and its datapack.
  */
 
@@ -60,6 +70,34 @@ const layRails = (stack: RealStack): void => {
             { rail_direction: 1 }
         );
 };
+
+/** The Java types whose class extends a Java class, by its simple name, that the server runs. */
+const subjectsExtending = (simpleName: string): readonly EntitySubject[] =>
+    subjectsOf(
+        javaEntityIds().filter((javaId) => {
+            try {
+                return javaAncestry(javaEntityClassName(javaId)).includes(simpleName);
+            } catch {
+                // A type with no class of its own in the jar, such as the player.
+                return false;
+            }
+        })
+    );
+
+/** Grows a sandboxed mount up and saddles it, which a summoned foal or a bare camel needs. */
+const saddled = (stack: RealStack, mount: DataEntity): boolean => {
+    mount.instance.raise('minecraft:ageable_grow_up', 'self', 'parity');
+    stack.runtime.tick(0);
+    stack.runtime.writeInventorySlot(mount, 0, new Item({ name: 'minecraft:saddle', count: 1 }));
+    stack.runtime.tick(0);
+    return mount.instance.hasComponent('minecraft:is_saddled');
+};
+
+/** An entity's Bedrock actor data, as text two states can be compared by. */
+const projected = (entity: DataEntity): string =>
+    JSON.stringify(actorMetadataProjection(entity), (_key, value: unknown) =>
+        typeof value === 'bigint' ? String(value) : value
+    );
 
 /** Fills in a Java English string's `%s` placeholders in order. */
 const format = (text: string, ...values: readonly string[]): string => {
@@ -269,6 +307,92 @@ export const ridingScenarios: readonly BehaviorScenario<EntitySubject>[] = [
                 .filter(([server, java]) => server !== java)
                 .map(([server, java]) => `it answers "${server}", where Java answers "${java}"`);
             return differences.length === 0 ? undefined : differences.join('; ');
+        }
+    },
+    {
+        name: 'horse-rears',
+        java: 'A horse, donkey, mule, skeleton horse or zombie horse stands on its hind legs for 20 ticks once it gets mad, as a failed taming leaves it; a llama or a camel never does.',
+        reference:
+            'Java AbstractHorse.makeMad, AbstractHorse.standIfPossible (setStanding(20)), AbstractHorse.tick (standCounter) and the canPerformRearing overrides of Llama and Camel, read from the pinned jar',
+        subjects: () => subjectsExtending('AbstractHorse'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const className = javaEntityClassName(subject.javaId);
+            const rearing = javaMethodOf(className, 'canPerformRearing');
+            const stand = javaMethodOf(className, 'standIfPossible');
+            const ticks = stand === undefined ? undefined : numberNear(stand.method, '.setStanding', 'before');
+            if (rearing === undefined || ticks === undefined) return "Java's AbstractHorse no longer rears this way";
+            const java = pushedNumbers(rearing.method)[0] === 1 ? ticks : 0;
+            const stood = inSandbox(subject.bedrock, 'air', (sandbox) => {
+                sandbox.stack.runtime.makeMad(sandbox.entity.body);
+                let count = 0;
+                while (sandbox.entity.body.standTicks > 0 && count < ticks * 2) {
+                    sandbox.tick(1);
+                    count += 1;
+                }
+                return count;
+            });
+            if (typeof stood === 'string') return stood;
+            return stood === java ? undefined : `it stands for ${stood} ticks once mad, where Java's stands ${java}`;
+        }
+    },
+    {
+        name: 'camel-dashes',
+        java: "A saddled camel dashes on its rider's jump and refuses another until its 55-tick cooldown runs out.",
+        reference:
+            'Java Camel.handleStartJump (setDashing), Camel.onPlayerJump (dashCooldown > 0 refuses), Camel.executeRidersJump (dashCooldown = 55) and Camel.tick, read from the pinned jar',
+        subjects: () => subjectsExtending('Camel'),
+        idOf: (subject) => subject.javaId,
+        aspects: () => ['minecraft:dash_action'],
+        run: (subject) => {
+            const execute = javaMethodOf(javaEntityClassName(subject.javaId), 'executeRidersJump');
+            const java = execute === undefined ? undefined : numberBeforeWrite(execute.method, 'Camel.dashCooldown');
+            if (java === undefined) return "Java's Camel no longer sets a dash cooldown";
+            const outcome = inSandbox(subject.bedrock, 'air', (sandbox) => {
+                const { runtime, world } = sandbox.stack;
+                const camel = sandbox.entity;
+                if (!saddled(sandbox.stack, camel)) return 'the sandbox could not saddle it';
+                const player = runtime.spawnPlayer(RIDER, east(1));
+                if (player === undefined) return 'the sandbox could not put a player on it';
+                world.players = [{ id: player.id, identifier: player.identifier, position: player.position }];
+                if (!runtime.board(player.id, camel.id, true)) return 'the sandbox could not seat a player on it';
+                const dashed = runtime.startRidingJump(player.id, 80) && camel.body.dashing;
+                const again = runtime.startRidingJump(player.id, 80);
+                let cooldown = 0;
+                while (!runtime.startRidingJump(player.id, 80) && cooldown < java * 2) {
+                    sandbox.tick(1);
+                    cooldown += 1;
+                }
+                return { dashed, again, cooldown };
+            });
+            if (typeof outcome === 'string') return outcome;
+            const differences: string[] = [];
+            if (!outcome.dashed) differences.push("it does not dash on its rider's jump, where Java's does");
+            if (outcome.again) differences.push('it dashes again at once, where Java waits out its cooldown');
+            if (outcome.cooldown !== java)
+                differences.push(`it can dash again after ${outcome.cooldown} ticks, where Java's waits ${java}`);
+            return differences.length === 0 ? undefined : differences.join('; ');
+        }
+    },
+    {
+        name: 'mount-stance-shown-to-bedrock',
+        java: "A Java client watching a rearing horse or a dashing camel is shown it in the mount's entity data, AbstractHorse's stand flag and Camel's DASH.",
+        reference:
+            'Java AbstractHorse.setStanding (setFlag(32)) and Camel.setDashing (entityData DASH), which every watching client is sent; what a Bedrock client is sent waits on a capture of BDS',
+        subjects: () => subjectsOf(['minecraft:horse', 'minecraft:camel']),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const shown = inSandbox(subject.bedrock, 'air', (sandbox) => {
+                const mount = sandbox.entity;
+                const before = projected(mount);
+                mount.body.standTicks = 20;
+                mount.body.dashing = true;
+                return projected(mount) !== before;
+            });
+            if (typeof shown === 'string') return shown;
+            return shown
+                ? undefined
+                : 'a Bedrock client watching it is sent nothing of its stand or its dash, where a Java client sees it';
         }
     }
 ];

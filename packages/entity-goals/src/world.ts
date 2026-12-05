@@ -289,6 +289,11 @@ export interface GoalWorld {
     /** Tames the entity for a player, as a mount whose temper roll won. */
     tameBy?(player: GoalMob): void;
     /**
+     * Angers a mount that threw its rider off, which rears a horse.
+     * @javaSee AbstractHorse.makeMad
+     */
+    makeMad?(): void;
+    /**
      * Whether the entity may pick up items at all, for a pickup goal that declares
      * `pickup_based_on_chance`: Java's `Mob.canPickUpLoot`, rolled once per mob. A host that
      * leaves it out has the goal roll a chance on each attempt instead.

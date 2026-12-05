@@ -24,8 +24,13 @@
         "AbstractFurnaceBlockEntity.SLOTS_FOR_DOWN": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.SLOTS_FOR_DOWN",
         "AbstractFurnaceBlockEntity.SLOTS_FOR_SIDES": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.SLOTS_FOR_SIDES",
         "AbstractFurnaceBlockEntity.SLOTS_FOR_UP": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.SLOTS_FOR_UP",
+        "AbstractHorse.FLAG_STANDING": "net/minecraft/world/entity/animal/equine/AbstractHorse.FLAG_STANDING",
+        "AbstractHorse.getAmbientSoundInterval": "net/minecraft/world/entity/animal/equine/AbstractHorse.getAmbientSoundInterval()I",
         "AbstractHorse.handleEating": "net/minecraft/world/entity/animal/equine/AbstractHorse.handleEating(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)Z",
+        "AbstractHorse.makeMad": "net/minecraft/world/entity/animal/equine/AbstractHorse.makeMad()V",
+        "AbstractHorse.standIfPossible": "net/minecraft/world/entity/animal/equine/AbstractHorse.standIfPossible()V",
         "AbstractHorse.tameWithName": "net/minecraft/world/entity/animal/equine/AbstractHorse.tameWithName(Lnet/minecraft/world/entity/player/Player;)Z",
+        "AbstractHorse.tick": "net/minecraft/world/entity/animal/equine/AbstractHorse.tick()V",
         "AbstractHurtingProjectile.tick": "net/minecraft/world/entity/projectile/hurtingprojectile/AbstractHurtingProjectile.tick()V",
         "AbstractNautilus.applyEffects": "net/minecraft/world/entity/animal/nautilus/AbstractNautilus.applyEffects(Lnet/minecraft/world/level/Level;)V",
         "AbstractSchoolingFish.canRandomSwim": "net/minecraft/world/entity/animal/fish/AbstractSchoolingFish.canRandomSwim()Z",
@@ -214,6 +219,11 @@
         "CakeBlock.FULL_CAKE_SIGNAL": "net/minecraft/world/level/block/CakeBlock.FULL_CAKE_SIGNAL",
         "CakeBlock.getAnalogOutputSignal": "net/minecraft/world/level/block/CakeBlock.getAnalogOutputSignal(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)I",
         "CalibratedSculkSensorBlock.getStateForPlacement": "net/minecraft/world/level/block/CalibratedSculkSensorBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "Camel.canJump": "net/minecraft/world/entity/animal/camel/Camel.canJump()Z",
+        "Camel.DASH_MINIMUM_DURATION_TICKS": "net/minecraft/world/entity/animal/camel/Camel.DASH_MINIMUM_DURATION_TICKS",
+        "Camel.handleStartJump": "net/minecraft/world/entity/animal/camel/Camel.handleStartJump(I)V",
+        "Camel.onPlayerJump": "net/minecraft/world/entity/animal/camel/Camel.onPlayerJump(I)V",
+        "Camel.tick": "net/minecraft/world/entity/animal/camel/Camel.tick()V",
         "CamelAi$RandomSitting.checkExtraStartConditions": "net/minecraft/world/entity/animal/camel/CamelAi$RandomSitting.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/camel/Camel;)Z",
         "CamelAi$RandomSitting.start": "net/minecraft/world/entity/animal/camel/CamelAi$RandomSitting.start(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/camel/Camel;J)V",
         "CampfireBlock.onProjectileHit": "net/minecraft/world/level/block/CampfireBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
@@ -1069,6 +1079,8 @@
         "RailState.removeSoftConnections": "net/minecraft/world/level/block/RailState.removeSoftConnections()V",
         "RailState.updateConnections": "net/minecraft/world/level/block/RailState.updateConnections(Lnet/minecraft/world/level/block/state/properties/RailShape;)V",
         "RandomLookAroundGoal.start": "net/minecraft/world/entity/ai/goal/RandomLookAroundGoal.start()V",
+        "RandomStandGoal.canUse": "net/minecraft/world/entity/ai/goal/RandomStandGoal.canUse()Z",
+        "RandomStandGoal.start": "net/minecraft/world/entity/ai/goal/RandomStandGoal.start()V",
         "RandomStroll.fly": "net/minecraft/world/entity/ai/behavior/RandomStroll.fly(F)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "RandomStroll.MAX_XZ_DIST": "net/minecraft/world/entity/ai/behavior/RandomStroll.MAX_XZ_DIST",
         "RandomStroll.stroll(FII)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": "net/minecraft/world/entity/ai/behavior/RandomStroll.stroll(FII)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
@@ -3346,6 +3358,12 @@
             "26.3": "sha256:9158a06a89eda00f6ff35a7992e0d50dbca14a273b98339f4b17a06755c12106",
             "26.4-rc-1": "sha256:9158a06a89eda00f6ff35a7992e0d50dbca14a273b98339f4b17a06755c12106"
         },
+        "net/minecraft/world/entity/ai/goal/RandomStandGoal.canUse()Z": {
+            "26.3": "sha256:16b23bc592f2ae129567706214ce64efc126af4dbab3eb43717c008252ada8ff"
+        },
+        "net/minecraft/world/entity/ai/goal/RandomStandGoal.start()V": {
+            "26.3": "sha256:7519a03a0474cf2e7971a46d6b15fb86120609d952da6296bdde4f6be2d1943a"
+        },
         "net/minecraft/world/entity/ai/goal/RandomStrollGoal.DEFAULT_INTERVAL": {
             "26.3": "sha256:7b4bed2e1af33a3143fa9b97b1cb72a2c079afb9068ba361a130d4ba2d6618ab",
             "26.4-rc-1": "sha256:7b4bed2e1af33a3143fa9b97b1cb72a2c079afb9068ba361a130d4ba2d6618ab"
@@ -3490,6 +3508,21 @@
             "26.3": "sha256:90d1d20eba3cd2423da3a406ec62c9c3b1c630363f76d41b84747b0a6dcbc12d",
             "26.4-rc-1": "sha256:90d1d20eba3cd2423da3a406ec62c9c3b1c630363f76d41b84747b0a6dcbc12d"
         },
+        "net/minecraft/world/entity/animal/camel/Camel.canJump()Z": {
+            "26.3": "sha256:6db8ef6ce9ff82b7580bbec5f068a7949e05dd599b1ad5170a06b7f027047c3c"
+        },
+        "net/minecraft/world/entity/animal/camel/Camel.DASH_MINIMUM_DURATION_TICKS": {
+            "26.3": "sha256:fb6c7774e15dcc8a35f36139391778c54a66fca6b5d51871318d027c2c65dfba"
+        },
+        "net/minecraft/world/entity/animal/camel/Camel.handleStartJump(I)V": {
+            "26.3": "sha256:40ed8091a614fbd5cfd9f4ac7710935667ef811d5f18a9ad08d2affa5c0b4813"
+        },
+        "net/minecraft/world/entity/animal/camel/Camel.onPlayerJump(I)V": {
+            "26.3": "sha256:46884d7d7511cbb7e62a19b69edb9c48797db1b4759353b3c9a23fe486e856d6"
+        },
+        "net/minecraft/world/entity/animal/camel/Camel.tick()V": {
+            "26.3": "sha256:938fc2dc13773b20a386f013b7106cd3022beebb0cfe4470f6c10135b2becc73"
+        },
         "net/minecraft/world/entity/animal/camel/CamelAi$RandomSitting.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/camel/Camel;)Z": {
             "26.3": "sha256:f70fe00301cbb6cd8cf69cad809c2bbe0e2a0bbe1167a53d3f5e3ded11884018",
             "26.4-rc-1": "sha256:f70fe00301cbb6cd8cf69cad809c2bbe0e2a0bbe1167a53d3f5e3ded11884018"
@@ -3498,13 +3531,28 @@
             "26.3": "sha256:a6801e08470ac403eaa4ced9f74898768002e1a07196c4b7ce515b7191df65e1",
             "26.4-rc-1": "sha256:a6801e08470ac403eaa4ced9f74898768002e1a07196c4b7ce515b7191df65e1"
         },
+        "net/minecraft/world/entity/animal/equine/AbstractHorse.FLAG_STANDING": {
+            "26.3": "sha256:f57d681e1003620ab0cc7751fd6f1b103fb68a2e093653abecb1a0ed9fe07b74"
+        },
+        "net/minecraft/world/entity/animal/equine/AbstractHorse.getAmbientSoundInterval()I": {
+            "26.3": "sha256:671740efe58d02d7661ac69074ecffefa1edceac79e26c419ec7fe33ac1ff635"
+        },
         "net/minecraft/world/entity/animal/equine/AbstractHorse.handleEating(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)Z": {
             "26.3": "sha256:f2af57df014c950fcfcc772d78b9039c72ff9c915d6b653d45f392b5df98bdb2",
             "26.4-rc-1": "sha256:ad99e22c0239a78b32d2210698a3773be656cca2e977e34897d5c8cffe786fd4"
         },
+        "net/minecraft/world/entity/animal/equine/AbstractHorse.makeMad()V": {
+            "26.3": "sha256:c48a68f28e3c1f9e023e966beb59716e9ae4f7d3f2986dac61c63ff3cd8f342a"
+        },
+        "net/minecraft/world/entity/animal/equine/AbstractHorse.standIfPossible()V": {
+            "26.3": "sha256:1fc0737b3ea6b5c1d3b589928d0411d1ecbafb6f2f9ea54c137e8f0257864c9c"
+        },
         "net/minecraft/world/entity/animal/equine/AbstractHorse.tameWithName(Lnet/minecraft/world/entity/player/Player;)Z": {
             "26.3": "sha256:12a9f13524941be6ca8d37239d5a8f3945d49fdc33de4e9a08c8df82d5327054",
             "26.4-rc-1": "sha256:12a9f13524941be6ca8d37239d5a8f3945d49fdc33de4e9a08c8df82d5327054"
+        },
+        "net/minecraft/world/entity/animal/equine/AbstractHorse.tick()V": {
+            "26.3": "sha256:45cc4c6dce6b8f95c849cbdfb3f24be136d4a33d0bd17fa0ef3cffa5d3faa71f"
         },
         "net/minecraft/world/entity/animal/equine/Llama.getInventoryColumns()I": {
             "26.3": "sha256:04ad80c3ea398b7b5f68942b62726697d98375eca20c4f9ccb0df8c3c50dee3f",

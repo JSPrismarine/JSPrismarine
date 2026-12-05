@@ -2,9 +2,10 @@
 
 /**
  * Java Edition clients riding: a rider saddles a tamed horse, gets on, opens its inventory
- * screen and jumps it, which a watching client hears, and a rower paddles a boat, which the
- * watching client sees as the boat's paddle data. The horse and the boat are the Bedrock pack's,
- * so the file is tagged `real-data`.
+ * screen and jumps it, which a watching client hears and sees rear, a rider dashes a camel, which
+ * the watching client sees in the camel's dash data, and a rower paddles a boat, which the
+ * watching client sees as the boat's paddle data. The horse, the camel and the boat are the
+ * Bedrock pack's, so the file is tagged `real-data`.
  */
 import {
     AddEntity,
@@ -20,6 +21,7 @@ import {
     Sound
 } from '@jsprismarine/protocol/java/packet/play';
 import { ENTITY_DATA, ENTITY_TYPES, ITEMS } from '@jsprismarine/protocol/java/versions/newest';
+import { Item } from '@jsprismarine/prismarine/item/Item';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { JavaClient } from '../java/JavaClient';
@@ -81,7 +83,7 @@ describe('java-riding', { tags: ['real-data'] }, () => {
         await untilReceived(seated, 'the client was never seated on its vehicle');
     };
 
-    it("opens a tamed horse's inventory screen with its saddle in it, and plays its jump", async () => {
+    it("opens a tamed horse's inventory screen with its saddle in it, plays its jump and rears it", async () => {
         const rider = await loopback.joinJava('Rider');
         const horse = await summonBeside(rider, 'horse', (type) => type === 'minecraft:horse');
         // Grown and tamed, whatever its spawn rolled: a summoned horse may be a wild foal.
@@ -111,12 +113,55 @@ describe('java-riding', { tags: ['real-data'] }, () => {
         rider.send(ContainerCloseServerbound, { window });
 
         const heard = watcher.next(Sound, ({ sound }) => sound.id === 'minecraft:entity.horse.jump');
+        // A horse's flags hold its stand at bit 32, which Java's `AbstractHorse.FLAG_STANDING` names.
+        const flags = ENTITY_DATA.fieldOf('minecraft:horse', 'AbstractHorse.DATA_ID_FLAGS')?.index;
+        const reared = watcher.next(
+            SetEntityData,
+            ({ entityId, entries }) =>
+                entityId === horse && entries.some((entry) => entry.index === flags && entry.value === 32)
+        );
         rider.send(PlayerCommand, {
             entityId: ownId(rider),
             action: PlayerCommandAction.StartRidingJump,
             data: 80
         });
         await untilReceived(heard, "the watcher never heard the horse's jump");
+        await untilReceived(reared, 'the watcher never saw the horse rear');
+    });
+
+    it('shows a watcher the dash of a camel its rider jumps', async () => {
+        const rider = await loopback.joinJava('Dasher');
+        const camelId = await summonBeside(rider, 'camel', (type) => type === 'minecraft:camel');
+        const { runtime } = loopback.server.getWorldManager().getEntryWorld().dataEntities();
+        const camel = runtime.byId(camelId);
+        if (camel === undefined) throw new Error('the server holds no camel by that id');
+        // Grown and saddled, whatever its spawn rolled.
+        camel.instance.raise('minecraft:ageable_grow_up', 'self', 'test');
+        await loopback.tick();
+        runtime.writeInventorySlot(camel, 0, new Item({ name: 'minecraft:saddle', count: 1 }));
+        await loopback.untilJava(
+            () => camel.instance.hasComponent('minecraft:is_saddled'),
+            'the camel was never saddled'
+        );
+        const seated = rider.next(
+            SetPassengers,
+            (link) => link.vehicle === camelId && link.passengers.includes(ownId(rider))
+        );
+        expect((await loopback.command('ride Dasher mount @e[type=camel,limit=1]')).ran).toBe(true);
+        await untilReceived(seated, 'the rider was never seated on the camel');
+
+        const dash = ENTITY_DATA.fieldOf('minecraft:camel', 'Camel.DASH')?.index;
+        const dashing = watcher.next(
+            SetEntityData,
+            ({ entityId, entries }) =>
+                entityId === camelId && entries.some((entry) => entry.index === dash && entry.value === true)
+        );
+        rider.send(PlayerCommand, {
+            entityId: ownId(rider),
+            action: PlayerCommandAction.StartRidingJump,
+            data: 80
+        });
+        await untilReceived(dashing, 'the watcher never saw the camel dash');
     });
 
     it("shows a watcher the paddle its rower rows a boat's with", async () => {

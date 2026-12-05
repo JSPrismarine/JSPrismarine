@@ -2132,8 +2132,8 @@ export const mountPathing = goal<{
  *
  * Java's `RunAroundLikeCrazyGoal` bucks on a 1-in-50 chance per tick while the
  * horse is untamed. With a player on its back the temper roll decides whether
- * the horse tames instead; otherwise it grows more patient and throws every
- * rider off.
+ * the horse tames instead; otherwise it grows more patient, throws every
+ * rider off and gets angry, which rears a horse.
  */
 export const runAroundLikeCrazy = goal<{ readonly speedMultiplier: number }>({
     name: 'minecraft:behavior.run_around_like_crazy',
@@ -2163,6 +2163,7 @@ export const runAroundLikeCrazy = goal<{ readonly speedMultiplier: number }>({
                     return;
                 }
                 support.world.ejectRiders?.();
+                support.world.makeMad?.();
             }
         };
     }

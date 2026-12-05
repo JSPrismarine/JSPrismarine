@@ -1901,6 +1901,16 @@
             "reason": "Java's Phantom.updatePhantomSizeInfo sets the attack damage to 6 plus the phantom's size, so the dumped 2 is the monster default. Bedrock writes the 6 of a size-0 phantom.",
             "reference": "Java Mob.doHurtTarget (the attack_damage attribute), IronGolem.doHurtTarget and HoglinBase.hurtAndThrowTarget (damage / 2 + nextInt(damage)), CaveSpider, Bee, WitherSkeleton and Husk doHurtTarget; docs/adr/0001-entity-stat-authority.md"
         },
+        "mount-stance-shown-to-bedrock:minecraft:camel": {
+            "kind": "deferred",
+            "reason": "The server keeps a horse's stand and a camel's dash and shows them to Java clients, but sends a Bedrock client nothing of either. Which actor flag or data BDS sends for them waits on a capture of a rearing horse and a dashing camel from each pinned server, which needs the exchange driver to tame and saddle a mount.",
+            "reference": "TODO-ISSUE"
+        },
+        "mount-stance-shown-to-bedrock:minecraft:horse": {
+            "kind": "deferred",
+            "reason": "The server keeps a horse's stand and a camel's dash and shows them to Java clients, but sends a Bedrock client nothing of either. Which actor flag or data BDS sends for them waits on a capture of a rearing horse and a dashing camel from each pinned server, which needs the exchange driver to tame and saddle a mount.",
+            "reference": "TODO-ISSUE"
+        },
         "not-pickable-from-inside:minecraft:creaking": {
             "kind": "intentional",
             "reason": "Input handling (category 2 of docs/data-driven/parity.md): which entity a crosshair inside a box picks follows the player's device, not the server. Java decides it only in the client: Entity.canBePickedFromInside is read by ProjectileUtil.getEntityHitResult(Entity, Vec3, Vec3, AABB, Predicate, double), which no class of the pinned 26.3 server jar calls (the client's GameRenderer.pick does), and the server takes a blow from a player standing inside the box at reach 0 either way.",

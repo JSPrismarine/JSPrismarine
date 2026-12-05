@@ -324,6 +324,7 @@ export const goalWorldOf = (entity: MobBody, scene: EntityScene): Required<GoalW
         dismount: () => scene.dismount(entity),
         ejectRiders: () => scene.ejectRiders(entity),
         tameBy: (player) => scene.tameMount(entity, player),
+        makeMad: () => scene.makeMad(entity),
         pickUp: (item, count, options) => scene.pickUp(entity, item, count, options),
         canPickUpLoot: () => scene.canPickUpLoot(entity),
         craftInto: (inputIdentifier, outputIdentifier, availableInput, wantedOutput) =>

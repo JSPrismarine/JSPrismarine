@@ -682,11 +682,19 @@ const BABY_FIELDS = [
 ] as const;
 
 /**
+ * The bit of a horse's flags that stands it on its hind legs.
+ * @javaSource AbstractHorse.FLAG_STANDING
+ */
+const JAVA_HORSE_STANDING = 32;
+
+/**
  * An entity's state as Java's entity data: the shared flags byte and the pose, whether it is a
  * baby, then the bed, the beam and the villager data the state carries and the type has fields
- * for, and a boat's paddles.
+ * for, a boat's paddles, a horse's flags and a camel's dash.
  * @javaSee AbstractBoat.DATA_ID_PADDLE_LEFT
  * @javaSee AbstractBoat.DATA_ID_PADDLE_RIGHT
+ * @javaSee AbstractHorse.DATA_ID_FLAGS
+ * @javaSee Camel.DASH
  * @param state - The state.
  * @param javaType - The Java entity type the client was shown, such as `minecraft:villager`,
  * which says where each field goes. Without one, nothing is sent.
@@ -757,6 +765,17 @@ export const javaEntityDataOf = (
         const at = javaFieldIndex(javaType, field, JavaEntityDataSerializer.Boolean, tables);
         if (at !== undefined) entries.push({ index: at, serializer: JavaEntityDataSerializer.Boolean, value: rowing });
     }
+    // A horse's flags, of which the server shows the stand; a client rears the horse while it is set.
+    const horseFlagsAt = javaFieldIndex(javaType, 'AbstractHorse.DATA_ID_FLAGS', JavaEntityDataSerializer.Byte);
+    if (horseFlagsAt !== undefined)
+        entries.push({
+            index: horseFlagsAt,
+            serializer: JavaEntityDataSerializer.Byte,
+            value: state.standing === true ? JAVA_HORSE_STANDING : 0
+        });
+    const dashAt = javaFieldIndex(javaType, 'Camel.DASH', JavaEntityDataSerializer.Boolean);
+    if (dashAt !== undefined)
+        entries.push({ index: dashAt, serializer: JavaEntityDataSerializer.Boolean, value: state.dashing === true });
     return entries;
 };
 

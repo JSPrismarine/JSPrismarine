@@ -818,6 +818,7 @@ describe('minecraft:behavior.run_around_like_crazy', () => {
             world: {
                 riders: () => [player],
                 ejectRiders: () => calls.push('eject'),
+                makeMad: () => calls.push('mad'),
                 tameBy: (mob) => calls.push(`tame ${mob.id}`)
             },
             at: { x: 16.5, y: 1, z: 16.5 },
@@ -829,13 +830,13 @@ describe('minecraft:behavior.run_around_like_crazy', () => {
         return { harness, calls };
     };
 
-    it("throws the player off and grows 5 more patient when Java's temper roll fails", () => {
+    it("throws the player off, gets mad and grows 5 more patient when Java's temper roll fails", () => {
         const { harness, calls } = buckingHorse(0);
 
         for (let tick = 0; tick < 4 && calls.length === 0; tick++) harness.tick();
 
         // nextInt(100) of 0 is not below a fresh horse's temper of 0.
-        expect(calls).toEqual(['eject']);
+        expect(calls).toEqual(['eject', 'mad']);
         expect(temperOfMount(harness.entity)).toBe(5);
     });
 

@@ -330,6 +330,7 @@ import { changeVillagerProfession, villagerProfessionOf } from './villagerProfes
 import { PADDLE_LEFT, PADDLE_RIGHT, RideIndex } from './riding';
 import { mobSlotHolder } from '../../inventory/slotAddress';
 import { clickRefusal, rideableOf, riderSeatOf, sameSeat, seatRefusal } from './boarding';
+import { RandomStands, dashCooldownOf, rears, standIfPossible, startDash, tickDash, tickStand } from './mountStance';
 import { TouchBoarding } from './touchBoarding';
 import type { GroundVector, MoveKeys } from './riderInput';
 import { moveIntentOf } from './riderInput';
@@ -1136,6 +1137,8 @@ export class EntityRuntime implements EntityScene {
     };
     /** The movement keys each player last said it holds, which a minecart it rides in front of reads. */
     private readonly moveKeys = new Map<number, MoveKeys>();
+    /** Each rearing horse's idle stand, Java's `RandomStandGoal`. */
+    private readonly randomStands = new RandomStands();
     /** The boats and minecarts that seat the mobs they touch, and who may board again when. */
     private readonly touchBoarding = new TouchBoarding({
         gameTime: () => this.world.level.gameTime(),
@@ -2586,6 +2589,7 @@ export class EntityRuntime implements EntityScene {
         // Not through `setFuse`: an undo adds the entity back through `restore`, which starts its fuse again.
         this.fuses.delete(id);
         this.rides.remove(id);
+        this.randomStands.forget(id);
         this.lavaRideStarts.delete(id);
         this.leashHolders.delete(id);
         if (reason !== 'chunk unload') {
@@ -2910,6 +2914,7 @@ export class EntityRuntime implements EntityScene {
         const bed = entity.body.sleepingPos;
         if (bed !== undefined && !isBed(this.world.blocks.get(bed)?.identifier)) this.stopSleeping(entity);
         this.tickBrain(entity);
+        this.tickMountStance(entity);
         // Java's `Mob.serverAiStep` ticks the navigation every tick, after the goals and the brain,
         // whether or not a goal ticked this tick.
         sweepNavigation(entity.instance);
@@ -4272,6 +4277,8 @@ export class EntityRuntime implements EntityScene {
             this.disablePiglinAdmirationAfterDamage(entity);
         }
         if (result.amount > 0 && !result.died) this.brainWasHurt(entity, intent);
+        // Java's `AbstractHorse.hurtServer` rears one blow in three.
+        if (result.amount > 0 && rears(entity) && this.world.random.nextInt(3) === 0) standIfPossible(entity);
         if (result.died) {
             this.setDying(entity.id, true);
             if (clientOwnsMovement(entity.identifier)) {
@@ -5977,9 +5984,10 @@ export class EntityRuntime implements EntityScene {
 
     /**
      * Starts the leap of the mount a player steers, as Java hands a riding jump to a mount that
-     * jumps on its rider's command: one with `minecraft:can_power_jump` and a saddle on plays its
-     * jump sound for everyone near. The leap itself is the rider's client's, which moves the mount
-     * it steers and reports where it went.
+     * jumps on its rider's command, with a saddle on. A camel, with `minecraft:dash_action`, dashes
+     * and waits out its cooldown. A mount with `minecraft:can_power_jump` rears if it is one that
+     * does and plays its jump sound for everyone near. The leap itself is the rider's client's,
+     * which moves the mount it steers and reports where it went.
      *
      * @param playerId - The player who steers.
      * @param strength - How long the jump key was held, from 1 to 100; no more makes no leap.
@@ -5992,12 +6000,59 @@ export class EntityRuntime implements EntityScene {
         const vehicleId = this.rides.vehicleOf(playerId);
         const mount = vehicleId === undefined ? undefined : this.store.get(vehicleId);
         if (mount === undefined || this.controllingPlayerOf(mount) !== playerId) return false;
+        const dashCooldown = dashCooldownOf(mount);
+        if (dashCooldown !== undefined) return startDash(mount, dashCooldown);
         // Java's `AbstractHorse.canJump`: a horse leaps only with a saddle on.
         const { instance } = mount;
         if (!instance.hasComponent('minecraft:can_power_jump') || !instance.hasComponent('minecraft:is_saddled'))
             return false;
+        standIfPossible(mount);
         this.playEntitySound(mount.id, mount.position, 'jump');
         return true;
+    }
+
+    /**
+     * Angers a horse, as a failed taming does once its rider is thrown: it rears, when it is one
+     * that does, and plays its angry sound. A horse already standing is left as it is.
+     *
+     * @param mount - The horse.
+     * @javaSource AbstractHorse.makeMad
+     */
+    public makeMad(mount: MobBody): void {
+        const entity = this.store.get(mount.id);
+        if (entity === undefined || entity.body.standTicks > 0) return;
+        standIfPossible(entity);
+        this.playEntitySound(entity.id, entity.position, 'mad');
+    }
+
+    /**
+     * A horse's idle stand and the count of its stand, and a camel's dash ending and its cooldown,
+     * in the order Java's `AbstractHorse.tick` and `Camel.tick` run them, after the goals.
+     *
+     * Java's goal selector asks `RandomStandGoal` on every other tick, which the entity's id
+     * staggers.
+     *
+     * @javaSee AbstractHorse.tick
+     * @javaSee Camel.tick
+     */
+    private tickMountStance(entity: DataEntity): void {
+        const gameTime = this.world.level.gameTime();
+        if (
+            entity.runsGoals &&
+            (gameTime + entity.id) % 2 === 0 &&
+            this.randomStands.tick(entity, (bound) => this.world.random.nextInt(bound))
+        )
+            this.playEntitySound(entity.id, entity.position, 'ambient');
+        tickStand(entity);
+        const cooldown = dashCooldownOf(entity);
+        if (cooldown === undefined || (entity.body.dashCooldown === 0 && !entity.body.dashing)) return;
+        const { conditions } = entity.body;
+        const settled =
+            conditions.has('on_ground') ||
+            conditions.has('in_water') ||
+            conditions.has('in_lava') ||
+            this.rides.vehicleOf(entity.id) !== undefined;
+        if (tickDash(entity, cooldown, settled)) this.playEntitySound(entity.id, entity.position, 'dash_ready');
     }
 
     /**

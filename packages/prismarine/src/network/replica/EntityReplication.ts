@@ -105,8 +105,17 @@ const UNSHOWN_FIELDS: ReadonlySet<string> = new Set([
     'statusEffectClock',
     'condition:on_ground',
     'steeredBy',
-    'paddles'
+    'paddles',
+    'standTicks',
+    'dashing',
+    'dashCooldown'
 ]);
+
+/** The bit of a shown stance that says a horse stands on its hind legs. */
+const STANCE_STANDING = 1;
+
+/** The bit of a shown stance that says a camel dashes. */
+const STANCE_DASHING = 2;
 
 /** What a dropped stack's metadata projects to: nothing beyond its box. */
 /**
@@ -153,6 +162,8 @@ type Shown = {
     readonly shownSince: number;
     /** How often its movement is synced; see {@link syncIntervalOf}. */
     readonly syncInterval: SyncInterval;
+    /** Whether a horse stands and a camel dashes, as its viewers were last shown, in stance bits. */
+    stance: number;
 };
 
 /**
@@ -180,13 +191,18 @@ const syncIntervalOf = (identifier: string): SyncInterval => java_entity_trackin
 const trackingRangeOf = (identifier: string): number =>
     java_entity_tracking[identifier]?.clientTrackingRange ?? ACTOR_TRACKING_RANGE_CHUNKS;
 
-/** The state a presenter of another edition shows, from the shown metadata, the villager data and the paddles. */
-const shownStateOf = (shown: Pick<Shown, 'metadata' | 'villager' | 'paddles'>): ShownEntityState => ({
+/**
+ * The state a presenter of another edition shows, from the shown metadata, the villager data, the
+ * paddles and the stance.
+ */
+const shownStateOf = (shown: Pick<Shown, 'metadata' | 'villager' | 'paddles' | 'stance'>): ShownEntityState => ({
     ...shownEntityStateOf(shown.metadata),
     ...(shown.villager === undefined ? {} : { villager: shown.villager }),
     ...(shown.paddles === 0
         ? {}
-        : { paddles: { left: (shown.paddles & PADDLE_LEFT) !== 0, right: (shown.paddles & PADDLE_RIGHT) !== 0 } })
+        : { paddles: { left: (shown.paddles & PADDLE_LEFT) !== 0, right: (shown.paddles & PADDLE_RIGHT) !== 0 } }),
+    ...((shown.stance & STANCE_STANDING) === 0 ? {} : { standing: true }),
+    ...((shown.stance & STANCE_DASHING) === 0 ? {} : { dashing: true })
 });
 
 /** What entity replication needs of its world and server. */
@@ -504,10 +520,13 @@ export class EntityReplication {
             }
         }
 
-        // A boat's paddles, which only an edition whose clients turn them from entity data shows.
+        // A boat's paddles, a horse's stand and a camel's dash, which only an edition whose clients
+        // draw them from entity data shows.
         const paddles = fields.has('paddles') ? this.paddlesOf(held) : known.paddles;
-        const paddlesChanged = paddles !== known.paddles;
+        const stance = fields.has('standTicks') || fields.has('dashing') ? this.stanceOf(held) : known.stance;
+        const dataChanged = paddles !== known.paddles || stance !== known.stance;
         known.paddles = paddles;
+        known.stance = stance;
 
         // An entity visited with nothing written is one whose leash holder came or went.
         const leashOnly = fields.size === 0 && slots.size === 0;
@@ -520,7 +539,7 @@ export class EntityReplication {
             metadataSent = this.showMetadata(known, view, player);
             if (metadataSent) sends.push(this.sendMetadata(entity, known));
         }
-        if (paddlesChanged && !metadataSent) {
+        if (dataChanged && !metadataSent) {
             sends.push(
                 this.ports.presentToTracked(entity, (presenter) =>
                     presenter.showEntityState(entity, shownStateOf(known))
@@ -562,6 +581,13 @@ export class EntityReplication {
      */
     private paddlesOf(held: HeldEntity): number {
         return optionalNumberField('paddles')(this.replica.field(held, 'paddles') ?? null) ?? 0;
+    }
+
+    /** Whether the replica holds a horse standing and a camel dashing, in stance bits. */
+    private stanceOf(held: HeldEntity): number {
+        const standing = (optionalNumberField('standTicks')(this.replica.field(held, 'standTicks') ?? null) ?? 0) > 0;
+        const dashing = this.replica.field(held, 'dashing') === true;
+        return (standing ? STANCE_STANDING : 0) | (dashing ? STANCE_DASHING : 0);
     }
 
     /**
@@ -795,7 +821,8 @@ export class EntityReplication {
             vehicle: this.replica.vehicleOf(held),
             paddles: this.paddlesOf(held),
             shownSince: this.tick,
-            syncInterval: syncIntervalOf(held.identifier)
+            syncInterval: syncIntervalOf(held.identifier),
+            stance: this.stanceOf(held)
         };
         applyActorMetadataProjection(shown, projection);
         if (player !== undefined) this.showMetadata(shown, view, player);
