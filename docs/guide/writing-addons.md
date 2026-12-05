@@ -110,8 +110,10 @@ and versions the server offers.
 Beside <!-- fact:addons.requiredKeys -->`description`, `minServer` and `license`<!-- /fact -->, the
 file takes only the listing keys
 <!-- fact:addons.listingKeys -->`title`, `tags`, `authors`, `screenshots`, `deprecated` and `replacedBy`<!-- /fact -->,
-which the [addon tools' README](../../packages/addon-tools/README.md#the-listing) describes. Any
-other key fails the build, so a version written here by mistake cannot disagree with the manifest.
+which the [addon tools' README](../../packages/addon-tools/README.md#the-listing) describes, and
+<!-- fact:addons.installKeys -->`dependencies`<!-- /fact -->, which [Depend on other addons](#depend-on-other-addons)
+describes. Any other key fails the build, so a version written here by mistake cannot disagree
+with the manifest.
 
 The listing keys fill in the addon's page in the [marketplace](../addons/README.md):
 
@@ -126,6 +128,37 @@ The listing keys fill in the addon's page in the [marketplace](../addons/README.
 
 A square <!-- fact:addons.iconFile -->`pack_icon.png`<!-- /fact --> in the folder is the addon's
 icon. [Listing an addon](listing-addons.md) covers each key and the review a listing goes through.
+
+## Depend on other addons
+
+An addon that needs another one, such as a tab list that shows the placeholders another addon
+provides, names it in `dependencies`:
+
+```json
+{
+    "description": "Renames the entries in the player list from templates.",
+    "minServer": "0.28.1",
+    "license": "MIT",
+    "dependencies": {
+        "standard-placeholders": "^1.0.0",
+        "you/your-addons/warps": "~2.1.0"
+    }
+}
+```
+
+Each key is an install id, as `addon install` takes it: a bare name is one of JSPrismarine's own
+addons, and `<owner>/<repo>/<name>` one from another repository. Each value is a version range,
+read as [Installing addons](installing-addons.md#version-ranges) describes. `addon install` installs
+the addons your addon needs, and refuses to remove one while your addon is installed.
+[Dependencies](installing-addons.md#dependencies) covers what an owner sees.
+
+A server that does not read `dependencies` refuses an `addon.json` that has it, so set `minServer`
+to a release that does. An install from a source then picks an older version of your addon on an
+older server instead of failing.
+
+The manifest's own `dependencies` list packs by UUID. They decide the order packs load in, and
+let a behavior pack name the resource pack it ships with, but no index records a pack's UUID, so
+they install nothing. List an addon in `addon.json` to have the server install it.
 
 ## The README
 

@@ -9,7 +9,7 @@ import { parseManifest } from '@jsprismarine/packs/manifest';
 import { writeZip } from '@jsprismarine/packs/zip';
 
 import type { AddonCommand, AddonIndexEntry, AddonListing } from './addonIndex';
-import { isAddonInstallId, isAddonName, isAddonVersion, packFileName } from './addonIndex';
+import { isAddonInstallId, isAddonName, isAddonRange, isAddonVersion, packFileName } from './addonIndex';
 import { ADDON_SOURCE_ENTRIES, ADDON_SOURCE_MAP_EXTENSION, isTypeScriptAddon } from './compile';
 import { isRecord } from './isRecord';
 import { fileUrl } from './url';
@@ -72,6 +72,11 @@ export interface AddonMetadata {
     readonly deprecated?: string;
     /** The install id of the addon that replaces this one, such as `warps-plus` or `owner/repo/name`. */
     readonly replacedBy?: string;
+    /**
+     * The addons this one needs, by install id, each with the range of versions it runs with, such
+     * as `{ "standard-placeholders": "^1.0.0" }`. A server installs them with it.
+     */
+    readonly dependencies?: Readonly<Record<string, string>>;
 }
 
 /** The keys every `addon.json` has. */
@@ -90,6 +95,9 @@ export const ADDON_JSON_OPTIONAL_KEYS = [
     'deprecated',
     'replacedBy'
 ] as const satisfies readonly (keyof AddonMetadata)[];
+
+/** The keys an `addon.json` may add for the server's installer, beside the listing's. */
+export const ADDON_JSON_INSTALL_KEYS = ['dependencies'] as const satisfies readonly (keyof AddonMetadata)[];
 
 /** An addon read from its folder and checked. */
 export interface Addon extends AddonMetadata {
@@ -131,7 +139,11 @@ export interface AddonListingFiles {
     readonly screenshots: readonly (AddonReleaseFile & { readonly alt: string; readonly file: string })[];
 }
 
-const METADATA_KEYS: readonly string[] = [...ADDON_JSON_REQUIRED_KEYS, ...ADDON_JSON_OPTIONAL_KEYS];
+const METADATA_KEYS: readonly string[] = [
+    ...ADDON_JSON_REQUIRED_KEYS,
+    ...ADDON_JSON_OPTIONAL_KEYS,
+    ...ADDON_JSON_INSTALL_KEYS
+];
 
 const sha256Of = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
@@ -244,6 +256,8 @@ export const parseAddonMetadata = (addon: string, bytes: Uint8Array): AddonMetad
         return { file, alt };
     });
 
+    const dependencies = parseAddonDependencies(value.dependencies, fail);
+
     return {
         ...metadata,
         ...(title === undefined ? {} : { title }),
@@ -251,8 +265,38 @@ export const parseAddonMetadata = (addon: string, bytes: Uint8Array): AddonMetad
         ...(authors === undefined ? {} : { authors }),
         ...(screenshots === undefined ? {} : { screenshots }),
         ...(deprecated === undefined ? {} : { deprecated }),
-        ...(replacedBy === undefined ? {} : { replacedBy })
+        ...(replacedBy === undefined ? {} : { replacedBy }),
+        ...(dependencies === undefined ? {} : { dependencies })
     };
+};
+
+/**
+ * Reads `dependencies` as `addon.json` and a server's `addons.lock.json` hold it: an object whose
+ * keys are install ids and whose values are ranges `addons.json` takes.
+ *
+ * @param value - The key's value, or undefined when the file has none.
+ * @param fail - Makes the error to throw from a problem that starts with `dependencies`.
+ * @returns The dependencies, or undefined when there were none to read.
+ */
+export const parseAddonDependencies = (
+    value: unknown,
+    fail: (problem: string) => Error
+): Readonly<Record<string, string>> | undefined => {
+    if (value === undefined) return undefined;
+    if (!isRecord(value)) throw fail('dependencies must be an object of install ids and ranges');
+    const dependencies: Record<string, string> = {};
+    for (const [id, range] of Object.entries(value)) {
+        if (!isAddonInstallId(id))
+            throw fail(
+                `dependencies names ${JSON.stringify(id)}, which is not an install id such as warps or owner/repo/warps`
+            );
+        if (typeof range !== 'string' || !isAddonRange(range))
+            throw fail(
+                `dependencies gives ${id} ${JSON.stringify(range)}, not a range such as ^1.0.0, ~1.0.0, 1.0.0 or *`
+            );
+        dependencies[id] = range;
+    }
+    return dependencies;
 };
 
 /** The text of a README's first `#` heading outside front matter and code fences, if it has one. */
