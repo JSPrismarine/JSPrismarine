@@ -31,6 +31,7 @@ import { itemFromContent } from '../../item/itemFromContent';
 import { stemTarget } from '../../world/portal/DimensionTravel';
 import type { World } from '../../world/World';
 import { isSummonable } from '../vanillaCommands';
+import { BORN_EVENT, summonedBabyOf } from './summonedBaby';
 import { targetDataAccess } from './targetData';
 import type { Scoreboard } from '../../world/Scoreboard';
 import type { ShownLookAt } from '../../player/presenter/SessionPresenter';
@@ -177,20 +178,29 @@ const summonDataEntity = (
     typed: string,
     position: Vector3,
     rotation: Rotation,
-    name: string | undefined
+    name: string | undefined,
+    nbt: NbtCompoundTag | undefined
 ): EntityRef | undefined => {
     const live = world.dataEntities();
-    if (live === undefined || !isSummonable(live.runtime.content().entities.registry.get(typed))) return undefined;
+    if (live === undefined) return undefined;
+    const { registry } = live.runtime.content().entities;
+    if (!isSummonable(registry.get(typed))) return undefined;
 
     const identifier = spawnIdentifierOf(typed);
-    if (!live.runtime.content().entities.registry.has(identifier)) return undefined;
+    const type = registry.get(identifier);
+    if (type === undefined) return undefined;
 
+    const baby = nbt === undefined ? undefined : summonedBabyOf(type, nbt);
     const spawned = live.runtime.spawn(
         identifier,
         { x: position.x, y: position.y, z: position.z },
-        { yaw: rotation.yaw, pitch: 0 }
+        { yaw: rotation.yaw, pitch: 0, ...(baby === undefined ? {} : { event: BORN_EVENT }) }
     );
     if (spawned === undefined) return undefined;
+    // The born event starts the baby's growth at the pack's full duration; `Age` says how much is
+    // left. A pack baby with no `minecraft:ageable`, such as the skeleton horse's, never grows.
+    if (typeof baby === 'number' && spawned.instance.hasComponent('minecraft:ageable'))
+        spawned.instance.componentState.write('minecraft:ageable', { remaining: baby, paused: false });
 
     // The runtime showed the spawn while it was still inside `spawn`, so its actor is already
     // there by the time this reads it back.
@@ -280,7 +290,7 @@ export const entityCommandHost = (server: Server, scoreboard: () => Scoreboard):
             const typed = type.includes(':') ? type : `minecraft:${type}`;
             const world = worldOf(server, options.dimension ?? 'minecraft:overworld');
 
-            const summoned = summonDataEntity(world, typed, position, rotation, options.name);
+            const summoned = summonDataEntity(world, typed, position, rotation, options.name, nbt);
             if (summoned === undefined || nbt === undefined) return summoned;
             // Java loads the tag onto the new entity, as `/data merge entity` would.
             const target = { kind: 'entity', entity: summoned } as const;

@@ -3247,6 +3247,10 @@
             "jsprismarine:dist": "./dist/command/host/support.js",
             "default": "./src/command/host/support.ts"
         },
+        "./command/host/summonedBaby": {
+            "jsprismarine:dist": "./dist/command/host/summonedBaby.js",
+            "default": "./src/command/host/summonedBaby.ts"
+        },
         "./editions/bedrock/LoginIdentity": {
             "jsprismarine:dist": "./dist/editions/bedrock/LoginIdentity.js",
             "default": "./src/editions/bedrock/LoginIdentity.ts"
