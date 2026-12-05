@@ -10,12 +10,14 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { Commands } from '@jsprismarine/protocol/java/packet/play';
 import { JAVA_PREVIEW_RELEASE, NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { JavaClient } from '../java/JavaClient';
 import type { LoopbackServer } from '../testing/loopbackServer.test-utils';
 import { startLoopbackServer } from '../testing/loopbackServer.test-utils';
+import { untilJavaReceived } from './scenarioSupport.test-utils';
 
 const preview = JAVA_PREVIEW_RELEASE === NEWEST_JAVA_RELEASE ? undefined : JAVA_PREVIEW_RELEASE;
 
@@ -65,6 +67,19 @@ describe.skipIf(preview === undefined || previewDatapack === undefined || !exist
             expect(await loopback.javaStatus()).toMatchObject({
                 version: { name: preview!.minecraftVersion, protocol: preview!.protocolVersion }
             });
+        });
+
+        it("is sent the command tree in the preview's argument types when it becomes an operator", async () => {
+            const tree = java.next(Commands);
+            expect((await loopback.command('op Alex')).ran).toBe(true);
+
+            const { nodes, rootIndex } = await untilJavaReceived(loopback, tree, 'the command tree never came');
+            const commands = nodes[rootIndex]!.children.map((index) => nodes[index]!.name);
+            expect(commands).toEqual(expect.arrayContaining(['gamemode', 'help', 'teleport']));
+            const known = new Set(preview!.tables.COMMAND_ARGUMENT_TYPES.entries);
+            const parsers = nodes.flatMap(({ argument }) => (argument === null ? [] : [argument.parser]));
+            expect(parsers).toContain('minecraft:integer');
+            expect(parsers.filter((parser) => !known.has(parser))).toEqual([]);
         });
 
         it('tells a client of the release that it is outdated', async () => {
