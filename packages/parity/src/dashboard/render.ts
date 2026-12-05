@@ -1,5 +1,5 @@
 import type { AllowListEntry } from '../allowlist.ts';
-import { ALL_FAMILIES, FAMILIES, familyOf } from '../families.ts';
+import { ALL_FAMILIES, FAMILIES, familyOf, isFamily, playsOnPreview } from '../families.ts';
 import type { ParityMeasurement } from '../progress.ts';
 
 /** One test as the Vitest JSON reporter records it. */
@@ -85,6 +85,49 @@ const emptyCounts = (): FamilyCounts => ({
     defects: 0
 });
 
+/** What a run on the Java preview reported, for the dashboard's column for that release. */
+export interface PreviewRun {
+    /** The preview's release id, which heads its column. */
+    readonly release: string;
+    /** The preview run's Vitest JSON report. */
+    readonly report: VitestJsonReport;
+}
+
+/**
+ * Counts one report's tests per family into `row`, and the allow-list entries a run checks: the
+ * default's rows, with the preview's own rows standing in for the default's on a preview run.
+ */
+const countRun = (
+    report: VitestJsonReport,
+    allowList: readonly AllowListEntry[],
+    preview: boolean,
+    row: (family: string) => FamilyCounts
+): void => {
+    for (const file of report.testResults) {
+        for (const test of file.assertionResults) {
+            const counts = row(familyOf(test.ancestorTitles[0] ?? '') ?? '(other)');
+            if (test.status === 'passed') counts.passed += 1;
+            else if (test.status === 'failed') counts.failed += 1;
+            // Vitest reports a skipped test as `skipped` or `pending` depending on how it was
+            // skipped; both mean the comparison never ran.
+            else counts.notMeasured += 1;
+        }
+    }
+
+    const previewIds = new Set(
+        allowList.filter((entry) => entry.release === 'preview').map((entry) => `${entry.family} ${entry.id}`)
+    );
+    for (const entry of allowList) {
+        if (entry.release === 'preview' ? !preview : preview && previewIds.has(`${entry.family} ${entry.id}`)) {
+            continue;
+        }
+        const counts = row(entry.family);
+        if (entry.kind === 'defect') counts.defects += 1;
+        else if (entry.kind === 'deferred') counts.deferred += 1;
+        else counts.intentional += 1;
+    }
+};
+
 const entityDetailMeasurement = (measurement: ParityMeasurement): boolean =>
     measurement.family === FAMILIES.integrationEntityCoverage && measurement.name.startsWith('entity:');
 
@@ -99,13 +142,18 @@ const measurementRow = ({ family, name, value }: ParityMeasurement): string => `
  * comparison for reads "no tests" instead of vanishing. A test whose top-level describe is not
  * a family id is filed under `(other)`.
  *
+ * With a {@link PreviewRun}, a last column gives each family's status on the Java preview, from
+ * that run's report and the allow list's preview rows; a family the preview does not play reads
+ * `—` there. The counts stay the default release's.
+ *
  * Pure: feed it a report and a list, get Markdown. The CI job pipes the result into the step
  * summary; the weekly job writes it to a file.
  */
 export const renderDashboard = (
     report: VitestJsonReport,
     allowList: readonly AllowListEntry[],
-    measurements: readonly ParityMeasurement[] = []
+    measurements: readonly ParityMeasurement[] = [],
+    preview?: PreviewRun
 ): string => {
     const rows = new Map<string, FamilyCounts>();
 
@@ -118,25 +166,24 @@ export const renderDashboard = (
     };
 
     for (const family of ALL_FAMILIES) row(family);
+    countRun(report, allowList, false, row);
 
-    for (const file of report.testResults) {
-        for (const test of file.assertionResults) {
-            const family = familyOf(test.ancestorTitles[0] ?? '') ?? '(other)';
-            const counts = row(family);
-            if (test.status === 'passed') counts.passed += 1;
-            else if (test.status === 'failed') counts.failed += 1;
-            // Vitest reports a skipped test as `skipped` or `pending` depending on how it was
-            // skipped; both mean the comparison never ran.
-            else counts.notMeasured += 1;
-        }
+    const previewRows = new Map<string, FamilyCounts>();
+    if (preview !== undefined) {
+        countRun(preview.report, allowList, true, (family) => {
+            const existing = previewRows.get(family);
+            if (existing) return existing;
+            const created = emptyCounts();
+            previewRows.set(family, created);
+            return created;
+        });
     }
-
-    for (const entry of allowList) {
-        const counts = row(entry.family);
-        if (entry.kind === 'defect') counts.defects += 1;
-        else if (entry.kind === 'deferred') counts.deferred += 1;
-        else counts.intentional += 1;
-    }
+    /** The preview column's cell: its status for a family both releases play, a dash otherwise. */
+    const previewCell = (family: string): string => {
+        if (preview === undefined) return '';
+        if (!isFamily(family) || !playsOnPreview(family)) return ' — |';
+        return ` ${statusOf(previewRows.get(family) ?? emptyCounts())} |`;
+    };
 
     const families = [...rows.keys()].sort();
     const total = emptyCounts();
@@ -158,14 +205,21 @@ export const renderDashboard = (
     const lines = [
         '# Parity dashboard',
         '',
-        '| Family | Status | Passed | Failed | Not measured | Intentional differences | Deferred | Known defects |',
-        '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+        `| Family | Status | Passed | Failed | Not measured | Intentional differences | Deferred | Known defects |${preview === undefined ? '' : ` Java ${preview.release} |`}`,
+        `| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |${preview === undefined ? '' : ' --- |'}`,
         ...families.map((family) => {
             const counts = rows.get(family)!;
-            return `| ${family} | ${statusOf(counts)} | ${counts.passed} | ${counts.failed} | ${counts.notMeasured} | ${counts.intentional} | ${counts.deferred} | ${counts.defects} |`;
+            return `| ${family} | ${statusOf(counts)} | ${counts.passed} | ${counts.failed} | ${counts.notMeasured} | ${counts.intentional} | ${counts.deferred} | ${counts.defects} |${previewCell(family)}`;
         }),
-        `| **total** | ${statusOf(total)} | ${total.passed} | ${total.failed} | ${total.notMeasured} | ${total.intentional} | ${total.deferred} | ${total.defects} |`,
+        `| **total** | ${statusOf(total)} | ${total.passed} | ${total.failed} | ${total.notMeasured} | ${total.intentional} | ${total.deferred} | ${total.defects} |${preview === undefined ? '' : ' |'}`,
         '',
+        ...(preview === undefined
+            ? []
+            : [
+                  `The counts are the default release's. The Java ${preview.release} column is the status of the`,
+                  'same families on the preview, which the merge group and the nightly run play.',
+                  ''
+              ]),
         'A row is green only when every one of its tests compared real reference data and passed.',
         '`not measured` means a comparison found no reference data to stand on, so it compared',
         'nothing; the skipped test names what is missing. `defects` means the comparison passes',
