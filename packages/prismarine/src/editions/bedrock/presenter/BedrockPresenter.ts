@@ -91,6 +91,7 @@ import { shownWithEffects } from '../../../entity/movementEffects';
 import type { StatusEffect, StatusEffectChange } from '../../../entity/StatusEffect';
 import { riderLinkChanges } from './riderLinks';
 import { bossEventOf } from './bedrockBossBar';
+import { ClientOnlyActors } from './clientOnlyActors';
 import { displaySlotPacketsOf, removeObjectivePacketOf, scorePacketOf } from './bedrockScoreboard';
 import { titlePacketOf } from './bedrockTitle';
 import { weatherPacketsOf } from './bedrockWeather';
@@ -107,6 +108,7 @@ import type {
     ShownActorData,
     ShownAdvancementMade,
     ShownBossBar,
+    ShownOwnPosition,
     ShownContainer,
     ShownEnchantOffer,
     ShownInventory,
@@ -301,6 +303,15 @@ export class BedrockPresenter implements SessionPresenter {
     private readonly state: BedrockSessionState;
     /** The riders this client was last shown on each vehicle, in seat order. */
     private readonly shownRiders = new Map<bigint, readonly bigint[]>();
+    /** The actors this client is shown that no world holds; see `clientOnlyActors.ts`. */
+    private readonly clientOnlyActors: ClientOnlyActors;
+    /** Each boss bar on screen by the actor the client binds it to, which a `Query` names. */
+    private readonly bossBarsByActor = new Map<bigint, number>();
+    /**
+     * Each boss bar that belongs to no entity, by bar id: the client-only actor it is bound to,
+     * and the bar as it was last shown, which goes again when the actor is shown again.
+     */
+    private readonly standInBossBars = new Map<number, { readonly actor: bigint; bar: ShownBossBar }>();
 
     /**
      * @param connection - The connection the session's client is on.
@@ -315,6 +326,7 @@ export class BedrockPresenter implements SessionPresenter {
         this.connection = connection;
         this.bookEntries = bookEntries;
         this.state = state;
+        this.clientOnlyActors = new ClientOnlyActors(connection);
     }
 
     /**
@@ -1046,7 +1058,7 @@ export class BedrockPresenter implements SessionPresenter {
      * screen, so a move between two worlds of one Bedrock id first goes through another
      * dimension and back, each step under a screen of its own.
      */
-    public showWorldChange({ from, dimension, eyes, keepData }: ShownWorldChange): WorldChangeShown {
+    public showWorldChange({ from, dimension, feet, eyes, keepData }: ShownWorldChange): WorldChangeShown {
         const sends: Promise<void>[] = [];
         if (from.bedrockId === dimension.bedrockId) sends.push(this.detourFrom(dimension.bedrockId, eyes));
         const loadingScreen = this.loadingScreens().begin();
@@ -1071,6 +1083,8 @@ export class BedrockPresenter implements SessionPresenter {
                 })
             )
         );
+        // The client forgets every actor as it changes dimension, the client-only ones too.
+        sends.push(this.clientOnlyActors.showAgain(feet));
         return { sent: Promise.all(sends).then(() => undefined), loadingScreen };
     }
 
@@ -1313,9 +1327,62 @@ export class BedrockPresenter implements SessionPresenter {
     /** Sends nothing: the teleport before it carries the rotation that faces the point. */
     public async showLookAt(): Promise<void> {}
 
-    /** Sends `BossEvent`; see {@link bossEventOf}. */
-    public async showBossBar(change: BossBarChange, bar: ShownBossBar): Promise<void> {
-        await this.connection.sendDataPacket(bossEventOf(change, bar));
+    /**
+     * Sends `BossEvent`; see {@link bossEventOf}. A client keys a bar by its actor and shows one
+     * bar per actor, so a bar that belongs to no entity is bound to a client-only actor of its
+     * own, added with the bar and removed with it.
+     */
+    public showBossBar(change: BossBarChange, bar: ShownBossBar): Promise<void> {
+        const actor = bar.actorUniqueId;
+        if (actor === undefined) return this.showStandInBossBar(change, bar);
+        if (change === 'add') this.bossBarsByActor.set(actor, bar.id);
+        else if (change === 'remove' && this.bossBarsByActor.get(actor) === bar.id) this.bossBarsByActor.delete(actor);
+        return this.connection.sendDataPacket(bossEventOf(change, bar, actor));
+    }
+
+    /**
+     * Shows a change to a bar that belongs to no entity, bound to its client-only actor. A change
+     * to a bar this client was not shown sends nothing.
+     */
+    private showStandInBossBar(change: BossBarChange, bar: ShownBossBar): Promise<void> {
+        const shown = this.standInBossBars.get(bar.id);
+        if (change === 'remove') {
+            if (shown === undefined) return Promise.resolve();
+            this.standInBossBars.delete(bar.id);
+            this.bossBarsByActor.delete(shown.actor);
+            return Promise.all([
+                this.connection.sendDataPacket(bossEventOf('remove', bar, shown.actor)),
+                this.clientOnlyActors.remove(shown.actor)
+            ]).then(() => undefined);
+        }
+        if (shown !== undefined) {
+            shown.bar = bar;
+            return this.connection.sendDataPacket(bossEventOf(change, bar, shown.actor));
+        }
+        // Only an Add shows a bar; the client has nothing to update before one.
+        if (change !== 'add') return Promise.resolve();
+        // The Add goes after each AddActor, as the client drops the bar with its actor.
+        const { id, sent } = this.clientOnlyActors.add('marker', (actor) => {
+            const current = this.standInBossBars.get(bar.id);
+            return this.connection.sendDataPacket(bossEventOf('add', current?.bar ?? bar, actor));
+        });
+        this.standInBossBars.set(bar.id, { actor: id, bar });
+        this.bossBarsByActor.set(id, bar.id);
+        return sent;
+    }
+
+    /**
+     * The boss bar this client has on screen bound to an actor, which its `Query` names.
+     * @param actor - The actor's unique id, as the client sent it.
+     * @returns The bar's {@link ShownBossBar.id}, or undefined when no bar is bound to the actor.
+     */
+    public bossBarShownFor(actor: bigint): number | undefined {
+        return this.bossBarsByActor.get(actor);
+    }
+
+    /** Keeps the client-only actors near the player; see {@link ClientOnlyActors.follow}. */
+    public showOwnPosition(position: ShownOwnPosition): Promise<void> {
+        return this.clientOnlyActors.follow(position);
     }
 
     /** Sends `SetTitle`; see {@link titlePacketOf}. */

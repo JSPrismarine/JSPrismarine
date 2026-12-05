@@ -61,11 +61,12 @@ export const shownBossBarStyleOf = (overlay: BossBarOverlay): ShownBossBarStyle 
  * since protocol 2193 requires, with `Filtered Name` empty.
  * @param change - What changed.
  * @param bar - The bar after the change.
+ * @param actor - The actor the client binds the bar to: the bar's own, or a client-only actor.
  * @returns The packet.
  */
-export const bossEventOf = (change: BossBarChange, bar: ShownBossBar): BossEventPacket => {
+export const bossEventOf = (change: BossBarChange, bar: ShownBossBar, actor: bigint): BossEventPacket => {
     const packet = new BossEventPacket();
-    packet.targetActorId = bar.actorUniqueId;
+    packet.targetActorId = actor;
     packet.eventType = BEDROCK_EVENT[change];
     packet.name = bar.title;
     packet.filteredName = '';

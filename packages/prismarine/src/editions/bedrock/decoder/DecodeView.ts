@@ -9,6 +9,7 @@
  */
 import type { Gametype } from '@jsprismarine/minecraft';
 import type { HandlerLog, SessionContext } from '../../../player/context/HandlerContext';
+import { BedrockPresenter } from '../presenter/BedrockPresenter';
 
 /** The session state a decoder reads. */
 export interface SessionView {
@@ -29,6 +30,13 @@ export interface SessionView {
      * @param runtimeId - An actor's runtime id.
      */
     tracks(runtimeId: bigint): boolean;
+    /**
+     * The boss bar the sender has on screen bound to an actor, which may be a client-only one.
+     *
+     * @param actor - The actor's unique id, as the client named it.
+     * @returns The bar's id, or undefined when no bar is bound to the actor.
+     */
+    bossBarShownFor(actor: bigint): number | undefined;
 }
 
 /** The view and where a decoder says why it dropped a packet. */
@@ -58,5 +66,7 @@ export const viewOf = ({ session, log, config }: SessionContext): DecodeView => 
     get serverTimedBreaking() {
         return config.getServerAuthoritativeBlockBreaking();
     },
-    tracks: (runtimeId) => session.tracks(runtimeId)
+    tracks: (runtimeId) => session.tracks(runtimeId),
+    bossBarShownFor: (actor) =>
+        session.presenter instanceof BedrockPresenter ? session.presenter.bossBarShownFor(actor) : undefined
 });

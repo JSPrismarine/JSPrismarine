@@ -75,35 +75,32 @@ const viewer = (runtimeId: bigint, roundTripTime?: number) => {
 };
 
 describe('ScriptBossBarScreens', () => {
-    it("binds a player's script bars to their own entity and shows the newest, then the one before it again", async () => {
+    it('shows a player every bar the scripts give them at once, each bound to an actor of its own', async () => {
         const steve = viewer(9n);
         const screens = new ScriptBossBarScreens((player) => (player === '9' ? steve.session : undefined));
 
         screens.show('9', 1, { text: 'TPS: 20', progress: 0.25, color: 'green' });
-        expect(await steve.take()).toEqual([[BossEventUpdateType.Add, 'TPS: 20', 0.25, BossBarColor.Green]]);
-
-        screens.show('9', 2, { text: 'Arena', progress: 1, color: 'green' });
+        screens.show('9', 2, { text: 'Compass', progress: 1, color: 'yellow' });
         expect(await steve.take()).toEqual([
-            [BossEventUpdateType.UpdateName, 'Arena', 0.25, BossBarColor.Green],
-            [BossEventUpdateType.UpdatePercent, 'Arena', 1, BossBarColor.Green]
+            [BossEventUpdateType.Add, 'TPS: 20', 0.25, BossBarColor.Green],
+            [BossEventUpdateType.Add, 'Compass', 1, BossBarColor.Yellow]
         ]);
+        // Neither bar is bound to the player's own entity, and they share no actor, so the client
+        // keeps both on screen.
+        expect(steve.actors.size).toBe(2);
+        expect(steve.actors.has(9n)).toBe(false);
 
-        // The bar behind the one the player sees changes nothing on screen until it is in front.
-        screens.update('9', 1, { text: 'TPS: 12', progress: 0.5, color: 'red' });
-        expect(await steve.take()).toEqual([]);
+        // A bar changes only itself.
+        screens.update('9', 1, { text: 'TPS: 12', progress: 0.5, color: 'green' });
+        expect(await steve.take()).toEqual([
+            [BossEventUpdateType.UpdateName, 'TPS: 12', 0.25, BossBarColor.Green],
+            [BossEventUpdateType.UpdatePercent, 'TPS: 12', 0.5, BossBarColor.Green]
+        ]);
 
         screens.hide('9', 2);
-        expect(await steve.take()).toEqual([
-            [BossEventUpdateType.UpdateName, 'TPS: 12', 1, BossBarColor.Green],
-            [BossEventUpdateType.UpdatePercent, 'TPS: 12', 0.5, BossBarColor.Green],
-            [BossEventUpdateType.Remove, 'TPS: 12', 0.5, BossBarColor.Green],
-            [BossEventUpdateType.Add, 'TPS: 12', 0.5, BossBarColor.Red]
-        ]);
-
+        expect(await steve.take()).toEqual([[BossEventUpdateType.Remove, 'Compass', 1, BossBarColor.Yellow]]);
         screens.hide('9', 1);
-        expect(await steve.take()).toEqual([[BossEventUpdateType.Remove, 'TPS: 12', 0.5, BossBarColor.Red]]);
-        // Every event is bound to the player's own entity, which the client always tracks.
-        expect([...steve.actors]).toEqual([9n]);
+        expect(await steve.take()).toEqual([[BossEventUpdateType.Remove, 'TPS: 12', 0.5, BossBarColor.Green]]);
     });
 
     it('sends the whole bar again after a send failed, though the next update asks for nothing new', async () => {
@@ -155,17 +152,22 @@ describe('ScriptBossBarScreens', () => {
         expect((await steve.take()).at(-1)?.[0]).toBe(BossEventUpdateType.Remove);
     });
 
-    it('does not let a failed Remove take away a bar shown since', async () => {
+    it('does not let a failed Remove of one bar touch another', async () => {
         const steve = viewer(9n);
         const screens = new ScriptBossBarScreens((player) => (player === '9' ? steve.session : undefined));
         screens.show('9', 1, { text: 'TPS: 20', progress: 0.25, color: 'green' });
+        screens.show('9', 2, { text: 'Arena', progress: 1, color: 'red' });
         await steve.take();
 
         steve.fail(BossEventUpdateType.Remove);
         screens.hide('9', 1);
-        screens.show('9', 2, { text: 'Arena', progress: 1, color: 'red' });
+        screens.update('9', 2, { text: 'Arena', progress: 0.5, color: 'red' });
 
-        expect(await steve.take()).toEqual([[BossEventUpdateType.Add, 'Arena', 1, BossBarColor.Red]]);
+        expect(await steve.take()).toEqual([
+            [BossEventUpdateType.UpdatePercent, 'Arena', 0.5, BossBarColor.Red],
+            [BossEventUpdateType.Add, 'TPS: 20', 0.25, BossBarColor.Green],
+            [BossEventUpdateType.Remove, 'TPS: 20', 0.25, BossBarColor.Green]
+        ]);
     });
 
     it('leaves alone a player without a session and a bar it does not have', async () => {

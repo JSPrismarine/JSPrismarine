@@ -165,7 +165,7 @@ export const JSPRISMARINE_SERVER = {
         methods: {
             show: {
                 summary:
-                    'Shows a boss bar to one player. A player sees the bar shown last, and the one before it again once that one is hidden. A bar for a player who left is never valid.',
+                    'Shows a boss bar to one player, alongside every bar already on their screen. A bar for a player who left is never valid.',
                 parameters: 'player: Player, options?: BossBarOptions',
                 returns: 'BossBar'
             }

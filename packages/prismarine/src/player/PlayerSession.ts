@@ -3795,6 +3795,7 @@ export default class PlayerSession {
             actor === undefined ? [] : [this.world.broadcastMove(actor, type === 'teleport' || type === 'respawn')];
 
         if (broadcast) sends.push(this.sendMove(this.shown(), type));
+        sends.push(this.presenter.showOwnPosition(feet));
         return allSent(sends);
     }
 }

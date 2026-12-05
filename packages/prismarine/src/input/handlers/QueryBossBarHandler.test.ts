@@ -26,7 +26,7 @@ describe('QueryBossBarHandler', () => {
         await bar.addPlayer(session);
         sent.length = 0;
 
-        await new QueryBossBarHandler().handle({ kind: 'queryBossBar', actor: 42n }, sessionContext(session));
+        await new QueryBossBarHandler().handle({ kind: 'queryBossBar', bar: bar.id }, sessionContext(session));
 
         const events = bossEvents(sent);
         expect(events).toHaveLength(1);
@@ -38,10 +38,11 @@ describe('QueryBossBarHandler', () => {
         expect(events[0]?.overlay).toBe(BossBarOverlay.Notched10);
     });
 
-    it('leaves a query about an actor with no bar for that player unanswered', async () => {
+    it('leaves a query about a bar the player is not subscribed to unanswered', async () => {
         const { session, sent } = fakePlayer();
+        const bar = new BossBar({ actorUniqueId: 99n, name: 'Wither' });
 
-        await new QueryBossBarHandler().handle({ kind: 'queryBossBar', actor: 99n }, sessionContext(session));
+        await new QueryBossBarHandler().handle({ kind: 'queryBossBar', bar: bar.id }, sessionContext(session));
 
         expect(bossEvents(sent)).toEqual([]);
     });

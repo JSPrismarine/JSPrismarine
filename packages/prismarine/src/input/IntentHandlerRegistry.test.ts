@@ -71,15 +71,15 @@ describe('IntentHandlerRegistry', () => {
         const registry = new IntentHandlerRegistry(new Logger());
         const order: string[] = [];
         const part = (name: string) => ({
-            handle: async (intent: { readonly actor: bigint }) => {
+            handle: async (intent: { readonly bar: number }) => {
                 await Promise.resolve();
-                order.push(`${name} ${intent.actor}`);
+                order.push(`${name} ${intent.bar}`);
             }
         });
         registry.register('queryBossBar', part('first'));
         registry.append('queryBossBar', part('second'));
 
-        await registry.handle({ kind: 'queryBossBar', actor: 3n }, sessionContext(session()));
+        await registry.handle({ kind: 'queryBossBar', bar: 3 }, sessionContext(session()));
 
         expect(order).toEqual(['first 3', 'second 3']);
     });

@@ -19,9 +19,7 @@ To let every player use one, grant its node, `jsp:tpsbar`, `jsp:rambar` or `jsp:
 `default` group in `permissions.json`, or run `/perms group default permission set jsp:tpsbar`.
 
 A bar is theirs alone: each player turns it on for themselves. The server remembers the choice, so
-the bar comes back when they rejoin and after a restart. A player sees one bar at a time, the one
-turned on last, until scripts can show several
-([#4117](https://github.com/JSPrismarine/JSPrismarine/issues/4117)).
+the bar comes back when they rejoin and after a restart. A player can have every bar on at once.
 
 Java Edition players see the same bars, with the ping their keep-alives measure.
 

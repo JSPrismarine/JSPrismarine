@@ -14,6 +14,7 @@
  * `JSP_SCRIPT_HOST_REQUIRE=1` asks for a failure instead, as CI does on Linux x64.
  */
 import { BossEventPacket, BossEventUpdateType } from '@jsprismarine/protocol';
+import AddActorPacket from '@jsprismarine/protocol/bedrock/packet/AddActorPacket';
 import PlayerListPacket, { PlayerListAction } from '@jsprismarine/protocol/bedrock/packet/PlayerListPacket';
 import { execFile } from 'node:child_process';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -271,6 +272,37 @@ describe('tps-bar', () => {
             () => lifecycle.slice(shown).includes(BossEventUpdateType.Remove),
             'the client was never told to take the boss bar down'
         );
+        player.leave();
+        await jsp.tick();
+    });
+    it('shows the TPS bar and the compass at once, each bound to an actor of its own', async (context) => {
+        requireScripts(context);
+        const player = await joinOperator('TwoBars');
+        decode(player.client, BossEventPacket);
+        decode(player.client, AddActorPacket);
+        /** The actors the client was told to add, by id. */
+        const added = new Set<bigint>();
+        /** The actor of each bar the client was told to show and still has, by its title's start. */
+        const bars = new Map<bigint, string>();
+        player.client.on('packet', ({ packet }: DecodedPacket) => {
+            if (packet instanceof AddActorPacket) added.add(packet.runtimeEntityId);
+            if (!(packet instanceof BossEventPacket)) return;
+            if (packet.eventType === BossEventUpdateType.Add) bars.set(packet.targetActorId, packet.name);
+            if (packet.eventType === BossEventUpdateType.Remove) bars.delete(packet.targetActorId);
+        });
+
+        await answers(player, 'tpsbar', 'TPS bar on.');
+        await answers(player, 'compass', 'Compass on.');
+        await jsp.until(() => bars.size === 2, 'the client was not left with two boss bars');
+        await jsp.tick(25);
+
+        expect(bars.size, 'a bar replaced the other on screen').toBe(2);
+        for (const actor of bars.keys()) {
+            expect(added.has(actor), 'a bar was bound to an actor the client was never shown').toBe(true);
+            expect(actor, "a bar was bound to the player's own entity").not.toBe(
+                player.client.getStartGame()?.runtimeEntityId
+            );
+        }
         player.leave();
         await jsp.tick();
     });
