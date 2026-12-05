@@ -134,11 +134,13 @@ parity row.
 
 `dump:java-protocol` writes everything a Java client connecting with R needs under
 `packages/protocol/src/java/versions/<R>/`: the protocol number, packet ids, block states, static
-registries, English and, by running R's server, its configuration phase. It then regenerates
-`javaReleases.ts` and `newest.ts` from every release directory, leaving snapshots out, so a
-release becomes the one the server speaks without hand edits. It needs a JDK the jar runs on.
-Code that serves Java clients imports `@jsprismarine/protocol/java/versions/newest`, never a
-release's own directory.
+registries, English, a `tables.ts` gathering them, and, by running R's server, its configuration
+phase. It then regenerates `javaReleases.ts` and `newest.ts` from every release directory,
+leaving snapshots out of `JAVA_RELEASES` and exporting the pinned preview as
+`JAVA_PREVIEW_RELEASE`, so a release becomes the one the server speaks without hand edits. It
+needs a JDK the jar runs on. Code that serves a Java connection reads its release's tables from
+`connection.protocol.tables`; code with no connection imports
+`@jsprismarine/protocol/java/versions/newest`, never a release's own directory.
 
 `dump:java-textures` matches R's client jar textures to the vanilla Bedrock textures in
 `bedrock-samples` and writes the table `@jsprismarine/java-packs` retextures Java's vanilla textures
@@ -216,7 +218,10 @@ and record the rows R leaves open in its reviewed list.
 
 Each Java packet definition names its vanilla codec with `@javaSource`, so with R's jar cached
 the `java.transcriptions` family lists each packet whose layout R changed. Read each against its
-definition and change the layout before R becomes the newest release.
+definition. For a preview, gate the changed field on a gate in
+`packages/protocol/src/java/wire/javaGates.ts` so both releases keep working, add a round-trip
+sample for each release in `javaPackets.test.ts`, and restamp. A server whose
+`content-java-version` names the preview then serves preview clients.
 
 `dump:java-protocol` makes R the newest release when R is not a snapshot: it rewrites
 `NEWEST_JAVA_RELEASE` in `javaReleases.ts` and the imports of `newest.ts` to R's directory. Only
