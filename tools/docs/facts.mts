@@ -59,6 +59,7 @@ import {
 } from '../../packages/addon-tools/src/addon.ts';
 import { releaseDownloadUrl } from '../../packages/addon-tools/src/build.ts';
 import { DEFAULT_CREATED_PRESET } from '../../packages/prismarine/src/world/LevelRegistry.ts';
+import { JSPRISMARINE_API } from '../../packages/management-protocol/src/jsprismarineApi.ts';
 import { BLOCK_BEHAVIOR_NAMES } from '../../packages/blocks/src/families.ts';
 import { familyHooks } from '../../packages/block-behaviors/src/family.ts';
 import { VANILLA_BLOCK_FAMILIES } from '../../packages/block-behaviors/src/families/registry.ts';
@@ -837,6 +838,48 @@ function eventFacts() {
     return {
         'events.count': String(events.length),
         'events.table': `\n${table(['Event', 'Listener receives'], events)}\n`
+    };
+}
+
+/** A schema of the management protocol's documents in words: a component's name, or a list of one. */
+const schemaWords = (schema: unknown): string => {
+    if (!isJsonObject(schema)) return '';
+    if (typeof schema.$ref === 'string') return inlineCode(schema.$ref.slice('#/components/schemas/'.length));
+    if (schema.type === 'array') return `list of ${schemaWords(schema.items)}`;
+    return String(schema.type);
+};
+
+/**
+ * JSPrismarine's own management protocol methods and notifications, read from the document
+ * `rpc.discover` lists them from, and how many log lines `jsprismarine:logs` keeps.
+ */
+function managementFacts() {
+    const entries = JSPRISMARINE_API.methods.map((entry) => ({
+        name: entry.name,
+        description: entry.description,
+        param: entry.params.map(({ name, schema }) => `${inlineCode(name)}: ${schemaWords(schema)}`).join(', '),
+        result: 'result' in entry ? schemaWords(entry.result.schema) : undefined
+    }));
+    const source = readFileSync(
+        path.join(repoRoot, 'packages', 'prismarine', 'src', 'modules', 'management.ts'),
+        'utf8'
+    );
+    const capacity = /export const RECENT_LOG_CAPACITY = (\d+);/.exec(source)?.[1];
+    if (capacity === undefined) throw new Error('The docs facts no longer find RECENT_LOG_CAPACITY in management.ts.');
+    return {
+        'management.logCapacity': capacity,
+        'management.jsprismarineMethods.table': `\n${table(
+            ['Method', 'Parameter', 'Result', 'What it does'],
+            entries.flatMap(({ name, description, param, result }) =>
+                result === undefined ? [] : [[inlineCode(name), param || 'none', result, description]]
+            )
+        )}\n`,
+        'management.jsprismarineNotifications.table': `\n${table(
+            ['Notification', 'Parameter', 'When'],
+            entries.flatMap(({ name, description, param, result }) =>
+                result === undefined ? [[inlineCode(name), param, description]] : []
+            )
+        )}\n`
     };
 }
 
@@ -1799,6 +1842,7 @@ export async function loadFacts(): Promise<Facts> {
             ...permissionFacts(),
             ...scriptingFacts(),
             ...eventFacts(),
+            ...managementFacts(),
             ...prismarineEntryFacts(),
             ...(await addonFacts()),
             ...blockBehaviorFacts(),
