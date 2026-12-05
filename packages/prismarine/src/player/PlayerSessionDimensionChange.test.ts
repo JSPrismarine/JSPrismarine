@@ -52,15 +52,15 @@ import { playerAuthInputToProtocol } from '../editions/bedrock/PlayerAuthInputAd
 import type { Arrival } from './PlayerSession';
 import type PlayerSession from './PlayerSession';
 
+/** The level of a destination world built without one: another level than the player's own. */
+const ELSEWHERE = stub<Level>({});
+
 /** A destination world of one dimension, whose chunks are empty and carry that dimension. */
-const worldOf = (dimension: DimensionType, roster: string[] = [], level?: Level) =>
+const worldOf = (dimension: DimensionType, roster: string[] = [], level: Level = ELSEWHERE) =>
     stub<World>({
         getName: () => `${dimension.name} world`,
         getDimension: () => dimension,
-        getLevel: () => {
-            if (level === undefined) throw new Error('this world was built without a level');
-            return level;
-        },
+        getLevel: () => level,
         addPlayer: async () => void roster.push('add'),
         savePlayerData: async () => void roster.push('save'),
         removePlayer: async () => void roster.push('remove'),

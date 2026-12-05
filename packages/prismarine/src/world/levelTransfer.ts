@@ -28,6 +28,12 @@ import type { MoveTarget } from './portal/DimensionTravel';
 import { spawnTarget } from './portal/DimensionTravel';
 
 /**
+ * How a player came to be in their level: `join` when they logged in there, `transfer` when a
+ * move from another level brought them.
+ */
+export type LevelArrivalCause = 'join' | 'transfer';
+
+/**
  * The record a player starts a level with when they have never been in it: an empty inventory,
  * full health and hunger, no experience, no spawn point and the server's game mode.
  */

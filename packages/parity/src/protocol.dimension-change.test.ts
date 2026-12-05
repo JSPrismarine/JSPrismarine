@@ -10,6 +10,7 @@ import { dimensionTypeOf, Dimensions, FIRST_CUSTOM_DIMENSION_ID } from '@jsprism
 import type { DimensionType } from '@jsprismarine/prismarine/world/DimensionType';
 import { Position } from '@jsprismarine/prismarine/world/Position';
 import type { ShownEntity } from '@jsprismarine/prismarine/world/ShownActor';
+import type { Level } from '@jsprismarine/prismarine/world/Level';
 import type { World } from '@jsprismarine/prismarine/world/World';
 import type { NetworkPacket, ProtocolCodec } from '@jsprismarine/protocol';
 import ChangeDimensionPacket from '@jsprismarine/protocol/bedrock/packet/ChangeDimensionPacket';
@@ -39,11 +40,15 @@ import { parityCase, reportParityCases } from './trackerCases.ts';
  * layout that reads fewer bytes than it writes fails here rather than on a real client.
  */
 
-/** A destination world of one dimension, whose chunks are empty and carry that dimension. */
-const worldOf = (dimension: DimensionType): World =>
+/**
+ * A destination world of one dimension, whose chunks are empty and carry that dimension, in the
+ * level the player is in, as a portal's destination is.
+ */
+const worldOf = (dimension: DimensionType, level: Level): World =>
     stub<World>({
         getName: () => `${dimension.name} world`,
         getDimension: () => dimension,
+        getLevel: () => level,
         getSeaLevel: () => 63,
         addPlayer: async () => {},
         broadcastMove: async () => {},
@@ -52,8 +57,8 @@ const worldOf = (dimension: DimensionType): World =>
     });
 
 let destination: World | undefined;
-const target = (dimension: DimensionType = Dimensions.Nether): World => {
-    destination ??= worldOf(dimension);
+const target = (): World => {
+    if (destination === undefined) throw new Error('the capture has not built its destination yet');
     return destination;
 };
 
@@ -63,7 +68,8 @@ const target = (dimension: DimensionType = Dimensions.Nether): World => {
  */
 const captureSequence = async (dimension: DimensionType = Dimensions.Nether): Promise<NetworkPacket<unknown>[]> => {
     destination = undefined;
-    const { session, player, sent } = fakePlayer();
+    const { session, player, sent, level } = fakePlayer();
+    destination = worldOf(dimension, level);
     // A tracked mob in the world being left, so the change has an actor to remove.
     await session.considerEntity(
         stub<ShownEntity>({
@@ -76,7 +82,7 @@ const captureSequence = async (dimension: DimensionType = Dimensions.Nether): Pr
     // A plain `Vector3`, which is what the packet carries. A `Position` would drag its world into
     // the data comparison.
     const position = Position.fromObject({ x: 100.5, y: 70, z: -20.5 });
-    const arrival: Arrival = { world: target(dimension), position, yaw: 90, pitch: 10 };
+    const arrival: Arrival = { world: target(), position, yaw: 90, pitch: 10 };
     sent.length = 0;
 
     await session.changeWorld(arrival);

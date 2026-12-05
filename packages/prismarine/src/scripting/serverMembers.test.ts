@@ -411,6 +411,7 @@ describe('scriptLevelMembers', () => {
                 getWorldManager: () =>
                     stub<WorldManager>({
                         getEntryLevel: () => lobby,
+                        arrivalOf: (session: PlayerSession) => (session === steve ? 'transfer' : 'join'),
                         getLevels: () => [lobby, arena],
                         getLevel: (name: string) => [lobby, arena].find((level) => level.name === name),
                         getLevelById: (id: string) => [lobby, arena].find((level) => level.id === id),
@@ -444,6 +445,11 @@ describe('scriptLevelMembers', () => {
         expect(members().current().name).toBe('arena');
         expect(members().levelOf('7')?.name).toBe('arena');
         expect(members().levelOf('8')).toBeUndefined();
+    });
+
+    it('answers how a player came into their level, from the world manager, and nothing for one who left', () => {
+        expect(members().arrivalOf('7')).toBe('transfer');
+        expect(members().arrivalOf('8')).toBeUndefined();
     });
 
     it('refuses to move a player to a level that is not attached, by name or UUID', async () => {
