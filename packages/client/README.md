@@ -26,6 +26,11 @@ client.move({ x: 10, z: 4 });
 A server in online mode needs `joinSession`, which is given the server hash to post to Mojang's
 session server with the player's access token. Without it, the client joins offline servers only.
 
+`client.getDialog()` is the dialog the server showed, as the NBT it sent. `pressDialogButton(index,
+values)` presses one of its buttons as a vanilla client does: it sends the button's
+`Custom Click Action`, adding each input's value by its key for a `minecraft:dynamic/custom`
+action, and closes the dialog. `escapeDialog()` presses Escape, which runs the exit button.
+
 ## Script screens
 
 `client.getScreens()` follows the data-driven `@minecraft/server-ui` screens a behavior pack

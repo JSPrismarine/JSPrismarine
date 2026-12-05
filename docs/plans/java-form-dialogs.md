@@ -75,5 +75,6 @@ never settle.
 - `javaFormDialogs.test.ts` maps each form kind and reads each answer, including malformed
   payloads and stale form ids.
 - A loopback scenario, `packages/client/src/scenarios/java-forms.test.ts`, joins
-  `@jsprismarine/client`'s Java client to a server running a pack, answers an action, message and
-  modal form, closes one with Escape and gets `UserBusy` for a form sent while a dialog is open.
+  `@jsprismarine/client`'s Java client to a server running a pack. It answers an action, a message
+  and a modal form, closes one with Escape, gets `UserBusy` for a form sent while a dialog is open,
+  and sees `closeAllForms` clear the dialog.
