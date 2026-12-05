@@ -8,6 +8,8 @@ import type Server from '../Server';
 import type { CommandRegistry, CommandSource } from '@jsprismarine/commands';
 import type { CommandManager } from '../command/CommandManager';
 import type { ConsoleSender } from '../command/ConsoleSender';
+import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
+
 import type { Chat } from '../chat/Chat';
 import { ChatType } from '../chat/Chat';
 import type { Config } from '../config/Config';
@@ -48,6 +50,7 @@ const fakeServer = (
         getTickMs: () => 12.5,
         getTickControl: () => stub<TickControl>({ getTickRate: () => tickRate }),
         getConsole: () => undefined,
+        getJavaReleases: () => [NEWEST_JAVA_RELEASE],
         getConsoleSender: () => sender,
         getWorldManager: () =>
             stub<WorldManager>({ whenEntryWorld: () => overrides.entryWorld ?? Promise.resolve(stub<World>({})) }),

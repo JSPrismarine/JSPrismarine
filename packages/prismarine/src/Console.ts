@@ -64,7 +64,7 @@ export default class Console implements CommandExecutor, Service {
             this.enabled = true;
             this.server.on('chat', async (evt: ChatEvent) => {
                 if (evt.isCanceled()) return;
-                this.sendMessage(consoleTextOf(evt.getChat()));
+                this.sendMessage(consoleTextOf(evt.getChat(), this.server.getJavaReleases()[0]?.tables.ENGLISH));
             });
         }
 

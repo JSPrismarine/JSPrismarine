@@ -1,3 +1,4 @@
+import { JAVA_PREVIEW_RELEASE, NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 import { describe, expect, it } from 'vitest';
 import type { CommandExecutor } from '../command/CommandExecutor';
 import { DamageCause } from '../entity/DamageCause';
@@ -40,6 +41,22 @@ describe('ConsoleText', () => {
         it('shows a bare unknown key when it has no parameters', () => {
             expect(translateForConsole('%foo.bar', [])).toBe('foo.bar');
         });
+
+        it.runIf(JAVA_PREVIEW_RELEASE !== undefined && JAVA_PREVIEW_RELEASE !== NEWEST_JAVA_RELEASE)(
+            "fills a key only the preview has from the preview's English",
+            () => {
+                const key = '%multiplayer.disconnect.rejected';
+                const preview = JAVA_PREVIEW_RELEASE!.tables.ENGLISH;
+
+                expect(translateForConsole(key, [])).toBe('multiplayer.disconnect.rejected');
+                const english = Object.entries(preview).find(([entry]) => entry === 'multiplayer.disconnect.rejected');
+                expect(english).toBeDefined();
+                expect(translateForConsole(key, [], preview)).toBe(english?.[1]);
+                expect(translateForConsole('%multiplayer.player.joined', ['filfat'], preview)).toBe(
+                    'filfat joined the game'
+                );
+            }
+        );
     });
 
     describe('consoleTextOf', () => {
