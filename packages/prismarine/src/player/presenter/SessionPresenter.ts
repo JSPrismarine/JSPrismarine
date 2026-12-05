@@ -157,6 +157,11 @@ export interface ShownBlockChange {
     readonly runtimeId: number;
     /** Whether water shares the block, which Bedrock keeps in its second storage layer. */
     readonly waterlogged: boolean;
+    /**
+     * The facing the block keeps in its block entity rather than its state, Bedrock's `facing`
+     * byte, which a shulker box does. Java keeps it in the block state.
+     */
+    readonly facing?: number;
 }
 
 /** The cracks on one block, as a client is shown them. */

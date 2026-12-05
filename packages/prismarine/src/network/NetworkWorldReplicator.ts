@@ -75,6 +75,7 @@ import type {
 import { AnimateAction } from '@jsprismarine/protocol/bedrock/wire/definitions/animate';
 import { ActorEvent } from '@jsprismarine/minecraft';
 import { BlockCracks } from './BlockCracks';
+import { shulkerFacingFromNbt } from '../blockentity/contentRecord';
 import { deathAnimationPacket } from '../editions/bedrock/deathAnimation';
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
 import { isWaterIdentifier } from '../entity/data/navigationView';
@@ -794,12 +795,15 @@ export class NetworkWorldReplicator implements WorldChangeSink {
             blocks.delete(key);
             if (chunk !== null) {
                 const water = BlockRuntimeIds.getState(chunk.getBlockRuntimeId(x, y, z, 1))?.name;
+                const blockEntity = chunk.getBlockEntity(x, y, z);
+                const facing = blockEntity === null ? undefined : shulkerFacingFromNbt(blockEntity.toNBT());
                 blocks.set(key, {
                     x,
                     y,
                     z,
                     runtimeId: chunk.getBlockRuntimeId(x, y, z),
-                    waterlogged: isWaterIdentifier(water)
+                    waterlogged: isWaterIdentifier(water),
+                    ...(facing === undefined ? {} : { facing })
                 });
             } else if (layer === 0) blocks.set(key, { x, y, z, runtimeId: blockRuntimeId, waterlogged: false });
         }

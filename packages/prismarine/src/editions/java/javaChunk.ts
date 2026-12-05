@@ -14,12 +14,13 @@ import { encodeSections, JavaHeightmapType } from '@jsprismarine/protocol/java/c
 import { biomesKind, blockStatesKind, packHeightmap } from '@jsprismarine/protocol/java/chunk/palettedContainer';
 import { BLOCK_STATES } from '@jsprismarine/protocol/java/versions/newest';
 
+import { shulkerFacingFromNbt } from '../../blockentity/contentRecord';
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import type Chunk from '../../world/chunk/Chunk';
 import { isWaterIdentifier } from '../../entity/data/navigationView';
 import type { ShownLight } from '../../player/presenter/SessionPresenter';
 import type { EditionTranslation } from './editionTranslation';
-import { javaBlockEntityOf } from './javaBlockEntities';
+import { javaBlockEntityOf, javaStateFacing } from './javaBlockEntities';
 import { JAVA_BIOMES, javaBiomeTranslation, javaBlockTranslation, javaWaterloggedOf } from './editionTranslation';
 
 const JAVA_AIR = new Set(['minecraft:air', 'minecraft:cave_air', 'minecraft:void_air']);
@@ -234,6 +235,15 @@ export class JavaChunkTranslator {
         const heights = Array.from({ length: 256 }, (_, i) => bedrockHeights[(i & 15) * 16 + (i >> 4)] ?? 0);
 
         const air = BlockRuntimeIds.getByName('minecraft:air');
+        // A shulker box's facing is in its block entity, where Bedrock keeps it, and in its block
+        // state in Java. Keyed by the block's place from the bottom of Java's world, as `blocks` is.
+        const facings = new Map<number, number>();
+        for (const blockEntity of chunk.getBlockEntities()) {
+            const facing = shulkerFacingFromNbt(blockEntity.toNBT());
+            if (facing === undefined) continue;
+            const at = blockEntity.getPosition();
+            facings.set(((at.getY() - minY) << 8) | ((at.getZ() & 15) << 4) | (at.getX() & 15), facing);
+        }
         const highest = minY + Math.max(0, ...heights);
         // Every light source is a block, and light falls off by one a block, so no block light
         // reaches past 15 above the highest block; those sections are dark without a read.
@@ -257,7 +267,9 @@ export class JavaChunkTranslator {
                 const x = i & 15;
                 const y = i >> 8;
                 const z = (i >> 4) & 15;
-                const main = this.blocks.toJava(sub === null ? air : sub.getBlockRuntimeId(x, y, z));
+                const mapped = this.blocks.toJava(sub === null ? air : sub.getBlockRuntimeId(x, y, z));
+                const facing = facings.get(section * 4096 + i);
+                const main = facing === undefined ? mapped : javaStateFacing(mapped, facing);
                 const id =
                     liquids && isWaterIdentifier(BlockRuntimeIds.getState(sub.getBlockRuntimeId(x, y, z, 1))?.name)
                         ? javaWaterloggedOf(main)
