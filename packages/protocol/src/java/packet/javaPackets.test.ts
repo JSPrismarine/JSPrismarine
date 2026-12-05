@@ -79,6 +79,7 @@ import {
     ClientboundKeepAlive,
     CommandSuggestion,
     CommandSuggestions,
+    AddEntityMotion,
     Commands,
     ConfigurationCommands,
     CustomChatCompletions,
@@ -1496,6 +1497,8 @@ const SAMPLES: readonly Sample[] = [
         }
     ),
     sample(SwingAnimation, { entityId: 8, hand: JavaHand.Off, animation: 'whack', duration: 6 }),
+    // An impulse whose coordinates quantize exactly: one in each of the scale's units.
+    sampleAt(JAVA_PREVIEW_RELEASE, AddEntityMotion, { entityId: 12, impulse: { x: 1, y: 0, z: -1 } }),
     sample(SetEntityMotion, { entityId: 7, velocity: { x: 0, y: 0, z: 0 } }),
     sample(ProjectilePower, { entityId: 9, power: 0.1 }),
     sample(PlayerCombatEnter, {}),
