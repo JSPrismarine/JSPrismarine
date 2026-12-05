@@ -1,15 +1,23 @@
-import { runInNewContext } from 'node:vm';
+import { createContext, runInContext, runInNewContext } from 'node:vm';
 
 import { describe, expect, it } from 'vitest';
-import type { JSPRISMARINE_HOST_FUNCTIONS, JSPRISMARINE_PLACEHOLDERS_HOST_FUNCTIONS } from './jsprismarineServer';
+import type {
+    JSPRISMARINE_HOST_FUNCTIONS,
+    JSPRISMARINE_PLACEHOLDERS_HOST_FUNCTIONS,
+    JSPRISMARINE_SERVICES_HOST_FUNCTIONS
+} from './jsprismarineServer';
 import {
     JSPRISMARINE_PLACEHOLDER_TYPES,
     JSPRISMARINE_PLACEHOLDERS,
     JSPRISMARINE_SERVER,
+    JSPRISMARINE_SERVICE_TYPES,
+    JSPRISMARINE_SERVICES,
     JSPRISMARINE_TYPES,
     jsprismarineServerSource,
     jsprismarineServerTypings,
-    placeholdersModuleSource
+    placeholdersModuleSource,
+    SERVICE_CALLBACK_KEY,
+    servicesModuleSource
 } from './jsprismarineServer';
 
 const info = { version: '1.2.3', minecraftVersion: '1.26.50', protocolVersion: 2193, maxPlayers: 20 };
@@ -107,6 +115,36 @@ const placeholdersOf = (host: object): Record<string, unknown> => {
     const make: unknown = runInNewContext(placeholdersModuleSource());
     if (typeof make !== 'function') throw new TypeError('The placeholders module source is not a function');
     return make(host);
+};
+
+/**
+ * The `@jsprismarine/services` namespace as the source makes it, in a fresh realm, over a host that
+ * records each call, answers `call` with `answer` and throws for `refuse` as the runtime does.
+ */
+const servicesOf = (answer: string | undefined) => {
+    const calls: unknown[][] = [];
+    const bound: { run?: unknown; callback?: unknown } = {};
+    const host = {
+        bind: (run: unknown, callback: unknown) => Object.assign(bound, { run, callback }),
+        provide: (...args: unknown[]) => calls.push(['provide', ...args]) && 1,
+        patch: (...args: unknown[]) => calls.push(['patch', ...args]) && 2,
+        unregister: (...args: unknown[]) => calls.push(['unregister', ...args]),
+        check: (...args: unknown[]) => calls.push(['check', ...args]),
+        describe: () => JSON.stringify({ version: '1.0.0', pack: 'economy', data: { start: 1 } }),
+        call: (...args: unknown[]) => calls.push(['call', ...args]) && answer,
+        callback: (...args: unknown[]) => calls.push(['callback', ...args]) && JSON.stringify('called'),
+        list: () => JSON.stringify([{ id: 'economy:bank', methods: ['pay'] }]),
+        refuse: (where: unknown, problem: unknown) => {
+            throw new TypeError(`${String(where)} is not plain data: ${String(problem)}`);
+        }
+    } satisfies Record<(typeof JSPRISMARINE_SERVICES_HOST_FUNCTIONS)[number], unknown>;
+    const context = createContext();
+    const make: unknown = runInContext(servicesModuleSource(), context);
+    if (typeof make !== 'function') throw new TypeError('The services module source is not a function');
+    const namespace: Record<string, unknown> = make(host);
+    /** Evaluates an expression in the module's realm, where a pack's plain objects come from. */
+    const realm = (expression: string): unknown => runInContext(`(${expression})`, context);
+    return { namespace, calls, bound, realm };
 };
 
 /** A property of an object the namespace holds. */
@@ -465,6 +503,50 @@ describe('@jsprismarine/server', () => {
         ]);
     });
 
+    it('makes @jsprismarine/services with every member it defines, encoding plain data and callbacks as JSON', () => {
+        const { namespace, calls, bound, realm } = servicesOf(JSON.stringify({ paid: 5 }));
+        expect(Object.keys(namespace).sort()).toEqual(Object.keys(JSPRISMARINE_SERVICES).sort());
+        expect(Object.isFrozen(namespace)).toBe(true);
+        const { provide, get, list } = namespace;
+        if (typeof provide !== 'function' || typeof get !== 'function' || typeof list !== 'function') {
+            throw new TypeError('services has no functions');
+        }
+        const definition = realm(
+            "{ version: '1.0.0', methods: { pay: () => 1 }, data: { start: 1, skip: undefined } }"
+        );
+        const registration: unknown = provide('economy:bank', definition);
+        const unregister = at(registration, 'unregister');
+        if (typeof unregister !== 'function') throw new TypeError('A registration has no unregister');
+        unregister();
+
+        const bank: unknown = get('economy:bank', '^1');
+        const call = at(bank, 'call');
+        if (typeof call !== 'function') throw new TypeError('A service has no call');
+        const visit = realm('() => undefined');
+        expect(call('pay', 'Steve', realm('[1, undefined]'), visit, realm('{}'))).toEqual({ paid: 5 });
+        expect(() => call('pay', new Map())).toThrow(
+            'arguments[0] is not plain data: it is not a plain object or array'
+        );
+        expect(at(bank, 'data')).toEqual({ start: 1 });
+        expect(Object.isFrozen(at(bank, 'data'))).toBe(true);
+        expect(list()).toEqual([{ id: 'economy:bank', methods: ['pay'] }]);
+
+        const marker = { [SERVICE_CALLBACK_KEY]: 0 };
+        expect(calls).toEqual([
+            ['provide', 'economy:bank', definition, '1.0.0', at(definition, 'methods'), '["pay"]', '{"start":1}'],
+            ['unregister', 1],
+            ['check', 'economy:bank', '^1'],
+            ['call', 'economy:bank', '^1', 'pay', JSON.stringify(['Steve', [1, null], marker, {}])]
+        ]);
+
+        // The provider's side: a method gets the arguments with each marker a function back to the consumer.
+        const { run } = bound;
+        if (typeof run !== 'function') throw new TypeError('The module bound no run');
+        const method = realm('(name, callback) => ({ name, answer: callback(name) })');
+        expect(run(method, JSON.stringify(['Steve', marker]), 7)).toBe('{"name":"Steve","answer":"called"}');
+        expect(calls.at(-1)).toEqual(['callback', 7, 0, '["Steve"]']);
+    });
+
     it('passes templates to the host as JSON, shorthand as it is, and gives frozen trees back', () => {
         const { placeholdersHost, calls } = recordingHost();
         const { parse, render } = placeholdersOf(placeholdersHost);
@@ -578,6 +660,17 @@ describe('@jsprismarine/server', () => {
         expect(typings).toContain("    import type { Player as MinecraftPlayer } from '@minecraft/server';");
         expect(typings).toContain('    export type TemplateNode =\n        | { readonly text: string }');
         expect(typings).toContain('        readonly nextChangeTick?: number;');
+        expect(typings).toContain("declare module '@jsprismarine/services' {");
+        for (const [name, member] of Object.entries(JSPRISMARINE_SERVICES)) {
+            expect(typings).toContain(
+                `    /** ${member.summary} */\n    export function ${name}(${member.parameters}): ${member.returns};`
+            );
+        }
+        for (const [name, type] of Object.entries(JSPRISMARINE_SERVICE_TYPES)) {
+            const declaration = type.kind === 'interface' ? `export interface ${name} {` : `export type ${name} =`;
+            expect(typings).toContain(`    /** ${type.summary} */\n    ${declaration}`);
+        }
+        expect(typings).toContain('        call(method: string, ...args: unknown[]): unknown;');
         expect(typings).toContain('    export const config: {\n');
         expect(typings).toContain('        readonly value: unknown;');
         expect(typings).toContain('        readonly afterEvents: AddonConfigEvents;');
