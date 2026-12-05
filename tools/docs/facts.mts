@@ -29,6 +29,23 @@ import {
     PROPERTIES as MULTIVERSE_PROPERTIES
 } from '../../addons/multiverse/src/worlds.ts';
 import { PLACEHOLDERS } from '../../addons/standard-placeholders/src/placeholders.ts';
+import {
+    ACTION_DOCS,
+    DESTINATION_ACTIONS,
+    DESTINATION_PERMISSION,
+    EDIT_FIELDS
+} from '../../addons/hub/src/commands.ts';
+import {
+    CONFIG_ID_RULE,
+    DEFAULT_CONFIG,
+    DEFAULT_SELECTOR,
+    FIELD_DOCS,
+    LOBBY_ID,
+    SHARED_FIELDS,
+    TARGET_FIELDS
+} from '../../addons/hub/src/config.ts';
+import { LOBBY_NAME } from '../../addons/hub/src/destinations.ts';
+import { HUB_SERVICE, HUB_SERVICE_VERSION } from '../../addons/hub/src/services.ts';
 import { DEFAULT_INTERVAL, EVENTS as TAB_LIST_EVENTS } from '../../addons/tab-list/src/templates.ts';
 import {
     DEFAULT_FRAME_INTERVAL as MOTD_FRAME_INTERVAL,
@@ -1747,6 +1764,42 @@ function multiverseFacts() {
     };
 }
 
+/** The hub's commands, defaults and service, read from the modules that decide them. */
+function hubFacts() {
+    return {
+        'addons.hub.actions': list(DESTINATION_ACTIONS.map(inlineCode)),
+        'addons.hub.permission': inlineCode(DESTINATION_PERMISSION),
+        'addons.hub.fields': `\n${table(
+            ['Field', 'Value'],
+            Object.entries(EDIT_FIELDS).map(([field, value]) => [inlineCode(field), value])
+        )}\n`,
+        'addons.hub.selectorItem': inlineCode(DEFAULT_SELECTOR.item),
+        'addons.hub.selectorSlot': String(DEFAULT_SELECTOR.slot),
+        'addons.hub.selectorName': DEFAULT_SELECTOR.name,
+        'addons.hub.lobbyId': inlineCode(LOBBY_ID),
+        'addons.hub.lobbyName': LOBBY_NAME,
+        'addons.hub.alwaysStartInLobby': inlineCode(String(DEFAULT_CONFIG.alwaysStartInLobby)),
+        'addons.hub.configIdRule': CONFIG_ID_RULE,
+        'addons.hub.sharedFields': `\n${table(
+            ['Field', 'What it does'],
+            SHARED_FIELDS.map((field) => [inlineCode(field), FIELD_DOCS[field]])
+        )}\n`,
+        'addons.hub.targetFields': `\n${table(
+            ['Field', 'What it does'],
+            TARGET_FIELDS.map((field) => [inlineCode(field), FIELD_DOCS[field]])
+        )}\n`,
+        'addons.hub.commands': `\n${table(
+            ['Command', 'What it does'],
+            DESTINATION_ACTIONS.map((action) => [
+                inlineCode(`/hub destination ${action} ${ACTION_DOCS[action].usage}`.trimEnd()),
+                ACTION_DOCS[action].summary
+            ])
+        )}\n`,
+        'addons.hub.service': inlineCode(HUB_SERVICE),
+        'addons.hub.serviceVersion': inlineCode(HUB_SERVICE_VERSION)
+    };
+}
+
 /** The tab list's default interval and script event ids, read from the module that decides them. */
 function tabListFacts() {
     const id = (kind: keyof typeof TAB_LIST_EVENTS): string => inlineCode(TAB_LIST_EVENTS[kind]);
@@ -1897,6 +1950,7 @@ export async function loadFacts(): Promise<Facts> {
             ...tabListFacts(),
             ...motdFacts(),
             ...multiverseFacts(),
+            ...hubFacts(),
             ...leveldbFacts(),
             ...tickBudgetFacts(),
             ...generationFacts(),

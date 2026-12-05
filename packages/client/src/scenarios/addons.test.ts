@@ -2,8 +2,9 @@
 
 /**
  * What a joined player sees of JSPrismarine's own addons: the client e2e scenarios `multiverse`,
- * `tab-list` and `tps-bar`, played over a loopback pipe against a server stepped by hand, and what
- * a Java Edition server list ping shows of `motd`, on a server of its own with Java Edition on.
+ * `tab-list` and `tps-bar`, played over a loopback pipe against a server stepped by hand, what
+ * a Java Edition server list ping shows of `motd`, on a server of its own with Java Edition on,
+ * and the `hub`'s lobby, selector and `/hub`, on servers of their own.
  *
  * The server loads each addon from `addons/` as a world pack, as an installed addon is, with its
  * scripts compiled from the addon's TypeScript sources into a folder of the test's own. Where
@@ -13,11 +14,25 @@
  * A machine without the script host library runs no scripts, so each test skips there unless
  * `JSP_SCRIPT_HOST_REQUIRE=1` asks for a failure instead, as CI does on Linux x64.
  */
-import { BossEventPacket, BossEventUpdateType } from '@jsprismarine/protocol';
+import { Vector3 } from '@jsprismarine/math';
+import { PlayerRespawnState } from '@jsprismarine/minecraft';
+import {
+    BossEventPacket,
+    BossEventUpdateType,
+    emptyItemStackDescriptor,
+    HandSlot,
+    ItemUseActionType,
+    ModalFormResponsePacket,
+    PlayerActionPacket,
+    PlayerActionType,
+    RespawnPacket,
+    TransactionType
+} from '@jsprismarine/protocol';
+import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
 import AddActorPacket from '@jsprismarine/protocol/bedrock/packet/AddActorPacket';
 import PlayerListPacket, { PlayerListAction } from '@jsprismarine/protocol/bedrock/packet/PlayerListPacket';
 import { execFile } from 'node:child_process';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -30,7 +45,7 @@ import type Client from '../Client';
 import type { DecodedPacket, PacketConstructor } from '../net/ClientPacketRegistry';
 import type { LoopbackPlayer, LoopbackServer } from '../testing/loopbackServer.test-utils';
 import { startLoopbackServer } from '../testing/loopbackServer.test-utils';
-import { shownCount, shownText, wasShown } from './scenarioSupport.test-utils';
+import { isRecord, leaveAndWait, shownCount, shownText, wasShown } from './scenarioSupport.test-utils';
 
 /** The addons the cinnabar scenarios install, the tab list's placeholders first. */
 const ADDONS = ['standard-placeholders', 'tab-list', 'tps-bar', 'multiverse'] as const;
@@ -116,11 +131,16 @@ const joinOperator = async (name: string): Promise<LoopbackPlayer> => {
 };
 
 /** Runs a player's command and ticks until the player is shown a line matching `expected`. */
-const answers = async (player: LoopbackPlayer, line: string, expected: string | RegExp): Promise<void> => {
+const answers = async (
+    player: LoopbackPlayer,
+    line: string,
+    expected: string | RegExp,
+    server: LoopbackServer = jsp
+): Promise<void> => {
     const from = shownCount(player);
     await player.runCommand(line);
     try {
-        await jsp.until(() => wasShown(player, expected, from), `${line} never answered ${String(expected)}`);
+        await server.until(() => wasShown(player, expected, from), `${line} never answered ${String(expected)}`);
     } catch (error) {
         // The lines it did answer with say more than the timeout does.
         expect(JSON.stringify(shownText(player, from)), `${line} never answered ${String(expected)}`).toMatch(expected);
@@ -343,5 +363,360 @@ describe('motd', () => {
         await listed.command('motd reset');
         await listed.until(() => status.getMotd() === own, 'the reset never gave the MOTD back');
         expect(await listed.javaStatus()).toMatchObject({ description: { text: own } });
+    });
+});
+
+describe('hub', () => {
+    /** The level the operator adds as a destination. */
+    const ARENA = 'hub_arena';
+    /** The entry level, which is the lobby while the config names no other. */
+    const LOBBY = 'world';
+
+    /** The destination {@link registeringPack} registers. */
+    const PACK_DESTINATION = 'e2e:arena';
+
+    let hubbed: LoopbackServer;
+    let folder: string;
+
+    /**
+     * Writes a pack that registers {@link PACK_DESTINATION} with the hub through
+     * `@jsprismarine/services`, as another addon would.
+     * @returns The pack's folder.
+     */
+    const registeringPack = (into: string): string => {
+        const pack = path.join(into, 'e2e-destinations');
+        mkdirSync(path.join(pack, 'scripts'), { recursive: true });
+        writeFileSync(
+            path.join(pack, 'manifest.json'),
+            JSON.stringify({
+                format_version: 2,
+                header: {
+                    name: 'e2e destinations',
+                    description: 'Registers a destination with the hub',
+                    uuid: '3f1a1d8e-6b0e-4d55-9a57-0e3c3d1f2a01',
+                    version: [1, 0, 0],
+                    min_engine_version: [1, 26, 60]
+                },
+                modules: [
+                    {
+                        type: 'script',
+                        language: 'javascript',
+                        uuid: '3f1a1d8e-6b0e-4d55-9a57-0e3c3d1f2a02',
+                        version: [1, 0, 0],
+                        entry: 'scripts/main.js'
+                    }
+                ],
+                dependencies: [{ module_name: '@minecraft/server', version: '2.11.0' }]
+            })
+        );
+        writeFileSync(
+            path.join(pack, 'scripts', 'main.js'),
+            `import { world } from '@minecraft/server';
+world.afterEvents.worldLoad.subscribe(async () => {
+    const services = await import('@jsprismarine/services');
+    services.get('hub:destinations', '^1.0.0').call('register', { id: '${PACK_DESTINATION}', name: 'From the pack', level: '${ARENA}' });
+});
+`
+        );
+        return pack;
+    };
+
+    // A server of its own, so the selector item and the lobby moves stay out of the other scenarios.
+    beforeAll(async () => {
+        folder = mkdtempSync(path.join(tmpdir(), 'jsprismarine-loopback-hub-'));
+        const hub = await compiledAddon('hub', folder);
+        const registering = registeringPack(folder);
+        writeFileSync(
+            path.join(folder, 'hub.config.json'),
+            JSON.stringify({
+                // The selector goes in the slot a fresh player holds, so a click with the hand uses it.
+                selector: { slot: 0 },
+                // An override of the pack's destination, which the config file wins.
+                destinations: { [PACK_DESTINATION]: { name: 'Overridden' } }
+            })
+        );
+        hubbed = await startLoopbackServer({
+            name: 'hub-scenario',
+            config: { 'content-world-packs': [hub, registering] }
+        });
+        // The level both scenarios travel to, made here so either runs alone.
+        await hubbed.command(`world create ${ARENA} minecraft:flat 1`);
+        await hubbed.until(
+            () => hubbed.server.getWorldManager().getLevel(ARENA) !== undefined,
+            `${ARENA} was never created`,
+            400
+        );
+    }, 1_200_000);
+
+    afterAll(async () => {
+        await hubbed?.close();
+        if (folder !== undefined) rmSync(folder, { recursive: true, force: true });
+    }, 60_000);
+
+    /** The name of the level a player is in, as the server has it. */
+    const levelOf = (player: LoopbackPlayer): string | undefined => player.session()?.getWorld().getLevel().name;
+
+    /** Clicks the air with the item in hand, as using the selector item does. */
+    const useHeldItem = async (player: LoopbackPlayer): Promise<void> => {
+        const position = player.world.getPosition();
+        if (position === undefined) throw new Error(`${player.name} has no position to click from`);
+        const packet = new InventoryTransactionPacket({
+            legacyRequest: { legacyRequestId: 0, legacySlotChanges: [] },
+            transactionType: TransactionType.USE_ITEM,
+            inventoryActions: [],
+            hand: HandSlot.MAINHAND,
+            transactionData: {
+                kind: 'useItem',
+                actionType: ItemUseActionType.USE,
+                triggerType: 1,
+                blockPosition: new Vector3(0, 0, 0),
+                blockFace: -1,
+                hotbarSlot: 0,
+                hand: HandSlot.MAINHAND,
+                itemInHand: emptyItemStackDescriptor(),
+                playerPosition: new Vector3(position.x, position.y, position.z),
+                clickPosition: new Vector3(0, 0, 0),
+                blockRuntimeId: 0,
+                clientInteractPrediction: 0,
+                clientCooldownState: 0
+            }
+        });
+        await player.client.getSession().send(packet);
+        await hubbed.tick();
+    };
+
+    /**
+     * Waits for the next selector a player is shown, picks the button whose text starts with
+     * `name`, and waits until the move it starts has landed in `level`.
+     * @param open - What opens the selector.
+     * @returns The buttons' texts.
+     */
+    const pick = async (
+        player: LoopbackPlayer,
+        open: () => Promise<void>,
+        name: string,
+        level: string
+    ): Promise<readonly string[]> => {
+        const shown = player.world.forms().length;
+        await open();
+        await hubbed.until(() => player.world.forms().length > shown, `${player.name} was never shown the selector`);
+        const form = player.world.forms()[shown]!;
+        const parsed: unknown = JSON.parse(form.json);
+        const elements = isRecord(parsed) && Array.isArray(parsed.elements) ? parsed.elements : [];
+        const buttons = elements.flatMap((element: unknown) =>
+            isRecord(element) && element.type === 'button' && typeof element.text === 'string' ? [element.text] : []
+        );
+        const index = buttons.findIndex((text) => text.startsWith(name));
+        expect(index, `the selector has no ${name}: ${JSON.stringify(buttons)}`).toBeGreaterThanOrEqual(0);
+        const answer = Object.assign(new ModalFormResponsePacket(), { formId: form.id, jsonResponse: String(index) });
+        await player.client.getSession().send(answer);
+        await hubbed.until(
+            () => levelOf(player) === level && player.client.getDimensionChange().getPending() === null,
+            `${player.name} never arrived in ${level}`,
+            400
+        );
+        await hubbed.tick(20);
+        return buttons;
+    };
+
+    it('lands a player in the lobby, moves them through the selector and /hub, and brings them back where they left', async (context) => {
+        requireScripts(context, hubbed);
+
+        // An operator adds the destination by command, which writes the config file.
+        const owner = await hubbed.join('Owner');
+        await hubbed.command('op Owner');
+        await hubbed.tick(10);
+        await answers(
+            owner,
+            `hub destination add arena ${ARENA} Arena`,
+            `Added arena, which leads to ${ARENA}.`,
+            hubbed
+        );
+        // The command answers once the file is written, keeping the pack's override beside it.
+        const file: unknown = JSON.parse(readFileSync(path.join(folder, 'hub.config.json'), 'utf8'));
+        expect(file).toMatchObject({
+            destinations: { arena: { name: 'Arena', level: ARENA }, [PACK_DESTINATION]: { name: 'Overridden' } }
+        });
+
+        const traveler = await hubbed.join('Traveler');
+        expect(levelOf(traveler)).toBe(LOBBY);
+        // A player who is not an operator cannot change the destinations.
+        await answers(traveler, 'hub destination remove arena', 'needs hub.command.destination', hubbed);
+
+        // The client is sent one item in the hotbar slot the config names. Which item it is comes
+        // from the server's copy, since the client knows items by network id alone.
+        await hubbed.until(
+            () => traveler.world.inventory(0)[0]?.stackSize === 1,
+            'the client was never sent the selector item'
+        );
+        expect(traveler.session()?.getInventory().container('inventory').items()[0]?.getName()).toBe(
+            'minecraft:compass'
+        );
+
+        // The selector item opens the selector, which lists what the operator added.
+        const buttons = await pick(traveler, () => useHeldItem(traveler), 'Arena', ARENA);
+        // The lobby is left out of the selector while the player is in it.
+        expect(buttons.some((text) => text.startsWith('Hub'))).toBe(false);
+        // The pack's destination is listed under the name the config file's override gives it.
+        expect(buttons).toContain('Overridden');
+        expect(buttons).not.toContain('From the pack');
+
+        // Somewhere the player walks to in the arena, for the rejoin to bring them back to.
+        const start = traveler.world.getPosition();
+        if (start === undefined) throw new Error('the traveler has no position');
+        const spot = { x: start.x + 2, y: start.y, z: start.z + 1 };
+        await traveler.input({ position: spot });
+        await hubbed.tick(5);
+
+        // `/hub` opens the selector from any level, and its lobby button goes back.
+        await pick(traveler, () => traveler.runCommand('hub'), 'Hub', LOBBY);
+        await pick(traveler, () => traveler.runCommand('hub'), 'Arena', ARENA);
+
+        // A returning player comes back to the level they logged out in, where they were.
+        await leaveAndWait(hubbed, traveler);
+        const back = await hubbed.join('Traveler');
+        expect(levelOf(back)).toBe(ARENA);
+        // Where the client was told it stands, not only where the server has the player.
+        const position = back.world.getPosition();
+        expect(position?.x).toBeCloseTo(spot.x, 0);
+        expect(position?.z).toBeCloseTo(spot.z, 0);
+
+        back.leave();
+        owner.leave();
+        await hubbed.tick();
+    });
+
+    /**
+     * Presses the death screen's respawn button, as a retail client does: `ClientReadyToSpawn`
+     * first, and the `Respawn` player action once the server said where the player comes back.
+     */
+    const respawn = async (player: LoopbackPlayer): Promise<void> => {
+        const runtimeEntityId = player.client.getStartGame()!.runtimeEntityId;
+        await player.client.getSession().send(
+            new RespawnPacket({
+                position: { x: 0, y: 0, z: 0 },
+                state: PlayerRespawnState.CLIENT_READY_TO_SPAWN,
+                runtimeEntityId
+            })
+        );
+        await hubbed.until(
+            () => player.world.getRespawnState() === PlayerRespawnState.READY_TO_SPAWN,
+            'the server never said where the player respawns'
+        );
+        const noBlock = { x: 0, y: 0, z: 0 };
+        await player.client.getSession().send(
+            new PlayerActionPacket({
+                runtimeEntityId,
+                action: PlayerActionType.Respawn,
+                blockPosition: noBlock,
+                resultPosition: noBlock,
+                blockFace: 0
+            })
+        );
+        await hubbed.settle();
+    };
+
+    it('gives the selector to a player whose inventory was full once a slot frees, moving none of their items', async (context) => {
+        requireScripts(context, hubbed);
+        const first = await hubbed.join('Packer');
+        await hubbed.until(
+            () => first.world.inventory(0)[0]?.stackSize === 1,
+            'the client was never sent the selector'
+        );
+        // Fill every slot but the selector's with dirt, then take the selector away.
+        for (let stack = 0; stack < 35; stack++) await hubbed.command('give Packer dirt 64');
+        await hubbed.command('clear Packer compass');
+        await hubbed.command('give Packer dirt 64');
+        await hubbed.tick(5);
+        const filled = (): number => first.world.inventory(0).filter((item) => item.stackSize === 64).length;
+        await hubbed.until(() => filled() === 36, 'the inventory never filled with dirt');
+        await leaveAndWait(hubbed, first);
+
+        // Back in the lobby with no room: the hub asks for some, and gives nothing yet.
+        // The new client has been shown nothing else, so the whole of what it was shown counts.
+        const packer = await hubbed.join('Packer');
+        await hubbed.until(() => wasShown(packer, 'Make room in your inventory'), 'the hub never asked for room');
+        await hubbed.tick(45);
+        const ones = (): number => packer.world.inventory(0).filter((item) => item.stackSize === 1).length;
+        expect(ones(), 'a selector arrived in a full inventory').toBe(0);
+
+        await hubbed.command('clear Packer dirt 64');
+        await hubbed.until(() => ones() === 1, 'the selector never arrived once a slot was free', 200);
+        expect(packer.world.inventory(0).filter((item) => item.stackSize === 64)).toHaveLength(35);
+        packer.leave();
+        await hubbed.tick();
+    });
+
+    it('counts a respawn into another level as a move, for a player who logged in where they died', async (context) => {
+        requireScripts(context, hubbed);
+        const manager = hubbed.server.getWorldManager();
+        const first = await hubbed.join('Faller');
+        await hubbed.command(`world tp ${ARENA} Faller`);
+        await hubbed.until(() => levelOf(first) === ARENA, `Faller never arrived in ${ARENA}`, 400);
+        await hubbed.tick(20);
+        await leaveAndWait(hubbed, first);
+
+        const faller = await hubbed.join('Faller');
+        expect(levelOf(faller)).toBe(ARENA);
+        expect(manager.arrivalOf(faller.session()!)).toBe('join');
+
+        // Without a spawn point of their own, a player respawns in the entry level's world.
+        await hubbed.command('kill Faller');
+        await hubbed.until(
+            () => faller.world.getRespawnState() === PlayerRespawnState.SEARCHING_FOR_SPAWN,
+            'the client was never shown the death screen'
+        );
+        // The death screen ignores clicks for a moment after it opens.
+        await hubbed.tick(30);
+        await respawn(faller);
+        await hubbed.until(() => levelOf(faller) === LOBBY, `Faller never respawned in ${LOBBY}`, 400);
+        expect(manager.arrivalOf(faller.session()!)).toBe('transfer');
+        faller.leave();
+        await hubbed.tick();
+    });
+
+    describe('with alwaysStartInLobby', () => {
+        /** The level the player logs out in. */
+        const FAR = 'hub_far';
+
+        let strict: LoopbackServer;
+        let strictFolder: string;
+
+        beforeAll(async () => {
+            strictFolder = mkdtempSync(path.join(tmpdir(), 'jsprismarine-loopback-hub-strict-'));
+            const hub = await compiledAddon('hub', strictFolder);
+            writeFileSync(path.join(strictFolder, 'hub.config.json'), JSON.stringify({ alwaysStartInLobby: true }));
+            strict = await startLoopbackServer({ name: 'hub-strict', config: { 'content-world-packs': [hub] } });
+        }, 1_200_000);
+
+        afterAll(async () => {
+            await strict?.close();
+            if (strictFolder !== undefined) rmSync(strictFolder, { recursive: true, force: true });
+        }, 60_000);
+
+        it('leaves a player a move brought, and sends their next login to the lobby', async (context) => {
+            requireScripts(context, strict);
+            await strict.command(`world create ${FAR} minecraft:flat 1`);
+            await strict.until(
+                () => strict.server.getWorldManager().getLevel(FAR) !== undefined,
+                `${FAR} was never created`,
+                400
+            );
+
+            const player = await strict.join('Wanderer');
+            expect(levelOf(player)).toBe(LOBBY);
+            await strict.command(`world tp ${FAR} Wanderer`);
+            await strict.until(() => levelOf(player) === FAR, `Wanderer never arrived in ${FAR}`, 400);
+            // A move is not a login, so the hub leaves the player where the move put them.
+            await strict.tick(40);
+            expect(levelOf(player)).toBe(FAR);
+
+            // The server brings the login back to the level it left from, and the hub sends it on.
+            await leaveAndWait(strict, player);
+            const back = await strict.join('Wanderer');
+            await strict.until(() => levelOf(back) === LOBBY, 'the login never reached the lobby', 400);
+            back.leave();
+            await strict.tick();
+        });
     });
 });
