@@ -1063,12 +1063,20 @@ jobs:
     # read and write against what it reads and writes, LevelDB first. They take minutes, so they
     # run in this job of their own rather than in a real-data shard, on the same prepared data,
     # whenever a pull request's diff reaches them and on every push to master.
+    #
+    # The merge group and the nightly run also play the parity behavior and world generation
+    # families on the pinned Java preview here, with `JSP_JAVA_RELEASE` set to it
+    # (docs/plans/multi-version-gameplay.md, section 3). They are steps of this job rather than a
+    # job of their own: both events always start it, and it already restores the prepared data.
+    # A pull request never runs them.
     bedrock-server:
         name: 🧱 Bedrock Dedicated Server suites
         needs: plan
         if: ${{ needs.plan.outputs.tests == 'true' && needs.plan.outputs.bedrock_server == 'true' }}
         runs-on: ubuntu-latest
-        timeout-minutes: 45
+        timeout-minutes: 90
+        env:
+            PLAYS_PREVIEW: ${{ github.event_name == 'merge_group' || github.event_name == 'schedule' }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -1094,6 +1102,68 @@ jobs:
                   mapfile -t files < <(git grep -l "'bedrock-server'" -- ':(glob)**/*.test.*')
                   pnpm exec vitest run --tagsFilter='bedrock-server' "${files[@]}"
 
+            # The preview `sources.json` pins, if any. With none, the preview steps below skip.
+            - name: Find the Java preview
+              id: preview
+              if: ${{ !cancelled() && env.PLAYS_PREVIEW == 'true' }}
+              run: echo "release=$(jq -r '.javaServer.versions | to_entries[] | select(.value.preview == true) | .key' packages/bedrock-data/sources.json)" >> "$GITHUB_OUTPUT"
+
+            # The preview's data generator and property dumper need a JDK of its jar's class file
+            # version, which `version.json` reads 25 for every pinned 26.x release.
+            - name: ☕ Setup JDK
+              if: ${{ !cancelled() && steps.preview.outputs.release != '' }}
+              uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+              with:
+                  distribution: temurin
+                  java-version: '25'
+
+            # The preview's jar and the data generated from it, which the prepared data leaves out.
+            # The nightly run saves the entry on master, where every merge group can restore it.
+            - name: Cache the Java preview's data
+              if: ${{ !cancelled() && steps.preview.outputs.release != '' }}
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              with:
+                  path: |
+                      node_modules/.cache/jsprismarine/java-server/${{ steps.preview.outputs.release }}
+                      node_modules/.cache/jsprismarine/java/${{ steps.preview.outputs.release }}
+                      node_modules/.cache/jsprismarine/java-reports/${{ steps.preview.outputs.release }}
+                      node_modules/.cache/jsprismarine/vanilla-datapack/${{ steps.preview.outputs.release }}
+                  key: ${{ runner.os }}-jsp-java-preview-${{ hashFiles('packages/bedrock-data/sources.json', 'packages/bedrock-data/utils/java/**', 'packages/bedrock-data/utils/java-dump/**') }}
+
+            # Each command skips what the cache already holds.
+            - name: 🏭 Generate the Java preview's data
+              if: ${{ !cancelled() && steps.preview.outputs.release != '' }}
+              env:
+                  PREVIEW: ${{ steps.preview.outputs.release }}
+              run: |
+                  data() { pnpm --filter @jsprismarine/bedrock-data run "$@" --java "$PREVIEW"; }
+                  data fetch:sources
+                  data datagen:java
+                  data dump:java
+
+            # The files that declare a family the preview plays, from packages/parity/src/families.ts.
+            # The real-data paths name the preview's Java data, so every loader reads the preview.
+            - name: 🧪 Play the parity families on the Java preview
+              if: ${{ !cancelled() && steps.preview.outputs.release != '' }}
+              env:
+                  JSP_JAVA_RELEASE: ${{ steps.preview.outputs.release }}
+                  PARITY_PROGRESS_FILE: ${{ runner.temp }}/parity-preview/progress.jsonl
+                  PARITY_CASES_DIRECTORY: ${{ runner.temp }}/parity-preview/cases
+              run: |
+                  mkdir -p "$RUNNER_TEMP/parity-preview"
+                  while IFS= read -r assignment; do export "${assignment?}"; done < <(node scripts/real-data-env.mts)
+                  mapfile -t files < <(node packages/parity/scripts/preview-files.ts)
+                  pnpm exec vitest run --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/parity-preview/report.json" "${files[@]}"
+
+            - name: 📤 Upload the preview's results for the parity dashboard
+              if: ${{ !cancelled() && steps.preview.outputs.release != '' }}
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: parity-preview-inputs
+                  path: ${{ runner.temp }}/parity-preview
+                  if-no-files-found: ignore
+                  retention-days: 1
+
     # The dashboard renders from what the shards ran, overlaid on the inputs the `since` commit's run
     # kept (see packages/parity/src/dashboard/inputs.ts), so it runs no test of its own and builds
     # no base. A run with no `since`, the nightly, a manual run, a merge group, or one that found no
@@ -1102,7 +1172,7 @@ jobs:
     # failing suite still shows on the dashboard.
     parity-dashboard:
         name: 📊 Parity dashboard
-        needs: [plan, tests-shard, real-data-shard]
+        needs: [plan, tests-shard, real-data-shard, bedrock-server]
         if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.tests == 'true' }}
         runs-on: ubuntu-latest
         timeout-minutes: 20
@@ -1122,6 +1192,16 @@ jobs:
               with:
                   pattern: parity-inputs-*
                   path: ${{ runner.temp }}/parity-inputs
+
+            # What the merge group or the nightly run played on the Java preview, for the dashboard's
+            # column for that release. Other runs have none.
+            - name: ⬇️ Download what the preview run played
+              if: ${{ github.event_name == 'merge_group' || github.event_name == 'schedule' }}
+              continue-on-error: true
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: parity-preview-inputs
+                  path: ${{ runner.temp }}/parity-preview
 
             - name: ⬇️ Download the base commit's parity report
               if: ${{ needs.plan.outputs.since != '' }}
@@ -1145,6 +1225,7 @@ jobs:
                   if [ -n "$SINCE" ]; then base=(--base "$RUNNER_TEMP/parity-base/inputs"); fi
                   args=()
                   for update in "${updates[@]}"; do args+=(--update "$update"); done
+                  if [ -f "$RUNNER_TEMP/parity-preview/report.json" ]; then args+=(--preview "$RUNNER_TEMP/parity-preview"); fi
                   pnpm --filter @jsprismarine/parity run dashboard -- "${args[@]}" "${base[@]}" --save-inputs dist/inputs
 
             # Kept for the runs based on this commit, as long as one could still be open: the tracker
