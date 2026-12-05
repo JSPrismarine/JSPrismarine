@@ -432,13 +432,12 @@ jobs:
 
             # The real data the real-data shards, the Bedrock Dedicated Server suites and the parity
             # dashboard restore: the fetched sources and the generated Java data, in one cache entry.
-            # The Java goldens are in the key: `dump:java` checks them against the jar, so a change
-            # to them has to run it again. A miss prepares the entry here, before the jobs that read
-            # it start, instead of in a job of its own they would wait for.
+            # A miss prepares the entry here, before the jobs that read it start, instead of in a
+            # job of its own they would wait for.
             - name: Resolve the real-data cache key
               id: real_data_key
               if: ${{ steps.filter.outputs.tests == 'true' }}
-              run: echo "key=${RUNNER_OS}-jsp-real-data-${{ hashFiles('packages/bedrock-data/sources.json', 'packages/bedrock-data/pack-hashes.json', 'packages/bedrock-data/utils/fetch/**', 'packages/bedrock-data/utils/java/**', 'packages/bedrock-data/utils/java-dump/**', 'packages/bedrock-data/src/jsp/java/**') }}" >> "$GITHUB_OUTPUT"
+              uses: ./.github/common/real-data-key
 
             - name: Look for the prepared data
               id: prepared
