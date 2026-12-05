@@ -225,6 +225,42 @@ const blockAt = (context: Context, nameKey: string, statesKey?: string): BlockRe
 /** `/fill`'s handling of what already stands in the region, other than `replace`. */
 const fillModeArgument = () => enumArgument('FillMode', ['destroy', 'hollow', 'keep', 'outline'] as const);
 
+/** How `/clone` treats the source region: `force` allows overlap, `move` empties the source. */
+const cloneModeArgument = () => enumArgument('CloneMode', ['force', 'move', 'normal'] as const);
+
+/**
+ * `/clone … filtered <cloneMode> <tileName> [blockStates]`, Bedrock's `MaskModeFiltered` overload.
+ *
+ * It copies only the blocks matching a filter and so needs one: a bare `filtered`, or one with a
+ * mode and no block, is a syntax error instead of a clone that matches nothing. Java's
+ * `filtered <filter> [mode]` is added from its command data, whose executor calls {@link clone}.
+ *
+ * `filtered` is a literal, as Java's tree has it, so this branch and Java's merge into one node.
+ */
+const cloneFilteredBranch = (content: ContentRegistryIds) =>
+    lit('filtered').then(
+        arg('cloneMode', cloneModeArgument()).then(
+            arg('tileName', resourceArgument('minecraft:block', content.blocks))
+                .executes(
+                    command((context) =>
+                        clone(context, 'filtered', value(context, 'cloneMode'), blockAt(context, 'tileName'))
+                    )
+                )
+                .then(
+                    arg('blockStates', blockStatesArgument()).executes(
+                        command((context) =>
+                            clone(
+                                context,
+                                'filtered',
+                                value(context, 'cloneMode'),
+                                blockAt(context, 'tileName', 'blockStates')
+                            )
+                        )
+                    )
+                )
+        )
+    );
+
 /**
  * `/fill … replace [replaceTileName] [replaceBlockStates]`, Bedrock's `Replace` overloads: `replace`
  * on its own replaces every block, and a block after it replaces only the blocks that match it.
@@ -357,19 +393,17 @@ export const registerWorldCommands = (registry: CommandRegistry<CommandSource>):
                     arg('destination', blockPositionArgument())
                         .executes(command((context) => clone(context, 'replace', 'normal')))
                         .then(
-                            arg('maskMode', enumArgument('CloneMaskMode', ['filtered', 'masked', 'replace'] as const))
+                            arg('maskMode', enumArgument('CloneMaskMode', ['masked', 'replace'] as const))
                                 .executes(command((context) => clone(context, value(context, 'maskMode'), 'normal')))
                                 .then(
-                                    arg(
-                                        'cloneMode',
-                                        enumArgument('CloneMode', ['force', 'move', 'normal'] as const)
-                                    ).executes(
+                                    arg('cloneMode', cloneModeArgument()).executes(
                                         command((context) =>
                                             clone(context, value(context, 'maskMode'), value(context, 'cloneMode'))
                                         )
                                     )
                                 )
                         )
+                        .then(cloneFilteredBranch(content))
                 )
             )
         ),
@@ -665,7 +699,12 @@ const fill = (
     return report(current, filled, `Filled ${filled} blocks`);
 };
 
-const clone = (context: Context, maskMode: string, cloneMode: string): number => {
+/**
+ * Copies a region of blocks.
+ *
+ * @param filter - The block `filtered` copies, which it requires: the other mask modes ignore it.
+ */
+export const clone = (context: Context, maskMode: string, cloneMode: string, filter?: BlockRef): number => {
     const current = source(context);
     const copied = current.host.world.clone(
         current.dimension,
@@ -673,7 +712,8 @@ const clone = (context: Context, maskMode: string, cloneMode: string): number =>
         resolvePosition(value(context, 'end'), current),
         resolvePosition(value(context, 'destination'), current),
         maskMode === 'masked' ? 'masked' : maskMode === 'filtered' ? 'filtered' : 'replace',
-        cloneMode === 'force' ? 'force' : cloneMode === 'move' ? 'move' : 'normal'
+        cloneMode === 'force' ? 'force' : cloneMode === 'move' ? 'move' : 'normal',
+        filter
     );
     return report(current, copied, `Cloned ${copied} blocks`);
 };

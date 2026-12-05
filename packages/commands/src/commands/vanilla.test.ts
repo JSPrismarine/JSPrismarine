@@ -113,7 +113,8 @@ describe('the command set', () => {
         // `/scoreboard players list` then ran without a target, and `players operation` named its
         // first holder `targets`, as Java's command data has them.
         // `/event entity <target> <eventName>` then joined the Bedrock-only commands.
-        expect(digest).toBe('c7b031a9ec2c2e18b7a61d1a72c82499447bfe75');
+        // `/clone … filtered` then took Bedrock's `<cloneMode> <tileName>` beside Java's `<filter>`.
+        expect(digest).toBe('bcf464b5ec1bbf1b9499ee30cd6e47cc686ad188');
     });
 });
 
@@ -751,6 +752,43 @@ describe('the world commands', () => {
         });
 
         expect(seen).toEqual([{ maskMode: 'masked', mode: 'force' }]);
+    });
+
+    it('/clone filtered passes the filter block, with its states, to the host', () => {
+        const seen: unknown[] = [];
+        const world: Partial<WorldCommandHost> = {
+            clone: (_dimension, _begin, _end, _destination, maskMode, mode, filter) => {
+                seen.push({ maskMode, mode, filter });
+                return 0;
+            }
+        };
+
+        // Bedrock's `filtered <cloneMode> <tileName> [blockStates]`.
+        run('clone 0 0 0 1 1 1 10 10 10 filtered force minecraft:stone', { world });
+        run('clone 0 0 0 1 1 1 10 10 10 filtered normal minecraft:portal ["portal_axis"="x"]', { world });
+        // Java's `filtered <filter> [mode]`.
+        run('clone 0 0 0 1 1 1 10 10 10 filtered minecraft:dirt', { world });
+        run('clone 0 0 0 1 1 1 10 10 10 filtered minecraft:dirt move', { world });
+
+        expect(seen).toEqual([
+            { maskMode: 'filtered', mode: 'force', filter: { identifier: 'minecraft:stone', states: {} } },
+            {
+                maskMode: 'filtered',
+                mode: 'normal',
+                filter: { identifier: 'minecraft:portal', states: { portal_axis: 'x' } }
+            },
+            { maskMode: 'filtered', mode: 'normal', filter: { identifier: 'minecraft:dirt', states: {} } },
+            { maskMode: 'filtered', mode: 'move', filter: { identifier: 'minecraft:dirt', states: {} } }
+        ]);
+    });
+
+    it('/clone refuses filtered without a filter block and a filter after any other mask mode', () => {
+        const world: Partial<WorldCommandHost> = { clone: () => 0 };
+
+        expect(() => run('clone 0 0 0 1 1 1 10 10 10 filtered', { world })).toThrow();
+        expect(() => run('clone 0 0 0 1 1 1 10 10 10 filtered normal', { world })).toThrow();
+        expect(() => run('clone 0 0 0 1 1 1 10 10 10 masked minecraft:stone', { world })).toThrow();
+        expect(() => run('clone 0 0 0 1 1 1 10 10 10 replace minecraft:stone', { world })).toThrow();
     });
 
     it('/time query daytime wraps the tick count', () => {

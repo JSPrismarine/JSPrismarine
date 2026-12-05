@@ -529,6 +529,41 @@ describe('the server command host', () => {
             expect(fixture.blocks.get(key(11, 0, 11))?.name).toBe('minecraft:stone');
         });
 
+        it('copies only the filter block of a filtered clone, in either edition spelling', async () => {
+            await fixture.run('fill 0 0 0 1 0 0 minecraft:stone');
+            await fixture.run('fill 2 0 0 3 0 0 minecraft:obsidian');
+
+            // Bedrock: `filtered <cloneMode> <tileName>`.
+            await expect(fixture.run('clone 0 0 0 3 0 0 10 0 0 filtered normal minecraft:stone')).resolves.toBe(2);
+            expect(fixture.blocks.get(key(10, 0, 0))?.name).toBe('minecraft:stone');
+            expect(fixture.blocks.get(key(11, 0, 0))?.name).toBe('minecraft:stone');
+            expect(fixture.blocks.has(key(12, 0, 0))).toBe(false);
+
+            // Java: `filtered <filter> [mode]`.
+            await expect(fixture.run('clone 0 0 0 3 0 0 20 0 0 filtered minecraft:obsidian')).resolves.toBe(2);
+            expect(fixture.blocks.has(key(20, 0, 0))).toBe(false);
+            expect(fixture.blocks.get(key(22, 0, 0))?.name).toBe('minecraft:obsidian');
+        });
+
+        it('copies only the states a filtered clone lists', async () => {
+            await fixture.run('setblock 0 0 0 minecraft:portal ["portal_axis"="x"]');
+            await fixture.run('setblock 1 0 0 minecraft:portal ["portal_axis"="z"]');
+
+            await expect(
+                fixture.run('clone 0 0 0 1 0 0 10 0 0 filtered normal minecraft:portal ["portal_axis"="z"]')
+            ).resolves.toBe(1);
+            expect(fixture.blocks.has(key(10, 0, 0))).toBe(false);
+            expect(fixture.blocks.get(key(11, 0, 0))?.states).toEqual({ portal_axis: 'z' });
+        });
+
+        it('refuses a filtered clone with no filter block', async () => {
+            await fixture.run('fill 0 0 0 1 0 0 minecraft:stone');
+
+            await expect(fixture.run('clone 0 0 0 1 0 0 10 0 0 filtered')).rejects.toThrow();
+            await expect(fixture.run('clone 0 0 0 1 0 0 10 0 0 filtered normal')).rejects.toThrow();
+            expect(fixture.blocks.has(key(10, 0, 0))).toBe(false);
+        });
+
         it('replaces only the blocks a replace filter names', async () => {
             await fixture.run('fill 0 0 0 1 0 0 minecraft:stone');
             await fixture.run('fill 2 0 0 3 0 0 minecraft:obsidian');
