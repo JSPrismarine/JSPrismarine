@@ -211,8 +211,9 @@ only and never appears in a file or an API.
 | `afterEvents.permissionsChange`     | Fires after any write, with a `target` that is `{ group }` for a group write or `{ name, player? }` for a user write, where `player` is set while that user is online. |
 
 Writes persist like a command's do. A member that touches a user takes a `Player`, and one that
-touches a group takes the group's name. No member exposes a subject key; a pack that needs one has
-no case yet.
+touches a group takes the group's name. No member takes a subject key. A pack that files its own
+data per player reads the subject as `players.identity(player).key`, in the qualified form `/perms`
+takes, and finds a player who is offline with `players.find`.
 
 The server registers a `perms` placeholder namespace with `primary_group`, `groups`, `prefix`,
 `suffix` and `weight`, so the tab list and chat addons read a rank without an API call.

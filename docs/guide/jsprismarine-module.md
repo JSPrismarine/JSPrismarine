@@ -271,6 +271,49 @@ Bedrock ping separates its fields with it, and so does a count that is not a who
 `max-players`. [The MOTD addon](../../addons/motd/README.md) renders the MOTD from
 templates with placeholders, colors and animations.
 
+## Identify players
+
+`Player.id` is the entity id of one login, so it changes each time a player joins. `players`
+gives a pack the account behind the player instead. `players.identity` reads an online player:
+their key, name, XUID and UUID, the edition, protocol version, game version and operating system
+of their client, and the address and port they connected from. `players.find` looks up a player
+who has joined, online or not. This pack keeps a balance per player under their key:
+
+```js
+import { world } from '@minecraft/server';
+
+world.afterEvents.playerSpawn.subscribe(async ({ player, initialSpawn }) => {
+    if (!initialSpawn) return;
+    const jsp = await loadJsprismarine();
+    if (jsp === undefined || !('players' in jsp)) return;
+    const { key, edition } = jsp.players.identity(player);
+    const balance = world.getDynamicProperty(`balance:${key}`) ?? 0;
+    player.sendMessage(`Welcome back to ${edition} play, ${player.name}: ${balance} coins`);
+});
+```
+
+The key names the account the server files permissions, operator status and bans under, in the
+form `/perms`, `/op` and `/deop` take: `xbox:` and the XUID of an account Xbox Live verified,
+`java:` and the profile UUID of a Java Edition account Mojang verified, or `offline:` and the name
+on an offline-mode server. A [linked account](running.md#linked-accounts) has the key of the
+account it plays as. Keep a player's own data under the key rather than under the XUID: on an
+offline-mode server the client chooses the XUID it sends.
+
+`players.find` takes a key, a name in any case, an XUID or a UUID, and answers the player's
+`key`, `name`, `xuid`, `uuid` and `edition`, or `undefined` for a player it does not know. It
+reads [the user cache](running.md#the-user-cache), which forgets an account
+<!-- fact:userCache.expiry -->a month<!-- /fact --> after its last join, so a pack that must find
+players for longer keeps what it needs under their key. When several accounts joined under one
+name, such as an Xbox account and a Java Edition account, the one that joined last answers; look
+up a key to pick one.
+
+A value the server does not know is left out: `xuid` for a player without one, `clientVersion`
+when the client reported none, and `deviceOs` for a Java or simulated player. `deviceOs` is the
+operating system as the Bedrock login names it, such as `WIN32`, `GOOGLE` or `IOS`;
+`player.clientSystemInfo.platformType` of `@minecraft/server` gives the coarser platform, and
+`player.inputInfo.lastInputModeUsed` the input mode. `players.identity` throws a `TypeError` for a
+player who left. Every pack can read a player's address, so install only packs you trust with it.
+
 ## The placeholders module
 
 JSPrismarine has a second module, `@jsprismarine/placeholders`, loaded the same way as
