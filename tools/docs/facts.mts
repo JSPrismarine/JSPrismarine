@@ -102,6 +102,7 @@ import {
 import { ADDON_ARCHIVE_EXTENSIONS } from '../../packages/prismarine/src/addons/addonSpec.ts';
 import { JAVA_PACK_CACHE_DIRECTORY } from '../../packages/prismarine/src/resourcePacks/javaPackCache.ts';
 import { JAVA_CONTENT_FILE_NAME } from '../../packages/prismarine/src/editions/java/JavaContentAssignments.ts';
+import { TEXT_FIELD_LENGTH } from '../../packages/prismarine/src/editions/java/javaFormDialogs.ts';
 import { CompressionType } from '../../packages/leveldb/src/compression/Compression.ts';
 import { CommandPermissionLevel } from '../../packages/minecraft/src/CommandPermissionLevel.ts';
 import { resolveOptions } from '../../packages/leveldb/src/DatabaseOptions.ts';
@@ -803,6 +804,7 @@ function scriptingFacts() {
             modules
         )}\n`,
         'scripting.stepsPerMillisecond': String(STEPS_PER_MILLISECOND),
+        'scripting.javaFormTextFieldLength': String(TEXT_FIELD_LENGTH),
         'scripting.buildPlatforms': list(PUBLISHED_PLATFORMS.map(platformName)),
         'scripting.jspModule.table': `\n${table(['Member', 'Type', 'What it is'], memberRows(JSPRISMARINE_SERVER))}\n`,
         'scripting.jspModule.types': `\n${table(['Type', 'Kind', 'What it is'], typeRows(JSPRISMARINE_TYPES))}\n`,

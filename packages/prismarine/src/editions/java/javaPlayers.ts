@@ -275,6 +275,7 @@ export const javaPlayersOf = (
     fetchSkin: (textures: JavaTexturesProperty) => Promise<Skin | undefined> = (textures) => fetchJavaSkin(textures)
 ): JavaPlayers => {
     const report = (error: unknown) => server.getLogger().error(error);
+    const runIntent = intentRunnerOf(server, inputs, report);
     // One cache of Java block states, items and chunk columns for every Java session of a release,
     // rather than one each: a release's ids are its own.
     const translations = new Map<
@@ -354,6 +355,8 @@ export const javaPlayersOf = (
                 await replaceOtherLogins(login, connection, account, joined);
                 const textures = texturesPropertyOf(profile);
                 let presenter!: JavaPresenter;
+                // The session the presenter's forms belong to, once `prepare` has made it.
+                let own: PlayerSession | undefined;
                 const session = await login.players.prepare(connection, account, {
                     // Read before the player is listed, so every client is shown the player's own
                     // skin from the start; a texture the server cannot read in time leaves the
@@ -376,10 +379,19 @@ export const javaPlayersOf = (
                             chat,
                             (uuid) => chatSessions.get(uuid),
                             (key) => server.getJavaResourcePacks().addonTextOf(key),
-                            release
+                            release,
+                            {
+                                busy: () => own?.getOpenBlockContainer() !== undefined,
+                                // Run as the client's own answer is, so it settles in the next input step.
+                                answer: (answer) => {
+                                    if (own !== undefined)
+                                        own.released(runIntent(own, { kind: 'answerForm', ...answer }));
+                                }
+                            }
                         ))
                 });
                 if (session === null) return undefined;
+                own = session;
                 // The client hung up while its player was built, and `leave` found no player to
                 // take out: this one is taken out instead of being let into the world.
                 if (!sessions.has(id)) {
@@ -443,7 +455,7 @@ export const javaPlayersOf = (
 
         // Held under the connection, as a Bedrock client's inputs are and as a replacing login holds
         // the player's removal, so the removal applies behind every input the client sent first.
-        intent: intentRunnerOf(server, inputs, report),
+        intent: runIntent,
 
         leave: async (id) => {
             const connection = server.getSessionManager().get(id);

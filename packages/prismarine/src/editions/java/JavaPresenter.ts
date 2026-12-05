@@ -53,6 +53,8 @@ import {
     THUNDER_LEVEL_CHANGE,
     TickingState,
     PlayTransfer,
+    ShowDialog,
+    ClearDialog,
     TickingStep,
     ChunkBatchFinished,
     Commands,
@@ -167,6 +169,8 @@ import type { HangingFacing } from '../../entity/data/hangingEntities';
 import { PAINTING } from '../../entity/data/paintings';
 import { EYE_HEIGHT } from '../../entity/playerEyes';
 import { javaRawTextOf } from './javaRawText';
+import type { FormDialog, JavaFormAnswer, JavaFormHost } from './javaFormDialogs';
+import { FORM_CLICK_ID, FormCancelReason, javaFormAnswerOf, javaFormDialogOf } from './javaFormDialogs';
 import type {
     BossBarChange,
     SessionPresenter,
@@ -1081,6 +1085,8 @@ export class JavaPresenter implements SessionPresenter {
      * @param addonTextOf - An addon's own text for a translation key.
      * @param release - The release the client speaks, whose ids it is sent; `blocks`, `items` and
      *   `columns` must give the ids of the same release.
+     * @param forms - What the player's forms need of the session: whether the player is too busy
+     *   for one, and how to answer one in the player's place.
      */
     public constructor(
         private readonly send: JavaSend,
@@ -1092,7 +1098,8 @@ export class JavaPresenter implements SessionPresenter {
         private readonly chat?: JavaChat,
         private readonly chatSessionOf: (uuid: string) => JavaChatSession | undefined = () => undefined,
         private readonly addonTextOf: (key: string) => string | undefined = () => undefined,
-        private readonly release: JavaProtocol = NEWEST_JAVA_RELEASE
+        private readonly release: JavaProtocol = NEWEST_JAVA_RELEASE,
+        private readonly forms: JavaFormHost = { busy: () => false, answer: () => {} }
     ) {
         this.tables = release.tables;
         this.entities = javaEntityTranslation(release.tables);
@@ -2795,5 +2802,48 @@ export class JavaPresenter implements SessionPresenter {
     /** Sends `Transfer (play)`. */
     public async transfer(host: string, port: number): Promise<void> {
         this.send(PlayTransfer, { host, port, properties: [] });
+    }
+
+    /** The script form the client's dialog shows, until the player answers it or it is cleared. */
+    private formDialog: FormDialog | undefined;
+
+    /**
+     * Sends `Show Dialog` with the form as a dialog; see {@link javaFormDialogOf}. A Java client
+     * shows a dialog over any screen, so the presenter answers `UserBusy` itself, as a Bedrock
+     * client does, for a form sent while the player has a dialog or a container open. A form the
+     * mapping cannot read answers as malformed.
+     */
+    public async showForm(formId: number, json: string): Promise<void> {
+        if (this.formDialog !== undefined || this.forms.busy()) {
+            this.forms.answer({ formId, response: null, cancelReason: FormCancelReason.UserBusy });
+            return;
+        }
+        const shown = javaFormDialogOf(formId, json);
+        if (shown === undefined) {
+            this.forms.answer({ formId, response: 'null', cancelReason: null });
+            return;
+        }
+        this.formDialog = shown.form;
+        this.send(ShowDialog, { dialog: { inline: shown.dialog } });
+    }
+
+    /** Sends `Clear Dialog` and forgets the form, which no answer settles now. */
+    public async closeForms(): Promise<void> {
+        this.formDialog = undefined;
+        this.send(ClearDialog, {});
+    }
+
+    /**
+     * The answer a `Custom Click Action` gives the form the client shows, which closes it; see
+     * {@link javaFormAnswerOf}.
+     * @param id - The click's id.
+     * @param payload - The click's payload.
+     * @returns The answer, or undefined for a click that answers no form the player has open.
+     */
+    public answerFormClick(id: string, payload: NBTTagCompound | null): JavaFormAnswer | undefined {
+        if (id !== FORM_CLICK_ID || this.formDialog === undefined) return undefined;
+        const answer = javaFormAnswerOf(this.formDialog, payload);
+        if (answer !== undefined) this.formDialog = undefined;
+        return answer;
     }
 }

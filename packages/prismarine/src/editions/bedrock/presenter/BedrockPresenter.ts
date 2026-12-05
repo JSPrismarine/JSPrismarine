@@ -76,6 +76,8 @@ import SetPlayerGameTypePacket from '@jsprismarine/protocol/bedrock/packet/SetPl
 import AnimatePacket, { AnimateAction } from '@jsprismarine/protocol/bedrock/packet/AnimatePacket';
 import TextPacket from '@jsprismarine/protocol/bedrock/packet/TextPacket';
 import TransferPacket from '@jsprismarine/protocol/bedrock/packet/TransferPacket';
+import ModalFormRequestPacket from '@jsprismarine/protocol/bedrock/packet/ModalFormRequestPacket';
+import ClientboundCloseFormPacket from '@jsprismarine/protocol/bedrock/packet/ClientboundCloseFormPacket';
 import UpdateAdventureSettingsPacket from '@jsprismarine/protocol/bedrock/packet/UpdateAdventureSettingsPacket';
 import UpdatePlayerGameTypePacket from '@jsprismarine/protocol/bedrock/packet/UpdatePlayerGameTypePacket';
 import UnlockedRecipesPacket, {
@@ -1487,5 +1489,15 @@ export class BedrockPresenter implements SessionPresenter {
                 transferSettings: null
             })
         );
+    }
+
+    /** Sends `ModalFormRequest` with the form's JSON as it is. */
+    public async showForm(formId: number, json: string): Promise<void> {
+        await this.connection.sendDataPacket(Object.assign(new ModalFormRequestPacket(), { formId, formUiJson: json }));
+    }
+
+    /** Sends `ClientboundCloseForm`. */
+    public async closeForms(): Promise<void> {
+        await this.connection.sendDataPacket(new ClientboundCloseFormPacket({}));
     }
 }

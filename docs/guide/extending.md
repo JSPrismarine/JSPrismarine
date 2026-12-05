@@ -240,6 +240,37 @@ A replay doesn't write the clock or the HTTP results it admitted to its trace fi
 from that file can still differ where a script reads them
 ([#3226](https://github.com/JSPrismarine/JSPrismarine/issues/3226)).
 
+### Forms on Java Edition
+
+A form from `@minecraft/server-ui`'s `ActionFormData`, `MessageFormData` or `ModalFormData` reaches
+a Java Edition player as a dialog, and the player's answer reaches the script as a Bedrock
+player's would. A pack needs no changes for it:
+
+- An action form lists its buttons in one column, and `selection` counts the buttons only. A
+  message form shows `button1` above `button2`.
+- A modal form shows a text box for each text field, a check box for each toggle, a slider for
+  each slider and a list for each dropdown. Its `formValues` have the same values and order as on
+  Bedrock.
+- Every dialog has a Cancel button, which Escape presses too. Either one cancels the form with
+  `UserClosed`.
+- A form sent while the player has a dialog or a container open is canceled with `UserBusy`. Show
+  it again later, as you would for a Bedrock player.
+- A player who leaves rejects the form with `PlayerQuit`, and `uiManager.closeAllForms` closes the
+  dialog.
+
+A Java dialog cannot show everything a Bedrock form can:
+
+- Buttons have no images.
+- Text fields have no placeholder, and each holds at most
+  <!-- fact:scripting.javaFormTextFieldLength -->256<!-- /fact --> characters.
+- No element shows its tooltip.
+- Headers and labels show above a modal form's inputs, in order, rather than between them, and
+  dividers are left out.
+
+The data-driven `CustomForm` and `MessageBox` screens don't reach Java players yet: a Java player
+is shown nothing, and `show()` waits until the player leaves
+([#4203](https://github.com/JSPrismarine/JSPrismarine/issues/4203)).
+
 ### Debugging
 
 JSPrismarine speaks the protocol of the Minecraft Bedrock Debugger for VS Code
