@@ -79,7 +79,9 @@ const replicatorFor = (
         getViewers: () => players,
         getLoadedChunk: () =>
             stub<Chunk>({
-                getBlockRuntimeId: (x, y, z, layer = 0) => standing.get(`${x},${y},${z}`)?.[layer] ?? air
+                getBlockRuntimeId: (x, y, z, layer = 0) => standing.get(`${x},${y},${z}`)?.[layer] ?? air,
+                // No block here has a block entity, so a Java viewer is sent no shulker box facing.
+                getBlockEntity: () => null
             })
     });
     const server = stub<Server>({
