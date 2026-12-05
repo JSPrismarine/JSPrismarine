@@ -18,7 +18,6 @@
 import { isLiquid } from '@jsprismarine/block-behaviors';
 import { isLightningRod } from '@jsprismarine/block-behaviors/rules/lightning';
 import { DIFFICULTIES, isSolid } from '@jsprismarine/engine-systems';
-import { bedrockBiomeToJava } from '@jsprismarine/mapping';
 import type { Definition } from '@jsprismarine/packs';
 import type { JavaDataTarget } from '@jsprismarine/packs/javaDataTarget';
 import type { RandomSource } from '@jsprismarine/predicates';
@@ -191,23 +190,7 @@ export const worldContentGroups = (options: WorldContentGroupOptions): WorldCont
     const type = (): DimensionType =>
         options.world()?.getDimension() ?? dimensionByName(dimension) ?? Dimensions.Overworld;
 
-    /**
-     * The Bedrock biome at a position, or undefined when its chunk is not loaded.
-     *
-     * A chunk stores the number the client knows the biome by rather than a name, so the name
-     * comes from `@jsprismarine/mapping`'s generated inverse. One of Bedrock's legacy biomes
-     * is still a biome here: the inverse reports it as a loss because Java has no name for it,
-     * and the Bedrock identifier - which is what this server deals in - comes back either way.
-     * A number the pinned Bedrock data does not list is one nothing in this server wrote, and
-     * there is no name to give it.
-     */
-    const biomeAt = (at: ContentPosition): string | undefined => {
-        const chunk = live().getLoadedChunk(at.x >> 4, at.z >> 4);
-        if (chunk === null) return undefined;
-
-        const biome = bedrockBiomeToJava(chunk.getBiome(at.x, at.y, at.z));
-        return biome.kind === 'unknown' ? undefined : biome.bedrock.identifier;
-    };
+    const biomeAt = (at: ContentPosition): string | undefined => live().biomeAt(at);
 
     // Parsed once per content build rather than per lookup: a spawn pass asks for the tags of
     // every candidate position, and the pack stack's biome definitions do not change under it.

@@ -19,7 +19,12 @@ import {
 import HumanInventory from '@jsprismarine/prismarine/inventory/HumanInventory';
 import { Item } from '@jsprismarine/prismarine/item/Item';
 import { loomResult, pickLoomPattern, refreshLoom, takeLoomResult } from '@jsprismarine/prismarine/crafting/loom';
-import { biomeWeatherOf, PRECIPITATION_ODDS, tickPrecipitation } from '@jsprismarine/prismarine/world/precipitation';
+import {
+    biomeWeatherOf,
+    precipitationAt,
+    PRECIPITATION_ODDS,
+    tickPrecipitation
+} from '@jsprismarine/prismarine/world/precipitation';
 import type { BiomeWeather, PrecipitationWorld } from '@jsprismarine/prismarine/world/precipitation';
 import type { ContentBlock, ContentPosition } from '@jsprismarine/prismarine/content/world/adapter';
 import type { LoomWindow } from '@jsprismarine/prismarine/crafting/loom';
@@ -917,6 +922,42 @@ const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
             return filled?.['cauldron_liquid'] === 'water' && filled['fill_level'] === 2
                 ? undefined
                 : `a cauldron in the rain holds ${JSON.stringify(filled)}, Java one level of water`;
+        }
+    },
+    {
+        name: 'rain-needs-a-rain-biome',
+        java: "It rains at a position only where the biome's precipitation there is rain, so a snowy biome snows and a dry one has nothing, and fire and mobs there are not rained on.",
+        reference: 'Java Level.isRainingAt and Biome.getPrecipitationAt',
+        subjects: () => [subject('mechanic', 'rain-by-biome')],
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        run: () => {
+            const level = pinnedJavaClass('net/minecraft/world/level/Level');
+            const callsOf = (name: string): readonly string[] => {
+                const method = level.find((candidate) => candidate.name === name);
+                return method === undefined
+                    ? []
+                    : javaOperations(method).flatMap((operation) =>
+                          operation.kind === 'call' ? [operation.target] : []
+                      );
+            };
+            if (!callsOf('isRainingAt').includes('Level.precipitationAt'))
+                return "Java's isRainingAt no longer asks for the precipitation at the position";
+            if (!callsOf('precipitationAt').includes('Biome.getPrecipitationAt'))
+                return "Java's Level.precipitationAt no longer reads the biome";
+
+            const worldgen = serverContent().definitions.worldgen;
+            const at = { x: 0, y: 64, z: 0 };
+            const fallsIn = (biome: string): string | undefined => {
+                const weather = biomeWeatherOf(worldgen, biome);
+                return weather === undefined ? 'unknown' : precipitationAt(weather, at, 63);
+            };
+            const plains = fallsIn('minecraft:plains');
+            const snowy = fallsIn('minecraft:ice_plains');
+            const desert = fallsIn('minecraft:desert');
+            if (plains !== 'rain') return `a plains has ${String(plains)} falling, Java rain`;
+            if (snowy !== 'snow') return `a snowy plains has ${String(snowy)} falling, Java snow`;
+            return desert === undefined ? undefined : `a desert has ${desert} falling, Java nothing`;
         }
     },
     {
