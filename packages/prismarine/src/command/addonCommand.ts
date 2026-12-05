@@ -9,17 +9,10 @@ import { CommandPermissionLevel } from '@jsprismarine/minecraft';
 
 import type Server from '../Server';
 import type { InstalledAddon } from '../addons/AddonManager';
-import { isPathLock, isSourceLock } from '../addons/addonFiles';
-import type { AddonRequest, LockedAddon } from '../addons/addonFiles';
+import { describeRequest, isPathLock, isSourceLock } from '../addons/addonFiles';
+import type { LockedAddon } from '../addons/addonFiles';
 import { isConsoleSource } from './consoleSource';
 import { deferCommandWork } from './deferred';
-
-/** Where a request installs from, as `addon list` prints it. */
-const describeRequest = (key: string, request: AddonRequest): string => {
-    if ('source' in request) return `${request.source}/${request.name ?? key}@${request.version}`;
-    if ('url' in request) return request.url;
-    return request.path;
-};
 
 /** Where a lock installed from, as `addon list` prints it. */
 const describeLock = (locked: LockedAddon): string => {
