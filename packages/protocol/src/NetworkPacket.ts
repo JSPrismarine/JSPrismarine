@@ -5,6 +5,39 @@ import { netIdFor, protocolVersion } from './bedrock/wire/versions/v2193';
 import { ProtocolCodecErrors } from '@jsprismarine/errors/protocol/codec';
 
 const PACKET_ID_MASK = 0x3ff;
+const SUB_CLIENT_MASK = 0x03;
+const SENDER_SUB_CLIENT_SHIFT = 10;
+const TARGET_SUB_CLIENT_SHIFT = 12;
+
+/** The header of a Bedrock packet: its id and the two split-screen sub-client ids. */
+export interface PacketHeader {
+    /** The packet id, the header's low ten bits. */
+    readonly id: number;
+    /** The two bits above the id. */
+    readonly senderSubClientId: number;
+    /** The two bits above the sender sub-client id. */
+    readonly targetSubClientId: number;
+}
+
+/**
+ * Reads a Bedrock packet's header varint and how many bytes it takes. A truncated varint yields
+ * what the bytes present hold.
+ */
+const readHeaderVarint = (buffer: Uint8Array): { value: number; length: number } => {
+    let value = 0;
+    let length = 0;
+
+    for (let shift = 0; shift < 35; shift += 7) {
+        const byte = buffer[shift / 7];
+        if (byte === undefined) break;
+
+        length++;
+        value |= (byte & 0x7f) << shift;
+        if ((byte & 0x80) === 0) break;
+    }
+
+    return { value, length };
+};
 
 /**
  * Reads the packet id from a Bedrock packet header without consuming its body.
@@ -15,18 +48,52 @@ const PACKET_ID_MASK = 0x3ff;
  * @param buffer - Encoded packet bytes positioned at the header.
  * @returns The packet id in the low ten bits of the header.
  */
-export const readPacketId = (buffer: Uint8Array): number => {
-    let value = 0;
+export const readPacketId = (buffer: Uint8Array): number => readHeaderVarint(buffer).value & PACKET_ID_MASK;
 
-    for (let shift = 0; shift < 35; shift += 7) {
-        const byte = buffer[shift / 7];
-        if (byte === undefined) break;
+/**
+ * Reads a Bedrock packet's whole header without consuming its body, as {@link readPacketId}
+ * reads its id.
+ * @param buffer - Encoded packet bytes positioned at the header.
+ * @returns The packet id and both sub-client ids.
+ */
+export const readPacketHeader = (buffer: Uint8Array): PacketHeader => {
+    const { value } = readHeaderVarint(buffer);
+    return {
+        id: value & PACKET_ID_MASK,
+        senderSubClientId: (value >> SENDER_SUB_CLIENT_SHIFT) & SUB_CLIENT_MASK,
+        targetSubClientId: (value >> TARGET_SUB_CLIENT_SHIFT) & SUB_CLIENT_MASK
+    };
+};
 
-        value |= (byte & 0x7f) << shift;
-        if ((byte & 0x80) === 0) break;
+/**
+ * An encoded packet with its sub-client ids replaced and its id and body left as they are.
+ *
+ * For a server that encodes a packet once and sends it to several players sharing one
+ * connection: each copy carries the sub-client ids of the player it is for. The header can
+ * change length, since the ids set bits a one-byte varint lacks.
+ * @param buffer - One encoded packet, header first.
+ * @param subClients - The sub-client ids to write.
+ * @returns `buffer` itself when its header already carries these ids, else a new buffer.
+ */
+export const withSubClientIds = (
+    buffer: Buffer,
+    { senderSubClientId, targetSubClientId }: Omit<PacketHeader, 'id'>
+): Buffer => {
+    const { value, length } = readHeaderVarint(buffer);
+    const header =
+        (value & PACKET_ID_MASK) |
+        ((senderSubClientId & SUB_CLIENT_MASK) << SENDER_SUB_CLIENT_SHIFT) |
+        ((targetSubClientId & SUB_CLIENT_MASK) << TARGET_SUB_CLIENT_SHIFT);
+    if (header === value) return buffer;
+
+    const bytes: number[] = [];
+    let rest = header;
+    while (rest > 0x7f) {
+        bytes.push((rest & 0x7f) | 0x80);
+        rest >>>= 7;
     }
-
-    return value & PACKET_ID_MASK;
+    bytes.push(rest);
+    return Buffer.concat([Buffer.from(bytes), buffer.subarray(length)]);
 };
 
 /**
@@ -41,12 +108,12 @@ export const readPacketId = (buffer: Uint8Array): number => {
 export default abstract class NetworkPacket<T = unknown> extends BinaryStream {
     // The actual packet id is represented by the first 10 bits of the packet ID.
     private static PID_MASK = PACKET_ID_MASK;
-    private static SUB_CLIENT_MASK = 0x03;
+    private static SUB_CLIENT_MASK = SUB_CLIENT_MASK;
 
     // Next 2 bits are the sender sub client ID.
-    private static SENDER_SUB_CLIENT_SHIFT = 10;
+    private static SENDER_SUB_CLIENT_SHIFT = SENDER_SUB_CLIENT_SHIFT;
     // Next 2 bits are the target sub client ID.
-    private static TARGET_SUB_CLIENT_SHIFT = 12;
+    private static TARGET_SUB_CLIENT_SHIFT = TARGET_SUB_CLIENT_SHIFT;
 
     public senderSubClientId = 0;
     public targetSubClientId = 0;

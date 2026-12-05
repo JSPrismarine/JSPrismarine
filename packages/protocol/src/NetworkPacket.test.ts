@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import NetworkBinaryStream from './NetworkBinaryStream';
-import NetworkPacket from './NetworkPacket';
+import NetworkPacket, { readPacketHeader, withSubClientIds } from './NetworkPacket';
 import { BatchCodec } from './bedrock/BatchCodec';
 import type { ProtocolPacketClass } from './bedrock/ProtocolCodec';
 import { isProtocolPacketClass } from './bedrock/ProtocolCodec';
@@ -64,5 +64,48 @@ describe('NetworkPacket names', () => {
         // A codec looks a class's wire id up by its export name, and a packet looks its own id
         // up by `getName()`, so the two must agree.
         expect(new Packet().getName()).toBe(name);
+    });
+});
+
+describe('readPacketHeader', () => {
+    it('reads the id and both sub-client ids a packet wrote', () => {
+        const packet = new PayloadPacket(7);
+        packet.senderSubClientId = 2;
+        packet.targetSubClientId = 3;
+
+        expect(readPacketHeader(packet.encodeTransient())).toEqual({
+            id: 0x21,
+            senderSubClientId: 2,
+            targetSubClientId: 3
+        });
+    });
+});
+
+describe('withSubClientIds', () => {
+    it('gives an encoded packet the sub-client ids a packet with them would have written', () => {
+        const plain = Buffer.from(new PayloadPacket(300).encodeTransient());
+        const stamped = new PayloadPacket(300);
+        stamped.senderSubClientId = 1;
+
+        const restamped = withSubClientIds(plain, { senderSubClientId: 1, targetSubClientId: 0 });
+
+        // The one-byte header grows to two, and the body follows it unchanged.
+        expect(restamped).toStrictEqual(Buffer.from(stamped.encodeTransient()));
+        expect(restamped.byteLength).toBe(plain.byteLength + 1);
+        const decoded = new PayloadPacket(0);
+        decoded.setReadBuffer(restamped);
+        decoded.decode();
+        expect(decoded.getPacketData()).toBe(300);
+        expect(decoded.senderSubClientId).toBe(1);
+    });
+
+    it('clears sub-client ids and leaves a header that already matches alone', () => {
+        const stamped = new PayloadPacket(5);
+        stamped.senderSubClientId = 3;
+        const bytes = Buffer.from(stamped.encodeTransient());
+        const cleared = withSubClientIds(bytes, { senderSubClientId: 0, targetSubClientId: 0 });
+
+        expect(cleared).toStrictEqual(Buffer.from(new PayloadPacket(5).encodeTransient()));
+        expect(withSubClientIds(cleared, { senderSubClientId: 0, targetSubClientId: 0 })).toBe(cleared);
     });
 });
