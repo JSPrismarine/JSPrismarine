@@ -20,6 +20,7 @@ import { sessionOnPrototype } from '../testing/storePlayer.test.helper';
 import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
 import type GameRuleManager from '../world/GameRuleManager';
 import type { GameRuleEntry } from '../world/GameRuleManager';
+import { DEFAULT_JAVA_DATA_TARGET } from '@jsprismarine/packs/javaDataTarget';
 import { Dimensions } from '../world/DimensionType';
 import { Position } from '../world/Position';
 import type { Level } from '../world/Level';
@@ -667,7 +668,8 @@ describe('command', () => {
                 const server: Server = stub<Server>({
                     // Empty registries rather than no content: `enable` builds the vanilla
                     // command set from them, so the arguments validate against Mojang's lists
-                    // alone, which is what a server with no pack stack offers.
+                    // alone, which is what a server with no pack stack offers. The Java target
+                    // is the default release's, whose statistics the scoreboard criteria read.
                     getContent: () =>
                         stub<ServerContent>({
                             entities: stub<ServerContent['entities']>({
@@ -679,7 +681,8 @@ describe('command', () => {
                             blocks: stub<ServerContent['blocks']>({ types: new Map() }),
                             items: stub<ServerContent['items']>({ types: new Map() }),
                             enchantments: stub<ServerContent['enchantments']>({ ids: [] }),
-                            definitions: stub<ServerContent['definitions']>({ damageTypes: new Map() })
+                            definitions: stub<ServerContent['definitions']>({ damageTypes: new Map() }),
+                            javaTarget: DEFAULT_JAVA_DATA_TARGET
                         }),
                     getKernel: () => testKernel(),
                     getLogger: () => logger,
