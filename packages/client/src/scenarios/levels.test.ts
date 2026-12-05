@@ -3,7 +3,7 @@
 /**
  * What joined players see of a server with more than one level: the client e2e scenarios
  * `level-transfer`, `level-isolation` and `second-level-summon`, played over a loopback pipe
- * against a server stepped by hand.
+ * against a server stepped by hand, and `level-delete`, which has no cinnabar twin.
  *
  * The server is the cinnabar suite's `secondLevel` one: a second flat level whose Overworld
  * shares the default level's dimension, with natural spawning off in the default level only.
@@ -13,6 +13,8 @@
  *
  * The two scenarios about mobs are tagged `real-data`: they need the Bedrock pack's entity types.
  */
+import fs from 'node:fs';
+
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { LoopbackPlayer, LoopbackServer } from '../testing/loopbackServer.test-utils';
@@ -117,6 +119,37 @@ describe('level-transfer', () => {
 
         await commandAnswering(`world detach ${ARENA}`, new RegExp(`Detached level ${ARENA}`));
         expect(jsp.server.getWorldManager().getLevel(ARENA)).toBeUndefined();
+        player.leave();
+        await jsp.tick();
+    });
+});
+
+describe('level-delete', () => {
+    /** The level the scenario creates and deletes. */
+    const HOME = 'e2e_home';
+
+    it('moves the player out of a level the server deletes, then deletes its files', async () => {
+        const player = await jsp.join('Evicted');
+        countChanges(player);
+        await commandAnswering(`world create ${HOME} minecraft:flat 1`, new RegExp(`Created level ${HOME}`));
+        const manager = jsp.server.getWorldManager();
+        const folder = manager.getLevel(HOME)?.getFolder();
+        let before = changes(player);
+        await jsp.command(`world tp ${HOME} ${player.name}`);
+        await arriveIn(player, HOME, before);
+
+        before = changes(player);
+        let deleted = false;
+        const deleting = manager.deleteLevel(HOME).finally(() => {
+            deleted = true;
+        });
+        await arriveIn(player, ENTRY, before);
+        await jsp.until(() => deleted, `${HOME} was never deleted`, 400);
+        await deleting;
+
+        expect(manager.getLevel(HOME)).toBeUndefined();
+        expect(manager.getRegisteredLevels().some((record) => record.name === HOME)).toBe(false);
+        expect(folder !== undefined && fs.existsSync(folder), `${HOME}'s folder is still there`).toBe(false);
         player.leave();
         await jsp.tick();
     });
