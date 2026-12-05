@@ -254,6 +254,25 @@ export const PrismarineServerErrors = defineErrors('prismarine/server', {
     UntypedBlockProperty: 'Property {name}.{key} has no declared type',
     /** A command or the API named a player who is not online. */
     PlayerNotFound: 'Player "{username}" not found.',
+    /**
+     * A pack wrote an entry to `playerStore` of `@jsprismarine/server` whose key and value, as
+     * UTF-8 JSON, are larger than one entry may be. Nothing was written. Split the value across
+     * several keys, or keep less in it. The script sees a `RangeError`.
+     */
+    PlayerStoreEntryTooLarge: {
+        message: 'playerStore entry "{key}" is {bytes} bytes; an entry may be at most {limit}',
+        base: RangeError
+    },
+    /**
+     * A write to `playerStore` of `@jsprismarine/server` would make one pack's entries for one
+     * player larger together than they may be. Nothing was written. Delete entries the pack no
+     * longer needs first. The script sees a `RangeError`.
+     */
+    PlayerStorePackFull: {
+        message:
+            'playerStore entry "{key}" would bring the pack\'s entries for this player to {bytes} bytes; they may be at most {limit}',
+        base: RangeError
+    },
     /** Code asked for the running server's details before it started. */
     ServerIsNotStarted: 'Server is not started',
     /**

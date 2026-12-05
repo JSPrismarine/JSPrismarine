@@ -2167,6 +2167,98 @@ class PlayerNotFound extends JSPrismarineError {
     }
 }
 
+/**
+ * A pack wrote an entry to `playerStore` of `@jsprismarine/server` whose key and value, as
+ * UTF-8 JSON, are larger than one entry may be. Nothing was written. Split the value across
+ * several keys, or keep less in it. The script sees a `RangeError`.
+ */
+class PlayerStoreEntryTooLarge extends JSPrismarineRangeError {
+    public static get code(): 'PRISMARINE_PLAYER_STORE_ENTRY_TOO_LARGE' {
+        return 'PRISMARINE_PLAYER_STORE_ENTRY_TOO_LARGE';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'server' {
+        return 'server';
+    }
+    public static get template(): 'playerStore entry "{key}" is {bytes} bytes; an entry may be at most {limit}' {
+        return 'playerStore entry "{key}" is {bytes} bytes; an entry may be at most {limit}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/server#prismarine-player-store-entry-too-large' {
+        return 'https://jsprismarine.dev/errors/prismarine/server#prismarine-player-store-entry-too-large';
+    }
+
+    public override readonly code = 'PRISMARINE_PLAYER_STORE_ENTRY_TOO_LARGE';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/server#prismarine-player-store-entry-too-large';
+    readonly #params: { readonly key: unknown; readonly bytes: unknown; readonly limit: unknown } & Readonly<
+        Record<string, unknown>
+    >;
+
+    public constructor(
+        params: { readonly key: unknown; readonly bytes: unknown; readonly limit: unknown },
+        options?: ErrorOptions
+    ) {
+        super(
+            `playerStore entry "${String(params?.key)}" is ${String(params?.bytes)} bytes; an entry may be at most ${String(params?.limit)}`,
+            options
+        );
+        this.#params = params ?? { key: undefined, bytes: undefined, limit: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A write to `playerStore` of `@jsprismarine/server` would make one pack's entries for one
+ * player larger together than they may be. Nothing was written. Delete entries the pack no
+ * longer needs first. The script sees a `RangeError`.
+ */
+class PlayerStorePackFull extends JSPrismarineRangeError {
+    public static get code(): 'PRISMARINE_PLAYER_STORE_PACK_FULL' {
+        return 'PRISMARINE_PLAYER_STORE_PACK_FULL';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'server' {
+        return 'server';
+    }
+    public static get template(): 'playerStore entry "{key}" would bring the pack\'s entries for this player to {bytes} bytes; they may be at most {limit}' {
+        return 'playerStore entry "{key}" would bring the pack\'s entries for this player to {bytes} bytes; they may be at most {limit}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/server#prismarine-player-store-pack-full' {
+        return 'https://jsprismarine.dev/errors/prismarine/server#prismarine-player-store-pack-full';
+    }
+
+    public override readonly code = 'PRISMARINE_PLAYER_STORE_PACK_FULL';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/server#prismarine-player-store-pack-full';
+    readonly #params: { readonly key: unknown; readonly bytes: unknown; readonly limit: unknown } & Readonly<
+        Record<string, unknown>
+    >;
+
+    public constructor(
+        params: { readonly key: unknown; readonly bytes: unknown; readonly limit: unknown },
+        options?: ErrorOptions
+    ) {
+        super(
+            `playerStore entry "${String(params?.key)}" would bring the pack's entries for this player to ${String(params?.bytes)} bytes; they may be at most ${String(params?.limit)}`,
+            options
+        );
+        this.#params = params ?? { key: undefined, bytes: undefined, limit: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
 /** Code asked for the running server's details before it started. */
 class ServerIsNotStarted extends JSPrismarineError {
     public static get code(): 'PRISMARINE_SERVER_IS_NOT_STARTED' {
@@ -2777,6 +2869,8 @@ export const PrismarineServerErrors = Object.freeze({
     InvalidBlockPropertyValue,
     UntypedBlockProperty,
     PlayerNotFound,
+    PlayerStoreEntryTooLarge,
+    PlayerStorePackFull,
     ServerIsNotStarted,
     StackHasNoPlainForm,
     TestLevelReadsJavaRegistries,
