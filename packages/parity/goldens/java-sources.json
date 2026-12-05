@@ -1687,7 +1687,8 @@
             "26.4-rc-1": "sha256:80107e7b7c111cd84b573051a732182d20d9a43e8fb37cf18c9f34d55c47e67b"
         },
         "net/minecraft/core/particles/ParticleTypes.STREAM_CODEC": {
-            "26.3": "sha256:b5b35e0a23fbebb923160879ff813689165e3a248c5a15da0e36be3df299c05b"
+            "26.3": "sha256:b5b35e0a23fbebb923160879ff813689165e3a248c5a15da0e36be3df299c05b",
+            "26.4-rc-1": "sha256:7fe8129660eaabb3cae9d0daa8c5bca13bce77d32def0a801af1a3894d1c54e0"
         },
         "net/minecraft/core/Vec3i.distToCenterSqr(Lnet/minecraft/core/Position;)D": {
             "26.3": "sha256:ba4a69b7367ba0a6834dad25c2ad697fcbc74e33d7a9475694047c8d453fca4a",
@@ -1750,10 +1751,12 @@
             "26.4-rc-1": "sha256:7727ae3f7e1466f65129f791f32f7b2d0f6d219f513e67126b14f85e10545a02"
         },
         "net/minecraft/network/codec/ByteBufCodecs.OPTIONAL_COMPOUND_TAG": {
-            "26.3": "sha256:f4aa4d5af4ded399c7c8a2e586a314c83f06679b8e56f72b2f3882a08507d4b1"
+            "26.3": "sha256:f4aa4d5af4ded399c7c8a2e586a314c83f06679b8e56f72b2f3882a08507d4b1",
+            "26.4-rc-1": "sha256:63c92ec0145319826610416bb386adda91990305c3757f9d055aecef1012a31e"
         },
         "net/minecraft/network/codec/ByteBufCodecs.TRUSTED_COMPOUND_TAG": {
-            "26.3": "sha256:533fd5845a0a08a4e56f56df7751ab3b77aac2cb8aae535aa85ef576f9aa8b66"
+            "26.3": "sha256:533fd5845a0a08a4e56f56df7751ab3b77aac2cb8aae535aa85ef576f9aa8b66",
+            "26.4-rc-1": "sha256:6bba9259f91033acab9993cee30dd04702016ea05336f2e9e81a6c7bbb1c2b87"
         },
         "net/minecraft/network/HashedStack.STREAM_CODEC": {
             "26.3": "sha256:2f5b8ddf1d171f6b5c2cefe627029b7d0efbcc43d92e8a00697f3fa2908d49bd",
@@ -1840,7 +1843,8 @@
             "26.4-rc-1": "sha256:1646eccf372533153ea8f52aa8f036dc063b4c1ab6e2d9c62c8b8cf23474fe27"
         },
         "net/minecraft/network/protocol/game/ClientboundAddTransientBlockPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V": {
-            "26.3": "sha256:84ef020f6ca28f8c2437672bc6104392a14ad88e0a0315549f6bba8a4d4c7dd0"
+            "26.3": "sha256:84ef020f6ca28f8c2437672bc6104392a14ad88e0a0315549f6bba8a4d4c7dd0",
+            "26.4-rc-1": "sha256:c207256f5ff7f2803ae4909cb9b2407915b9a9e750cdbe57d4075527533a3492"
         },
         "net/minecraft/network/protocol/game/ClientboundAnimatePacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V": {
             "26.3": "sha256:8b49b501dcf87f06ee674f4ad0f83612cd824d87c7b2a338d551897af46b2a12",
@@ -1941,7 +1945,8 @@
             "26.4-rc-1": "sha256:e3878637629fc3365c60ae19f42c5397dfd8179dd924c31365451bd685a44f53"
         },
         "net/minecraft/network/protocol/game/ClientboundExplodePacket.STREAM_CODEC": {
-            "26.3": "sha256:6d9cabd22ed962b620fd490f7d0649dce0545c544586cc1bd5f0bb41d6728fda"
+            "26.3": "sha256:6d9cabd22ed962b620fd490f7d0649dce0545c544586cc1bd5f0bb41d6728fda",
+            "26.4-rc-1": "sha256:a27f0d570dc42dc03fa1df62b63df51744a1ac19ecb6ce7148022fe416d400a5"
         },
         "net/minecraft/network/protocol/game/ClientboundForgetLevelChunkPacket.STREAM_CODEC": {
             "26.3": "sha256:f8cbb9b740c4163a44bd5023cfed20200726bbc1fe7ea0af40def4c0df4e38e6",
@@ -1988,7 +1993,8 @@
             "26.4-rc-1": "sha256:79e847f858d2546fe2035f1f7bc1657be471da0cd2090f4061c8f79f45e4a3ca"
         },
         "net/minecraft/network/protocol/game/ClientboundMapItemDataPacket.STREAM_CODEC": {
-            "26.3": "sha256:386d6e9e5b704a67dd37bf9f8bad7cadfd7dd7164d04a043903a0a3730c8ef5b"
+            "26.3": "sha256:386d6e9e5b704a67dd37bf9f8bad7cadfd7dd7164d04a043903a0a3730c8ef5b",
+            "26.4-rc-1": "sha256:386d6e9e5b704a67dd37bf9f8bad7cadfd7dd7164d04a043903a0a3730c8ef5b"
         },
         "net/minecraft/network/protocol/game/ClientboundMerchantOffersPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V": {
             "26.3": "sha256:e4411ec8f8dab3f732f817df25503ebf74f6b0143e7b023d910b00369b71f84a",
@@ -2673,10 +2679,12 @@
             "26.4-rc-1": "sha256:e647fc64c751ba0f201f7607120a71bc9df91b9d5310ed76517a0ebf31b96f51"
         },
         "net/minecraft/server/network/PlayerChunkSender.onChunkBatchReceivedByClient(F)V": {
-            "26.3": "sha256:10d3d9012b1903d42ca19b3fc86cad352afe79f5818902966a28cbcdd38d120a"
+            "26.3": "sha256:10d3d9012b1903d42ca19b3fc86cad352afe79f5818902966a28cbcdd38d120a",
+            "26.4-rc-1": "sha256:39718e0467cf40f152a7309afadd6d94253889aa0bf894ea03d5b984dc1b0c24"
         },
         "net/minecraft/server/network/PlayerChunkSender.sendNextChunks(Lnet/minecraft/server/level/ServerPlayer;)V": {
-            "26.3": "sha256:2229fa48107c470201726d6b568cd8360554766628a780f6b2e0ab57b6ae96de"
+            "26.3": "sha256:2229fa48107c470201726d6b568cd8360554766628a780f6b2e0ab57b6ae96de",
+            "26.4-rc-1": "sha256:2229fa48107c470201726d6b568cd8360554766628a780f6b2e0ab57b6ae96de"
         },
         "net/minecraft/server/network/ServerGamePacketListenerImpl.handleSetCommandBlock(Lnet/minecraft/network/protocol/game/ServerboundSetCommandBlockPacket;)V": {
             "26.3": "sha256:2c34830cea879af1209e5a084d33a16eb66a1c131efbd12ba441e1aec2b8b4d6",
@@ -7371,7 +7379,8 @@
             "26.4-rc-1": "sha256:6ba87403fca2bd878c35ca402b3f460af30a10427a507403c5972389c856a57c"
         },
         "net/minecraft/world/level/saveddata/maps/MapDecoration.STREAM_CODEC": {
-            "26.3": "sha256:35b7af84639f49b4b7b6866783bd3e3c3024c226c74c555d8a39d75813a693a6"
+            "26.3": "sha256:35b7af84639f49b4b7b6866783bd3e3c3024c226c74c555d8a39d75813a693a6",
+            "26.4-rc-1": "sha256:35b7af84639f49b4b7b6866783bd3e3c3024c226c74c555d8a39d75813a693a6"
         },
         "net/minecraft/world/level/saveddata/maps/MapItemSavedData.createFresh(DDBZZLnet/minecraft/resources/ResourceKey;)Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;": {
             "26.3": "sha256:02b9ad785bd183a016e47ba01419ac4c8977d09fced09fa009b9740e92c7683b",
@@ -7390,7 +7399,8 @@
             "26.4-rc-1": "sha256:42b1de185e8118986dbb934988ef16774ca33cf85e8e4544d3264ed2651641ac"
         },
         "net/minecraft/world/level/saveddata/maps/MapItemSavedData$MapPatch.STREAM_CODEC": {
-            "26.3": "sha256:88377265ca0d8aeadfb33bf20922dcaea9fc5e72147964bdffc8862394f3f324"
+            "26.3": "sha256:88377265ca0d8aeadfb33bf20922dcaea9fc5e72147964bdffc8862394f3f324",
+            "26.4-rc-1": "sha256:88377265ca0d8aeadfb33bf20922dcaea9fc5e72147964bdffc8862394f3f324"
         },
         "net/minecraft/world/level/SignalGetter.getControlInputSignal(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Z)I": {
             "26.3": "sha256:b2de53a5eae82d8075be65d91b660eceb29727372a1342e39ee9ffded46d8ec2",

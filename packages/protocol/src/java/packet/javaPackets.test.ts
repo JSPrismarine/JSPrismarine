@@ -1390,11 +1390,11 @@ const SAMPLES: readonly Sample[] = [
         type: 'minecraft:sign',
         data: SIGN_DATA
     }),
-    sample(Explode, {
+    sampleAt(NEWEST_JAVA_RELEASE, Explode, {
         center: { x: 0.5, y: 64, z: 0.5 },
         radius: 4,
         blockCount: 12,
-        playerKnockback: null,
+        playerKnockback: { x: 0, y: 0.5, z: -1 },
         explosionParticle: 'minecraft:explosion_emitter',
         sound: { id: 'minecraft:entity.generic.explode' },
         blockParticles: [
@@ -1403,6 +1403,30 @@ const SAMPLES: readonly Sample[] = [
         ],
         playSound: true
     }),
+    sampleAt(
+        JAVA_PREVIEW_RELEASE,
+        Explode,
+        {
+            center: { x: 0.5, y: 64, z: 0.5 },
+            radius: 4,
+            blockCount: 12,
+            playerKnockback: null,
+            explosionParticle: 'minecraft:explosion_emitter',
+            sound: { id: 'minecraft:entity.generic.explode' },
+            blockParticles: [{ particle: 'minecraft:poof', scaling: 0.5, speed: 1, weight: 1 }],
+            playSound: false
+        },
+        {
+            center: { x: 0, y: 0, z: 0 },
+            radius: 1,
+            blockCount: 0,
+            playerKnockback: null,
+            explosionParticle: null,
+            sound: null,
+            blockParticles: [],
+            playSound: false
+        }
+    ),
     sample(LightUpdate, {
         x: 2,
         z: -1,
