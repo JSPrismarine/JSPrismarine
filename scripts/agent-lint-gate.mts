@@ -3,6 +3,9 @@
  * lint. Claude Code and Codex both pipe the hook event as JSON on stdin, so
  * `.claude/settings.json` and `.codex/hooks.json` run this same file.
  *
+ * - `PreToolUse` on a shell command that runs a generator the Regenerate
+ *   workflow owns, such as `pnpm run docs:facts`: denies it, since master
+ *   writes those files once the change lands (`regenerate-plan.mts`).
  * - `PreToolUse` on a shell command that runs `git commit`: runs commitlint
  *   on the message the command passes, then lints the uncommitted changes,
  *   and denies the command when either fails. The message check comes first
@@ -26,6 +29,7 @@ import path from 'node:path';
 import { commitMessage } from './commit-message.mts';
 import type { ChangedPath } from './lint-gate-checks.mts';
 import { customChecks, gateScripts } from './lint-gate-checks.mts';
+import { REGENERATE_LOCAL, regeneratedBy } from './regenerate-plan.mts';
 
 /** Matches `git commit`, including `git -C dir commit`. */
 const GATED_GIT_COMMAND = /\bgit\s+(?:-\S+\s+(?:[^\s-]\S*\s+)?)*commit\b/;
@@ -181,6 +185,14 @@ const cwd = input.cwd ?? process.cwd();
 
 if (input.hook_event_name === 'PreToolUse') {
     const command = input.tool_input?.command;
+    const generators = typeof command === 'string' ? regeneratedBy(command) : [];
+    if (generators.length > 0) {
+        const titles = generators.map(({ title }) => title).join(', ');
+        console.error(
+            `This command writes generated files (${titles}). The Regenerate workflow (.github/workflows/regenerate.yml) writes them on master once the change lands, and the checks pass while they lag behind, so leave them out of the change. A step that has to run it anyway, such as a Java bring-up's, starts the command with ${REGENERATE_LOCAL}.`
+        );
+        process.exit(2);
+    }
     const gated = typeof command === 'string' ? GATED_GIT_COMMAND.exec(command) : null;
     if (typeof command !== 'string' || gated === null) process.exit(0);
     const message = commitMessage(command, gated.index + gated[0].length, cwd);

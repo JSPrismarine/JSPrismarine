@@ -3,13 +3,14 @@
 #
 # The PreToolUse hook fires on every shell command an agent runs, and starting Node for each one
 # costs most of a second on a loaded machine. The gate only acts on a command that runs
-# `git commit`, so a PreToolUse event whose payload never says `commit` ends here. Every other
+# `git commit` or a generator the Regenerate workflow owns (`regeneratedBy` in
+# regenerate-plan.mts), so a PreToolUse event whose payload names neither ends here. Every other
 # event, such as Stop, goes to the gate unchanged.
 input=$(cat)
 case $input in
 *'"PreToolUse"'*)
     case $input in
-    *commit*) ;;
+    *commit* | *docs:facts* | *facts-cli* | *--update*) ;;
     *) exit 0 ;;
     esac
     ;;
