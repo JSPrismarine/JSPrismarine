@@ -55,7 +55,7 @@ const BASE_CONFIG = {
 /** How {@link LoopbackServer.joinJava} joins its client. */
 export type JavaJoinOptions = Pick<
     JavaClientOptions,
-    'language' | 'viewDistance' | 'skinParts' | 'resourcePacks' | 'fetch'
+    'language' | 'viewDistance' | 'skinParts' | 'resourcePacks' | 'fetch' | 'protocol'
 > & {
     /** Gets the client before it connects. */
     readonly beforeConnect?: (client: JavaClient) => void;

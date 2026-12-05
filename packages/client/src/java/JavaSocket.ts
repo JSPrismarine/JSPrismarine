@@ -78,9 +78,23 @@ export class JavaSocket extends EventEmitter<JavaSocketEvents> {
      * @param secret - The shared secret, which is the AES key and the first block both.
      */
     public encrypt(secret: Buffer): void {
+        this.encryptWith({ outKey: secret, outIv: secret, inKey: secret, inIv: secret });
+    }
+
+    /**
+     * Encrypts both ways from here on with a key and IV each way, as a 26.4 client does once it
+     * has answered `Apply Options`.
+     * @param keys - The key and IV the client writes with, and the key and IV it reads with.
+     */
+    public encryptWith(keys: {
+        readonly outKey: Buffer;
+        readonly outIv: Buffer;
+        readonly inKey: Buffer;
+        readonly inIv: Buffer;
+    }): void {
         this.cipher = {
-            out: createCipheriv('aes-128-cfb8', secret, secret),
-            in: createDecipheriv('aes-128-cfb8', secret, secret)
+            out: createCipheriv('aes-128-cfb8', keys.outKey, keys.outIv),
+            in: createDecipheriv('aes-128-cfb8', keys.inKey, keys.inIv)
         };
     }
 
