@@ -153,6 +153,11 @@ export const JAVA_MECHANICS: readonly JavaMechanic[] = [
         description: 'snow layering and water freezing in cold biomes while it snows (ServerLevel.tickPrecipitation)'
     },
     {
+        id: 'rain-by-biome',
+        description:
+            "rain falling only where the biome's precipitation is rain, so fire and mobs in snow or desert stay dry (Level.isRainingAt)"
+    },
+    {
         id: 'insomnia',
         description: 'phantoms spawning over players who have not slept for three days (PhantomSpawner)'
     },

@@ -3124,7 +3124,7 @@ export class EntityRuntime implements EntityScene {
                                 underSky(blockOf(entity.position))
                         )
                         .map((entity) => blockOf(entity.position)),
-                isRainingAt: (at) => level.hasSkyLight && level.weather() !== 'clear' && underSky(at),
+                isRainingAt: (at) => level.isRainingAt(at),
                 regionalDifficulty: (at) => regionalDifficulty(this.regionalDifficultyInputs(at)),
                 spawnsMobs: () => ruleIsOn(level, SPAWN_MOBS),
                 isLightningRod: (at) => {

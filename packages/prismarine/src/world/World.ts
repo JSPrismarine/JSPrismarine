@@ -6,6 +6,7 @@ import type { Hash } from 'node:crypto';
 
 import { Vector3 } from '@jsprismarine/math';
 import BinaryStream from '@jsprismarine/binaryutils';
+import { bedrockBiomeToJava } from '@jsprismarine/mapping';
 import { ByteOrder, NBTWriter } from '@jsprismarine/nbt';
 import { ActorEvent, Gametype, LevelEvent, LevelSoundEvent } from '@jsprismarine/minecraft';
 import { writeBlockEntity } from '../blockentity/blockEntityWrite';
@@ -84,7 +85,13 @@ import type { ContentPosition } from '../content/world/adapter';
 import { contentBlockLight } from '../content/world/views';
 import { MAX_SNOW_ACCUMULATION_HEIGHT } from '../content/world/gameRules';
 import { snowLayerSurvives } from '@jsprismarine/block-behaviors/rules/precipitation';
-import { biomeWeatherOf, DEFAULT_SNOW_ACCUMULATION_HEIGHT, tickChunkPrecipitation } from './precipitation';
+import {
+    biomeWeatherOf,
+    DEFAULT_SNOW_ACCUMULATION_HEIGHT,
+    precipitationAt,
+    tickChunkPrecipitation
+} from './precipitation';
+import type { BiomeWeather } from './precipitation';
 import type { PrecipitationWorld } from './precipitation';
 import { profileSpanStarter } from '../profiling/ServerProfiler';
 import Chunk from './chunk/Chunk';
@@ -4082,11 +4089,11 @@ export class World implements Service {
     /**
      * Whether rain is falling on one position, Java's `Level.isRainingAt`.
      *
-     * Three of Java's four conditions: it has to be raining, the position has to see the sky,
-     * and nothing may stand above it. The fourth is the biome's precipitation, which is a
-     * temperature curve over the height that neither edition publishes in a form this
-     * repository holds, so every biome counts as rainy here and fire in a snowy one is put out
-     * where Java would leave it burning.
+     * All four of Java's conditions: it has to be raining, the position has to see the sky,
+     * nothing may stand above it, and the biome's precipitation there has to be rain. A snowy
+     * biome snows and a dry one has nothing, so fire in either keeps burning and a mob in it is
+     * not wet. A position whose biome is not known, as in a world with no content, counts as
+     * rainy, which is what every position did before the biome was read.
      *
      * The sky test is the light engine's. Full sky light means an unobstructed column: sky
      * light loses at least one per step the moment it has to travel sideways, so 15 at a
@@ -4109,7 +4116,40 @@ export class World implements Service {
         if (!this.dimension.java.hasSkylight || !this.level.getWeather().raining()) return false;
 
         const skyLight = this.systems.getSkyLight?.(x, y, z) ?? this.systems.lighting.getSkyLight(x, y, z);
-        return skyLight === FULL_SKY_LIGHT;
+        if (skyLight !== FULL_SKY_LIGHT) return false;
+
+        const at = { x, y, z };
+        const weather = this.biomeWeatherAt(at);
+        return weather === undefined || precipitationAt(weather, at, this.getSeaLevel()) === 'rain';
+    }
+
+    /**
+     * The Bedrock biome at a position, or undefined when its chunk is not loaded.
+     *
+     * A chunk stores the number the client knows the biome by rather than a name, so the name
+     * comes from `@jsprismarine/mapping`'s generated inverse. One of Bedrock's legacy biomes
+     * is still a biome here: the inverse reports it as a loss because Java has no name for it,
+     * and the Bedrock identifier - which is what this server deals in - comes back either way.
+     * A number the pinned Bedrock data does not list is one nothing in this server wrote, and
+     * there is no name to give it.
+     */
+    public biomeAt(at: ContentPosition): string | undefined {
+        const chunk = this.getLoadedChunk(at.x >> 4, at.z >> 4);
+        if (chunk === null) return undefined;
+
+        const biome = bedrockBiomeToJava(chunk.getBiome(at.x, at.y, at.z));
+        return biome.kind === 'unknown' ? undefined : biome.bedrock.identifier;
+    }
+
+    /**
+     * The weather of the biome at a position, or undefined where it is not known: no content, or
+     * a chunk that is not loaded.
+     */
+    private biomeWeatherAt(at: ContentPosition): BiomeWeather | undefined {
+        const content = this.server.getContent?.();
+        if (content === undefined) return undefined;
+        const biome = this.biomeAt(at);
+        return biome === undefined ? undefined : biomeWeatherOf(content.definitions.worldgen, biome);
     }
 
     /**
@@ -4201,10 +4241,7 @@ export class World implements Service {
             minY: level.minY,
             maxY: level.maxY,
             motionBlockingY: (x, z) => blocks.motionBlockingY?.(x, z) ?? level.minY,
-            weatherAt: (at) => {
-                const biome = blocks.biome(at);
-                return biome === undefined ? undefined : biomeWeatherOf(content.definitions.worldgen, biome);
-            },
+            weatherAt: (at) => this.biomeWeatherAt(at),
             blockAt: (at) => blocks.get(at),
             liquidAt: (at) => blocks.liquid?.(at),
             blockLight: (at) => blocks.blockLight?.(at) ?? 0,

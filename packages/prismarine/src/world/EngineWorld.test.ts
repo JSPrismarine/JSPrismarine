@@ -129,6 +129,39 @@ const fluidContentFor = (world: () => World | undefined): ServerContent => {
     return built;
 };
 
+/** The numbers a chunk stores for the biomes {@link biomeContent} describes. */
+const BIOME_IDS = { plains: 1, desert: 2, snowyPlains: 12 } as const;
+
+/**
+ * Content whose worldgen registry holds a plains, a desert and a snowy plains: the weather each
+ * declares, and nothing else, which is all `isRainingAt` reads of a biome.
+ */
+const biomeContent = (): ServerContent => {
+    const biome = (temperature: number, hasPrecipitation: boolean) => ({
+        temperature,
+        has_precipitation: hasPrecipitation
+    });
+    const fixture = fixtureDefinitions();
+    return buildServerContent(
+        fixtureContentOptions({
+            load: () => ({
+                definitions: {
+                    ...fixture,
+                    worldgen: new Map([
+                        ['biome/minecraft:plains', definitionOf('worldgen', 'minecraft:plains', biome(0.8, true))],
+                        ['biome/minecraft:desert', definitionOf('worldgen', 'minecraft:desert', biome(2, false))],
+                        [
+                            'biome/minecraft:snowy_plains',
+                            definitionOf('worldgen', 'minecraft:snowy_plains', biome(0, true))
+                        ]
+                    ])
+                },
+                diagnostics: []
+            })
+        })
+    );
+};
+
 /** Sets the random tick speed on the level behind a world. */
 const setRandomTickSpeed = (world: World, blocksPerSubChunk: number): void => {
     world.getGameRuleManager().setGameRule('randomTickSpeed', blocksPerSubChunk, true);
@@ -401,6 +434,20 @@ describe('world', () => {
                 // heightmap past its own y. The rain lands on the block above it.
                 expect(world.isRainingAt(2, GROUND + 4, 2)).toBe(false);
                 expect(world.isRainingAt(2, GROUND + 5, 2)).toBe(true);
+            });
+
+            it("rains only where the biome's precipitation is rain, which is Java's `isRainingAt`", async () => {
+                const world = await flatWorld(undefined, biomeContent);
+                // One 16 by 16 chunk each, under a sky with nothing in the way.
+                world.getLoadedChunk(0, 0)!.fillBiomeColumn(1, 1, BIOME_IDS.plains);
+                world.getLoadedChunk(1, 0)!.fillBiomeColumn(17, 1, BIOME_IDS.snowyPlains);
+                world.getLoadedChunk(-1, 0)!.fillBiomeColumn(-15, 1, BIOME_IDS.desert);
+                world.setWeather('rain', 1000);
+                await runTicks(world, 1);
+
+                expect(world.isRainingAt(1, GROUND + 1, 1)).toBe(true);
+                expect(world.isRainingAt(17, GROUND + 1, 1)).toBe(false);
+                expect(world.isRainingAt(-15, GROUND + 1, 1)).toBe(false);
             });
 
             it('answers no for a position in a chunk nobody has loaded', async () => {

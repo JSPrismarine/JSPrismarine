@@ -603,7 +603,9 @@ export class TestEntityWorld {
                 difficulty: () => this.difficulty,
                 inhabitedTime: () => this.options.inhabitedTime ?? 0,
                 weather: () => this.weather,
-                isRainingAt: () => false,
+                // Rain on the open sky, as the live world answers it; this world's one biome is a plains.
+                isRainingAt: (at) =>
+                    this.weather !== 'clear' && this.options.skyLight === true && at.y > FLOOR_Y && !this.roofed(at),
                 spawnPosition: () => ({ x: 0, y: FLOOR_Y + 1, z: 0 }),
                 gameRule: (name) => this.gameRuleOf(name),
                 runCommand: (at, command, name, entityId) => {
