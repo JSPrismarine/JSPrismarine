@@ -51,6 +51,9 @@ export const javaReleaseCycle = (id: string): string => {
     return dash < 0 ? id : id.slice(0, dash);
 };
 
+/** A data pack format, `[major, minor]`, as a jar's `version.json` declares it. */
+export type DataPackFormat = readonly [major: number, minor: number];
+
 /** The change the tracker would make to `sources.json`. */
 export type TrackingDecision =
     | {
@@ -96,15 +99,23 @@ const newest = (ids: readonly string[]): string | undefined =>
  * 1. A published release newer than the default is promoted. It replaces the default and
  *    retires the preview when the preview belongs to its cycle or an older one.
  * 2. With a preview pinned, the newest pre-release or release candidate of the preview's cycle
- *    replaces it when newer. A newer snapshot of the same cycle is skipped: the skill re-pins a
- *    snapshot only when its data pack format major moved, which only the jar can tell.
+ *    replaces it when newer. Otherwise the newest snapshot of the same cycle replaces it when its
+ *    data pack format major is above the preview's, as the skill re-pins a snapshot. piston-meta
+ *    does not publish the format, so this needs `formats` to name both, read from the jars; a
+ *    snapshot whose format is not known, or moved only its minor, is skipped with why.
  * 3. With no preview pinned, the newest version of the newest cycle after the default starts
  *    one, whatever its kind, since a cycle's first snapshot always moves the format major.
  *
  * @param manifest - piston-meta's version manifest.
  * @param pinned - The `javaServer` section of `sources.json`.
+ * @param formats - The data pack format of each version whose jar was read, by id: the preview's
+ *   and the newest snapshot of its cycle, when the caller looked.
  */
-export const decideJavaTracking = (manifest: PistonManifest, pinned: JavaServerData): TrackingDecision => {
+export const decideJavaTracking = (
+    manifest: PistonManifest,
+    pinned: JavaServerData,
+    formats: ReadonlyMap<string, DataPackFormat> = new Map()
+): TrackingDecision => {
     const current = pinned.defaultVersion;
     const preview = Object.keys(pinned.versions).find((id) => pinned.versions[id]?.preview === true);
     const ids = manifest.versions.map((version) => version.id);
@@ -128,17 +139,48 @@ export const decideJavaTracking = (manifest: PistonManifest, pinned: JavaServerD
     const repin = newest(sameCycle.filter((id) => javaVersionKind(id) !== 'snapshot'));
     if (repin !== undefined) return { action: 'repin', from: preview, to: repin };
 
+    const pinnedFormat = formats.get(preview);
+    const snapshot = newest(sameCycle);
+    const snapshotFormat = snapshot === undefined ? undefined : formats.get(snapshot);
+    if (snapshot !== undefined && pinnedFormat !== undefined && snapshotFormat !== undefined) {
+        if (snapshotFormat[0] > pinnedFormat[0]) return { action: 'repin', from: preview, to: snapshot };
+    }
+
+    const snapshotReason = (id: string): string => {
+        const format = formats.get(id);
+        if (format === undefined || pinnedFormat === undefined) {
+            return 'a snapshot of the preview cycle whose data pack format was not read';
+        }
+        return (
+            `a snapshot of the preview cycle at data pack format ${format.join('.')}, which moves no major ` +
+            `from the preview's ${pinnedFormat.join('.')}`
+        );
+    };
     return {
         action: 'none',
         skipped: ahead.map((id) => ({
             id,
             reason:
                 javaReleaseCycle(id) === cycle
-                    ? 'a snapshot of the preview cycle; re-pin it by hand if its data pack format major moved'
+                    ? snapshotReason(id)
                     : `a later cycle than the preview ${preview}, which keeps the one preview slot until ${cycle} ships`
         }))
     };
 };
+
+/**
+ * The snapshot of the preview's cycle whose jar {@link decideJavaTracking} needs read to decide a
+ * re-pin: the newest one a decision without formats skipped, or undefined when it skipped none.
+ *
+ * @param decision - A decision made without formats.
+ * @param preview - The pinned preview.
+ */
+export const snapshotToMeasure = (decision: TrackingDecision, preview: string | undefined): string | undefined =>
+    decision.action !== 'none' || preview === undefined
+        ? undefined
+        : newest(
+              decision.skipped.map(({ id }) => id).filter((id) => javaReleaseCycle(id) === javaReleaseCycle(preview))
+          );
 
 /** Rebuilds an object with one key renamed in place, keeping every other key's position. */
 export const renameKey = (
