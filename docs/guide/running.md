@@ -668,6 +668,52 @@ for changes made from the console or by a command
 ([#3820](https://github.com/JSPrismarine/JSPrismarine/issues/3820)), and a ban's source and expiry
 ([#3821](https://github.com/JSPrismarine/JSPrismarine/issues/3821)).
 
+#### JSPrismarine's own methods
+
+Beside Java's methods, the management server answers methods of its own in the `jsprismarine:`
+namespace, for the server's packs, addons, levels and log. Spell their names in full: a name
+without a namespace means `minecraft:`. `rpc.discover` lists them after Java's, with their
+schemas, and a Java client calls only the methods it knows, so it works as before. There is no
+method that runs a console command.
+
+<!-- fact:management.jsprismarineMethods.table -->
+| Method                        | Parameter                | Result             | What it does                                                                                                                         |
+| ----------------------------- | ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `jsprismarine:packs/reload`   | none                     | `reload_result`    | Reload the behavior packs as /reload does: sync the addons, compile the functions, restart the scripts and read the permission files |
+| `jsprismarine:addons`         | none                     | list of `addon`    | Get every addon addons.json or addons.lock.json names                                                                                |
+| `jsprismarine:addons/install` | `addon`: `addon_install` | list of `addon`    | Install an addon from an index, a URL or a path, as addon install does                                                               |
+| `jsprismarine:addons/remove`  | `key`: string            | list of `addon`    | Remove an installed addon by its key, as addon remove does                                                                           |
+| `jsprismarine:levels`         | none                     | list of `level`    | Get every level, the attached ones first                                                                                             |
+| `jsprismarine:levels/create`  | `level`: `new_level`     | `level`            | Create a level, record it in levels.json and attach it                                                                               |
+| `jsprismarine:levels/attach`  | `level`: string          | `level`            | Attach a detached level by its name or UUID                                                                                          |
+| `jsprismarine:levels/detach`  | `level`: string          | `level`            | Detach an attached level by its name or UUID, moving its players to the entry level                                                  |
+| `jsprismarine:levels/delete`  | `level`: string          | `level`            | Delete a level levels.json records, and its files, detaching it first                                                                |
+| `jsprismarine:logs`           | `count`: integer         | list of `log_line` | Get the newest log lines since the management server started, oldest first                                                           |<!-- /fact -->
+
+The server also sends these notifications. The level ones go out for every level that attaches or
+detaches, whether a management client, the console or a script asked:
+
+<!-- fact:management.jsprismarineNotifications.table -->
+| Notification                                | Parameter               | When                                   |
+| ------------------------------------------- | ----------------------- | -------------------------------------- |
+| `jsprismarine:notification/scripts/error`   | `error`: `script_error` | A behavior pack script logged an error |
+| `jsprismarine:notification/levels/attached` | `level`: `level`        | A level attached                       |
+| `jsprismarine:notification/levels/detached` | `level`: `level`        | A level detached                       |<!-- /fact -->
+
+A parameter is checked against its schema first, and one that does not match gets error -32602,
+`Invalid params`. When the server refuses what a method asks, such as installing an addon twice or
+deleting the entry level, the client gets error -32000, `Server error`, whose `data` starts with the
+code of the error the server threw, as in `PRISMARINE_ADDON_NOT_INSTALLED: no addon is installed as
+shop`. The [error reference](../errors/README.md) lists the codes.
+
+`jsprismarine:logs` reads the newest records logged since the management server started, up to
+<!-- fact:management.logCapacity -->1000<!-- /fact --> of them, each with its level, time, namespace
+and message. A count above that is refused.
+
+These methods need the same secret as Java's. Anyone who holds it can install an addon, which runs
+the addon's scripts, as the console's `addon` command can, so keep the secret as you keep console
+access.
+
 ### Linked accounts
 
 With `account-linking` on, as it is by default, a player who owns both editions can link their
