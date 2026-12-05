@@ -14,6 +14,7 @@ import type { Networking } from './network';
 import type { Ticker } from './ticker';
 import type { AccountLinks } from '../identity/AccountLinks';
 import type { UserCache } from '../identity/UserCache';
+import type { PlayerStore } from '../playerStore/PlayerStore';
 
 /** Where the current content build is read from; the build itself is replaced on every start. */
 export interface ContentSource {
@@ -37,6 +38,8 @@ export const accountLinksToken = createToken<AccountLinks>('prismarine:account-l
  * `prismarine:user-cache` module.
  */
 export const userCacheToken = createToken<UserCache>('prismarine:user-cache');
+/** The entries packs keep per player in every level, provided by the `prismarine:player-store` module. */
+export const playerStoreToken = createToken<PlayerStore>('prismarine:player-store');
 /** Operator status and permission grants, provided by the `prismarine:permissions` module. */
 export const permissionsToken = createToken<PermissionManager>('prismarine:permissions');
 /** The chat forwarder, provided by the `prismarine:social` module. */
