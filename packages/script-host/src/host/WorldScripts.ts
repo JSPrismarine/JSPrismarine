@@ -1739,6 +1739,17 @@ export class WorldScripts {
                     });
                 return JSON.stringify(level);
             },
+            arrivalOf: (value) => {
+                const player = playerOf(value, 'levels.arrivalOf');
+                const cause = player.present ? levels().arrivalOf(player.id) : undefined;
+                if (cause === undefined)
+                    throw new ScriptHostErrors.JspModuleArgument({
+                        member: 'levels.arrivalOf',
+                        expected: 'a Player who is online',
+                        argument: 'player'
+                    });
+                return cause;
+            },
             transferPlayer: (value, level, toSpawn, settle) => {
                 const member = 'levels.transfer';
                 const player = playerOf(value, member);

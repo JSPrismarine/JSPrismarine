@@ -591,6 +591,15 @@ describe('WorldManager', () => {
         await manager.disable();
     });
 
+    it('says a session joined its level until a transfer records that it moved there', () => {
+        const { manager } = buildManager('main', { main: entryOf() });
+        const moved = stub<PlayerSession>({});
+        const stayed = stub<PlayerSession>({});
+        manager.recordTransfer(moved);
+        expect(manager.arrivalOf(moved)).toBe('transfer');
+        expect(manager.arrivalOf(stayed)).toBe('join');
+    });
+
     it('moves the players of a detaching level to the entry level first', async () => {
         const { manager, sessions, transfers } = buildManager('main', { main: entryOf() });
         await manager.enable();

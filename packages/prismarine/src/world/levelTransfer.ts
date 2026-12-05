@@ -28,6 +28,12 @@ import type { MoveTarget } from './portal/DimensionTravel';
 import { spawnTarget } from './portal/DimensionTravel';
 
 /**
+ * How a player came to be in their level: `join` when they logged in there, `transfer` when a
+ * move from another level brought them.
+ */
+export type LevelArrivalCause = 'join' | 'transfer';
+
+/**
  * The record a player starts a level with when they have never been in it: an empty inventory,
  * full health and hunger, no experience, no spawn point and the server's game mode.
  */
@@ -139,6 +145,8 @@ export const transferToLevel = async (
     const landed = await travel.moveTo(session, target, () => {
         // After the change, so the record of the level left was written from the player as they
         // were there, and the viewers of that level never see the new one's inventory.
+        // Before the level's scripts first see the player, so they read the cause with the arrival.
+        server.getWorldManager().recordTransfer(session);
         applyPlayerRecord(player, data, defaultGamemode, server.getContent());
         session.released(
             Promise.all([

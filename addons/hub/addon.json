@@ -1,0 +1,8 @@
+{
+    "description": "A lobby with a destination selector and /hub, which other addons and the config file add destinations to.",
+    "minServer": "0.28.1",
+    "license": "(MIT OR MPL-2.0)",
+    "title": "Hub",
+    "tags": ["gameplay", "world"],
+    "authors": ["JSPrismarine"]
+}
