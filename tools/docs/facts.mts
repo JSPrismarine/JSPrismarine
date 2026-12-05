@@ -818,7 +818,8 @@ function scriptingFacts() {
         'scripting.placeholderName': inlineCode(PLACEHOLDER_NAME.source.replace(/^\^|\$$/g, '')),
         'scripting.conditionOperators': list(CONDITION_OPERATORS.map(inlineCode)),
         'scripting.conditionJoiners': list(CONDITION_JOINERS.map(inlineCode)),
-        'scripting.configSettleMs': String(DEFAULT_SETTLE_MS)
+        'scripting.configSettleMs': String(DEFAULT_SETTLE_MS),
+        'scripting.eventPriorities': list(JSPRISMARINE_TYPES.EventPriority.values.map(inlineCode))
     };
 }
 
