@@ -688,7 +688,8 @@ method that runs a console command.
 | `jsprismarine:levels/attach`  | `level`: string          | `level`            | Attach a detached level by its name or UUID                                                                                          |
 | `jsprismarine:levels/detach`  | `level`: string          | `level`            | Detach an attached level by its name or UUID, moving its players to the entry level                                                  |
 | `jsprismarine:levels/delete`  | `level`: string          | `level`            | Delete a level levels.json records, and its files, detaching it first                                                                |
-| `jsprismarine:logs`           | `count`: integer         | list of `log_line` | Get the newest log lines since the management server started, oldest first                                                           |<!-- /fact -->
+| `jsprismarine:logs`           | `count`: integer         | list of `log_line` | Get the newest log lines since the management server started, oldest first                                                           |
+<!-- /fact -->
 
 The server also sends these notifications. The level ones go out for every level that attaches or
 detaches, whether a management client, the console or a script asked:
@@ -698,7 +699,8 @@ detaches, whether a management client, the console or a script asked:
 | ------------------------------------------- | ----------------------- | -------------------------------------- |
 | `jsprismarine:notification/scripts/error`   | `error`: `script_error` | A behavior pack script logged an error |
 | `jsprismarine:notification/levels/attached` | `level`: `level`        | A level attached                       |
-| `jsprismarine:notification/levels/detached` | `level`: `level`        | A level detached                       |<!-- /fact -->
+| `jsprismarine:notification/levels/detached` | `level`: `level`        | A level detached                       |
+<!-- /fact -->
 
 A parameter is checked against its schema first, and one that does not match gets error -32602,
 `Invalid params`. When the server refuses what a method asks, such as installing an addon twice or

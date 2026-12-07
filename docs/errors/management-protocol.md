@@ -21,6 +21,17 @@ wrong type, or names something the server cannot act on. The client gets JSON-RP
 -32602 with this text as its data. Fix the request to match the method's parameters in
 `rpc.discover`.
 
+## `MANAGEMENT_PROTOCOL_METHOD_FAILED`
+
+`{method} failed: {reason}`
+
+Thrown as `ManagementProtocolErrors.MethodFailed`, which extends `Error`.
+
+The server refused an operation a management client asked for, such as installing an addon
+that is already installed or deleting the entry level. The client gets JSON-RPC error -32000
+with the reason as its data, which starts with the code of the error the server threw. Read
+that error's entry in this reference for what to change.
+
 ## `MANAGEMENT_PROTOCOL_SECRET_INVALID`
 
 `Invalid management server secret, must be 40 alphanumeric characters; it is {length} long`
