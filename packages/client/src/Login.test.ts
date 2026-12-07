@@ -53,7 +53,9 @@ beforeAll(async () => {
         })
     );
 
-    const logger = new Logger('error');
+    // Warnings show why the server refused a join, such as the native error behind an
+    // `offerfailed:` refusal of a NetherNet offer (#4210), which the client only sees as a code.
+    const logger = new Logger('warn');
     server = new Server({ logger, config: new Config(), headless: true });
 
     // Port 0 would be ideal, but the server binds through RakNet and never reports back
