@@ -70,7 +70,7 @@ export default class AddActorPacket extends FieldNetworkPacket {
      * runtime id doubles as the unique id when no unique id was set.
      */
     public get targetActorId(): bigint {
-        return this.uniqueEntityId || this.runtimeEntityId;
+        return this.uniqueEntityId === 0n ? this.runtimeEntityId : this.uniqueEntityId;
     }
 
     public set targetActorId(value: bigint) {
