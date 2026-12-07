@@ -3403,9 +3403,9 @@ export class DataDrivenGenerator implements Generator {
 
         const subChunks = new Map<number, SubChunk>();
         for (const { section, blocks, palette, water: waterBlocks } of sections) {
-            const storages = new Map([[0, new BlockStorage({ blocks, palette: Array.from(palette) })]]);
-            if (waterBlocks !== undefined)
-                storages.set(1, new BlockStorage({ blocks: waterBlocks, palette: [air, water] }));
+            // Packed where the section was built, so nothing here walks its blocks.
+            const storages = new Map([[0, BlockStorage.fromPacked(blocks, Array.from(palette))]]);
+            if (waterBlocks !== undefined) storages.set(1, BlockStorage.fromPacked(waterBlocks, [air, water]));
             subChunks.set(section, new SubChunk(storages));
         }
 

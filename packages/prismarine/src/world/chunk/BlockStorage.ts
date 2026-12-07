@@ -4,6 +4,18 @@ import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import type BinaryStream from '@jsprismarine/binaryutils';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 
+import {
+    BLOCKS_PER_SUBCHUNK,
+    INDEX_MASK,
+    INDICES_PER_WORD,
+    paletteIndexAt,
+    bitsForPaletteSize,
+    networkIndicesOf,
+    packIndices,
+    packPaletteIndices
+} from './paletteIndices';
+import type { PackedStorage } from './paletteIndices';
+
 /** Marks the one decoder path that has exclusive ownership of its index buffer. */
 const OWNED_INDICES = Symbol('BlockStorage owned indices');
 
@@ -15,10 +27,7 @@ export interface BlockStorageData {
     [OWNED_INDICES]?: true;
 }
 
-/** How many blocks one sub chunk holds. */
-const BLOCKS_PER_SUBCHUNK = 4096;
 const MAX_BYTE_INDEX_PALETTE_SIZE = 256;
-const VALID_BITS_PER_BLOCK = [0, 1, 2, 3, 4, 5, 6, 8, 16];
 
 interface PackedNetworkStorage {
     readonly bitsPerBlock: number;
@@ -35,35 +44,6 @@ interface InternedUniformStorage {
 }
 
 const EMPTY_BLOCKS = new Uint8Array();
-const EMPTY_PACKED_WORDS = new Uint32Array();
-
-/** The widths shared by Bedrock's persistent and network storage encodings. */
-const bitsForPaletteSize = (paletteSize: number): number => {
-    if (paletteSize <= 1) return 0;
-    const needed = Math.ceil(Math.log2(paletteSize));
-    return VALID_BITS_PER_BLOCK.find((bits) => bits >= needed) ?? 16;
-};
-
-/**
- * How many indices one 32 bit word holds at each width, and the mask of one index, read from
- * tables because a random tick decodes a few indices out of each of tens of thousands of sections
- * every tick, and a float division per decode was most of what it cost.
- */
-const INDICES_PER_WORD = Uint8Array.from({ length: 17 }, (_, bits) => (bits === 0 ? 0 : Math.floor(32 / bits)));
-const INDEX_MASK = Uint32Array.from({ length: 17 }, (_, bits) => (1 << bits) - 1);
-
-/** Packs XZY-ordered palette indices into Bedrock's non-crossing 32 bit word slots. */
-const packIndices = (indices: ArrayLike<number>, bitsPerBlock: number): Uint32Array => {
-    if (bitsPerBlock === 0) return new Uint32Array();
-    const blocksPerWord = Math.floor(32 / bitsPerBlock);
-    const words = new Uint32Array(Math.ceil(BLOCKS_PER_SUBCHUNK / blocksPerWord));
-    for (let index = 0; index < BLOCKS_PER_SUBCHUNK; index++) {
-        const word = Math.floor(index / blocksPerWord);
-        const slot = index % blocksPerWord;
-        words[word] = words[word]! | (indices[index]! << (slot * bitsPerBlock));
-    }
-    return words;
-};
 
 /**
  * The widest palette a `Uint16Array` of indices can address.
@@ -190,6 +170,11 @@ export default class BlockStorage implements ReadonlyBlockStorage {
     private paletteIndex: Map<number, number>;
     /** This wrapper points at immutable interned fields until its first write. */
     private hasSharedUniformStorage = false;
+    /**
+     * Set when the storage was packed where it was built, which found whether it is uniform, and
+     * cleared by its first write, so {@link pack} does not walk it again to find out.
+     */
+    private uniformityKnown = false;
     /** Keeps the weakly interned backing alive for as long as this wrapper uses it. */
     private internedUniformStorage: InternedUniformStorage | undefined;
 
@@ -230,6 +215,36 @@ export default class BlockStorage implements ReadonlyBlockStorage {
      */
     public static fromOwnedIndices(blocks: Uint8Array | Uint16Array, palette: number[]): BlockStorage {
         return new BlockStorage({ blocks, palette, [OWNED_INDICES]: true });
+    }
+
+    /**
+     * Wraps a section that was packed where it was built, as a generation worker hands it over.
+     * Nothing is copied or walked: the words become this storage's, and its network form is
+     * ready for the first client that is sent the section.
+     *
+     * @internal The caller must not use `packed`'s buffers after this call.
+     * @param packed - The packed indices, their network form, and how many blocks are not air.
+     * @param palette - The runtime ids the indices refer to.
+     */
+    public static fromPacked(packed: PackedStorage, palette: number[]): BlockStorage {
+        const storage = new BlockStorage({ palette: [palette[0]!] });
+        storage.palette = palette;
+        storage.paletteIndex = new Map(palette.map((runtimeId, index) => [runtimeId, index]));
+        storage.blocks = EMPTY_BLOCKS;
+        storage.packedBitsPerBlock = packed.bitsPerBlock;
+        storage.packedWords = packed.words;
+        storage.nonAirBlocks = packed.nonAir;
+        storage.uniformityKnown = true;
+        if (packed.uniformIndex !== null) {
+            storage.useInternedUniformStorage(palette[packed.uniformIndex]!, packed.uniformIndex, packed.words);
+        }
+        // After the interning, which clears it: the network form is this wrapper's own.
+        storage.packedNetworkStorage = {
+            bitsPerBlock: packed.network.bitsPerBlock,
+            palette: storage.networkPaletteOf(packed.network.order),
+            words: packed.network.words
+        };
+        return storage;
     }
 
     private static getIndex(bx: number, by: number, bz: number): number {
@@ -282,6 +297,7 @@ export default class BlockStorage implements ReadonlyBlockStorage {
         if (previous === this.airRuntimeId && runtimeId !== this.airRuntimeId) this.nonAirBlocks++;
         else if (previous !== this.airRuntimeId && runtimeId === this.airRuntimeId) this.nonAirBlocks--;
         this.revision++;
+        this.uniformityKnown = false;
         BlockStorage.writeEpoch++;
         if (this.writeCounter !== undefined) this.writeCounter.count++;
         this.packedNetworkStorage = undefined;
@@ -293,6 +309,9 @@ export default class BlockStorage implements ReadonlyBlockStorage {
      * @internal Called when a provider returns a completed chunk; repeated calls are free.
      */
     public pack(): void {
+        // An interned section was found uniform when it was packed, and one packed by a generation
+        // worker was found uniform or not there; nothing has written either since.
+        if (this.hasSharedUniformStorage || this.uniformityKnown) return;
         if (this.packedWords !== undefined) {
             const uniformPaletteIndex = this.uniformPaletteIndex();
             if (uniformPaletteIndex !== null) {
@@ -305,17 +324,13 @@ export default class BlockStorage implements ReadonlyBlockStorage {
             return;
         }
 
-        this.packedBitsPerBlock = bitsForPaletteSize(this.palette.length);
-        const packed = this.packAndFindUniformPaletteIndex(this.packedBitsPerBlock);
+        const packed = packPaletteIndices(this.blocks, this.palette.length);
+        this.packedBitsPerBlock = packed.bitsPerBlock;
         this.packedWords = packed.words;
         this.blocks = EMPTY_BLOCKS;
         this.packedNetworkStorage = undefined;
-        if (packed.uniformPaletteIndex !== null) {
-            this.useInternedUniformStorage(
-                this.palette[packed.uniformPaletteIndex]!,
-                packed.uniformPaletteIndex,
-                packed.words
-            );
+        if (packed.uniformIndex !== null) {
+            this.useInternedUniformStorage(this.palette[packed.uniformIndex]!, packed.uniformIndex, packed.words);
         }
     }
 
@@ -329,30 +344,6 @@ export default class BlockStorage implements ReadonlyBlockStorage {
         }
 
         return firstPaletteIndex;
-    }
-
-    /** Packs once while detecting uniformity, avoiding a second full-section scan at finalization. */
-    private packAndFindUniformPaletteIndex(bitsPerBlock: number): {
-        readonly words: Uint32Array;
-        readonly uniformPaletteIndex: number | null;
-    } {
-        if (bitsPerBlock === 0) return { words: EMPTY_PACKED_WORDS, uniformPaletteIndex: 0 };
-
-        const blocksPerWord = Math.floor(32 / bitsPerBlock);
-        const words = new Uint32Array(Math.ceil(BLOCKS_PER_SUBCHUNK / blocksPerWord));
-        let firstPaletteIndex: number | undefined;
-        let uniform = true;
-        for (let index = 0; index < BLOCKS_PER_SUBCHUNK; index++) {
-            const paletteIndex = this.blocks[index]!;
-            if (firstPaletteIndex === undefined) firstPaletteIndex = paletteIndex;
-            else if (paletteIndex !== firstPaletteIndex) uniform = false;
-
-            const word = Math.floor(index / blocksPerWord);
-            const slot = index % blocksPerWord;
-            words[word] = words[word]! | (paletteIndex << (slot * bitsPerBlock));
-        }
-
-        return { words, uniformPaletteIndex: uniform ? (firstPaletteIndex ?? 0) : null };
     }
 
     /** Points this wrapper at the canonical immutable data for an identical uniform section. */
@@ -452,13 +443,7 @@ export default class BlockStorage implements ReadonlyBlockStorage {
      */
     public getPaletteIndexAtIndex(index: number): number {
         if (this.packedWords === undefined) return this.blocks[index]!;
-        const bits = this.packedBitsPerBlock;
-        if (bits === 0) return 0;
-
-        const perWord = INDICES_PER_WORD[bits]!;
-        const wordIndex = (index / perWord) | 0;
-        const word = this.packedWords[wordIndex]!;
-        return (word >>> ((index - wordIndex * perWord) * bits)) & INDEX_MASK[bits]!;
+        return paletteIndexAt(this.packedWords, this.packedBitsPerBlock, index);
     }
 
     /**
@@ -607,37 +592,28 @@ export default class BlockStorage implements ReadonlyBlockStorage {
             return { bitsPerBlock: 0, palette: this.palette, words: this.packedWords! };
         }
 
-        const compactIndices = new Uint16Array(BLOCKS_PER_SUBCHUNK);
-        const compactPalette: number[] = [];
-        const compactSlotByOriginal = new Map<number, number>();
-        let keepsPaletteOrder = true;
+        const network = networkIndicesOf((index) => this.getPaletteIndexAtIndex(index), {
+            paletteLength: this.palette.length,
+            bitsPerBlock: this.packedBitsPerBlock,
+            words: this.packedWords!
+        });
+        return {
+            bitsPerBlock: network.bitsPerBlock,
+            palette: this.networkPaletteOf(network.order),
+            words: network.words
+        };
+    }
 
-        for (let position = 0; position < BLOCKS_PER_SUBCHUNK; position++) {
-            const originalIndex = this.getPaletteIndexAtIndex(position);
-            let compactIndex = compactSlotByOriginal.get(originalIndex);
-            if (compactIndex === undefined) {
-                const runtimeId = this.palette[originalIndex];
-                if (runtimeId === undefined) {
-                    throw new PrismarineWorldErrors.BlockOutOfPalette({ originalIndex });
-                }
-
-                compactIndex = compactPalette.length;
-                compactSlotByOriginal.set(originalIndex, compactIndex);
-                compactPalette.push(runtimeId);
-                if (compactIndex !== originalIndex) keepsPaletteOrder = false;
-            }
-            compactIndices[position] = compactIndex;
+    /** The runtime ids of a network palette, from the persistent palette slots it lists. */
+    private networkPaletteOf(order: ArrayLike<number>): number[] {
+        const palette = new Array<number>(order.length);
+        for (let entry = 0; entry < order.length; entry++) {
+            const runtimeId = this.palette[order[entry]!];
+            if (runtimeId === undefined)
+                throw new PrismarineWorldErrors.BlockOutOfPalette({ originalIndex: order[entry]! });
+            palette[entry] = runtimeId;
         }
-
-        const bitsPerBlock = bitsForPaletteSize(compactPalette.length);
-        const words =
-            keepsPaletteOrder &&
-            compactPalette.length === this.palette.length &&
-            bitsPerBlock === this.packedBitsPerBlock
-                ? this.packedWords!
-                : packIndices(compactIndices, bitsPerBlock);
-
-        return { bitsPerBlock, palette: compactPalette, words };
+        return palette;
     }
 
     public static networkDeserialize(stream: BinaryStream): BlockStorage {

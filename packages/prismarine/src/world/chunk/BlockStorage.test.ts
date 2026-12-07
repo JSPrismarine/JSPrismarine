@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import BinaryStream from '@jsprismarine/binaryutils';
 
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import BlockStorage from './BlockStorage';
+import { packingWalks, packStorage } from './paletteIndices';
 import { decodePersistentStorage, encodePersistentStorage } from '../providers/leveldb/PersistentBlockStorage';
 
 const air = () => BlockRuntimeIds.getByName('minecraft:air');
@@ -220,6 +221,72 @@ describe('world', () => {
                 expect(persistentBytes[0]).toBe(bedrockBits << 1);
                 expect(persistentRoundTrip.getBuffer()).toEqual(persistentBytes);
             }
+        });
+
+        it('writes the same network and persistent bytes from a section packed elsewhere', () => {
+            const water = BlockRuntimeIds.getByName('minecraft:water');
+            // Air first, as the generation pass lays a palette out: used, unused, and air that
+            // first appears after another block, each a different network form.
+            const sections: { indices: Uint16Array; palette: number[] }[] = [
+                {
+                    indices: Uint16Array.from({ length: 4096 }, (_, index) => index % 3),
+                    palette: [air(), stone(), dirt()]
+                },
+                { indices: new Uint16Array(4096).fill(1), palette: [air(), stone()] },
+                {
+                    indices: Uint16Array.from({ length: 4096 }, (_, index) =>
+                        index < 7 ? 2 : index % 5 === 0 ? 1 : 0
+                    ),
+                    palette: [air(), stone(), dirt(), water]
+                },
+                {
+                    indices: Uint16Array.from({ length: 4096 }, (_, index) => (index * 7) % 300),
+                    palette: Array.from({ length: 300 }, (_, entry) =>
+                        entry === 0 ? air() : entry % 2 === 0 ? stone() : dirt()
+                    )
+                }
+            ];
+
+            for (const { indices, palette } of sections) {
+                const packedHere = new BlockStorage({ blocks: indices, palette: [...palette] });
+                packedHere.pack();
+                const packed = packStorage(indices, palette.length, 0);
+                const walks = packingWalks.count;
+                const packedElsewhere = BlockStorage.fromPacked(packed, [...palette]);
+
+                const bytes = (storage: BlockStorage) => {
+                    const network = new BinaryStream();
+                    storage.networkSerialize(network);
+                    const persistent = new BinaryStream();
+                    encodePersistentStorage(storage, persistent);
+                    return { network: network.getBuffer(), persistent: persistent.getBuffer() };
+                };
+                const elsewhere = bytes(packedElsewhere);
+                packedElsewhere.pack();
+                // Wrapping, finishing and writing it walked none of its blocks on this thread.
+                expect(packingWalks.count).toBe(walks);
+                expect(elsewhere).toEqual(bytes(packedHere));
+                expect(packedElsewhere.isEmpty()).toBe(packedHere.isEmpty());
+                expect(packedElsewhere.getRuntimeId(3, 4, 5)).toBe(packedHere.getRuntimeId(3, 4, 5));
+            }
+        });
+
+        it('finishes a section packed elsewhere without reading its blocks to find out whether it is uniform', () => {
+            // One block at the last slot differs, which a uniformity scan reads all 4096 to find.
+            const indices = new Uint16Array(4096).fill(1);
+            indices[4095] = 2;
+            const storage = BlockStorage.fromPacked(packStorage(indices, 3, 0), [air(), stone(), dirt()]);
+            const reads = vi.spyOn(storage, 'getPaletteIndexAtIndex');
+
+            storage.pack();
+
+            expect(reads).not.toHaveBeenCalled();
+            // A write makes the question open again, and the next finish answers it.
+            storage.setBlock(15, 15, 15, stone());
+            // The write reads the slot it replaces; only the finish's reads count here.
+            reads.mockClear();
+            storage.pack();
+            expect(reads).toHaveBeenCalled();
         });
 
         it('drops palette entries that no block uses during network serialization', () => {
