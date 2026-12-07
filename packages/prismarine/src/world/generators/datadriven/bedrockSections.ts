@@ -10,8 +10,14 @@
  * same bytes by construction.
  */
 
+import type { PackedStorage } from '../../chunk/paletteIndices';
+import { isPackedStorage, packedStorageBuffers, packStorage } from '../../chunk/paletteIndices';
+
 /** Blocks in one 16 by 16 by 16 section. */
 export const BLOCKS_PER_SECTION = 4096;
+
+/** Layer 1's palette: air, then water. */
+const WATER_LAYER_PALETTE_SIZE = 2;
 
 /** What the block pass reads. Every field is plain data, so it crosses a thread or a process. */
 export interface BedrockSectionsInput {
@@ -33,12 +39,18 @@ export interface BedrockSectionsInput {
 export interface BedrockSection {
     /** The section index, `y >> 4`. */
     readonly section: number;
-    /** Indices into {@link palette}, in Bedrock's x, z, y order. */
-    readonly blocks: Uint16Array<ArrayBuffer>;
+    /**
+     * Indices into {@link palette}, in Bedrock's x, z, y order, packed as `BlockStorage` keeps
+     * them, so the server thread wraps the section rather than walking it.
+     */
+    readonly blocks: PackedStorage;
     /** Runtime ids, air first, in order of first appearance. */
     readonly palette: Int32Array<ArrayBuffer>;
-    /** Layer 1: 1 where the block is waterlogged. Absent when nothing in the section is. */
-    readonly water?: Uint16Array<ArrayBuffer>;
+    /**
+     * Layer 1, indexing air (0) and water (1): 1 where the block is waterlogged. Absent when
+     * nothing in the section is.
+     */
+    readonly water?: PackedStorage;
 }
 
 /**
@@ -99,21 +111,21 @@ export const buildBedrockSections = (input: BedrockSectionsInput): BedrockSectio
         if (sectionPalette.length === 1) continue;
         sections.push({
             section,
-            blocks,
+            blocks: packStorage(blocks, sectionPalette.length, 0),
             palette: Int32Array.from(sectionPalette),
-            ...(waterBlocks === undefined ? {} : { water: waterBlocks })
+            ...(waterBlocks === undefined ? {} : { water: packStorage(waterBlocks, WATER_LAYER_PALETTE_SIZE, 0) })
         });
     }
 
     return sections;
 };
 
-/** Every buffer the sections own, so a worker moves them rather than copying. */
+/** Every buffer the sections own, each once, so a worker moves them rather than copying. */
 export const sectionBuffers = (sections: readonly BedrockSection[]): ArrayBuffer[] =>
     sections.flatMap((section) => [
-        section.blocks.buffer,
+        ...packedStorageBuffers(section.blocks),
         section.palette.buffer,
-        ...(section.water === undefined ? [] : [section.water.buffer])
+        ...(section.water === undefined ? [] : packedStorageBuffers(section.water))
     ]);
 
 /** Whether a task input asks for the block pass. Checked at the worker boundary. */
@@ -147,9 +159,8 @@ export const isBedrockSections = (value: unknown): value is BedrockSection[] =>
             'section' in section &&
             typeof section.section === 'number' &&
             'blocks' in section &&
-            section.blocks instanceof Uint16Array &&
-            section.blocks.length === BLOCKS_PER_SECTION &&
+            isPackedStorage(section.blocks) &&
             'palette' in section &&
             section.palette instanceof Int32Array &&
-            (!('water' in section) || section.water instanceof Uint16Array)
+            (!('water' in section) || isPackedStorage(section.water))
     );

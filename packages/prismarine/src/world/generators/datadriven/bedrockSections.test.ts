@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import type { PackedStorage } from '../../chunk/paletteIndices';
+import { paletteIndexAt } from '../../chunk/paletteIndices';
 import type { BedrockSectionsInput } from './bedrockSections';
 import { BLOCKS_PER_SECTION, buildBedrockSections, isBedrockSections, isBedrockSectionsInput } from './bedrockSections';
 
@@ -96,12 +98,16 @@ const chunk = (seed: number, minY = -64, height = 384): BedrockSectionsInput => 
     return { kind: 'bedrock-sections', slots, columnTops, runtimeIds, waterSlots, air: AIR, minY, height };
 };
 
+/** A packed storage's indices, read back one by one. */
+const indicesOf = ({ words, bitsPerBlock }: PackedStorage): number[] =>
+    Array.from({ length: BLOCKS_PER_SECTION }, (_, index) => paletteIndexAt(words, bitsPerBlock, index));
+
 const plain = (sections: ReturnType<typeof buildBedrockSections>) =>
     sections.map(({ section, blocks, palette, water }) => ({
         section,
-        blocks: [...blocks],
+        blocks: indicesOf(blocks),
         palette: [...palette],
-        ...(water === undefined ? {} : { water: [...water] })
+        ...(water === undefined ? {} : { water: indicesOf(water) })
     }));
 
 describe('the block pass', () => {
@@ -138,9 +144,10 @@ describe('the block pass', () => {
     });
 
     it('refuses shapes it was not built to read', () => {
-        expect(isBedrockSections([{ section: 0, blocks: new Uint16Array(10), palette: new Int32Array(1) }])).toBe(
-            false
-        );
+        // Unpacked indices, as the pass handed over before it packed its sections.
+        expect(
+            isBedrockSections([{ section: 0, blocks: new Uint16Array(BLOCKS_PER_SECTION), palette: new Int32Array(1) }])
+        ).toBe(false);
         expect(isBedrockSections([{ section: 0, blocks: new Uint16Array(BLOCKS_PER_SECTION) }])).toBe(false);
         expect(isBedrockSectionsInput({ kind: 'bedrock-sections' })).toBe(false);
     });
