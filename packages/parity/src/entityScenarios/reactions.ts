@@ -498,12 +498,16 @@ export const reactionScenarios: readonly BehaviorScenario<EntitySubject>[] = [
         name: 'iron-golem-throws-target-up',
         java: "An iron golem's blow throws its target up 0.4 beyond what a blow's own push does, as Java's IronGolem.doHurtTarget adds.",
         reference:
-            'Java IronGolem.doHurtTarget (setDeltaMovement + 0.4 up, less knockback resistance) and LivingEntity.knockback, read from the pinned jar',
+            'Java IronGolem.doHurtTarget (0.4 up added to the velocity, less knockback resistance) and LivingEntity.knockback, read from the pinned jar',
         subjects: () => subjectsOf(['minecraft:iron_golem']),
         idOf: (subject) => subject.javaId,
         aspects: () => ['minecraft:apply_knockback_rules'],
         run: (subject) => {
-            const java = numbersBefore(subject.javaId, 'doHurtTarget', 'Vec3.add').at(-2) ?? 0;
+            // 26.3 adds the lift to the velocity with `Vec3.add`; 26.4 calls `Entity.addDeltaMovement`.
+            const java =
+                numbersBefore(subject.javaId, 'doHurtTarget', 'Vec3.add').at(-2) ??
+                numbersBefore(subject.javaId, 'doHurtTarget', 'Entity.addDeltaMovement').at(-2) ??
+                0;
             const lift = inSandbox(subject.bedrock, 'air', (sandbox) => {
                 const { runtime } = sandbox.stack;
                 const golem = runtime.bodyOf(sandbox.entity.instance);

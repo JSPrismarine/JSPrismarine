@@ -379,12 +379,27 @@ const SURVIVES_IN_AIR: readonly string[] = ['FarmlandBlock', 'PathBlock', 'Grind
 const paletteValue = (value: string | number | boolean | undefined): string | number | undefined =>
     typeof value === 'boolean' ? Number(value) : value;
 
-/** The Java class whose getStateForPlacement a block runs: the nearest class that overrides it. */
-const javaPlacementClassOf = (javaId: string): string | undefined =>
-    javaBlockBehaviors(javaId)
+/**
+ * Placement overrides a later release moved to another class with the same body, by the class
+ * that declares it there, and the class the server's rule is named after. 26.4 moves
+ * `AmethystClusterBlock.getStateForPlacement` up to the `AbstractCrystalClusterBlock` it shares
+ * with the new ice clusters; only its water check reads `isSourceOfType` in place of `is`.
+ */
+const MOVED_PLACEMENT_CLASSES: ReadonlyMap<string, string> = new Map([
+    ['AbstractCrystalClusterBlock', 'AmethystClusterBlock']
+]);
+
+/**
+ * The Java class whose getStateForPlacement a block runs: the nearest class that overrides it, by
+ * the name the server's rule carries when a later release moved the override.
+ */
+const javaPlacementClassOf = (javaId: string): string | undefined => {
+    const declaring = javaBlockBehaviors(javaId)
         .find(({ kind }) => kind.aspect === 'placement')
         ?.evidence.find((member) => member.endsWith('.getStateForPlacement'))
         ?.split('.')[0];
+    return declaring === undefined ? undefined : (MOVED_PLACEMENT_CLASSES.get(declaring) ?? declaring);
+};
 
 /**
  * Every block the placement vectors record, by Java id, with its group. The blocks of a group
@@ -523,8 +538,8 @@ const familyOfBedrock = (identifier: string) => {
 
 /**
  * The experience range a Java block gives when broken: the `UniformInt.of` or `ConstantInt.of` its
- * registration's factory builds for a `DropExperienceBlock`, or the one its own `spawnAfterBreak`
- * builds.
+ * registration's factory builds for a `DropExperienceBlock` or 26.4's `DropExperienceEntityBlock`,
+ * or the one its own `spawnAfterBreak` builds.
  */
 const javaExperienceRange = (javaId: string): { readonly min: number; readonly max: number } | undefined => {
     // The nearest class up the chain that declares spawnAfterBreak, as a calibrated sensor
@@ -534,11 +549,14 @@ const javaExperienceRange = (javaId: string): { readonly min: number; readonly m
         own = pinnedJavaClass(owner).find((method) => method.name === 'spawnAfterBreak');
         owner = pinnedJavaClassFile(owner)?.superName;
     }
-    const operations = javaBlockIsA(javaId, 'DropExperienceBlock')
-        ? javaBlockFactoryOperations(javaId)
-        : own === undefined
-          ? []
-          : javaOperations(own);
+    // 26.4 gives the sculk blocks a `DropExperienceEntityBlock` whose factory passes the range in,
+    // as a `DropExperienceBlock`'s does, where 26.3 builds it in their `spawnAfterBreak`.
+    const operations =
+        javaBlockIsA(javaId, 'DropExperienceBlock') || javaBlockIsA(javaId, 'DropExperienceEntityBlock')
+            ? javaBlockFactoryOperations(javaId)
+            : own === undefined
+              ? []
+              : javaOperations(own);
     for (let index = 0; index < operations.length; index += 1) {
         const operation = operations[index];
         if (operation?.kind !== 'call') continue;
@@ -1778,7 +1796,7 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         name: 'cauldron-takes-a-drip',
         java: "A stalactite under a water or lava source gives the cauldron below its tip a tick 50 ticks plus the drop's fall later, which fills an empty cauldron a level of water or whole with lava and tops up one holding water; a cauldron of lava or powder snow takes no drip.",
         reference:
-            'Java PointedDripstoneBlock.maybeTransferFluid, AbstractCauldronBlock.tick and receiveStalactiteDrip, read from the pinned jar',
+            "Java PointedDripstoneBlock.maybeTransferFluid (26.4 reads the odds from the fluid's properties in Fluids), AbstractCauldronBlock.tick and receiveStalactiteDrip, read from the pinned jar",
         subjects: () =>
             named(
                 'minecraft:cauldron',
@@ -1792,8 +1810,13 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
                 (method) => method.name === 'maybeTransferFluid'
             );
             if (transfer === undefined) return 'the pinned PointedDripstoneBlock declares no maybeTransferFluid';
-            const numbers = javaOperations(transfer).flatMap((operation) =>
-                operation.kind === 'number' ? [operation.value] : []
+            // 26.3 pushes each fluid's odds in maybeTransferFluid; 26.4 reads them from the fluid,
+            // whose properties Fluids.<clinit> builds.
+            const fluids = pinnedJavaClass('net/minecraft/world/level/material/Fluids').find(
+                (method) => method.name === '<clinit>'
+            );
+            const numbers = [transfer, ...(fluids === undefined ? [] : [fluids])].flatMap((method) =>
+                javaOperations(method).flatMap((operation) => (operation.kind === 'number' ? [operation.value] : []))
             );
             for (const odds of [WATER_DRIP_CHANCE, LAVA_DRIP_CHANCE, 50]) {
                 if (!numbers.includes(odds)) return `Java's maybeTransferFluid no longer uses ${odds}`;

@@ -244,8 +244,12 @@ Each slice merges on its own with CI green.
    did not copy, which [#4114](https://github.com/JSPrismarine/JSPrismarine/issues/4114) tracks.
    Two of those are gated now in `@jsprismarine/prismarine`: the freezing effect
    (`SINCE_FREEZING_EFFECT`) and the snowball's 0 blow to a player (`SINCE_ZERO_DAMAGE_KNOCKBACK`).
-   The frost slowdown, the fall reset in `#minecraft:fall_damage_resetting` blocks and the silent
-   thorns sound stay open there. The 14 left are Java client packets and sounds, which wait for slice 5. The golden gained
+   So are three more the preview's parity run and Release Candidate 1 showed: the effect
+   immunities 26.4 moves into `immune_to_` tags (`SINCE_EFFECT_IMMUNITY_TAGS`), a burning body
+   that cannot freeze (`SINCE_BURNING_STOPS_FREEZING`) and a hurting projectile removed above the
+   world (`SINCE_HURTING_PROJECTILE_HEIGHT_KILL`). The frost slowdown, the fall reset in
+   `#minecraft:fall_damage_resetting` blocks and the silent thorns sound stay open there: the
+   server models none of them in either release yet. The 14 left are Java client packets and sounds, which wait for slice 5. The golden gained
    per-release `moves` so a moved member can be stamped for the preview without breaking the
    default. [The review](../research/java-26.4-pre-1-transcription-review.md) lists every verdict.
 4. **Parity on the preview.** Done. `JSP_JAVA_RELEASE` picks the release every content stack,
@@ -253,7 +257,12 @@ Each slice merges on its own with CI green.
    that release's Java data. The merge group and the nightly run play the behavior and world
    generation families on the preview in the Bedrock Dedicated Server suites job, rows that fail
    only there are deferred under `<family>@preview`, and the dashboard has a column for the
-   preview. A reference recorded from the default alone, such as the worldgen vectors
+   preview. Each preview row points at an issue: 26.4's new blocks, items and recipes wait on the
+   server running the Bedrock content the preview pairs with
+   ([#4230](https://github.com/JSPrismarine/JSPrismarine/issues/4230)), the frostbite and the
+   ice caves on a Bedrock protocol that has them
+   ([#4231](https://github.com/JSPrismarine/JSPrismarine/issues/4231)), and map colors on
+   per-release block tables ([#4232](https://github.com/JSPrismarine/JSPrismarine/issues/4232)). A reference recorded from the default alone, such as the worldgen vectors
    ([#3284](https://github.com/JSPrismarine/JSPrismarine/issues/3284)), the generation corpus
    and the structure goldens, reports its rows not measured on the preview.
 5. **The preview's Java client protocol.** Done against 26.4 Release Candidate 1.
