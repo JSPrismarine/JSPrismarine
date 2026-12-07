@@ -62,7 +62,9 @@ something else, the only place to record it is another comment.
    which of the server's packets in reply the scenario is about, with the fields to compare and the
    ones to ignore, such as runtime ids and ticks. Scenarios are written once and run against every
    protocol. A scenario about what other players see joins a second player, a watcher, and names
-   the watcher's packets the same way; the capture records them beside the player's.
+   the watcher's packets the same way; the capture records them beside the player's. A scenario
+   about what a server keeps across a restart stops the server mid-scenario and starts it again
+   on the same world, and the player and watcher join back.
 2. **Captured per protocol.** A dump pass, `dump:bedrock --pass exchanges --protocol <n>`, boots
    that protocol's pinned BDS, drives `@jsprismarine/client` at that protocol through each
    scenario, and writes `src/jsp/v<n>/exchanges/<scenario>.json`: the server's packets in order,

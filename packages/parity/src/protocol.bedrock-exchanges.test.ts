@@ -81,7 +81,7 @@ const replayAt = async (protocol: number): Promise<Replayed[]> => {
     try {
         // The exchanges are typed at BDS's console, so they are Bedrock's syntax here too.
         for (const line of EXCHANGE_SETUP) await jsp.command(line, 'bedrock');
-        const player = await jsp.join('ExchangeCapture', protocol);
+        let player = await jsp.join('ExchangeCapture', protocol);
         let held: readonly PlayerAuthInputData[] = [];
         let watcher: LoopbackPlayer | undefined;
         const wait = async (ticks: number): Promise<void> => {
@@ -92,9 +92,15 @@ const replayAt = async (protocol: number): Promise<Replayed[]> => {
             }
         };
         const driver: ExchangeHost = {
-            client: player.client,
-            world: player.world,
-            name: player.name,
+            get client() {
+                return player.client;
+            },
+            get world() {
+                return player.world;
+            },
+            get name() {
+                return player.name;
+            },
             command: async (line) => void (await jsp.command(line, 'bedrock')),
             wait,
             hold: (inputs) => {
@@ -116,6 +122,12 @@ const replayAt = async (protocol: number): Promise<Replayed[]> => {
                 watcher?.leave();
                 watcher = undefined;
                 await wait(20);
+            },
+            restart: async () => {
+                await jsp.restart();
+                for (const line of EXCHANGE_SETUP) await jsp.command(line, 'bedrock');
+                player = await jsp.join('ExchangeCapture', protocol);
+                await wait(40);
             }
         };
         await wait(40);

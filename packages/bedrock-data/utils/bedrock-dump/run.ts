@@ -556,11 +556,21 @@ const runExchangePass = async (): Promise<void> => {
         }
     });
 
-    const server = startServer({
-        ...launcher.launch(staged.root, { clientConnects: true, serverPort: EXCHANGE_PORT }),
-        cwd: staged.root,
-        onLine: (line) => console.log(`  ${line}`)
-    });
+    const boot = () =>
+        startServer({
+            ...launcher.launch(staged.root, { clientConnects: true, serverPort: EXCHANGE_PORT }),
+            cwd: staged.root,
+            onLine: (line) => console.log(`  ${line}`)
+        });
+    let server = boot();
+    // Stops the server, which saves the world, and starts it again on the same world, for a
+    // scenario about what a server keeps across a restart. Answered on the new server's ready line.
+    const restart = async (): Promise<void> => {
+        await server.stop(TIMEOUTS.stop);
+        launcher.cleanup();
+        server = boot();
+        await server.waitForLine((line) => line.includes(READY_LINE), 'the ready line', TIMEOUTS.boot);
+    };
     // Types a line at the console and waits for its answer: the next log line the server did not
     // print on its own. Every command a scenario sends prints one once it has run, so a scenario
     // step after it meets the world the command left. One that never answers fails the capture,
@@ -599,11 +609,11 @@ const runExchangePass = async (): Promise<void> => {
         );
         let unanswered: unknown;
         child.on('message', (message: unknown) => {
-            if (typeof message !== 'object' || message === null || !('command' in message) || !('id' in message)) {
-                return;
-            }
-            const { command, id } = message;
-            void answer(String(command)).then(
+            if (typeof message !== 'object' || message === null || !('id' in message)) return;
+            const { id } = message;
+            const request =
+                'restart' in message ? restart() : 'command' in message ? answer(String(message.command)) : undefined;
+            void request?.then(
                 () => child.send({ answered: id }),
                 (error: unknown) => {
                     unanswered ??= error;

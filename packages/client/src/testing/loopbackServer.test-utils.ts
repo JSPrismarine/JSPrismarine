@@ -164,6 +164,12 @@ export interface LoopbackServer {
      * replaced. The caller ticks the server until `joined` settles.
      */
     connect(displayName: string): { player: LoopbackPlayer; joined: Promise<unknown> };
+    /**
+     * Disconnects every client and shuts the server down, which saves its worlds, then boots a new
+     * server on the same state directory. `server` names the new one afterwards, and a client
+     * joined before has to join again.
+     */
+    restart(): Promise<void>;
     /** Disconnects every client, shuts the server down and removes its state directory. */
     close(): Promise<void>;
 }
@@ -209,15 +215,18 @@ export const startLoopbackServer = async (options: LoopbackServerOptions): Promi
     writeFileSync(path.join(stateRoot, 'config.json'), JSON.stringify({ ...BASE_CONFIG, ...config }));
     vi.stubEnv('JSP_DIR', stateRoot);
 
-    const network = new LoopbackNetwork();
-    const server = new Server({
-        logger: new Logger('error'),
-        config: new Config(),
-        headless: true,
-        transport: network.transport
-    });
-    const clients: Client[] = [];
-    const javaClients: JavaClient[] = [];
+    // A restart replaces the network and the server, so everything below reads them as they are now.
+    let network = new LoopbackNetwork();
+    const createServer = (): Server =>
+        new Server({
+            logger: new Logger('error'),
+            config: new Config(),
+            headless: true,
+            transport: network.transport
+        });
+    let server = createServer();
+    let clients: Client[] = [];
+    let javaClients: JavaClient[] = [];
 
     const connections = () => network.connectionIds().flatMap((id) => server.getSessionManager().get(id) ?? []);
     const quiet = (): boolean =>
@@ -426,15 +435,48 @@ export const startLoopbackServer = async (options: LoopbackServerOptions): Promi
         return (await answered).status;
     };
 
-    const close = async (): Promise<void> => {
+    const stop = async (): Promise<void> => {
         for (const client of javaClients) client.disconnect();
         for (const client of clients) client.disconnect();
         await server.shutdown({ stayAlive: true });
+    };
+
+    const boot = async (): Promise<void> => {
+        await server.bootstrap('127.0.0.1', 0);
+        server.getChunkCompletionQueue().activate();
+    };
+
+    const restart = async (): Promise<void> => {
+        await stop();
+        network = new LoopbackNetwork();
+        clients = [];
+        javaClients = [];
+        server = createServer();
+        await boot();
+    };
+
+    const close = async (): Promise<void> => {
+        await stop();
         rmSync(stateRoot, { recursive: true, force: true });
         vi.unstubAllEnvs();
     };
 
-    await server.bootstrap('127.0.0.1', 0);
-    server.getChunkCompletionQueue().activate();
-    return { server, stateRoot, settle, tick, until, command, join, joinJava, javaStatus, untilJava, connect, close };
+    await boot();
+    return {
+        get server() {
+            return server;
+        },
+        stateRoot,
+        settle,
+        tick,
+        until,
+        command,
+        join,
+        joinJava,
+        javaStatus,
+        untilJava,
+        connect,
+        restart,
+        close
+    };
 };

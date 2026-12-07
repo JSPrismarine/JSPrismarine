@@ -62,8 +62,11 @@ const SIGNALING_TIMEOUT_MS = 60_000;
 /** The name the capture's player joins under, which a scenario's command names it by. */
 const NAME = 'ExchangeCapture';
 
-/** Asks the pass to type `line` at the console, and resolves once the server answered it. */
-const command = (() => {
+/**
+ * Sends the pass `request` with an id, and resolves once the pass answers that id: a `command`
+ * once the server answered the line, a `restart` once the server is up again.
+ */
+const ask = (() => {
     let next = 0;
     const waiting = new Map<number, () => void>();
     process.on('message', (message: unknown) => {
@@ -72,14 +75,17 @@ const command = (() => {
         waiting.get(id)?.();
         waiting.delete(id);
     });
-    return (line: string): Promise<void> =>
+    return (request: { readonly command: string } | { readonly restart: true }): Promise<void> =>
         new Promise((resolve) => {
             if (process.send === undefined) throw new Error('capture-exchanges has to run with an IPC channel');
             const id = next++;
             waiting.set(id, resolve);
-            process.send({ command: line, id });
+            process.send({ ...request, id });
         });
 })();
+
+/** Asks the pass to type `line` at the console, and resolves once the server answered it. */
+const command = (line: string): Promise<void> => ask({ command: line });
 
 /** The name the capture's second player joins under, for a scenario with a watcher. */
 const WATCHER_NAME = 'ExchangeWatcher';
@@ -128,8 +134,7 @@ const joined = (name: string): Joined => {
     };
 };
 
-const player = joined(NAME);
-const { client, world } = player;
+let player = joined(NAME);
 /** The second player, while a scenario with a watcher has one joined. */
 let watcher: Joined | undefined;
 /** The inputs the player holds down, which every input carries until a scenario lets go. */
@@ -152,9 +157,31 @@ const until = async (condition: () => boolean, what: string): Promise<void> => {
     }
 };
 
+/**
+ * Joins `joining` and waits until the server has placed it and it has settled in. `onConnected` runs
+ * once the client connects, so a watcher reports its input through the settling wait as the
+ * player does.
+ */
+const connect = async (joining: Joined, what: string, onConnected?: () => void): Promise<void> => {
+    // The pass answers a restart, and starts this, on the server's ready line, which a NetherNet
+    // server prints before its signaling port accepts connections.
+    if (values.network === 'nethernet') {
+        await waitForSignaling({ host: values.host, port: Number(values.port) }, { timeoutMs: SIGNALING_TIMEOUT_MS });
+    }
+    await joining.client.connect();
+    onConnected?.();
+    await until(() => joining.world.getPosition() !== undefined, what);
+    // Settled into the world, as a player who just joined is.
+    await wait(40);
+};
+
 const driver: ExchangeHost = {
-    client,
-    world,
+    get client() {
+        return player.client;
+    },
+    get world() {
+        return player.world;
+    },
     name: NAME,
     command,
     wait,
@@ -164,17 +191,22 @@ const driver: ExchangeHost = {
     until,
     joinWatcher: async () => {
         const joining = joined(WATCHER_NAME);
-        await joining.client.connect();
-        watcher = joining;
-        await until(() => joining.world.getPosition() !== undefined, 'the watcher was never placed');
-        // Settled into the world, as the player was before the first scenario.
-        await wait(40);
+        await connect(joining, 'the watcher was never placed', () => {
+            watcher = joining;
+        });
         return joining;
     },
     leaveWatcher: async () => {
         watcher?.client.disconnect('the scenario is over');
         watcher = undefined;
         await wait(20);
+    },
+    restart: async () => {
+        player.client.disconnect('the server restarts');
+        await ask({ restart: true });
+        for (const line of EXCHANGE_SETUP) await command(line);
+        player = joined(NAME);
+        await connect(player, 'the client was never placed after the restart');
     }
 };
 
@@ -193,20 +225,12 @@ if (process.env['JSP_EXCHANGE_TRACE'] === '1') {
         'MoveActorAbsolutePacket',
         'NetworkStackLatencyPacket'
     ]);
-    client.on('packet', (decoded: { name: string }) => {
+    player.client.on('packet', (decoded: { name: string }) => {
         if (!noisy.has(decoded.name)) console.log(`    <- ${decoded.name}`);
     });
 }
 for (const line of EXCHANGE_SETUP) await command(line);
-// The pass starts this on the server's ready line, which a NetherNet server prints before its
-// signaling port accepts connections.
-if (values.network === 'nethernet') {
-    await waitForSignaling({ host: values.host, port: Number(values.port) }, { timeoutMs: SIGNALING_TIMEOUT_MS });
-}
-await client.connect();
-await driver.until(() => world.getPosition() !== undefined, 'the client was never placed');
-// Settled into the world before the first scenario, as a player who just joined is.
-await wait(40);
+await connect(player, 'the client was never placed');
 
 await mkdir(out, { recursive: true });
 for (const scenario of EXCHANGE_SCENARIOS) {
@@ -225,5 +249,5 @@ for (const scenario of EXCHANGE_SCENARIOS) {
     console.log(`  exchange ${scenario.id}: ${packets.length} packets${watcherPackets}`);
 }
 
-client.disconnect('capture finished');
+player.client.disconnect('capture finished');
 process.exit(0);
