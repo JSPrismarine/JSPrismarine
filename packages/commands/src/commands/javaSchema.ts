@@ -5,7 +5,7 @@
  * own host behavior and Bedrock-specific spellings; matching Java leaves reuse
  * their executors, with argument names adapted by position where needed.
  */
-import type { ArgumentType, CommandContext, LiteralArgumentBuilder } from '@jsprismarine/brigadier';
+import type { ArgumentType } from '@jsprismarine/brigadier';
 import {
     BoolArgumentType,
     FloatArgumentType,
@@ -20,7 +20,6 @@ import { CommandSyntaxException, LiteralCommandNode, ArgumentCommandNode } from 
 import type { ArgumentWords, BedrockDescribedType, Coordinate, CoordinateTriple, IntegerRange } from '../argumentTypes';
 import {
     blockPositionArgument,
-    describesBedrock,
     entityArgument,
     enumArgument,
     filePathArgument,
@@ -45,7 +44,6 @@ import {
     stringArgument,
     timeArgument
 } from '../argumentTypes';
-import type { BedrockParameterShape } from '../parameterTypes';
 import type { CommandSource, EntityAnchor, EntityRef, LookTarget, Rotation, Vector3 } from '../host';
 import { gameRule } from '../gamerules';
 import { describeJavaParser } from '../javaParsers';
@@ -64,11 +62,9 @@ import {
 import { clone, parseBlockStates } from './world';
 import javaCommandTreeJson from '../tables/javaCommands.json';
 import type { CommandRegistry } from '../tree';
+import type { CommandExecutor, CommandNode, LegacyExecutor, LegacyPathPart } from './legacyRoutes';
+import { bindRoute, legacyArgumentShape, legacyParts } from './legacyRoutes';
 import { CommandsErrors } from '@jsprismarine/errors/commands';
-
-type CommandNode<S> = NonNullable<ReturnType<ReturnType<CommandRegistry<S>['getRoot']>['getChild']>>;
-
-type CommandExecutor = Parameters<LiteralArgumentBuilder<CommandSource>['executes']>[0];
 
 interface JavaCommandNodeData {
     readonly type: 'root' | 'literal' | 'argument';
@@ -86,21 +82,7 @@ interface JavaPathPart {
     readonly properties?: Readonly<Record<string, unknown>>;
 }
 
-interface LegacyPathPart {
-    readonly kind: 'literal' | 'argument';
-    readonly name: string;
-    readonly node?: ArgumentCommandNode<CommandSource, unknown>;
-}
-
-interface LegacyExecutor {
-    readonly parts: readonly LegacyPathPart[];
-    readonly execute: CommandExecutor;
-}
-
 type JavaArgumentType = ArgumentType<unknown> & { readonly bedrockGap?: string };
-
-type ArgumentBinding =
-    { readonly kind: 'literal'; readonly value: string } | { readonly kind: 'argument'; readonly name: string };
 
 interface JavaCommandTreeData {
     readonly type: 'root';
@@ -407,30 +389,6 @@ const javaArgumentType = (
     }
 };
 
-const legacyParts = (root: LiteralCommandNode<CommandSource>): LegacyExecutor[] => {
-    const executors: LegacyExecutor[] = [];
-    const visit = (node: CommandNode<CommandSource>, parts: readonly LegacyPathPart[]): void => {
-        const execute = node.getCommand();
-        if (execute !== null) executors.push({ parts, execute });
-
-        for (const child of node.getChildren()) {
-            if (child instanceof LiteralCommandNode) {
-                visit(child, [...parts, { kind: 'literal', name: child.getLiteral() }]);
-            } else if (child instanceof ArgumentCommandNode) {
-                visit(child, [...parts, { kind: 'argument', name: child.getName(), node: child }]);
-            }
-        }
-    };
-
-    if (root.getCommand() !== null) executors.push({ parts: [], execute: root.getCommand()! });
-    for (const child of root.getChildren()) {
-        if (child instanceof LiteralCommandNode) visit(child, [{ kind: 'literal', name: child.getLiteral() }]);
-        else if (child instanceof ArgumentCommandNode)
-            visit(child, [{ kind: 'argument', name: child.getName(), node: child }]);
-    }
-    return executors;
-};
-
 const javaBedrockType = (part: JavaPathPart): string | undefined => {
     switch (part.parser) {
         case 'brigadier:integer':
@@ -460,28 +418,6 @@ const javaBedrockType = (part: JavaPathPart): string | undefined => {
     }
 };
 
-const legacyArgumentShapes = new WeakMap<
-    ArgumentCommandNode<CommandSource, unknown>,
-    { readonly type: unknown; readonly shape: BedrockParameterShape | undefined }
->();
-
-/**
- * Describes a legacy argument once for the lifetime of its current type.
- * Argument nodes can be retargeted while Java routes are merged, so remember
- * the type alongside the shape and refresh if a merge changes it.
- */
-const legacyArgumentShape = (part: LegacyPathPart): BedrockParameterShape | undefined => {
-    if (part.kind !== 'argument' || part.node === undefined) return undefined;
-    const type = part.node.getType();
-    if (!describesBedrock(type)) return undefined;
-    const cached = legacyArgumentShapes.get(part.node);
-    if (cached?.type === type) return cached.shape;
-
-    const shape = type.describeBedrock();
-    legacyArgumentShapes.set(part.node, { type, shape });
-    return shape;
-};
-
 const compatibleArgument = (legacy: LegacyPathPart, java: JavaPathPart): number => {
     const shape = legacyArgumentShape(legacy);
     if (shape === undefined) return 0;
@@ -503,136 +439,6 @@ const compatibleArgument = (legacy: LegacyPathPart, java: JavaPathPart): number 
     return -8;
 };
 
-const literalValues = (part: LegacyPathPart): readonly string[] => {
-    const shape = legacyArgumentShape(part);
-    return shape?.kind === 'enum' ? shape.values : [];
-};
-
-const bindLegacyArguments = (
-    legacy: LegacyExecutor,
-    javaPath: readonly JavaPathPart[],
-    shiftAfterLiteral = false,
-    bindRecipeWildcard = false
-): Map<string, ArgumentBinding> | undefined => {
-    const legacyArgs = legacy.parts.filter((part) => part.kind === 'argument');
-    const javaArgs = javaPath.filter((part) => part.kind === 'argument');
-    const bindings = new Map<string, ArgumentBinding>();
-    let literalBindings = 0;
-
-    for (let index = 0; index < legacyArgs.length; index += 1) {
-        const legacyArgument = legacyArgs[index];
-        if (legacyArgument === undefined) continue;
-
-        const exact = javaArgs.find((part) => part.name.toLowerCase() === legacyArgument.name.toLowerCase());
-        if (exact !== undefined) {
-            if (compatibleArgument(legacyArgument, exact) < 0) return undefined;
-            bindings.set(legacyArgument.name, { kind: 'argument', name: exact.name });
-            continue;
-        }
-
-        const enumLiteral = javaPath.find(
-            (part) =>
-                part.kind === 'literal' &&
-                (literalValues(legacyArgument).includes(part.name) ||
-                    (bindRecipeWildcard && legacyArgument.name === 'recipe' && part.name === '*'))
-        );
-        if (enumLiteral !== undefined) {
-            bindings.set(legacyArgument.name, { kind: 'literal', value: enumLiteral.name });
-            if (shiftAfterLiteral) literalBindings += 1;
-            continue;
-        }
-
-        const positional = javaArgs[index - literalBindings];
-        if (positional !== undefined && compatibleArgument(legacyArgument, positional) >= 0) {
-            bindings.set(legacyArgument.name, { kind: 'argument', name: positional.name });
-            continue;
-        }
-
-        return undefined;
-    }
-
-    const boundJavaArguments = new Set(
-        [...bindings.values()].flatMap((binding) => (binding.kind === 'argument' ? [binding.name] : []))
-    );
-    if (javaArgs.some((part) => !boundJavaArguments.has(part.name))) return undefined;
-
-    const boundLiterals = new Set(
-        [...bindings.values()].flatMap((binding) => (binding.kind === 'literal' ? [binding.value] : []))
-    );
-    if (
-        javaPath.some(
-            (part) =>
-                part.kind === 'literal' &&
-                !legacy.parts.some((legacyPart) => legacyPart.kind === 'literal' && legacyPart.name === part.name) &&
-                !boundLiterals.has(part.name)
-        )
-    )
-        return undefined;
-
-    return bindings;
-};
-
-const scoreLegacyExecutor = (
-    legacy: LegacyExecutor,
-    javaPath: readonly JavaPathPart[],
-    shiftAfterLiteral = false,
-    bindRecipeWildcard = false
-): number => {
-    const bindings = bindLegacyArguments(legacy, javaPath, shiftAfterLiteral, bindRecipeWildcard);
-    if (bindings === undefined) return Number.NEGATIVE_INFINITY;
-    if (legacy.parts.length === 0 && javaPath.length === 0) return 10;
-    let score = bindings.size * 4 - Math.abs(legacy.parts.length - javaPath.length);
-
-    for (const part of legacy.parts) {
-        if (part.kind === 'literal') {
-            if (javaPath.some((candidate) => candidate.kind === 'literal' && candidate.name === part.name)) score += 10;
-            else score -= 8;
-        } else if (javaPath.some((candidate) => candidate.kind === 'argument' && candidate.name === part.name)) {
-            score += 6;
-        }
-    }
-
-    return score;
-};
-
-const mappedContext = (
-    context: CommandContext<CommandSource>,
-    legacy: LegacyExecutor,
-    javaPath: readonly JavaPathPart[],
-    shiftAfterLiteral = false,
-    bindRecipeWildcard = false
-): CommandContext<CommandSource> => {
-    const bindings =
-        bindLegacyArguments(legacy, javaPath, shiftAfterLiteral, bindRecipeWildcard) ??
-        new Map<string, ArgumentBinding>();
-    return new Proxy(context, {
-        get(target, property) {
-            if (property === 'getArgument') {
-                return (name: string, clazz?: Function) => {
-                    const binding = bindings.get(name);
-                    if (binding === undefined) return target.getArgument(name, clazz);
-                    let result: unknown =
-                        binding.kind === 'literal' ? binding.value : target.getArgument(binding.name, clazz);
-                    if (
-                        typeof result === 'boolean' &&
-                        legacy.parts.some(
-                            (part) =>
-                                part.kind === 'argument' &&
-                                part.name === name &&
-                                literalValues(part).includes(String(result))
-                        )
-                    ) {
-                        result = String(result);
-                    }
-                    return binding.kind === 'literal' && clazz !== undefined ? clazz(result) : result;
-                };
-            }
-            const member = Reflect.get(target, property, target);
-            return typeof member === 'function' ? member.bind(target) : member;
-        }
-    });
-};
-
 const routeName = (path: readonly JavaPathPart[]): string =>
     path.map((part) => (part.kind === 'literal' ? part.name : `<${part.name}>`)).join(' ');
 
@@ -647,20 +453,10 @@ const findLegacyExecutor = (
         const filtered = cloneFilteredExecutor(path);
         if (filtered !== undefined) return filtered;
     }
-    const shiftAfterLiteral = commandName === 'title';
-    const bindRecipeWildcard = commandName === 'recipe';
-
-    const ranked = executors
-        .map((executor) => ({
-            executor,
-            score: scoreLegacyExecutor(executor, path, shiftAfterLiteral, bindRecipeWildcard)
-        }))
-        .filter((entry) => Number.isFinite(entry.score))
-        .sort((left, right) => right.score - left.score);
-    const best = ranked[0];
-    if (best === undefined || best.score < 3) return undefined;
-    return (context) =>
-        best.executor.execute(mappedContext(context, best.executor, path, shiftAfterLiteral, bindRecipeWildcard));
+    return bindRoute(path, executors, compatibleArgument, {
+        shiftAfterLiteral: commandName === 'title',
+        bindRecipeWildcard: commandName === 'recipe'
+    })?.execute;
 };
 
 const faceRotation = (origin: Vector3, destination: Vector3): Rotation => {

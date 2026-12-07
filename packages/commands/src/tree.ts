@@ -17,6 +17,7 @@ import { CommandPermissionLevel } from '@jsprismarine/minecraft';
 import { CommandsErrors } from '@jsprismarine/errors/commands';
 
 import type { StatisticEntries } from './criteria';
+import type { FlattenedOverload } from './flatten';
 
 /** The per-command data `AvailableCommandsPacket` carries and Brigadier does not. */
 export interface CommandMetadata {
@@ -124,6 +125,9 @@ export class CommandRegistry<S> {
 
     private readonly content: ContentRegistryIds;
 
+    /** The overloads a command sends a Bedrock client instead of its flattened tree. */
+    private readonly publishedOverloads = new Map<string, readonly FlattenedOverload[]>();
+
     public constructor(options: CommandRegistryOptions<S> = {}) {
         this.include = options.include ?? (() => true);
         this.canUse = options.canUse;
@@ -223,6 +227,27 @@ export class CommandRegistry<S> {
         }
 
         return node;
+    }
+
+    /**
+     * Gives a command the overloads a Bedrock client is sent for it, in place of the ones the
+     * flattener would derive from its tree. A tree built from Bedrock's own metadata publishes the
+     * metadata's overloads, so the packet spells each one as Mojang does.
+     *
+     * @param name - The command's name.
+     * @param overloads - The overloads, in the order the packet lists them.
+     */
+    public publishOverloads(name: string, overloads: readonly FlattenedOverload[]): void {
+        this.publishedOverloads.set(name, overloads);
+    }
+
+    /**
+     * The overloads {@link CommandRegistry.publishOverloads} gave a command.
+     *
+     * @returns The overloads, or undefined when the command's tree is flattened instead.
+     */
+    public getPublishedOverloads(name: string): readonly FlattenedOverload[] | undefined {
+        return this.publishedOverloads.get(name);
     }
 
     /** The Brigadier dispatcher the registry builds into. */
