@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { EntityPosition } from '@jsprismarine/entities';
 
+import { SINCE_HURTING_PROJECTILE_HEIGHT_KILL } from './EntityRuntime';
 import type { ProjectileFlight } from './projectileFlight';
 import { projectileFlight, velocityAfterMove, velocityBeforeMove } from './projectileFlight';
 import type { ExtraEntities } from './testing';
@@ -179,5 +180,38 @@ describe("Java's hurting projectiles", () => {
 
         expect(velocityBeforeMove(fireball, FORWARD, true).x).toBeCloseTo(1.1 * Math.fround(0.8), 12);
         expect(velocityBeforeMove(fireball, AT_REST, false)).toEqual(AT_REST);
+    });
+});
+
+describe('a hurting projectile above the world', () => {
+    const SMALL_FIREBALL: ExtraEntities = {
+        'minecraft:small_fireball': {
+            components: {
+                'minecraft:collision_box': { width: 0.3125, height: 0.3125 },
+                'minecraft:physics': {},
+                'minecraft:projectile': {}
+            }
+        }
+    };
+
+    /** Launches a small fireball at a height and ticks it once, answering whether it is still there. */
+    const survives = (y: number, dataVersion: number | undefined): boolean => {
+        const world = new TestEntityWorld();
+        world.javaDataVersion = dataVersion;
+        const { runtime } = entityFixture(world, undefined, SMALL_FIREBALL);
+        const fireball = runtime.launchProjectile('minecraft:small_fireball', { x: 0.5, y, z: 0.5 }, FORWARD, 1, 0, 0);
+        if (fireball === undefined) throw new Error('the runtime refused to launch a small fireball');
+        runtime.tick(1);
+        return fireball.removed === undefined;
+    };
+
+    // The test world's highest block is 319, so a block y of 350 is more than 30 above it.
+    it('flies on in 26.3, however high it is', () => {
+        expect(survives(350.5, undefined)).toBe(true);
+    });
+
+    it('is removed more than 30 blocks above the highest block from 26.4 Release Candidate 1 on', () => {
+        expect(survives(350.5, SINCE_HURTING_PROJECTILE_HEIGHT_KILL)).toBe(false);
+        expect(survives(349.5, SINCE_HURTING_PROJECTILE_HEIGHT_KILL)).toBe(true);
     });
 });
