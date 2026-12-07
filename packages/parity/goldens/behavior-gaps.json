@@ -1823,26 +1823,6 @@
             "reason": "A mob follows a player within its tempt_range attribute who holds an item its TemptGoal accepts, at the goal's speed. Observed: Java's minecraft:camel_husk registers no TemptGoal, but the server runs minecraft:behavior.tempt. Tracked in #3657.",
             "reference": "Java TemptGoal.canUse and each mob's tempt item predicate, read from the pinned jar, with the tempt_range attribute from the Java attribute dump"
         },
-        "held-item-interaction:minecraft:donkey": {
-            "kind": "defect",
-            "reason": "A mob takes, converts or ignores the item a player uses on it the way its Java mobInteract does. Observed: minecraft:saddle: the server answers accept, Java reject (an untamed horse cannot use the slot).",
-            "reference": "Java mobInteract of AbstractCow, MushroomCow, Goat, Sheep, SnowGolem, Bogged, CopperGolem, Creeper, IronGolem, Armadillo, Allay, Bee, ZombieVillager, Pig, Strider, Camel, AbstractHorse, Llama, AbstractNautilus, SulfurCube, Piglin and Wolf, Mob.interact for saddles, carpets and harnesses, DyeItem.interactLivingEntity, and MinecartTNT, which has no interact; issue #4219"
-        },
-        "held-item-interaction:minecraft:horse": {
-            "kind": "defect",
-            "reason": "A mob takes, converts or ignores the item a player uses on it the way its Java mobInteract does. Observed: minecraft:saddle: the server answers accept, Java reject (an untamed horse cannot use the slot).",
-            "reference": "Java mobInteract of AbstractCow, MushroomCow, Goat, Sheep, SnowGolem, Bogged, CopperGolem, Creeper, IronGolem, Armadillo, Allay, Bee, ZombieVillager, Pig, Strider, Camel, AbstractHorse, Llama, AbstractNautilus, SulfurCube, Piglin and Wolf, Mob.interact for saddles, carpets and harnesses, DyeItem.interactLivingEntity, and MinecartTNT, which has no interact; issue #4219"
-        },
-        "held-item-interaction:minecraft:mule": {
-            "kind": "defect",
-            "reason": "A mob takes, converts or ignores the item a player uses on it the way its Java mobInteract does. Observed: minecraft:saddle: the server answers accept, Java reject (an untamed horse cannot use the slot).",
-            "reference": "Java mobInteract of AbstractCow, MushroomCow, Goat, Sheep, SnowGolem, Bogged, CopperGolem, Creeper, IronGolem, Armadillo, Allay, Bee, ZombieVillager, Pig, Strider, Camel, AbstractHorse, Llama, AbstractNautilus, SulfurCube, Piglin and Wolf, Mob.interact for saddles, carpets and harnesses, DyeItem.interactLivingEntity, and MinecartTNT, which has no interact; issue #4219"
-        },
-        "held-item-interaction:minecraft:zombie_horse": {
-            "kind": "defect",
-            "reason": "A mob takes, converts or ignores the item a player uses on it the way its Java mobInteract does. Observed: minecraft:saddle: the server answers accept, Java reject (an untamed horse cannot use the slot).",
-            "reference": "Java mobInteract of AbstractCow, MushroomCow, Goat, Sheep, SnowGolem, Bogged, CopperGolem, Creeper, IronGolem, Armadillo, Allay, Bee, ZombieVillager, Pig, Strider, Camel, AbstractHorse, Llama, AbstractNautilus, SulfurCube, Piglin and Wolf, Mob.interact for saddles, carpets and harnesses, DyeItem.interactLivingEntity, and MinecartTNT, which has no interact; issue #4219"
-        },
         "java-goal-runs:minecraft:drowned/MoveToBlockGoal": {
             "kind": "defect",
             "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:drowned runs none of minecraft:behavior.move_to_block for Java's Drowned$DrownedGoToBeachGoal. Tracked in #3518.",

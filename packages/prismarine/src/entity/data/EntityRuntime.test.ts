@@ -1440,6 +1440,38 @@ describe('EntityRuntime', () => {
             expect(animal.instance.hasComponent('minecraft:persistent')).toBe(true);
         });
 
+        it('answers a wild mount refusing a saddle as a refusal that keeps the item', () => {
+            const world = new TestEntityWorld();
+            const { runtime } = entityFixture(
+                world,
+                {},
+                {
+                    'jsprismarine:wild_mount': {
+                        components: {
+                            'minecraft:health': { value: 20, max: 20 },
+                            'minecraft:tamemount': {
+                                min_temper: 0,
+                                max_temper: 100,
+                                feed_items: [{ item: 'wheat', temper_mod: 3 }],
+                                auto_reject_items: [{ item: 'saddle' }]
+                            }
+                        }
+                    }
+                }
+            );
+            const mount = runtime.spawn('jsprismarine:wild_mount', GROUND);
+            if (mount === undefined) throw new Error('the fixture declares no wild mount');
+
+            // Java's Horse.mobInteract makes an untamed horse mad and takes nothing: the caller
+            // hears no, and that the click is spent on the refusal.
+            expect(runtime.interactWithItem(mount.id, 42, 'minecraft:saddle')).toEqual({
+                accepted: false,
+                refused: true
+            });
+            expect(world.entitySounds).toEqual([{ id: mount.id, event: LevelSoundEvent.MAD }]);
+            expect(equipmentOf(mount.body)).toEqual({});
+        });
+
         it('equips and drops inventory slots through data-driven interactions and filters', () => {
             const world = new TestEntityWorld();
             const { runtime, reports } = entityFixture(

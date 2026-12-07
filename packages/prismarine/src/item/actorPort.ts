@@ -264,7 +264,9 @@ export const createItemActorPort = (options: ItemActorPortOptions): ServerItemAc
             heldItem = itemDropOf(stored);
         }
         const outcome = interactWithEntity(target, actor, itemIdentifier, heldItem);
-        if (!outcome.accepted) return false;
+        // A refusal leaves the item in hand but still spends the click, so a wild horse that
+        // refused a saddle is not boarded by the same click.
+        if (!outcome.accepted) return outcome.refused === true;
 
         for (const drop of outcome.addedItems ?? []) giveDrop(source, drop);
 

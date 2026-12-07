@@ -3,7 +3,15 @@ import type { EntityItemStatusEffect } from '@jsprismarine/entities';
 
 /** The outcome of applying a player's held item to a data-driven entity. */
 export type EntityItemInteraction =
-    | { readonly accepted: false }
+    | {
+          readonly accepted: false;
+          /**
+           * The entity refused the held item, as a wild horse refuses a saddle, and the click is
+           * spent on the refusal: the player keeps the item, and nothing else, such as boarding,
+           * takes the click.
+           */
+          readonly refused?: true;
+      }
     | {
           readonly accepted: true;
           readonly resultItem?: string;
