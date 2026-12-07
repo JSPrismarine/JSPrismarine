@@ -1,4 +1,5 @@
 import type { GenerationPriority, GenerationStatsSnapshot } from '@jsprismarine/chunkgen';
+import type { BlockLightProperties } from '@jsprismarine/lighting';
 
 import type { WorldConfig } from './World';
 import type Chunk from './chunk/Chunk';
@@ -155,6 +156,14 @@ export interface ChunkRequestOptions {
     readonly urgency?: GenerationPriority;
 }
 
+/** What a world tells its generator about light in one dimension; see {@link Generator.useLightProperties}. */
+export interface GeneratorLight {
+    /** Whether the dimension has a sky, and so a sky light layer. */
+    readonly hasSkyLight: boolean;
+    /** What a block, by runtime id, does to light, as the world's own light model reads it. */
+    lightOf(runtimeId: number): BlockLightProperties;
+}
+
 export interface Generator {
     /**
      * This function should return the generated chunk by given parameters.
@@ -176,6 +185,14 @@ export interface Generator {
      * asks for a chunk; a generator that does not blend ignores it.
      */
     useStoredChunks?(stored: StoredChunkReader): void;
+
+    /**
+     * Tells the generator what each block does to light in one dimension, so it can compute a
+     * chunk's first light where it builds the chunk and hand it over with the chunk. The world
+     * calls it for its own dimension; a generator that does not light chunks ignores it, and the
+     * world lights them itself.
+     */
+    useLightProperties?(dimensionId: string, light: GeneratorLight): void;
 
     /**
      * The topmost block of one column, without generating the chunk it is in.

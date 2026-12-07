@@ -1,3 +1,5 @@
+import type { ChunkLight } from '@jsprismarine/lighting';
+
 import type { ChunkGeneration } from './ChunkGeneration';
 import { CURRENT_GENERATION } from './ChunkGeneration';
 import type { BlockState } from '../../block/state/BlockState';
@@ -301,6 +303,14 @@ export default class Chunk {
      * the chunk enters: a freshly generated chunk settles, see `World.settlingChunks`.
      */
     private freshlyGenerated = false;
+
+    /**
+     * The first light the generation worker computed for this chunk, and the block revision it
+     * was computed at, until the world takes it in; see {@link takeFirstLight}. A block write
+     * through the chunk drops it, since it no longer matches; the revision check catches a write
+     * that reached a sub chunk directly.
+     */
+    private firstLight: { readonly light: ChunkLight; readonly blockRevision: number } | undefined;
 
     /**
      * The serialized form, kept until blocks, block entities, or biomes change.
@@ -1189,6 +1199,26 @@ export default class Chunk {
         return generated;
     }
 
+    /**
+     * Keeps the light a generation worker computed for this chunk alone, for the world's light
+     * model to adopt instead of scanning the chunk.
+     * @param light - The chunk's light, computed from the blocks it holds now.
+     */
+    public setFirstLight(light: ChunkLight): void {
+        this.firstLight = { light, blockRevision: this.getBlockRevision() };
+    }
+
+    /**
+     * The first light kept with {@link setFirstLight}, and forgets it. Undefined when there is none,
+     * or when a block changed since it was computed, which leaves the world to scan the chunk.
+     */
+    public takeFirstLight(): ChunkLight | undefined {
+        const kept = this.firstLight;
+        this.firstLight = undefined;
+        if (kept === undefined || kept.blockRevision !== this.getBlockRevision()) return undefined;
+        return kept.light;
+    }
+
     public getBlockEntities(): IterableIterator<BlockEntity> {
         return this.blockEntities.values();
     }
@@ -1348,6 +1378,7 @@ export default class Chunk {
 
         this.markChanged();
         this.invalidateNetworkSerialization();
+        this.firstLight = undefined;
     }
 
     /**
@@ -1363,6 +1394,7 @@ export default class Chunk {
         subChunk.setBlock(x, y & 0xf, z, runtimeId, layer);
         this.markChanged();
         this.invalidateNetworkSerialization();
+        this.firstLight = undefined;
     }
 
     private requireSubChunkIndex(y: number): number {
@@ -1402,6 +1434,7 @@ export default class Chunk {
 
         this.markChanged();
         this.invalidateNetworkSerialization();
+        this.firstLight = undefined;
     }
 
     /**

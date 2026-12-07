@@ -413,6 +413,15 @@ follow. Each tick takes up to
 player, so the chunks next to a player are ready within a few ticks and the far edge of the ring
 last.
 
+A chunk the noise generator builds in its worker pool arrives with its first light. The worker
+that built the chunk lights it on its own, with no neighbors, from the same table of what each block
+does to light that the world reads. The world takes that light in as the chunk loads and floods
+only the light that crosses the chunk's border, where taking in a chunk without it means reading
+every block and flooding every source on the server thread. Light only rises while a chunk floods
+for the first time, so both ways end at the same levels. A chunk read from the save, one built
+without the pool or by another generator, and one whose blocks changed before the world took it in
+are lit the old way.
+
 A chunk is simulated once its own first light and that of its neighbors is done. This is Java's
 rule that a chunk ticks only when it and its neighbors are loaded and lit. Until then the chunk's
 mobs and dropped items stand still, and it takes no random ticks and no natural spawns. Players

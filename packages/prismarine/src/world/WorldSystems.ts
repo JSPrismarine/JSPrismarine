@@ -10,7 +10,7 @@
 import type { BlockPosition, LightFlushResult, LightSectionHint } from '@jsprismarine/lighting';
 import { LightEngine } from '@jsprismarine/lighting';
 import type { LightSectionChanges } from '@jsprismarine/lighting';
-import type { BlockLightProperties, BlockLightView } from '@jsprismarine/lighting';
+import type { BlockLightProperties, BlockLightView, ChunkLight } from '@jsprismarine/lighting';
 import type { Engine, EngineOptions, ScheduledTick, SectionOrigin, TickKind } from '@jsprismarine/engine-systems';
 import type { WorldAccess } from '@jsprismarine/engine-systems';
 import {
@@ -166,6 +166,12 @@ export interface WorldSystemsView {
     shouldInitializeLight?(chunkX: number, chunkZ: number): boolean;
     /** The block-layer palette in a section, for revision-keyed light scan hints. */
     lightSectionAt?(chunkX: number, sectionY: number, chunkZ: number): LightSectionPalette | undefined;
+    /**
+     * Takes the first light a generation worker computed for a loaded chunk, if its blocks have not
+     * changed since. A chunk that has it is adopted with `LightEngine.adoptChunk` instead of
+     * scanned; asking again answers undefined.
+     */
+    takeFirstLight?(chunkX: number, chunkZ: number): ChunkLight | undefined;
     /** `random_tick_speed`, which is draws per section rather than a rate. */
     randomTickSpeed?(): number;
     /**
@@ -260,6 +266,9 @@ export class WorldSystems {
 
     /** The active light columns, separate from chunks which are merely loaded in memory. */
     private readonly litChunks = new Map<number, { readonly x: number; readonly z: number }>();
+    /** Chunks taken into the light model with their first light adopted, and with their blocks scanned. */
+    private adoptedChunks = 0;
+    private scannedChunks = 0;
 
     /** What each runtime id this world has read does to light - see {@link lightPropertiesAt}. */
     private readonly lightByRuntimeId = new Map<number, BlockLightProperties>();
@@ -333,9 +342,12 @@ export class WorldSystems {
 
         const key = this.lightChunkKey(chunkX, chunkZ);
         const chunk = { x: chunkX, z: chunkZ };
-        // A chunk the model already holds was replaced where it stands, and is computed again.
-        if (this.view.lightChunks === undefined || this.lighting.hasChunk(chunkX, chunkZ)) {
-            this.lighting.onChunkLoaded(chunkX, chunkZ);
+        // A chunk the model already holds was replaced where it stands, and is computed again. One
+        // that arrived with its first light is taken in now: adopting it floods only its border,
+        // and the blocks the world settles next go through the model as changes.
+        const firstLight = this.view.takeFirstLight?.(chunkX, chunkZ);
+        if (this.view.lightChunks === undefined || this.lighting.hasChunk(chunkX, chunkZ) || firstLight !== undefined) {
+            this.takeInLight(chunkX, chunkZ, firstLight);
             this.litChunks.set(key, chunk);
             this.readyChunks.delete(key);
             // Its first light runs again, and its neighbors wait for it as they wait for a chunk
@@ -443,6 +455,14 @@ export class WorldSystems {
             }
         }
         return true;
+    }
+
+    /**
+     * How many chunks this world took into its light model by adopting the first light a
+     * generation worker computed, and how many by scanning their blocks on this thread.
+     */
+    public get firstLightCounts(): { readonly adopted: number; readonly scanned: number } {
+        return { adopted: this.adoptedChunks, scanned: this.scannedChunks };
     }
 
     /** Whether all active light propagation has settled enough for simulation reads. */
@@ -789,7 +809,7 @@ export class WorldSystems {
         let mayEmit = false;
         let allTransparent = true;
         for (const runtimeId of palette.runtimeIds) {
-            const properties = this.lightPropertiesForRuntimeId(runtimeId);
+            const properties = this.lightPropertiesOfRuntimeId(runtimeId);
             if (properties.lightEmission > 0) mayEmit = true;
             if (properties.lightDampening > 0) allTransparent = false;
             if (mayEmit && !allTransparent) break;
@@ -810,7 +830,12 @@ export class WorldSystems {
         return lightPropertiesOf(block) ?? this.packBlockLight?.(block) ?? TRANSPARENT;
     }
 
-    private lightPropertiesForRuntimeId(runtimeId: number): BlockLightProperties {
+    /**
+     * What a block does to light, by runtime id, as this world's light model reads it: the mapping
+     * table's for a vanilla block, the content's for a pack's. The world hands it to its generator,
+     * which computes a chunk's first light with the same numbers.
+     */
+    public lightPropertiesOfRuntimeId(runtimeId: number): BlockLightProperties {
         const cached = this.lightByRuntimeId.get(runtimeId);
         if (cached !== undefined) return cached;
 
@@ -851,8 +876,22 @@ export class WorldSystems {
 
     private initializeLightChunk(chunkX: number, chunkZ: number): void {
         if (this.lighting.hasChunk(chunkX, chunkZ)) return;
-        this.lighting.onChunkLoaded(chunkX, chunkZ);
+        this.takeInLight(chunkX, chunkZ, this.view.takeFirstLight?.(chunkX, chunkZ));
         this.litChunks.set(this.lightChunkKey(chunkX, chunkZ), { x: chunkX, z: chunkZ });
+    }
+
+    /**
+     * Puts a chunk into the light model: its first light adopted when a generation worker computed
+     * it, which floods only what crosses its border, or its blocks scanned when not.
+     */
+    private takeInLight(chunkX: number, chunkZ: number, firstLight: ChunkLight | undefined): void {
+        if (firstLight === undefined) {
+            this.lighting.onChunkLoaded(chunkX, chunkZ);
+            this.scannedChunks++;
+            return;
+        }
+        this.lighting.adoptChunk(chunkX, chunkZ, firstLight);
+        this.adoptedChunks++;
     }
 
     /**
@@ -883,7 +922,7 @@ export class WorldSystems {
         if (this.view.blockStorageAt !== undefined) {
             const storage = this.view.blockStorageAt(x, y, z);
             if (storage === undefined) return undefined;
-            if (storage === null) return this.lightPropertiesForRuntimeId(BlockRuntimeIds.getByName('minecraft:air'));
+            if (storage === null) return this.lightPropertiesOfRuntimeId(BlockRuntimeIds.getByName('minecraft:air'));
 
             if (storage !== this.lightSlotStorage) {
                 let slots = this.lightBySlot.get(storage);
@@ -899,7 +938,7 @@ export class WorldSystems {
             const known = this.lightSlots[slot];
             if (known !== undefined) return known;
 
-            const properties = this.lightPropertiesForRuntimeId(storage.getPalette()[slot]!);
+            const properties = this.lightPropertiesOfRuntimeId(storage.getPalette()[slot]!);
             this.lightSlots[slot] = properties;
             return properties;
         }

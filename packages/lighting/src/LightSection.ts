@@ -65,6 +65,30 @@ export class LightSection {
         return (index & 1) === 0 ? byte & 0xf : byte >> 4;
     }
 
+    /**
+     * A section holding levels another section exported with {@link LightSection.toBytes}, as a
+     * generation worker hands a chunk's first light to the server thread.
+     * @param bytes - The packed levels, two cells per byte; copied.
+     * @throws {RangeError} When the buffer is not one section's levels.
+     */
+    public static fromBytes(bytes: Uint8Array): LightSection {
+        if (bytes.byteLength !== BYTE_LENGTH) {
+            throw new LightingErrors.InvalidSectionLight({ byteLength: bytes.byteLength, expected: BYTE_LENGTH });
+        }
+        const section = new LightSection();
+        section.levels.set(bytes);
+        for (const byte of bytes) {
+            if ((byte & 0xf) !== 0) section.litBlocks++;
+            if (byte >> 4 !== 0) section.litBlocks++;
+        }
+        return section;
+    }
+
+    /** A copy of the packed levels, two cells per byte, which {@link LightSection.fromBytes} reads back. */
+    public toBytes(): Uint8Array<ArrayBuffer> {
+        return this.levels.slice();
+    }
+
     /** Whether every cell is dark, for border passes that need only re-seed lit sections. */
     public isEmpty(): boolean {
         return this.litBlocks === 0;
