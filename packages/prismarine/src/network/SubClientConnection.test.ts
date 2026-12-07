@@ -1,8 +1,9 @@
 import type { Logger } from '@jsprismarine/logger';
+import { PacketCompressionAlgorithm } from '@jsprismarine/minecraft';
 import { BatchCodec, TextPacketType } from '@jsprismarine/protocol';
 import { readPacketHeader } from '@jsprismarine/protocol/NetworkPacket';
 import TextPacket from '@jsprismarine/protocol/bedrock/packet/TextPacket';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type PlayerSession from '../player/PlayerSession';
 import { manualAddress, plainCapabilities } from '../testing/manualTransport.test.helper';
@@ -33,7 +34,7 @@ const text = (message: string): TextPacket =>
     });
 
 /** A primary connection in play, its frames as they reached the transport, and a split screen player on it. */
-const sharedConnection = (capabilities: TransportCapabilities = plainCapabilities) => {
+const sharedConnection = (capabilities: TransportCapabilities = plainCapabilities, { compressed = false } = {}) => {
     const frames: Buffer[] = [];
     const closed: (string | undefined)[] = [];
     const transport: TransportConnection = {
@@ -47,6 +48,8 @@ const sharedConnection = (capabilities: TransportCapabilities = plainCapabilitie
     const primary = new ClientConnection(transport, logger);
     primary.codec = Codec2193;
     primary.phase = 'play';
+    // Negotiated before a split screen player can join, which takes it over from the primary.
+    primary.hasCompression = compressed;
     const closes: SubClientClose[] = [];
     const subClient = new SubClientConnection(primary, 1, logger, (_connection, how) => void closes.push(how));
     primary.attachSubClient(subClient);
@@ -54,7 +57,10 @@ const sharedConnection = (capabilities: TransportCapabilities = plainCapabilitie
     /** Each framed packet's header, in the order the packets reached the wire. */
     const headers = () =>
         frames.flatMap((frame) =>
-            BatchCodec.uncompressed()
+            (compressed
+                ? BatchCodec.compressed({ algorithm: PacketCompressionAlgorithm.ZLIB })
+                : BatchCodec.uncompressed()
+            )
                 .decode(frame)
                 .map((packet) => readPacketHeader(packet))
         );
@@ -83,6 +89,25 @@ describe('SubClientConnection', () => {
         await primary.sendSharedBatch(shared.content, shared.packets, true, shared.packetBuffers);
 
         expect(headers().map(({ senderSubClientId }) => senderSubClientId)).toEqual([1, 0]);
+    });
+
+    it("sends a chunk batch deflated off the main thread, with the player's sub-client id", async () => {
+        const { subClient, headers } = sharedConnection(plainCapabilities, { compressed: true });
+        const shared = encodePacketBatch([text('a chunk')], Codec2193, { compressed: false });
+        const deflatedHere = vi.spyOn(BatchCodec.prototype, 'encode');
+        const deflatedOnPool = vi.spyOn(BatchCodec.prototype, 'encodeAsync');
+
+        try {
+            await subClient.sendSharedCompressedBatchAsync(shared.content, shared.packets, true, shared.packetBuffers);
+
+            // A batch below 64 KiB queued on the primary would have deflated on this thread.
+            expect(deflatedHere).not.toHaveBeenCalled();
+            expect(deflatedOnPool).toHaveBeenCalledOnce();
+            expect(headers().map(({ senderSubClientId }) => senderSubClientId)).toEqual([1]);
+        } finally {
+            deflatedHere.mockRestore();
+            deflatedOnPool.mockRestore();
+        }
     });
 
     it("keeps the target id a packet was encoded with, as the pinned servers' AddPlayer carries", async () => {

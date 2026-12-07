@@ -1,3 +1,4 @@
+import ClientCacheBlobStatusPacket from '@jsprismarine/protocol/bedrock/packet/ClientCacheBlobStatusPacket';
 import SubChunkPacket from '@jsprismarine/protocol/bedrock/packet/SubChunkPacket';
 import SubChunkRequestPacket from '@jsprismarine/protocol/bedrock/packet/SubChunkRequestPacket';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
@@ -42,5 +43,22 @@ describe('BedrockChunkWire', () => {
         expect(queuedSends).toEqual([]);
         expect(asyncSends).toHaveLength(1);
         expect(asyncSends[0]).toBeInstanceOf(SubChunkPacket);
+    });
+
+    it('answers a blob status on the asynchronous send path', async () => {
+        const { connection, asyncSends, queuedSends } = recordingConnection();
+        const wire = new BedrockChunkWire(connection, {
+            world: () => undefined,
+            holds: () => false,
+            name: 'Steve',
+            debug: () => {},
+            compressionLevel: () => 7
+        });
+        wire.setClientCacheEnabled(true);
+
+        await wire.answerBlobStatus(new ClientCacheBlobStatusPacket());
+
+        expect(queuedSends).toEqual([]);
+        expect(asyncSends.map((packet) => packet.getName())).toEqual(['ClientCacheMissResponsePacket']);
     });
 });

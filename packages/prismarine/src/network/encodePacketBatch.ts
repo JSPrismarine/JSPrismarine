@@ -315,16 +315,33 @@ export const encodePacketBatchAsync = async (
     options: PacketBatchOptions = {}
 ): Promise<EncodedPacketBatch> => {
     const encoded = encodePacketsForCodec(packets, codec);
-    const batchOptions = { ...options, fragmentCodec: options.fragmentCodec ?? codec };
+    return encodePacketBatchFromBuffersAsync(encoded.packets, encoded.buffers, {
+        ...options,
+        fragmentCodec: options.fragmentCodec ?? codec
+    });
+};
+
+/**
+ * Batches packets already encoded, deflating on libuv's pool whatever their size, as
+ * {@link encodePacketBatchAsync} batches the ones it encodes.
+ * @param packets - The version-specific packets.
+ * @param buffers - Their encoded bytes, in the same order.
+ * @param batchOptions - The batch's compression, and the codec its full-flush fragments use.
+ */
+export const encodePacketBatchFromBuffersAsync = async (
+    packets: readonly NetworkPacket<unknown>[],
+    buffers: readonly Buffer[],
+    batchOptions: PacketBatchOptions = {}
+): Promise<EncodedPacketBatch> => {
     const batchCodec = batchCodecFor(batchOptions);
 
-    if (canUseFullFlushFragments(batchOptions) && shouldCompress(bodyLengthOf(encoded.buffers), batchOptions)) {
+    if (canUseFullFlushFragments(batchOptions) && shouldCompress(bodyLengthOf(buffers), batchOptions)) {
         const fragmentCodec = requiredFragmentCodec(batchOptions);
         const cache = batchOptions.fragmentCache ?? new FullFlushFragmentCache();
-        const keys = fragmentKeysFor(encoded.buffers, batchOptions);
-        const discriminators = fragmentDiscriminatorsFor(encoded.buffers, batchOptions);
+        const keys = fragmentKeysFor(buffers, batchOptions);
+        const discriminators = fragmentDiscriminatorsFor(buffers, batchOptions);
         const fragments = await Promise.all(
-            encoded.buffers.map((packet, index) =>
+            buffers.map((packet, index) =>
                 cache.getOrCreateAsync(
                     keys[index]!,
                     discriminators[index]!,
@@ -335,16 +352,16 @@ export const encodePacketBatchAsync = async (
             )
         );
         return {
-            content: batchCodec.encodeFullFlushFragments(encoded.buffers, fragments),
-            packets: encoded.packets,
-            packetBuffers: encoded.buffers
+            content: batchCodec.encodeFullFlushFragments(buffers, fragments),
+            packets,
+            packetBuffers: buffers
         };
     }
 
     return {
-        content: await batchCodec.encodeAsync(encoded.buffers),
-        packets: encoded.packets,
-        packetBuffers: encoded.buffers
+        content: await batchCodec.encodeAsync(buffers),
+        packets,
+        packetBuffers: buffers
     };
 };
 

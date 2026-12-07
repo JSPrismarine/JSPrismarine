@@ -240,7 +240,10 @@ export class BedrockChunkWire implements ChunkWire {
 
         const response = new ClientCacheMissResponsePacket();
         response.blobs = blobs;
-        await this.connection.sendDataPacket(response);
+        // The blobs are terrain, sent as often as sub chunks are, so they deflate on libuv's pool
+        // as a sub chunk answer does. `sendDataPacket` would deflate a response below 64 KiB,
+        // which is most of them, on the main thread.
+        await this.connection.sendPacketsAsync([response]);
         return blobs.length;
     }
 

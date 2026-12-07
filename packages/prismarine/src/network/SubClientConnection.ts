@@ -93,17 +93,25 @@ export default class SubClientConnection extends ClientConnection {
         await this.inOrder(() => this.primary.sendEncoded(encoded.packets, encoded.buffers, comp, direct));
     }
 
-    /** Queues packets with this player's sub-client id, without waiting for them to be framed. */
+    /**
+     * Queues packets with this player's sub-client id, without waiting for them to be framed. The
+     * fragment cache options are ignored: a cached fragment holds a header another player's copy
+     * wrote.
+     */
     public override sendPackets(
         packets: readonly NetworkPacket<unknown>[],
         { direct = true, compressed = true }: PacketBatchSendOptions = {}
     ): void {
-        void this.sendPacketsAsync(packets, { direct, compressed }).catch((error: unknown) => this.log.error(error));
+        const encoded = this.encode(packets);
+        if (encoded === undefined) return;
+        void this.inOrder(() => this.primary.sendEncoded(encoded.packets, encoded.buffers, compressed, direct)).catch(
+            (error: unknown) => this.log.error(error)
+        );
     }
 
     /**
-     * Sends packets as one batch. The fragment cache options are ignored: a cached fragment holds
-     * a header another player's copy wrote.
+     * Sends packets as one batch deflated on libuv's pool, as a primary's
+     * {@link ClientConnection.sendPacketsAsync} does for the terrain it sends.
      */
     public override async sendPacketsAsync(
         packets: readonly NetworkPacket<unknown>[],
@@ -111,7 +119,9 @@ export default class SubClientConnection extends ClientConnection {
     ): Promise<void> {
         const encoded = this.encode(packets);
         if (encoded === undefined) return;
-        await this.inOrder(() => this.primary.sendEncoded(encoded.packets, encoded.buffers, compressed, direct));
+        await this.inOrder(() =>
+            this.primary.sendEncodedAsync(encoded.packets, encoded.buffers, { direct, compressed })
+        );
     }
 
     /**
@@ -128,14 +138,22 @@ export default class SubClientConnection extends ClientConnection {
         await this.inOrder(() => this.sendStamped(packets, packetBuffers, direct));
     }
 
-    /** As {@link SubClientConnection.sendSharedBatch}: the cached compression carries no sub-client id. */
+    /**
+     * As {@link SubClientConnection.sendSharedBatch}, since the cached compression carries no
+     * sub-client id, but deflated on libuv's pool: this is how chunks are sent.
+     */
     public override async sendSharedCompressedBatchAsync(
-        content: Buffer,
+        _content: Buffer,
         packets: readonly NetworkPacket<unknown>[],
         direct = false,
         packetBuffers?: readonly Buffer[]
     ): Promise<void> {
-        await this.sendSharedBatch(content, packets, direct, packetBuffers);
+        await this.inOrder(() =>
+            this.primary.sendEncodedAsync(packets, this.stamp(this.buffersOf(packets, packetBuffers)), {
+                direct,
+                compressed: this.hasCompression
+            })
+        );
     }
 
     /**
@@ -238,8 +256,20 @@ export default class SubClientConnection extends ClientConnection {
         packetBuffers: readonly Buffer[] | undefined,
         direct: boolean
     ): Promise<void> {
-        const buffers = packetBuffers ?? packets.map((packet) => packet.encodeTransient(this.codec.context));
-        return this.primary.sendEncoded(packets, this.stamp(buffers), this.hasCompression, direct);
+        return this.primary.sendEncoded(
+            packets,
+            this.stamp(this.buffersOf(packets, packetBuffers)),
+            this.hasCompression,
+            direct
+        );
+    }
+
+    /** The bytes of packets encoded for another player, or the packets encoded again. */
+    private buffersOf(
+        packets: readonly NetworkPacket<unknown>[],
+        packetBuffers: readonly Buffer[] | undefined
+    ): readonly Buffer[] {
+        return packetBuffers ?? packets.map((packet) => packet.encodeTransient(this.codec.context));
     }
 
     /**
