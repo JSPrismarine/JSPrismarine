@@ -318,9 +318,15 @@ const javaArrowBaseDamage = (): number => {
     throw new Error('AbstractArrow sets no baseDamage');
 };
 
-/** `Snowball.onHitEntity`: `entity instanceof Blaze ? 3 : 0`, the two numbers after it reads the entity. */
+/**
+ * A snowball's blow, `entity instanceof Blaze ? 3 : 0`: the two numbers after it reads the entity,
+ * in `Snowball.onHitEntity` on 26.3 and in the `Snowball.getDamage` 26.4 moves it to.
+ */
 const snowballDamage = (blaze: boolean): number => {
-    const operations = javaOperations(projectileMethod('minecraft:snowball', 'onHitEntity'));
+    const method =
+        javaMethodOf(projectileClass('minecraft:snowball'), 'getDamage')?.method ??
+        projectileMethod('minecraft:snowball', 'onHitEntity');
+    const operations = javaOperations(method);
     const at = operations.findIndex(
         (operation) => operation.kind === 'call' && operation.target.endsWith('.getEntity')
     );
@@ -328,7 +334,7 @@ const snowballDamage = (blaze: boolean): number => {
         .slice(at + 1)
         .flatMap((operation) => (operation.kind === 'number' ? [operation.value] : []));
     if (at < 0 || ifBlaze === undefined || otherwise === undefined)
-        throw new Error('Snowball.onHitEntity pushes no damage');
+        throw new Error('Snowball.onHitEntity and Snowball.getDamage push no damage');
     return blaze ? ifBlaze : otherwise;
 };
 

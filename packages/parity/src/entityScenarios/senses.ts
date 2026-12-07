@@ -269,7 +269,12 @@ const javaHealOf = (javaId: string, item: string): number => {
     if (table.size > 0) return table.get(item) ?? 0;
     const method = javaMethodOf(javaEntityClassName(javaId), 'handleEating')?.method;
     const operations = javaOperations(method ?? { instructions: [] });
-    const heal = operations.findIndex((operation) => operation.kind === 'call' && operation.target.endsWith('.heal'));
+    // 26.3 calls `heal`; 26.4 calls `healNaturally`, which heals the same while below the maximum.
+    const heal = operations.findIndex(
+        (operation) =>
+            operation.kind === 'call' &&
+            (operation.target.endsWith('.heal') || operation.target.endsWith('.healNaturally'))
+    );
     const amount = operations
         .slice(0, heal)
         .reverse()

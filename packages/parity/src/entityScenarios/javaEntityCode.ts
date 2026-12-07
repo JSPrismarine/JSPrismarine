@@ -1,3 +1,5 @@
+import { OPCODES } from '@jsprismarine/java-classfile/instructions';
+
 import type { JavaClass, JavaMethod, JavaOperation } from '../javaClassFile.ts';
 import { javaOperations, pinnedJavaClass, pinnedJavaClassFile, pinnedJavaClassNames } from '../javaClassFile.ts';
 import { javaEntityClass } from '../javaGoals.ts';
@@ -182,9 +184,11 @@ const fieldIdentifier = (field: string): string => `minecraft:${field.slice(fiel
 
 /**
  * The status effects Java's `canBeAffected` refuses a type, read from the class and its
- * superclasses: an override such as `Spider.canBeAffected` refuses every effect it names, and
- * `LivingEntity.canBeAffected` refuses the effects it names after each entity type tag the type
- * is in, such as `ignores_poison_and_regen`.
+ * superclasses: an override such as 26.3's `Spider.canBeAffected` refuses every effect it names,
+ * and `LivingEntity.canBeAffected` refuses the effects each of its returns names when the type is
+ * in the entity type tags that return names. 26.3 names a tag and then its effects, as
+ * `ignores_poison_and_regen` before poison and regeneration; 26.4 names each effect before its
+ * `immune_to_` tag, so a pair is read by the return that closes it rather than by order.
  * @param javaId - The Java entity type.
  * @param inTag - Whether the type is in a Java entity type tag.
  */
@@ -194,12 +198,19 @@ export const javaEffectImmunities = (javaId: string, inTag: (tag: string) => boo
         const method = entry.methods.find((candidate) => candidate.name === 'canBeAffected');
         if (method === undefined) continue;
         const living = entry.name.endsWith('/LivingEntity');
-        let tag: string | undefined;
-        for (const instruction of javaOperations(method)) {
-            if (instruction.kind !== 'field' || instruction.write) continue;
-            if (instruction.target.startsWith('EntityTypeTags.')) tag = fieldIdentifier(instruction.target);
-            else if (instruction.target.startsWith('MobEffects.') && (!living || (tag !== undefined && inTag(tag))))
-                immune.add(fieldIdentifier(instruction.target));
+        let tags: string[] = [];
+        let effects: string[] = [];
+        for (const instruction of method.instructions) {
+            if (instruction.opcode === OPCODES.IRETURN) {
+                if (!living || (tags.length > 0 && tags.every(inTag))) for (const effect of effects) immune.add(effect);
+                tags = [];
+                effects = [];
+                continue;
+            }
+            const [operation] = javaOperations({ instructions: [instruction] });
+            if (operation?.kind !== 'field' || operation.write) continue;
+            if (operation.target.startsWith('EntityTypeTags.')) tags.push(fieldIdentifier(operation.target));
+            else if (operation.target.startsWith('MobEffects.')) effects.push(fieldIdentifier(operation.target));
         }
     }
     return immune;

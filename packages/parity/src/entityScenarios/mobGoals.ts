@@ -1449,6 +1449,8 @@ export const mobGoalScenarios: readonly BehaviorScenario<EntitySubject>[] = [
                         let reached: number | undefined;
                         let highest = start.y;
                         let widest = 0;
+                        // `DragonTakeoffPhase` measures its 10 blocks from the podium in three dimensions.
+                        let farthest = 0;
                         let traveled = 0;
                         let last = { ...start };
                         const offTarget = (): number => {
@@ -1467,6 +1469,7 @@ export const mobGoalScenarios: readonly BehaviorScenario<EntitySubject>[] = [
                             last = { ...here };
                             highest = Math.max(highest, here.y);
                             widest = Math.max(widest, Math.hypot(here.x - origin.x, here.z - origin.z));
+                            farthest = Math.max(farthest, distanceBetween(here, origin));
                             const now = phaseNow();
                             if (now !== undefined && seen.at(-1) !== now) seen.push(now);
                             if (
@@ -1523,7 +1526,7 @@ export const mobGoalScenarios: readonly BehaviorScenario<EntitySubject>[] = [
                             case 'dragontakeoff':
                                 return differences([
                                     highest - start.y < 0.5 && 'it did not rise off the portal',
-                                    widest < 9.5 && `it went only ${widest.toFixed(1)} blocks out from the portal`,
+                                    farthest < 9.5 && `it went only ${farthest.toFixed(1)} blocks out from the portal`,
                                     !after('holding_pattern') &&
                                         `it went through ${phases}, not on to the holding pattern`
                                 ]);

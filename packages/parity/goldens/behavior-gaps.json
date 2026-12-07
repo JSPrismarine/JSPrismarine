@@ -1432,65 +1432,10 @@
         }
     },
     "blocks.behavior@preview": {
-        "cauldron-takes-a-drip:minecraft:cauldron": {
-            "kind": "deferred",
-            "reason": "A stalactite under a water or lava source gives the cauldron below its tip a tick 50 ticks plus the drop's fall later, which fills an empty cauldron a level of water or whole with lava and tops up one holding water; a cauldron of lava or powder snow takes no drip. Observed: Java's maybeTransferFluid no longer uses 0.05859375.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "cauldron-takes-a-drip:minecraft:lava_cauldron": {
-            "kind": "deferred",
-            "reason": "A stalactite under a water or lava source gives the cauldron below its tip a tick 50 ticks plus the drop's fall later, which fills an empty cauldron a level of water or whole with lava and tops up one holding water; a cauldron of lava or powder snow takes no drip. Observed: Java's maybeTransferFluid no longer uses 0.05859375.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "cauldron-takes-a-drip:minecraft:powder_snow_cauldron": {
-            "kind": "deferred",
-            "reason": "A stalactite under a water or lava source gives the cauldron below its tip a tick 50 ticks plus the drop's fall later, which fills an empty cauldron a level of water or whole with lava and tops up one holding water; a cauldron of lava or powder snow takes no drip. Observed: Java's maybeTransferFluid no longer uses 0.05859375.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "cauldron-takes-a-drip:minecraft:water_cauldron": {
-            "kind": "deferred",
-            "reason": "A stalactite under a water or lava source gives the cauldron below its tip a tick 50 ticks plus the drop's fall later, which fills an empty cauldron a level of water or whole with lava and tops up one holding water; a cauldron of lava or powder snow takes no drip. Observed: Java's maybeTransferFluid no longer uses 0.05859375.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "experience-after-break:minecraft:calibrated_sculk_sensor": {
-            "kind": "deferred",
-            "reason": "Breaking a block that gives experience releases an orb worth a draw from the block's range, read from the IntProvider its registration or its spawnAfterBreak builds: coal ore 0 to 2, diamond ore 3 to 7, a sculk sensor 5. Silk touch, a creative break and a break that drops nothing give none. Observed: the pinned jar builds no experience range for it.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "experience-after-break:minecraft:sculk_sensor": {
-            "kind": "deferred",
-            "reason": "Breaking a block that gives experience releases an orb worth a draw from the block's range, read from the IntProvider its registration or its spawnAfterBreak builds: coal ore 0 to 2, diamond ore 3 to 7, a sculk sensor 5. Silk touch, a creative break and a break that drops nothing give none. Observed: the pinned jar builds no experience range for it.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "experience-after-break:minecraft:sculk_shrieker": {
-            "kind": "deferred",
-            "reason": "Breaking a block that gives experience releases an orb worth a draw from the block's range, read from the IntProvider its registration or its spawnAfterBreak builds: coal ore 0 to 2, diamond ore 3 to 7, a sculk sensor 5. Silk touch, a creative break and a break that drops nothing give none. Observed: the pinned jar builds no experience range for it.",
-            "reference": "Java 26.4-rc-1"
-        },
         "map-color:minecraft:spruce_wall_hanging_sign": {
             "kind": "deferred",
             "reason": "A held map draws a block, seen from above, in its Java map color in each state, and looks through a state with none to the block under it. Observed: a map draws it wood, Java podzol.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "placement-rule-matches-java-class:minecraft:amethyst_cluster": {
-            "kind": "deferred",
-            "reason": "A block a player places takes its state from its Java class's getStateForPlacement: the class whose override the block runs picks the server's placement rule. Observed: it runs the AmethystClusterBlock rule, Java runs AbstractCrystalClusterBlock's.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "placement-rule-matches-java-class:minecraft:large_amethyst_bud": {
-            "kind": "deferred",
-            "reason": "A block a player places takes its state from its Java class's getStateForPlacement: the class whose override the block runs picks the server's placement rule. Observed: it runs the AmethystClusterBlock rule, Java runs AbstractCrystalClusterBlock's.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "placement-rule-matches-java-class:minecraft:medium_amethyst_bud": {
-            "kind": "deferred",
-            "reason": "A block a player places takes its state from its Java class's getStateForPlacement: the class whose override the block runs picks the server's placement rule. Observed: it runs the AmethystClusterBlock rule, Java runs AbstractCrystalClusterBlock's.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "placement-rule-matches-java-class:minecraft:small_amethyst_bud": {
-            "kind": "deferred",
-            "reason": "A block a player places takes its state from its Java class's getStateForPlacement: the class whose override the block runs picks the server's placement rule. Observed: it runs the AmethystClusterBlock rule, Java runs AbstractCrystalClusterBlock's.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4232"
         }
     },
     "datapack.default": {
@@ -2290,290 +2235,120 @@
         }
     },
     "entities.behavior@preview": {
-        "effect-immunity:minecraft:bogged": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it nothing, where Java refuses minecraft:oozing, minecraft:poison, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:camel_husk": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it nothing, where Java refuses minecraft:oozing, minecraft:poison, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:cave_spider": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it minecraft:poison, where Java refuses minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:drowned": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it nothing, where Java refuses minecraft:oozing, minecraft:poison, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:husk": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it nothing, where Java refuses minecraft:oozing, minecraft:poison, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:nautilus": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it minecraft:poison, where Java refuses minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:parched": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it minecraft:weakness, where Java refuses minecraft:oozing, minecraft:poison, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:phantom": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it nothing, where Java refuses minecraft:oozing, minecraft:poison, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:polar_bear": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it nothing, where Java refuses minecraft:oozing.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:silverfish": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it minecraft:infested, where Java refuses minecraft:freezing.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:skeleton": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it nothing, where Java refuses minecraft:oozing, minecraft:poison, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:skeleton_horse": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it nothing, where Java refuses minecraft:oozing, minecraft:poison, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:slime": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it minecraft:oozing, where Java refuses minecraft:regeneration.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:snow_golem": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it nothing, where Java refuses minecraft:oozing.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:spider": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it minecraft:poison, where Java refuses minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:stray": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it nothing, where Java refuses minecraft:oozing, minecraft:poison, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:wither": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it minecraft:wither, where Java refuses minecraft:oozing, minecraft:poison, minecraft:weakness, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:wither_skeleton": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it minecraft:wither, where Java refuses minecraft:oozing, minecraft:poison, minecraft:weakness, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:zoglin": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it nothing, where Java refuses minecraft:oozing, minecraft:poison, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:zombie": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it nothing, where Java refuses minecraft:oozing, minecraft:poison, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:zombie_horse": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it nothing, where Java refuses minecraft:oozing, minecraft:poison, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:zombie_nautilus": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it minecraft:poison, where Java refuses minecraft:oozing, minecraft:poison, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:zombie_villager": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it nothing, where Java refuses minecraft:oozing, minecraft:poison, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "effect-immunity:minecraft:zombified_piglin": {
-            "kind": "deferred",
-            "reason": "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest. Observed: the server refuses it nothing, where Java refuses minecraft:oozing, minecraft:poison, minecraft:wither.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "explosion-power-and-fuse:minecraft:wither_skull": {
-            "kind": "deferred",
-            "reason": "An entity that explodes does so with Java's power after Java's fuse: a creeper 3 after 30 ticks, primed TNT 4 after 80, an end crystal 6 at once. Observed: scenario threw: net/minecraft/world/entity/projectile/hurtingprojectile/WitherSkull.onHit pushes no number after .getZ.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "freeze-immunity:minecraft:polar_bear": {
-            "kind": "deferred",
-            "reason": "A fully frozen living entity in powder snow takes Java's freezing blow every 40 ticks: nothing for a type in freeze_immune_entity_types or a skeleton, which Skeleton.canFreeze refuses, 5 for a type in freeze_hurts_extra_types, and 1 for the rest. Observed: frozen through in powder snow it is hurt nothing in 40 ticks, where Java hurts it 1 once.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "freeze-immunity:minecraft:snow_golem": {
-            "kind": "deferred",
-            "reason": "A fully frozen living entity in powder snow takes Java's freezing blow every 40 ticks: nothing for a type in freeze_immune_entity_types or a skeleton, which Skeleton.canFreeze refuses, 5 for a type in freeze_hurts_extra_types, and 1 for the rest. Observed: frozen through in powder snow it is hurt nothing in 40 ticks, where Java hurts it 1 once.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "freeze-immunity:minecraft:stray": {
-            "kind": "deferred",
-            "reason": "A fully frozen living entity in powder snow takes Java's freezing blow every 40 ticks: nothing for a type in freeze_immune_entity_types or a skeleton, which Skeleton.canFreeze refuses, 5 for a type in freeze_hurts_extra_types, and 1 for the rest. Observed: frozen through in powder snow it is hurt nothing in 40 ticks, where Java hurts it 1 once.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "freeze-immunity:minecraft:wither": {
-            "kind": "deferred",
-            "reason": "A fully frozen living entity in powder snow takes Java's freezing blow every 40 ticks: nothing for a type in freeze_immune_entity_types or a skeleton, which Skeleton.canFreeze refuses, 5 for a type in freeze_hurts_extra_types, and 1 for the rest. Observed: frozen through in powder snow it is hurt nothing in 40 ticks, where Java hurts it 1 once.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "goal-dragontakeoff:minecraft:ender_dragon": {
-            "kind": "deferred",
-            "reason": "An ender dragon in this phase leaves the portal rising toward the node ahead within 200 ticks, and turns to the holding pattern once 10 blocks away from it. Observed: it went only 9.1 blocks out from the portal.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "heals-by-eating:minecraft:camel": {
-            "kind": "deferred",
-            "reason": "A horse, llama or camel fed an item its isFood accepts heals by Java's handleEating amount for it, and nothing else heals it. Observed: minecraft:cactus heals it 2, where Java heals 0.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "heals-by-eating:minecraft:camel_husk": {
-            "kind": "deferred",
-            "reason": "A horse, llama or camel fed an item its isFood accepts heals by Java's handleEating amount for it, and nothing else heals it. Observed: minecraft:rabbit_foot heals it 2, where Java heals 0.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "iron-golem-throws-target-up:minecraft:iron_golem": {
-            "kind": "deferred",
-            "reason": "An iron golem's blow throws its target up 0.4 beyond what a blow's own push does, as Java's IronGolem.doHurtTarget adds. Observed: its blow lifts a zombie 0.400 beyond a plain blow's push, where Java's lifts it 0.000 more.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "projectile-hits-entity:minecraft:snowball": {
-            "kind": "deferred",
-            "reason": "A projectile that hits a mob deals Java's blow, push, effect and fire for its class, leaves its cloud or experience, takes its thrower along, and is discarded or stays as Java's is. Observed: scenario threw: Snowball.onHitEntity pushes no damage.",
-            "reference": "Java 26.4-rc-1"
-        },
         "spawns-in-biome:minecraft:deep_frozen_ocean/minecraft:frostbite": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:frostbite maps to no Bedrock entity.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:frozen_ocean/minecraft:frostbite": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:frostbite maps to no Bedrock entity.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:frozen_peaks/minecraft:frostbite": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:frostbite maps to no Bedrock entity.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:frozen_river/minecraft:frostbite": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:frostbite maps to no Bedrock entity.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:ice_caves/minecraft:bat": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:ice_caves maps to no Bedrock biome.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:ice_caves/minecraft:creeper": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:ice_caves maps to no Bedrock biome.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:ice_caves/minecraft:enderman": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:ice_caves maps to no Bedrock biome.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:ice_caves/minecraft:frostbite": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:frostbite maps to no Bedrock entity.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:ice_caves/minecraft:glow_squid": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:ice_caves maps to no Bedrock biome.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:ice_caves/minecraft:skeleton": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:ice_caves maps to no Bedrock biome.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:ice_caves/minecraft:slime": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:ice_caves maps to no Bedrock biome.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:ice_caves/minecraft:spider": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:ice_caves maps to no Bedrock biome.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:ice_caves/minecraft:stray": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:ice_caves maps to no Bedrock biome.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:ice_caves/minecraft:witch": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:ice_caves maps to no Bedrock biome.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:ice_caves/minecraft:zombie": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:ice_caves maps to no Bedrock biome.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:ice_caves/minecraft:zombie_villager": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:ice_caves maps to no Bedrock biome.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:ice_spikes/minecraft:frostbite": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:frostbite maps to no Bedrock entity.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:jagged_peaks/minecraft:frostbite": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:frostbite maps to no Bedrock entity.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:snowy_plains/minecraft:frostbite": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:frostbite maps to no Bedrock entity.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "spawns-in-biome:minecraft:snowy_slopes/minecraft:frostbite": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:frostbite maps to no Bedrock entity.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "sulfur-cube-archetype:minecraft:sulfur_cube/cold": {
             "kind": "deferred",
             "reason": "A sulfur cube that absorbs a block takes that archetype's bounciness, friction and air drag, floats when the archetype is buoyant, drags uniformly while it holds the block, and bounces off the floor by Java's restitution. Observed: bounciness 0 where Java's is 0.1; friction modifier 1 where Java's is 0.05; air drag modifier 1 where Java's is 0.01; on stone it kept 0.546 of its slide where Java keeps 0.9791; it bounced off the floor at 0 where Java bounces it at 0.0239.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "summoned-baby:minecraft:frostbite": {
             "kind": "deferred",
             "reason": "A mob summoned with the tag its class reads its age from, `Age` below zero or `IsBaby`, is a baby; the other tag makes none. Observed: minecraft:frostbite maps to no Bedrock entity.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
         "trade-offers:minecraft:wandering_trader": {
             "kind": "deferred",
             "reason": "A villager of each profession and level, and a wandering trader, offer the items Java's trade sets offer. Observed: the wandering trader lacks minecraft:ice_crystal, minecraft:icicle.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         }
     },
     "gameplay.datapack": {
@@ -4094,272 +3869,272 @@
         "brewing-every-recipe:mechanic/brewing": {
             "kind": "deferred",
             "reason": "On the last tick of a brew, each bottle a brewing recipe takes with the ingredient above it turns into that recipe's result. Observed: the stand brews minecraft:brewing/lingering_potion_awkward_ice_ball brews no Bedrock potion, minecraft:brewing/lingering_potion_freezing_redstone: Bedrock holds no minecraft:freezing, minecraft:brewing/lingering_potion_water_ice_ball brews no Bedrock potion, minecraft:brewing/potion_awkward_ice_ball brews no Bedrock potion, minecraft:brewing/potion_freezing_gunpowder: Bedrock holds no minecraft:freezing and 8 more wrong.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:calcite_pillar": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:calcite_pillar_from_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:calcite_slab": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:calcite_slab_from_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:calcite_stairs": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:calcite_stairs_from_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:calcite_wall": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:calcite_wall_from_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:chiseled_packed_ice": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:chiseled_packed_ice_from_packed_ice_bricks_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:chiseled_packed_ice_from_packed_ice_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:packed_ice_brick_slab": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:packed_ice_brick_slab_from_packed_ice_bricks_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:packed_ice_brick_slab_from_packed_ice_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:packed_ice_brick_stairs": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:packed_ice_brick_stairs_from_packed_ice_bricks_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:packed_ice_brick_stairs_from_packed_ice_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:packed_ice_brick_wall": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:packed_ice_brick_wall_from_packed_ice_bricks_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:packed_ice_brick_wall_from_packed_ice_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:packed_ice_bricks": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:packed_ice_bricks_from_packed_ice_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_brick_slab": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_brick_slab_from_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_brick_slab_from_polished_calcite_bricks_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_brick_slab_from_polished_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_brick_stairs": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_brick_stairs_from_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_brick_stairs_from_polished_calcite_bricks_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_brick_stairs_from_polished_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_brick_wall": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_brick_wall_from_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_brick_wall_from_polished_calcite_bricks_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_brick_wall_from_polished_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_bricks": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_bricks_from_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_bricks_from_polished_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_from_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_slab": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_slab_from_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_slab_from_polished_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_stairs": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_stairs_from_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_stairs_from_polished_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_wall": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_wall_from_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:polished_calcite_wall_from_polished_calcite_stonecutting": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:snow_brick_slab": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:snow_brick_stairs": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:snow_brick_wall": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:snow_bricks": {
             "kind": "deferred",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "sleeping-skips-the-night:mechanic/sleeping": {
             "kind": "deferred",
             "reason": "Players asleep in the share the players_sleeping_percentage rule names skip the night after 100 ticks, waking to morning with the rain stopped; a bed takes a sleeper only at night or in a thunderstorm and with no monster nearby. Observed: the monsters that keep a player up miss minecraft:frostbite and add none.",
-            "reference": "Java 26.4-rc-1"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         }
     },
     "items.behavior": {

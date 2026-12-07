@@ -10,6 +10,7 @@ import { loadJavaEntityAttributes } from '../goldens.ts';
 import { isRecord } from '../isRecord.ts';
 import { unpackVanillaDatapack } from '../javaDatapack.ts';
 import { javaOperations, pinnedJavaClass } from '../javaClassFile.ts';
+import { parityJavaDataVersion } from '../javaRelease.ts';
 import { serverContent } from '../serverStack.ts';
 import {
     javaEffectImmunities,
@@ -45,6 +46,18 @@ const javaMethod = (className: string, method: string) => {
     const found = javaMethodOf(className, method);
     if (found === undefined) throw new Error(`${className} declares no ${method}`);
     return found.method;
+};
+
+/**
+ * The entity type tag `Entity.canFreeze` refuses the cold to: 26.3's `freeze_immune_entity_types`,
+ * which 26.4 renames `immune_to_freezing`.
+ */
+const javaFreezeImmuneTag = (): string => {
+    const tag = javaOperations(javaMethod(ENTITY, 'canFreeze')).find(
+        (operation) => operation.kind === 'field' && operation.target.startsWith('EntityTypeTags.')
+    );
+    if (tag?.kind !== 'field') throw new Error('Entity.canFreeze reads no entity type tag');
+    return `minecraft:${tag.target.slice('EntityTypeTags.'.length).toLowerCase()}`;
 };
 
 /** A number a Java method pushes beside a call, or a throw naming what was missing. */
@@ -250,7 +263,7 @@ const immunityScenarios: readonly BehaviorScenario<EntitySubject>[] = [
         name: 'effect-immunity',
         java: "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest.",
         reference:
-            'Java LivingEntity.canBeAffected (entity type tags immune_to_infested, immune_to_oozing, ignores_poison_and_regen) and its overrides in Spider, WitherBoss, WitherSkeleton, Parched and AbstractNautilus, read from the pinned jar',
+            "Java LivingEntity.canBeAffected (26.3's entity type tags immune_to_infested, immune_to_oozing and ignores_poison_and_regen with its overrides in Spider, WitherBoss, WitherSkeleton, Parched and AbstractNautilus; 26.4's immune_to_ tag for each effect), read from the pinned jar",
         subjects: () =>
             livingSubjects().filter(
                 (subject) =>
@@ -263,7 +276,7 @@ const immunityScenarios: readonly BehaviorScenario<EntitySubject>[] = [
             const java = javaEffectImmunities(subject.javaId, (tag) => javaInTag(subject.javaId, tag));
             const probes = javaEffectsNamedByCanBeAffected(livingSubjects().map((entry) => entry.javaId));
             const refused = inSandbox(subject.bedrock, 'air', ({ entity }) =>
-                probes.filter((effect) => !acceptsStatusEffect(entity.instance, effect))
+                probes.filter((effect) => !acceptsStatusEffect(entity.instance, effect, parityJavaDataVersion()))
             );
             if (typeof refused === 'string') return refused;
             const server = new Set(refused);
@@ -275,7 +288,7 @@ const immunityScenarios: readonly BehaviorScenario<EntitySubject>[] = [
     },
     {
         name: 'freeze-immunity',
-        java: "A fully frozen living entity in powder snow takes Java's freezing blow every 40 ticks: nothing for a type in freeze_immune_entity_types or a skeleton, which Skeleton.canFreeze refuses, 5 for a type in freeze_hurts_extra_types, and 1 for the rest.",
+        java: "A fully frozen living entity in powder snow takes Java's freezing blow every 40 ticks: nothing for a type in the tag Entity.canFreeze reads (freeze_immune_entity_types, immune_to_freezing from 26.4) or a skeleton, which Skeleton.canFreeze refuses, 5 for a type in freeze_hurts_extra_types, and 1 for the rest.",
         reference:
             'Java LivingEntity.aiStep (ticksFrozen, isFullyFrozen, tickCount % 40, freeze 1 or 5 for the entity type tag freeze_hurts_extra_types), Entity.canFreeze (entity type tag freeze_immune_entity_types) and Skeleton.canFreeze, read from the pinned jar; issue #3150',
         subjects: livingSubjects,
@@ -288,7 +301,7 @@ const immunityScenarios: readonly BehaviorScenario<EntitySubject>[] = [
             const freezes = javaMethodOf(javaEntityClassName(subject.javaId), 'canFreeze');
             const immune =
                 javaHurtOnlyByPlayers(subject.javaId) ||
-                javaInTag(subject.javaId, 'minecraft:freeze_immune_entity_types') ||
+                javaInTag(subject.javaId, javaFreezeImmuneTag()) ||
                 (freezes !== undefined &&
                     freezes.method.calls.length === 0 &&
                     pushedNumbers(freezes.method).join() === '0');
@@ -599,10 +612,18 @@ const JAVA_EXPLOSIONS: Readonly<Record<string, JavaExplosion>> = {
         power: () => javaSulfurCubeExplosion('power'),
         fuse: () => javaSulfurCubeExplosion('fuse')
     },
-    // WitherSkull.onHit explodes on impact with power 1.
+    // WitherSkull.onHit explodes on impact with power 1; 26.4 moves the explosion into WitherSkull.explode.
     'minecraft:wither_skull': {
         group: 'minecraft:exploding',
-        power: () => javaEntityNumber('minecraft:wither_skull', 'onHit', '.getZ', 'after'),
+        power: () =>
+            javaEntityNumber(
+                'minecraft:wither_skull',
+                pinnedJavaClass(javaEntityClassName('minecraft:wither_skull')).some((entry) => entry.name === 'explode')
+                    ? 'explode'
+                    : 'onHit',
+                '.getZ',
+                'after'
+            ),
         fuse: () => 0
     }
 };
@@ -613,7 +634,7 @@ const explosionScenarios: readonly BehaviorScenario<EntitySubject>[] = [
         name: 'explosion-power-and-fuse',
         java: "An entity that explodes does so with Java's power after Java's fuse: a creeper 3 after 30 ticks, primed TNT 4 after 80, an end crystal 6 at once.",
         reference:
-            'Java Creeper.<init> (explosionRadius, maxSwell), PrimedTnt.<init> (explosionPower, setFuse), EndCrystal.hurtServer, LargeFireball.<init>, MinecartTNT.<init> and primeFuse, WitherSkull.onHit, and SulfurCube.primeTime with the datapack explosive sulfur_cube_archetype, read from the pinned jar; issue #3150',
+            'Java Creeper.<init> (explosionRadius, maxSwell), PrimedTnt.<init> (explosionPower, setFuse), EndCrystal.hurtServer, LargeFireball.<init>, MinecartTNT.<init> and primeFuse, WitherSkull.onHit (WitherSkull.explode from 26.4), and SulfurCube.primeTime with the datapack explosive sulfur_cube_archetype, read from the pinned jar; issue #3150',
         subjects: () => entitiesDeclaring('minecraft:explode'),
         idOf: (subject) => subject.javaId,
         aspects: () => ['minecraft:explode'],
