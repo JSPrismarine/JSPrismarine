@@ -43,7 +43,7 @@ export interface CameraAimAssistItemSetting {
  * Strings are a varuint32 byte length followed by UTF-8.
  * {@link https://mojang.github.io/bedrock-protocol-docs/1.26.60/types/camera-aim-assist-preset-definition/}
  */
-export default class CameraAimAssistPresetDefinition extends NetworkStructure {
+export default class CameraAimAssistPresetDefinition extends NetworkStructure<BinaryStream> {
     /**
      * Creates a preset. Every parameter has a default so the static `deserialize` can construct
      * an empty instance before reading the stream.

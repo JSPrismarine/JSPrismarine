@@ -173,7 +173,7 @@ export interface PrimitiveShapeDataFields {
  * 2225 alike (`docs/research/protocol-2225-delta.md`, "Enum and data changes outside the packet layer").
  * {@link https://mojang.github.io/bedrock-protocol-docs/1.26.60/types/primitive-shape-data-payload/}
  */
-export default class PrimitiveShapeData extends NetworkStructure implements PrimitiveShapeDataFields {
+export default class PrimitiveShapeData extends NetworkStructure<BinaryStream> implements PrimitiveShapeDataFields {
     public networkId: bigint;
     public shapeType?: PrimitiveShapeType;
     public location?: Vec3;

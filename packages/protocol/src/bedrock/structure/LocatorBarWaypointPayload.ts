@@ -24,7 +24,7 @@ export enum ServerWaypointGroupAction {
  *    `Compression`; for a value below 128 the varuint and the byte are the same.
  * {@link https://mojang.github.io/bedrock-protocol-docs/1.26.51/types/locator-bar-waypoint-payload/}
  */
-export default class LocatorBarWaypointPayload extends NetworkStructure {
+export default class LocatorBarWaypointPayload extends NetworkStructure<BinaryStream> {
     /**
      * Creates an entry from its fields. Every parameter has a default so the static
      * `deserialize` can construct an empty instance before reading the stream.

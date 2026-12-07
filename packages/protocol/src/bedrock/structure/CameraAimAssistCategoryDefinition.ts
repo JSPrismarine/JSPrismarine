@@ -14,7 +14,7 @@ import type BinaryStream from '@jsprismarine/binaryutils';
  * 1. `priorities`: a {@link CameraAimAssistCategoryPriorities}.
  * {@link https://mojang.github.io/bedrock-protocol-docs/1.26.60/types/camera-aim-assist-category-definition/}
  */
-export default class CameraAimAssistCategoryDefinition extends NetworkStructure {
+export default class CameraAimAssistCategoryDefinition extends NetworkStructure<BinaryStream> {
     /**
      * Creates a category. Both parameters have a default so the static `deserialize` can
      * construct an empty instance before reading the stream.

@@ -10,7 +10,7 @@ import type BinaryStream from '@jsprismarine/binaryutils';
  * needs a new batch with a new center.
  * {@link https://mojang.github.io/bedrock-protocol-docs/1.26.51/types/sub-chunk-pos-offset/}
  */
-export default class SubChunkPosOffset extends NetworkStructure {
+export default class SubChunkPosOffset extends NetworkStructure<BinaryStream> {
     public constructor(
         public x = 0,
         public y = 0,

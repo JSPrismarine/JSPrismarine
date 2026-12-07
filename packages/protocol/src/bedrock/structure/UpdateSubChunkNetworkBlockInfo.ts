@@ -14,7 +14,7 @@ import type BinaryStream from '@jsprismarine/binaryutils';
  * a block).
  * {@link https://mojang.github.io/bedrock-protocol-docs/1.26.60/types/update-sub-chunk-network-block-info/}
  */
-export default class UpdateSubChunkNetworkBlockInfo extends NetworkStructure {
+export default class UpdateSubChunkNetworkBlockInfo extends NetworkStructure<BinaryStream> {
     /**
      * Creates a block change entry.
      * @param position - `Pos`, the absolute block position.

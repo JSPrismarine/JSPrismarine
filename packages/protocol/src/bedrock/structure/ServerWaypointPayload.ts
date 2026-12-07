@@ -36,7 +36,7 @@ export interface WorldPosition {
  * Each optional field is a presence byte, then the value when the byte is 1.
  * {@link https://mojang.github.io/bedrock-protocol-docs/1.26.51/types/server-waypoint-payload/}
  */
-export default class ServerWaypointPayload extends NetworkStructure {
+export default class ServerWaypointPayload extends NetworkStructure<BinaryStream> {
     /**
      * Creates a payload from its fields. Every parameter has a default so the static
      * `deserialize` can construct an empty instance before reading the stream. An optional

@@ -7,7 +7,7 @@ import NetworkStructure from '../../NetworkStructure';
  * must go through the unsigned writers; the signed ones throw a RangeError at 2^63.
  * {@link https://mojang.github.io/bedrock-protocol-docs/1.26.51/types/mce-uuid/}
  */
-export default class UUID extends NetworkStructure {
+export default class UUID extends NetworkStructure<BinaryStream> {
     /**
      * Creates a UUID from its two halves.
      * @param most - `Most Significant Bits`, in `[0, 2^64)`.

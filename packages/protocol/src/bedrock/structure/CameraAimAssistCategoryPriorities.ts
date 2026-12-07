@@ -30,7 +30,7 @@ export interface CameraAimAssistPriority {
  * priority as a little-endian int32.
  * {@link https://mojang.github.io/bedrock-protocol-docs/1.26.60/types/camera-aim-assist-category-priorities/}
  */
-export default class CameraAimAssistCategoryPriorities extends NetworkStructure {
+export default class CameraAimAssistCategoryPriorities extends NetworkStructure<BinaryStream> {
     /**
      * Creates a priority set. Every parameter has a default so the static `deserialize` can
      * construct an empty instance before reading the stream.

@@ -1,8 +1,10 @@
+import BinaryStream from '@jsprismarine/binaryutils';
 import { describe, expect, it } from 'vitest';
 
 import NetworkBinaryStream from './NetworkBinaryStream';
 import BlockPos from './bedrock/structure/BlockPos';
 import SerializedAbilityLayer from './bedrock/structure/SerializedAbilityLayer';
+import SubChunkPos from './bedrock/structure/SubChunkPos';
 import Vec3 from './bedrock/structure/Vec3';
 
 describe('NetworkStructure.deserialize', () => {
@@ -36,5 +38,23 @@ describe('NetworkStructure.deserialize', () => {
 
         expect(layer).toBeInstanceOf(SerializedAbilityLayer);
         expect(again.getBuffer()).toEqual(stream.getBuffer());
+    });
+
+    it('reads a plain BinaryStream into a structure that declares one', () => {
+        const stream = new BinaryStream();
+        new SubChunkPos(-3, 4, 100).serialize(stream);
+
+        const pos = SubChunkPos.deserialize(new BinaryStream(stream.getBuffer()));
+
+        expect(pos).toEqual(new SubChunkPos(-3, 4, 100));
+    });
+
+    it('takes only the stream the structure reads', () => {
+        // Never called: the directive is the assertion, and typecheck fails if it goes unused.
+        const readPlainStreamAsVec3 = (stream: BinaryStream): Vec3 =>
+            // @ts-expect-error Vec3 reads through NetworkBinaryStream, so a plain stream is refused.
+            Vec3.deserialize(stream);
+
+        expect(readPlainStreamAsVec3).toBeTypeOf('function');
     });
 });

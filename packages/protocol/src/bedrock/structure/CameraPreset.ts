@@ -166,7 +166,7 @@ export interface CameraPresetData {
  * trips the capture at both protocols.
  * {@link https://mojang.github.io/bedrock-protocol-docs/1.26.60/types/camera-presets/}
  */
-export default class CameraPreset extends NetworkStructure {
+export default class CameraPreset extends NetworkStructure<BinaryStream> {
     /**
      * Creates a preset. The default is an unnamed root preset with no optional field, so the
      * static `deserialize` can construct an instance before reading the stream.
