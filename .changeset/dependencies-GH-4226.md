@@ -1,9 +1,4 @@
 ---
-"@jsprismarine/addon-motd": patch
-"@jsprismarine/addon-multiverse": patch
-"@jsprismarine/addon-standard-placeholders": patch
-"@jsprismarine/addon-tab-list": patch
-"@jsprismarine/addon-tps-bar": patch
 "@jsprismarine/addon-tools": patch
 "@jsprismarine/advancements": patch
 "@jsprismarine/auth": patch
