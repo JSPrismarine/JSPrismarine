@@ -1021,6 +1021,7 @@
         "packages/prismarine/src/world/chunk/ChunkGeneration.ts",
         "packages/prismarine/src/world/chunk/SubChunk.ts",
         "packages/prismarine/src/world/chunk/biomePalette.ts",
+        "packages/prismarine/src/world/chunk/paletteIndices.ts",
         "packages/prismarine/src/world/contentAdapter.ts",
         "packages/prismarine/src/world/cooking.ts",
         "packages/prismarine/src/world/difficultyChange.ts",

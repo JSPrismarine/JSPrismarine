@@ -10,6 +10,15 @@ category: Errors
 These are the errors `@jsprismarine/lighting` throws. [The error reference](README.md) explains how to read an entry.
 
 <!-- fact:errors.page.lighting -->
+## `LIGHTING_INVALID_CHUNK_HEIGHTMAP`
+
+`A chunk light heightmap of {length} entries does not hold one for each of {expected} columns`
+
+Thrown as `LightingErrors.InvalidChunkHeightmap`, which extends `RangeError`.
+
+A chunk's light was handed over with a heightmap that does not hold one entry for each of
+the chunk's 256 block columns.
+
 ## `LIGHTING_INVALID_FLUSH_BUDGET`
 
 `Light flush budget {budget} is not a count of nodes`
@@ -25,6 +34,16 @@ The light engine was given a budget that is not a whole, non-negative number of 
 Thrown as `LightingErrors.InvalidLightLevel`, which extends `RangeError`.
 
 Code tried to store a light level that is not a whole number from 0 to the highest level.
+
+## `LIGHTING_INVALID_SECTION_LIGHT`
+
+`Section light of {byteLength} bytes is not one section of {expected} bytes`
+
+Thrown as `LightingErrors.InvalidSectionLight`, which extends `RangeError`.
+
+A section's light was handed over in a buffer that is not one section's packed levels, two
+cells per byte. The chunk light it came with was built by something other than
+`LightEngine.exportChunk`, or damaged on its way between threads.
 
 ## `LIGHTING_INVALID_SETTLE_BUDGET`
 
