@@ -97,13 +97,34 @@ describe('SubClientConnection', () => {
         ]);
     });
 
-    it('proves no identity key on a transport that leaves the proof to the encryption handshake', async () => {
+    it("takes a login bound to the primary's PlayFab id in place of a proven key", async () => {
         const { primary, subClient } = sharedConnection();
+        primary.playFabId = 'primary-playfab';
 
-        // The primary's key is proven by the handshake its login is answered with; a split screen
-        // player gets none.
-        expect(await primary.provesIdentityKey('key')).toBe(true);
+        expect(
+            await subClient.provesIdentityKey('key', { playFabId: 'own', primaryPlayFabId: 'primary-playfab' })
+        ).toBe(true);
+    });
+
+    it('refuses a login bound to another primary, or to none', async () => {
+        const { primary, subClient } = sharedConnection();
+        primary.playFabId = 'primary-playfab';
+
+        // A login recorded from somebody's split screen under another primary, and one recorded
+        // from somebody's own join, which names no primary.
+        expect(await subClient.provesIdentityKey('key', { playFabId: 'own', primaryPlayFabId: 'elsewhere' })).toBe(
+            false
+        );
+        expect(await subClient.provesIdentityKey('key', { playFabId: 'own', primaryPlayFabId: '' })).toBe(false);
         expect(await subClient.provesIdentityKey('key')).toBe(false);
+    });
+
+    it('does not take a transport that proves keys for proof of the split screen key', async () => {
+        const { subClient } = sharedConnection({ ...plainCapabilities, encrypted: true });
+
+        // The transport proved the primary's key while connecting; a split screen player's is
+        // another one, and only its binding speaks for it.
+        expect(await subClient.provesIdentityKey('key', { playFabId: 'own', primaryPlayFabId: 'x' })).toBe(false);
     });
 
     it('leaves the transport open and frees its sub-client id when its player leaves', () => {
