@@ -43,6 +43,26 @@ export interface LightSectionChanges {
     readonly block: ReadonlySet<number>;
 }
 
+/** One section's light, its levels packed two per byte as {@link LightSection.toBytes} writes them. */
+export interface SectionLight {
+    /** The section y, the block y shifted right by 4. */
+    readonly y: number;
+    readonly levels: Uint8Array<ArrayBuffer>;
+}
+
+/**
+ * A chunk column's light, as {@link LightEngine.exportChunk} takes it out of one engine and
+ * {@link LightEngine.adoptChunk} puts it into another. Plain data, so it crosses a thread.
+ */
+export interface ChunkLight {
+    /** One past the highest dampening block of each of the 256 block columns, `x * 16 + z`. */
+    readonly heightmap: Int32Array<ArrayBuffer>;
+    /** The block light sections that hold any light. */
+    readonly block: readonly SectionLight[];
+    /** The stored sky light sections; sky light at or above the heightmap is 15 and not stored. */
+    readonly sky: readonly SectionLight[];
+}
+
 /** The block light layer, which floods out of emitting blocks. */
 const BLOCK_LAYER = 0;
 /** The sky light layer, which floods down from the open sky. */
@@ -277,6 +297,83 @@ export class LightEngine {
         }
 
         this.seedNeighborBorders(chunkX, chunkZ);
+    }
+
+    /**
+     * A copy of the light this engine holds for a chunk, or undefined for one it does not hold.
+     * Sections that hold no light are left out.
+     *
+     * For {@link LightEngine.adoptChunk}, export only once the chunk's light has settled: flush
+     * until nothing is queued, as {@link firstLightOf} does. A queued node is not exported, and
+     * the adopting engine queues only the chunk's border, so light still on its way inside the
+     * chunk would never arrive.
+     * @param {number} chunkX - The chunk x.
+     * @param {number} chunkZ - The chunk z.
+     */
+    public exportChunk(chunkX: number, chunkZ: number): ChunkLight | undefined {
+        const column = this.columns.get(columnKeyOf(chunkX, chunkZ));
+        if (column === undefined) return undefined;
+
+        const sectionsOf = (sections: Map<number, LightSection>): SectionLight[] =>
+            [...sections]
+                .filter(([, section]) => !section.isEmpty())
+                .map(([y, section]) => ({ y, levels: section.toBytes() }));
+        return {
+            heightmap: column.heightmap.slice(),
+            block: sectionsOf(column.blockSections),
+            sky: sectionsOf(column.skySections)
+        };
+    }
+
+    /**
+     * Takes a chunk into the light model with light computed elsewhere, as a generation worker
+     * computes a chunk's first light with {@link firstLightOf}, instead of scanning it as
+     * {@link LightEngine.onChunkLoaded} does.
+     *
+     * That light was computed with no neighbors, so the light that crosses the chunk's border
+     * is still to come. Light only ever rises while a chunk floods for the first time, and each
+     * cell ends at its brightest path from a source whatever order the floods run in. Re-seeding
+     * the border planes therefore finishes the job and gives every cell the level a scan would
+     * have: the neighbors' planes into the chunk, as a scan does, and the chunk's own planes out
+     * of it, which a scan's own flood would have crossed. Only the border is queued, where a scan
+     * queues every source in the chunk.
+     *
+     * The light must be settled: exported after a flush that left nothing queued, as
+     * {@link firstLightOf} exports it. Only the border is queued here, so light still on its way
+     * inside the chunk would never arrive. The chunk's blocks must be the ones the light was
+     * computed from. A block that changed since goes through {@link LightEngine.onBlockChanged}
+     * after this call, as any later change does.
+     * @param {number} chunkX - The chunk x.
+     * @param {number} chunkZ - The chunk z.
+     * @param light - The chunk's light computed alone; its buffers are copied.
+     * @throws {RangeError} When the heightmap or a section is not the shape this engine stores.
+     */
+    public adoptChunk(chunkX: number, chunkZ: number, light: ChunkLight): void {
+        if (light.heightmap.length !== CHUNK_COLUMN_COUNT) {
+            throw new LightingErrors.InvalidChunkHeightmap({
+                length: light.heightmap.length,
+                expected: CHUNK_COLUMN_COUNT
+            });
+        }
+        const key = columnKeyOf(chunkX, chunkZ);
+        this.awaitingChunks.delete(key);
+
+        const column: LightColumn = {
+            heightmap: light.heightmap.slice(),
+            blockSections: new Map(light.block.map(({ y, levels }) => [y, LightSection.fromBytes(levels)])),
+            skySections: new Map(light.sky.map(({ y, levels }) => [y, LightSection.fromBytes(levels)]))
+        };
+        this.columns.set(key, column);
+        this.forgetLastColumn();
+
+        // A scan marks every section its flood writes; these were written somewhere else.
+        const baseX = chunkX * CHUNK_SIZE;
+        const baseZ = chunkZ * CHUNK_SIZE;
+        for (const sectionY of column.blockSections.keys()) this.markChanged(BLOCK_LAYER, baseX, sectionY, baseZ);
+        for (const sectionY of column.skySections.keys()) this.markChanged(SKY_LAYER, baseX, sectionY, baseZ);
+
+        this.seedNeighborBorders(chunkX, chunkZ);
+        this.seedOwnBorders(chunkX, chunkZ);
     }
 
     /**
@@ -609,29 +706,59 @@ export class LightEngine {
         this.seedBorderPlane(baseX, baseX + last, baseZ + CHUNK_SIZE, baseZ + CHUNK_SIZE);
     }
 
-    private seedBorderPlane(fromX: number, toX: number, fromZ: number, toZ: number): void {
+    /**
+     * Re-seeds the four edge planes of a chunk whose light arrived computed alone, from its own
+     * side, so its light flows into the neighbors it was computed without, as a scan's flood would
+     * have carried it across.
+     *
+     * Every lit cell of the planes is queued, sky light included, which a neighbor's plane is not:
+     * sky light that reached the edge sideways, under an overhang, would otherwise stop there. The
+     * sky sources of the edge columns are queued again too: computed alone, they reached only as
+     * high as the chunk's own columns, where a neighbor's taller column needs them as high as its own.
+     */
+    private seedOwnBorders(chunkX: number, chunkZ: number): void {
+        const baseX = chunkX * CHUNK_SIZE;
+        const baseZ = chunkZ * CHUNK_SIZE;
+        const last = CHUNK_SIZE - 1;
+
+        this.seedBorderPlane(baseX, baseX, baseZ, baseZ + last, true);
+        this.seedBorderPlane(baseX + last, baseX + last, baseZ, baseZ + last, true);
+        this.seedBorderPlane(baseX, baseX + last, baseZ, baseZ, true);
+        this.seedBorderPlane(baseX, baseX + last, baseZ + last, baseZ + last, true);
+    }
+
+    private seedBorderPlane(fromX: number, toX: number, fromZ: number, toZ: number, storedSky = false): void {
         const column = this.columnAt(fromX, fromZ);
         if (column === undefined) return;
 
         // Keep the former x/z/y enqueue order while avoiding an empty-height scan when no light
         // section exists there. Empty sections are dropped after their last level goes dark.
-        const blockSections = [...column.blockSections.entries()]
-            .filter(([, section]) => !section.isEmpty())
-            .sort(([a], [b]) => a - b);
+        const litSections = (sections: Map<number, LightSection>) =>
+            [...sections.entries()].filter(([, section]) => !section.isEmpty()).sort(([a], [b]) => a - b);
+        const blockSections = litSections(column.blockSections);
+        const skySections = storedSky && this.view.hasSkyLight ? litSections(column.skySections) : [];
 
         for (let x = fromX; x <= toX; x++) {
             for (let z = fromZ; z <= toZ; z++) {
-                for (const [sectionY, section] of blockSections) {
-                    const fromY = Math.max(this.view.minY, sectionY << 4);
-                    const toY = Math.min(this.view.maxY, (sectionY + 1) << 4);
-                    for (let y = fromY; y < toY; y++) {
-                        if (section.get(x & 15, y & 15, z & 15) > 1) {
-                            this.increaseQueues[BLOCK_LAYER].push(x, y, z);
-                        }
-                    }
-                }
-
+                this.seedLitCells(BLOCK_LAYER, blockSections, x, z);
+                this.seedLitCells(SKY_LAYER, skySections, x, z);
                 if (this.view.hasSkyLight) this.seedSkySources(x, z);
+            }
+        }
+    }
+
+    /** Queues every cell of one block column, in the given light sections, that holds more than 1. */
+    private seedLitCells(
+        layer: LightLayer,
+        sections: readonly (readonly [number, LightSection])[],
+        x: number,
+        z: number
+    ): void {
+        for (const [sectionY, section] of sections) {
+            const fromY = Math.max(this.view.minY, sectionY << 4);
+            const toY = Math.min(this.view.maxY, (sectionY + 1) << 4);
+            for (let y = fromY; y < toY; y++) {
+                if (section.get(x & 15, y & 15, z & 15) > 1) this.increaseQueues[layer].push(x, y, z);
             }
         }
     }

@@ -926,6 +926,7 @@ export class World implements Service {
                 lightChunks: () => this.lightChunks(),
                 shouldInitializeLight: (chunkX, chunkZ) => this.chunkNeedsLight(chunkX, chunkZ),
                 lightSectionAt: (chunkX, sectionY, chunkZ) => this.lightSectionPalette(chunkX, sectionY, chunkZ),
+                takeFirstLight: (chunkX, chunkZ) => this.getLoadedChunk(chunkX, chunkZ)?.takeFirstLight(),
                 randomTickSpeed: () => {
                     const [value] = this.getGameRuleManager().getGameRule(GameRules.RandomTickSpeed) ?? [];
                     return typeof value === 'number' ? value : DEFAULT_RANDOM_TICK_SPEED;
@@ -951,6 +952,12 @@ export class World implements Service {
             randomTickHandlers,
             blockTickHandlers,
             redstoneUpdateHandlers
+        });
+        // The generator lights the chunks it builds with this world's own numbers, so a chunk
+        // arrives with its first light and the light model adopts it instead of scanning it.
+        generator.useLightProperties?.(this.dimension.id, {
+            hasSkyLight: this.dimension.java.hasSkylight,
+            lightOf: (runtimeId) => this.systems.lightPropertiesOfRuntimeId(runtimeId)
         });
         // Logged once the store holds this world's inverse writer, as block writes are.
         this.blockUpdates.observer = (x, y, z, before, after) =>

@@ -11,7 +11,11 @@
  * the blocks its tile and its patches hold, so the server thread translates those entries
  * before the task leaves, and the worker looks each merged palette entry up by its key.
  */
+import type { BlockLightProperties, ChunkLight } from '@jsprismarine/lighting';
+import { isChunkLight } from '@jsprismarine/lighting/firstLight';
+
 import { isRecord } from '../../../utils/isRecord';
+import type { GeneratorLight } from '../../Generator';
 import type { BedrockSection } from './bedrockSections';
 import { isBedrockSections } from './bedrockSections';
 import type { MergeInputs } from './GenerationChunk';
@@ -35,6 +39,23 @@ export interface PaletteTranslation {
     readonly water: Uint8Array<ArrayBuffer>;
     /** Air's runtime id. */
     readonly air: number;
+    /** What each entry does to light, for the chunk's first light. Absent when the world gave none. */
+    readonly light?: PaletteLight;
+}
+
+/**
+ * What each entry of a {@link PaletteTranslation} does to light, in the dimension the chunk is for,
+ * as the world's own light model reads it.
+ */
+export interface PaletteLight {
+    /** Whether the dimension has a sky. */
+    readonly hasSkyLight: boolean;
+    /** The light each entry gives off, by entry. */
+    readonly emission: Uint8Array<ArrayBuffer>;
+    /** How much light each entry takes away, by entry. */
+    readonly dampening: Uint8Array<ArrayBuffer>;
+    /** What air does, for the slots of a section nothing was written to. */
+    readonly air: BlockLightProperties;
 }
 
 /** What a merged chunk task hands back: everything the server thread builds the chunk from. */
@@ -47,6 +68,8 @@ export interface MergedChunkParts {
     readonly entitySpawns: readonly RegionEntitySpawn[];
     /** The fluid ticks and post-processing marks asked for inside the chunk, in the order they were asked for. */
     readonly fluidTicks: readonly RegionFluidTick[];
+    /** The chunk's light computed alone, when the translation carried what blocks do to light. */
+    readonly light?: ChunkLight;
 }
 
 /**
@@ -57,7 +80,8 @@ export interface MergedChunkParts {
 export const translatePalette = (
     blocks: Iterable<RegionBlock>,
     translate: (block: RegionBlock) => { readonly runtimeId: number; readonly water: boolean },
-    air: number
+    air: number,
+    light?: GeneratorLight
 ): PaletteTranslation => {
     const keys: string[] = [];
     const runtimeIds: number[] = [];
@@ -72,8 +96,44 @@ export const translatePalette = (
         runtimeIds.push(translated.runtimeId);
         water.push(translated.water ? 1 : 0);
     }
-    return { keys, runtimeIds: Int32Array.from(runtimeIds), water: Uint8Array.from(water), air };
+    return {
+        keys,
+        runtimeIds: Int32Array.from(runtimeIds),
+        water: Uint8Array.from(water),
+        air,
+        ...(light === undefined ? {} : { light: paletteLightOf(runtimeIds, air, light) })
+    };
 };
+
+/**
+ * What each runtime id of a translation does to light, read once each from the world's light model.
+ * @param runtimeIds - The translation's runtime ids, by entry.
+ * @param air - Air's runtime id.
+ * @param light - The world's light model for the chunk's dimension.
+ */
+export const paletteLightOf = (runtimeIds: readonly number[], air: number, light: GeneratorLight): PaletteLight => {
+    const emission = new Uint8Array(runtimeIds.length);
+    const dampening = new Uint8Array(runtimeIds.length);
+    for (const [entry, runtimeId] of runtimeIds.entries()) {
+        const properties = light.lightOf(runtimeId);
+        emission[entry] = properties.lightEmission;
+        dampening[entry] = properties.lightDampening;
+    }
+    const { lightEmission, lightDampening } = light.lightOf(air);
+    return { hasSkyLight: light.hasSkyLight, emission, dampening, air: { lightEmission, lightDampening } };
+};
+
+/** Whether a light table that crossed a thread boundary is one. */
+const isPaletteLight = (value: unknown, entries: number): value is PaletteLight =>
+    isRecord(value) &&
+    typeof value.hasSkyLight === 'boolean' &&
+    value.emission instanceof Uint8Array &&
+    value.dampening instanceof Uint8Array &&
+    value.emission.length === entries &&
+    value.dampening.length === entries &&
+    isRecord(value.air) &&
+    typeof value.air.lightEmission === 'number' &&
+    typeof value.air.lightDampening === 'number';
 
 /**
  * Looks up each merged palette entry in the table, slot by slot.
@@ -106,7 +166,8 @@ export const isPaletteTranslation = (value: unknown): value is PaletteTranslatio
     value.water instanceof Uint8Array &&
     value.runtimeIds.length === value.keys.length &&
     value.water.length === value.keys.length &&
-    typeof value.air === 'number';
+    typeof value.air === 'number' &&
+    (value.light === undefined || isPaletteLight(value.light, value.keys.length));
 
 /** Whether a worker's answer to a merged chunk task has the parts a chunk is built from. */
 export const isMergedChunkParts = (value: unknown): value is MergedChunkParts =>
@@ -115,7 +176,8 @@ export const isMergedChunkParts = (value: unknown): value is MergedChunkParts =>
     Array.isArray(value.blockEntities) &&
     Array.isArray(value.entitySpawns) &&
     isOptionalFluidTickList(value.fluidTicks) &&
-    Array.isArray(value.fluidTicks);
+    Array.isArray(value.fluidTicks) &&
+    (value.light === undefined || isChunkLight(value.light));
 
 /**
  * Lays a chunk's own feature writes and its neighbors' patches over its terrain.

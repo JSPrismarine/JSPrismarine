@@ -28,6 +28,9 @@ import { findJavaWorldgenSources } from './javaWorldgenSources';
 import { loadJavaWorldgenRegistries } from './javaWorldgenData';
 import type { JavaWorldgenRegistries } from './javaWorldgenData';
 import { ChunkCompletionQueue } from '../../ChunkCompletionQueue';
+import type { WorldSystemsView } from '../../WorldSystems';
+import { WorldSystems } from '../../WorldSystems';
+import { createTestWorld } from '@jsprismarine/engine-systems';
 
 const sources = findJavaWorldgenSources();
 const enabled = sources !== undefined;
@@ -355,6 +358,60 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
         },
         CHUNK_TIMEOUT
     );
+
+    describe("a decorated chunk's first light from a stage worker", () => {
+        let chunk: Chunk | undefined;
+        /** A world of the one chunk, which takes its first light from `takeFirstLight` when given. */
+        const worldOf = (takeFirstLight?: WorldSystemsView['takeFirstLight']) =>
+            new WorldSystems({
+                view: {
+                    dimension: Dimensions.Overworld,
+                    blockAt: (x, y, z) => {
+                        if (chunk === undefined || x >> 4 !== 0 || z >> 4 !== 0) return undefined;
+                        const block = chunk.getBlock(x & 15, y, z & 15);
+                        return { name: block.name, states: block.properties };
+                    },
+                    loadedChunks: () => [{ x: 0, z: 0 }],
+                    ...(takeFirstLight === undefined ? {} : { takeFirstLight })
+                },
+                world: createTestWorld()
+            });
+        const scanned = worldOf();
+
+        beforeAll(async () => {
+            const generator = new DataDrivenGenerator({
+                registries,
+                stages: { pipeline: defaultChunkPipeline(), workers: 1 }
+            });
+            // A world holds the per-stem view, so the light hook has to reach the generator
+            // through it, as `useStoredChunks` does.
+            const overworld = generator.forStem({
+                noiseSettings: 'minecraft:overworld',
+                biomeSource: { type: 'minecraft:multi_noise', preset: 'minecraft:overworld' },
+                dimension: Dimensions.Overworld
+            });
+            overworld.useLightProperties?.(Dimensions.Overworld.id, {
+                hasSkyLight: true,
+                lightOf: (runtimeId) => scanned.lightPropertiesOfRuntimeId(runtimeId)
+            });
+            try {
+                chunk = await overworld.generateChunk(0, 0, SEED);
+            } finally {
+                generator.stopGenerating();
+            }
+        }, CHUNK_TIMEOUT);
+
+        it('arrives through forStem with the light a scan of the chunk gives', () => {
+            const adopted = worldOf(() => chunk?.takeFirstLight());
+            scanned.onChunkLoaded(0, 0);
+            adopted.onChunkLoaded(0, 0);
+            scanned.lighting.flush();
+            adopted.lighting.flush();
+
+            expect(adopted.firstLightCounts).toEqual({ adopted: 1, scanned: 0 });
+            expect(adopted.lighting.exportChunk(0, 0)).toEqual(scanned.lighting.exportChunk(0, 0));
+        });
+    });
 
     it("answers an explorer map's biome and structure lookups through forStem as itself", () => {
         // A world holds the per-stem view rather than the generator, so a lookup the view does not

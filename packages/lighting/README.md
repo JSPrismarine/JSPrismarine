@@ -139,10 +139,19 @@ recorded and counted in `deferred`. `onChunkLoaded` computes the new chunk's lig
 across the border of every loaded neighbor, which is what finishes the propagation that stopped
 there.
 
+**Light computed elsewhere** comes in through `adoptChunk`. `firstLightOf`, from
+`@jsprismarine/lighting/firstLight`, lights one chunk with a fresh engine and no neighbors, which
+a generation worker can run on the chunk it just built. `exportChunk` takes the result out as plain
+data that crosses a thread. `adoptChunk` installs it and re-seeds the border planes both ways: the
+neighbors' planes into the chunk, as `onChunkLoaded` does, and the chunk's own planes out of it,
+sky light included. Light only rises while a chunk floods for the first time, and each cell ends at
+its brightest path from a source whatever order the floods run in. So the adopting engine floods
+only the border and ends at the levels a scan gives.
+
 ## Decisions this package makes
 
 - **The server announces chunks.** The engine stores light only in columns it was given through
-  `onChunkLoaded`, and `onChunkUnloaded` drops a column's light. A chunk the view can read but the
+  `onChunkLoaded` or `adoptChunk`, and `onChunkUnloaded` drops a column's light. A chunk the view can read but the
   engine has not been told about is treated as unloaded. One entry point for a chunk is simpler to
   reason about than lazily inventing a heightmap for a column nobody declared.
 - **Callers choose which loaded chunks need light, and when.** The Prismarine world announces the

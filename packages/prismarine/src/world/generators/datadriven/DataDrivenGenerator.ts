@@ -98,6 +98,7 @@ import type {
     ChunkRequestOptions,
     GenerationControl,
     Generator,
+    GeneratorLight,
     LocateTagRegistry,
     StructureSearchRequest,
     StructureSearchResult,
@@ -111,6 +112,7 @@ import { GenerationQueue } from './GenerationQueue';
 import { urgencyAround } from './urgencyAround';
 import type { BedrockSection, BedrockSectionsInput } from './bedrockSections';
 import { buildBedrockSections, isBedrockSections } from './bedrockSections';
+import { lightSections } from './sectionsLight';
 import { carveColumn } from './carveColumn';
 import { GenerationRegion, paletteOfWrites, TRANSFER_ONLY_FIELDS } from './GenerationRegion';
 import { packFeaturePatches, unpackFeaturePatches } from './featurePatchWire';
@@ -982,6 +984,13 @@ export class DataDrivenGenerator implements Generator {
     private readonly sharedTerrainTileStore: SharedTerrainTileStore | undefined;
     /** Reuses a bounded number of chunk-local caches in this worker's serialized terrain tasks. */
     private readonly sampleContexts = new SampleContextPool();
+    /**
+     * What blocks do to light in each dimension a world told this generator about, by dimension
+     * id. A chunk of a dimension with an entry arrives with its first light computed in the
+     * worker that built it.
+     */
+    private readonly light = new Map<string, GeneratorLight>();
+
     /** The save's stored chunks per dimension, as the provider last handed them over. */
     private readonly storedChunks = new Map<string, StoredChunkReader>();
     /**
@@ -1489,6 +1498,11 @@ export class DataDrivenGenerator implements Generator {
         this.storedChunks.set(this.defaultKey.dimension.id, stored);
     }
 
+    /** @inheritDoc */
+    public useLightProperties(dimensionId: string, light: GeneratorLight): void {
+        this.light.set(dimensionId, light);
+    }
+
     /**
      * The old chunks of a pipeline's dimension, or undefined when no provider has said what the
      * save holds, which is every generator outside a running world.
@@ -1530,6 +1544,7 @@ export class DataDrivenGenerator implements Generator {
             },
             generateChunk: (cx, cz, seed = 0n, _config, options) => this.generateUnder(key, cx, cz, seed, options),
             useStoredChunks: (stored) => this.storedChunks.set(key.dimension.id, stored),
+            useLightProperties: (dimensionId, light) => this.useLightProperties(dimensionId, light),
             raiseUrgency: (cx, cz, urgency) => this.raiseUrgencyUnder(key, cx, cz, urgency),
             surfaceAt: (x, z, seed = 0n) => this.surfaceUnder(key, x, z, seed),
             spawnChunk: (seed = 0n) => this.spawnChunkUnder(key, seed),
@@ -3365,6 +3380,7 @@ export class DataDrivenGenerator implements Generator {
         // The constructor is a load rather than a write, so nothing has told the chunk it is
         // unsaved. A generated chunk is exactly the thing that has never been written to disk.
         chunk.markChanged();
+        if (parts.light !== undefined) chunk.setFirstLight(parts.light);
 
         this.recordBlockEntities(parts.blockEntities, chunk, pipeline);
         this.recordEntitySpawns(parts.entitySpawns, chunk);
@@ -3538,7 +3554,8 @@ export class DataDrivenGenerator implements Generator {
             translation: translatePalette(
                 [tile.palette, ...patches.map((patch) => paletteOfWrites(patch.blocks))].flat(),
                 (block) => this.bedrockOf(block, pipeline, air),
-                air
+                air,
+                this.light.get(pipeline.dimension.id)
             )
         };
 
@@ -3585,20 +3602,21 @@ export class DataDrivenGenerator implements Generator {
 
         const { palette, slots, columnTops } = final.centerBlockSlots();
         const { runtimeIds, waterSlots } = translateSlots(palette, input.translation);
-        return this.partsOf(
-            final,
-            pipeline,
-            buildBedrockSections({
-                kind: 'bedrock-sections',
-                slots,
-                columnTops,
-                runtimeIds,
-                waterSlots,
-                air: input.translation.air,
-                minY: pipeline.dimension.minY,
-                height: pipeline.dimension.height
-            })
-        );
+        const sections = buildBedrockSections({
+            kind: 'bedrock-sections',
+            slots,
+            columnTops,
+            runtimeIds,
+            waterSlots,
+            air: input.translation.air,
+            minY: pipeline.dimension.minY,
+            height: pipeline.dimension.height
+        });
+        const parts = this.partsOf(final, pipeline, sections);
+        // The chunk's first light, from the blocks just built, so the server thread adopts it
+        // rather than scanning the chunk (#4127).
+        const light = lightSections(cx, cz, sections, input.translation, pipeline.dimension);
+        return light === undefined ? parts : { ...parts, light };
     }
 
     /**

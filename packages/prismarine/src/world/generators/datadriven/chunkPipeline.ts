@@ -26,6 +26,7 @@
  * parsed registries in 75 ms against 540 reading the 1514 files each.
  */
 import { buildBedrockSections, isBedrockSectionsInput, sectionBuffers } from './bedrockSections';
+import { chunkLightBuffers } from '@jsprismarine/lighting/firstLight';
 import type { GenerationResult, GenerationTask, WorkerPipeline } from '@jsprismarine/chunkgen';
 
 import type { PipelineKey, TerrainTaskInput } from './DataDrivenGenerator';
@@ -388,7 +389,13 @@ export const createGenerationPipeline = (setup: unknown): WorkerPipeline => {
             // apart: it merged, then sent the merged slots here for the block pass.
             if (task.status === 'full' && isMergedChunkInput(task.input)) {
                 const parts = generator.buildMergedChunk(task.chunkX, task.chunkZ, task.input);
-                return { payload: parts, transferList: sectionBuffers(parts.sections) };
+                return {
+                    payload: parts,
+                    transferList: [
+                        ...sectionBuffers(parts.sections),
+                        ...(parts.light === undefined ? [] : chunkLightBuffers(parts.light))
+                    ]
+                };
             }
 
             // The block pass of a chunk's translation, which reads no generator state at all.

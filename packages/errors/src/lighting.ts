@@ -137,10 +137,85 @@ class InvalidSettleBudget extends JSPrismarineRangeError {
     }
 }
 
+/**
+ * A section's light was handed over in a buffer that is not one section's packed levels, two
+ * cells per byte. The chunk light it came with was built by something other than
+ * `LightEngine.exportChunk`, or damaged on its way between threads.
+ */
+class InvalidSectionLight extends JSPrismarineRangeError {
+    public static get code(): 'LIGHTING_INVALID_SECTION_LIGHT' {
+        return 'LIGHTING_INVALID_SECTION_LIGHT';
+    }
+    public static get domain(): 'lighting' {
+        return 'lighting';
+    }
+    public static get template(): 'Section light of {byteLength} bytes is not one section of {expected} bytes' {
+        return 'Section light of {byteLength} bytes is not one section of {expected} bytes';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/lighting#lighting-invalid-section-light' {
+        return 'https://jsprismarine.dev/errors/lighting#lighting-invalid-section-light';
+    }
+
+    public override readonly code = 'LIGHTING_INVALID_SECTION_LIGHT';
+    public override readonly docs = 'https://jsprismarine.dev/errors/lighting#lighting-invalid-section-light';
+    readonly #params: { readonly byteLength: unknown; readonly expected: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly byteLength: unknown; readonly expected: unknown }, options?: ErrorOptions) {
+        super(
+            `Section light of ${String(params?.byteLength)} bytes is not one section of ${String(params?.expected)} bytes`,
+            options
+        );
+        this.#params = params ?? { byteLength: undefined, expected: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A chunk's light was handed over with a heightmap that does not hold one entry for each of
+ * the chunk's 256 block columns.
+ */
+class InvalidChunkHeightmap extends JSPrismarineRangeError {
+    public static get code(): 'LIGHTING_INVALID_CHUNK_HEIGHTMAP' {
+        return 'LIGHTING_INVALID_CHUNK_HEIGHTMAP';
+    }
+    public static get domain(): 'lighting' {
+        return 'lighting';
+    }
+    public static get template(): 'A chunk light heightmap of {length} entries does not hold one for each of {expected} columns' {
+        return 'A chunk light heightmap of {length} entries does not hold one for each of {expected} columns';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/lighting#lighting-invalid-chunk-heightmap' {
+        return 'https://jsprismarine.dev/errors/lighting#lighting-invalid-chunk-heightmap';
+    }
+
+    public override readonly code = 'LIGHTING_INVALID_CHUNK_HEIGHTMAP';
+    public override readonly docs = 'https://jsprismarine.dev/errors/lighting#lighting-invalid-chunk-heightmap';
+    readonly #params: { readonly length: unknown; readonly expected: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly length: unknown; readonly expected: unknown }, options?: ErrorOptions) {
+        super(
+            `A chunk light heightmap of ${String(params?.length)} entries does not hold one for each of ${String(params?.expected)} columns`,
+            options
+        );
+        this.#params = params ?? { length: undefined, expected: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
 /** The errors `@jsprismarine/lighting` throws. */
 export const LightingErrors = Object.freeze({
     LightOutsideSection,
     InvalidFlushBudget,
     InvalidLightLevel,
-    InvalidSettleBudget
+    InvalidSettleBudget,
+    InvalidSectionLight,
+    InvalidChunkHeightmap
 });
