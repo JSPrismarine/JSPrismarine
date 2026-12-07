@@ -658,22 +658,40 @@ interface CraftIntoCandidate {
 }
 
 /**
- * The effects Java's `LivingEntity.canBeAffected` refuses a type in each entity type tag: the
- * silverfish infestation, the slime oozing, and an undead mob's poison and regeneration.
+ * The effects Java's `LivingEntity.canBeAffected` refuses a type in each entity type tag. 26.3
+ * names three tags: the silverfish's infestation, the slime's oozing, and an undead mob's poison
+ * and regeneration. 26.4 gives every immunity a tag of its own, `immune_to_<effect>`, and drops
+ * `ignores_poison_and_regen`. A release's datapack holds only its own tags, so one table serves
+ * both: membership in a tag the release lacks is never true.
  *
  * @javaSource LivingEntity.canBeAffected
  */
 const JAVA_TAG_EFFECT_IMMUNITIES: readonly (readonly [string, readonly string[]])[] = [
     ['minecraft:immune_to_infested', ['minecraft:infested']],
     ['minecraft:immune_to_oozing', ['minecraft:oozing']],
-    ['minecraft:ignores_poison_and_regen', ['minecraft:poison', 'minecraft:regeneration']]
+    ['minecraft:ignores_poison_and_regen', ['minecraft:poison', 'minecraft:regeneration']],
+    ['minecraft:immune_to_freezing', ['minecraft:freezing']],
+    ['minecraft:immune_to_regeneration', ['minecraft:regeneration']],
+    ['minecraft:immune_to_poison', ['minecraft:poison']],
+    ['minecraft:immune_to_wither', ['minecraft:wither']],
+    ['minecraft:immune_to_weakness', ['minecraft:weakness']]
 ];
 
 /**
- * The effects a Java class's own `canBeAffected` override refuses, by the entity type that runs
- * it: `Spider` (and the cave spider it is the parent of) poison, `WitherBoss` and
- * `WitherSkeleton` wither, `Parched` weakness, and `AbstractNautilus` poison. Java keeps these in
- * code, so the table is the only copy the server can read.
+ * 26.4 moves every effect immunity Java kept in a class's `canBeAffected` override into an
+ * `immune_to_` entity type tag, so a datapack decides them, and removes the overrides. First
+ * measured in 26.4 Pre-Release 1, data version 5131.
+ *
+ * @javaSee LivingEntity.canBeAffected
+ */
+export const SINCE_EFFECT_IMMUNITY_TAGS = 5131;
+
+/**
+ * The effects a Java class's own `canBeAffected` override refuses until
+ * {@link SINCE_EFFECT_IMMUNITY_TAGS}, by the entity type that runs it: `Spider` (and the cave
+ * spider it is the parent of) poison, `WitherBoss` and `WitherSkeleton` wither, `Parched`
+ * weakness, and `AbstractNautilus` poison. 26.3 keeps these in code, so the table is the only copy
+ * the server can read.
  */
 const JAVA_TYPE_EFFECT_IMMUNITIES: ReadonlyMap<string, readonly string[]> = new Map([
     ['minecraft:spider', ['minecraft:poison']],
@@ -696,30 +714,64 @@ const JAVA_TYPE_EFFECT_IMMUNITIES: ReadonlyMap<string, readonly string[]> = new 
  */
 export const SINCE_FREEZING_EFFECT = 5131;
 
-/** The effect 26.4 adds that freezes a body, and the entity type tag of the types it cannot reach. */
+/** The effect 26.4 adds that freezes a body. */
 const FREEZING_EFFECT = 'minecraft:freezing';
-const IMMUNE_TO_FREEZING_TAG = 'minecraft:immune_to_freezing';
+
+/**
+ * 26.4 Release Candidate 1 keeps a burning body from freezing: `Entity.canFreeze` refuses the cold
+ * while `Entity.isOnFire` is true, so it neither gathers cold nor takes the frozen blow. First
+ * measured in Release Candidate 1, data version 5134.
+ *
+ * @javaSee Entity.canFreeze
+ */
+export const SINCE_BURNING_STOPS_FREEZING = 5134;
+
+/**
+ * 26.4 Release Candidate 1 removes a hurting projectile that flies more than
+ * {@link HURTING_PROJECTILE_HEIGHT_MARGIN} blocks above the level's highest block, where 26.3 lets
+ * it fly on. First measured in Release Candidate 1, data version 5134.
+ *
+ * @javaSee AbstractHurtingProjectile.tick
+ */
+export const SINCE_HURTING_PROJECTILE_HEIGHT_KILL = 5134;
+
+/**
+ * How far above the level's highest block a hurting projectile may fly: the `30` that 26.4's
+ * `killIfTooHigh`, which its tick calls, adds to `getMaxY`. 26.3 has no such method to tag.
+ */
+const HURTING_PROJECTILE_HEIGHT_MARGIN = 30;
+
+/**
+ * The hurting projectiles whose 26.4 `killFromHeight` override sets off their impact explosion
+ * before they go: `LargeFireball`, `WitherSkull` (Bedrock spawns a dangerous skull as its own type)
+ * and the `AbstractWindCharge`s. A small fireball and a dragon fireball are only discarded. The
+ * overrides are new in 26.4, so the 26.3 jar has no member to tag.
+ */
+const EXPLODES_FROM_HEIGHT: ReadonlySet<string> = new Set([
+    'minecraft:fireball',
+    'minecraft:wither_skull',
+    'minecraft:wither_skull_dangerous',
+    'minecraft:wind_charge_projectile',
+    'minecraft:breeze_wind_charge_projectile'
+]);
 
 /**
  * Whether an active data-driven entity accepts the named status effect: not when its
  * `minecraft:mob_effect_immunity` names it, nor when Java's `canBeAffected` refuses it the
- * effect by its entity type tags or its class. From {@link SINCE_FREEZING_EFFECT} on, a type in
- * `#minecraft:immune_to_freezing` refuses the freezing effect.
+ * effect by its entity type tags or, before {@link SINCE_EFFECT_IMMUNITY_TAGS}, its class.
  *
  * @param dataVersion - The data version of the Java release the world runs; undefined runs 26.3's.
  * @javaSource LivingEntity.canBeAffected
  */
 export const acceptsStatusEffect = (entity: EntityInstance, identifier: string, dataVersion?: number): boolean => {
     const normalized = normalizeStatusEffectId(identifier);
-    if (JAVA_TYPE_EFFECT_IMMUNITIES.get(entity.type.identifier)?.includes(normalized) === true) return false;
-    for (const [tag, effects] of JAVA_TAG_EFFECT_IMMUNITIES)
-        if (effects.includes(normalized) && entity.hasTag(tag)) return false;
     if (
-        normalized === FREEZING_EFFECT &&
-        readsSince(dataVersion, SINCE_FREEZING_EFFECT) &&
-        entity.hasTag(IMMUNE_TO_FREEZING_TAG)
+        !readsSince(dataVersion, SINCE_EFFECT_IMMUNITY_TAGS) &&
+        JAVA_TYPE_EFFECT_IMMUNITIES.get(entity.type.identifier)?.includes(normalized) === true
     )
         return false;
+    for (const [tag, effects] of JAVA_TAG_EFFECT_IMMUNITIES)
+        if (effects.includes(normalized) && entity.hasTag(tag)) return false;
     const immunity = entity.componentParams('minecraft:mob_effect_immunity');
     if (!isRecord(immunity) || !Array.isArray(immunity.mob_effects)) return true;
     return !immunity.mob_effects.some(
@@ -4323,6 +4375,14 @@ export class EntityRuntime implements EntityScene {
     }
 
     /** Writes what a blow left of an entity's extra hearts, where {@link EntityRuntime.absorptionOf} reads them. */
+    /**
+     * Whether an entity accepts a status effect under the release the world runs, as
+     * {@link acceptsStatusEffect} answers it with the world's data version.
+     */
+    public acceptsEffect(entity: DataEntity, identifier: string): boolean {
+        return acceptsStatusEffect(entity.instance, identifier, this.world.level.javaDataVersion);
+    }
+
     /**
      * What an effect does as it takes hold or grows stronger, beyond its ticks: Absorption fills
      * the extra hearts to four a level, as `AbsorptionMobEffect.onEffectStarted` does, and Health
@@ -8555,7 +8615,8 @@ export class EntityRuntime implements EntityScene {
      * From {@link SINCE_FREEZING_EFFECT} on, the freezing effect adds a tick of cold of its own
      * each tick, keeps a body out of the snow from warming, and makes the blow 1.5. 26.4's
      * `FreezingMobEffect` adds that tick; the class is new in 26.4, so no tag can name it while
-     * 26.3 is the release the tags resolve in.
+     * 26.3 is the release the tags resolve in. From {@link SINCE_BURNING_STOPS_FREEZING} on, a
+     * burning body cannot freeze.
      *
      * @javaSource LivingEntity.aiStep
      */
@@ -8567,8 +8628,12 @@ export class EntityRuntime implements EntityScene {
             readsSince(this.world.level.javaDataVersion, SINCE_FREEZING_EFFECT) &&
             entity.body.statusEffects.has(FREEZING_EFFECT);
         if (!inSnow && !effect && frozen === 0) return;
+        // `Entity.isOnFire`: a fire-immune body is never on fire, whatever its fire ticks say.
+        const burning = entity.body.fireTicks > 0 && !entity.instance.hasComponent('minecraft:fire_immune');
         const canFreeze =
-            !this.wearsFreezeImmune(entity) && !entity.instance.senseDamage({ cause: 'freezing', amount: 1 }).blocked;
+            !this.wearsFreezeImmune(entity) &&
+            !(burning && readsSince(this.world.level.javaDataVersion, SINCE_BURNING_STOPS_FREEZING)) &&
+            !entity.instance.senseDamage({ cause: 'freezing', amount: 1 }).blocked;
         const cold = canFreeze ? Number(inSnow) + Number(effect) : 0;
         this.setFrozenTicks(entity.id, cold > 0 ? frozen + cold : frozen - 2);
         if (!canFreeze || this.frozenTicksOf(entity.id) < TICKS_REQUIRED_TO_FREEZE) return;
@@ -8882,6 +8947,7 @@ export class EntityRuntime implements EntityScene {
 
         const { body } = entity;
         const flight = projectileFlight(entity.identifier, params);
+        if (flight.order === 'hurting' && this.killedTooHigh(entity, params)) return;
         // Java's projectile classes read only water; the component's inertia counts any liquid.
         const inWater =
             body.conditions.has('in_water') || (flight.order === 'component' && body.conditions.has('in_lava'));
@@ -9429,6 +9495,33 @@ export class EntityRuntime implements EntityScene {
             );
 
         if (isRecord(onHit.wind_burst_on_hit)) this.explode(projectile.body);
+    }
+
+    /**
+     * The height check 26.4's hurting projectile tick runs before it moves, from
+     * {@link SINCE_HURTING_PROJECTILE_HEIGHT_KILL} on: a fireball, wither skull or wind charge whose
+     * block y is more than {@link HURTING_PROJECTILE_HEIGHT_MARGIN} above the level's highest block
+     * is removed. A large fireball, a wither skull and a wind charge go off as they would on impact
+     * first ({@link EXPLODES_FROM_HEIGHT}). The check (`killIfTooHigh`) is new in 26.4, so it is
+     * tagged by the tick that calls it.
+     *
+     * @returns Whether the projectile was removed.
+     * @javaSee AbstractHurtingProjectile.tick
+     */
+    private killedTooHigh(projectile: DataEntity, params: Record<string, unknown>): boolean {
+        if (!readsSince(this.world.level.javaDataVersion, SINCE_HURTING_PROJECTILE_HEIGHT_KILL)) return false;
+        // `Level.getMaxY` is the highest block, one below the level's exclusive `maxY`.
+        const highest = this.world.level.maxY - 1;
+        if (Math.floor(projectile.body.position.y) <= highest + HURTING_PROJECTILE_HEIGHT_MARGIN) return false;
+        if (EXPLODES_FROM_HEIGHT.has(projectile.identifier)) {
+            const onHit = isRecord(params.on_hit) ? params.on_hit : {};
+            const event = projectileHitEvent(onHit);
+            if (event?.projectile === true) projectile.instance.fire(event.event);
+            if (isRecord(onHit.wind_burst_on_hit) || this.waitsToExplode(projectile, onHit))
+                this.explode(projectile.body);
+        }
+        if (projectile.removed === undefined) this.remove(projectile.id, 'projectile_too_high');
+        return true;
     }
 
     /** Whether a projectile fired an event at itself on landing that lights its `minecraft:explode`, so it waits for the blast. */

@@ -527,6 +527,21 @@ describe('damage', () => {
         expect(load(golem).types.spawn('test:golem').damage({ cause: 'fall', amount: 6 }).amount).toBe(6);
     });
 
+    it("turns freezing aside for 26.4's immune_to_freezing tag, which replaces freeze_immune_entity_types", () => {
+        const bear = {
+            format_version: '1.26.50',
+            'minecraft:entity': {
+                description: { identifier: 'test:bear' },
+                components: { 'minecraft:health': { value: 20, max: 20 } }
+            }
+        };
+        const tagged = new EntityTypes({ tagLookup: () => ['minecraft:immune_to_freezing'] });
+        tagged.load([{ data: bear, pack: 'vanilla', path: 'entities/bear.json' }]);
+
+        expect(tagged.spawn('test:bear').damage({ cause: 'freezing', amount: 1 }).amount).toBe(0);
+        expect(load(bear).types.spawn('test:bear').damage({ cause: 'freezing', amount: 1 }).amount).toBe(1);
+    });
+
     it('fires the event a damage sensor names, applied on the next tick', () => {
         const { types } = load(creeper);
         const entity = types.spawn('test:creeper');

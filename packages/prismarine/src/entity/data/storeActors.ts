@@ -57,7 +57,6 @@ import { healthAttributesOf } from './actorView';
 import type { DataEntity, StatusEffectClock } from './DataEntity';
 import type { DamageRoute } from './damagePipeline';
 import { isDroppedItem } from './droppedItems';
-import { acceptsStatusEffect } from './EntityRuntime';
 import type { EntityBox } from './facts';
 import { boxOf } from './facts';
 import { actorMetadataProjection, applyActorMetadataProjection } from './actorMetadata';
@@ -352,7 +351,11 @@ export class StoreActor implements ShownActor {
      */
     public addStatusEffect(input: StatusEffectInput, notify = true): boolean {
         const id = normalizeStatusEffectId(input.id);
-        if (bedrockMobEffectId(id) === undefined || !acceptsStatusEffect(this.entity.instance, id)) return false;
+        if (
+            bedrockMobEffectId(id) === undefined ||
+            !this.getWorld().dataEntities().runtime.acceptsEffect(this.entity, id)
+        )
+            return false;
         // A restored effect, which `notify` leaves quiet, is not an addition the events tell of.
         const events = notify ? this.getServer().getKernel().events : undefined;
         let applied = input;

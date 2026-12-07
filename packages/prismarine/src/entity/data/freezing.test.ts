@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { definitionOf } from '../../content/ContentOptions';
 import { Item } from '../../item/Item';
-import { SINCE_FREEZING_EFFECT } from './EntityRuntime';
+import { SINCE_BURNING_STOPS_FREEZING, SINCE_FREEZING_EFFECT } from './EntityRuntime';
 import { FLOOR_Y, TestEntityWorld, entityFixture, entityFixtureStack } from './testing';
 
 const body = (extra: Record<string, unknown> = {}) => ({
@@ -20,6 +20,8 @@ interface FreezeOptions {
     readonly dataVersion?: number;
     /** Whether the body has the freezing effect from the start. */
     readonly effect?: boolean;
+    /** Whether the body is set burning for longer than the run. */
+    readonly burning?: boolean;
 }
 
 /** Stands one entity in powder snow for `ticks` and answers the freezing blows it took. */
@@ -52,6 +54,7 @@ const freeze = (identifier: string, ticks: number, snow = true, boots?: string, 
             showParticles: true,
             showIcon: true
         });
+    if (options.burning === true) entity.body.fireTicks = 1000;
     for (let tick = 1; tick <= ticks; tick += 1) {
         world.advance();
         fixture.runtime.tick(tick);
@@ -139,5 +142,15 @@ describe('the freezing effect', () => {
 
         expect(blows).toEqual([]);
         expect(fixture.runtime.frozenTicksOf(entity.id)).toBe(0);
+    });
+
+    it('freezes a burning body until 26.4 Release Candidate 1, which keeps it warm', () => {
+        const burning = (dataVersion: number) => ({ dataVersion, effect: true, burning: true });
+        const before = freeze('minecraft:pig', 160, false, undefined, burning(SINCE_FREEZING_EFFECT));
+        expect(before.fixture.runtime.frozenTicksOf(before.entity.id)).toBe(140);
+
+        const after = freeze('minecraft:pig', 160, false, undefined, burning(SINCE_BURNING_STOPS_FREEZING));
+        expect(after.fixture.runtime.frozenTicksOf(after.entity.id)).toBe(0);
+        expect(after.blows).toEqual([]);
     });
 });
