@@ -122,7 +122,7 @@
         "@jsprismarine/leveldb": "workspace:*",
         "@jsprismarine/nbt": "workspace:*",
         "@types/node": "26.6.11",
-        "glob": "15.0.0",
+        "glob": "15.0.2",
         "rimraf": "6.1.4",
         "tsx": "4.23.15",
         "typescript": "7.0.2",

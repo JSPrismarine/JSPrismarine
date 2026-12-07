@@ -65,7 +65,7 @@
         "@jsprismarine/prismarine": "workspace:*",
         "@types/node": "26.6.11",
         "@types/yargs": "17.0.35",
-        "glob": "15.0.0",
+        "glob": "15.0.2",
         "rimraf": "6.1.4",
         "typescript": "7.0.2",
         "vite": "8.4.1",
@@ -81,7 +81,7 @@
         "@jsprismarine/nethernet": "workspace:*",
         "@jsprismarine/protocol": "workspace:*",
         "@jsprismarine/raknet": "workspace:*",
-        "jose": "6.2.19",
+        "jose": "6.3.0",
         "yargs": "18.2.0"
     }
 }

@@ -95,7 +95,7 @@
     "homepage": "https://github.com/JSPrismarine/JSPrismarine/tree/master/packages/auth",
     "devDependencies": {
         "@types/node": "26.6.11",
-        "glob": "15.0.0",
+        "glob": "15.0.2",
         "prismarine-auth": "3.1.1",
         "rimraf": "6.1.4",
         "typescript": "7.0.2",
@@ -105,7 +105,7 @@
     "dependencies": {
         "@jsprismarine/errors": "workspace:*",
         "@jsprismarine/minecraft": "workspace:*",
-        "jose": "6.2.19"
+        "jose": "6.3.0"
     },
     "peerDependencies": {
         "prismarine-auth": "^3.1.1"
