@@ -1,6 +1,6 @@
 import type { Logger } from '@jsprismarine/logger';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
-import { withSubClientIds } from '@jsprismarine/protocol/NetworkPacket';
+import { readPacketHeader, withSubClientIds } from '@jsprismarine/protocol/NetworkPacket';
 
 import ClientConnection from './ClientConnection';
 import type { encodePacketBatch } from './encodePacketBatch';
@@ -232,9 +232,18 @@ export default class SubClientConnection extends ClientConnection {
         return this.primary.sendEncoded(packets, this.stamp(buffers), this.hasCompression, direct);
     }
 
+    /**
+     * Gives each packet this player's sub-client id in the sender bits. The target bits stay as
+     * the packet was encoded: the pinned servers name a split screen player there on the
+     * `AddPlayer` that shows it, whoever the packet is for.
+     * @bdsSee sub-client-join
+     */
     private stamp(buffers: readonly Buffer[]): Buffer[] {
         return buffers.map((buffer) =>
-            withSubClientIds(buffer, { senderSubClientId: this.subClientId, targetSubClientId: 0 })
+            withSubClientIds(buffer, {
+                senderSubClientId: this.subClientId,
+                targetSubClientId: readPacketHeader(buffer).targetSubClientId
+            })
         );
     }
 

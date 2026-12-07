@@ -51,6 +51,7 @@ const EYE_HEIGHT = 1.62;
 const FEET_ROUNDING = 1e-3;
 
 /** The Overworld's and the Nether's `Dimension ID`. */
+const OVERWORLD = 0;
 const NETHER = 1;
 
 /** The block position a packet carries for an action that concerns no block. */
@@ -2379,6 +2380,11 @@ const placeBoatOnWater: ExchangeScenario = {
  * player's in the sender bits. Its login gets no encryption handshake and no resource pack
  * exchange; `PlayStatus(LoginSuccess)` is followed by `StartGame`, and the spawn by
  * `PlayStatus(PlayerSpawn)` once it asked for a chunk radius.
+ *
+ * The `AddPlayer` that shows the split screen player names its sub-client id in the target bits,
+ * to the primary's client and to a watcher on a connection of its own alike. Only the primary's
+ * own `AddPlayer`s are kept: the split screen player is also shown the players already in, in an
+ * order of the server's own.
  */
 const subClientJoin: ExchangeScenario = {
     id: 'sub-client-join',
@@ -2387,10 +2393,20 @@ const subClientJoin: ExchangeScenario = {
         PlayStatusPacket: ['status', 'header.senderSubClientId', 'header.targetSubClientId'],
         ServerToClientHandshakePacket: ['header.senderSubClientId'],
         ResourcePacksInfoPacket: ['header.senderSubClientId'],
-        StartGamePacket: ['header.senderSubClientId', 'header.targetSubClientId']
+        StartGamePacket: ['header.senderSubClientId', 'header.targetSubClientId'],
+        AddPlayerPacket: ['header.senderSubClientId', 'header.targetSubClientId']
     },
+    keeps: (exchanged) => exchanged.name !== 'AddPlayerPacket' || exchanged.fields['header.senderSubClientId'] === 0,
+    watcher: { subjects: { AddPlayerPacket: ['header.senderSubClientId', 'header.targetSubClientId'] } },
     settleTicks: 20,
     async run(driver) {
+        // The split screen player spawns at the world's spawn, and the primary has to be near it to
+        // be shown it: the scenarios before this one may have left it elsewhere, even in the Nether.
+        await driver.command(`execute in overworld run tp ${driver.name} 0 -60 0`);
+        await driver.until(
+            () => driver.world.getDimension() === OVERWORLD && driver.client.getDimensionChange().getPending() === null,
+            'the primary never got back to the spawn'
+        );
         const player = driver.client.subClient({ subClientId: 1, displayName: 'ExchangeSub' });
         driver.record();
         let spawned = false;
@@ -2399,6 +2415,12 @@ const subClientJoin: ExchangeScenario = {
         });
         await driver.until(() => spawned, 'the split screen player spawned');
         await joining;
+        // Protocol 2259's pinned server shows the player only after it spawned.
+        const runtimeId = player.getStartGame()?.runtimeEntityId ?? 0n;
+        await driver.until(
+            () => driver.world.actor(runtimeId) !== undefined && driver.watcher?.world.actor(runtimeId) !== undefined,
+            'the split screen player was shown'
+        );
         await player.disconnect();
     }
 };

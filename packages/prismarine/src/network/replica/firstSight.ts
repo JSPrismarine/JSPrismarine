@@ -51,6 +51,8 @@ export interface SightIdentity {
     readonly name: string;
     readonly platformChatId: string;
     readonly device: Device | null;
+    /** The split screen player's sub-client id on the connection it shares, or 0 for a connection's own player. */
+    readonly subClientId: number;
     /** Whether the permission service lists the player as an operator. */
     readonly op: boolean;
     /** The command level the player runs at. */
@@ -204,33 +206,39 @@ const playerSight = (sight: Extract<FirstSight, { kind: 'player' }>, context: Pr
     const { runtimeId, view, player, identity } = sight;
     // `StorePlayer.platformChatId` is still empty because the login handler does not read the
     // client's platform online id yet. This sends what the player list sends.
+    const addPlayer = new AddPlayerPacket({
+        uuid: identity.uuid,
+        name: identity.name,
+        runtimeEntityId: runtimeId,
+        platformChatId: identity.platformChatId,
+        position: playerEyes(view),
+        // Players report their own movement every tick, so the server has no velocity to send.
+        motion: new Vector3(0, 0, 0),
+        pitch: view.pose.pitch,
+        yaw: view.pose.yaw,
+        headYaw: player.headYaw,
+        carriedItem: (sight.equipment.mainhand ?? Item.air()).toStackDescriptor(context),
+        gamemode: player.gamemode,
+        metadata: sight.metadata,
+        syncedProperties: new SyncedProperties(),
+        abilities: {
+            targetPlayerRawId: runtimeId,
+            playerPermission: identity.op ? PlayerPermissionLevel.OPERATOR : PlayerPermissionLevel.MEMBER,
+            commandPermission: commandPermissionOf(identity.commandLevel),
+            layers: []
+        },
+        links: [],
+        passengerOfBlock: null,
+        deviceId: identity.device?.id ?? '',
+        buildPlatform: shownBuildPlatformOf(identity.device)
+    });
+    // The pinned servers name a split screen player's sub-client id in the target bits of the
+    // `AddPlayer` that shows it, to every client: its own connection's other players and
+    // everyone else's. No other packet about the player carries it.
+    // @bdsSee sub-client-join
+    addPlayer.targetSubClientId = identity.subClientId;
     return [
-        new AddPlayerPacket({
-            uuid: identity.uuid,
-            name: identity.name,
-            runtimeEntityId: runtimeId,
-            platformChatId: identity.platformChatId,
-            position: playerEyes(view),
-            // Players report their own movement every tick, so the server has no velocity to send.
-            motion: new Vector3(0, 0, 0),
-            pitch: view.pose.pitch,
-            yaw: view.pose.yaw,
-            headYaw: player.headYaw,
-            carriedItem: (sight.equipment.mainhand ?? Item.air()).toStackDescriptor(context),
-            gamemode: player.gamemode,
-            metadata: sight.metadata,
-            syncedProperties: new SyncedProperties(),
-            abilities: {
-                targetPlayerRawId: runtimeId,
-                playerPermission: identity.op ? PlayerPermissionLevel.OPERATOR : PlayerPermissionLevel.MEMBER,
-                commandPermission: commandPermissionOf(identity.commandLevel),
-                layers: []
-            },
-            links: [],
-            passengerOfBlock: null,
-            deviceId: identity.device?.id ?? '',
-            buildPlatform: shownBuildPlatformOf(identity.device)
-        }),
+        addPlayer,
         // No adventure settings here: that packet describes only the client receiving it, so it
         // has no place in showing somebody else.
         abilitiesPacket({
