@@ -3,8 +3,9 @@
  * `docs/plans/llms-txt.md` plans. Each page staged from the repository gets a copy at its route with
  * `.md` appended, so `/guide/running` is also `/guide/running.md` and `/guide/` is `/guide/index.md`,
  * `/llms.txt` lists the site's pages in the format https://llmstxt.org/ describes,
- * `/llms-full.txt` holds the text of the documentation it lists outside `Optional` in one file, and
- * `/api/llms.txt` lists the API reference's packages.
+ * `/llms-full.txt` holds the text of the documentation it lists outside `Optional` in one file,
+ * `/<section>/llms-full.txt`, such as `/guide/llms-full.txt`, holds one section's share of that text,
+ * and `/api/llms.txt` lists the API reference's packages.
  *
  * The copies start from the staged Markdown, which already has its docs facts filled in and its
  * relative links pointed at site routes (see `assemble.mts`). This module only takes off what a model
@@ -180,6 +181,11 @@ export interface IndexSection {
     links: IndexLink[];
     /** Whether `/llms-full.txt` holds the text of the section's pages. */
     fullText?: boolean;
+    /**
+     * The site section the links come from, such as `guide` for each of the guide's groups. Its
+     * `/<dir>/llms-full.txt` holds the text of the pages these links open.
+     */
+    dir?: string;
 }
 
 /** What `/llms.txt` says, before its links are made absolute. */
@@ -289,14 +295,15 @@ export function llmsIndex(source: IndexSource): LlmsIndex {
                     links: group.items.flatMap((item) =>
                         pageLink(item.link, { title: item.text, note: item.description })
                     ),
-                    fullText: !section.lookup
+                    fullText: !section.lookup,
+                    dir: section.dir
                 });
             }
             continue;
         }
         const links = source.sectionLinks(section).flatMap((link) => pageLink(link, {}, section.dated));
         if (section.optional) optional.push(...links);
-        else core.push({ title: section.title, links, fullText: !section.lookup });
+        else core.push({ title: section.title, links, fullText: !section.lookup, dir: section.dir });
     }
     core.push({
         title: 'Packages',
@@ -311,6 +318,10 @@ export function llmsIndex(source: IndexSource): LlmsIndex {
     optional.push(...rest.flatMap((link) => pageLink(link)));
 
     const { project } = source;
+    const sectionFiles = fullTextDirs(core).map((dir) => {
+        const url = new URL(`${dir}/llms-full.txt`, source.siteUrl).href;
+        return `[/${dir}/llms-full.txt](${url})`;
+    });
     return {
         name: 'JSPrismarine',
         summary: source.summary,
@@ -318,25 +329,49 @@ export function llmsIndex(source: IndexSource): LlmsIndex {
             `Version ${project.version}, released under ${project.license}.`,
             `Accepts Minecraft Bedrock Edition ${minecraftRange(project)}.`,
             `Prebuilt executables for ${platformList(project)}; from source it runs on Node.js ${project.engines.node}.`,
-            `Anyone can join the demo server at \`${project.demo.address}\`, port ${project.demo.port}.`
+            `Anyone can join the demo server at \`${project.demo.address}\`, port ${project.demo.port}.`,
+            ...(sectionFiles.length > 0
+                ? [
+                      `[/llms-full.txt](${new URL('llms-full.txt', source.siteUrl).href}) holds the text of every page outside Optional; ${sectionFiles.join(', ')} each hold one section's, small enough to read whole.`
+                  ]
+                : [])
         ],
         sections: [...core, { title: 'Optional', links: optional }]
     };
 }
 
+/** The site sections that get a `/<dir>/llms-full.txt`, in the order `/llms.txt` lists them. */
+export function fullTextDirs(sections: readonly IndexSection[]) {
+    return [
+        ...new Set(
+            sections.flatMap(({ fullText, dir, links }) =>
+                fullText && dir !== undefined && links.some(({ page }) => page !== undefined) ? [dir] : []
+            )
+        )
+    ];
+}
+
 /**
  * `/llms-full.txt`: the Markdown copy of each page in the sections marked for it, in the order
  * `/llms.txt` lists them, each under a block giving its URL. A page linked twice, such as once per
- * heading, is written once.
+ * heading, is written once. Given a `dir`, only the pages of the sections that came from that site
+ * section, for its `/<dir>/llms-full.txt`.
  */
-export function llmsFullText(index: LlmsIndex, site: Omit<MarkdownSite, 'outDir'> & Pick<IndexSource, 'sections'>) {
+export function llmsFullText(
+    index: LlmsIndex,
+    site: Omit<MarkdownSite, 'outDir'> & Pick<IndexSource, 'sections'>,
+    dir?: string
+) {
     const { siteUrl } = site;
     const published = markdownPages(site);
     // A lookup section's page stays out even when a guide group lists it, such as the errors overview.
     const lookup = (page: string) => site.sections.some(({ dir, lookup }) => lookup && page.startsWith(`${dir}/`));
     const written = new Set<string>();
     const blocks: string[] = [];
-    for (const { links } of index.sections.filter(({ fullText }) => fullText)) {
+    const included = index.sections.filter(
+        ({ fullText, dir: from }) => fullText && (dir === undefined || from === dir)
+    );
+    for (const { links } of included) {
         for (const { page } of links) {
             if (page === undefined || !published.has(page) || written.has(page) || lookup(page)) continue;
             written.add(page);
@@ -352,10 +387,11 @@ export function llmsFullText(index: LlmsIndex, site: Omit<MarkdownSite, 'outDir'
 }
 
 /**
- * The most bytes `/llms-full.txt` may hold: about 200,000 tokens at four bytes a token, which a
- * model with a 200k context can still read whole. On 2026-11-21 the file was about 560 kB. When the
- * documentation outgrows it, the build fails and a maintainer decides what to split off or move to
- * `Optional`; see `docs/plans/llms-txt.md`.
+ * The most bytes one section's `/<dir>/llms-full.txt` may hold: about 200,000 tokens at four bytes
+ * a token, which a model with a 200k context can still read whole. The whole `/llms-full.txt`
+ * passed it on 2026-12-05 and was split by section, so it has no budget of its own. When a section
+ * outgrows it, the build fails and a maintainer decides what to split off or move to `Optional`;
+ * see `docs/plans/llms-txt.md`.
  */
 export const FULL_TEXT_BUDGET = 800_000;
 
@@ -377,7 +413,11 @@ export function apiIndex(source: Pick<IndexSource, 'srcDir' | 'pages' | 'generat
     };
 }
 
-/** Writes `/llms.txt`, `/llms-full.txt` and `/api/llms.txt` into the built site, and returns what they hold. */
+/**
+ * Writes `/llms.txt`, `/llms-full.txt`, each section's `/<dir>/llms-full.txt` and `/api/llms.txt`
+ * into the built site, and returns what they hold. A section's text over `FULL_TEXT_BUDGET` fails
+ * the build before any of the full texts is written.
+ */
 export function writeLlmsFiles(source: IndexSource & { outDir: string }) {
     const index = llmsIndex(source);
     const options = { siteUrl: source.siteUrl, markdownPages: markdownPages(source) };
@@ -385,11 +425,23 @@ export function writeLlmsFiles(source: IndexSource & { outDir: string }) {
     mkdirSync(path.join(source.outDir, path.dirname(API_INDEX)), { recursive: true });
     writeFileSync(path.join(source.outDir, API_INDEX), llmsText(apiIndex(source), options));
     const full = llmsFullText(index, source);
-    const bytes = Buffer.byteLength(full);
-    if (bytes > FULL_TEXT_BUDGET)
-        throw new Error(
-            `llms-full.txt is ${bytes} bytes, over its budget of ${FULL_TEXT_BUDGET}: split a section off or move one to Optional (docs/plans/llms-txt.md).`
-        );
+    const sectionTexts = fullTextDirs(index.sections).map((dir) => {
+        const text = llmsFullText(index, source, dir);
+        const bytes = Buffer.byteLength(text);
+        if (bytes > FULL_TEXT_BUDGET)
+            throw new Error(
+                `${dir}/llms-full.txt is ${bytes} bytes, over its budget of ${FULL_TEXT_BUDGET}: split the section or move pages to Optional (docs/plans/llms-txt.md).`
+            );
+        return { dir, text, bytes };
+    });
     writeFileSync(path.join(source.outDir, 'llms-full.txt'), full);
-    return { links: index.sections.reduce((count, { links }) => count + links.length, 0), fullTextBytes: bytes };
+    for (const { dir, text } of sectionTexts) {
+        mkdirSync(path.join(source.outDir, dir), { recursive: true });
+        writeFileSync(path.join(source.outDir, dir, 'llms-full.txt'), text);
+    }
+    return {
+        links: index.sections.reduce((count, { links }) => count + links.length, 0),
+        fullTextBytes: Buffer.byteLength(full),
+        sectionBytes: Object.fromEntries(sectionTexts.map(({ dir, bytes }) => [dir, bytes]))
+    };
 }

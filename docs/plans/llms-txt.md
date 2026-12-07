@@ -69,12 +69,13 @@ large.
 
 ### Files
 
-Publish four kinds of file, all at the site's root or beside the page they mirror:
+Publish five kinds of file, all at the site's root or beside the page they mirror:
 
 | URL                       | What it holds                                                                                      |
 | ------------------------- | -------------------------------------------------------------------------------------------------- |
 | `/llms.txt`               | The index in the llms.txt format, linking each page's Markdown.                                    |
 | `/llms-full.txt`          | The full text of the guides, data-driven pages, addons and the root documents.                     |
+| `/<dir>/llms-full.txt`    | One section's share of `/llms-full.txt`, such as `/guide/llms-full.txt`.                           |
 | `/<route>.md`             | Each page as Markdown. A folder's index is `/<folder>/index.md`, so `/guide/` is `/guide/index.md`. |
 | `/api/llms.txt`           | An index of the API reference by package, linking each package's TypeDoc Markdown.                |
 
@@ -156,8 +157,14 @@ That keeps it near the size of the guides and data-driven pages, about 140k toke
 because a model looking up an error needs one page, which the per-page Markdown serves, and 460 kB of
 error catalog would crowd out the guides for a reader with a smaller context.
 
-`FULL_TEXT_BUDGET` in `llms.mts` caps the file at 800,000 bytes, about 200k tokens. The build fails
-when the file would be larger, and says to split a section off or move one to `Optional`.
+`FULL_TEXT_BUDGET` in `llms.mts` capped the file at 800,000 bytes, about 200k tokens, until the file
+passed it on 2026-12-05 ([#4216](https://github.com/JSPrismarine/JSPrismarine/issues/4216)). The
+build now also writes each section's share to `/<dir>/llms-full.txt`: the pages of the `/llms.txt`
+sections that came from that site section, so the guide's file holds every page the guide's
+overview groups list, wherever it lives. `/llms.txt` links each section's file. The budget applies to
+each section's file, and `/llms-full.txt` keeps the whole text with no cap of its own, for a reader
+whose context holds it. The build fails when a section's file would be larger, and says to split the
+section or move pages to `Optional`.
 
 ### Turning a page into Markdown for a model
 
@@ -222,8 +229,11 @@ staged site:
 - `/llms.txt` parses as the format asks: one H1, a blockquote, H2 sections of links.
 - `/llms-full.txt` holds each documentation page once, in order, and leaves out lookup sections and
   `Optional`.
-- A full text over `FULL_TEXT_BUDGET` fails the build rather than being written, so a section that
-  grows past what a model can read stops the build and the maintainer decides what to move.
+- Each section's `/<dir>/llms-full.txt` holds that section's pages, and `/llms-full.txt` is them in
+  order.
+- A section's full text over `FULL_TEXT_BUDGET` fails the build rather than being written, so a
+  section that grows past what a model can read stops the build and the maintainer decides what to
+  move.
 
 The test uses a small staged site as a fixture rather than the full build, so it runs in the docs
 package's `test` script without TypeDoc or the parity suite.
@@ -239,7 +249,7 @@ the built site.
 1. Done: `llms.mts` with the page-to-Markdown function and per-page `.md` files for the staged
    sections, the `_headers` entry and the tests for them.
 2. Done: `/llms.txt` from the sections, overview groups and packages, and the footer link.
-3. Done: `/llms-full.txt` with its byte budget.
+3. Done: `/llms-full.txt` with its byte budget, later split by section (#4216).
 4. Markdown bodies for the component pages, in three pull requests:
    1. Done: Packages and Releases.
    2. Done: the addon pages and the marketplace.
@@ -266,11 +276,12 @@ An error lookup starts from a code or a message, and the error's page answers it
 The catalog would add about 115k tokens and nearly double the full file, which a model with a smaller
 context pays for in guides it can no longer read. `/llms.txt` still links every error page.
 
-### No per-section full files until the byte budget trips
+### Per-section full files once the byte budget trips
 
 The full file is about 140k tokens, which fits the context of the models most tools use. When the
 budget fails the build, splitting the full file by section, such as `/guide/llms-full.txt`, is the first
-fix to consider, before moving pages to `Optional`.
+fix to consider, before moving pages to `Optional`. The budget tripped on 2026-12-05 and the build
+now writes the per-section files ([#4216](https://github.com/JSPrismarine/JSPrismarine/issues/4216)).
 
 ### No `Accept: text/markdown` negotiation for now
 

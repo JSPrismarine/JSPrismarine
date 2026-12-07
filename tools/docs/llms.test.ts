@@ -407,7 +407,38 @@ describe('llmsIndex', () => {
         expect(full).not.toContain('# Faster CI');
     });
 
-    it('fails the build rather than write a full text over its budget', () => {
+    it("writes each section's share of the full text under the section, and lists the files", () => {
+        const input = source();
+        const outDir = path.join(input.srcDir, 'out');
+        mkdirSync(outDir);
+        const written = writeLlmsFiles({ ...input, outDir });
+        const urls = (file: string) =>
+            [...readFileSync(path.join(outDir, file), 'utf8').matchAll(/^url: (.+)$/gm)].map(([, url]) => url);
+        // A page is in the file of the section whose groups list it, so the guide's file holds Molang.
+        expect(urls('guide/llms-full.txt')).toEqual([
+            'https://docs.example/guide/running',
+            'https://docs.example/data-driven/molang'
+        ]);
+        expect(urls('data-driven/llms-full.txt')).toEqual(['https://docs.example/data-driven/']);
+        expect(urls('llms-full.txt')).toEqual([...urls('guide/llms-full.txt'), ...urls('data-driven/llms-full.txt')]);
+        expect(existsSync(path.join(outDir, 'errors/llms-full.txt'))).toBe(false);
+        expect(Object.keys(written.sectionBytes)).toEqual(['guide', 'data-driven']);
+        const index = readFileSync(path.join(outDir, 'llms.txt'), 'utf8');
+        expect(index).toContain('https://docs.example/guide/llms-full.txt');
+        expect(index).toContain('https://docs.example/data-driven/llms-full.txt');
+    });
+
+    it('lets the whole full text pass the budget while each section stays under it', () => {
+        const input = source();
+        const half = 'x'.repeat(FULL_TEXT_BUDGET / 2 + 1);
+        writeFileSync(path.join(input.srcDir, 'guide/running.md'), `# Running JSPrismarine\n\n${half}\n`);
+        writeFileSync(path.join(input.srcDir, 'data-driven/index.md'), `# Data-driven engine\n\n${half}\n`);
+        const outDir = path.join(input.srcDir, 'out');
+        mkdirSync(outDir);
+        expect(writeLlmsFiles({ ...input, outDir }).fullTextBytes).toBeGreaterThan(FULL_TEXT_BUDGET);
+    });
+
+    it("fails the build rather than write a section's full text over its budget", () => {
         const input = source();
         writeFileSync(
             path.join(input.srcDir, 'data-driven/molang.md'),
@@ -415,7 +446,10 @@ describe('llmsIndex', () => {
         );
         const outDir = path.join(input.srcDir, 'out');
         mkdirSync(outDir);
-        expect(() => writeLlmsFiles({ ...input, outDir })).toThrow(/over its budget/);
+        expect(() => writeLlmsFiles({ ...input, outDir })).toThrow(
+            /guide\/llms-full\.txt is \d+ bytes, over its budget/
+        );
         expect(existsSync(path.join(outDir, 'llms-full.txt'))).toBe(false);
+        expect(existsSync(path.join(outDir, 'guide/llms-full.txt'))).toBe(false);
     });
 });

@@ -163,7 +163,10 @@ export default defineConfig({
             updatedAt: sourceUpdatedAt,
             dataFiles: (page) => (page === 'benchmarks.md' && benchmarks !== null ? benchmarkDataLinks : [])
         });
-        console.log(`llms.txt: ${llms.links} links; llms-full.txt: ${llms.fullTextBytes} bytes.`);
+        const sectionBytes = Object.entries(llms.sectionBytes).map(([dir, bytes]) => `${dir} ${bytes}`);
+        console.log(
+            `llms.txt: ${llms.links} links; llms-full.txt: ${llms.fullTextBytes} bytes (${sectionBytes.join(', ')}).`
+        );
         // Crawlers find the sitemap through robots.txt. Cloudflare adds its managed content signals to
         // the file it serves.
         writeFileSync(
