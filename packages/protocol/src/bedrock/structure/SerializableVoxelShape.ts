@@ -36,7 +36,7 @@ export interface SerializableCells {
  * Dedicated Server sent, holds the vanilla shapes in this layout.
  * {@link https://mojang.github.io/bedrock-protocol-docs/1.26.60/types/voxel-shapes-serializable-voxel-shape/}
  */
-export default class SerializableVoxelShape extends NetworkStructure {
+export default class SerializableVoxelShape extends NetworkStructure<BinaryStream> {
     /**
      * Creates a shape. The defaults build the docs' empty shape, handle 0 of the vanilla
      * registry, so the static `deserialize` can construct an instance before reading the stream.

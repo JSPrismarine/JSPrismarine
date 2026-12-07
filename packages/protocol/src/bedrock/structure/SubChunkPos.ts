@@ -12,7 +12,7 @@ import type BinaryStream from '@jsprismarine/binaryutils';
  * varint32 to fixed int32.
  * {@link https://mojang.github.io/bedrock-protocol-docs/1.26.51/types/sub-chunk-pos/}
  */
-export default class SubChunkPos extends NetworkStructure {
+export default class SubChunkPos extends NetworkStructure<BinaryStream> {
     public constructor(
         public x = 0,
         public y = 0,

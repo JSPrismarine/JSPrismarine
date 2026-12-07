@@ -45,7 +45,7 @@ export type HeightMap = number[][];
  * length, since a wrong size would leave the stream misaligned for everything after it.
  * {@link https://mojang.github.io/bedrock-protocol-docs/1.26.60/types/sub-chunk-heightmap-data/}
  */
-export default class SubChunkHeightmapData extends NetworkStructure {
+export default class SubChunkHeightmapData extends NetworkStructure<BinaryStream> {
     public constructor(
         /** `Height Map Type`. */
         public heightMapType: HeightMapDataType = HeightMapDataType.NO_DATA,

@@ -12,7 +12,7 @@ import type BinaryStream from '@jsprismarine/binaryutils';
  * presence in "AbilitiesSet" says the matching float applies.
  * {@link https://mojang.github.io/bedrock-protocol-docs/1.26.60/types/serialized-abilities-data-serialized-layer/}
  */
-export default class SerializedAbilityLayer extends NetworkStructure {
+export default class SerializedAbilityLayer extends NetworkStructure<BinaryStream> {
     public constructor(
         public layer: number,
         public abilitiesSet: number,
