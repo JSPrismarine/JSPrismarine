@@ -2466,6 +2466,29 @@ const emoteLists: ExchangeScenario = {
     }
 };
 
+/**
+ * Equipped emotes across a restart. The player equips two pieces the other scenarios never use,
+ * the server stops and starts again on the same world, both players join back, and the player
+ * equips those two and a third. What the watcher is sent says whether the server's set of
+ * announced pieces outlived the restart.
+ * @bdsSee emote-lists-restart
+ */
+const emoteListsRestart: ExchangeScenario = {
+    id: 'emote-lists-restart',
+    description: 'A player equips emotes, the server restarts, and the player equips them again.',
+    subjects: { EmoteListPacket: ['emoteIds'] },
+    watcher: { subjects: { EmoteListPacket: ['emoteIds'] } },
+    settleTicks: 10,
+    run: async (driver) => {
+        driver.record();
+        await equipEmotes(driver.client, runtimeIdOf(driver.client), [20, 21]);
+        await driver.wait(10);
+        await driver.restart();
+        await equipEmotes(driver.client, runtimeIdOf(driver.client), [20, 21, 22]);
+        await driver.wait(10);
+    }
+};
+
 /** Every exchange, in the order a capture and a replay run them. */
 export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     openChest,
@@ -2513,6 +2536,7 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     chestLlama,
     placeBoatOnWater,
     emoteLists,
+    emoteListsRestart,
     toTheNether,
     subClientJoin
 ];

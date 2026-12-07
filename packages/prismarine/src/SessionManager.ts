@@ -43,8 +43,10 @@ export default class SessionManager {
     /**
      * Every emote piece a player equipped since the server started, by uuid. Bedrock Dedicated
      * Server keeps such a set for the whole server: a player who leaves takes nothing out of it,
-     * and an emote in it is never announced again, whoever equips it next.
+     * and an emote in it is never announced again, whoever equips it next. The set lives in memory
+     * only, as BDS's does: after a restart every piece is new again.
      * @bdsSee emote-lists
+     * @bdsSee emote-lists-restart
      */
     private readonly announcedEmotes: Set<string> = new Set();
 
