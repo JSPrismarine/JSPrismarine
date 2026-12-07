@@ -2157,9 +2157,9 @@
     "homepage": "https://github.com/JSPrismarine/JSPrismarine/tree/master/packages/protocol",
     "devDependencies": {
         "@jsprismarine/bedrock-data": "workspace:*",
-        "@mtcute/wasm": "0.32.8",
+        "@mtcute/wasm": "0.32.9",
         "@types/node": "26.6.11",
-        "glob": "15.0.0",
+        "glob": "15.0.2",
         "tsx": "4.23.15",
         "typescript": "7.0.2",
         "vite": "8.4.1",

@@ -108,7 +108,7 @@
     "devDependencies": {
         "@jsprismarine/protocol": "workspace:*",
         "@types/node": "26.6.11",
-        "glob": "15.0.0",
+        "glob": "15.0.2",
         "rimraf": "6.1.4",
         "typescript": "7.0.2",
         "vite": "8.4.1",
