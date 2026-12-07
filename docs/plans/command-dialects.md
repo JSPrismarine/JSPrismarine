@@ -109,8 +109,8 @@ arguments), and Brigadier's argument types parse without seeing the source. Two 
 each one checkable against its edition's official data: `tables/javaCommands.json` and
 `tables/bedrockCommands.json` are already in the package.
 
-Each selector argument takes its grammar from the tree it is in, so the static `dialect` option on
-`entityArgument` goes away.
+Each selector argument takes its grammar from the tree it is in: Bedrock's tree builder gives each
+one Bedrock's grammar through `inDialect`.
 
 ### Feedback is a keyed message
 
@@ -194,12 +194,16 @@ The tab list and chat show plain usernames.
       the hand-written commands without the Java-only ones, and the Java merge no longer retypes
       its arguments. A Java client is sent Java's tree as its command graph and a Bedrock client
       Bedrock's as its packet, and each is pinned by its own digest.
-- [ ] **Bedrock's tree from Bedrock's data.** Build Bedrock's tree from `tables/bedrockCommands.json`
-      the way Java's signatures come from Java's report, each overload running the hand-written
-      form it matches, and send the packet from the table, so it matches Mojang's by
-      construction. `packages/parity`'s `commands.tree` family then compares each overload with
-      the table, and a loopback scenario checks that a Java player's `@e[type=pig,limit=1]` and a
-      Bedrock player's `@e[type=pig,c=1]` both resolve.
+- [x] **Bedrock's tree from Bedrock's data.** Bedrock's tree is rebuilt from
+      `tables/bedrockCommands.json`, each overload running the hand-written form it matches, and
+      the packet sends those overloads as the table spells them. Every selector in Bedrock's tree
+      reads Bedrock's grammar. `/execute` keeps its hand-written tree, because matching carries no
+      redirect or fork across. An overload is sent only as far as an executor reads it: when this
+      slice landed, 87 of the table's overloads for registered commands were sent whole, 35 only
+      up to a parameter no executor reads, and 36 not at all (#4072). `commands.tree`'s
+      `bedrock-overload` scenario records each one that is not sent whole. The
+      `command-dialects` loopback scenario checks that a Java player's `@e[type=pig,limit=1]` and
+      a Bedrock player's `@e[type=pig,c=1]` both resolve.
 - [ ] **Keyed feedback.** Add `CommandMessage`, render it in both presenters and the console, and
       move `/scoreboard` to it as the first command. Capture Bedrock's `/scoreboard` answers with a
       `@bdsSee` exchange scenario for each pinned protocol, and check the Java keys against

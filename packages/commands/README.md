@@ -193,6 +193,17 @@ names. Both trees hold the names the two editions share, `SHARED_COMMAND_NAMES`.
 Bedrock's adds `BEDROCK_ONLY_COMMAND_NAMES` instead. Aliases are registered as redirects, so `/tp`,
 `/msg`, `/w` and `/experience` parse and run as their owners.
 
+Each edition's published data owns its syntax, and the hand-written commands own what a command
+does. Java's report adds its signatures to the hand-written nodes. Bedrock's tree is rebuilt from
+`tables/bedrockCommands.json`: each overload becomes a route, and each place an overload may end
+runs the hand-written executor it matches. An enum whose values are the command's subcommand
+keywords, such as `/scoreboard players`' `set|add|remove`, becomes one literal per value, and any
+other enum stays one argument. The registry then sends a Bedrock client those overloads as Mojang
+spells them (`CommandRegistry.publishOverloads`), each only as far as an executor reads it, and
+none that no executor runs. A command
+whose hand-written tree redirects or forks, which is `/execute`, keeps that tree and is flattened.
+Every selector in a tree reads that tree's edition's grammar.
+
 ```
 clear clone damage deop difficulty effect enchant execute fill function gamemode gamerule give
 help kick kill list locate loot me op particle place playsound recipe reload ride say schedule
@@ -316,10 +327,13 @@ rules, 8 of which Java has no counterpart for, and it still spells the command l
 - `Constraints` is always empty. Mojang's schema names the field and stops, and gophertunnel,
   Cloudburst and PocketMine do not agree on what the indices mean, so nothing is written rather
   than guessing.
-- The selector argument reads with the Java grammar unless a caller passes `dialect: 'bedrock'`.
-  Wiring the dialect to the connection a `CommandRequestPacket` arrived on belongs to the server.
-  In practice both dialects parse either way: a Bedrock-only argument in a Java-dialect string is
-  normalized and noted rather than refused, so `@e[r=5,c=1]` reads as `distance=..5, limit=1, sort=nearest`.
+- A selector argument reads with the Java grammar unless it is declared with `dialect: 'bedrock'`
+  or sits in Bedrock's tree. In practice both dialects parse either way: a Bedrock-only argument
+  in a Java-dialect string is normalized and noted rather than refused, so `@e[r=5,c=1]` reads as
+  `distance=..5, limit=1, sort=nearest`.
+- Some overloads Mojang's Bedrock metadata publishes for a command this package registers have no
+  executor, or none for their optional tail, so a Bedrock client is not sent them, or is sent them
+  without the tail ([#4072](https://github.com/JSPrismarine/JSPrismarine/issues/4072)).
 - `execute if stopwatch` parses and always answers false. `/stopwatch` is a 26.x Java command with
   no timer behind it here yet.
 - 29 of Bedrock's commands are not implemented. `/allowlist`, `/save`, `/setmaxplayers`,

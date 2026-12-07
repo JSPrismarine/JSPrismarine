@@ -164,6 +164,7 @@ import {
     loadUpdateSettings,
     loadCommands,
     loadErrors,
+    freshSettingValue,
     loadOptionalSettings,
     loadServerCommands,
     loadSettings
@@ -547,6 +548,9 @@ async function configFacts() {
         'config.backupFile': inlineCode(backupPathOf(CONFIG_MIGRATIONS.fileName, CONFIG_MIGRATIONS.unversioned)),
         'config.secondBackupFile': inlineCode(
             backupPathOf(CONFIG_MIGRATIONS.fileName, CONFIG_MIGRATIONS.unversioned, 2)
+        ),
+        'config.consoleCommandDialect': inlineCode(
+            String((await freshSettingValue('console-command-dialect')) ?? missingSetting('console-command-dialect'))
         ),
         'config.count': String(rows.length),
         'config.table': `\n${table(['Setting', 'What it does'], rows)}\n`,

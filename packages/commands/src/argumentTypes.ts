@@ -32,6 +32,12 @@ export interface BedrockDescribedType<T> extends ArgumentType<T> {
     readonly bedrockGap?: string;
     /** How many space-separated words the argument reads; unset is one. See {@link argumentWords}. */
     readonly words?: ArgumentWords;
+    /**
+     * The same argument reading selectors in another edition's grammar, set on the arguments that
+     * read one. A tree declares its arguments without knowing its edition, so the edition's tree
+     * builder asks each argument for its own copy.
+     */
+    readonly inDialect?: (dialect: SelectorDialect) => BedrockDescribedType<T>;
 }
 
 /** How many space-separated words an argument reads: a count, or `rest` for the rest of the line. */
@@ -197,7 +203,8 @@ export const entityArgument = (
         if (!reader.canRead() || reader.peek() === ' ') fail(reader, 'Expected a target selector');
         return readSelector(reader, options.dialect ?? 'java');
     },
-    describeBedrock: () => ({ kind: 'basic', type: options.wildcard === true ? 'WILDCARDSELECTION' : 'SELECTION' })
+    describeBedrock: () => ({ kind: 'basic', type: options.wildcard === true ? 'WILDCARDSELECTION' : 'SELECTION' }),
+    inDialect: (dialect) => entityArgument({ ...options, dialect })
 });
 
 /**
@@ -232,7 +239,8 @@ export const scoreHolderArgument = (
     },
     // Bedrock's own `/scoreboard players` parameter is the wildcard selection,
     // which is the type that lets `*` through.
-    describeBedrock: () => ({ kind: 'basic', type: 'WILDCARDSELECTION' })
+    describeBedrock: () => ({ kind: 'basic', type: 'WILDCARDSELECTION' }),
+    inDialect: (dialect) => scoreHolderArgument({ ...options, dialect })
 });
 
 /** A block position, three integer-or-relative coordinates. */

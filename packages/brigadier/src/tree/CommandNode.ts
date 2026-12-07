@@ -109,6 +109,17 @@ abstract class CommandNode<S> {
         this.children = new Map([...this.children.entries()].sort((a, b) => a[1].compareTo(b[1])));
     }
 
+    /**
+     * Removes the child with the given name, if there is one. Java's Brigadier has no such method;
+     * a tree that is rebuilt in place, keeping the node that aliases and redirects point at,
+     * needs it.
+     */
+    public removeChild(name: string): void {
+        this.children.delete(name);
+        this.literals.delete(name);
+        this.args.delete(name);
+    }
+
     /** Reports each pair of sibling nodes, at any depth, that accept the same example input. */
     public findAmbiguities(consumer: AmbiguityConsumer<S>, context: any) {
         let matches: Array<string> = [];
