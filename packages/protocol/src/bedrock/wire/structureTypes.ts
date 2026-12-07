@@ -109,7 +109,10 @@ export const passengerOfBlock2259: WireType<PassengerOfBlock | null> = custom(
 export const passengerOfBlockField = versioned<PassengerOfBlock | null>(
     [
         UNTIL_2225,
-        custom(
+        // Without the type argument `T` infers as `null` from the reader, and the codec fits
+        // the field only through method parameter bivariance, which scriptc fails to compile
+        // (https://github.com/vercel-labs/scriptc/issues/5025).
+        custom<PassengerOfBlock | null>(
             'absent<PassengerOfBlockArguments>',
             () => undefined,
             () => null
