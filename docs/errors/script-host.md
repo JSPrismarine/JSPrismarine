@@ -675,6 +675,115 @@ Thrown as `ScriptHostErrors.SegmentVersionMissing`, which extends `RangeError`.
 A generated module history has a segment naming a version the history does not list. The
 shape generator wrote a broken file; regenerate the shapes.
 
+## `SCRIPT_HOST_SERVICE_CALLBACK_THREW`
+
+`A callback of {pack} threw {name}: {message}`
+
+Thrown as `ScriptHostErrors.ServiceCallbackThrew`, which extends `Error`.
+
+A callback that a pack passed in the arguments of a service call threw when the providing
+pack called it. `name` and `message` are the error the callback threw. The providing pack's
+code sees an `Error`, which it catches or lets reach the caller.
+
+## `SCRIPT_HOST_SERVICE_EMPTY`
+
+`The service {what} for {id} has no {missing}`
+
+Thrown as `ScriptHostErrors.ServiceEmpty`, which extends `TypeError`.
+
+A pack provided a service without methods, or patched one without methods or data, so the
+registration would do nothing. The script sees a `TypeError`.
+
+## `SCRIPT_HOST_SERVICE_ID`
+
+`{id} is not a service id: use namespace:name, each part lowercase letters, digits and underscores starting with a letter`
+
+Thrown as `ScriptHostErrors.ServiceId`, which extends `TypeError`.
+
+A pack named a service with an id that is not `namespace:name`, each part lowercase letters,
+digits and underscores starting with a letter. The script sees a `TypeError`. Use an id such
+as `economy:bank`, its namespace the pack's own.
+
+## `SCRIPT_HOST_SERVICE_INCOMPATIBLE`
+
+`The service {id} is at version {version}, outside the range {range}`
+
+Thrown as `ScriptHostErrors.ServiceIncompatible`, which extends `Error`.
+
+A pack asked for a service in a version range that the provided version does not match. The
+script sees an `Error`. Install a version of the providing addon the range matches, or widen
+the range when the pack works with the version found.
+
+## `SCRIPT_HOST_SERVICE_METHOD_THREW`
+
+`The method {method} of the service {id} threw {name}: {message}`
+
+Thrown as `ScriptHostErrors.ServiceMethodThrew`, which extends `Error`.
+
+A service's method threw. `name` and `message` are the error the providing pack's code threw.
+The script that called sees an `Error`. Read the providing addon's documentation for the
+arguments the method takes.
+
+## `SCRIPT_HOST_SERVICE_MISSING`
+
+`No pack provides the service {id}`
+
+Thrown as `ScriptHostErrors.ServiceMissing`, which extends `Error`.
+
+A pack asked for a service that no pack provides now: none provided it, its provider
+unregistered it, or its pack's scripts stopped. The script sees an `Error`. Install the
+addon that provides it, or catch the error when the pack can run without it;
+`services.list` lists the services provided.
+
+## `SCRIPT_HOST_SERVICE_NO_METHOD`
+
+`The service {id} has no method {method}`
+
+Thrown as `ScriptHostErrors.ServiceNoMethod`, which extends `Error`.
+
+A pack called a method a service does not have. The script sees an `Error`. `services.list`
+lists each service's methods.
+
+## `SCRIPT_HOST_SERVICE_RANGE`
+
+`The version range {range} does not parse: {problem}`
+
+Thrown as `ScriptHostErrors.ServiceRange`, which extends `TypeError`.
+
+A pack passed a version range that does not parse: a version or a partial one such as `1.2`
+or `1.x`, `*`, a caret or tilde range such as `^1.2`, the comparisons `>=`, `>`, `<=`, `<` and
+`=`, comparators joined by spaces, and `||` between alternatives. The script sees a
+`TypeError`. Fix the range where the message says.
+
+## `SCRIPT_HOST_SERVICE_TAKEN`
+
+`The pack already {what} the service {id}`
+
+Thrown as `ScriptHostErrors.ServiceTaken`, which extends `Error`.
+
+A pack provided or patched a service id it already provides or patches. The script sees an
+`Error`. Call `unregister` on the first registration, or change it instead of adding another.
+
+## `SCRIPT_HOST_SERVICE_VALUE`
+
+`{where} is not plain data: {problem}`
+
+Thrown as `ScriptHostErrors.ServiceValue`, which extends `TypeError`.
+
+A value that crosses between two packs through a service is not plain data: strings, finite
+numbers, booleans, `null`, arrays and plain objects, with functions only in a call's
+arguments. `where` is the path to the value. The script sees a `TypeError`. Pass the data a
+class instance, a `Map` or a `Date` holds as a plain object or array.
+
+## `SCRIPT_HOST_SERVICE_VERSION`
+
+`The service version {version} is not MAJOR.MINOR.PATCH`
+
+Thrown as `ScriptHostErrors.ServiceVersion`, which extends `TypeError`.
+
+A pack provided a service whose version is not three whole numbers, `MAJOR.MINOR.PATCH`,
+such as `1.4.0`. Prerelease and build parts are not accepted. The script sees a `TypeError`.
+
 ## `SCRIPT_HOST_TASK_DELAY_NOT_FINITE`
 
 `A task delay must be a finite number, not {delay}`

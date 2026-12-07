@@ -203,8 +203,8 @@ it came from, or its URL or path:
         "my-addon": {
             "path": "../my-addon"
         },
-        "tab-list": {
-            "source": "JSPrismarine/JSPrismarine",
+        "scoreboard": {
+            "source": "someone/their-addons",
             "version": "^1.0.0"
         },
         "their-tps-bar": {
@@ -263,22 +263,22 @@ lockfile version <!-- fact:addons.lockfileVersion -->`1`<!-- /fact -->:
             "name": "my-addon",
             "version": "0.1.0"
         },
+        "scoreboard": {
+            "source": "someone/their-addons",
+            "name": "scoreboard",
+            "version": "1.0.0",
+            "url": "https://github.com/someone/their-addons/releases/download/addons/scoreboard-1.0.0.mcpack",
+            "sha256": "<the pack's SHA-256>",
+            "dependencies": {
+                "standard-placeholders": "^1.0.0"
+            }
+        },
         "standard-placeholders": {
             "source": "JSPrismarine/JSPrismarine",
             "name": "standard-placeholders",
             "version": "1.0.0",
             "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/standard-placeholders-1.0.0.mcpack",
             "sha256": "<the pack's SHA-256>"
-        },
-        "tab-list": {
-            "source": "JSPrismarine/JSPrismarine",
-            "name": "tab-list",
-            "version": "1.0.1",
-            "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/tab-list-1.0.1.mcpack",
-            "sha256": "<the pack's SHA-256>",
-            "dependencies": {
-                "standard-placeholders": "^1.0.0"
-            }
         },
         "their-tps-bar": {
             "source": "someone/their-addons",

@@ -19,6 +19,67 @@ Thrown as `PrismarineAddonErrors.AddonAlreadyInstalled`, which extends `Error`.
 An addon is already installed under this local name. Run `addon update <name>` to move it to
 a newer version, or install the other addon under another name with `as <name>`.
 
+## `PRISMARINE_ADDON_DEPENDENCY_CONFLICT`
+
+`{source} has no version of {name} in every range asked of it: {needs}`
+
+Thrown as `PrismarineAddonErrors.AddonDependencyConflict`, which extends `Error`.
+
+No version of an addon falls in every range asked of it: its own range in `addons.json`, and
+the range each addon that needs it declares. The message lists each range and who asks for it.
+Install a version of the addon that asks for the other range with `@<range>`, or change the
+range in `addons.json`.
+
+## `PRISMARINE_ADDON_DEPENDENCY_CYCLE`
+
+`addon dependencies loop back: {cycle}`
+
+Thrown as `PrismarineAddonErrors.AddonDependencyCycle`, which extends `Error`.
+
+The `dependencies` of the addons' `addon.json` files lead back to where they started: an addon
+needs itself, directly or through the addons it needs. The installer installs none of them.
+Ask the authors of the addons the message names to break the loop.
+
+## `PRISMARINE_ADDON_DEPENDENCY_IN_USE`
+
+`cannot remove {key} while installed addons need it: {dependents}`
+
+Thrown as `PrismarineAddonErrors.AddonDependencyInUse`, which extends `Error`.
+
+Another installed addon needs this one: its `addon.json` lists it, or its manifest names a
+pack that only this addon holds. Remove the addons the message names first.
+
+## `PRISMARINE_ADDON_DEPENDENCY_KEY_TAKEN`
+
+`{dependent} needs {dependency}, and another addon is installed as {key}; install {dependency} as <another name> first`
+
+Thrown as `PrismarineAddonErrors.AddonDependencyKeyTaken`, which extends `Error`.
+
+An addon needs another addon, whose name is the local name of an installed addon from another
+source, URL or path. Install the needed addon under another local name first, with
+`addon install <owner>/<repo>/<name> as <another name>`: the installer finds an installed
+dependency by its source and name, under any local name.
+
+## `PRISMARINE_ADDON_DEPENDENCY_OUT_OF_RANGE`
+
+`{dependent} needs {key} {range}, and {key} {version} is installed; run addon update {key} first`
+
+Thrown as `PrismarineAddonErrors.AddonDependencyOutOfRange`, which extends `Error`.
+
+An addon needs a version of an installed addon outside the version installed, and an install
+never moves an addon that is already installed. Run `addon update <name>` for the installed
+addon, or change its range in `addons.json` and run `addon sync`, then install again.
+
+## `PRISMARINE_ADDON_DEPENDENCY_RANGES_DIFFER`
+
+`{key}'s packs ask for {dependency} in different ranges: {ranges}; they have to ask for the same one`
+
+Thrown as `PrismarineAddonErrors.AddonDependencyRangesDiffer`, which extends `Error`.
+
+Two behavior packs of one archive list the same addon in their `addon.json` with different
+ranges, and a lock records one range for each addon an addon needs. Ask the addon's author to
+give the packs the same range.
+
 ## `PRISMARINE_ADDON_DOWNLOAD_FAILED`
 
 `could not download {url}: {status}`

@@ -444,6 +444,26 @@ Thrown as `PrismarineServerErrors.PlayerNotFound`, which extends `Error`.
 
 A command or the API named a player who is not online.
 
+## `PRISMARINE_PLAYER_STORE_ENTRY_TOO_LARGE`
+
+`playerStore entry "{key}" is {bytes} bytes; an entry may be at most {limit}`
+
+Thrown as `PrismarineServerErrors.PlayerStoreEntryTooLarge`, which extends `RangeError`.
+
+A pack wrote an entry to `playerStore` of `@jsprismarine/server` whose key and value, as
+UTF-8 JSON, are larger than one entry may be. Nothing was written. Split the value across
+several keys, or keep less in it. The script sees a `RangeError`.
+
+## `PRISMARINE_PLAYER_STORE_PACK_FULL`
+
+`playerStore entry "{key}" would bring the pack's entries for this player to {bytes} bytes; they may be at most {limit}`
+
+Thrown as `PrismarineServerErrors.PlayerStorePackFull`, which extends `RangeError`.
+
+A write to `playerStore` of `@jsprismarine/server` would make one pack's entries for one
+player larger together than they may be. Nothing was written. Delete entries the pack no
+longer needs first. The script sees a `RangeError`.
+
 ## `PRISMARINE_PORT_AND_SERVER_PORT_BOTH_SET`
 
 `{configFilePath} has both port and server-port. port is the old name of server-port: remove it, and keep the port you want in server-port.`
