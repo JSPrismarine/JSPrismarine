@@ -55,17 +55,29 @@ export interface ExchangeDriver {
     record(): void;
     /** The second player, joined for a scenario with a {@link ExchangeScenario.watcher}, and undefined otherwise. */
     readonly watcher?: ExchangeWatcher;
+    /**
+     * Stops the server and starts it again on the same world, then joins the player, and the
+     * watcher when one was joined, back. `client`, `world` and `watcher` name the new connections
+     * afterwards, and recording carries on across the restart.
+     */
+    restart(): Promise<void>;
 }
 
 /**
  * A server's side of an exchange, which {@link runExchange} drives a scenario through. Its `wait`
  * reports the watcher's input each tick too, while one is joined.
  */
-export interface ExchangeHost extends Omit<ExchangeDriver, 'record' | 'watcher'> {
+export interface ExchangeHost extends Omit<ExchangeDriver, 'record' | 'watcher' | 'restart'> {
     /** Joins a second player and waits until it has spawned. */
     joinWatcher(): Promise<ExchangeWatcher>;
     /** Takes the watcher out of the world again. */
     leaveWatcher(): Promise<void>;
+    /**
+     * Disconnects the player, stops the server, starts it again on the same world and joins the
+     * player back, after which `client`, `world` and `name` name the new connection. The watcher
+     * has already left; {@link runExchange} joins it back.
+     */
+    restart(): Promise<void>;
 }
 
 /** What a scenario's watcher records: the packets it is about, as {@link ExchangeScenario.subjects} names them for the player. */
@@ -269,21 +281,45 @@ export const runExchange = async (scenario: ExchangeScenario, host: ExchangeHost
     checkDecoded(scenario.id, host.client, scenario.subjects);
     const packets: ExchangedPacket[] = [];
     let recording = false;
-    const stops = [recordInto(host.client, scenario, () => recording, packets)];
+    let stops: (() => void)[] = [];
     let watcher: ExchangeWatcher | undefined;
     let watched: ExchangedPacket[] | undefined;
-    try {
-        if (scenario.watcher !== undefined) {
-            watcher = await host.joinWatcher();
-            checkDecoded(scenario.id, watcher.client, scenario.watcher.subjects);
-            watched = [];
+    // Listens on the connections the host has now, which a restart replaces.
+    const listen = (): void => {
+        stops.push(recordInto(host.client, scenario, () => recording, packets));
+        if (watcher !== undefined && scenario.watcher !== undefined && watched !== undefined) {
             stops.push(recordInto(watcher.client, scenario.watcher, () => recording, watched));
         }
-        // Each operation forwarded, so a host whose methods live on a prototype keeps them.
+    };
+    const stopListening = (): void => {
+        for (const stop of stops) stop();
+        stops = [];
+    };
+    const joinWatcher = async (watching: ExchangeWatching): Promise<void> => {
+        watcher = await host.joinWatcher();
+        checkDecoded(scenario.id, watcher.client, watching.subjects);
+    };
+    try {
+        if (scenario.watcher !== undefined) {
+            await joinWatcher(scenario.watcher);
+            watched = [];
+        }
+        listen();
+        // Each operation forwarded, and the connections read through getters, so a host whose
+        // methods live on a prototype keeps them and a restart's new connections are the ones read.
         await scenario.run({
-            client: host.client,
-            world: host.world,
-            name: host.name,
+            get client() {
+                return host.client;
+            },
+            get world() {
+                return host.world;
+            },
+            get name() {
+                return host.name;
+            },
+            get watcher() {
+                return watcher;
+            },
             command: (line) => host.command(line),
             wait: (ticks) => host.wait(ticks),
             hold: (inputs) => host.hold(inputs),
@@ -291,11 +327,20 @@ export const runExchange = async (scenario: ExchangeScenario, host: ExchangeHost
             record: () => {
                 recording = true;
             },
-            ...(watcher === undefined ? {} : { watcher })
+            restart: async () => {
+                stopListening();
+                if (watcher !== undefined) {
+                    await host.leaveWatcher();
+                    watcher = undefined;
+                }
+                await host.restart();
+                if (scenario.watcher !== undefined) await joinWatcher(scenario.watcher);
+                listen();
+            }
         });
         await host.wait(scenario.settleTicks);
     } finally {
-        for (const stop of stops) stop();
+        stopListening();
         if (watcher !== undefined) await host.leaveWatcher();
     }
     return watched === undefined ? { packets } : { packets, watched };
