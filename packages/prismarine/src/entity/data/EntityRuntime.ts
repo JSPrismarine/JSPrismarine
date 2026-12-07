@@ -6831,10 +6831,12 @@ export class EntityRuntime implements EntityScene {
 
         // A wild horse grows angry at a saddle or armor, takes neither and lets nobody on, as Java's
         // `Horse.mobInteract` makes it mad at any item that is not its food. The player keeps it.
+        // The answer is a refusal rather than an acceptance, so a caller asking whether the mob
+        // took the item hears no, while the click is still spent and boards nobody.
         // @bdsSee ride-horse
         if (heldItem.count > 0 && !temperRose && rejectsMountItem(entity.instance, itemIdentifier)) {
             this.playEntitySound(entity.id, entity.position, 'mad');
-            return { accepted: true, consumeItem: false };
+            return { accepted: false, refused: true };
         }
 
         if (itemIdentifier === 'minecraft:shears' && heldItem.count > 0 && this.cutLeashesAt(entity)) {
