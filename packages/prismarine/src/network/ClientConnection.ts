@@ -44,6 +44,12 @@ export default class ClientConnection extends MinecraftSession {
      */
     public resumeLogin: (() => Promise<void>) | null = null;
 
+    /**
+     * The PlayFab id this connection's login named in its signed client data, empty until a login
+     * names one. A split screen player's login must name it as its primary to join in online mode.
+     */
+    public playFabId = '';
+
     /** The pings that check the client is still there, once its player is in play. */
     private keepAlive: KeepAlive | undefined;
 

@@ -62,9 +62,9 @@ extra local player joins through the same connection as a player of its own, wit
 inventory and chat. A player who leaves split screen leaves the server, and the others stay. When
 the first player leaves, the others leave with them.
 
-With `online-mode` on, the extra players are refused: their join carries nothing that shows the
-server their sign-in was not copied from somebody else's, the way the first player's encryption
-handshake does.
+With `online-mode` on, each extra player's sign-in has to name the first player on that console,
+as current Minecraft releases do, so a sign-in copied from somebody else's join is refused. An
+older release names nobody, and its extra players can join only with `online-mode` off.
 
 ## What works
 

@@ -258,9 +258,12 @@ describe('network', () => {
                     return `${head}.${body}.${signature.toString('base64url')}`;
                 };
 
-                const signedLogin = (request: Record<string, unknown>): LoginPacket => {
+                const signedLogin = (
+                    request: Record<string, unknown>,
+                    clientData: Record<string, unknown> = {}
+                ): LoginPacket => {
                     const head = segment({ alg: 'ES384', x5u: accountKey });
-                    const body = segment(clientDataOf('Steve'));
+                    const body = segment({ ...clientDataOf('Steve'), ...clientData });
                     const signature = sign('sha384', Buffer.from(`${head}.${body}`), {
                         key: account.privateKey,
                         dsaEncoding: 'ieee-p1363'
@@ -397,6 +400,29 @@ describe('network', () => {
 
                     expect(replaced).toEqual([DisconnectReason.LOGGED_IN_OTHER_LOCATION]);
                     expect(held.attachPlayerSession).toHaveBeenCalledOnce();
+                });
+
+                it("asks the connection about the login's signed PlayFab ids, and keeps its own for a split screen player", async () => {
+                    // A split screen player's connection takes the signed binding to its primary in
+                    // place of a proven key, and its primary's login says what that binding must name.
+                    arrange();
+                    const { connection: held } = quiet();
+                    const asked: unknown[] = [];
+                    held.provesIdentityKey = async (_key, login) => {
+                        asked.push(login && { playFabId: login.playFabId, primaryPlayFabId: login.primaryPlayFabId });
+                        return true;
+                    };
+
+                    await new LoginHandler().handle(
+                        signedLogin(
+                            { AuthenticationType: 0, Token: signedToken() },
+                            { PlayFabId: 'steve-playfab', PrimaryPlayFabId: 'host-playfab' }
+                        ),
+                        contextOf(server, held)
+                    );
+
+                    expect(asked).toEqual([{ playFabId: 'steve-playfab', primaryPlayFabId: 'host-playfab' }]);
+                    expect(held.playFabId).toBe('steve-playfab');
                 });
 
                 it("refuses a verified login on a connection that did not prove the login's key", async () => {

@@ -5,7 +5,7 @@ import { readPacketHeader, withSubClientIds } from '@jsprismarine/protocol/Netwo
 import ClientConnection from './ClientConnection';
 import type { encodePacketBatch } from './encodePacketBatch';
 import { encodePacketsForCodec } from './encodePacketBatch';
-import type { PacketBatchSendOptions } from './MinecraftSession';
+import type { PacketBatchSendOptions, SignedLoginData } from './MinecraftSession';
 
 /** How a sub client's connection ended. */
 export type SubClientClose = 'left' | 'withPrimary';
@@ -60,17 +60,27 @@ export default class SubClientConnection extends ClientConnection {
     }
 
     /**
-     * Whether the login's identity key is proven. A primary's login on a transport that does not
-     * encrypt proves it with the encryption handshake that follows the login, and the pinned
-     * servers send a sub client no such handshake, so nothing proves a sub client's key there and
-     * a login that needs it proven, as in online mode, is refused. A transport that proves a key
-     * while connecting is asked about the sub client's key as it is about the primary's.
-     * @bdsSee sub-client-join
-     * @param identityPublicKey - The key the login names, as base64 DER.
+     * Whether a split screen player's login may be taken as its account's. Nothing proves its
+     * identity key: the pinned servers send a split screen player no encryption handshake, and a
+     * transport that proves a key while connecting proved the primary's.
+     *
+     * From protocol 2225 the login's client data, signed by that key, names the PlayFab id of the
+     * primary player it joins under (`PrimaryPlayFabId`). Mojang's protocol notes for 2225 say a
+     * server refuses a split screen login whose binding is not the primary's on that connection,
+     * with the new `SubClientLoginNotBound` reason. Only a signed login's binding means anything,
+     * so this is asked only in online mode.
+     *
+     * That binding is what this accepts in place of the proof. A login recorded from somebody's
+     * own join names no primary, so it is refused. One recorded from somebody's split screen
+     * names that player's primary, whose PlayFab id is the primary client's own claim. Such a
+     * login travels encrypted, so only the server it was sent to holds it. A login with no
+     * binding, as every login before protocol 2225 is, is refused.
+     * @param _identityPublicKey - The key the login names, which nothing here can prove.
+     * @param login - The login's signed client data.
      */
-    public override async provesIdentityKey(identityPublicKey: string): Promise<boolean> {
-        if (!this.transportCapabilities.encrypted) return false;
-        return super.provesIdentityKey(identityPublicKey);
+    public override async provesIdentityKey(_identityPublicKey: string, login?: SignedLoginData): Promise<boolean> {
+        const primary = login?.primaryPlayFabId ?? '';
+        return primary !== '' && primary === this.primary.playFabId;
     }
 
     /** Sends nothing: the primary's pings check the client the two players share. */

@@ -127,8 +127,9 @@ export default class LoginHandler implements ConnectionHandler<LoginPacket> {
                 // sending a login it recorded from somebody else. Protocol 2225's pinned Bedrock
                 // Dedicated Server refuses such a login the same way (NotAuthenticated), so this is
                 // not an extra check a retail client could fail. A LAN join proves no key and
-                // passes; `provesIdentityKey` says why.
-                if (!(await connection.provesIdentityKey(verified.identityPublicKey))) {
+                // passes; `provesIdentityKey` says why. A split screen player has no handshake of
+                // its own, and its connection takes the signed binding to its primary instead.
+                if (!(await connection.provesIdentityKey(verified.identityPublicKey, identity))) {
                     throw new AuthErrors.XboxLoginRequired({ cause: new AuthErrors.IdentityDoesNotProveLoginKey() });
                 }
                 identity = {
@@ -163,6 +164,8 @@ export default class LoginHandler implements ConnectionHandler<LoginPacket> {
             return undefined;
         }
 
+        // What a split screen player joining through this connection must name as its primary.
+        connection.playFabId = identity.playFabId;
         return identity;
     }
 

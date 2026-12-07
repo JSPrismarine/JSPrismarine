@@ -420,8 +420,10 @@ export default class MinecraftSession {
      * join a LAN game in online mode. The NetherNet server answers discovery only from local
      * addresses, so whoever could replay a login this way is on the server's own network.
      * @param identityPublicKey - The key the login names, as base64 DER.
+     * @param _login - The login's signed client data; a split screen player's connection reads its
+     *   binding to the primary player there.
      */
-    public async provesIdentityKey(identityPublicKey: string): Promise<boolean> {
+    public async provesIdentityKey(identityPublicKey: string, _login?: SignedLoginData): Promise<boolean> {
         if (!this.connection.capabilities.encrypted) return true;
         if (this.connection.provesKey === undefined) return false;
         return (await this.connection.provesKey(identityPublicKey)) ?? true;
@@ -919,6 +921,17 @@ export const broadcastSharedBatches = (
         }
     );
 };
+
+/** What a login's client data, signed by the login's identity key, says beside the account. */
+export interface SignedLoginData {
+    /** The player's PlayFab id, empty when the client sent none. */
+    readonly playFabId: string;
+    /**
+     * For a split screen player, the PlayFab id of the player whose connection it joins through;
+     * empty for any other login, and for every login before protocol 2225.
+     */
+    readonly primaryPlayFabId: string;
+}
 
 /** Options for a session to frame packets as one batch. */
 export interface PacketBatchSendOptions extends PacketBatchOptions {

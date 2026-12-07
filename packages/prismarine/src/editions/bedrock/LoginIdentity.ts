@@ -26,6 +26,11 @@ interface ClientData extends SkinData {
     LanguageCode: string;
     /** The game version the client runs, such as `1.26.50`. */
     GameVersion?: unknown;
+    /**
+     * A split screen player's binding, from protocol 2225: the PlayFab id of the player whose
+     * connection it joins through.
+     */
+    PrimaryPlayFabId?: unknown;
 }
 
 /** The claims in one link of the certificate chain. Only the last link carries `extraData`. */
@@ -74,6 +79,9 @@ const claimsOf = <T>(token: string): T => {
     }
     return claims as T; // the caller names the claim shape the login protocol defines; nothing checks it here
 };
+
+/** A claim as text, or empty for one that is missing or not a string; nothing checks the claims' shape. */
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 /** Derives the protocol's version 3 identity UUID from an Xbox Live id. */
 export const identityFromXUID = (xuid: string): string => {
@@ -155,6 +163,8 @@ export const parseLoginIdentity = (login: Login) => {
         }),
         clientRandomId: clientData.ClientRandomId,
         serverAddress: clientData.ServerAddress,
-        languageCode: clientData.LanguageCode
+        languageCode: clientData.LanguageCode,
+        playFabId: textOf(clientData.PlayFabId),
+        primaryPlayFabId: textOf(clientData.PrimaryPlayFabId)
     };
 };
