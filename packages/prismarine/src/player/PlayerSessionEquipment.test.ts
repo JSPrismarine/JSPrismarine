@@ -109,7 +109,11 @@ const equippedHuman = () => {
 
 /** The player being shown, with the pieces `sendAddPlayer` reads. */
 /** A player's first sight, as replication builds it from the replica and the player's session. */
-const shownPlayer = ({ op = false, device = null }: { op?: boolean; device?: Device | null } = {}): FirstSight => ({
+const shownPlayer = ({
+    op = false,
+    device = null,
+    subClientId = 0
+}: { op?: boolean; device?: Device | null; subClientId?: number } = {}): FirstSight => ({
     kind: 'player',
     runtimeId: 7n,
     view: {
@@ -137,6 +141,7 @@ const shownPlayer = ({ op = false, device = null }: { op?: boolean; device?: Dev
         uuid: UUID.fromRandom(),
         name: 'Shown',
         platformChatId: '',
+        subClientId,
         device,
         op,
         commandLevel: op ? CommandPermissionLevel.OWNER : CommandPermissionLevel.ANY
@@ -304,6 +309,17 @@ describe('network', () => {
 
                 expect(packet.abilities.playerPermission).toBe(PlayerPermissionLevel.OPERATOR);
                 expect(packet.abilities.commandPermission).toBe(CommandPermissionLevel.GAME_DIRECTORS);
+            });
+
+            it("names a split screen player's sub-client id in the target bits, and only there", () => {
+                // As the pinned servers send it, to every client that is shown the player.
+                const [addPlayer, ...rest] = firstSightPackets(shownPlayer({ subClientId: 2 }), {
+                    protocolVersion: 2193
+                });
+
+                expect(addPlayer).toBeInstanceOf(AddPlayerPacket);
+                expect(addPlayer?.targetSubClientId).toBe(2);
+                expect(rest.map((packet) => packet.targetSubClientId)).toEqual(rest.map(() => 0));
             });
         });
     });

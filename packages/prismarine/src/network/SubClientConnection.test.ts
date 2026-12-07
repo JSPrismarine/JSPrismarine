@@ -85,6 +85,18 @@ describe('SubClientConnection', () => {
         expect(headers().map(({ senderSubClientId }) => senderSubClientId)).toEqual([1, 0]);
     });
 
+    it("keeps the target id a packet was encoded with, as the pinned servers' AddPlayer carries", async () => {
+        const { subClient, headers } = sharedConnection();
+        const shown = text('names split screen player 2');
+        shown.targetSubClientId = 2;
+
+        await subClient.sendDataPacket(shown, false, true);
+
+        expect(headers()).toEqual([
+            { id: Codec2193.netIdOf('TextPacket'), senderSubClientId: 1, targetSubClientId: 2 }
+        ]);
+    });
+
     it('proves no identity key on a transport that leaves the proof to the encryption handshake', async () => {
         const { primary, subClient } = sharedConnection();
 

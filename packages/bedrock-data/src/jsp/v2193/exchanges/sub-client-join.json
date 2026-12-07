@@ -25,6 +25,22 @@
                 "header.senderSubClientId": 1,
                 "header.targetSubClientId": 0
             }
+        },
+        {
+            "name": "AddPlayerPacket",
+            "fields": {
+                "header.senderSubClientId": 0,
+                "header.targetSubClientId": 1
+            }
+        }
+    ],
+    "watched": [
+        {
+            "name": "AddPlayerPacket",
+            "fields": {
+                "header.senderSubClientId": 0,
+                "header.targetSubClientId": 1
+            }
         }
     ]
 }

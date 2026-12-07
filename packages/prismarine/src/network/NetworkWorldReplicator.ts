@@ -75,6 +75,7 @@ import type {
 import { AnimateAction } from '@jsprismarine/protocol/bedrock/wire/definitions/animate';
 import { ActorEvent } from '@jsprismarine/minecraft';
 import { BlockCracks } from './BlockCracks';
+import SubClientConnection from './SubClientConnection';
 import { shulkerFacingFromNbt } from '../blockentity/contentRecord';
 import { deathAnimationPacket } from '../editions/bedrock/deathAnimation';
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
@@ -257,6 +258,10 @@ const shownMoveOf = (packet: MoveActorAbsolutePacket): ShownEntityMove => ({
     onGround: (packet.flags & MoveActorAbsolutePacket.FLAG_ON_GROUND) !== 0
 });
 
+/** The sub-client id of a split screen player's connection, or 0 for a connection's own player. */
+const subClientIdOf = (connection: ClientConnection | undefined): number =>
+    connection instanceof SubClientConnection ? connection.subClientId : 0;
+
 /**
  * Turns what happened in one world into packets, and decides who gets them.
  *
@@ -320,6 +325,7 @@ export class NetworkWorldReplicator implements WorldChangeSink {
                     name: player.getName(),
                     platformChatId: player.platformChatId,
                     device: player.device,
+                    subClientId: subClientIdOf(world.viewerOf(runtimeId)?.getConnection()),
                     op: server.getPermissionManager().isOp(player.getSubject()),
                     commandLevel: server.getPermissionManager().commandLevelOf({ subject: player.getSubject() }),
                     ...(player.javaTextures === undefined ? {} : { textures: player.javaTextures }),
