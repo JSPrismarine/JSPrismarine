@@ -8,11 +8,12 @@ import type { TransportCapabilities, TransportConnection } from './transport/Tra
 import type { encodePacketBatch } from './encodePacketBatch';
 import {
     encodePacketBatchAsync,
+    encodePacketBatchFromBuffersAsync,
     encodePacketBatchBySize,
     encodePacketBatchFromBuffersBySize,
     encodePacketsForCodec
 } from './encodePacketBatch';
-import type { PacketBatchOptions } from './encodePacketBatch';
+import type { EncodedPacketBatch, PacketBatchOptions } from './encodePacketBatch';
 import { DEFAULT_COMPRESSION_LEVEL } from '@jsprismarine/protocol';
 import os from 'node:os';
 import path from 'node:path';
@@ -248,18 +249,50 @@ export default class MinecraftSession {
         { direct = true, ...batchOptions }: PacketBatchSendOptions = {}
     ): Promise<void> {
         if (this.dropsPackets(packets)) return;
+        await this.sendBatchAsync(direct, () =>
+            encodePacketBatchAsync(packets, this.codec, {
+                ...this.withCompressionOptions(batchOptions),
+                compressionAlgorithm: this.compressionAlgorithm,
+                compressionThreshold: this.compressionThreshold
+            })
+        );
+    }
 
+    /**
+     * Frames packets already encoded for this session's codec as one batch, deflated on libuv's
+     * pool, as {@link sendPacketsAsync} frames the ones it encodes.
+     *
+     * For a split screen player sharing this connection, whose chunks and sub chunk answers are
+     * encoded with its own sub-client id: queuing them through {@link sendEncoded} would deflate
+     * a batch below 64 KiB, which is most of them, on the main thread.
+     * @param packets - The version-specific packets, as `encodePacketsForCodec` returned them.
+     * @param buffers - Their encoded bytes, in the same order.
+     * @param options - Whether the batch goes out in a datagram of its own, and is compressed.
+     */
+    public async sendEncodedAsync(
+        packets: readonly NetworkPacket<unknown>[],
+        buffers: readonly Buffer[],
+        { direct = true, ...batchOptions }: PacketBatchSendOptions = {}
+    ): Promise<void> {
+        if (this.dropsPackets(packets)) return;
+        await this.sendBatchAsync(direct, () =>
+            encodePacketBatchFromBuffersAsync(packets, buffers, {
+                ...this.withCompressionOptions(batchOptions),
+                compressionAlgorithm: this.compressionAlgorithm,
+                compressionThreshold: this.compressionThreshold
+            })
+        );
+    }
+
+    /** Frames a batch encoded off the main thread, after whatever was queued before it. */
+    private async sendBatchAsync(direct: boolean, encode: () => Promise<EncodedPacketBatch>): Promise<void> {
         const tick = this.queueTick();
         void this.flushOutboundPackets().catch((error: unknown) => this.logger.error(error));
 
         this.pendingAsyncSends++;
         try {
             await this.chain(async () => {
-                const batch = await encodePacketBatchAsync(packets, this.codec, {
-                    ...this.withCompressionOptions(batchOptions),
-                    compressionAlgorithm: this.compressionAlgorithm,
-                    compressionThreshold: this.compressionThreshold
-                });
+                const batch = await encode();
                 this.frameAndRecord(batch.content, batch.packets, direct, tick, batch.packetBuffers);
 
                 // One line per packet, as `sendDataPacket` writes, so a join trace shows the

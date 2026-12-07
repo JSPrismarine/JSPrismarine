@@ -584,7 +584,7 @@ describe('network', () => {
                 const missing = new ClientCacheBlobStatusPacket();
                 missing.missingIds = [xxHash64(biomes)];
                 const sent: NetworkPacket<unknown>[] = [];
-                connection.sendDataPacket = async (packet) => void sent.push(packet);
+                connection.sendPacketsAsync = async (packets) => void sent.push(...packets);
                 await bedrockChunksOf(cacheSession).answerBlobStatus(missing);
                 const response = sent.at(-1);
                 if (!(response instanceof ClientCacheMissResponsePacket)) throw new Error('No miss response was sent');
