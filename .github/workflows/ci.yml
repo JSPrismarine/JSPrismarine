@@ -1130,12 +1130,15 @@ jobs:
                       node_modules/.cache/jsprismarine/vanilla-datapack/${{ steps.preview.outputs.release }}
                   key: ${{ runner.os }}-jsp-java-preview-${{ hashFiles('packages/bedrock-data/sources.json', 'packages/bedrock-data/utils/java/**', 'packages/bedrock-data/utils/java-dump/**') }}
 
-            # Each command skips what the cache already holds.
+            # Each command skips what the cache already holds. The real-data step put the default
+            # release's Java paths in GITHUB_ENV, and fetch:sources and datagen:java take
+            # JSP_JAVA_JAR_PATH as an override for the preview's jar, so the step drops them.
             - name: 🏭 Generate the Java preview's data
               if: ${{ !cancelled() && steps.preview.outputs.release != '' }}
               env:
                   PREVIEW: ${{ steps.preview.outputs.release }}
               run: |
+                  unset JSP_JAVA_JAR_PATH JSP_JAVA_SERVER_JAR JSP_VANILLA_DATAPACK JSP_JAVA_REPORTS
                   data() { pnpm --filter @jsprismarine/bedrock-data run "$@" --java "$PREVIEW"; }
                   data fetch:sources
                   data datagen:java
@@ -1143,6 +1146,8 @@ jobs:
 
             # The files that declare a family the preview plays, from packages/parity/src/families.ts.
             # The real-data paths name the preview's Java data, so every loader reads the preview.
+            # They are read into a variable first so an incomplete cache fails the step, rather than
+            # leaving the default release's paths from GITHUB_ENV in place.
             - name: 🧪 Play the parity families on the Java preview
               if: ${{ !cancelled() && steps.preview.outputs.release != '' }}
               env:
@@ -1151,7 +1156,8 @@ jobs:
                   PARITY_CASES_DIRECTORY: ${{ runner.temp }}/parity-preview/cases
               run: |
                   mkdir -p "$RUNNER_TEMP/parity-preview"
-                  while IFS= read -r assignment; do export "${assignment?}"; done < <(node scripts/real-data-env.mts)
+                  assignments="$(node scripts/real-data-env.mts)"
+                  while IFS= read -r assignment; do export "${assignment?}"; done <<< "$assignments"
                   mapfile -t files < <(node packages/parity/scripts/preview-files.ts)
                   pnpm exec vitest run --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/parity-preview/report.json" "${files[@]}"
 
