@@ -99,50 +99,62 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
             CHUNK_TIMEOUT
         );
 
-        it('leaves a worker to read and write the records, and keeps their tiles off this thread', async () => {
-            const directory = mkdtempSync(join(root, 'workers-'));
-            /** Generates one chunk, with a stage worker or without, and reports what this thread saw. */
-            const generate = async (workers: boolean) => {
-                const events: string[] = [];
-                const built: string[] = [];
-                const generator = new DataDrivenGenerator({
-                    registries,
-                    decorate: false,
-                    carve: false,
-                    ...(workers ? { stages: { pipeline: defaultChunkPipeline(), workers: 1 } } : {}),
-                    onTerrainTileBuild: (_dimension, _seed, cx, cz) => built.push(`${cx},${cz}`),
-                    persistentProtoCache: {
-                        directory,
-                        maxBytes: 64 * 1024 * 1024,
-                        onEvent: ({ type }) => events.push(type)
+        describe('records on a stage worker', () => {
+            type Generated = { events: string[]; built: string[]; column: ReturnType<typeof columnOf> };
+            let written: Generated;
+            let read: Generated;
+            let here: Generated;
+            let recorded = false;
+
+            // Three chunk generations, two of them on a worker that loads the registries and lights
+            // its chunk, are the slow part; the test only compares what each saw.
+            beforeAll(async () => {
+                const directory = mkdtempSync(join(root, 'workers-'));
+                /** Generates one chunk, with a stage worker or without, and reports what this thread saw. */
+                const generate = async (workers: boolean): Promise<Generated> => {
+                    const events: string[] = [];
+                    const built: string[] = [];
+                    const generator = new DataDrivenGenerator({
+                        registries,
+                        decorate: false,
+                        carve: false,
+                        ...(workers ? { stages: { pipeline: defaultChunkPipeline(), workers: 1 } } : {}),
+                        onTerrainTileBuild: (_dimension, _seed, cx, cz) => built.push(`${cx},${cz}`),
+                        persistentProtoCache: {
+                            directory,
+                            maxBytes: 64 * 1024 * 1024,
+                            onEvent: ({ type }) => events.push(type)
+                        }
+                    });
+                    try {
+                        const chunk = await generator.generateChunk(5, 7, SEED);
+                        return { events, built, column: columnOf(chunk, 4, 4) };
+                    } finally {
+                        generator.stopGenerating();
                     }
-                });
-                try {
-                    const chunk = await generator.generateChunk(5, 7, SEED);
-                    return { events, built, column: columnOf(chunk, 4, 4) };
-                } finally {
-                    generator.stopGenerating();
-                }
-            };
-            const hasRecord = () =>
-                existsSync(directory) && readdirSync(directory).some((name) => name.endsWith('.bin'));
+                };
 
-            const written = await generate(true);
-            expect(written.events).toEqual([]);
-            expect(written.built).toEqual(['5,7']);
-            expect(hasRecord()).toBe(true);
+                written = await generate(true);
+                recorded = existsSync(directory) && readdirSync(directory).some((name) => name.endsWith('.bin'));
+                // The worker reads the record it wrote, so nothing is built.
+                read = await generate(true);
+                // And this thread reads the same record when it has no worker.
+                here = await generate(false);
+            }, 3 * CHUNK_TIMEOUT);
 
-            // The worker reads the record it wrote, so nothing is built.
-            const read = await generate(true);
-            expect(read.events).toEqual([]);
-            expect(read.built).toEqual([]);
-            expect(read.column).toEqual(written.column);
+            it('leaves a worker to read and write the records, and keeps their tiles off this thread', () => {
+                expect(written.events).toEqual([]);
+                expect(written.built).toEqual(['5,7']);
+                expect(recorded).toBe(true);
 
-            // And this thread reads the same record when it has no worker.
-            const here = await generate(false);
-            expect(here.events).toContain('hit');
-            expect(here.built).toEqual([]);
-            expect(here.column).toEqual(written.column);
+                expect(read.events).toEqual([]);
+                expect(read.built).toEqual([]);
+                expect(read.column).toEqual(written.column);
+
+                expect(here.events).toContain('hit');
+                expect(here.built).toEqual([]);
+                expect(here.column).toEqual(written.column);
+            });
         });
 
         it("caches a tile in every dimension of Java's normal preset", async () => {
