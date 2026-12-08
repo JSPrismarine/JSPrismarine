@@ -1,0 +1,2002 @@
+{
+    "schema": 1,
+    "startedAt": "2026-12-08T01:34:48.663Z",
+    "finishedAt": "2026-12-08T02:10:12.388Z",
+    "command": "node tools/server-benchmark/src/run.mts --rounds 3 --servers jsprismarine-nethernet,bds,pumpkin --jsp-executable /home/runner/work/_temp/prismarine --work /home/runner/work/_temp/benchmark --out /home/runner/work/_temp/results/results.json",
+    "environment": {
+        "os": "Ubuntu 26.04.1 LTS",
+        "kernel": "7.0.0-1020-azure",
+        "arch": "x64",
+        "cpuModel": "AMD EPYC 9V45 96-Core Processor",
+        "logicalCpus": 4,
+        "memoryBytes": 16759431168,
+        "node": "v26.13.1",
+        "ci": {
+            "runUrl": "https://github.com/JSPrismarine/JSPrismarine/actions/runs/47963166875",
+            "runner": "GitHub Actions 1000110676 ubuntu26 20261129.15.1"
+        }
+    },
+    "protocol": {
+        "version": 2225,
+        "minecraftVersion": "1.26.60"
+    },
+    "inputs": "3ad0dfc8eaea8fa9f7fa530f4529d533b7d71db66ac1f90278bd82bf7c8bc9f1",
+    "servers": {
+        "jsprismarine-nethernet": {
+            "name": "JSPrismarine over NetherNet",
+            "transport": "nethernet",
+            "version": "0.29.0-benchmark+e5b2684",
+            "source": "commit e5b2684cc9c50b020bba3f78e3ab1b90e5700e0e",
+            "command": "JSP_DIR=<data dir> JSP_VANILLA_BEHAVIOR_PACK=node_modules/.cache/jsprismarine/bds/v2225/unpacked/behavior_packs /home/runner/work/_temp/prismarine --no-tui",
+            "settings": [
+                {
+                    "key": "online-mode",
+                    "value": "false",
+                    "default": "true",
+                    "reason": "The bots sign their own logins, as a client that is not signed in to Xbox Live does.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "worlds.world.seed",
+                    "value": "1",
+                    "default": "random",
+                    "reason": "The same seed on every server and in every round.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "worlds.world.preset",
+                    "value": "minecraft:flat",
+                    "default": "minecraft:normal",
+                    "reason": "The flat scenario measures ticking and chunk delivery without terrain generation.",
+                    "scenarios": [
+                        "flat"
+                    ]
+                },
+                {
+                    "key": "keep-alive-interval",
+                    "value": "0",
+                    "default": "15",
+                    "reason": "The benchmark measures ticking and chunk delivery, not the keep-alive; off, a bot that misses a ping under load stays measured.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "gamemode",
+                    "value": "creative",
+                    "default": "survival",
+                    "reason": "A bot teleported above the ground falls, and in survival mode it could die between steps.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "enable-server-public-ip-lookup",
+                    "value": "false",
+                    "default": "true",
+                    "reason": "A network call at startup that the benchmark does not need; the bots connect over loopback.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "stats.bstats.enabled",
+                    "value": "false",
+                    "default": "true",
+                    "reason": "A benchmark run should not count in the server project's usage statistics.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                }
+            ]
+        },
+        "bds": {
+            "name": "Bedrock Dedicated Server",
+            "transport": "raknet",
+            "version": "1.26.60.6",
+            "source": "bedrock-server-1.26.60.6.zip, pinned in packages/bedrock-data/sources.json",
+            "command": "LD_LIBRARY_PATH=. <data dir>/bedrock_server",
+            "settings": [
+                {
+                    "key": "transport",
+                    "value": "raknet",
+                    "default": "nethernet",
+                    "reason": "The bots' NetherNet connections to this server fail within seconds (https://github.com/JSPrismarine/JSPrismarine/issues/3437). It is compared with JSPrismarine over RakNet.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "online-mode",
+                    "value": "false",
+                    "default": "true",
+                    "reason": "The bots sign their own logins, as a client that is not signed in to Xbox Live does.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "allow-list",
+                    "value": "false",
+                    "default": "true",
+                    "reason": "The allow list would refuse the bots.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "level-seed",
+                    "value": "1",
+                    "default": "random",
+                    "reason": "The same seed on every server and in every round.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "level-type",
+                    "value": "FLAT",
+                    "default": "DEFAULT",
+                    "reason": "The flat scenario measures ticking and chunk delivery without terrain generation.",
+                    "scenarios": [
+                        "flat"
+                    ]
+                },
+                {
+                    "key": "view-distance",
+                    "value": "10",
+                    "default": "32",
+                    "reason": "The same view distance on every server; the bots ask for it too.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "tick-distance",
+                    "value": "10",
+                    "default": "4",
+                    "reason": "The same simulation distance on every server: JSPrismarine's is fixed at 10 and Pumpkin's default is 10.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "gamemode",
+                    "value": "creative",
+                    "default": "survival",
+                    "reason": "A bot teleported above the ground falls, and in survival mode it could die between steps.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                }
+            ]
+        },
+        "pumpkin": {
+            "name": "Pumpkin",
+            "transport": "nethernet",
+            "version": "0.2.2+26.3-26.60",
+            "source": "pumpkin-X64-Linux from the 0.2.2+26.3-26.60 GitHub release (commit eda69440e6369c5f8a05c3f69fc809c40dab93a6), sha256 3755df414cdece664223388a93421c5c674682f5b9264387416b8a9074cd8d59",
+            "command": "node_modules/.cache/jsprismarine/pumpkin/0.2.2+26.3-26.60/pumpkin-X64-Linux",
+            "settings": [
+                {
+                    "key": "networking.bedrock.online_mode",
+                    "value": "false",
+                    "default": "true",
+                    "reason": "The bots sign their own logins, as a client that is not signed in to Xbox Live does.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "seed",
+                    "value": "1",
+                    "default": "random",
+                    "reason": "The same seed on every server and in every round.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "world_gen_settings.dat overworld generator",
+                    "value": "minecraft:flat",
+                    "default": "minecraft:noise",
+                    "reason": "The flat scenario measures ticking and chunk delivery without terrain generation. Pumpkin has no setting for it: the harness starts the server once to create the world, stops it, and writes the generator into the world before the measured start.",
+                    "scenarios": [
+                        "flat"
+                    ]
+                },
+                {
+                    "key": "networking.bedrock.view_distance",
+                    "value": "10",
+                    "default": "16",
+                    "reason": "The same view distance on every server; the bots ask for it too.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "default_gamemode",
+                    "value": "Creative",
+                    "default": "Survival",
+                    "reason": "A bot teleported above the ground falls, and in survival mode it could die between steps.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "update_checker.enabled",
+                    "value": "false",
+                    "default": "true",
+                    "reason": "A network call at startup that the benchmark does not need; the bots connect over loopback.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "telemetry.enabled",
+                    "value": "false",
+                    "default": "true",
+                    "reason": "A benchmark run should not count in the server project's usage statistics.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                }
+            ]
+        }
+    },
+    "scenarios": [
+        {
+            "id": "flat",
+            "worlds": {
+                "jsprismarine-nethernet": "minecraft:flat preset",
+                "bds": "level-type=FLAT",
+                "pumpkin": "minecraft:flat generator, classic flat"
+            },
+            "bots": 10,
+            "viewDistance": 10,
+            "simulationDistance": 10,
+            "steps": 6,
+            "stepBlocks": 64,
+            "teleportY": -60,
+            "idleMs": 20000,
+            "playMs": 40000,
+            "playBehaviors": [
+                "walk",
+                "look",
+                "break"
+            ],
+            "stepTimeoutMs": 60000
+        },
+        {
+            "id": "terrain",
+            "worlds": {
+                "jsprismarine-nethernet": "minecraft:normal preset, Java Edition terrain",
+                "bds": "level-type=DEFAULT, Bedrock Edition terrain",
+                "pumpkin": "minecraft:noise generator, Java Edition terrain"
+            },
+            "bots": 3,
+            "viewDistance": 10,
+            "simulationDistance": 10,
+            "steps": 6,
+            "stepBlocks": 64,
+            "teleportY": 200,
+            "idleMs": 20000,
+            "playMs": 40000,
+            "playBehaviors": [
+                "walk",
+                "look",
+                "break"
+            ],
+            "stepTimeoutMs": 300000
+        }
+    ],
+    "quietLoadLimit": 1,
+    "quietBusyLimit": 1,
+    "harness": {
+        "cooldownMaxMs": 180000,
+        "busyWindowMs": 2000,
+        "settleQuietMs": 3000,
+        "memorySampleMs": 250
+    },
+    "rounds": [
+        {
+            "round": 0,
+            "order": [
+                "jsprismarine-nethernet",
+                "bds",
+                "pumpkin"
+            ],
+            "load": {
+                "start": [
+                    4.62,
+                    1.29,
+                    0.44
+                ],
+                "end": [
+                    1.63,
+                    1.18,
+                    0.75
+                ]
+            },
+            "busy": {
+                "start": 0.01,
+                "end": 0.01
+            },
+            "quiet": true
+        },
+        {
+            "round": 1,
+            "order": [
+                "bds",
+                "pumpkin",
+                "jsprismarine-nethernet"
+            ],
+            "load": {
+                "start": [
+                    1.58,
+                    1.17,
+                    0.75
+                ],
+                "end": [
+                    1.34,
+                    1.28,
+                    1.03
+                ]
+            },
+            "busy": {
+                "start": 0.02,
+                "end": 0
+            },
+            "quiet": true
+        },
+        {
+            "round": 2,
+            "order": [
+                "pumpkin",
+                "jsprismarine-nethernet",
+                "bds"
+            ],
+            "load": {
+                "start": [
+                    1.34,
+                    1.28,
+                    1.03
+                ],
+                "end": [
+                    0.65,
+                    1.11,
+                    1.07
+                ]
+            },
+            "busy": {
+                "start": 0.01,
+                "end": 0
+            },
+            "quiet": true
+        }
+    ],
+    "runs": [
+        {
+            "server": "jsprismarine-nethernet",
+            "scenario": "flat",
+            "round": 0,
+            "position": 0,
+            "ok": true,
+            "startedAt": "2026-12-08T01:34:53.280Z",
+            "load": {
+                "before": [
+                    4.62,
+                    1.29,
+                    0.44
+                ],
+                "after": [
+                    1.2,
+                    1.02,
+                    0.43
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 1411,
+            "startupCpuMs": 1730,
+            "phases": {
+                "join": {
+                    "wallMs": 10512,
+                    "cpuMs": 2410,
+                    "columns": 3170,
+                    "columnPackets": 3170,
+                    "sections": 3170,
+                    "bytesReceived": 2568697,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "travel": {
+                    "wallMs": 24035,
+                    "cpuMs": 9800,
+                    "columns": 4820,
+                    "columnPackets": 4820,
+                    "sections": 4820,
+                    "bytesReceived": 1550005,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "idle": {
+                    "wallMs": 20005,
+                    "cpuMs": 6850,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 203534,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "play": {
+                    "wallMs": 40005,
+                    "cpuMs": 17720,
+                    "columns": 859,
+                    "columnPackets": 3066,
+                    "sections": 3066,
+                    "bytesReceived": 812744,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 7986,
+                        "look": 798,
+                        "break": 199
+                    },
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                }
+            },
+            "peakRssBytes": 683331584,
+            "idleRssBytes": 602710016,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 10,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "bds",
+            "scenario": "flat",
+            "round": 0,
+            "position": 1,
+            "ok": true,
+            "startedAt": "2026-12-08T01:36:33.896Z",
+            "load": {
+                "before": [
+                    1.18,
+                    1.02,
+                    0.43
+                ],
+                "after": [
+                    0.26,
+                    0.71,
+                    0.39
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 1205,
+            "startupCpuMs": 1370,
+            "phases": {
+                "join": {
+                    "wallMs": 19760,
+                    "cpuMs": 2560,
+                    "columns": 3690,
+                    "columnPackets": 3690,
+                    "sections": 3690,
+                    "bytesReceived": 3921748,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "travel": {
+                    "wallMs": 36959,
+                    "cpuMs": 6610,
+                    "columns": 5801,
+                    "columnPackets": 5801,
+                    "sections": 5801,
+                    "bytesReceived": 949524,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "idle": {
+                    "wallMs": 20004,
+                    "cpuMs": 4440,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 149747,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "play": {
+                    "wallMs": 40004,
+                    "cpuMs": 9330,
+                    "columns": 651,
+                    "columnPackets": 1515,
+                    "sections": 1515,
+                    "bytesReceived": 543066,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 7985,
+                        "look": 798,
+                        "break": 199
+                    }
+                }
+            },
+            "peakRssBytes": 537894912,
+            "idleRssBytes": 535666688,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 10,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "pumpkin",
+            "scenario": "flat",
+            "round": 0,
+            "position": 2,
+            "ok": true,
+            "startedAt": "2026-12-08T01:38:35.295Z",
+            "load": {
+                "before": [
+                    0.26,
+                    0.71,
+                    0.39
+                ],
+                "after": [
+                    0.63,
+                    0.74,
+                    0.43
+                ]
+            },
+            "busyBefore": 0,
+            "startupMs": 533,
+            "startupCpuMs": 220,
+            "phases": {
+                "join": {
+                    "wallMs": 13280,
+                    "cpuMs": 3090,
+                    "columns": 8050,
+                    "columnPackets": 8050,
+                    "sections": 193200,
+                    "bytesReceived": 3910025,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "travel": {
+                    "wallMs": 22484,
+                    "cpuMs": 13320,
+                    "columns": 5136,
+                    "columnPackets": 5934,
+                    "sections": 142416,
+                    "bytesReceived": 5770083,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "idle": {
+                    "wallMs": 20006,
+                    "cpuMs": 13730,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 4571553,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "play": {
+                    "wallMs": 40005,
+                    "cpuMs": 30090,
+                    "columns": 717,
+                    "columnPackets": 3070,
+                    "sections": 73680,
+                    "bytesReceived": 9077613,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 7956,
+                        "look": 796,
+                        "break": 199
+                    }
+                }
+            },
+            "peakRssBytes": 477188096,
+            "idleRssBytes": 433500160,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 10,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "jsprismarine-nethernet",
+            "scenario": "terrain",
+            "round": 0,
+            "position": 0,
+            "ok": true,
+            "startedAt": "2026-12-08T01:40:18.692Z",
+            "load": {
+                "before": [
+                    0.58,
+                    0.73,
+                    0.43
+                ],
+                "after": [
+                    1.57,
+                    1.11,
+                    0.63
+                ]
+            },
+            "busyBefore": 0.02,
+            "startupMs": 13916,
+            "startupCpuMs": 37040,
+            "phases": {
+                "join": {
+                    "wallMs": 25597,
+                    "cpuMs": 18210,
+                    "columns": 1725,
+                    "columnPackets": 1725,
+                    "sections": 14298,
+                    "bytesReceived": 7928739,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 20,
+                            "terrain": 307,
+                            "features": 267,
+                            "full": 227
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "travel": {
+                    "wallMs": 64987,
+                    "cpuMs": 96970,
+                    "columns": 1311,
+                    "columnPackets": 1429,
+                    "sections": 11738,
+                    "bytesReceived": 6299801,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 78,
+                            "terrain": 1678,
+                            "features": 1448,
+                            "full": 1257
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "idle": {
+                    "wallMs": 20004,
+                    "cpuMs": 4450,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 79692,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "play": {
+                    "wallMs": 40005,
+                    "cpuMs": 23560,
+                    "columns": 174,
+                    "columnPackets": 896,
+                    "sections": 7356,
+                    "bytesReceived": 3899031,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 2397,
+                        "look": 240,
+                        "break": 59
+                    },
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 11,
+                            "terrain": 304,
+                            "features": 224,
+                            "full": 173
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                }
+            },
+            "peakRssBytes": 2421501952,
+            "idleRssBytes": 1752616960,
+            "processes": 2,
+            "bots": {
+                "requested": 3,
+                "joined": 3,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "bds",
+            "scenario": "terrain",
+            "round": 0,
+            "position": 1,
+            "ok": true,
+            "startedAt": "2026-12-08T01:43:05.777Z",
+            "load": {
+                "before": [
+                    1.57,
+                    1.11,
+                    0.63
+                ],
+                "after": [
+                    0.81,
+                    1.06,
+                    0.67
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 4209,
+            "startupCpuMs": 9650,
+            "phases": {
+                "join": {
+                    "wallMs": 16854,
+                    "cpuMs": 14830,
+                    "columns": 2031,
+                    "columnPackets": 2035,
+                    "sections": 16872,
+                    "bytesReceived": 9413756,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "travel": {
+                    "wallMs": 34835,
+                    "cpuMs": 23190,
+                    "columns": 1420,
+                    "columnPackets": 1583,
+                    "sections": 12978,
+                    "bytesReceived": 6750666,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "idle": {
+                    "wallMs": 20003,
+                    "cpuMs": 4860,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 320133,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "play": {
+                    "wallMs": 40003,
+                    "cpuMs": 11970,
+                    "columns": 91,
+                    "columnPackets": 194,
+                    "sections": 1555,
+                    "bytesReceived": 1388510,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 2397,
+                        "look": 240,
+                        "break": 60
+                    }
+                }
+            },
+            "peakRssBytes": 804712448,
+            "idleRssBytes": 768929792,
+            "processes": 1,
+            "bots": {
+                "requested": 3,
+                "joined": 3,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "pumpkin",
+            "scenario": "terrain",
+            "round": 0,
+            "position": 2,
+            "ok": true,
+            "startedAt": "2026-12-08T01:45:01.077Z",
+            "load": {
+                "before": [
+                    0.81,
+                    1.06,
+                    0.67
+                ],
+                "after": [
+                    1.63,
+                    1.18,
+                    0.75
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 949,
+            "startupCpuMs": 2020,
+            "phases": {
+                "join": {
+                    "wallMs": 12773,
+                    "cpuMs": 16920,
+                    "columns": 2415,
+                    "columnPackets": 2415,
+                    "sections": 57960,
+                    "bytesReceived": 11138168,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "travel": {
+                    "wallMs": 25895,
+                    "cpuMs": 23730,
+                    "columns": 1568,
+                    "columnPackets": 1749,
+                    "sections": 41976,
+                    "bytesReceived": 7291283,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "idle": {
+                    "wallMs": 20004,
+                    "cpuMs": 3340,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 151944,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "play": {
+                    "wallMs": 40004,
+                    "cpuMs": 14920,
+                    "columns": 334,
+                    "columnPackets": 988,
+                    "sections": 23712,
+                    "bytesReceived": 4758169,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 2394,
+                        "look": 240,
+                        "break": 60
+                    }
+                }
+            },
+            "peakRssBytes": 623165440,
+            "idleRssBytes": 545632256,
+            "processes": 1,
+            "bots": {
+                "requested": 3,
+                "joined": 3,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "bds",
+            "scenario": "flat",
+            "round": 1,
+            "position": 0,
+            "ok": true,
+            "startedAt": "2026-12-08T01:46:44.936Z",
+            "load": {
+                "before": [
+                    1.58,
+                    1.17,
+                    0.75
+                ],
+                "after": [
+                    0.3,
+                    0.82,
+                    0.67
+                ]
+            },
+            "busyBefore": 0.02,
+            "startupMs": 1198,
+            "startupCpuMs": 1380,
+            "phases": {
+                "join": {
+                    "wallMs": 19747,
+                    "cpuMs": 2760,
+                    "columns": 3690,
+                    "columnPackets": 3690,
+                    "sections": 3690,
+                    "bytesReceived": 3853012,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "travel": {
+                    "wallMs": 36945,
+                    "cpuMs": 7980,
+                    "columns": 5801,
+                    "columnPackets": 5801,
+                    "sections": 5801,
+                    "bytesReceived": 933013,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "idle": {
+                    "wallMs": 20004,
+                    "cpuMs": 4880,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 170540,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "play": {
+                    "wallMs": 40004,
+                    "cpuMs": 10190,
+                    "columns": 491,
+                    "columnPackets": 1486,
+                    "sections": 1484,
+                    "bytesReceived": 567409,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 7974,
+                        "look": 799,
+                        "break": 198
+                    }
+                }
+            },
+            "peakRssBytes": 535248896,
+            "idleRssBytes": 533217280,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 10,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "pumpkin",
+            "scenario": "flat",
+            "round": 1,
+            "position": 1,
+            "ok": true,
+            "startedAt": "2026-12-08T01:48:45.040Z",
+            "load": {
+                "before": [
+                    0.35,
+                    0.83,
+                    0.67
+                ],
+                "after": [
+                    2.72,
+                    1.56,
+                    0.95
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 534,
+            "startupCpuMs": 220,
+            "phases": {
+                "join": {
+                    "wallMs": 13379,
+                    "cpuMs": 3340,
+                    "columns": 8050,
+                    "columnPackets": 8050,
+                    "sections": 193200,
+                    "bytesReceived": 3975819,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "travel": {
+                    "wallMs": 22449,
+                    "cpuMs": 13270,
+                    "columns": 5136,
+                    "columnPackets": 5934,
+                    "sections": 142416,
+                    "bytesReceived": 6144951,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "idle": {
+                    "wallMs": 20004,
+                    "cpuMs": 13100,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 4401841,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "play": {
+                    "wallMs": 40004,
+                    "cpuMs": 31720,
+                    "columns": 697,
+                    "columnPackets": 2999,
+                    "sections": 71976,
+                    "bytesReceived": 9223954,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 7971,
+                        "look": 799,
+                        "break": 199
+                    }
+                }
+            },
+            "peakRssBytes": 468533248,
+            "idleRssBytes": 432963584,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 10,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "jsprismarine-nethernet",
+            "scenario": "flat",
+            "round": 1,
+            "position": 2,
+            "ok": true,
+            "startedAt": "2026-12-08T01:50:27.592Z",
+            "load": {
+                "before": [
+                    2.72,
+                    1.56,
+                    0.95
+                ],
+                "after": [
+                    0.95,
+                    1.28,
+                    0.91
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 1476,
+            "startupCpuMs": 1760,
+            "phases": {
+                "join": {
+                    "wallMs": 10578,
+                    "cpuMs": 2370,
+                    "columns": 3170,
+                    "columnPackets": 3170,
+                    "sections": 3170,
+                    "bytesReceived": 2580250,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "travel": {
+                    "wallMs": 24329,
+                    "cpuMs": 9750,
+                    "columns": 4820,
+                    "columnPackets": 4820,
+                    "sections": 4820,
+                    "bytesReceived": 1474601,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "idle": {
+                    "wallMs": 20005,
+                    "cpuMs": 6890,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 227804,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "play": {
+                    "wallMs": 40005,
+                    "cpuMs": 17220,
+                    "columns": 730,
+                    "columnPackets": 2910,
+                    "sections": 2897,
+                    "bytesReceived": 789291,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 7989,
+                        "look": 800,
+                        "break": 200
+                    },
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                }
+            },
+            "peakRssBytes": 721608704,
+            "idleRssBytes": 550588416,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 10,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "bds",
+            "scenario": "terrain",
+            "round": 1,
+            "position": 0,
+            "ok": true,
+            "startedAt": "2026-12-08T01:52:06.468Z",
+            "load": {
+                "before": [
+                    0.95,
+                    1.28,
+                    0.91
+                ],
+                "after": [
+                    0.68,
+                    1.16,
+                    0.92
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 3782,
+            "startupCpuMs": 8820,
+            "phases": {
+                "join": {
+                    "wallMs": 16276,
+                    "cpuMs": 13610,
+                    "columns": 1999,
+                    "columnPackets": 2003,
+                    "sections": 16568,
+                    "bytesReceived": 9247633,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "travel": {
+                    "wallMs": 34437,
+                    "cpuMs": 22520,
+                    "columns": 1436,
+                    "columnPackets": 1583,
+                    "sections": 12978,
+                    "bytesReceived": 6700659,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "idle": {
+                    "wallMs": 20004,
+                    "cpuMs": 5050,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 305183,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "play": {
+                    "wallMs": 40003,
+                    "cpuMs": 8550,
+                    "columns": 100,
+                    "columnPackets": 181,
+                    "sections": 1453,
+                    "bytesReceived": 1332203,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 2395,
+                        "look": 240,
+                        "break": 60
+                    }
+                }
+            },
+            "peakRssBytes": 793251840,
+            "idleRssBytes": 765603840,
+            "processes": 1,
+            "bots": {
+                "requested": 3,
+                "joined": 3,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "pumpkin",
+            "scenario": "terrain",
+            "round": 1,
+            "position": 1,
+            "ok": true,
+            "startedAt": "2026-12-08T01:54:00.788Z",
+            "load": {
+                "before": [
+                    0.68,
+                    1.16,
+                    0.92
+                ],
+                "after": [
+                    1.19,
+                    1.21,
+                    0.96
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 936,
+            "startupCpuMs": 1990,
+            "phases": {
+                "join": {
+                    "wallMs": 12658,
+                    "cpuMs": 16380,
+                    "columns": 2415,
+                    "columnPackets": 2415,
+                    "sections": 57960,
+                    "bytesReceived": 11142520,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "travel": {
+                    "wallMs": 25667,
+                    "cpuMs": 23000,
+                    "columns": 1568,
+                    "columnPackets": 1750,
+                    "sections": 42000,
+                    "bytesReceived": 7286986,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "idle": {
+                    "wallMs": 20004,
+                    "cpuMs": 2820,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 100761,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "play": {
+                    "wallMs": 40003,
+                    "cpuMs": 11700,
+                    "columns": 208,
+                    "columnPackets": 869,
+                    "sections": 20856,
+                    "bytesReceived": 4650320,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 2388,
+                        "look": 239,
+                        "break": 60
+                    }
+                }
+            },
+            "peakRssBytes": 617295872,
+            "idleRssBytes": 548364288,
+            "processes": 1,
+            "bots": {
+                "requested": 3,
+                "joined": 3,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "jsprismarine-nethernet",
+            "scenario": "terrain",
+            "round": 1,
+            "position": 2,
+            "ok": true,
+            "startedAt": "2026-12-08T01:55:42.293Z",
+            "load": {
+                "before": [
+                    1.19,
+                    1.21,
+                    0.96
+                ],
+                "after": [
+                    1.46,
+                    1.3,
+                    1.04
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 13731,
+            "startupCpuMs": 35720,
+            "phases": {
+                "join": {
+                    "wallMs": 25218,
+                    "cpuMs": 17020,
+                    "columns": 1725,
+                    "columnPackets": 1725,
+                    "sections": 14298,
+                    "bytesReceived": 7938136,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 20,
+                            "terrain": 307,
+                            "features": 267,
+                            "full": 227
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "travel": {
+                    "wallMs": 64704,
+                    "cpuMs": 96720,
+                    "columns": 1311,
+                    "columnPackets": 1429,
+                    "sections": 11738,
+                    "bytesReceived": 6301559,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 78,
+                            "terrain": 1678,
+                            "features": 1448,
+                            "full": 1257
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "idle": {
+                    "wallMs": 20004,
+                    "cpuMs": 2980,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 76070,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "play": {
+                    "wallMs": 40005,
+                    "cpuMs": 29990,
+                    "columns": 178,
+                    "columnPackets": 838,
+                    "sections": 6823,
+                    "bytesReceived": 3630920,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 2396,
+                        "look": 239,
+                        "break": 60
+                    },
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 13,
+                            "terrain": 286,
+                            "features": 224,
+                            "full": 179
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                }
+            },
+            "peakRssBytes": 2416734208,
+            "idleRssBytes": 1749147648,
+            "processes": 2,
+            "bots": {
+                "requested": 3,
+                "joined": 3,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "pumpkin",
+            "scenario": "flat",
+            "round": 2,
+            "position": 0,
+            "ok": true,
+            "startedAt": "2026-12-08T01:58:30.517Z",
+            "load": {
+                "before": [
+                    1.34,
+                    1.28,
+                    1.03
+                ],
+                "after": [
+                    1.61,
+                    1.31,
+                    1.06
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 532,
+            "startupCpuMs": 220,
+            "phases": {
+                "join": {
+                    "wallMs": 13403,
+                    "cpuMs": 3120,
+                    "columns": 8050,
+                    "columnPackets": 8050,
+                    "sections": 193200,
+                    "bytesReceived": 4051018,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "travel": {
+                    "wallMs": 22512,
+                    "cpuMs": 11890,
+                    "columns": 5136,
+                    "columnPackets": 5934,
+                    "sections": 142416,
+                    "bytesReceived": 6307190,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "idle": {
+                    "wallMs": 20004,
+                    "cpuMs": 11060,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 4559662,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "play": {
+                    "wallMs": 40005,
+                    "cpuMs": 28910,
+                    "columns": 827,
+                    "columnPackets": 3282,
+                    "sections": 78768,
+                    "bytesReceived": 9090630,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 7957,
+                        "look": 796,
+                        "break": 199
+                    }
+                }
+            },
+            "peakRssBytes": 478199808,
+            "idleRssBytes": 432386048,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 10,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "jsprismarine-nethernet",
+            "scenario": "flat",
+            "round": 2,
+            "position": 1,
+            "ok": true,
+            "startedAt": "2026-12-08T02:00:09.445Z",
+            "load": {
+                "before": [
+                    1.48,
+                    1.29,
+                    1.05
+                ],
+                "after": [
+                    1.08,
+                    1.17,
+                    1.03
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 1380,
+            "startupCpuMs": 1680,
+            "phases": {
+                "join": {
+                    "wallMs": 10582,
+                    "cpuMs": 1930,
+                    "columns": 3170,
+                    "columnPackets": 3170,
+                    "sections": 3170,
+                    "bytesReceived": 2573442,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "travel": {
+                    "wallMs": 23824,
+                    "cpuMs": 8070,
+                    "columns": 4820,
+                    "columnPackets": 4820,
+                    "sections": 4820,
+                    "bytesReceived": 1501261,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "idle": {
+                    "wallMs": 20004,
+                    "cpuMs": 4850,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 236974,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "play": {
+                    "wallMs": 40005,
+                    "cpuMs": 12780,
+                    "columns": 731,
+                    "columnPackets": 2845,
+                    "sections": 2835,
+                    "bytesReceived": 798694,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 7989,
+                        "look": 800,
+                        "break": 200
+                    },
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                }
+            },
+            "peakRssBytes": 655114240,
+            "idleRssBytes": 514420736,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 10,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "bds",
+            "scenario": "flat",
+            "round": 2,
+            "position": 2,
+            "ok": true,
+            "startedAt": "2026-12-08T02:01:47.719Z",
+            "load": {
+                "before": [
+                    1.08,
+                    1.17,
+                    1.03
+                ],
+                "after": [
+                    0.59,
+                    0.93,
+                    0.95
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 1202,
+            "startupCpuMs": 1360,
+            "phases": {
+                "join": {
+                    "wallMs": 19699,
+                    "cpuMs": 2070,
+                    "columns": 3690,
+                    "columnPackets": 3690,
+                    "sections": 3690,
+                    "bytesReceived": 3884003,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "travel": {
+                    "wallMs": 36955,
+                    "cpuMs": 5550,
+                    "columns": 5801,
+                    "columnPackets": 5801,
+                    "sections": 5801,
+                    "bytesReceived": 909009,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "idle": {
+                    "wallMs": 20004,
+                    "cpuMs": 3170,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 148171,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "play": {
+                    "wallMs": 40004,
+                    "cpuMs": 6830,
+                    "columns": 569,
+                    "columnPackets": 1463,
+                    "sections": 1463,
+                    "bytesReceived": 551057,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 7985,
+                        "look": 799,
+                        "break": 198
+                    }
+                }
+            },
+            "peakRssBytes": 536436736,
+            "idleRssBytes": 534470656,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 10,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "pumpkin",
+            "scenario": "terrain",
+            "round": 2,
+            "position": 0,
+            "ok": true,
+            "startedAt": "2026-12-08T02:03:47.792Z",
+            "load": {
+                "before": [
+                    0.59,
+                    0.93,
+                    0.95
+                ],
+                "after": [
+                    0.98,
+                    1.08,
+                    1.01
+                ]
+            },
+            "busyBefore": 0.02,
+            "startupMs": 940,
+            "startupCpuMs": 2010,
+            "phases": {
+                "join": {
+                    "wallMs": 12645,
+                    "cpuMs": 16430,
+                    "columns": 2415,
+                    "columnPackets": 2415,
+                    "sections": 57960,
+                    "bytesReceived": 11155703,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "travel": {
+                    "wallMs": 25403,
+                    "cpuMs": 22530,
+                    "columns": 1568,
+                    "columnPackets": 1749,
+                    "sections": 41976,
+                    "bytesReceived": 7283903,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "idle": {
+                    "wallMs": 20003,
+                    "cpuMs": 1970,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 72016,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "play": {
+                    "wallMs": 40003,
+                    "cpuMs": 11060,
+                    "columns": 266,
+                    "columnPackets": 989,
+                    "sections": 23736,
+                    "bytesReceived": 4251096,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 2394,
+                        "look": 239,
+                        "break": 60
+                    }
+                }
+            },
+            "peakRssBytes": 650035200,
+            "idleRssBytes": 549728256,
+            "processes": 1,
+            "bots": {
+                "requested": 3,
+                "joined": 3,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "jsprismarine-nethernet",
+            "scenario": "terrain",
+            "round": 2,
+            "position": 1,
+            "ok": true,
+            "startedAt": "2026-12-08T02:05:28.922Z",
+            "load": {
+                "before": [
+                    0.9,
+                    1.06,
+                    1.01
+                ],
+                "after": [
+                    1.54,
+                    1.34,
+                    1.13
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 13943,
+            "startupCpuMs": 36250,
+            "phases": {
+                "join": {
+                    "wallMs": 25283,
+                    "cpuMs": 17620,
+                    "columns": 1725,
+                    "columnPackets": 1725,
+                    "sections": 14298,
+                    "bytesReceived": 7936222,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 20,
+                            "terrain": 307,
+                            "features": 267,
+                            "full": 227
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "travel": {
+                    "wallMs": 64673,
+                    "cpuMs": 96460,
+                    "columns": 1311,
+                    "columnPackets": 1429,
+                    "sections": 11738,
+                    "bytesReceived": 6309529,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 78,
+                            "terrain": 1679,
+                            "features": 1448,
+                            "full": 1257
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "idle": {
+                    "wallMs": 20004,
+                    "cpuMs": 2490,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 75160,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "play": {
+                    "wallMs": 40003,
+                    "cpuMs": 24970,
+                    "columns": 182,
+                    "columnPackets": 820,
+                    "sections": 6675,
+                    "bytesReceived": 3512230,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 2396,
+                        "look": 240,
+                        "break": 60
+                    },
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 14,
+                            "terrain": 328,
+                            "features": 237,
+                            "full": 182
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                }
+            },
+            "peakRssBytes": 2391113728,
+            "idleRssBytes": 1763917824,
+            "processes": 2,
+            "bots": {
+                "requested": 3,
+                "joined": 3,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "bds",
+            "scenario": "terrain",
+            "round": 2,
+            "position": 2,
+            "ok": true,
+            "startedAt": "2026-12-08T02:08:15.578Z",
+            "load": {
+                "before": [
+                    1.54,
+                    1.34,
+                    1.13
+                ],
+                "after": [
+                    0.65,
+                    1.11,
+                    1.07
+                ]
+            },
+            "busyBefore": 0,
+            "startupMs": 3680,
+            "startupCpuMs": 8670,
+            "phases": {
+                "join": {
+                    "wallMs": 16538,
+                    "cpuMs": 13350,
+                    "columns": 1999,
+                    "columnPackets": 2023,
+                    "sections": 16728,
+                    "bytesReceived": 9337455,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "travel": {
+                    "wallMs": 34763,
+                    "cpuMs": 20610,
+                    "columns": 1443,
+                    "columnPackets": 1583,
+                    "sections": 12978,
+                    "bytesReceived": 6723431,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "idle": {
+                    "wallMs": 20003,
+                    "cpuMs": 3070,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 263307,
+                    "stepsTimedOut": 0,
+                    "actions": {}
+                },
+                "play": {
+                    "wallMs": 40004,
+                    "cpuMs": 9900,
+                    "columns": 110,
+                    "columnPackets": 249,
+                    "sections": 1997,
+                    "bytesReceived": 1597326,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 2396,
+                        "look": 240,
+                        "break": 60
+                    }
+                }
+            },
+            "peakRssBytes": 797802496,
+            "idleRssBytes": 767262720,
+            "processes": 1,
+            "bots": {
+                "requested": 3,
+                "joined": 3,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        }
+    ]
+}
