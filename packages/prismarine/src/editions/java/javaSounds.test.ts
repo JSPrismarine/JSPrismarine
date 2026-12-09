@@ -1,5 +1,6 @@
+import { java_sounds } from '@jsprismarine/bedrock-data';
 import { LevelSoundEvent } from '@jsprismarine/minecraft';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 
 import type { ShownSound } from '../../player/presenter/SessionPresenter';
 import { javaSoundOf } from './javaSounds';
@@ -115,6 +116,20 @@ describe('javaSoundOf', () => {
             expect(javaSoundOf(block(LevelSoundEvent.BREAK, 2), sameNames)?.id).toBe(
                 'minecraft:block.big_dripleaf.break'
             );
+        });
+
+        it('plays nothing for an event the sound set leaves out, as a 26.4 set does', () => {
+            // A set with a place sound and no fall sound, on a block of its own.
+            java_sounds.soundTypes['jsp:test_set'] = { volume: 1, pitch: 1, place: 'minecraft:block.stone.place' };
+            java_sounds.blocks['jsp:test_block'] = 'jsp:test_set';
+            onTestFinished(() => {
+                delete java_sounds.soundTypes['jsp:test_set'];
+                delete java_sounds.blocks['jsp:test_block'];
+            });
+            const translations: JavaSoundTranslations = { ...sameNames, blockOf: () => 'jsp:test_block' };
+
+            expect(javaSoundOf(block(LevelSoundEvent.PLACE, 3), translations)?.id).toBe('minecraft:block.stone.place');
+            expect(javaSoundOf(block(LevelSoundEvent.FALL, 3), translations)).toBeUndefined();
         });
 
         it("plays a door's switch as its block set's sound, at a pitch from 0.9 up to 1 that vanilla's random picks", () => {

@@ -430,7 +430,8 @@ public final class DumpJavaData {
 
     /**
      * 26.3's `SoundType` constants and the events each plays. 26.4 moved them into the data-driven
-     * `block_sound_set` registry, which the data generator writes, so the object is empty there.
+     * `block_sound_set` registry, which the data generator writes, so the object is empty there and
+     * `run.mjs` fills it from those files.
      */
     private static String dumpSoundTypes() throws Exception {
         Json types = new Json();

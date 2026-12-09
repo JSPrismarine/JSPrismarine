@@ -4,6 +4,7 @@ import item_components_data from './generated/item_components.json';
 import item_table_data from './generated/item_table.json';
 import legacy_item_aliases_data from './vendor/r16_to_current_item_map.json';
 import item_tags_data from './vendor/item_tags.json';
+import type { JavaBlockSoundEvent } from './javaBlockSoundEvents';
 
 export type { CreativeGroupEntry, CreativeItemEntry } from './generated/creativeitems';
 
@@ -280,16 +281,16 @@ export interface JavaEntityGoal {
  */
 export const java_entity_goals: Readonly<Record<string, readonly JavaEntityGoal[]>> = java_entity_goals_data;
 
-/** The events one Java block `SoundType` plays, and the volume and pitch it plays them at. */
-export interface JavaBlockSoundType {
+/**
+ * The events one Java block `SoundType` plays, and the volume and pitch it plays them at.
+ *
+ * Each event is a Java sound event id, such as `minecraft:block.stone.break`. 26.3 names
+ * `minecraft:intentionally_empty` for an event that plays nothing; 26.4, whose sound sets are
+ * data, leaves the event out.
+ */
+export interface JavaBlockSoundType extends Partial<Record<JavaBlockSoundEvent, string>> {
     volume: number;
     pitch: number;
-    /** Each a Java sound event id, such as `minecraft:block.stone.break`. */
-    break: string;
-    step: string;
-    place: string;
-    hit: string;
-    fall: string;
 }
 
 /** A Java block's sounds as it switches, from its `BlockSetType` or, for a fence gate, `WoodType`. */
@@ -317,9 +318,16 @@ export interface JavaEntitySounds {
 
 /** The sounds Java Edition's code picks, which no report publishes. */
 export interface JavaSounds {
-    /** Every block `SoundType` constant by its name in lower case, such as `stone`. */
+    /**
+     * Every block `SoundType` constant by its name in lower case, such as `stone`, or from 26.4,
+     * which made them data, every `block_sound_set` entry by its id, such as `minecraft:stone`.
+     */
     soundTypes: Record<string, JavaBlockSoundType>;
-    /** Each Java block's sound type, by the name {@link JavaSounds.soundTypes} keys it under. */
+    /**
+     * Each Java block's sound type, by the name {@link JavaSounds.soundTypes} keys it under. From
+     * 26.4 a block with no sound set, such as water, lava or the bubble column, names `none`,
+     * which no sound type is keyed under, so the block plays no block sound.
+     */
     blocks: Record<string, string>;
     /**
      * The sounds of each door, trapdoor, fence gate, button and pressure plate, keyed by Java block

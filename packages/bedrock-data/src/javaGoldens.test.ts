@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { reportProgress } from '../../../.test/reportProgress';
+import { JAVA_BLOCK_SOUND_EVENTS } from './javaBlockSoundEvents';
 
 import sources from '../sources.json' with { type: 'json' };
 
@@ -265,17 +266,21 @@ describe('sounds.json', () => {
         for (const [block, entry] of blockEntries) expect(sounds.blocks[block], block).toBe(entry.base.soundType);
     });
 
-    it('gives every sound type a block names its five events', () => {
-        for (const type of new Set(Object.values(sounds.blocks))) {
-            expect(Object.keys(sounds.soundTypes[type] ?? {}).sort(), type).toEqual([
-                'break',
-                'fall',
-                'hit',
-                'pitch',
-                'place',
-                'step',
-                'volume'
-            ]);
+    it('gives every sound type a block names its volume, its pitch and only the five events', () => {
+        // From 26.4 water, lava and the bubble column carry no sound set, which the dump names `none`,
+        // and a set leaves out an event that plays nothing.
+        const events: readonly string[] = JAVA_BLOCK_SOUND_EVENTS;
+        for (const type of new Set(Object.values(sounds.blocks).filter((name) => name !== 'none'))) {
+            const keys = Object.keys(sounds.soundTypes[type] ?? {});
+            expect(keys, type).toEqual(expect.arrayContaining(['pitch', 'volume']));
+            expect(
+                keys.filter((key) => key !== 'pitch' && key !== 'volume' && !events.includes(key)),
+                type
+            ).toEqual([]);
+            expect(
+                keys.some((key) => events.includes(key)),
+                type
+            ).toBe(true);
         }
     });
 
