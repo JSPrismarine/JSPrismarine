@@ -2,6 +2,18 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "Debug addon scripts: Hub",
+            "type": "minecraft-js",
+            "request": "attach",
+            "mode": "listen",
+            "port": 19144,
+            "localRoot": "${workspaceFolder}/addons/hub/src",
+            "sourceMapRoot": "${workspaceFolder}/addons/hub/scripts",
+            "generatedSourceRoot": "${workspaceFolder}/addons/hub/scripts",
+            "targetModuleUuid": "cdb917ee-19a3-4f1d-a627-afad990b36b4",
+            "preLaunchTask": "Dev server with script debugging"
+        },
+        {
             "name": "Debug addon scripts: MOTD",
             "type": "minecraft-js",
             "request": "attach",

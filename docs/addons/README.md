@@ -32,6 +32,18 @@ each addon's <!-- fact:addons.files -->`manifest.json`, `addon.json` and `README
 listed here goes onto the <!-- fact:addons.releaseTag -->`addons`<!-- /fact --> release once its change reaches `master`.
 
 <!-- fact:addons.catalog -->
+### [Hub](../../addons/hub/README.md)
+
+A lobby with a destination selector and /hub, which other addons and the config file add destinations to.
+
+| Version | Runs on | License |
+| ------- | ------- | ------- |
+| `1.0.0` | JSPrismarine `0.28.1` or newer | (MIT OR MPL-2.0) |
+
+```text
+addon install hub
+```
+
 ### [MOTD](../../addons/motd/README.md)
 
 Renders the server list's MOTD from templates: colors, gradients, animations and placeholders.

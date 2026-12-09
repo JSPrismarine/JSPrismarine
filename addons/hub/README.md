@@ -90,22 +90,22 @@ everyone: a destination of the file's own is left out, and an override hides the
 Every entry may set these fields:
 
 <!-- fact:addons.hub.sharedFields -->
-| Field | What it does |
-| --- | --- |
-| `name` | The text on the selector's button. A destination of the file's own needs one. |
-| `description` | A second line under the name. |
-| `icon` | A texture path for the button, such as `textures/items/compass`. |
-| `permission` | A node a player must hold to see and use the destination, spelled as `permissions.json` spells one, such as `hub.staff` or `rpg.*`. On an override it adds to the addon's own. |
-| `order` | Where it sorts. Lower comes first, and `0` when left out. |
-| `hidden` | `true` leaves it out of the selector. |
+| Field         | What it does                                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`        | The text on the selector's button. A destination of the file's own needs one.                                                                                                  |
+| `description` | A second line under the name.                                                                                                                                                  |
+| `icon`        | A texture path for the button, such as `textures/items/compass`.                                                                                                               |
+| `permission`  | A node a player must hold to see and use the destination, spelled as `permissions.json` spells one, such as `hub.staff` or `rpg.*`. On an override it adds to the addon's own. |
+| `order`       | Where it sorts. Lower comes first, and `0` when left out.                                                                                                                      |
+| `hidden`      | `true` leaves it out of the selector.                                                                                                                                          |
 <!-- /fact -->
 
 A destination of the file's own also sets:
 
 <!-- fact:addons.hub.targetFields -->
-| Field | What it does |
-| --- | --- |
-| `level` | The level it leads to, by name or UUID. Needed. |
+| Field     | What it does                                                                                        |
+| --------- | --------------------------------------------------------------------------------------------------- |
+| `level`   | The level it leads to, by name or UUID. Needed.                                                     |
 | `toSpawn` | `true` sends the player to the level's spawn. Otherwise they go back to where they last were there. |
 <!-- /fact -->
 
@@ -122,29 +122,29 @@ since, and the command answers once the file is written, or says it could not be
 changes the addon.
 
 <!-- fact:addons.hub.commands -->
-| Command | What it does |
-| --- | --- |
-| `/hub destination list` | Lists every destination in the selector's order: its id, where it leads, where it comes from, and whether an override applies. Overrides of destinations no addon registered come last. |
-| `/hub destination add <id> <level> [name]` | Adds a destination of the file's own. Its id is 1 to 64 lowercase letters, digits, `_` and `-`, starting with a letter. The name is the id unless you give one. |
-| `/hub destination remove <id>` | Removes a destination of the file's own. An addon's destination is hidden with an override. |
+| Command                                      | What it does                                                                                                                                                                                                                                       |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/hub destination list`                      | Lists every destination in the selector's order: its id, where it leads, where it comes from, and whether an override applies. Overrides of destinations no addon registered come last.                                                            |
+| `/hub destination add <id> <level> [name]`   | Adds a destination of the file's own. Its id is 1 to 64 lowercase letters, digits, `_` and `-`, starting with a letter. The name is the id unless you give one.                                                                                    |
+| `/hub destination remove <id>`               | Removes a destination of the file's own. An addon's destination is hidden with an override.                                                                                                                                                        |
 | `/hub destination edit <id> <field> <value>` | Changes one field. `none` clears a field that may be empty. On an addon's destination or the lobby it drops that field from the override, so the destination's own value shows again; a cleared `permission` leaves the addon's own node in force. |
-| `/hub destination move <id> <position>` | Moves a destination to a place in the list, counting from 1, and writes the orders that change. |
-| `/hub destination reset <id>` | Drops the override of an addon's destination. |
+| `/hub destination move <id> <position>`      | Moves a destination to a place in the list, counting from 1, and writes the orders that change.                                                                                                                                                    |
+| `/hub destination reset <id>`                | Drops the override of an addon's destination.                                                                                                                                                                                                      |
 <!-- /fact -->
 
 `edit` takes these fields:
 
 <!-- fact:addons.hub.fields -->
-| Field         | Value                                                                    |
-| ------------- | ------------------------------------------------------------------------ |
-| `name`        | the name on the button                                                   |
-| `description` | a line under the name, or none                                           |
-| `icon`        | a texture path such as textures/items/compass, or none                   |
-| `permission`  | a node a player must hold, or none                                       |
-| `order`       | a number; lower sorts first                                              |
-| `hidden`      | true or false                                                            |
+| Field         | Value                                                                            |
+| ------------- | -------------------------------------------------------------------------------- |
+| `name`        | the name on the button                                                           |
+| `description` | a line under the name, or none                                                   |
+| `icon`        | a texture path such as textures/items/compass, or none                           |
+| `permission`  | a node a player must hold, or none                                               |
+| `order`       | a number; lower sorts first                                                      |
+| `hidden`      | true or false                                                                    |
 | `level`       | the level it leads to, by name or UUID (the config file's own destinations only) |
-| `tospawn`     | true to arrive at the level's spawn (the config file's own destinations only) |
+| `tospawn`     | true to arrive at the level's spawn (the config file's own destinations only)    |
 <!-- /fact -->
 
 ## Registering a destination from an addon
