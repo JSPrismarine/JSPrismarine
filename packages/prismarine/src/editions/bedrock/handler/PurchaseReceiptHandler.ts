@@ -6,9 +6,10 @@ import { PrismarineNetworkErrors } from '@jsprismarine/errors/prismarine/network
 /**
  * The receipts a client sends for the store offers it owns.
  *
- * The count is recorded at debug level and the receipts are dropped. Known gap: the server
- * has no store offers and no entitlements, so there is nothing to grant. Verifying a receipt
- * also needs a call to Mojang's marketplace, which only partnered servers can make.
+ * The count is recorded at debug level and the receipts are dropped, as Bedrock Dedicated
+ * Server drops them: it sends nothing in answer and keeps the player connected. Verifying a
+ * receipt needs a call to Mojang's marketplace, which only partnered servers can make.
+ * @bdsSee purchase-receipts
  */
 export default class PurchaseReceiptHandler implements ConnectionLaneHandler<PurchaseReceiptPacket> {
     public static PacketName = 'PurchaseReceiptPacket';

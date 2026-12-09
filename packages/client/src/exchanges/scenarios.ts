@@ -34,6 +34,7 @@ import InteractPacket, { InteractAction } from '@jsprismarine/protocol/bedrock/p
 import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
 import SetActorLinkPacket from '@jsprismarine/protocol/bedrock/packet/SetActorLinkPacket';
+import PurchaseReceiptPacket from '@jsprismarine/protocol/bedrock/packet/PurchaseReceiptPacket';
 import PlayerToggleCrafterSlotRequestPacket from '@jsprismarine/protocol/bedrock/packet/PlayerToggleCrafterSlotRequestPacket';
 import ItemStackRequestPacket from '@jsprismarine/protocol/bedrock/packet/ItemStackRequestPacket';
 import ItemStackResponsePacket from '@jsprismarine/protocol/bedrock/packet/ItemStackResponsePacket';
@@ -2511,6 +2512,33 @@ const emoteListsRestart: ExchangeScenario = {
     }
 };
 
+/**
+ * Purchase receipts. The player sends two receipts, as a client sends the receipts of the store
+ * offers it bought. Bedrock Dedicated Server sends nothing in answer and keeps the player
+ * connected, so a disconnect is the one packet the scenario is about.
+ * @bdsSee purchase-receipts
+ */
+const purchaseReceipts: ExchangeScenario = {
+    id: 'purchase-receipts',
+    description: 'A player sends the receipts for the store offers it bought.',
+    subjects: { DisconnectPacket: ['reason'] },
+    settleTicks: 20,
+    run: async (driver) => {
+        driver.record();
+        await driver.client
+            .getSession()
+            .send(
+                new PurchaseReceiptPacket({ purchaseReceipts: ['jsprismarine-receipt-1', 'jsprismarine-receipt-2'] })
+            );
+        await driver.wait(20);
+        // A server that drops the connection without a disconnect packet leaves the recording as
+        // empty as the capture, so the connection itself is checked.
+        if (!driver.client.isConnected()) {
+            throw new ClientErrors.ExchangeNeverHappened({ what: 'the player stayed connected', ticks: '20' });
+        }
+    }
+};
+
 /** Every exchange, in the order a capture and a replay run them. */
 export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     openChest,
@@ -2559,6 +2587,7 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     placeBoatOnWater,
     emoteLists,
     emoteListsRestart,
+    purchaseReceipts,
     toTheNether,
     subClientJoin
 ];
