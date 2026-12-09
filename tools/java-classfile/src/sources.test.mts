@@ -13,8 +13,10 @@ import {
     javaSourceKeyIn,
     javaSourceKindCounts,
     needsReview,
+    promoteJavaSourceMoves,
     readJavaSourceGolden,
     resolveJavaSource,
+    retagJavaLines,
     scanJavaSources
 } from './sources.mts';
 import type { JavaClassIndex } from './sources.mts';
@@ -194,6 +196,105 @@ describe('needsReview', () => {
 
     it("stops a changed fingerprint, even for a release's first stamp", () => {
         expect(needsReview({ '26.3': 'sha256:a' }, 'sha256:b')).toBe(true);
+    });
+});
+
+describe('promoteJavaSourceMoves', () => {
+    const golden = {
+        names: {
+            'Ore.spawnAfterBreak': 'net/example/Ore.spawnAfterBreak()V',
+            'Menu.list': 'net/example/Menu.list(I)V',
+            'Sponge.absorb': 'net/example/Sponge.absorb()V'
+        },
+        sources: {
+            'net/example/Ore.spawnAfterBreak()V': { '26.3': 'sha256:a' },
+            'net/example/DropBlock.spawnAfterBreak()V': { '26.4': 'sha256:b' },
+            'net/example/Menu.list(I)V': { '26.3': 'sha256:c' },
+            'net/example/Menu.list(II)V': { '26.4': 'sha256:d' },
+            'net/example/Sponge.absorb()V': { '26.3': 'sha256:e', '26.4': 'sha256:e' }
+        },
+        moves: {
+            '26.4': {
+                'Ore.spawnAfterBreak': 'net/example/DropBlock.spawnAfterBreak()V',
+                'Menu.list': 'net/example/Menu.list(II)V'
+            }
+        }
+    };
+    // `Ore.spawnAfterBreak` no longer resolves in 26.4; `Menu.list` does, to its new overload.
+    const spell = (spelling: string, key: string) =>
+        spelling === 'Ore.spawnAfterBreak' ? key.slice('net/example/'.length, key.indexOf('(')) : spelling;
+
+    it('names each moved member by the spelling the new default resolves, and moves the old one to the old release', () => {
+        const { golden: promoted, retags } = promoteJavaSourceMoves(golden, '26.4', spell);
+
+        expect([...retags]).toEqual([['Ore.spawnAfterBreak', 'DropBlock.spawnAfterBreak']]);
+        expect(promoted.names).toEqual({
+            'DropBlock.spawnAfterBreak': 'net/example/DropBlock.spawnAfterBreak()V',
+            'Menu.list': 'net/example/Menu.list(II)V',
+            'Sponge.absorb': 'net/example/Sponge.absorb()V'
+        });
+        expect(promoted.moves).toEqual({
+            '26.3': {
+                'DropBlock.spawnAfterBreak': 'net/example/Ore.spawnAfterBreak()V',
+                'Menu.list': 'net/example/Menu.list(I)V'
+            }
+        });
+        expect(promoted.sources).toBe(golden.sources);
+    });
+
+    it('leaves a golden with no moves for the release as it is', () => {
+        expect(promoteJavaSourceMoves(golden, '26.5', spell)).toEqual({ golden, retags: new Map() });
+    });
+});
+
+describe('retagJavaLines', () => {
+    const retags = new Map([
+        ['Catalyst.spawnAfterBreak', 'DropBlock.spawnAfterBreak'],
+        ['Sensor.spawnAfterBreak', 'DropBlock.spawnAfterBreak'],
+        ['Menu.list', 'Menu.list(II)V']
+    ]);
+    const tagsOf = (lines: readonly string[]) =>
+        lines.flatMap((text, at) => {
+            const match = /(@javaSource|@javaSee) (\S+)/.exec(text);
+            return match === null ? [] : [{ tag: match[1]!, line: at + 1, spelling: match[2]! }];
+        });
+
+    it('rewrites each tag of either kind to its new spelling, leaving the rest of the line', () => {
+        const lines = ['/**', ' * @javaSource Menu.list', ' * @javaSee Menu.list', ' * @javaSee Sponge.absorb', ' */'];
+        const result = retagJavaLines(lines, tagsOf(lines), retags);
+
+        expect(result.lines).toEqual([
+            '/**',
+            ' * @javaSource Menu.list(II)V',
+            ' * @javaSee Menu.list(II)V',
+            ' * @javaSee Sponge.absorb',
+            ' */'
+        ]);
+        expect(result.retagged).toEqual([
+            { line: 3, from: 'Menu.list', to: 'Menu.list(II)V' },
+            { line: 2, from: 'Menu.list', to: 'Menu.list(II)V' }
+        ]);
+    });
+
+    it('merges two tags of one comment that become the same, keeping the lines below in place', () => {
+        const lines = [
+            '/**',
+            ' * @javaSource Catalyst.spawnAfterBreak',
+            ' * @javaSource Sensor.spawnAfterBreak',
+            ' */',
+            'const drop = 1;',
+            '/** @javaSource Menu.list */'
+        ];
+        const result = retagJavaLines(lines, tagsOf(lines), retags);
+
+        expect(result.lines).toEqual([
+            '/**',
+            ' * @javaSource DropBlock.spawnAfterBreak',
+            ' */',
+            'const drop = 1;',
+            '/** @javaSource Menu.list(II)V */'
+        ]);
+        expect(result.retagged.map(({ line }) => line)).toEqual([6, 3, 2]);
     });
 });
 

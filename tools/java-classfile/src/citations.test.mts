@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { spellCitation, tagCitations } from './citations.mts';
+import { spellCitation, spellJavaMember, tagCitations } from './citations.mts';
 import type { JavaClass } from './classFile.mts';
 import { parseJavaClass } from './classFile.mts';
 import type { JavaClassIndex } from './sources.mts';
@@ -175,5 +175,22 @@ describe('tagCitations', () => {
         expect(text).toContain(' * @javaSource Sponge.overload(I)I\n * @javaSee Sponge.describe\n */\nconst a');
         // A bare spelling takes the tag the comment's place decides: a type's comment only describes.
         expect(text).toContain(' * @javaSee Sponge.overload(J)I\n */\nexport interface B');
+    });
+});
+
+describe('spellJavaMember', () => {
+    const absorb = sponge.methods.find((method) => method.name === 'absorb')!;
+
+    it('spells a member by its bare name when that resolves to it', () => {
+        expect(spellJavaMember({ owner: sponge.name, name: 'absorb', descriptor: absorb.descriptor }, index)).toBe(
+            'Sponge.absorb'
+        );
+    });
+
+    it('keeps the descriptor when the bare name resolves to the same method of another class', () => {
+        // `Wet.absorb` resolves to the `Sponge.absorb` it inherits, which is not this member.
+        const inherited = { owner: wet.name, name: 'absorb', descriptor: absorb.descriptor };
+
+        expect(spellJavaMember(inherited, index)).toBe(`Wet.absorb${absorb.descriptor}`);
     });
 });
