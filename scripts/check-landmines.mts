@@ -107,8 +107,11 @@ export const findLandmines = (cwd: string, paths: readonly string[] = ['.']): Co
         throw new Error(`Oxlint exited with ${result.status ?? result.signal}: ${result.stderr}`);
     }
 
+    // When every path is ignored, Oxlint prints "No files found to lint." on stdout ahead of the
+    // JSON report and exits with 1, so the report starts at the first brace.
+    const json = result.stdout.slice(Math.max(0, result.stdout.indexOf('{')));
     // The JSON reporter's shape is Oxlint's, so read only the fields this check needs and verify each.
-    const report: unknown = JSON.parse(result.stdout);
+    const report: unknown = JSON.parse(json);
     if (!isRecord(report) || !Array.isArray(report.diagnostics)) {
         throw new Error(`Oxlint's JSON report has no diagnostics list: ${result.stdout.slice(0, 200)}`);
     }
