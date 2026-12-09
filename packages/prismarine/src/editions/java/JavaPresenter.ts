@@ -733,6 +733,11 @@ export const javaEntityDataOf = (
     ).find((index) => index !== undefined);
     if (babyAt !== undefined)
         entries.push({ index: babyAt, serializer: JavaEntityDataSerializer.Boolean, value: state.baby === true });
+    // Whether the entity is silent, which keeps a Java client from playing the sounds it plays
+    // for the entity itself, such as its steps.
+    const silentAt = javaFieldIndex(javaType, 'Entity.DATA_SILENT', JavaEntityDataSerializer.Boolean, tables);
+    if (state.silent !== undefined && silentAt !== undefined)
+        entries.push({ index: silentAt, serializer: JavaEntityDataSerializer.Boolean, value: state.silent });
     // The bed an entity that has lain in one lies in, which only a living entity has a field for.
     const bedAt = javaFieldIndex(
         javaType,

@@ -38,6 +38,7 @@ const RECORD_BODY_FIELDS = [
     'sleepingPos',
     'showBottom',
     'invulnerable',
+    'silent',
     'fuseTicks',
     'fireTicks'
 ] as const satisfies readonly (keyof LoggedBodyState & keyof DataEntityRecord)[];
@@ -45,6 +46,7 @@ const RECORD_BODY_FIELDS = [
 /** What a record leaves out of a body field, which `applyDataEntityRecord` writes as the default. */
 const RECORD_DEFAULTS: Partial<Record<(typeof RECORD_BODY_FIELDS)[number], PlainData>> = {
     invulnerable: false,
+    silent: false,
     fireTicks: 0
 };
 

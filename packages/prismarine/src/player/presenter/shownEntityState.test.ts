@@ -13,6 +13,7 @@ describe('shownEntityStateOf', () => {
         metadata.setGenericFlag(ActorFlags.ONFIRE);
         metadata.setGenericFlag(ActorFlags.SLEEPING);
         metadata.setGenericFlag(ActorFlags.BABY);
+        metadata.setGenericFlag(ActorFlags.SILENT);
 
         expect(shownEntityStateOf(metadata)).toEqual({
             onFire: true,
@@ -22,7 +23,8 @@ describe('shownEntityStateOf', () => {
             invisible: false,
             gliding: false,
             sleeping: true,
-            baby: true
+            baby: true,
+            silent: true
         });
     });
 

@@ -337,6 +337,8 @@ export class EntityReplica {
                 beamZ: beam === undefined ? undefined : Math.floor(beam.z),
                 endCrystal: held.identifier === END_CRYSTAL_IDENTIFIER,
                 showBottom: bodyFieldValue('showBottom', value('showBottom')) !== false,
+                // A log written before entities kept `Silent` holds no such field.
+                silent: value('silent') === true,
                 spawnBlock: held.spawnBlock,
                 spawnBlockStates: held.spawnBlockStates,
                 orbValue: held.orbValue,

@@ -400,6 +400,7 @@ const mobAt = (fixture: Fixture, id: bigint, type: string, position: Vector3, al
                 inventory: new EntityInventory(mobLayout(0)),
                 fireTicks: 0,
                 invulnerable: false,
+                silent: false,
                 deathTime: 0
             }),
             instance: health.instance,
@@ -469,7 +470,7 @@ const playerAt = (fixture: Fixture, id: bigint, name: string, position: Vector3,
                     id: Number(id),
                     instance: storeHealth(20).instance,
                     // What `/data get entity` reads of a player's body.
-                    body: stub<MobBody>({ fireTicks: 0, invulnerable: false, deathTime: 0 })
+                    body: stub<MobBody>({ fireTicks: 0, invulnerable: false, silent: false, deathTime: 0 })
                 }),
                 getVelocity: () => new Vector3(0, 0, 0),
                 isOnGround: () => true,
@@ -1258,6 +1259,20 @@ describe('the server command host', () => {
             expect(pig.health.instance.attributes.get('health')?.current).toBe(4);
             expect(pig.actor.getTags()).toEqual(['a']);
             expect(pig.teleportTo).toHaveBeenCalledWith({ x: 5, y: 70, z: 6 });
+        });
+
+        it('keeps Silent as Java does: written, shown only while set, and cleared', async () => {
+            const pig = mobAt(fixture, 1n, 'minecraft:pig', new Vector3(1, 64, 2));
+            const data = serverCommandHost(fixture.server).data;
+            const entity = { kind: 'entity', entity: entityRefOf(pig.actor) } as const;
+            expect(data.countData(entity, 'Silent')).toBe(0);
+
+            await fixture.run('data merge entity @e[type=pig,limit=1] {Silent: 1b}');
+            expect(pig.actor.entity.body.silent).toBe(true);
+            expect(data.getData(entity, 'Silent')?.snbt).toBe('1b');
+
+            await fixture.run('data merge entity @e[type=pig,limit=1] {Silent: 0b}');
+            expect(pig.actor.entity.body.silent).toBe(false);
         });
 
         it("reads a player's data, and refuses to write it, as Java does", async () => {

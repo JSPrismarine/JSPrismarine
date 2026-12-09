@@ -268,6 +268,8 @@ export interface ActorMetadataState {
     /** Whether the entity is an end crystal, which is sent the zero beam target when it has none. */
     readonly endCrystal?: boolean;
     readonly showBottom: boolean;
+    /** Whether the entity makes no sound, Java's `Silent`, which Bedrock's `SILENT` flag shows. */
+    readonly silent?: boolean;
     /** The `block` its spawn data names, which only a falling block shows. */
     readonly spawnBlock: unknown;
     /** The `states` its spawn data gives that block, which a falling stalactite needs shown. */
@@ -313,6 +315,7 @@ export const actorMetadataStateOf = (entity: DataEntity, leashHolderId?: number)
         beamZ: beam === undefined ? undefined : Math.floor(beam.z),
         endCrystal: entity.identifier === END_CRYSTAL_IDENTIFIER,
         showBottom: body.showBottom !== false,
+        silent: body.silent,
         spawnBlock: entity.spawnData?.['block'],
         spawnBlockStates: entity.spawnData?.['states'],
         orbValue: orbValueOf(entity.spawnData),
@@ -396,6 +399,7 @@ export const projectActorMetadata = (
         // Java's DATA_SHOW_BOTTOM defaults to true, so an unset record keeps the end
         // crystal's base plate; only the crystal's render controller reads the flag.
         { flag: ActorFlags.SHOW_BOTTOM, value: state.showBottom },
+        { flag: ActorFlags.SILENT, value: state.silent === true },
         { flag: ActorFlags.SLEEPING, value: state.sleepingPos !== undefined },
         // A horse rears for as long as it stands, and a camel shows its dash's cooldown from the
         // dash until it can dash again.

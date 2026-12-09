@@ -246,9 +246,12 @@ Each slice merges on its own with CI green.
    So are three more the preview's parity run and Release Candidate 1 showed: the effect
    immunities 26.4 moves into `immune_to_` tags (`SINCE_EFFECT_IMMUNITY_TAGS`), a burning body
    that cannot freeze (`SINCE_BURNING_STOPS_FREEZING`) and a hurting projectile removed above the
-   world (`SINCE_HURTING_PROJECTILE_HEIGHT_KILL`). The frost slowdown, the fall reset in
-   `#minecraft:fall_damage_resetting` blocks and the silent thorns sound stay open there: the
-   server models none of them in either release yet. The 14 left are Java client packets and sounds, which wait for slice 5. The golden gained
+   world (`SINCE_HURTING_PROJECTILE_HEIGHT_KILL`). The last three are gated too, each modeled in
+   both releases first: powder snow's slowdown in the air (`SINCE_FROST_SLOWDOWN_IN_AIR`), the fall
+   reset in `#minecraft:fall_damage_resetting` blocks (`SINCE_FALL_RESET_INSIDE_BLOCK`) and the
+   thorns sound a silent entity no longer plays (`SINCE_SILENT_THORNS`). The parity damage theme
+   reads each rule from the pinned jar, so its rows play whichever release is pinned. The 14
+   left are Java client packets and sounds, which wait for slice 5. The golden gained
    per-release `moves` so a moved member can be stamped for the preview without breaking the
    default. [The review](../research/java-26.4-pre-1-transcription-review.md) lists every verdict.
 4. **Parity on the preview.** Done. `JSP_JAVA_RELEASE` picks the release every content stack,

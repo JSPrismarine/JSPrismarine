@@ -619,10 +619,11 @@ relationships, so the host rejects the call.
 **NBT on blocks and entities covers the fields this server models.** `/data`, `execute if data`,
 `execute store … <nbt path>`, `/function … with` and the NBT argument of `/summon` read an entity
 in Java's shape: `Pos`, `Motion`, `Rotation`, `OnGround`, `Fire`, `Invulnerable`, `PortalCooldown`,
-`CustomName` and `Tags`, plus `Health` and `DeathTime` on a living entity, `equipment` on one with
-item slots, and `Inventory` and `SelectedItem` on a player. A block entity reads as `x`, `y`, `z`,
-`id` and, for a container, `Items`. A write applies `Pos`, `Motion`, `Rotation`, `Fire`,
-`Invulnerable`, `CustomName`, `Tags` and `Health` to an entity and `Items` to a container, and
+`CustomName`, `Silent` (while it is set) and `Tags`, plus `Health` and `DeathTime` on a living
+entity, `equipment` on one with item slots, and `Inventory` and `SelectedItem` on a player. A block
+entity reads as `x`, `y`, `z`, `id` and, for a container, `Items`. A write applies `Pos`, `Motion`,
+`Rotation`, `Fire`, `Invulnerable`, `CustomName`, `Silent`, `Tags` and `Health` to an entity and
+`Items` to a container, and
 drops any other key, so `{NoAI: 1b}` reports a change and does nothing
 ([#3575](https://github.com/JSPrismarine/JSPrismarine/issues/3575)). A player's data cannot be
 written (`Unable to modify player data`), and a block with no block entity is refused with `The

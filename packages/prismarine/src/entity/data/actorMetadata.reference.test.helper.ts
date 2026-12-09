@@ -138,6 +138,7 @@ export const referenceActorMetadataProjection = (
         // Java's DATA_SHOW_BOTTOM defaults to true, so an unset record keeps the end
         // crystal's base plate; only the crystal's render controller reads the flag.
         { flag: ActorFlags.SHOW_BOTTOM, value: body.showBottom !== false },
+        { flag: ActorFlags.SILENT, value: body.silent },
         { flag: ActorFlags.SLEEPING, value: body.sleepingPos !== undefined },
         { flag: ActorFlags.STANDING, value: body.standTicks > 0 },
         { flag: ActorFlags.HAS_DASH_COOLDOWN, value: body.dashCooldown > 0 }
