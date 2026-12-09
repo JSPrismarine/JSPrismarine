@@ -11,7 +11,7 @@ import { dimensionPlayingParityRelease } from '../javaRelease.ts';
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
 import { loadJavaEntityAttributes } from '../goldens.ts';
 import { isRecord } from '../isRecord.ts';
-import { numericConstants, pinnedJavaMethod } from '../javaClassFile.ts';
+import { javaOperations, numericConstants, pinnedJavaClass, pinnedJavaMethod } from '../javaClassFile.ts';
 import { unpackVanillaDatapack } from '../javaDatapack.ts';
 import { realStack, serverContent } from '../serverStack.ts';
 import type { RealStack } from '../serverStack.ts';
@@ -1028,6 +1028,46 @@ export const physicsScenarios: readonly BehaviorScenario<EntitySubject>[] = [
             return lowestTop >= SURFACE - EPSILON
                 ? undefined
                 : `its top sank to ${format(lowestTop)}, under a surface at ${SURFACE}`;
+        }
+    },
+    {
+        name: 'lands-on-supporting-block',
+        java: "A pig dropped onto the edge of a slime block, its middle over the drop beside the block, bounces as it does dropped onto the block's middle: Java's Entity.getOnPos reads mainSupportingBlockPos, the block under the box nearest its middle, before the block under the middle.",
+        reference:
+            'Java Entity.getOnPos (mainSupportingBlockPos), Entity.checkSupportingBlock and Entity.move (updateEntityMovementAfterFallOn on getOnPosLegacy), read from the pinned jar; issue #4272',
+        subjects: () => ['minecraft:pig'].flatMap((javaId) => mappedEntity(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            // `getOnPos(F)`, which `getOnPosLegacy` and the no-argument `getOnPos` both call.
+            const supported = pinnedJavaClass(`${ENTITY_PACKAGE}/Entity`).some(
+                (method) =>
+                    method.name === 'getOnPos' &&
+                    javaOperations(method).some(
+                        (operation) =>
+                            operation.kind === 'field' && operation.target.endsWith('.mainSupportingBlockPos')
+                    )
+            );
+            const at = lane();
+            const { world } = realStack();
+            // A slime block in the floor, and a hole beside it.
+            world.setBlock({ x: at.x, y: GROUND - 1, z: at.z }, 'minecraft:slime');
+            world.setBlock({ x: at.x + 1, y: GROUND - 1, z: at.z }, 'minecraft:air');
+            /** Drops the pig from two blocks up with its middle at `x`, and answers whether it bounced. */
+            const bounces = (x: number): boolean =>
+                withEntity(subject.bedrock, { x, y: GROUND + 2, z: at.z + 0.5 }, (entity) => {
+                    let rose = false;
+                    for (let index = 0; index < 20; index += 1) {
+                        tick();
+                        rose ||= entity.body.velocity.y > EPSILON;
+                    }
+                    return rose;
+                });
+            if (!bounces(at.x + 0.5)) return "dropped onto the slime block's middle, it does not bounce";
+            // Half the pig's 0.9 wide box less 0.05 over the slime block, its middle over the hole.
+            const edge = bounces(at.x + 1.4);
+            return edge === supported
+                ? undefined
+                : `dropped onto the slime block's edge it ${edge ? 'bounces' : 'does not bounce'}, where Java ${supported ? 'bounces it' : 'does not'}`;
         }
     }
 ];

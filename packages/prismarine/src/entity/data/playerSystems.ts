@@ -56,6 +56,8 @@ import type { SurvivalPlayer } from '../survivalPlayer';
 import type { DamageIntent, DamageOutcome } from './damagePipeline';
 import type { DataEntity } from './DataEntity';
 import { eyesInWall } from './collision';
+import { insideBlocksReset, longFallResets, stuckBodyOf } from './fallResetting';
+import type { FallBlocks } from './fallResetting';
 import { bedrockCauseOf } from './legacyDamage';
 import { blockPositionOf } from './position';
 
@@ -108,6 +110,8 @@ export interface PlayerSystemsPorts {
     tick(): number;
     /** The block at a position, or undefined when its chunk is not loaded. */
     blockAt(at: ContentPosition): ContentBlock | undefined;
+    /** The blocks a fall reads, which the runtime's own falls read too. */
+    readonly fallBlocks: FallBlocks;
     /** The runtime id at a position, or undefined when its chunk is not loaded. */
     runtimeIdAt(at: ContentPosition): number | undefined;
     /**
@@ -410,10 +414,22 @@ export class PlayerSystems {
 
         addMovementExhaustion(survival, from, to, flying);
         const effects = entity.body.statusEffects;
+        const dataVersion = this.ports.level.javaDataVersion;
+        const { fallBlocks } = this.ports;
+        // The blocks the move passes end the fall as they do a mob's: in 26.3 a long move's ray
+        // before its drop counts, and after the drop a block that holds the player, unless it
+        // flies, and from 26.4 on a block of `#minecraft:fall_damage_resetting` the feet pass.
+        const falling = survival.components.get('vitals.fallDistance') > 0;
+        if (longFallResets(from, to, falling, fallBlocks, dataVersion))
+            survival.components.set('vitals.fallDistance', 0);
         trackFall(survival, from.y, to.y, { onGround: wasOnGround, flying });
         if (FALL_STOPPING_EFFECTS.some((effect) => effects.has(effect)))
             survival.components.set('vitals.fallDistance', 0);
-        if (wasOnGround || !entity.body.conditions.has('on_ground')) return;
+        if (wasOnGround || !entity.body.conditions.has('on_ground')) {
+            if (insideBlocksReset(from, to, stuckBodyOf(entity, flying), fallBlocks, dataVersion))
+                survival.components.set('vitals.fallDistance', 0);
+            return;
+        }
 
         const damage = land(
             survival,

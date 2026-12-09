@@ -214,6 +214,8 @@ import {
 } from './collision';
 import { actuatorOf, goalMobOf, goalWorldOf, playerGoalMob } from './goalWorld';
 import { ENTITY_EYE_HEIGHT_FRACTION, blockPositionOf, entityEyePosition } from './position';
+import { fallBlocksOf, insideBlocksReset, longFallResets, slowdownImmunitiesOf, stuckBodyOf } from './fallResetting';
+import type { FallBlocks } from './fallResetting';
 import { DYE_FIREWORK_COLORS } from '../../item/dyeColors';
 import type { Look } from './lookingAt';
 import { isLookingAt, viewVector } from './lookingAt';
@@ -1332,6 +1334,8 @@ export class EntityRuntime implements EntityScene {
     private readonly projectiles = new Map<number, ProjectileState>();
     /** How far each falling living body has dropped since it last stood on something, Java's `fallDistance`. */
     private readonly fallDistances = new Map<number, number>();
+    /** The blocks a fall reads, which the store players' falls read too. */
+    private readonly fallBlocks: FallBlocks;
     /** How many ticks of cold each living body has taken in powder snow, Java's `ticksFrozen`. */
     private readonly frozenTicks = new Map<number, number>();
     /** The causes Java's `witch_resistant_to` damage type tag names, read from the content once. */
@@ -1686,7 +1690,9 @@ export class EntityRuntime implements EntityScene {
                     graced: true
                 })
         });
+        this.fallBlocks = fallBlocksOf(this.world.blocks, () => this.content().tags);
         this.playerSystems = new PlayerSystems({
+            fallBlocks: this.fallBlocks,
             written: (entity, field, before, after) => this.store.written(entity, field, before, after),
             writtenSlot: (entity, container, slot, before, after) => {
                 if (this.store.hasEntered(entity)) this.store.writtenSlot(entity.id, container, slot, before, after);
@@ -3004,7 +3010,6 @@ export class EntityRuntime implements EntityScene {
         sweepNavigation(entity.instance);
         if (isCopperGolem(entity) && tickCopperGolemStatue(entity, this.statueHost)) return;
         const from = { ...entity.position };
-        const fromY = from.y;
         this.horizontalCollisions.delete(entity.id);
         this.floorBounces.delete(entity.id);
         // A vehicle a player steers is moved by that player's client, which reports where it went,
@@ -3022,7 +3027,7 @@ export class EntityRuntime implements EntityScene {
         if (entity.instance.hasComponent(BREAK_BLOCKS_COMPONENT) && this.collidedHorizontally(entity))
             breakLeaves(entity, this.mobBlockHost);
         leaveTrail(entity, this.mobBlockHost);
-        this.checkFallDamage(entity, fromY);
+        this.checkFallDamage(entity, from);
         if (entity.removed !== undefined) return;
         // After the move, as `Mob.aiStep` picks up once `LivingEntity.aiStep` has moved the mob.
         this.pickUpLoot(entity);
@@ -8715,15 +8720,23 @@ export class EntityRuntime implements EntityScene {
      *
      * Water, a climbable block, levitation and slow falling end the fall, as
      * `Entity.updateInWaterStateAndDoFluidPushing`, `LivingEntity.handleOnClimbable` and
-     * `LivingEntity.travel` reset `fallDistance`. A landing costs Java's
-     * `LivingEntity.calculateFallDamage`: the fall past the type's `safe_fall_distance` attribute
-     * times its `fall_damage_multiplier`, floored. Only a type Java's attribute dump lists falls
+     * `LivingEntity.travel` reset `fallDistance`. A move through a block of
+     * `#minecraft:fall_damage_resetting` or water ends it in 26.3 when the move is a block or more,
+     * before the move's drop counts, as {@link longFallResets} reads `Entity.move`. After the
+     * move, and after a landing has been paid for, {@link insideBlocksReset} ends it at a block
+     * the body passes that holds it, as `Entity.makeStuckInBlock` does in both releases, and from
+     * `SINCE_FALL_RESET_INSIDE_BLOCK` on at a block of the tag the feet's ray passes through, as
+     * 26.4's `Entity.onInsideBlock` does.
+     *
+     * A landing costs Java's `LivingEntity.calculateFallDamage`: the fall past the type's
+     * `safe_fall_distance` attribute times its `fall_damage_multiplier`, floored. Only a type Java's attribute dump lists falls
      * this way, which is exactly the living ones. A landing on what breaks a player's fall is free,
      * as {@link cushions} decides for a player.
      *
      * @javaSource Entity.checkFallDamage
+     * @javaSee Entity.makeStuckInBlock
      */
-    private checkFallDamage(entity: DataEntity, fromY: number): void {
+    private checkFallDamage(entity: DataEntity, from: EntityPosition): void {
         const stats = javaEntityStats(entity.identifier, this.content().entities.javaStats);
         if (stats === undefined) return;
         const { body } = entity;
@@ -8736,11 +8749,17 @@ export class EntityRuntime implements EntityScene {
             this.fallDistances.delete(entity.id);
             return;
         }
+        const to = entity.position;
+        const dataVersion = this.world.level.javaDataVersion;
+        if (longFallResets(from, to, this.fallDistances.has(entity.id), this.fallBlocks, dataVersion))
+            this.fallDistances.delete(entity.id);
         // The tick's drop counts before the landing it ends in, as `checkFallDamage` adds it first.
-        const drop = fromY - entity.position.y;
+        const drop = from.y - to.y;
         const fallen = (this.fallDistances.get(entity.id) ?? 0) + Math.max(0, drop);
         if (!body.conditions.has('on_ground') && !this.floorBounces.has(entity.id)) {
-            if (fallen > 0) this.fallDistances.set(entity.id, fallen);
+            if (insideBlocksReset(from, to, stuckBodyOf(entity), this.fallBlocks, dataVersion))
+                this.fallDistances.delete(entity.id);
+            else if (fallen > 0) this.fallDistances.set(entity.id, fallen);
             return;
         }
         this.fallDistances.delete(entity.id);
@@ -8977,9 +8996,7 @@ export class EntityRuntime implements EntityScene {
      * @javaSource WebBlock.entityInside
      */
     private stuckInCobweb(entity: DataEntity): boolean {
-        const immunity = entity.instance.componentParams('minecraft:block_movement_slowdown_immunity');
-        const immune = isRecord(immunity) && Array.isArray(immunity.blocks) && immunity.blocks.includes(COBWEB);
-        if (immune) return false;
+        if (slowdownImmunitiesOf(entity).includes(COBWEB)) return false;
         return this.contentsOf(entity).cobweb;
     }
 

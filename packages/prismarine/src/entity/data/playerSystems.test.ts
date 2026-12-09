@@ -20,6 +20,7 @@ import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
 import { definitionOf } from '../../content/ContentOptions';
 import { moveStorePlayer, spawnStorePlayer, StorePlayers } from './storePlayers';
 import type { DataEntity } from './DataEntity';
+import { SINCE_FALL_RESET_INSIDE_BLOCK } from './fallResetting';
 import type { EntityFixture } from './testing';
 import { entityFixtureStack, FLOOR_Y, TestEntityWorld } from './testing';
 import { beginMeasuredTick } from '../../testing/changeTicks.test.helper';
@@ -341,6 +342,50 @@ describe('a store player', () => {
                 dropFrom(fixture, player, 10);
                 expect(healthOf(player), nonClimbable).toBe(13);
             }
+        });
+
+        it('starts its fall again at a block of #minecraft:fall_damage_resetting it passes', () => {
+            const resetting = 'block/minecraft:fall_damage_resetting';
+            const withResetting = {
+                load: () => {
+                    const stack = entityFixtureStack({ [PLAYER_IDENTIFIER]: SHIPPED_PLAYER });
+                    const tag = definitionOf('tags', resetting, { values: ['minecraft:web', 'minecraft:vine'] });
+                    return {
+                        definitions: { ...stack, tags: new Map([...stack.tags, [resetting, tag]]) },
+                        diagnostics: []
+                    };
+                }
+            };
+            /** Drops a player from 10 blocks past `block` 5 up, `step` blocks a report, and answers its health. */
+            const fallPast = (block: string, step: number, dataVersion?: number) => {
+                const world = new TestEntityWorld();
+                world.javaDataVersion = dataVersion;
+                const fixture = storePlayerFixture(world, withResetting);
+                fixture.world.setBlock({ x: 0, y: FLOOR_Y + 1 + 5, z: 0 }, block);
+                const { player } = standingPlayer(fixture);
+                logged(fixture.runtime, () => {
+                    report(fixture, player, { y: FLOOR_Y + 1 + 10 }, false);
+                    for (let fallen = step; fallen <= 10; fallen += step)
+                        report(fixture, player, { y: FLOOR_Y + 1 + 10 - fallen }, fallen === 10);
+                });
+                return healthOf(player);
+            };
+
+            // A vine holds nobody. Half a block a report is under the block a tick 26.3's ray needs,
+            // so the fall counts in full; 26.4 starts it again as the feet leave the vine, and the
+            // five blocks under it cost 2.
+            expect(fallPast('minecraft:vine', 0.5)).toBe(13);
+            expect(fallPast('minecraft:vine', 0.5, SINCE_FALL_RESET_INSIDE_BLOCK)).toBe(18);
+            // A block a report is long enough for 26.3's ray, which ends the fall before the move
+            // into the vine counts, so that block adds to the five under it and costs one more.
+            expect(fallPast('minecraft:vine', 1)).toBe(17);
+            expect(fallPast('minecraft:vine', 1, SINCE_FALL_RESET_INSIDE_BLOCK)).toBe(18);
+            // A cobweb holds a player that is not flying in both releases, as `Player.makeStuckInBlock`
+            // defers to `Entity.makeStuckInBlock`, for as long as the box passes it: the last report
+            // it holds the player on puts the feet two under the web, and the three blocks left are
+            // a fall that costs nothing.
+            for (const dataVersion of [undefined, SINCE_FALL_RESET_INSIDE_BLOCK])
+                for (const step of [0.5, 1]) expect(fallPast('minecraft:web', step, dataVersion)).toBe(20);
         });
 
         it("takes a fifth of the fall's damage on hay, as HayBlock.fallOn deals it", () => {

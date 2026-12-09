@@ -226,6 +226,60 @@ const javaFrostSlowdown = (): { readonly amount: number; readonly needsBlock: bo
 };
 
 /**
+ * How far the resetting-block rows drop a fox, and how high above the floor the bush hangs: inside
+ * the sandbox's pool, which the sandbox clears after the run.
+ */
+const BUSH_DROP = 12;
+const BUSH_HEIGHT = 6;
+
+/** How long a resetting-block row watches its fox fall and land. */
+const BUSH_TICKS = 40;
+
+/**
+ * Whether the pinned jar ends a fall a body passes slowly through a block of
+ * `#minecraft:fall_damage_resetting`: 26.4's `Entity.onInsideBlock` reads the tag, where 26.3's
+ * does nothing and only `Entity.move`'s ray, cast for a move of a block a tick or more, ends it.
+ */
+const javaResetsSlowPass = (): boolean =>
+    javaOperations(javaMethod(ENTITY, 'onInsideBlock')).some(
+        (operation) => operation.kind === 'field' && operation.target === 'BlockTags.FALL_DAMAGE_RESETTING'
+    );
+
+/**
+ * The fall damage a fox dropped {@link BUSH_DROP} blocks takes, with a sweet berry bush in its
+ * way {@link BUSH_HEIGHT} blocks up or without one. A fox is the mob a bush does not hold, so the
+ * bush can end its fall only as a block of `#minecraft:fall_damage_resetting`.
+ */
+const foxFall = (bush: boolean): number | string => {
+    const fox = mappedEntity('minecraft:fox');
+    if (fox === undefined) return 'the server maps no fox';
+    const taken = inSandbox(
+        fox.bedrock,
+        'air',
+        (sandbox) => {
+            // A bush under each column the fox could drift into on the way down.
+            if (bush)
+                for (let dx = -1; dx <= 1; dx += 1)
+                    for (let dz = -1; dz <= 1; dz += 1)
+                        sandbox.stack.world.setBlock(
+                            {
+                                x: Math.floor(SANDBOX_ORIGIN.x) + dx,
+                                y: SANDBOX_ORIGIN.y + BUSH_HEIGHT,
+                                z: Math.floor(SANDBOX_ORIGIN.z) + dz
+                            },
+                            'minecraft:sweet_berry_bush'
+                        );
+            return sandbox
+                .tick(BUSH_TICKS)
+                .filter((hit) => hit.cause === 'fall')
+                .reduce((sum, hit) => sum + hit.taken, 0);
+        },
+        { lift: BUSH_DROP }
+    );
+    return taken;
+};
+
+/**
  * Java's fall damage for a type from {@link FALL_BLOCKS}: none for the `fall_damage_immune` tag,
  * else `LivingEntity.calculateFallDamage`, the fall past the `safe_fall_distance` attribute times
  * `fall_damage_multiplier`, floored, less what an override such as `Goat.calculateFallDamage`
@@ -380,6 +434,27 @@ const immunityScenarios: readonly BehaviorScenario<EntitySubject>[] = [
             if (inAir !== airborne)
                 differences.push(`in the air it loses ${-inAir} of its speed, where Java takes ${-airborne}`);
             return differences.length === 0 ? undefined : differences.join('; ');
+        }
+    },
+    {
+        name: 'fall-reset-in-resetting-block',
+        java: 'A fox dropped 12 blocks past a sweet berry bush 6 blocks up, which it passes at under a block a tick, lands with its whole fall in 26.3, whose Entity.move casts its fall-ending ray only for a move of a block or more, and with the fall under the bush from 26.4, whose Entity.onInsideBlock ends a fall in any #minecraft:fall_damage_resetting block the feet pass through.',
+        reference:
+            'Java Entity.move (ClipContext.Block.FALLDAMAGE_RESETTING), 26.4 Entity.onInsideBlock (BlockTags.FALL_DAMAGE_RESETTING) and SweetBerryBushBlock.entityInside, read from the pinned jar; issue #4114',
+        subjects: () => [mappedEntity('minecraft:fox')].filter((subject) => subject !== undefined),
+        idOf: (subject) => subject.javaId,
+        run: () => {
+            const open = foxFall(false);
+            if (typeof open === 'string') return open;
+            const pastBush = foxFall(true);
+            if (typeof pastBush === 'string') return pastBush;
+            if (open <= 0) return `a fox dropped ${BUSH_DROP} blocks takes no fall damage`;
+            const resets = javaResetsSlowPass();
+            if (resets && pastBush >= open)
+                return `the bush leaves its fall whole, ${pastBush} damage, where Java starts it again at the bush`;
+            if (!resets && pastBush !== open)
+                return `the bush changes its fall damage from ${open} to ${pastBush}, where Java leaves the fall whole`;
+            return undefined;
         }
     },
     {

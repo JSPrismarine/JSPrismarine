@@ -13,6 +13,9 @@ import { liquidStateOf } from '@jsprismarine/block-behaviors';
 import type { BedrockCollisionBox } from '@jsprismarine/blocks/geometry';
 import type { BlockFace, BlockPosition, FluidClip } from '@jsprismarine/item-behaviors';
 
+import { AXES, clipShape } from '../world/shapeClip';
+import type { Axis } from '../world/shapeClip';
+
 /** A block as the clip reads it: what it is, and the boxes the ray stops at. */
 export interface ClipBlock {
     readonly identifier: string;
@@ -41,78 +44,11 @@ export interface ClipHit {
     readonly location: BlockPosition;
 }
 
-/** The three axes, in the order the clip walks them. */
-const AXES = ['x', 'y', 'z'] as const;
-
-/** The face a ray going the way of one axis's sign comes in through. */
-const ENTRY_FACE: Readonly<Record<(typeof AXES)[number], readonly [positive: BlockFace, negative: BlockFace]>> = {
+/** The face a segment coming in through the low or the high side of an axis meets. */
+const ENTRY_FACE: Readonly<Record<Axis, readonly [low: BlockFace, high: BlockFace]>> = {
     x: ['west', 'east'],
     y: ['down', 'up'],
     z: ['north', 'south']
-};
-
-/** One box crossing: how far along the ray, from 0 to 1, and the face it came in through. */
-interface BoxCrossing {
-    readonly at: number;
-    readonly face: BlockFace;
-}
-
-/**
- * Where a segment first enters a box, Java's `AABB.clip`: the slab test over the three axes.
- * A segment that starts inside the box meets it at once, through the face it points away from,
- * as `VoxelShape.clip` answers.
- *
- * @javaSee AABB.clip(Ljava/lang/Iterable;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/BlockHitResult;
- * @javaSee VoxelShape.clip
- */
-const crossBox = (
-    from: BlockPosition,
-    delta: BlockPosition,
-    min: BlockPosition,
-    max: BlockPosition
-): BoxCrossing | undefined => {
-    let enter = 0;
-    let exit = 1;
-    let face: BlockFace | undefined;
-    for (const axis of AXES) {
-        const d = delta[axis];
-        if (d === 0) {
-            if (from[axis] < min[axis] || from[axis] > max[axis]) return undefined;
-            continue;
-        }
-        const near = ((d > 0 ? min[axis] : max[axis]) - from[axis]) / d;
-        const far = ((d > 0 ? max[axis] : min[axis]) - from[axis]) / d;
-        if (near > enter) {
-            enter = near;
-            face = ENTRY_FACE[axis][d > 0 ? 0 : 1];
-        }
-        exit = Math.min(exit, far);
-        if (enter > exit) return undefined;
-    }
-    if (face !== undefined) return { at: enter, face };
-    // Inside already: the face opposite the axis the ray mostly follows.
-    const main = AXES.reduce((best, axis) => (Math.abs(delta[axis]) > Math.abs(delta[best]) ? axis : best));
-    return { at: 0, face: ENTRY_FACE[main][delta[main] > 0 ? 1 : 0] };
-};
-
-/** The nearest crossing of the boxes of a shape placed in a cell. */
-const crossShape = (
-    from: BlockPosition,
-    delta: BlockPosition,
-    cell: BlockPosition,
-    shape: readonly BedrockCollisionBox[]
-): BoxCrossing | undefined => {
-    let best: BoxCrossing | undefined;
-    for (const [minX, minY, minZ, maxX, maxY, maxZ] of shape) {
-        const crossing = crossBox(
-            from,
-            delta,
-            { x: cell.x + minX, y: cell.y + minY, z: cell.z + minZ },
-            { x: cell.x + maxX, y: cell.y + maxY, z: cell.z + maxZ }
-        );
-        if (crossing !== undefined && (best === undefined || crossing.at < best.at)) best = crossing;
-    }
-    return best;
 };
 
 /**
@@ -131,13 +67,24 @@ const fluidHeight = (world: ClipWorld, cell: BlockPosition, kind: string, amount
 const fluidAt = (world: ClipWorld, cell: BlockPosition) =>
     liquidStateOf(world.blockAt(cell)) ?? liquidStateOf(world.liquidAt?.(cell));
 
+/**
+ * Which fluids stop a clip: those of an item's view, or only water, as Java's
+ * `ClipContext.Fluid.WATER` stops 26.3's long-fall ray.
+ */
+export type ClipFluid = FluidClip | 'water';
+
 /** The fluid in a cell the clip stops at, with the block that holds it, or undefined. */
-const clippedFluid = (world: ClipWorld, cell: BlockPosition, block: ClipBlock, clip: FluidClip) => {
+const clippedFluid = (world: ClipWorld, cell: BlockPosition, block: ClipBlock, clip: ClipFluid) => {
     if (clip === 'none') return undefined;
     const own = liquidStateOf(block);
     const layer = own === undefined ? world.liquidAt?.(cell) : undefined;
     const fluid = own ?? liquidStateOf(layer);
-    if (fluid === undefined || (clip === 'source_only' && !fluid.source)) return undefined;
+    if (
+        fluid === undefined ||
+        (clip === 'source_only' && !fluid.source) ||
+        (clip === 'water' && fluid.kind !== 'water')
+    )
+        return undefined;
     return { fluid, block: own === undefined && layer !== undefined ? layer : block };
 };
 
@@ -155,7 +102,7 @@ export const clipView = (
     from: BlockPosition,
     to: BlockPosition,
     world: ClipWorld,
-    clip: FluidClip
+    clip: ClipFluid
 ): ClipHit | undefined => {
     const delta = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
     if (delta.x === 0 && delta.y === 0 && delta.z === 0) return undefined;
@@ -175,7 +122,7 @@ export const clipView = (
     }
 
     for (;;) {
-        const hit = hitIn(world, from, delta, { ...cell }, clip);
+        const hit = hitIn(world, from, to, { ...cell }, clip);
         if (hit !== undefined) return hit;
         if (cell.x === end.x && cell.y === end.y && cell.z === end.z) return undefined;
         const axis = next.x <= next.y && next.x <= next.z ? 'x' : next.y <= next.z ? 'y' : 'z';
@@ -189,18 +136,18 @@ export const clipView = (
 const hitIn = (
     world: ClipWorld,
     from: BlockPosition,
-    delta: BlockPosition,
+    to: BlockPosition,
     cell: BlockPosition,
-    clip: FluidClip
+    clip: ClipFluid
 ): ClipHit | undefined => {
     const block = world.blockAt(cell);
     if (block === undefined) return undefined;
-    const solid = crossShape(from, delta, cell, block.shape);
+    const solid = clipShape(from, to, cell, block.shape);
     const held = clippedFluid(world, cell, block, clip);
     const liquid =
         held === undefined
             ? undefined
-            : crossShape(from, delta, cell, [
+            : clipShape(from, to, cell, [
                   [0, 0, 0, 1, fluidHeight(world, cell, held.fluid.kind, held.fluid.amount), 1]
               ]);
     // Java's `BlockGetter.clip` keeps the block's hit when it is no farther than the fluid's.
@@ -210,11 +157,11 @@ const hitIn = (
     return {
         cell,
         block: useFluid && held !== undefined ? held.block : block,
-        face: crossing.face,
+        face: ENTRY_FACE[crossing.axis][crossing.lowFace ? 0 : 1],
         location: {
-            x: from.x + delta.x * crossing.at,
-            y: from.y + delta.y * crossing.at,
-            z: from.z + delta.z * crossing.at
+            x: from.x + (to.x - from.x) * crossing.at,
+            y: from.y + (to.y - from.y) * crossing.at,
+            z: from.z + (to.z - from.z) * crossing.at
         }
     };
 };
