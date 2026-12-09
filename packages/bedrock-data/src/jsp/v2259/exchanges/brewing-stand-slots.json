@@ -1,7 +1,7 @@
 {
     "scenario": "brewing-stand-slots",
     "protocolVersion": 2259,
-    "server": "1.26.70.24",
+    "server": "1.26.70.3",
     "packets": [
         {
             "name": "ContainerOpenPacket",

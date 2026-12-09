@@ -1,7 +1,7 @@
 {
     "scenario": "ride-horse",
     "protocolVersion": 2259,
-    "server": "1.26.70.24",
+    "server": "1.26.70.3",
     "packets": [
         {
             "name": "SetActorDataPacket",
@@ -17,8 +17,7 @@
                     "x": 0,
                     "y": 2.320010185241699,
                     "z": -0.20000000298023224
-                },
-                "metadata.58": 181
+                }
             }
         },
         {
