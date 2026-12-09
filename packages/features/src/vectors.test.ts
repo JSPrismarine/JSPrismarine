@@ -1,7 +1,9 @@
+import { join } from 'node:path';
+
+import { readJavaVectors } from '@jsprismarine/bedrock-data/testing/javaVectors';
 import { XoroshiroRandomSource } from '@jsprismarine/worldgen';
 import { describe, expect, it } from 'vitest';
 
-import vectors from '../vectors/features.json' with { type: 'json' };
 import { BIOME_INFO_NOISE } from './placement/modifiers';
 import {
     nextIntBetween,
@@ -36,7 +38,17 @@ import {
 } from './providers/valueProviders';
 
 /**
- * Every expectation in this file came out of Java Edition 26.3's own classes, through
+ * The vectors of the Java release this run plays, `vectors/<release>/features.json`: the default
+ * release, or the one `JSP_JAVA_RELEASE` names.
+ */
+// Every release's file has the shape of 26.3's.
+const vectors = readJavaVectors<typeof import('../vectors/26.3/features.json')>(
+    join(import.meta.dirname, '../vectors'),
+    'features.json'
+);
+
+/**
+ * Every expectation in this file came out of Java Edition's own classes, through
  * `utils/oracle/DumpFeatureVectors.java`. The comparisons are exact, not approximate: the draw
  * counts and the single-precision arithmetic both have to match, because a provider that costs
  * one draw too many moves every value after it.

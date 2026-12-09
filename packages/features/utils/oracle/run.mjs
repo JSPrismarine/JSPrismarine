@@ -8,7 +8,7 @@ import { readJarVersion, resolveJavaRelease } from '../../../bedrock-data/utils/
 
 /**
  * Compiles and runs the golden vector dumper against a pinned Java Edition server jar, then
- * writes `vectors/features.json`. This is a capture-time task, run on a Java version bump rather
+ * writes `vectors/<release>/features.json`. This is a capture-time task, run on a Java version bump rather
  * than on every build; the committed vectors are what the test suite reads.
  *
  * Run `pnpm --filter @jsprismarine/bedrock-data run fetch:sources` first. The jar and everything
@@ -60,7 +60,7 @@ execFileSync(
     { cwd: cacheDir, stdio: 'inherit' }
 );
 
-const vectorsDir = path.join(packageRoot, 'vectors');
+const vectorsDir = path.join(packageRoot, 'vectors', javaVersion);
 fs.mkdirSync(vectorsDir, { recursive: true });
 const written = [];
 for (const name of ['features.json']) {
