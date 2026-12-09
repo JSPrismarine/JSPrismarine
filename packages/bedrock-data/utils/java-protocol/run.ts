@@ -113,22 +113,10 @@ console.log(
     `Wrote ${release.version}'s release, packet ids and ${rows.length} blocks' states (protocol ${jar.protocol_version}) to ${outDir}`
 );
 
-// What the release's configuration phase sends, which only running its server shows. The capture
-// logs in with the packet ids written above. A release `javaReleases.ts` already lists loads its
-// `tables.ts`, and so its capture, whenever the protocol package is imported, the capture's own
-// run included, so a release with no capture yet gets an empty one for the run to replace.
-const configurationPath = join(outDir, 'configuration.json');
-if (!existsSync(configurationPath)) {
-    writeFileSync(configurationPath, `${JSON.stringify({ features: [], knownPacks: [], registries: [], tags: [] })}\n`);
-}
-const captured = spawnSync(
-    'pnpm',
-    ['--filter', '@jsprismarine/protocol', 'run', 'capture:java-configuration', '--java', release.version],
-    { stdio: 'inherit' }
-);
-if (captured.status !== 0) throw new Error(`capture:java-configuration --java ${release.version} failed`);
-
 // Every release written so far, which the server speaks unless it is a snapshot, and the preview.
+// This runs before the capture, which imports the protocol package and so `javaReleases.ts`: a
+// promotion moves the retired preview's directory to the release's id with `git mv`, and the old
+// `javaReleases.ts` still imports it under the preview's id until it is written again here.
 const versionsDir = resolve(outDir, '..');
 const dumped: DumpedRelease[] = [];
 for (const entry of readdirSync(versionsDir, { withFileTypes: true })) {
@@ -155,3 +143,18 @@ spawnSync(
     { stdio: 'inherit' }
 );
 console.log(`Registered ${dumped.map(({ version }) => version).join(', ')} in ${versionsDir}`);
+
+// What the release's configuration phase sends, which only running its server shows. The capture
+// logs in with the packet ids written above. A release `javaReleases.ts` already lists loads its
+// `tables.ts`, and so its capture, whenever the protocol package is imported, the capture's own
+// run included, so a release with no capture yet gets an empty one for the run to replace.
+const configurationPath = join(outDir, 'configuration.json');
+if (!existsSync(configurationPath)) {
+    writeFileSync(configurationPath, `${JSON.stringify({ features: [], knownPacks: [], registries: [], tags: [] })}\n`);
+}
+const captured = spawnSync(
+    'pnpm',
+    ['--filter', '@jsprismarine/protocol', 'run', 'capture:java-configuration', '--java', release.version],
+    { stdio: 'inherit' }
+);
+if (captured.status !== 0) throw new Error(`capture:java-configuration --java ${release.version} failed`);
