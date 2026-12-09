@@ -106,7 +106,8 @@ import type {
     ShownCombat,
     ShownDimension,
     ShownInventory,
-    ShownMessage
+    ShownMessage,
+    ShownMovement
 } from './presenter/SessionPresenter';
 import { shownInventoryOf, shownStackOf } from './presenter/shownInventory';
 import { EXPERIENCE_ATTRIBUTES, experienceOf, VITAL_ATTRIBUTES, vitalsOf } from './presenter/shownVitals';
@@ -508,6 +509,12 @@ export default class PlayerSession {
      * any input has arrived.
      */
     private lastInputTick = 0n;
+    /**
+     * Powder snow's slowdown as the client was last shown it with its movement, so a change to it
+     * sends the movement again; see {@link PlayerSession.syncAttributes}. Unset, it reads as no
+     * slowdown.
+     */
+    private shownFrost?: number;
 
     /** How many `PlayerAuthInputPacket`s were handled for this client; see {@link handledInputs}. */
     private inputCount = 0;
@@ -2206,6 +2213,11 @@ export default class PlayerSession {
     public syncAttributes(): Promise<void> {
         const { attributes } = this.own();
         const dirty = attributes.getDirty();
+        // Powder snow's slowdown changes the movement the client is shown and not the attribute,
+        // so a change to it sends the movement again.
+        const movement = attributes.getAttribute(AttributeIds.Movement);
+        if (movement !== null && !dirty.includes(movement) && this.own().getFrost() !== (this.shownFrost ?? 0))
+            dirty.push(movement);
         if (dirty.length === 0) return allSent([]);
 
         const sent = this.sendAttributeList(dirty);
@@ -2245,9 +2257,9 @@ export default class PlayerSession {
         const own = entity.getRuntimeId() === this.runtimeId;
         // The player's own movement goes out with what changes it beside the attribute, its
         // Speed, Slowness and sprint, which each presenter shows as its client reads them.
-        const movement = own
-            ? { effects: this.own().getStatusEffects(), sprinting: this.getPlayer().isSprinting() }
-            : undefined;
+        const movement = own ? this.ownMovement(this.own().getStatusEffects()) : undefined;
+        if (movement !== undefined && attributes.some((attribute) => attribute.getName() === AttributeIds.Movement))
+            this.shownFrost = movement.frost;
         const shown = [this.presenter.showAttributes(entity.getRuntimeId(), attributes, movement)];
         // The player's own vitals and experience, as plain values, for a client shown them so.
         if (own) {
@@ -2973,10 +2985,20 @@ export default class PlayerSession {
             .getStatusEffects()
             .filter(({ id }) => id !== effect.id);
         if (change !== 'remove') effects.push(effect);
-        return this.presenter.showAttributes(this.runtimeId, [movement], {
-            effects,
-            sprinting: this.getPlayer().isSprinting()
-        });
+        const shown = this.ownMovement(effects);
+        this.shownFrost = shown.frost;
+        return this.presenter.showAttributes(this.runtimeId, [movement], shown);
+    }
+
+    /**
+     * What changes the player's own movement beside the attribute: the effects, the sprint and
+     * powder snow's slowdown.
+     * @param effects - The effects the player has as the send shows them.
+     */
+    private ownMovement(
+        effects: readonly Pick<StatusEffect, 'id' | 'amplifier'>[]
+    ): ShownMovement & { readonly frost: number } {
+        return { effects, sprinting: this.getPlayer().isSprinting(), frost: this.own().getFrost() };
     }
 
     /**

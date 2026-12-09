@@ -884,8 +884,21 @@ const JAVA_SPRINTING_MODIFIER = {
     operation: 'add_multiplied_total'
 } as const;
 
-/** The modifiers on a player's movement: Speed's and Slowness's for its effects, and its sprint. */
-const javaMovementModifiersOf = ({ effects, sprinting }: ShownMovement): JavaAttributeSnapshot['modifiers'] => {
+/**
+ * The id of the modifier powder snow's cold puts on Java's `movement_speed`.
+ * @javaSource LivingEntity.SPEED_MODIFIER_POWDER_SNOW_ID
+ */
+const JAVA_POWDER_SNOW_MODIFIER = 'minecraft:powder_snow';
+
+/**
+ * The modifiers on a player's movement: powder snow's slowdown, Speed's and Slowness's for its
+ * effects, and its sprint.
+ */
+const javaMovementModifiersOf = ({
+    effects,
+    sprinting,
+    frost = 0
+}: ShownMovement): JavaAttributeSnapshot['modifiers'] => {
     const held = new Map(effects.map(({ id, amplifier }) => [id, amplifier]));
     const modifiers: JavaAttributeSnapshot['modifiers'] = JAVA_MOVEMENT_EFFECTS.flatMap(({ effect, id, perLevel }) => {
         const amplifier = held.get(effect);
@@ -893,6 +906,7 @@ const javaMovementModifiersOf = ({ effects, sprinting }: ShownMovement): JavaAtt
             ? []
             : [{ id, amount: perLevel * (amplifier + 1), operation: 'add_multiplied_total' as const }];
     });
+    if (frost !== 0) modifiers.unshift({ id: JAVA_POWDER_SNOW_MODIFIER, amount: frost, operation: 'add_value' });
     return sprinting ? [...modifiers, JAVA_SPRINTING_MODIFIER] : modifiers;
 };
 

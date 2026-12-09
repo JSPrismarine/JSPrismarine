@@ -729,6 +729,11 @@ export interface ShownMovement {
     readonly effects: readonly Pick<StatusEffect, 'id' | 'amplifier'>[];
     /** Whether the player sprints, which a Java client adds to its movement itself. */
     readonly sprinting: boolean;
+    /**
+     * The amount of powder snow's slowdown on the player's movement, Java's `minecraft:powder_snow`
+     * modifier, 0 or less; 0 or left out for none.
+     */
+    readonly frost?: number;
 }
 
 /**

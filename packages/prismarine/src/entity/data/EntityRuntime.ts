@@ -727,6 +727,25 @@ const FREEZING_EFFECT = 'minecraft:freezing';
 export const SINCE_BURNING_STOPS_FREEZING = 5134;
 
 /**
+ * 26.4 slows a body that powder snow's cold has reached whether or not it stands on anything:
+ * `LivingEntity.updateFrozenEffectMovementSpeedPenalty` puts the `minecraft:powder_snow` modifier
+ * on whenever the body has cold, where 26.3's `tryAddFrost` puts it on only while the block under
+ * the feet is not air. First measured in 26.4 Pre-Release 1, data version 5131.
+ *
+ * @javaSee LivingEntity.updateFrozenEffectMovementSpeedPenalty
+ */
+export const SINCE_FROST_SLOWDOWN_IN_AIR = 5131;
+
+/**
+ * The movement speed a body fully frozen through loses, the `-0.05` float Java scales by
+ * `Entity.getPercentFrozen`, in 26.3's `tryAddFrost` as in 26.4's
+ * `updateFrozenEffectMovementSpeedPenalty`.
+ *
+ * @javaSource LivingEntity.updateFrozenEffectMovementSpeedPenalty
+ */
+const FROST_SLOWDOWN = Math.fround(-0.05);
+
+/**
  * 26.4 Release Candidate 1 removes a hurting projectile that flies more than
  * {@link HURTING_PROJECTILE_HEIGHT_MARGIN} blocks above the level's highest block, where 26.3 lets
  * it fly on. First measured in Release Candidate 1, data version 5134.
@@ -2963,6 +2982,7 @@ export class EntityRuntime implements EntityScene {
         if (entity.removed !== undefined) return;
         this.tickFreezing(entity, tick);
         if (entity.removed !== undefined) return;
+        this.tickFrostSlowdown(entity);
         // The client moves this body and reports where it went as an input (ADR 0008), and its
         // survival is the player systems'.
         if (clientOwnsMovement(entity.identifier)) {
@@ -8647,6 +8667,46 @@ export class EntityRuntime implements EntityScene {
             graced: true,
             mitigated: true
         });
+    }
+
+    /**
+     * Puts powder snow's slowdown on a living body's movement after the tick's cold, as Java's
+     * `LivingEntity.aiStep` does: the transient `minecraft:powder_snow` modifier on
+     * `movement_speed`, `-0.05` times the share of the way to frozen through the body is, as a
+     * float. Before {@link SINCE_FROST_SLOWDOWN_IN_AIR} it is put on only while the block 0.2 under
+     * the feet is not air, as 26.3's `removeFrost` takes it off every tick and `tryAddFrost` puts
+     * it back; from it on a body in the air is slowed too, as 26.4's
+     * `updateFrozenEffectMovementSpeedPenalty` does. 26.4 has neither 26.3 method to tag, so the
+     * tag names the one that replaced them.
+     *
+     * @javaSource LivingEntity.updateFrozenEffectMovementSpeedPenalty
+     */
+    private tickFrostSlowdown(entity: DataEntity): void {
+        if (javaEntityStats(entity.identifier, this.content().entities.javaStats) === undefined) return;
+        const frozen = this.frozenTicksOf(entity.id);
+        const slowed =
+            frozen > 0 &&
+            (readsSince(this.world.level.javaDataVersion, SINCE_FROST_SLOWDOWN_IN_AIR) || this.standsOnBlock(entity));
+        // `Entity.getPercentFrozen`, in floats: the cold over the ticks that freeze a body through.
+        const share = Math.fround(Math.min(frozen, TICKS_REQUIRED_TO_FREEZE) / TICKS_REQUIRED_TO_FREEZE);
+        entity.body.frost = slowed ? Math.fround(FROST_SLOWDOWN * share) : 0;
+    }
+
+    /**
+     * Whether the block 0.2 under a body's feet is anything but air, Java's
+     * `getBlockStateOnLegacy().isAir()` turned around. A block in a chunk that is not loaded reads
+     * as air, as Java's level answers it.
+     *
+     * @javaSee Entity.getBlockStateOnLegacy
+     */
+    private standsOnBlock(entity: DataEntity): boolean {
+        const { x, y, z } = entity.position;
+        const block = this.world.blocks.get({
+            x: Math.floor(x),
+            y: Math.floor(y - LEGACY_ON_POS_OFFSET),
+            z: Math.floor(z)
+        });
+        return block !== undefined && block.identifier !== 'minecraft:air';
     }
 
     /**

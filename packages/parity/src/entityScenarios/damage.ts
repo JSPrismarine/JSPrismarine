@@ -196,6 +196,36 @@ const FROZEN_THROUGH = 140;
 const FREEZE_CYCLE = 40;
 
 /**
+ * The cold the slowdown rows start an entity at: one tick out of the snow warms it by two, to 70,
+ * half of {@link FROZEN_THROUGH}.
+ */
+const HALF_FROZEN = 72;
+
+/** How high above the floor the slowdown rows hold an entity in the air. */
+const IN_THE_AIR = 3;
+
+/**
+ * How `LivingEntity.aiStep` slows a body powder snow's cold has reached, read from the method it
+ * calls for it: 26.3's `tryAddFrost`, which asks first whether the block under the feet is air,
+ * or 26.4's `updateFrozenEffectMovementSpeedPenalty`, which does not. `amount` is what a body
+ * fully frozen through loses.
+ */
+const javaFrostSlowdown = (): { readonly amount: number; readonly needsBlock: boolean } => {
+    const aiStep = javaOperations(javaMethod(LIVING, 'aiStep'));
+    const name = ['tryAddFrost', 'updateFrozenEffectMovementSpeedPenalty'].find((candidate) =>
+        aiStep.some((operation) => operation.kind === 'call' && operation.target.endsWith(`.${candidate}`))
+    );
+    if (name === undefined) throw new Error('LivingEntity.aiStep calls neither tryAddFrost nor its 26.4 successor');
+    const method = javaMethod(LIVING, name);
+    const amount = pushedNumbers(method).find((value) => value < 0);
+    if (amount === undefined) throw new Error(`LivingEntity.${name} pushes no slowdown`);
+    const needsBlock = javaOperations(method).some(
+        (operation) => operation.kind === 'call' && operation.target.endsWith('.getBlockStateOnLegacy')
+    );
+    return { amount, needsBlock };
+};
+
+/**
  * Java's fall damage for a type from {@link FALL_BLOCKS}: none for the `fall_damage_immune` tag,
  * else `LivingEntity.calculateFallDamage`, the fall past the `safe_fall_distance` attribute times
  * `fall_damage_multiplier`, floored, less what an override such as `Goat.calculateFallDamage`
@@ -316,6 +346,40 @@ const immunityScenarios: readonly BehaviorScenario<EntitySubject>[] = [
             return server === java && (java === 0 || hits.length === 1)
                 ? undefined
                 : `frozen through in powder snow it is hurt ${describeHits(hits)} in ${FREEZE_CYCLE} ticks, where Java hurts it ${java === 0 ? 'nothing' : `${java} once`}`;
+        }
+    },
+    {
+        name: 'frost-slowdown',
+        java: "A living entity powder snow's cold has reached half way to frozen through loses 0.05 times half of its movement speed, as the transient minecraft:powder_snow modifier: on a block in every release, and in the air only from 26.4, whose updateFrozenEffectMovementSpeedPenalty drops 26.3's tryAddFrost check of the block under the feet.",
+        reference:
+            'Java LivingEntity.aiStep, LivingEntity.tryAddFrost (getBlockStateOnLegacy, -0.05 times getPercentFrozen) and 26.4 LivingEntity.updateFrozenEffectMovementSpeedPenalty, read from the pinned jar; issue #4114',
+        subjects: livingSubjects,
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const java = javaFrostSlowdown();
+            const slowdown = Math.fround(Math.fround(java.amount) * Math.fround((HALF_FROZEN - 2) / FROZEN_THROUGH));
+            const frostAt = (lift: number) =>
+                inSandbox(
+                    subject.bedrock,
+                    'air',
+                    (sandbox) => {
+                        sandbox.stack.runtime.setFrozenTicks(sandbox.entity.id, HALF_FROZEN);
+                        sandbox.tick(1);
+                        return sandbox.entity.body.frost;
+                    },
+                    { lift }
+                );
+            const onBlock = frostAt(0);
+            if (typeof onBlock === 'string') return onBlock;
+            const inAir = frostAt(IN_THE_AIR);
+            if (typeof inAir === 'string') return inAir;
+            const differences: string[] = [];
+            if (onBlock !== slowdown)
+                differences.push(`on a block it loses ${-onBlock} of its speed, where Java takes ${-slowdown}`);
+            const airborne = java.needsBlock ? 0 : slowdown;
+            if (inAir !== airborne)
+                differences.push(`in the air it loses ${-inAir} of its speed, where Java takes ${-airborne}`);
+            return differences.length === 0 ? undefined : differences.join('; ');
         }
     },
     {

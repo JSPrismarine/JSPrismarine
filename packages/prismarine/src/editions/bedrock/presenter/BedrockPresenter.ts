@@ -677,7 +677,7 @@ export class BedrockPresenter implements SessionPresenter {
     /**
      * Sends `UpdateAttributes`, the player's vitals and experience among them. The player's own
      * movement goes out with its Speed and Slowness applied, as its client moves it and a Bedrock
-     * server sends it; a Bedrock client works its sprint out itself.
+     * server sends it, and powder snow's slowdown; a Bedrock client works its sprint out itself.
      * @bdsSee speed-and-slowness
      */
     public async showAttributes(
@@ -690,7 +690,7 @@ export class BedrockPresenter implements SessionPresenter {
         packet.attributes =
             own === undefined
                 ? [...attributes]
-                : attributes.map((attribute) => shownWithEffects(attribute, own.effects));
+                : attributes.map((attribute) => shownWithEffects(attribute, own.effects, own.frost));
         packet.tick = this.inputTickFor(runtimeId);
         await this.connection.sendDataPacket(packet);
     }

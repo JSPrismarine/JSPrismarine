@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { definitionOf } from '../../content/ContentOptions';
 import { Item } from '../../item/Item';
-import { SINCE_BURNING_STOPS_FREEZING, SINCE_FREEZING_EFFECT } from './EntityRuntime';
+import { SINCE_BURNING_STOPS_FREEZING, SINCE_FREEZING_EFFECT, SINCE_FROST_SLOWDOWN_IN_AIR } from './EntityRuntime';
 import { FLOOR_Y, TestEntityWorld, entityFixture, entityFixtureStack } from './testing';
 
 const body = (extra: Record<string, unknown> = {}) => ({
@@ -152,5 +152,50 @@ describe('the freezing effect', () => {
         const after = freeze('minecraft:pig', 160, false, undefined, burning(SINCE_BURNING_STOPS_FREEZING));
         expect(after.fixture.runtime.frozenTicksOf(after.entity.id)).toBe(0);
         expect(after.blows).toEqual([]);
+    });
+});
+
+describe("powder snow's slowdown", () => {
+    /** A pig with `cold` ticks of cold, at `height` above the floor, after one tick out of the snow. */
+    const chilled = (cold: number, height: number, dataVersion?: number) => {
+        const world = new TestEntityWorld();
+        world.javaDataVersion = dataVersion;
+        const fixture = entityFixture(world, {}, { 'minecraft:pig': body({ 'minecraft:movement': { value: 0.25 } }) });
+        const entity = fixture.runtime.spawn('minecraft:pig', { ...AT, y: FLOOR_Y + 1 + height });
+        if (entity === undefined) throw new Error('the fixture declares minecraft:pig');
+        const base = entity.body.movement;
+        fixture.runtime.setFrozenTicks(entity.id, cold);
+        world.advance();
+        fixture.runtime.tick(1);
+        return { fixture, entity, base };
+    };
+
+    it("takes 0.05 times the share of the way to frozen off a body's movement, as a float", () => {
+        // Out of the snow the body warms by two first, so 72 ticks of cold leave 70, half of 140.
+        const { entity, base } = chilled(72, 0);
+
+        expect(entity.body.frost).toBe(Math.fround(Math.fround(-0.05) * 0.5));
+        expect(base).toBe(0.25);
+        expect(entity.body.movement).toBeCloseTo(0.25 + entity.body.frost);
+    });
+
+    it('takes it off once the body is warm', () => {
+        const { entity, base } = chilled(2, 0);
+
+        expect(entity.body.frost).toBe(0);
+        expect(entity.body.movement).toBe(base);
+    });
+
+    it('slows a body in the air only from 26.4 on', () => {
+        expect(chilled(72, 4).entity.body.frost).toBe(0);
+        expect(chilled(72, 4, SINCE_FROST_SLOWDOWN_IN_AIR).entity.body.frost).toBe(
+            Math.fround(Math.fround(-0.05) * 0.5)
+        );
+    });
+
+    it('slows a body on a block in both releases', () => {
+        const on = Math.fround(Math.fround(-0.05) * 0.5);
+        expect(chilled(72, 0).entity.body.frost).toBe(on);
+        expect(chilled(72, 0, SINCE_FROST_SLOWDOWN_IN_AIR).entity.body.frost).toBe(on);
     });
 });

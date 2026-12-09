@@ -23,11 +23,13 @@ const health = () => new Attribute({ name: AttributeIds.Health, min: 0, max: 20,
 /** A session with the connection replaced, so the packets that go out can be inspected. */
 const attributeSession = (effects: readonly StatusEffect[] = []) => {
     const sent: UpdateAttributesPacket[] = [];
+    const cold = { frost: 0 };
     const player = stub<ShownActor & SessionPlayer>({
         getRuntimeId: () => 1n,
         attributes: new Attributes(Attributes.getPlayerDefaults()),
         getStatusEffects: () => effects,
-        isSprinting: () => false
+        isSprinting: () => false,
+        getFrost: () => cold.frost
     });
     const connection = { sendDataPacket: async (packet: UpdateAttributesPacket) => void sent.push(packet) };
     // The Bedrock presenter stamps the session's last input tick, as a session builds it with.
@@ -41,7 +43,7 @@ const attributeSession = (effects: readonly StatusEffect[] = []) => {
         lastInputTick: 0n
     });
 
-    return { session, sent, player };
+    return { session, sent, player, cold };
 };
 
 describe('network', () => {
@@ -119,6 +121,28 @@ describe('network', () => {
             expect(movement.getModifiers()).toEqual([]);
         });
 
+        it("sends the movement again when powder snow's slowdown changes, and not while it holds", async () => {
+            const { session, sent, player, cold } = attributeSession();
+            // The sync sends to the player as the world shows it, which is the stub here.
+            Object.assign(session, { shown: () => player });
+            const movement = player.attributes.getAttribute(AttributeIds.Movement);
+            if (movement === null) throw new Error('a player has a movement attribute');
+            player.attributes.clearDirty();
+
+            cold.frost = Math.fround(-0.025);
+            await session.syncAttributes();
+            await session.syncAttributes();
+            cold.frost = 0;
+            await session.syncAttributes();
+
+            const shown = sent.map((packet) => packet.attributes.find((a) => a.getName() === AttributeIds.Movement));
+            expect(shown).toHaveLength(2);
+            expect(shown[0]?.getValue()).toBeCloseTo(movement.getValue() - 0.025);
+            expect(shown[0]?.getModifiers().map(({ name }) => name)).toEqual(['PowderSnow']);
+            expect(shown[1]?.getValue()).toBe(movement.getValue());
+            expect(movement.getValue()).toBe(0.1);
+        });
+
         it('shows a client of another edition its own vitals when one changes, and nothing else', async () => {
             const shown: ShownVitals[] = [];
             const attributes = new Attributes(Attributes.getPlayerDefaults());
@@ -127,7 +151,8 @@ describe('network', () => {
                 getRuntimeId: () => 1n,
                 attributes,
                 getStatusEffects: () => [],
-                isSprinting: () => false
+                isSprinting: () => false,
+                getFrost: () => 0
             });
             const session: PlayerSession = Object.assign(Object.create(PlayerSession.prototype), {
                 connection: { sendDataPacket: async () => {} },
