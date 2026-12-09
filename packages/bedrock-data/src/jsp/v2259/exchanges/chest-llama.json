@@ -1,7 +1,7 @@
 {
     "scenario": "chest-llama",
     "protocolVersion": 2259,
-    "server": "1.26.70.24",
+    "server": "1.26.70.3",
     "packets": [
         {
             "name": "SetActorDataPacket",
@@ -10,7 +10,8 @@
                     "x": 0,
                     "y": 2.390009880065918,
                     "z": -0.30000001192092896
-                }
+                },
+                "metadata.58": 181
             }
         },
         {

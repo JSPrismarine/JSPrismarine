@@ -1,8 +1,15 @@
 {
     "scenario": "respawn",
     "protocolVersion": 2259,
-    "server": "1.26.70.24",
+    "server": "1.26.70.3",
     "packets": [
+        {
+            "name": "RespawnPacket",
+            "fields": {
+                "state": 0,
+                "runtimeEntityId": "0n"
+            }
+        },
         {
             "name": "RespawnPacket",
             "fields": {

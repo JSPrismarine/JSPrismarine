@@ -4748,7 +4748,13 @@
             "reference": "Java 26.4-rc-1"
         }
     },
-    "protocol.bedrock-exchanges": {},
+    "protocol.bedrock-exchanges": {
+        "v2259:respawn": {
+            "kind": "defect",
+            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: RespawnPacket's state is 1 where BDS sends 0; BDS's packet 3, RespawnPacket, is never sent.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4249"
+        }
+    },
     "protocol.java-client": {
         "hud:tab-list-game-modes": {
             "kind": "deferred",

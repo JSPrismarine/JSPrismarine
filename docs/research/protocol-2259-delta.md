@@ -68,7 +68,21 @@ Added 2026-12-09. Minecraft 1.26.70 shipped on 2026-12-08 on protocol 2259, the 
 
 The v1.26.70 `metadata.zip` (sha256 `ac0d80c26a5f610381503c50de500deb66ff00b8135b1c4ddf006d58883a6321`) holds the same 1036 schema files as the v1.26.70-preview.24 one, and every one declares `x-protocol-version` 2259. With the `x-minecraft-version` line removed, every file is byte-identical to its preview.24 counterpart. That line reads `1.26.70-beta.0` in the release, against `1.26.70-beta.24` in the preview. The two releases' `developer_notes.zip` archives unpack to identical files.
 
-Mojang's changelog has a 1.26.70 section for protocol 2259 that sums the preview chain from 2225: the same seven added and two removed packets as the table above, and 26 changed packets, each of which this note already lists or records as a rename with unchanged values. gophertunnel's 1.26.70 commit (`50defa730e`, "Support for 1.26.70") reads 2259 with the same layout changes. It also notes two actor flags added in 1.26.70 that the schemas do not name; `ClientMovementPredictionSyncPacket` reads the flag bit set with no fixed width, so they need no layout change.
+Mojang's changelog has a 1.26.70 section for protocol 2259 that sums the preview chain from 2225: the same seven added and two removed packets as the table above, and 26 changed packets, each of which this note already lists or records as a rename with unchanged values. gophertunnel's 1.26.70 commit (`50defa730e`, "Support for 1.26.70") reads 2259 with the same layout changes. It also notes two actor flags added in 1.26.70 that the schemas do not name; `ClientMovementPredictionSyncPacket` reads the flag bit set seven flags to a byte up to 19 bytes, which holds 133 flags, so they need no layout change.
 
 No layout moved between preview.24 and the release, so the codec carries no change for it.
 
+
+### The release server against the preview server
+
+BDS 1.26.70.3 (sha256 `495b0440c31fe2eb721fe9a3c57144456dda202e70c464fac96dc501670560fb`, sha1 `ef67b36f5a8f19abbada97819e55cef71ebbfa3f`, matching Bedrock-OSS/BDS-Versions) replaces the 1.26.70.24 preview pin. `pnpm run bringup --protocol 2259` reaches spawn against it over NetherNet with the codec unchanged.
+
+Two runs of the `packets` pass against it reproduced byte for byte. Against the preview capture:
+
+- The item list, the biome definitions, the actor list and every wire payload the preview capture kept are unchanged. The actor list already names `minecraft:frostbite`, and the biome definitions already carry `ice_caves`.
+- The block definitions differ in four blocks: `minecraft:calcite_pillar`, `minecraft:calcite_wall`, `minecraft:polished_calcite_wall` and `minecraft:polished_calcite_brick_wall` lose `requires_correct_tool_for_drops`.
+- The jigsaw rules reproduced across the two runs and are committed, so a 2259 session is sent 2259's own rules.
+
+The block palette, recaptured with the `palette` pass, matches the preview's block for block. The `dump` and `commands` passes, which the preview capture lacked, ran twice and reproduced; the `dump` pass needed its pack to ask for `@minecraft/server` `beta` rather than `2.12.0-beta`, since 1.26.70.3 ships 2.13.0-beta and refuses any other beta number.
+
+The `exchanges` pass recaptured all 48 scenarios, and a second capture of each reproduced. Against the preview, two rows move `metadata.58` between the first `SetActorDataPacket`s of `chest-llama` and `ride-horse`, and `respawn` gains a second `RespawnPacket` with state 0 before state 1. The replay passes every row at every protocol but `v2259:respawn`, recorded as a defect against [#4249](https://github.com/JSPrismarine/JSPrismarine/issues/4249) until a native x86-64 capture shows whether the second packet is the release's or the emulated server's. One run cannot capture every scenario: the first chested-mount scenario after `dash-camel` never sees its mount take the chest ([#4250](https://github.com/JSPrismarine/JSPrismarine/issues/4250)), so the captures come from two runs split before `chest-donkey`.
