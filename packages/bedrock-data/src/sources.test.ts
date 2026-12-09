@@ -81,6 +81,17 @@ describe('javaBedrockPairs', () => {
         ]);
     });
 
+    it('pairs a Java preview with a Bedrock release newer than the default', () => {
+        const withNewerRelease: PairedSources['bds'] = {
+            defaultProtocolVersion: 2225,
+            versions: { '2225': pin(), '2259': pin() }
+        };
+        expect(javaBedrockPairs({ bds: withNewerRelease, javaServer: withJavaPreview })).toEqual([
+            { java: '26.3', protocol: 2225 },
+            { java: '26.4-snapshot-8', protocol: 2259 }
+        ]);
+    });
+
     it('pairs the two previews', () => {
         expect(javaBedrockPairs({ bds: withBedrockPreview, javaServer: withJavaPreview })).toEqual([
             { java: '26.3', protocol: 2225 },

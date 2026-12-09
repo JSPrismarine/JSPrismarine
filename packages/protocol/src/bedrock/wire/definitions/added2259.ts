@@ -1,7 +1,7 @@
 /**
- * The seven packets the Minecraft Preview protocol 2259 (1.26.70.24) added.
+ * The seven packets protocol 2259 (Minecraft 1.26.70) added.
  *
- * Every layout is read off Mojang's v1.26.70-preview.24 `metadata.zip` with the conventions
+ * Every layout is read off Mojang's v1.26.70 `metadata.zip` with the conventions
  * `added2225.ts` documents: `Compression` on an integer is a varint, a property the schema
  * leaves out of `required` travels behind a presence byte, and an enum without `Enum-as-Value`
  * travels as its member name. Mojang's changelog agrees with each.

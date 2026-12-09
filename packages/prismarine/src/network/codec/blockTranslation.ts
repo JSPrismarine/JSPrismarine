@@ -1,16 +1,17 @@
 /**
- * The block runtime ids an older release's session is sent in place of the world's
+ * The block runtime ids a session on another release is sent in place of the world's
  * ([ADR 0025](../../../../../docs/adr/0025-older-protocols-are-a-window-relative-to-the-newest-release.md)).
  *
- * The world holds the newest release's block states, and a runtime id is the FNV-1a hash of a
- * state's `{name, states}` compound, so a block the newer release gave another state hashes to
- * an id the older client does not know. 1.26.60 gave fire, redstone wire and chorus plants their
- * connection states, and every one of their 1872 states is such an id at 1.26.51. Each is
- * projected onto the older release's catalog instead: a state the older block lacks is dropped,
- * a value outside the older domain takes the older default, and the result is hashed again.
- * Geyser's `ICanHasMoreStates` drops the same states for the same three blocks.
+ * The world holds the block states of the default capture's release, and a runtime id is the
+ * FNV-1a hash of a state's `{name, states}` compound, so a block another release gave other
+ * states hashes to an id that release's client does not know. 1.26.60 gave fire, redstone wire
+ * and chorus plants their connection states, and every one of their 1872 states is such an id
+ * at 1.26.51. Each is projected onto the session's catalog instead: a state the session's block
+ * lacks is dropped, a state only the session's block has takes its default, a value outside the
+ * session's domain takes the default, and the result is hashed again. Geyser's
+ * `ICanHasMoreStates` drops the same states for the same three blocks.
  *
- * A block the older release does not have at all becomes `minecraft:info_update`, which every
+ * A block the session's release does not have at all becomes `minecraft:info_update`, which every
  * release has. `protocol-content: oldest` keeps such blocks out of the world, so this is what a
  * server that accepts older clients with the newest content shows them.
  *
@@ -22,13 +23,15 @@
 import { blockSchemas } from '@jsprismarine/minecraft/generated/block-schemas';
 import { blockSchemas as blockSchemas2193 } from '@jsprismarine/minecraft/generated/v2193/block-schemas';
 import { blockSchemas as blockSchemas2225 } from '@jsprismarine/minecraft/generated/v2225/block-schemas';
+import { blockSchemas as blockSchemas2259 } from '@jsprismarine/minecraft/generated/v2259/block-schemas';
 import { blockRuntimeId } from '@jsprismarine/protocol';
 import type { BlockStateValue } from '@jsprismarine/protocol';
 import { protocolVersion as protocol2193 } from '@jsprismarine/protocol/bedrock/wire/versions/v2193';
 import { protocolVersion as protocol2225 } from '@jsprismarine/protocol/bedrock/wire/versions/v2225';
+import { protocolVersion as protocol2259 } from '@jsprismarine/protocol/bedrock/wire/versions/v2259';
 import type { BlockSchema, BlockSchemaCatalog } from '@jsprismarine/minecraft/BlockSchemaCatalog';
 
-/** What an older session is sent for a block its release does not have. */
+/** What a session is sent for a block its release does not have. */
 export const MISSING_BLOCK_SUBSTITUTE = 'minecraft:info_update';
 
 /** How one session's block runtime ids differ from the world's. */
@@ -42,7 +45,7 @@ export interface BlockTranslation {
     readonly changes: boolean;
 }
 
-/** The translation of a session on the world's release, or a newer one: nothing changes. */
+/** The translation of a session on the world's release, or one with no captured catalog: nothing changes. */
 export const IDENTITY_BLOCK_TRANSLATION: BlockTranslation = {
     toClient: (runtimeId) => runtimeId,
     changes: false
@@ -76,8 +79,8 @@ const statesOf = (schema: BlockSchema): Record<string, string | number | boolean
     );
 
 /**
- * A world state laid over an older block's schema: what both have keeps its value when the
- * older block accepts it, and everything else takes the older default.
+ * A world state laid over the session's schema for the block: what both have keeps its value
+ * when the session's block accepts it, and everything else takes the session's default.
  */
 const project = (
     values: Readonly<Record<string, string | number | boolean>>,
@@ -94,25 +97,25 @@ const project = (
 const sameStates = (a: BlockSchema, b: BlockSchema): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * The translation between the world's catalog and an older release's.
+ * The translation between the world's catalog and another release's, older or newer.
  * @param world - The catalog the world's states come from.
- * @param older - The older release's catalog.
- * @returns The ids an older session is sent, over the blocks whose states differ.
+ * @param session - The session's release's catalog.
+ * @returns The ids a session on that release is sent, over the blocks whose states differ.
  */
-export const blockTranslationBetween = (world: BlockSchemaCatalog, older: BlockSchemaCatalog): BlockTranslation => {
+export const blockTranslationBetween = (world: BlockSchemaCatalog, session: BlockSchemaCatalog): BlockTranslation => {
     const down = new Map<number, number>();
-    const substitute = older.blocks[MISSING_BLOCK_SUBSTITUTE];
+    const substitute = session.blocks[MISSING_BLOCK_SUBSTITUTE];
     const substituteId =
         substitute === undefined ? undefined : idOf(MISSING_BLOCK_SUBSTITUTE, substitute, defaultsOf(substitute));
 
     for (const [name, schema] of Object.entries(world.blocks)) {
-        const olderSchema = older.blocks[name];
-        if (olderSchema !== undefined && sameStates(schema, olderSchema)) continue;
+        const sessionSchema = session.blocks[name];
+        if (sessionSchema !== undefined && sameStates(schema, sessionSchema)) continue;
 
         for (const state of statesOf(schema)) {
             const id = idOf(name, schema, state);
             const sent =
-                olderSchema === undefined ? substituteId : idOf(name, olderSchema, project(state, olderSchema));
+                sessionSchema === undefined ? substituteId : idOf(name, sessionSchema, project(state, sessionSchema));
             if (sent !== undefined && sent !== id) down.set(id, sent);
         }
     }
@@ -123,10 +126,14 @@ export const blockTranslationBetween = (world: BlockSchemaCatalog, older: BlockS
     };
 };
 
-/** Each release's captured catalog. A preview has none and is sent the world's ids. */
+/**
+ * The captured catalog of each release, the world's own included so it can be found. A release
+ * on either side of the world's is translated to its own catalog.
+ */
 const catalogs = new Map<number, BlockSchemaCatalog>([
     [protocol2193, blockSchemas2193],
-    [protocol2225, blockSchemas2225]
+    [protocol2225, blockSchemas2225],
+    [protocol2259, blockSchemas2259]
 ]);
 
 /** The release the world's catalog is, the default Bedrock Dedicated Server's. */
@@ -136,18 +143,20 @@ const translations = new Map<number, BlockTranslation>();
 
 /**
  * The translation a session speaking `protocolVersion` needs, built the first time it is asked
- * for. Identity for the world's own release, a newer one, and a version with no catalog.
+ * for. Identity for the world's own release and a version with no catalog. A newer release is
+ * translated too: the world's states lack what it added, so a repeater takes 1.26.70's `locked`
+ * default rather than an id hashed without it.
  * @param protocolVersion - The version the session negotiated.
  * @returns How that session's block runtime ids differ from the world's.
  */
 export const blockTranslationFor = (protocolVersion: number): BlockTranslation => {
-    const older = catalogs.get(protocolVersion);
-    if (older === undefined || worldProtocol === undefined || protocolVersion >= worldProtocol) {
+    const session = catalogs.get(protocolVersion);
+    if (session === undefined || worldProtocol === undefined || protocolVersion === worldProtocol) {
         return IDENTITY_BLOCK_TRANSLATION;
     }
     let translation = translations.get(protocolVersion);
     if (translation === undefined) {
-        translation = blockTranslationBetween(blockSchemas, older);
+        translation = blockTranslationBetween(blockSchemas, session);
         translations.set(protocolVersion, translation);
     }
     return translation;
@@ -160,9 +169,9 @@ export const blockTranslationFor = (protocolVersion: number): BlockTranslation =
  * @returns The block names, sorted.
  */
 export const missingVanillaBlocks = (protocolVersion: number): string[] => {
-    const older = catalogs.get(protocolVersion);
-    if (older === undefined) return [];
+    const session = catalogs.get(protocolVersion);
+    if (session === undefined) return [];
     return Object.keys(blockSchemas.blocks)
-        .filter((name) => older.blocks[name] === undefined)
+        .filter((name) => session.blocks[name] === undefined)
         .sort();
 };

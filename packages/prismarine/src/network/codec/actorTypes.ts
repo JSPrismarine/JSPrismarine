@@ -56,8 +56,8 @@ export const isMissingVanillaActor = (context: ProtocolContext, identifier: stri
     vanillaActorTypes().has(identifier);
 
 /**
- * The actor types the newest release lists and a session's release does not: what a world on
- * the newest release can hold that the session cannot draw.
+ * The actor types the default capture lists and a session's release does not: what a world on
+ * the default capture's release can hold that the session cannot draw.
  * @param context - The session codec's context.
  * @returns The types, sorted.
  */

@@ -40,7 +40,7 @@ The Bedrock side is layered, and each layer is a seam the Java side can use or h
 | --- | --- | --- |
 | Transport | `packages/prismarine/src/network/transport/` | Nothing. A frame is opaque bytes; `TransportNames` lists `raknet` and `nethernet`. |
 | Framing, compression, encryption | `MinecraftSession`, `BatchCodec`, `EncryptionCodec` | Everything. The `0xFE` batch id, zlib and Snappy, AES-GCM with the Bedrock counter. |
-| Codecs | `packages/protocol/src/bedrock/ProtocolCodec.ts`, `prismarine/src/network/codec/Codec2193.ts` and siblings | A codec is a protocol number, packet ids and a `ProtocolContext` of captured tables. Three releases are registered: 2193, 2225 and the 2259 preview. |
+| Codecs | `packages/protocol/src/bedrock/ProtocolCodec.ts`, `prismarine/src/network/codec/Codec2193.ts` and siblings | A codec is a protocol number, packet ids and a `ProtocolContext` of captured tables. Three releases are registered: 2193, 2225 and 2259. |
 | Phases | `SessionPhase.ts` | `handshake`, `login`, `encryption`, `resourcePacks`, `play`. |
 | Handlers | `prismarine/src/network/handler/`, 74 files | One handler per packet, registered by packet name, declaring its phases and lane ([ADR 0014](../adr/0014-handlers-share-a-shape-and-run-in-the-input-step.md)). Most validate and then call one `PlayerSession` method. |
 | Session | `PlayerSession.ts`, about 140 public methods | Most build Bedrock packets: `sendInventory`, `openBlockContainer`, `sendAvailableCommands`, `sendGamemode`. |

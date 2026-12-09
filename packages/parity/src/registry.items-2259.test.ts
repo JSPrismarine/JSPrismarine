@@ -7,16 +7,13 @@ import { itemRegistrySentAt } from './itemRegistrySent.ts';
 import { parityCase, reportParityCases } from './trackerCases.ts';
 
 /**
- * The Minecraft Preview protocol 2259 item table against the Bedrock Dedicated Server
- * 1.26.70.24 capture it is built from, and what a session speaking 2259 is sent.
- *
- * The family follows the preview: when the next preview or the 1.26.70 release replaces 2259,
- * this file moves to that version.
+ * The protocol 2259 item table against the capture from 2259's pinned Bedrock Dedicated Server
+ * it is built from, and what a session speaking 2259 is sent.
  */
 describe(FAMILIES.registryItems2259, () => {
     const capture = loadRequiredItemListAt(2259);
 
-    it('ships every item of the 1.26.70.24 capture, on the id and flag the capture recorded', () => {
+    it('ships every item of the 2259 capture, on the id and flag the capture recorded', () => {
         reportParityCases(
             FAMILIES.registryItems2259,
             import.meta.filename,
@@ -26,7 +23,7 @@ describe(FAMILIES.registryItems2259, () => {
                 return parityCase(
                     `capture:${name}`,
                     name,
-                    'Bedrock 1.26.70.24 item registry runtime id and component flag',
+                    'Bedrock 1.26.70 item registry runtime id and component flag',
                     expected !== undefined &&
                         actual !== undefined &&
                         actual.runtime_id === expected.runtime_id &&
@@ -44,7 +41,7 @@ describe(FAMILIES.registryItems2259, () => {
         }
     });
 
-    it('sends a 2259 session the numbering vanilla 1.26.70.24 sends', () => {
+    it('sends a 2259 session the numbering vanilla 1.26.70 sends', () => {
         const sent = itemRegistrySentAt(2259);
         reportParityCases(
             FAMILIES.registryItems2259,

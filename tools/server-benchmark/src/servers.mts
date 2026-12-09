@@ -26,10 +26,13 @@ import { gzipSync } from 'node:zlib';
 
 import BinaryStream from '@jsprismarine/binaryutils';
 import { ByteOrder, NBTTagCompound, Types } from '@jsprismarine/nbt';
+import { ProtocolVersions } from '@jsprismarine/protocol';
 
 import { isRecord } from './isRecord.mts';
 import { commitSource } from './results.mts';
 import { ServerProcess } from './serverProcess.mts';
+
+import type { ProtocolVersionDefinition } from '@jsprismarine/protocol';
 
 import type { GenerationCounts, ScenarioId, ServerId, SettingChange, Transport } from './results.mts';
 import type { LaunchSpec } from './serverProcess.mts';
@@ -46,6 +49,8 @@ export interface WorldRequest {
     readonly viewDistance: number;
     readonly simulationDistance: number;
     readonly maxPlayers: number;
+    /** The Bedrock protocol the bots speak, the pinned Bedrock Dedicated Server's. */
+    readonly protocolVersion: number;
     /** The port players join on; 19132 is every server's default. */
     readonly port: number;
     /** A directory every run of one benchmark shares, for copies a server needs only once. */
@@ -102,9 +107,22 @@ const REASONS = {
     telemetry: "A benchmark run should not count in the server project's usage statistics.",
     startupLookup: 'A network call at startup that the benchmark does not need; the bots connect over loopback.',
     port: 'Another process on the benchmark host held the default port.',
+    protocol:
+        "The bots speak the pinned Bedrock Dedicated Server's protocol, which can be older than the newest release JSPrismarine accepts by default.",
     keepAlive:
         'The benchmark measures ticking and chunk delivery, not the keep-alive; off, a bot that misses a ping under load stays measured.'
 } as const;
+
+/**
+ * The `protocol-window` a JSPrismarine server needs to accept `protocolVersion`: the releases it
+ * counts back from the newest down to that one, which is 1, the default, for the newest itself.
+ * @param protocolVersion - The protocol the bots speak.
+ * @returns The window.
+ */
+export const protocolWindowFor = (protocolVersion: number): number =>
+    Object.values<ProtocolVersionDefinition>(ProtocolVersions).filter(
+        (definition) => definition.preview !== true && definition.protocolVersion >= protocolVersion
+    ).length;
 
 // --- JSPrismarine ---------------------------------------------------------------------------------
 
@@ -293,6 +311,7 @@ const jsprismarine = (transport: Transport): ServerDefinition => ({
     },
     prepare: async (dir, request) => {
         const preset = request.scenario === 'flat' ? 'minecraft:flat' : 'minecraft:normal';
+        const window = protocolWindowFor(request.protocolVersion);
         const config = {
             ...(request.port === DEFAULT_PORT ? {} : { 'server-port': request.port, 'server-portv6': request.port }),
             'online-mode': false,
@@ -304,6 +323,7 @@ const jsprismarine = (transport: Transport): ServerDefinition => ({
             'view-distance': request.viewDistance,
             'max-players': Math.max(20, request.maxPlayers),
             'keep-alive-interval': 0,
+            ...(window === 1 ? {} : { 'protocol-window': window }),
             worlds: { world: { preset, seed: request.seed } }
         };
         writeFileSync(path.join(dir, 'config.json'), `${JSON.stringify(config, null, 4)}\n`);
@@ -325,6 +345,7 @@ const jsprismarine = (transport: Transport): ServerDefinition => ({
                 ...change('view-distance', request.viewDistance, 10, REASONS.viewDistance),
                 ...change('max-players', config['max-players'], 20, 'Room for every bot.'),
                 ...change('keep-alive-interval', 0, 15, REASONS.keepAlive),
+                ...change('protocol-window', window, 1, REASONS.protocol),
                 ...change('gamemode', 'creative', 'survival', REASONS.creative),
                 ...change('enable-server-public-ip-lookup', false, true, REASONS.startupLookup),
                 ...change('stats.bstats.enabled', false, true, REASONS.telemetry)

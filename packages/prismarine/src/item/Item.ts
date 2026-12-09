@@ -174,7 +174,7 @@ const toolRuleNamesOf = (block: string): readonly string[] => {
  * through is the packet itself on every path a client is on either end of, and the packet
  * carries the codec that built it, so the numbering is already here and nothing above has to
  * pass it down. A bare stream - a stack written to disk, or to a buffer assembled by hand -
- * gets the canonical table, the newest release's.
+ * gets the canonical table, the default capture's.
  */
 const wireItemData = (source: BinaryStream | ProtocolContext): ProtocolItemData => {
     if (source instanceof NetworkPacket) return itemDataForProtocol(source.codecProtocol);
@@ -362,7 +362,7 @@ export class Item {
     }
 
     /**
-     * The Bedrock runtime id for this item under the canonical numbering, the newest release's.
+     * The Bedrock runtime id for this item under the canonical numbering, the default capture's.
      *
      * What everything off the wire means by an item's number. A stack going to a client is
      * numbered by `Item.wireId` against that session's own table instead, because the

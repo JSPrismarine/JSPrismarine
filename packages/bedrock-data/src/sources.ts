@@ -12,8 +12,15 @@ import { join } from 'node:path';
 
 import sources from '../sources.json' with { type: 'json' };
 
+/**
+ * The Bedrock protocol whose capture the unversioned exports carry, `bds.defaultProtocolVersion`.
+ * It can trail the newest release the server speaks until that release's capture becomes the
+ * default.
+ */
+export const defaultProtocolVersion: number = sources.bds.defaultProtocolVersion;
+
 /** The `bds/` cache folder of the default Bedrock Dedicated Server, such as `v2225`. */
-export const defaultBdsCacheFolder: string = `v${sources.bds.defaultProtocolVersion}`;
+export const defaultBdsCacheFolder: string = `v${defaultProtocolVersion}`;
 
 /** The `bedrock-samples/` cache folder of the pinned `Mojang/bedrock-samples` release. */
 export const bedrockSamplesCacheFolder: string = sources.bedrockSamples.tag;
@@ -74,12 +81,14 @@ export const JAVA_PREVIEW_KEY_SUFFIX = '@preview';
 /**
  * The (Java release, Bedrock protocol) pairs the manifest implies. Mojang ships one game drop to
  * both editions, so the default Java release pairs with `bds.defaultProtocolVersion`, or with the
- * `bedrockProtocol` its entry names, and a Java preview pairs with the Bedrock preview. A default
- * names one after a promotion that beat the Bedrock default to the new drop: the release keeps the
- * protocol it was paired with as the preview, so its new identifiers are not mapped onto an older
- * palette. A Java preview pinned before its Bedrock counterpart
- * pairs with the default protocol, and its new identifiers show up as mapping losses until the
- * Bedrock preview is pinned. A Bedrock preview with no Java preview pairs with nothing.
+ * `bedrockProtocol` its entry names, and a Java preview pairs with the newest pinned Bedrock
+ * protocol: the Bedrock preview when one is pinned, or a release newer than the default, as when
+ * the Bedrock release ships before the Bedrock default moves to it. A default names one after a
+ * promotion that beat the Bedrock default to the new drop: the release keeps the protocol it was
+ * paired with as the preview, so its new identifiers are not mapped onto an older palette. A Java
+ * preview pinned before its Bedrock counterpart pairs with the default protocol, and its new
+ * identifiers show up as mapping losses until the Bedrock protocol is pinned. A Bedrock preview
+ * with no Java preview pairs with nothing.
  *
  * Any other pinned release, such as a release brought up before it becomes the default, pairs
  * with the protocol its entry names in `bedrockProtocol`. Which Bedrock drop matches it is a
@@ -100,11 +109,10 @@ export const javaBedrockPairs = (manifest: PairedSources): JavaBedrockPair[] => 
     ];
     const javaPreview = Object.keys(javaServer.versions).find((release) => javaServer.versions[release]?.preview);
     if (javaPreview !== undefined) {
-        const bedrockPreview = Object.keys(bds.versions).find((protocol) => bds.versions[protocol]?.preview);
-        pairs.push({
-            java: javaPreview,
-            protocol: bedrockPreview === undefined ? bds.defaultProtocolVersion : Number(bedrockPreview)
-        });
+        // A Bedrock preview is newer than every release, so the newest pin is the preview when
+        // there is one. The default is pinned too, so the newest is never older than it.
+        const newestBedrock = Math.max(bds.defaultProtocolVersion, ...Object.keys(bds.versions).map(Number));
+        pairs.push({ java: javaPreview, protocol: newestBedrock });
     }
     for (const [release, entry] of Object.entries(javaServer.versions)) {
         if (release === javaServer.defaultVersion || release === javaPreview) continue;
@@ -116,8 +124,8 @@ export const javaBedrockPairs = (manifest: PairedSources): JavaBedrockPair[] => 
 /**
  * The (Java release, Bedrock protocol) pair the mapping and item tables of one Java release are
  * generated for, as {@link javaBedrockPairs} derives it from `sources.json`: the default release with
- * the default protocol, a Java preview with the Bedrock preview or, lacking one, the default
- * protocol, and any other release with the `bedrockProtocol` its entry declares. The default
+ * the default protocol, a Java preview with the newest pinned Bedrock protocol, and any other
+ * release with the `bedrockProtocol` its entry declares. The default
  * takes its own `bedrockProtocol` too when it declares one.
  *
  * @param release - A Java release id, such as the value of `--java`. Defaults to

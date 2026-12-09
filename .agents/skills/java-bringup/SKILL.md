@@ -253,7 +253,7 @@ Done when: the family's test passes against R's real data and the dashboard show
 
 Only when R is a release. Set `javaServer.defaultVersion` to R. Keep R's `bedrockProtocol` while
 it names a newer Bedrock protocol than `bds.defaultProtocolVersion`, as `java:track --apply` sets it
-when the preview paired with the Bedrock preview, and remove it once the Bedrock default reaches it,
+when the preview paired with a Bedrock protocol newer than the default, and remove it once the Bedrock default reaches it,
 since the default then derives the same pair. Delete the preview entry and its cache directories, and the previous
 default's entry unless it stays pinned with a `bedrockProtocol` of its own. Then regenerate the
 checked-in re-exports under `packages/bedrock-data/src/jsp/java/`, which name the default release:

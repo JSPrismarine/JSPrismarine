@@ -33,7 +33,7 @@ export const defaultProtocolVersion = manifest.defaultProtocolVersion;
  * The protocol version whose block catalog is re-exported at the unversioned path.
  *
  * A block palette is a capture of a Bedrock Dedicated Server, so the catalog follows the server
- * `@jsprismarine/bedrock-data` captures by default, which is the newest release, rather than the
+ * `@jsprismarine/bedrock-data` captures by default, rather than the
  * manifest's `defaultProtocolVersion`. That one names the enums, which are the base layout the
  * protocol package writes older versions in and expresses newer ones as deltas over.
  */

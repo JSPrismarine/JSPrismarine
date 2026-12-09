@@ -16,7 +16,7 @@ import type ClientConnection from '../../../network/ClientConnection';
 import { ConnectionContexts } from '../../../player/context/connectionContexts';
 import Codec2193 from '../../../network/codec/Codec2193';
 import Codec2225 from '../../../network/codec/Codec2225';
-import { advertisedCodec, latestCodec } from '../../../network/codec/CodecRegistry';
+import { advertisedCodec, latestCodec, registeredCodecs } from '../../../network/codec/CodecRegistry';
 import { resolveProtocolPolicy } from '../../../network/codec/ProtocolPolicy';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
 import RequestNetworkSettingsHandler from './RequestNetworkSettingsHandler';
@@ -56,11 +56,11 @@ const request = (protocolVersion: number): RequestNetworkSettingsPacket =>
 const contextOf = (server: Server, connection: ClientConnection) => ConnectionContexts.of(server).contextOf(connection);
 describe('RequestNetworkSettingsHandler', () => {
     const info = vi.fn();
-    // A window of two, so both releases this build has are accepted.
+    // A window as wide as the build, so every release it has is accepted.
     const serverFor = (
         algorithm: PacketCompressionAlgorithm = PacketCompressionAlgorithm.ZLIB,
         threshold = 256,
-        policy = resolveProtocolPolicy({ window: 2, content: 'newest' })
+        policy = resolveProtocolPolicy({ window: registeredCodecs.length, content: 'newest' })
     ) =>
         stub<Server>({
             getLogger: () => stub<Logger>({ info }),
@@ -193,13 +193,14 @@ describe('RequestNetworkSettingsHandler', () => {
     });
 
     it('negotiates a preview outside the window', async () => {
-        const preview = latestCodec;
-        expect(preview.preview).toBe(true);
+        // No preview is pinned, so the build gets one newer than its newest release.
+        const preview = { ...latestCodec, protocolVersion: latestCodec.protocolVersion + 1, preview: true };
+        const policy = resolveProtocolPolicy(undefined, [preview, ...registeredCodecs]);
         const { connection, disconnect } = fakeConnection();
 
         await new RequestNetworkSettingsHandler().handle(
             request(preview.protocolVersion),
-            contextOf(serverFor(undefined, undefined, resolveProtocolPolicy()), connection)
+            contextOf(serverFor(undefined, undefined, policy), connection)
         );
 
         expect(connection.codec).toBe(preview);

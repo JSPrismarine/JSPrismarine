@@ -3,7 +3,10 @@ import Codec2193 from '@jsprismarine/prismarine/network/codec/Codec2193';
 import Codec2225 from '@jsprismarine/prismarine/network/codec/Codec2225';
 import { advertisedCodec, latestCodec, registeredCodecs } from '@jsprismarine/prismarine/network/codec/CodecRegistry';
 import { bedrockProtocolProvider, describeProtocolProviders } from '@jsprismarine/prismarine/protocolProviders';
-import { resolveProtocolPolicy } from '@jsprismarine/prismarine/network/codec/ProtocolPolicy';
+import {
+    DEFAULT_PROTOCOL_SETTINGS,
+    resolveProtocolPolicy
+} from '@jsprismarine/prismarine/network/codec/ProtocolPolicy';
 import { about } from '@jsprismarine/prismarine/about';
 import HandshakeCodec from '@jsprismarine/prismarine/network/codec/HandshakeCodec';
 import RequestNetworkSettingsHandler from '@jsprismarine/prismarine/editions/bedrock/handler/RequestNetworkSettingsHandler';
@@ -17,7 +20,8 @@ import {
     PlayerListAction,
     PlayerListEntry,
     PlayerListPacket,
-    RequestNetworkSettingsPacket
+    RequestNetworkSettingsPacket,
+    createProtocolCodecRegistry
 } from '@jsprismarine/protocol';
 import type { ProtocolCodec } from '@jsprismarine/protocol';
 import Skin from '@jsprismarine/protocol/bedrock/wire/structures/skin/Skin';
@@ -353,12 +357,30 @@ describe(FAMILIES.protocolNegotiation, () => {
 
     it('negotiates a preview with its client but advertises the newest release', async () => {
         const cases: ReturnType<typeof parityCase>[] = [];
+        const pinned = registeredCodecs.filter((candidate) => candidate.preview === true);
+        // A build between previews pins none, so a double keeps the path covered: the newest
+        // release's codec under a newer number and version, as a pinned preview would be.
+        const previews: readonly ProtocolCodec[] =
+            pinned.length > 0
+                ? pinned
+                : [
+                      {
+                          ...latestCodec,
+                          protocolVersion: latestCodec.protocolVersion + 1,
+                          minecraftVersions: ['0.0.0.1'],
+                          preview: true
+                      }
+                  ];
+        const codecs = [...previews.filter((codec) => !pinned.includes(codec)), ...registeredCodecs];
+        const registry = createProtocolCodecRegistry(codecs);
+        const on = serverWith(resolveProtocolPolicy(DEFAULT_PROTOCOL_SETTINGS, codecs));
         const { protocolVersion, minecraftVersion } = about();
 
-        for (const codec of registeredCodecs.filter((candidate) => candidate.preview === true)) {
-            const { connection } = await negotiate(codec.protocolVersion);
+        for (const codec of previews) {
+            const { connection } = await negotiate(codec.protocolVersion, on);
             const negotiated = connection.codec === codec;
             const advertisesRelease =
+                registry.advertisedCodec.preview !== true &&
                 protocolVersion === advertisedCodec.protocolVersion &&
                 !codec.minecraftVersions.includes(minecraftVersion);
             cases.push(
@@ -371,6 +393,7 @@ describe(FAMILIES.protocolNegotiation, () => {
             );
 
             expect(connection.codec).toBe(codec);
+            expect(registry.advertisedCodec.preview).not.toBe(true);
             expect(protocolVersion).toBe(advertisedCodec.protocolVersion);
             expect(codec.minecraftVersions).not.toContain(minecraftVersion);
         }

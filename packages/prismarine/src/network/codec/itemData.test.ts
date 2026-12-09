@@ -1,11 +1,12 @@
 import { item_table } from '@jsprismarine/bedrock-data';
 import { item_table as item_table_2193 } from '@jsprismarine/bedrock-data/v2193';
 import { item_table as item_table_2225 } from '@jsprismarine/bedrock-data/v2225';
-import { newestRelease } from '@jsprismarine/protocol';
+import { defaultProtocolVersion } from '@jsprismarine/bedrock-data/sources';
 import { describe, expect, it } from 'vitest';
 
 import Codec2193 from './Codec2193';
 import Codec2225 from './Codec2225';
+import Codec2259 from './Codec2259';
 import HandshakeCodec from './HandshakeCodec';
 import { canonicalItemData, itemData2193, itemData2225, itemDataForProtocol } from './itemData';
 
@@ -25,10 +26,8 @@ describe('network/codec/itemData', () => {
         expect(itemData2225.table).toBe(item_table_2225);
     });
 
-    it('takes the canonical table from the newest release, the one bedrock-data exports unversioned', () => {
-        // Two sources of truth meet here: the protocol package decides which release the server
-        // advertises, and `sources.json` decides which capture is the unversioned export.
-        expect(canonicalItemData.protocolVersion).toBe(newestRelease.protocolVersion);
+    it('takes the canonical table from the default capture, the one bedrock-data exports unversioned', () => {
+        expect(canonicalItemData.protocolVersion).toBe(defaultProtocolVersion);
         expect(canonicalItemData.table).toEqual(item_table);
     });
 
@@ -69,6 +68,6 @@ describe('network/codec/itemData', () => {
     });
 
     it('starts a connection on the newest version, before one has been negotiated', () => {
-        expect(HandshakeCodec.itemData).toBe(Codec2225.itemData);
+        expect(HandshakeCodec.itemData).toBe(Codec2259.itemData);
     });
 });

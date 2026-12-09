@@ -2,12 +2,20 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { ProtocolVersions, newestRelease } from '@jsprismarine/protocol';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { busyCoresBetween, fallbackReason, roundOrder, runOnce, stepTarget } from './benchmark.mts';
 import { PLAY_BEHAVIORS } from './fleet.mts';
 import { generationDelta } from './results.mts';
-import { SERVERS, buildJspExecutable, parseGenerationCounts, useJspExecutable } from './servers.mts';
+import {
+    SERVERS,
+    bdsPin,
+    buildJspExecutable,
+    parseGenerationCounts,
+    protocolWindowFor,
+    useJspExecutable
+} from './servers.mts';
 
 import type { RunResult } from './results.mts';
 
@@ -87,6 +95,16 @@ describe('busyCoresBetween', () => {
     });
 });
 
+describe('protocolWindowFor', () => {
+    it('keeps the default window for the newest release and widens it to reach an older one', () => {
+        expect(protocolWindowFor(newestRelease.protocolVersion)).toBe(1);
+        expect(protocolWindowFor(ProtocolVersions.v2193.protocolVersion)).toBeGreaterThan(1);
+        expect(protocolWindowFor(ProtocolVersions.v2193.protocolVersion)).toBe(
+            protocolWindowFor(ProtocolVersions.v2225.protocolVersion) + 1
+        );
+    });
+});
+
 describe('stepTarget', () => {
     it('moves each bot the same distance per step along its own heading', () => {
         const targets = [0, 1, 2, 3].map((index) => stepTarget(index, 4, 2, 64));
@@ -131,6 +149,7 @@ describe('runOnce against JSPrismarine', { tags: ['performance'] }, () => {
                 port: 19_472,
                 readyTimeoutMs: 240_000,
                 loginTimeoutMs: 60_000,
+                protocolVersion: bdsPin().protocol,
                 stopTimeoutMs: 60_000,
                 quietBusyLimit: Number.POSITIVE_INFINITY,
                 cooldownMs: 60_000,

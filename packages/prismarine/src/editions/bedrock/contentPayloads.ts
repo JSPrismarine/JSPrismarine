@@ -327,8 +327,8 @@ export interface ContentPayloadOptions {
     readonly clientPalette?: BlockPalette;
     /**
      * The item registry data the session speaks, from its codec's
-     * {@link import('../../network/codec/itemData').ProtocolItemData}. The newest release's by
-     * default, which is what every caller that does not know a session gets.
+     * {@link import('../../network/codec/itemData').ProtocolItemData}. The default capture's
+     * by default, which is what every caller that does not know a session gets.
      */
     readonly itemData?: ProtocolItemData;
 }
