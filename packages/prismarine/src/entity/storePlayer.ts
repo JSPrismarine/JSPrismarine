@@ -422,6 +422,14 @@ export class StorePlayer implements PlayerRecordSource, PlayerRecordTarget {
         return this.attached === undefined ? this.held.statusEffects : [...this.attached.body.statusEffects.values()];
     }
 
+    /**
+     * The amount of powder snow's slowdown on the player's movement, 0 or less, the entity's while
+     * it is in a store; 0 while it is in none.
+     */
+    public getFrost(): number {
+        return this.attached?.body.frost ?? 0;
+    }
+
     /** Whether the client last reported the player sprinting. */
     public isSprinting(): boolean {
         return this.components.get('movement.sprinting');

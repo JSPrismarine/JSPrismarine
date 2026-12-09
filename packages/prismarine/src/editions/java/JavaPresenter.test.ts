@@ -1688,6 +1688,28 @@ describe('tab list game modes', () => {
             ]);
         });
 
+        it("sends powder snow's slowdown as Java's add_value modifier on its own speed", async () => {
+            const { sent, java } = record();
+
+            await java.showAttributes(7n, [movement], { effects: [], sprinting: false, frost: -0.025 });
+
+            expect(sent).toEqual([
+                {
+                    name: 'Update Attributes',
+                    value: {
+                        entityId: 7,
+                        attributes: [
+                            {
+                                attribute: 'minecraft:movement_speed',
+                                base: 0.1,
+                                modifiers: [{ id: 'minecraft:powder_snow', amount: -0.025, operation: 'add_value' }]
+                            }
+                        ]
+                    }
+                }
+            ]);
+        });
+
         it("sends no other entity's attributes, and nothing for attributes Java has no packet for", async () => {
             const { sent, java } = record();
             const hunger = new Attribute({ name: AttributeIds.PlayerHunger, min: 0, max: 20, def: 20, value: 20 });

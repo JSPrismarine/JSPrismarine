@@ -908,6 +908,12 @@ export class MobBody {
      * `Entity.horizontalCollision`, which `DoorInteractGoal` reads to find the door in the way.
      */
     public horizontalCollision = false;
+    /**
+     * The amount of powder snow's slowdown on the body's movement, 0 or less: Java's transient
+     * `minecraft:powder_snow` modifier on `movement_speed`, which the runtime works out each tick
+     * from the body's cold. Not saved, as Java does not save a transient modifier.
+     */
+    public frost = 0;
     private lastDistance = Number.POSITIVE_INFINITY;
     private live: EntityFacts;
 
@@ -1130,15 +1136,15 @@ export class MobBody {
     }
 
     /**
-     * The body's `movement_speed` with Speed and Slowness applied, as Java's
-     * `add_multiplied_total` modifiers on the attribute apply them: 20 % more a level of Speed
-     * and 15 % less a level of Slowness, each scaling the total.
+     * The body's `movement_speed` with powder snow's slowdown and Speed and Slowness applied, as
+     * Java's modifiers on the attribute apply them: the {@link frost} added to the base, then 20 %
+     * more a level of Speed and 15 % less a level of Slowness, each scaling the total.
      *
      * @javaSee MobEffects.SPEED
      * @javaSee MobEffects.SLOWNESS
      */
     public get movement(): number {
-        return movementWithEffects(this.facts.movement, this.statusEffects.values());
+        return movementWithEffects(this.facts.movement, this.statusEffects.values(), this.frost);
     }
 
     /**
