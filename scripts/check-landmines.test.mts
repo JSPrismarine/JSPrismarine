@@ -82,6 +82,14 @@ describe('check-landmines', () => {
         expect(findLandmines(root, [])).toEqual({});
     });
 
+    it('finds nothing when every path it is given is ignored', () => {
+        const config = JSON.parse(fs.readFileSync(path.join(root, '.oxlintrc.json'), 'utf8'));
+        write('.oxlintrc.json', JSON.stringify({ ...config, ignorePatterns: ['pkg/src/generated/**'] }));
+        write('pkg/src/generated/c.ts', 'export const c = 3;\n');
+
+        expect(findLandmines(root, ['pkg/src/generated/c.ts'])).toEqual({});
+    });
+
     it('scopes a run to the changed code files and the code files beside them', () => {
         write('pkg/src/nested/c.ts', 'export const c = 3;\n');
         write('pkg/README.md', '# pkg\n');
