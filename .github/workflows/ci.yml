@@ -1178,6 +1178,25 @@ jobs:
                   mapfile -t files < <(node packages/parity/scripts/preview-files.ts)
                   pnpm exec vitest run --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/parity-preview/report.json" "${files[@]}"
 
+            # The test shards check the oracle vectors of the default release only. Each package
+            # with a `vectors/<release>/` directory for another pinned release, the preview's
+            # included, runs again with JSP_JAVA_RELEASE naming it, so the port stays exact
+            # against every release a world can run.
+            - name: 🧪 Check the oracle vectors of every other pinned Java release
+              if: ${{ !cancelled() && env.PLAYS_PREVIEW == 'true' }}
+              run: |
+                  default="$(jq -r '.javaServer.defaultVersion' packages/bedrock-data/sources.json)"
+                  for release in $(jq -r '.javaServer.versions | keys[]' packages/bedrock-data/sources.json); do
+                      [ "$release" = "$default" ] && continue
+                      packages=()
+                      for directory in packages/*/vectors/"$release"; do
+                          [ -d "$directory" ] && packages+=("${directory%/vectors/*}")
+                      done
+                      [ "${#packages[@]}" -gt 0 ] || continue
+                      echo "Java $release: ${packages[*]}"
+                      JSP_JAVA_RELEASE="$release" pnpm exec vitest run "${packages[@]}"
+                  done
+
             - name: 📤 Upload the preview's results for the parity dashboard
               if: ${{ !cancelled() && steps.preview.outputs.release != '' }}
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

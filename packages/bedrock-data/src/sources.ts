@@ -46,6 +46,27 @@ export const javaServerCacheFolder: string = sources.javaServer.defaultVersion;
  */
 export const pinnedJavaReleases: readonly string[] = Object.keys(sources.javaServer.versions);
 
+/**
+ * The environment variable that names the Java release a test run plays, as the parity suite's
+ * run on the preview sets it. Unset, a run plays the default release.
+ */
+export const JAVA_RELEASE_ENV = 'JSP_JAVA_RELEASE';
+
+/**
+ * The Java release a test run plays: the one {@link JAVA_RELEASE_ENV} names, or the default
+ * release when it is unset or empty. The parity suite and the tests that read an oracle's
+ * `vectors/<release>/` files both read it, so a run compares one release throughout.
+ *
+ * @param value - The variable's value.
+ * @returns The release, or `undefined` when the value names one `sources.json` does not pin, which
+ *   the caller reports: a typo would otherwise run the default and record it as another release.
+ */
+export const javaReleaseUnderTest = (value: string | undefined = process.env[JAVA_RELEASE_ENV]): string | undefined => {
+    const release = value?.trim() ?? '';
+    if (release === '') return javaServerCacheFolder;
+    return pinnedJavaReleases.includes(release) ? release : undefined;
+};
+
 /** One (Java release, Bedrock protocol) pair that mapping and item tables are generated for. */
 export interface JavaBedrockPair {
     /** The Java Edition release id, the name of the tables' release directory. */
