@@ -20,7 +20,6 @@
  *   what changed since needs a review, carries the behavior gaps its parity run recorded, into
  *   the default's rows on a promotion, and drops its other recorded gaps and pack hash, which the
  *   regeneration records again;
- * - names the new id in the guide, in its link to the preview's delta note and its examples;
  * - writes a Changeset.
  *
  * It stops there. The scheduled `java-track` workflow runs the rest of the skill's mechanical
@@ -178,16 +177,6 @@ const retireRecords = async (from: string, to: string, promote: boolean): Promis
     await writeJson(join(packageDir, 'pack-hashes.json'), hashes);
 };
 
-/**
- * Moves the guide to the new id: its link to the preview's delta note and its examples, which
- * name the pinned preview. The docs facts in it are refilled from the code either way.
- */
-const relinkGuide = async (from: string, to: string): Promise<void> => {
-    const guide = join(repoRoot, 'docs/guide/java-versions.md');
-    const text = await readFile(guide, 'utf8');
-    await writeFile(guide, text.replaceAll(from, to));
-};
-
 const changeset = (decision: Exclude<TrackingDecision, { action: 'none' }>): string => {
     const summary =
         decision.action === 'promote'
@@ -240,7 +229,6 @@ const apply = async (decision: Exclude<TrackingDecision, { action: 'none' }>, de
         const moved = moveReleaseDirectories(retired, decision.to);
         for (const root of moved) console.log(`moved ${root} to ${decision.to}`);
         await retireRecords(retired, decision.to, decision.action === 'promote');
-        await relinkGuide(retired, decision.to);
     }
     await writeFile(join(repoRoot, '.changeset', `java-${decision.to.replaceAll('.', '-')}.md`), changeset(decision));
 };
