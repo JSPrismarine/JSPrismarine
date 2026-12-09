@@ -184,7 +184,7 @@ id's spelling, with the existing `compareJavaReleases` order.
 With `--apply` it measures the new jars (sha1 and size against piston-meta, sha256 on download),
 rewrites `javaServer` in `sources.json`, moves the retired preview's release directories to the new
 id with `git mv` so the regenerated files show as a diff, drops the retired id's fingerprints,
-deferred rows and pack hash, relinks the guide's delta note, and writes a Changeset. On 2026-12-02
+deferred rows and pack hash, and writes a Changeset. On 2026-12-02
 it decided `repin: 26.4-pre-1 -> 26.4-pre-3`, and `--apply` in a scratch worktree produced a
 manifest that `loadJavaServerData` accepts.
 
@@ -334,7 +334,8 @@ Each slice merges on its own with CI green.
 - **The draft's diff is large.** Re-pinning rewrites the preview's tables and goldens. The
   `git mv` before regeneration keeps the diff to what changed rather than every file twice.
 - **Dated notes still name old ids.** The tracker leaves `docs/research/` and `docs/plans/` alone,
-  as the repository rules want for dated records, and only relinks the guide.
+  as the repository rules want for dated records. It leaves the guide alone too, whose docs facts
+  follow `sources.json`.
 
 ## Sources
 
