@@ -20,9 +20,13 @@ import {
     OptionsApplied,
     SetupCompression
 } from '@jsprismarine/protocol/java/packet/login';
+import { javaPacketIdIn } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import { StatusRequest, StatusResponse } from '@jsprismarine/protocol/java/packet/status';
-import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
-import { JAVA_PREVIEW_RELEASE, NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
+import {
+    JAVA_PREVIEW_RELEASE,
+    JAVA_RELEASES,
+    NEWEST_JAVA_RELEASE
+} from '@jsprismarine/protocol/java/versions/javaReleases';
 
 import { ConnectionIds } from '../../network/transport/ConnectionId';
 import { TcpTransport } from '../../network/transport/TcpTransport';
@@ -49,10 +53,19 @@ describe('the releases a server speaks', () => {
     });
 });
 
-describe.skipIf(JAVA_PREVIEW_RELEASE === undefined || JAVA_PREVIEW_RELEASE === NEWEST_JAVA_RELEASE)(
-    'a server running the preview',
+/**
+ * The release a server speaking only one is run as below: the preview when one is pinned, and the
+ * newest release otherwise, so the newest login is covered whether or not a preview is pinned.
+ */
+const ALONE = JAVA_PREVIEW_RELEASE ?? NEWEST_JAVA_RELEASE;
+
+/** A release a server speaking {@link ALONE} alone turns away, when another is pinned. */
+const OTHER = JAVA_RELEASES.find((release) => release !== ALONE);
+
+describe.skipIf(javaPacketIdIn(ALONE, SetupCompression) === undefined)(
+    "a server speaking one release, with 26.4's X25519 login",
     () => {
-        const preview = JAVA_PREVIEW_RELEASE as JavaProtocol;
+        const release = ALONE;
         let transport: TcpTransport | undefined;
         afterEach(() => transport?.close());
 
@@ -69,7 +82,7 @@ describe.skipIf(JAVA_PREVIEW_RELEASE === undefined || JAVA_PREVIEW_RELEASE === N
                 keepAliveIntervalMs: () => 15_000,
                 enforcesSecureChat: () => false,
                 secureChat: () => false,
-                releases: () => [preview],
+                releases: () => [release],
                 hasJoined: async (name, hash) => {
                     asked.push({ name, hash });
                     return NOTCH;
@@ -86,31 +99,32 @@ describe.skipIf(JAVA_PREVIEW_RELEASE === undefined || JAVA_PREVIEW_RELEASE === N
             intent
         });
 
-        it('advertises the preview, and tells a client of the release it is outdated', async () => {
+        it('advertises the release, and tells a client of an older one it is outdated', async () => {
             const port = await listen();
-            const pinger = await javaClient(port, preview);
-            pinger.send(Intention, handshake(ClientIntent.Status, port, preview.protocolVersion));
+            const pinger = await javaClient(port, release);
+            pinger.send(Intention, handshake(ClientIntent.Status, port, release.protocolVersion));
             pinger.send(StatusRequest, {});
             expect(JSON.parse((await pinger.receive(StatusResponse)).json).version).toEqual({
-                name: preview.minecraftVersion,
-                protocol: preview.protocolVersion
+                name: release.minecraftVersion,
+                protocol: release.protocolVersion
             });
             pinger.destroy();
 
-            const older = await javaClient(port);
-            older.send(Intention, handshake(ClientIntent.Login, port, NEWEST_JAVA_RELEASE.protocolVersion));
+            if (OTHER === undefined) return;
+            const older = await javaClient(port, OTHER);
+            older.send(Intention, handshake(ClientIntent.Login, port, OTHER.protocolVersion));
             expect(JSON.parse((await older.receive(LoginDisconnect)).reason)).toEqual({
                 translate: 'multiplayer.disconnect.outdated_client',
-                with: [preview.minecraftVersion]
+                with: [release.minecraftVersion]
             });
             await older.closed;
         });
 
-        it('logs an offline player in, compressing once the client acknowledged, and configures it as the preview', async () => {
+        it('logs an offline player in, compressing once the client acknowledged, and configures it as its release', async () => {
             const port = await listen();
-            const java = await javaClient(port, preview);
+            const java = await javaClient(port, release);
 
-            java.send(Intention, handshake(ClientIntent.Login, port, preview.protocolVersion));
+            java.send(Intention, handshake(ClientIntent.Login, port, release.protocolVersion));
             java.send(LoginStart, { name: 'Steve', profileId: offlineUuid('Steve') });
             const { threshold } = await java.receive(SetupCompression);
             const success = await java.receive(LoginSuccess);
@@ -121,20 +135,20 @@ describe.skipIf(JAVA_PREVIEW_RELEASE === undefined || JAVA_PREVIEW_RELEASE === N
             expect(success).toMatchObject({ username: 'Steve', options: JavaConnectionOption.Compression });
             await java.receive(ClientboundPluginMessage);
             await java.receive(FeatureFlags);
-            expect((await java.receive(ClientboundKnownPacks)).packs).toEqual(preview.tables.CONFIGURATION.knownPacks);
+            expect((await java.receive(ClientboundKnownPacks)).packs).toEqual(release.tables.CONFIGURATION.knownPacks);
             java.destroy();
         });
 
         it('logs an online player in with X25519 keys, encrypted from Options Applied on', async () => {
             const port = await listen(true);
-            const java = await javaClient(port, preview);
+            const java = await javaClient(port, release);
 
-            java.send(Intention, handshake(ClientIntent.Login, port, preview.protocolVersion));
+            java.send(Intention, handshake(ClientIntent.Login, port, release.protocolVersion));
             java.send(LoginStart, { name: 'Notch', profileId: NOTCH.id });
             const request = await java.receive(LoginKey);
             const own = javaSessionKeyPair();
             const keys = deriveJavaSessionKeys(
-                { protocolVersion: preview.protocolVersion, salt: request.salt, authenticationRequested: true },
+                { protocolVersion: release.protocolVersion, salt: request.salt, authenticationRequested: true },
                 { name: request.serverId, publicKey: request.publicKey },
                 { name: 'Notch', publicKey: own.publicKey },
                 own.privateKey
@@ -157,9 +171,9 @@ describe.skipIf(JAVA_PREVIEW_RELEASE === undefined || JAVA_PREVIEW_RELEASE === N
 
         it('drops a client whose key does not prove the keys the server derived', async () => {
             const port = await listen(true);
-            const java = await javaClient(port, preview);
+            const java = await javaClient(port, release);
 
-            java.send(Intention, handshake(ClientIntent.Login, port, preview.protocolVersion));
+            java.send(Intention, handshake(ClientIntent.Login, port, release.protocolVersion));
             java.send(LoginStart, { name: 'Notch', profileId: NOTCH.id });
             await java.receive(LoginKey);
             java.send(EncryptionResponse, keyEncryptionResponse(javaSessionKeyPair().publicKey, Buffer.alloc(32, 7)));

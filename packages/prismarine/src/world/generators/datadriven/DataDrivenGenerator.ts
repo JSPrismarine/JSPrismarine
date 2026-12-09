@@ -2204,7 +2204,7 @@ export class DataDrivenGenerator implements Generator {
      * only its own chunk's cells when both cells along x and z are inside the chunk, which is
      * local x and z 2 to 13, and both along y are inside the dimension's cells.
      *
-     * @javaSource BiomeManager.getBiome(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/Holder;
+     * @javaSource BiomeManager.getBiome
      */
     private ownCellsReach(cx: number, cz: number, pipeline: SeededPipeline, cells: RegionBiomeCells): LocalBiomes {
         const bottomQuart = pipeline.dimension.minY >> 2;

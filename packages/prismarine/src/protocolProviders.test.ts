@@ -63,8 +63,12 @@ describe('describeProtocolProviders', () => {
 
         expect(bedrock).toMatch(/^Bedrock Edition: /);
         expect(bedrock).toContain(`protocol §e${advertisedCodec.protocolVersion}§r, advertised`);
+        // Every release the server speaks, newest first, with the newest advertised.
         expect(java).toBe(
-            `Java Edition: §e${NEWEST_JAVA_RELEASE.minecraftVersion}§r (protocol §e${NEWEST_JAVA_RELEASE.protocolVersion}§r, advertised)`
+            `Java Edition: ${JAVA_RELEASES.map(
+                ({ minecraftVersion, protocolVersion }) =>
+                    `§e${minecraftVersion}§r (protocol §e${protocolVersion}§r${protocolVersion === NEWEST_JAVA_RELEASE.protocolVersion ? ', advertised' : ''})`
+            ).join(', ')}`
         );
     });
 });

@@ -2,6 +2,8 @@ import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { javaBedrockPair } from '../packages/bedrock-data/src/sources.ts';
+
 /**
  * Resolves the environment the real-data test suites read, and fails when a path is missing.
  *
@@ -13,7 +15,8 @@ import { fileURLToPath } from 'node:url';
  * when one does not.
  *
  * The Java paths name the default release, or the release `JSP_JAVA_RELEASE` picks, which is how
- * the parity suite's run on the Java preview gets the preview's data.
+ * the parity suite's run on the Java preview gets the preview's data. The vanilla Bedrock pack
+ * follows the release too: it is the pack of the protocol the release pairs with.
  *
  * Run it after `fetch:sources`, `datagen:java` and `dump:java` have filled the cache. Printing
  * the assignments is the local form; `--github-env` appends them to `$GITHUB_ENV` so the rest
@@ -73,6 +76,17 @@ const JAVA_RELEASE_ARGUMENT = javaRelease === sources.javaServer.defaultVersion 
 /** The cache directory holding the default protocol version's unpacked server. */
 const bdsUnpacked = path.join(cacheRoot, 'bds', `v${sources.bds.defaultProtocolVersion}`, 'unpacked');
 
+/**
+ * The Bedrock protocol whose content the release under test runs with, as the server picks it:
+ * `javaBedrockPair` pairs each pinned Java release with one, so a 26.3 run loads 1.26.60's pack.
+ */
+const pairedProtocol = javaBedrockPair(javaRelease)?.protocol ?? sources.bds.defaultProtocolVersion;
+const PAIRED_PROTOCOL_ARGUMENT =
+    pairedProtocol === sources.bds.defaultProtocolVersion ? '' : ` --protocol ${pairedProtocol}`;
+
+/** The cache directory holding the paired protocol's unpacked server. */
+const pairedBdsUnpacked = path.join(cacheRoot, 'bds', `v${pairedProtocol}`, 'unpacked');
+
 const FETCH = 'pnpm --filter @jsprismarine/bedrock-data run fetch:sources';
 const FETCH_JAVA = `${FETCH}${JAVA_RELEASE_ARGUMENT}`;
 const DATAGEN = `pnpm --filter @jsprismarine/bedrock-data run datagen:java${JAVA_RELEASE_ARGUMENT}`;
@@ -94,8 +108,8 @@ const paths: RequiredPath[] = [
         // `packages/prismarine/src/content/packStack.ts` reads this as the folder of BDS vanilla
         // layers, and composes the content stack out of whichever of them are named `vanilla`.
         name: 'JSP_VANILLA_BEHAVIOR_PACK',
-        value: path.join(bdsUnpacked, 'behavior_packs'),
-        filledBy: FETCH
+        value: path.join(pairedBdsUnpacked, 'behavior_packs'),
+        filledBy: `${FETCH}${PAIRED_PROTOCOL_ARGUMENT}`
     },
     {
         name: 'JSP_JAVA_JAR_PATH',

@@ -199,14 +199,14 @@ export interface Generator {
      *
      * The answer comes from the bare terrain: no surface rule has run and nothing has decorated,
      * so a flooded column reads as water and a wooded one reads as the ground under the trees
-     * rather than as a canopy. That is Java's `ChunkGenerator.getBaseHeight`, and it is what a
+     * rather than as a canopy. That is Java's `ChunkGenerator.getFirstFreeHeight`, and it is what a
      * spawn search wants - whether a player can stand here is a question about the land, and
      * answering it by generating a finished chunk costs four orders of magnitude more.
      *
      * Optional, because a generator with no cheaper answer than its own chunks has nothing to
      * add here and a caller falls back to generating one.
      *
-     * @javaSee ChunkGenerator.getBaseHeight
+     * @javaSee ChunkGenerator.getFirstFreeHeight
      */
     surfaceAt?(x: number, z: number, seed?: bigint): SurfaceProbe;
 

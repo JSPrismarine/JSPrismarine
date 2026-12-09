@@ -8,7 +8,7 @@ import { packageDir } from './worldgen-cache.ts';
 // This package's own manifest, parsed JSON.
 const sources = JSON.parse(readFileSync(join(packageDir, 'sources.json'), 'utf8')) as {
     bds: { defaultProtocolVersion: number };
-    javaServer: { defaultVersion: string; versions: Record<string, { sha1: string }> };
+    javaServer: { defaultVersion: string; versions: Record<string, { sha1: string; bedrockProtocol?: number }> };
 };
 
 describe('resolveJavaRelease', () => {
@@ -37,10 +37,12 @@ describe('resolveJavaRelease', () => {
 });
 
 describe('resolveJavaBedrockPair', () => {
-    it('pairs the default release with the default protocol when no --java is given', () => {
+    it('pairs the default release with its own protocol, or the default one when no --java is given', () => {
+        // A default promoted before the Bedrock default reaches its game drop names its own.
+        const own = sources.javaServer.versions[sources.javaServer.defaultVersion]?.bedrockProtocol;
         expect(resolveJavaBedrockPair([])).toEqual({
             java: sources.javaServer.defaultVersion,
-            protocol: sources.bds.defaultProtocolVersion
+            protocol: own ?? sources.bds.defaultProtocolVersion
         });
     });
 

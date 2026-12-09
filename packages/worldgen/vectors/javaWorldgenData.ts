@@ -1,11 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 
-import { defaultJavaRelease } from '../../../.test/javaServerJar';
-
 import { WorldgenData } from '../src/WorldgenData';
+import { VECTOR_RELEASE } from './vectors';
 
 const END_OF_CENTRAL_DIRECTORY = 0x06054b50;
 const CENTRAL_FILE_HEADER = 0x02014b50;
@@ -74,11 +73,17 @@ const readEntry = (buffer: Buffer, entry: ZipEntry): Buffer => {
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = resolve(packageRoot, '../..');
 
+/**
+ * The unpacked server jar of {@link VECTOR_RELEASE}: `JSP_JAVA_SERVER_JAR` when it names that
+ * release's jar, which the real-data environment points at the default release's, and the cache's
+ * copy otherwise.
+ */
 const innerJarPath = (): string | undefined => {
     const override = process.env['JSP_JAVA_SERVER_JAR'];
-    if (override) return existsSync(override) ? override : undefined;
+    if (override && basename(override) === `server-${VECTOR_RELEASE}.jar`)
+        return existsSync(override) ? override : undefined;
 
-    const version = defaultJavaRelease;
+    const version = VECTOR_RELEASE;
     const path = join(
         repoRoot,
         'node_modules/.cache/jsprismarine/java',
@@ -105,14 +110,19 @@ export interface VanillaWorldgenData {
 }
 
 /**
- * Loads the real vanilla worldgen registries out of the pinned Java Edition server jar.
+ * Loads the real vanilla worldgen registries out of the server jar of the release the committed
+ * vectors come from, {@link VECTOR_RELEASE}, so a test compares them with their own release.
  */
-export const loadVanillaWorldgenData = (): VanillaWorldgenData | undefined => {
+export const loadVanillaWorldgenData = (): VanillaWorldgenData => {
+    // Only the vectors' own release will do: another release's jar would compare two releases. A
+    // missing jar fails the suite rather than skipping it, so a run without the data cannot pass
+    // as one that checked it.
     const jar = innerJarPath();
     if (!jar) {
         throw new Error(
-            'The pinned Java server jar is not unpacked. Run ' +
-                '`pnpm --filter @jsprismarine/bedrock-data run ensure:java-server` or point JSP_JAVA_SERVER_JAR at one.'
+            `The Java ${VECTOR_RELEASE} server jar the worldgen vectors come from is not unpacked. Run ` +
+                `\`pnpm --filter @jsprismarine/bedrock-data run ensure:java-server --java ${VECTOR_RELEASE}\` ` +
+                `or point JSP_JAVA_SERVER_JAR at server-${VECTOR_RELEASE}.jar.`
         );
     }
 

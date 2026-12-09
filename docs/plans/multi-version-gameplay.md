@@ -26,9 +26,9 @@ Branch `docs/multi-version-gameplay-plan`, 2026-12-02.
 | --- | --- |
 | 1. Tracker, regeneration command and workflow (the proof of concept) | Done in this branch. |
 | 2. Behavior gates for copied code | Done, stacked on slice 1 ([#4089](https://github.com/JSPrismarine/JSPrismarine/issues/4089)). |
-| 3. The 26.4 changes behind gates | Done for every row but the Java client protocol ([#4090](https://github.com/JSPrismarine/JSPrismarine/issues/4090)); see section 5. |
+| 3. The 26.4 changes behind gates | Done ([#4090](https://github.com/JSPrismarine/JSPrismarine/issues/4090)): 26.4 became the default on 2026-12-09 with no deferred row left; see [the 26.4 note](../research/java-26.4-delta.md#transcriptions). |
 | 4. Parity on the preview | Done ([#4091](https://github.com/JSPrismarine/JSPrismarine/issues/4091)): the merge group and the nightly run play the behavior and world generation families on the preview; see section 3. |
-| 5. The preview's Java client protocol | Done against 26.4 Release Candidate 1 ([#4092](https://github.com/JSPrismarine/JSPrismarine/issues/4092)); see section 5. |
+| 5. The preview's Java client protocol | Done against 26.4 Release Candidate 1 ([#4092](https://github.com/JSPrismarine/JSPrismarine/issues/4092)); see section 5. Since the flip the 26.4 login and command classes carry tags, and 26.3's are named in prose. |
 | 6. A flip with nothing typed by hand | Done in this branch ([#4093](https://github.com/JSPrismarine/JSPrismarine/issues/4093)). |
 | 7. Retiring the previous default | Open. |
 | 8. Snapshots by format | Done ([#4095](https://github.com/JSPrismarine/JSPrismarine/issues/4095)): `java:track --formats` reads the jars and re-pins on a new major. |

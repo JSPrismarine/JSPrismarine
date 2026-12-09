@@ -15,27 +15,32 @@ that is, how to choose another, and what happens to a world when the release cha
 
 ## The release the server runs
 
-By default the server runs Java Edition <!-- fact:java.version -->26.3<!-- /fact -->. Its server jar
+By default the server runs Java Edition <!-- fact:java.version -->26.4<!-- /fact -->. Its server jar
 declares the numbers everything else follows:
 
 | What                      | Value                                                |
 | ------------------------- | ---------------------------------------------------- |
-| Data pack format          | <!-- fact:java.dataPackFormat -->121.0<!-- /fact --> |
-| World data version        | <!-- fact:java.dataVersion -->5023<!-- /fact -->     |
+| Data pack format          | <!-- fact:java.dataPackFormat -->129.0<!-- /fact --> |
+| World data version        | <!-- fact:java.dataVersion -->5136<!-- /fact -->     |
 | JDK needed to generate it | <!-- fact:java.jdk -->25<!-- /fact -->               |
 
 A JDK is needed only to generate the data, which `pnpm dev` does on first start. The server itself
 runs on Node.js and never starts Java.
 
 The release list lives in `javaServer` in `packages/bedrock-data/sources.json`, which pins each
-release's server jar by hash. `defaultVersion` there names the release above.
+release's server jar by hash. `defaultVersion` there names the release above. An older release can
+stay pinned beside it, for worlds and clients that still need it.
 
 ## Previews
 
 Besides the default, `sources.json` may pin one preview: a Java snapshot or pre-release tracked
-ahead of its release, so the server is ready when the release ships. The pinned preview is
-<!-- fact:java.preview.version -->26.4-rc-1<!-- /fact -->, at data pack format
-<!-- fact:java.preview.dataPackFormat -->129.0<!-- /fact -->.
+ahead of its release, so the server is ready when the release ships. When Mojang ships the release,
+it becomes the default and the preview goes, until the next cycle's first snapshot starts another.
+
+| What                 | Value                                                       |
+| -------------------- | ----------------------------------------------------------- |
+| Pinned preview       | <!-- fact:java.preview.version -->none<!-- /fact -->        |
+| Its data pack format | <!-- fact:java.preview.dataPackFormat -->none<!-- /fact --> |
 
 A preview is for testing. Mojang changes snapshot data from week to week, and the pin moves with
 it, so a world saved under a preview may refuse to open under the release that follows (see
@@ -45,9 +50,9 @@ release.
 The server's support for a preview can also trail the preview's data. World generation reads the
 preview's datapack, but its output has not been compared with Java's own generator for the
 preview ([#3284](https://github.com/JSPrismarine/JSPrismarine/issues/3284)), and some of the
-preview's new world generation types are not implemented yet.
-[The research note for the pinned preview](../research/java-26.4-rc-1-delta.md#verified-but-not-implemented)
-lists each known gap with its issue.
+preview's new world generation types are not implemented yet. The research note for the preview's
+release, `docs/research/java-<release>-delta.md`, lists each known gap with its issue under
+"Verified but not implemented".
 
 ## Choosing a release
 
@@ -59,13 +64,17 @@ preview is pinned:
 
 ```json
 {
-    "content-java-version": "26.4-rc-1"
+    "content-java-version": "26.4"
 }
 ```
 
 <!-- /fact -->
 
-The datapack, world generation and data version all follow the setting together. A named release
+The datapack, world generation and data version all follow the setting together, and so does
+the vanilla Bedrock behavior pack: the server reads the pack of the Bedrock Dedicated Server whose
+protocol the release pairs with, so a 26.3 server runs 1.26.60's pack. The item and block tables
+stay the default protocol's for now
+([#4264](https://github.com/JSPrismarine/JSPrismarine/issues/4264)). A named release
 must be pinned and its data generated, and the server stops at startup rather than fall back to
 the default, since that would generate a world for a release nobody asked for:
 
@@ -78,10 +87,10 @@ the default, since that would generate a world for a release nobody asked for:
 
 ## Java clients
 
-A Java Edition client joins with the release the server runs. A server running the default
-release lets clients of that release join. A server running the preview lets clients of the
-preview join and no others, since its world holds blocks, items and registry entries an older
-client lacks. The server list shows each client the release the server takes, and a client of
+A Java Edition client joins with the release the server runs. A server running a pinned release
+lets clients of every pinned release join, and shows each one the world in its own release's ids.
+A server running the preview lets clients of the preview join and no others, since its world holds
+blocks, items and registry entries an older client lacks. The server list shows each client the release the server takes, and a client of
 another release is told whether it or the server is outdated.
 
 A client on the preview gets the command tree in its release's argument types, so it completes

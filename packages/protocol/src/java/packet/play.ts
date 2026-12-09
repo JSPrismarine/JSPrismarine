@@ -2390,7 +2390,9 @@ export const Commands = defineJavaPacket('Commands', 'play/clientbound/commands'
 /**
  * `Commands (configuration)` (clientbound): the same tree, which 26.4 lets a server send before
  * play. Vanilla sends it only in play, from `Commands.sendCommands`, and so does this server; the
- * client package reads it. The client handles both in its common listener, which 26.3 lacks.
+ * client package reads it. The client handles both in its common listener, which 26.3 lacks. 26.4
+ * registers the play packet's own codec for it.
+ * @javaSource ClientboundCommandsPacket.STREAM_CODEC
  */
 export const ConfigurationCommands = defineJavaPacket(
     'Commands (configuration)',
@@ -2897,8 +2899,8 @@ export const SetEntityMotion = defineJavaPacket('Set Entity Velocity', 'play/cli
  * blocks a tick. 26.4's `ServerExplosion.hurtEntities` sends it to the player an explosion
  * pushes, the push 26.3 sent inside `Explosion`. This server pushes a player with
  * `Set Entity Velocity` on every release, explosions included, so it sends none; the client
- * package reads it. The codec is 26.4's `ClientboundAddEntityMotionPacket.STREAM_CODEC`, which
- * the default release's jar lacks, so no tag names it.
+ * package reads it.
+ * @javaSource ClientboundAddEntityMotionPacket.STREAM_CODEC
  */
 export const AddEntityMotion = defineJavaPacket('Add Entity Velocity', 'play/clientbound/add_entity_motion', {
     entityId: varInt,

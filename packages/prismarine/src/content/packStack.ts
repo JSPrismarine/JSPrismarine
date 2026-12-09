@@ -29,6 +29,7 @@ import type { JavaDataTarget } from '@jsprismarine/packs/javaDataTarget';
 import {
     bedrockSamplesCacheFolder,
     defaultBdsCacheFolder,
+    javaBedrockPair,
     javaServerCacheFolder,
     pinnedJavaReleases,
     readGeneratedJavaVersion
@@ -80,6 +81,9 @@ export interface PackStackRequest {
      * The pinned Java release whose vanilla datapack to load, from `content-java-version`.
      * Defaults to the release `sources.json` names as `defaultVersion`. A named release must be
      * pinned and generated; {@link resolvePackStack} throws otherwise.
+     *
+     * It picks the vanilla Bedrock pack too: the stack reads the BDS of the protocol the release
+     * pairs with, so a Java 26.3 server runs 1.26.60's behavior pack.
      */
     readonly javaVersion?: string;
     /** The world's own behavior packs and datapacks, applied after the vanilla members. */
@@ -201,15 +205,30 @@ const pinnedFirst = (root: string, pinned: string): string[] => {
 };
 
 /**
+ * The `bds/` cache folder of the Bedrock Dedicated Server whose content a Java release runs with:
+ * the protocol `javaBedrockPair` pairs the release with. Mojang ships one game drop to both
+ * editions, so a server on Java 26.3 loads 1.26.60's vanilla pack rather than the default's, whose
+ * entities and events 26.3 never had. A release the manifest does not pair, such as one a test
+ * pins without editing `sources.json`, runs with the default server.
+ */
+const pairedBdsCacheFolder = (release: string): string => {
+    const pair = javaBedrockPair(release);
+    return pair === undefined ? defaultBdsCacheFolder : `v${pair.protocol}`;
+};
+
+/**
  * The BDS `behavior_packs` directory, whose `vanilla` and `vanilla_<version>`
  * folders are the layers of the composed vanilla pack. BDS keeps chemistry,
  * the editor, the script libraries and the experimental packs in the same
  * place, so the caller gets the whole folder and names the packs it wants
  * out of it.
+ *
+ * @param root - The cache's `bds/` folder.
+ * @param pinned - The version folder to prefer, from {@link pairedBdsCacheFolder}.
  */
-const bdsBehaviorPacks = (root: string): string | undefined => {
+const bdsBehaviorPacks = (root: string, pinned: string): string | undefined => {
     if (!existsSync(root)) return undefined;
-    for (const version of pinnedFirst(root, defaultBdsCacheFolder)) {
+    for (const version of pinnedFirst(root, pinned)) {
         const unpacked = join(root, version, 'unpacked', 'behavior_packs');
         if (existsSync(unpacked)) return unpacked;
     }
@@ -359,7 +378,8 @@ export const resolvePackStack = (request: PackStackRequest = {}): ResolvedPackSt
 
     if (request.vanilla !== false) {
         const override = process.env[PACK_STACK_ENV.vanillaBedrockPack];
-        const layers = sourcePath(override, () => bdsBehaviorPacks(join(root, 'bds')));
+        const bds = pairedBdsCacheFolder(request.javaVersion ?? javaServerCacheFolder);
+        const layers = sourcePath(override, () => bdsBehaviorPacks(join(root, 'bds'), bds));
         const samplesRoot = sourcePath(process.env[PACK_STACK_ENV.bedrockSamples], () =>
             cachedSamples(join(root, 'bedrock-samples'))
         );

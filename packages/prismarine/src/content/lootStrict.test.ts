@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { LootGrammarError } from '@jsprismarine/loot';
+import { DEFAULT_JAVA_DATA_TARGET } from '@jsprismarine/packs/javaDataTarget';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { lootBuildReport, lootSummary, lootWarning } from './lootReport';
@@ -37,7 +38,12 @@ const configuredWith = (settings: Record<string, unknown>): string => {
 const datapackWith = (files: Readonly<Record<string, unknown>>): string => {
     const root = mkdtempSync(join(tmpdir(), 'jsp-loot-pack-'));
     temporaryDirs.push(root);
-    writeFileSync(join(root, 'pack.mcmeta'), JSON.stringify({ pack: { min_format: 121, max_format: 121 } }));
+    writeFileSync(
+        join(root, 'pack.mcmeta'),
+        JSON.stringify({
+            pack: { min_format: DEFAULT_JAVA_DATA_TARGET.format[0], max_format: DEFAULT_JAVA_DATA_TARGET.format[0] }
+        })
+    );
     for (const [path, data] of Object.entries(files)) {
         const absolute = join(root, ...path.split('/'));
         mkdirSync(dirname(absolute), { recursive: true });

@@ -14,7 +14,7 @@ import {
     javaPacketId,
     javaPacketIdIn
 } from './JavaPacket';
-import { JAVA_PREVIEW_RELEASE, NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
+import { JAVA_PREVIEW_RELEASE, JAVA_RELEASES, NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
 import {
     EncryptionRequest,
     EncryptionResponse,
@@ -72,10 +72,10 @@ describe('Java packets', () => {
             EncryptionResponse.name,
             EncryptionResponse,
             {
-                sharedSecret: Buffer.alloc(128, 1),
-                verifyToken: Buffer.alloc(128, 2),
-                publicKey: Buffer.alloc(0),
-                signature: Buffer.alloc(32)
+                sharedSecret: Buffer.alloc(0),
+                verifyToken: Buffer.alloc(0),
+                publicKey: Buffer.alloc(44, 1),
+                signature: Buffer.alloc(32, 2)
             }
         ],
         [SetCompression.name, SetCompression, { threshold: 256 }],
@@ -92,10 +92,13 @@ describe('Java packets', () => {
         ],
         [LoginAcknowledged.name, LoginAcknowledged, {}]
     ] as const)('round-trips %s', (_name, definition, value) => {
-        const { id, body } = readJavaPacketId(encodeJavaPacket(NEWEST_JAVA_RELEASE, definition, value));
+        // The newest pinned release that has the packet: 26.3's RSA login packets are 26.3's.
+        const release = JAVA_RELEASES.find((pinned) => javaPacketIdIn(pinned, definition) !== undefined);
+        if (release === undefined) throw new TypeError(`no pinned release has ${definition.name}`);
+        const { id, body } = readJavaPacketId(encodeJavaPacket(release, definition, value));
 
-        expect(id).toBe(javaPacketId(NEWEST_JAVA_RELEASE, definition));
-        expect(decodeJavaPacket(NEWEST_JAVA_RELEASE, definition, body)).toEqual(value);
+        expect(id).toBe(javaPacketId(release, definition));
+        expect(decodeJavaPacket(release, definition, body)).toEqual(value);
     });
 
     it('refuses a packet with bytes after its fields', () => {
@@ -126,7 +129,9 @@ describe('packet ids', () => {
     it('refuse a packet the release lacks', () => {
         const release = { ...NEWEST_JAVA_RELEASE, packets: {} };
 
-        expect(() => javaPacketId(release, PongResponse)).toThrow('Java Edition 26.3 has no Pong Response packet');
+        expect(() => javaPacketId(release, PongResponse)).toThrow(
+            `Java Edition ${NEWEST_JAVA_RELEASE.minecraftVersion} has no Pong Response packet`
+        );
     });
 
     it.each(
@@ -135,8 +140,8 @@ describe('packet ids', () => {
                 (value): value is JavaPacketDefinition => typeof value === 'object' && value !== null && 'key' in value
             )
         )
-    )('name a packet of the newest release or the preview: $name', (definition) => {
-        const releases = [NEWEST_JAVA_RELEASE, JAVA_PREVIEW_RELEASE].filter((release) => release !== undefined);
+    )('name a packet of a pinned release or the preview: $name', (definition) => {
+        const releases = [...JAVA_RELEASES, JAVA_PREVIEW_RELEASE].filter((release) => release !== undefined);
         expect(releases.some((release) => javaPacketIdIn(release, definition) !== undefined)).toBe(true);
     });
 });

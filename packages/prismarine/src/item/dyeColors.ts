@@ -1,15 +1,18 @@
 /**
  * Java's two RGB colors for each dye: the one it tints leather and wool with, and the one a
- * firework explodes in. Java's `DyeColor` keeps both, and the two differ for every dye: white
- * dyes leather `0xF9FFFE` and makes a `0xF0F0F0` firework.
+ * firework explodes in. The two differ for every dye: white dyes leather `0xF9FFFE` and makes a
+ * `0xF0F0F0` firework. 26.3's `DyeColor` kept both; 26.4 keeps them in `CommonColors` and
+ * `FireworkExplosion`, with the same values.
  */
 import { DYE_COLORS } from '@jsprismarine/loot';
 import { javaDyeColorIndexOf } from '@jsprismarine/mapping';
 
 /**
- * The sixteen `DyeColor.fireworkColor` values of Java 26.3, by dye.
+ * The sixteen default firework colors, by dye in `DyeColor` order, which 26.3 kept as
+ * `DyeColor.fireworkColor`.
  *
  * @javaSource DyeColor.$VALUES
+ * @javaSee FireworkExplosion.DEFAULT_COLOR_TINTS
  */
 const FIREWORK_COLORS: Readonly<Record<string, number>> = {
     white: 15790320,
@@ -37,9 +40,9 @@ const FIREWORK_COLORS: Readonly<Record<string, number>> = {
 export const DYE_FIREWORK_COLORS: readonly number[] = Object.values(FIREWORK_COLORS);
 
 /**
- * The color a dye tints leather armor with, Java's `DyeColor.getTextureDiffuseColor`.
+ * The color a dye tints leather armor with, Java's `CommonColors.TEXTURE_TINT_COLORS` entry for it.
  *
- * @javaSee DyeColor.getTextureDiffuseColor
+ * @javaSee CommonColors.TEXTURE_TINT_COLORS
  */
 export const dyeTextureRgb = (dyeColor: string): number | undefined => {
     const index = javaDyeColorIndexOf(dyeColor);
@@ -47,9 +50,9 @@ export const dyeTextureRgb = (dyeColor: string): number | undefined => {
 };
 
 /**
- * The color a dye gives a firework star, Java's `DyeColor.getFireworkColor`.
+ * The color a dye gives a firework star, Java's `FireworkExplosion.defaultFireworkTint`.
  *
- * @javaSee DyeColor.getFireworkColor
+ * @javaSee FireworkExplosion.defaultFireworkTint
  */
 export const dyeFireworkRgb = (dyeColor: string): number | undefined => FIREWORK_COLORS[dyeColor];
 

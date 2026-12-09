@@ -5,6 +5,13 @@ import randomVectors from './26.3/random.json' with { type: 'json' };
 import spawnVectors from './26.3/spawn.json' with { type: 'json' };
 
 /**
+ * The Java release the vectors below come from, which names their directory. The terrain oracle
+ * does not build against 26.4 yet (#3284), so they stay 26.3's after 26.4 became the default, and
+ * a test that checks them against a jar reads this release's.
+ */
+export const VECTOR_RELEASE = '26.3';
+
+/**
  * The golden vectors `utils/oracle/DumpWorldgenVectors.java` captures from Java Edition 26.3.
  *
  * Every expected number in this package's parity tests comes from here rather than from a

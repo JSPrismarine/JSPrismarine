@@ -1935,7 +1935,1240 @@
             "death": "minecraft:entity.zombified_piglin.death"
         }
     },
-    "soundTypes": {},
+    "soundTypes": {
+        "minecraft:amethyst_block": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.amethyst_block.break",
+            "step": "minecraft:block.amethyst_block.step",
+            "place": "minecraft:block.amethyst_block.place",
+            "hit": "minecraft:block.amethyst_block.hit",
+            "fall": "minecraft:block.amethyst_block.fall"
+        },
+        "minecraft:amethyst_cluster": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.amethyst_cluster.break",
+            "step": "minecraft:block.amethyst_cluster.step",
+            "place": "minecraft:block.amethyst_cluster.place",
+            "hit": "minecraft:block.amethyst_cluster.hit",
+            "fall": "minecraft:block.amethyst_cluster.fall"
+        },
+        "minecraft:ancient_debris": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.ancient_debris.break",
+            "step": "minecraft:block.ancient_debris.step",
+            "place": "minecraft:block.ancient_debris.place",
+            "hit": "minecraft:block.ancient_debris.hit",
+            "fall": "minecraft:block.ancient_debris.fall"
+        },
+        "minecraft:anvil": {
+            "volume": 0.3,
+            "pitch": 1,
+            "break": "minecraft:block.anvil.break",
+            "step": "minecraft:block.anvil.step",
+            "place": "minecraft:block.anvil.place",
+            "hit": "minecraft:block.anvil.hit",
+            "fall": "minecraft:block.anvil.fall"
+        },
+        "minecraft:azalea": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.azalea.break",
+            "step": "minecraft:block.azalea.step",
+            "place": "minecraft:block.azalea.place",
+            "hit": "minecraft:block.azalea.hit",
+            "fall": "minecraft:block.azalea.fall"
+        },
+        "minecraft:azalea_leaves": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.azalea_leaves.break",
+            "step": "minecraft:block.azalea_leaves.step",
+            "place": "minecraft:block.azalea_leaves.place",
+            "hit": "minecraft:block.azalea_leaves.hit",
+            "fall": "minecraft:block.azalea_leaves.fall"
+        },
+        "minecraft:bamboo": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.bamboo.break",
+            "step": "minecraft:block.bamboo.step",
+            "place": "minecraft:block.bamboo.place",
+            "hit": "minecraft:block.bamboo.hit",
+            "fall": "minecraft:block.bamboo.fall"
+        },
+        "minecraft:bamboo_sapling": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.bamboo_sapling.break",
+            "step": "minecraft:block.bamboo.step",
+            "place": "minecraft:block.bamboo_sapling.place",
+            "hit": "minecraft:block.bamboo_sapling.hit",
+            "fall": "minecraft:block.bamboo.fall"
+        },
+        "minecraft:bamboo_wood": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.bamboo_wood.break",
+            "step": "minecraft:block.bamboo_wood.step",
+            "place": "minecraft:block.bamboo_wood.place",
+            "hit": "minecraft:block.bamboo_wood.hit",
+            "fall": "minecraft:block.bamboo_wood.fall"
+        },
+        "minecraft:bamboo_wood_hanging_sign": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.bamboo_wood_hanging_sign.break",
+            "step": "minecraft:block.bamboo_wood_hanging_sign.step",
+            "place": "minecraft:block.bamboo_wood_hanging_sign.place",
+            "hit": "minecraft:block.bamboo_wood_hanging_sign.hit",
+            "fall": "minecraft:block.bamboo_wood_hanging_sign.fall"
+        },
+        "minecraft:basalt": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.basalt.break",
+            "step": "minecraft:block.basalt.step",
+            "place": "minecraft:block.basalt.place",
+            "hit": "minecraft:block.basalt.hit",
+            "fall": "minecraft:block.basalt.fall"
+        },
+        "minecraft:big_dripleaf": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.big_dripleaf.break",
+            "step": "minecraft:block.big_dripleaf.step",
+            "place": "minecraft:block.big_dripleaf.place",
+            "hit": "minecraft:block.big_dripleaf.hit",
+            "fall": "minecraft:block.big_dripleaf.fall"
+        },
+        "minecraft:blue_ice": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.blue_ice.break",
+            "step": "minecraft:block.blue_ice.step",
+            "place": "minecraft:block.blue_ice.place",
+            "hit": "minecraft:block.blue_ice.hit",
+            "fall": "minecraft:block.blue_ice.fall"
+        },
+        "minecraft:bone_block": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.bone_block.break",
+            "step": "minecraft:block.bone_block.step",
+            "place": "minecraft:block.bone_block.place",
+            "hit": "minecraft:block.bone_block.hit",
+            "fall": "minecraft:block.bone_block.fall"
+        },
+        "minecraft:brittle_ice": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.brittle_ice.break",
+            "step": "minecraft:block.brittle_ice.step",
+            "place": "minecraft:block.brittle_ice.place",
+            "hit": "minecraft:block.brittle_ice.hit",
+            "fall": "minecraft:block.brittle_ice.fall"
+        },
+        "minecraft:cactus_flower": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.cactus_flower.break",
+            "place": "minecraft:block.cactus_flower.place"
+        },
+        "minecraft:calcite": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.calcite.break",
+            "step": "minecraft:block.calcite.step",
+            "place": "minecraft:block.calcite.place",
+            "hit": "minecraft:block.calcite.hit",
+            "fall": "minecraft:block.calcite.fall"
+        },
+        "minecraft:candle": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.candle.break",
+            "step": "minecraft:block.candle.step",
+            "place": "minecraft:block.candle.place",
+            "hit": "minecraft:block.candle.hit",
+            "fall": "minecraft:block.candle.fall"
+        },
+        "minecraft:cave_vines": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.cave_vines.break",
+            "step": "minecraft:block.cave_vines.step",
+            "place": "minecraft:block.cave_vines.place",
+            "hit": "minecraft:block.cave_vines.hit",
+            "fall": "minecraft:block.cave_vines.fall"
+        },
+        "minecraft:chain": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.chain.break",
+            "step": "minecraft:block.chain.step",
+            "place": "minecraft:block.chain.place",
+            "hit": "minecraft:block.chain.hit",
+            "fall": "minecraft:block.chain.fall"
+        },
+        "minecraft:cherry_leaves": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.cherry_leaves.break",
+            "step": "minecraft:block.cherry_leaves.step",
+            "place": "minecraft:block.cherry_leaves.place",
+            "hit": "minecraft:block.cherry_leaves.hit",
+            "fall": "minecraft:block.cherry_leaves.fall"
+        },
+        "minecraft:cherry_sapling": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.cherry_sapling.break",
+            "step": "minecraft:block.cherry_sapling.step",
+            "place": "minecraft:block.cherry_sapling.place",
+            "hit": "minecraft:block.cherry_sapling.hit",
+            "fall": "minecraft:block.cherry_sapling.fall"
+        },
+        "minecraft:cherry_wood": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.cherry_wood.break",
+            "step": "minecraft:block.cherry_wood.step",
+            "place": "minecraft:block.cherry_wood.place",
+            "hit": "minecraft:block.cherry_wood.hit",
+            "fall": "minecraft:block.cherry_wood.fall"
+        },
+        "minecraft:cherry_wood_hanging_sign": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.cherry_wood_hanging_sign.break",
+            "step": "minecraft:block.cherry_wood_hanging_sign.step",
+            "place": "minecraft:block.cherry_wood_hanging_sign.place",
+            "hit": "minecraft:block.cherry_wood_hanging_sign.hit",
+            "fall": "minecraft:block.cherry_wood_hanging_sign.fall"
+        },
+        "minecraft:chiseled_bookshelf": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.chiseled_bookshelf.break",
+            "step": "minecraft:block.chiseled_bookshelf.step",
+            "place": "minecraft:block.chiseled_bookshelf.place",
+            "hit": "minecraft:block.chiseled_bookshelf.hit",
+            "fall": "minecraft:block.chiseled_bookshelf.fall"
+        },
+        "minecraft:chiseled_soulshale": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.chiseled_soulshale.break",
+            "step": "minecraft:block.chiseled_soulshale.step",
+            "place": "minecraft:block.chiseled_soulshale.place",
+            "hit": "minecraft:block.chiseled_soulshale.hit",
+            "fall": "minecraft:block.chiseled_soulshale.fall"
+        },
+        "minecraft:cinnabar": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.cinnabar.break",
+            "step": "minecraft:block.cinnabar.step",
+            "place": "minecraft:block.cinnabar.place",
+            "hit": "minecraft:block.cinnabar.hit",
+            "fall": "minecraft:block.cinnabar.fall"
+        },
+        "minecraft:cobweb": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.cobweb.break",
+            "step": "minecraft:block.cobweb.step",
+            "place": "minecraft:block.cobweb.place",
+            "hit": "minecraft:block.cobweb.hit",
+            "fall": "minecraft:block.cobweb.fall"
+        },
+        "minecraft:copper": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.copper.break",
+            "step": "minecraft:block.copper.step",
+            "place": "minecraft:block.copper.place",
+            "hit": "minecraft:block.copper.hit",
+            "fall": "minecraft:block.copper.fall"
+        },
+        "minecraft:copper_bulb": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.copper_bulb.break",
+            "step": "minecraft:block.copper_bulb.step",
+            "place": "minecraft:block.copper_bulb.place",
+            "hit": "minecraft:block.copper_bulb.hit",
+            "fall": "minecraft:block.copper_bulb.fall"
+        },
+        "minecraft:copper_golem_statue": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.copper_golem_statue.break",
+            "step": "minecraft:block.copper_golem_statue.step",
+            "place": "minecraft:block.copper_golem_statue.place",
+            "hit": "minecraft:block.copper_golem_statue.hit",
+            "fall": "minecraft:block.copper_golem_statue.fall"
+        },
+        "minecraft:copper_grate": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.copper_grate.break",
+            "step": "minecraft:block.copper_grate.step",
+            "place": "minecraft:block.copper_grate.place",
+            "hit": "minecraft:block.copper_grate.hit",
+            "fall": "minecraft:block.copper_grate.fall"
+        },
+        "minecraft:coral_block": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.coral_block.break",
+            "step": "minecraft:block.coral_block.step",
+            "place": "minecraft:block.coral_block.place",
+            "hit": "minecraft:block.coral_block.hit",
+            "fall": "minecraft:block.coral_block.fall"
+        },
+        "minecraft:creaking_heart": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.creaking_heart.break",
+            "step": "minecraft:block.creaking_heart.step",
+            "place": "minecraft:block.creaking_heart.place",
+            "hit": "minecraft:block.creaking_heart.hit",
+            "fall": "minecraft:block.creaking_heart.fall"
+        },
+        "minecraft:crop": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.crop.break",
+            "step": "minecraft:block.grass.step",
+            "place": "minecraft:item.crop.plant",
+            "hit": "minecraft:block.grass.hit",
+            "fall": "minecraft:block.grass.fall"
+        },
+        "minecraft:decorated_pot": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.decorated_pot.break",
+            "step": "minecraft:block.decorated_pot.step",
+            "place": "minecraft:block.decorated_pot.place",
+            "hit": "minecraft:block.decorated_pot.hit",
+            "fall": "minecraft:block.decorated_pot.fall"
+        },
+        "minecraft:decorated_pot_cracked": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.decorated_pot.shatter",
+            "step": "minecraft:block.decorated_pot.step",
+            "place": "minecraft:block.decorated_pot.place",
+            "hit": "minecraft:block.decorated_pot.hit",
+            "fall": "minecraft:block.decorated_pot.fall"
+        },
+        "minecraft:deepslate": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.deepslate.break",
+            "step": "minecraft:block.deepslate.step",
+            "place": "minecraft:block.deepslate.place",
+            "hit": "minecraft:block.deepslate.hit",
+            "fall": "minecraft:block.deepslate.fall"
+        },
+        "minecraft:deepslate_bricks": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.deepslate_bricks.break",
+            "step": "minecraft:block.deepslate_bricks.step",
+            "place": "minecraft:block.deepslate_bricks.place",
+            "hit": "minecraft:block.deepslate_bricks.hit",
+            "fall": "minecraft:block.deepslate_bricks.fall"
+        },
+        "minecraft:deepslate_tiles": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.deepslate_tiles.break",
+            "step": "minecraft:block.deepslate_tiles.step",
+            "place": "minecraft:block.deepslate_tiles.place",
+            "hit": "minecraft:block.deepslate_tiles.hit",
+            "fall": "minecraft:block.deepslate_tiles.fall"
+        },
+        "minecraft:dried_ghast": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.dried_ghast.break",
+            "step": "minecraft:block.dried_ghast.step",
+            "fall": "minecraft:block.dried_ghast.fall"
+        },
+        "minecraft:dripstone_block": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.dripstone_block.break",
+            "step": "minecraft:block.dripstone_block.step",
+            "place": "minecraft:block.dripstone_block.place",
+            "hit": "minecraft:block.dripstone_block.hit",
+            "fall": "minecraft:block.dripstone_block.fall"
+        },
+        "minecraft:fire": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.fire.extinguish",
+            "step": "minecraft:block.wool.step",
+            "place": "minecraft:block.wool.place",
+            "hit": "minecraft:block.wool.hit",
+            "fall": "minecraft:block.wool.fall"
+        },
+        "minecraft:flowering_azalea": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.flowering_azalea.break",
+            "step": "minecraft:block.flowering_azalea.step",
+            "place": "minecraft:block.flowering_azalea.place",
+            "hit": "minecraft:block.flowering_azalea.hit",
+            "fall": "minecraft:block.flowering_azalea.fall"
+        },
+        "minecraft:froglight": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.froglight.break",
+            "step": "minecraft:block.froglight.step",
+            "place": "minecraft:block.froglight.place",
+            "hit": "minecraft:block.froglight.hit",
+            "fall": "minecraft:block.froglight.fall"
+        },
+        "minecraft:frogspawn": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.frogspawn.break",
+            "step": "minecraft:block.frogspawn.step",
+            "place": "minecraft:block.frogspawn.place",
+            "hit": "minecraft:block.frogspawn.hit",
+            "fall": "minecraft:block.frogspawn.fall"
+        },
+        "minecraft:frosted_ice": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.frosted_ice.break",
+            "step": "minecraft:block.frosted_ice.step",
+            "place": "minecraft:block.frosted_ice.place",
+            "hit": "minecraft:block.frosted_ice.hit",
+            "fall": "minecraft:block.frosted_ice.fall"
+        },
+        "minecraft:fungus": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.fungus.break",
+            "step": "minecraft:block.fungus.step",
+            "place": "minecraft:block.fungus.place",
+            "hit": "minecraft:block.fungus.hit",
+            "fall": "minecraft:block.fungus.fall"
+        },
+        "minecraft:gilded_blackstone": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.gilded_blackstone.break",
+            "step": "minecraft:block.gilded_blackstone.step",
+            "place": "minecraft:block.gilded_blackstone.place",
+            "hit": "minecraft:block.gilded_blackstone.hit",
+            "fall": "minecraft:block.gilded_blackstone.fall"
+        },
+        "minecraft:glass": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.glass.break",
+            "step": "minecraft:block.glass.step",
+            "place": "minecraft:block.glass.place",
+            "hit": "minecraft:block.glass.hit",
+            "fall": "minecraft:block.glass.fall"
+        },
+        "minecraft:glow_lichen": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.grass.break",
+            "step": "minecraft:block.vine.step",
+            "place": "minecraft:block.grass.place",
+            "hit": "minecraft:block.grass.hit",
+            "fall": "minecraft:block.grass.fall"
+        },
+        "minecraft:grass": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.grass.break",
+            "step": "minecraft:block.grass.step",
+            "place": "minecraft:block.grass.place",
+            "hit": "minecraft:block.grass.hit",
+            "fall": "minecraft:block.grass.fall"
+        },
+        "minecraft:gravel": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.gravel.break",
+            "step": "minecraft:block.gravel.step",
+            "place": "minecraft:block.gravel.place",
+            "hit": "minecraft:block.gravel.hit",
+            "fall": "minecraft:block.gravel.fall"
+        },
+        "minecraft:hanging_roots": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.hanging_roots.break",
+            "step": "minecraft:block.hanging_roots.step",
+            "place": "minecraft:block.hanging_roots.place",
+            "hit": "minecraft:block.hanging_roots.hit",
+            "fall": "minecraft:block.hanging_roots.fall"
+        },
+        "minecraft:hanging_sign": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.hanging_sign.break",
+            "step": "minecraft:block.hanging_sign.step",
+            "place": "minecraft:block.hanging_sign.place",
+            "hit": "minecraft:block.hanging_sign.hit",
+            "fall": "minecraft:block.hanging_sign.fall"
+        },
+        "minecraft:hard_crop": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.wood.break",
+            "step": "minecraft:block.wood.step",
+            "place": "minecraft:item.crop.plant",
+            "hit": "minecraft:block.wood.hit",
+            "fall": "minecraft:block.wood.fall"
+        },
+        "minecraft:heavy_core": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.heavy_core.break",
+            "step": "minecraft:block.heavy_core.step",
+            "place": "minecraft:block.heavy_core.place",
+            "hit": "minecraft:block.heavy_core.hit",
+            "fall": "minecraft:block.heavy_core.fall"
+        },
+        "minecraft:honey_block": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.honey_block.break",
+            "step": "minecraft:block.honey_block.step",
+            "place": "minecraft:block.honey_block.place",
+            "hit": "minecraft:block.honey_block.hit",
+            "fall": "minecraft:block.honey_block.fall"
+        },
+        "minecraft:ice": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.ice.break",
+            "step": "minecraft:block.ice.step",
+            "place": "minecraft:block.ice.place",
+            "hit": "minecraft:block.ice.hit",
+            "fall": "minecraft:block.ice.fall"
+        },
+        "minecraft:ice_crystal": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.ice_crystal.break",
+            "step": "minecraft:block.ice_crystal.step",
+            "place": "minecraft:block.ice_crystal.place",
+            "hit": "minecraft:block.ice_crystal.hit",
+            "fall": "minecraft:block.ice_crystal.fall"
+        },
+        "minecraft:icicle": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.icicle.break",
+            "step": "minecraft:block.icicle.step",
+            "place": "minecraft:block.icicle.place",
+            "hit": "minecraft:block.icicle.hit",
+            "fall": "minecraft:block.icicle.fall"
+        },
+        "minecraft:iron": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.iron.break",
+            "step": "minecraft:block.iron.step",
+            "place": "minecraft:block.iron.place",
+            "hit": "minecraft:block.iron.hit",
+            "fall": "minecraft:block.iron.fall"
+        },
+        "minecraft:ladder": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.ladder.break",
+            "step": "minecraft:block.ladder.step",
+            "place": "minecraft:block.ladder.place",
+            "hit": "minecraft:block.ladder.hit",
+            "fall": "minecraft:block.ladder.fall"
+        },
+        "minecraft:lantern": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.lantern.break",
+            "step": "minecraft:block.lantern.step",
+            "place": "minecraft:block.lantern.place",
+            "hit": "minecraft:block.lantern.hit",
+            "fall": "minecraft:block.lantern.fall"
+        },
+        "minecraft:large_amethyst_bud": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.large_amethyst_bud.break",
+            "step": "minecraft:block.amethyst_cluster.step",
+            "place": "minecraft:block.large_amethyst_bud.place",
+            "hit": "minecraft:block.amethyst_cluster.hit",
+            "fall": "minecraft:block.amethyst_cluster.fall"
+        },
+        "minecraft:leaf_litter": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.leaf_litter.break",
+            "step": "minecraft:block.leaf_litter.step",
+            "place": "minecraft:block.leaf_litter.place",
+            "hit": "minecraft:block.leaf_litter.hit",
+            "fall": "minecraft:block.leaf_litter.fall"
+        },
+        "minecraft:lily_pad": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.big_dripleaf.break",
+            "step": "minecraft:block.big_dripleaf.step",
+            "place": "minecraft:block.lily_pad.place",
+            "hit": "minecraft:block.big_dripleaf.hit",
+            "fall": "minecraft:block.big_dripleaf.fall"
+        },
+        "minecraft:lodestone": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.lodestone.break",
+            "step": "minecraft:block.lodestone.step",
+            "place": "minecraft:block.lodestone.place",
+            "hit": "minecraft:block.lodestone.hit",
+            "fall": "minecraft:block.lodestone.fall"
+        },
+        "minecraft:mangrove_roots": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.mangrove_roots.break",
+            "step": "minecraft:block.mangrove_roots.step",
+            "place": "minecraft:block.mangrove_roots.place",
+            "hit": "minecraft:block.mangrove_roots.hit",
+            "fall": "minecraft:block.mangrove_roots.fall"
+        },
+        "minecraft:medium_amethyst_bud": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.medium_amethyst_bud.break",
+            "step": "minecraft:block.amethyst_cluster.step",
+            "place": "minecraft:block.medium_amethyst_bud.place",
+            "hit": "minecraft:block.amethyst_cluster.hit",
+            "fall": "minecraft:block.amethyst_cluster.fall"
+        },
+        "minecraft:metal": {
+            "volume": 1,
+            "pitch": 1.5,
+            "break": "minecraft:block.metal.break",
+            "step": "minecraft:block.metal.step",
+            "place": "minecraft:block.metal.place",
+            "hit": "minecraft:block.metal.hit",
+            "fall": "minecraft:block.metal.fall"
+        },
+        "minecraft:moss": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.moss.break",
+            "step": "minecraft:block.moss.step",
+            "place": "minecraft:block.moss.place",
+            "hit": "minecraft:block.moss.hit",
+            "fall": "minecraft:block.moss.fall"
+        },
+        "minecraft:moss_carpet": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.moss_carpet.break",
+            "step": "minecraft:block.moss_carpet.step",
+            "place": "minecraft:block.moss_carpet.place",
+            "hit": "minecraft:block.moss_carpet.hit",
+            "fall": "minecraft:block.moss_carpet.fall"
+        },
+        "minecraft:mud": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.mud.break",
+            "step": "minecraft:block.mud.step",
+            "place": "minecraft:block.mud.place",
+            "hit": "minecraft:block.mud.hit",
+            "fall": "minecraft:block.mud.fall"
+        },
+        "minecraft:mud_bricks": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.mud_bricks.break",
+            "step": "minecraft:block.mud_bricks.step",
+            "place": "minecraft:block.mud_bricks.place",
+            "hit": "minecraft:block.mud_bricks.hit",
+            "fall": "minecraft:block.mud_bricks.fall"
+        },
+        "minecraft:muddy_mangrove_roots": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.muddy_mangrove_roots.break",
+            "step": "minecraft:block.muddy_mangrove_roots.step",
+            "place": "minecraft:block.muddy_mangrove_roots.place",
+            "hit": "minecraft:block.muddy_mangrove_roots.hit",
+            "fall": "minecraft:block.muddy_mangrove_roots.fall"
+        },
+        "minecraft:nether_bricks": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.nether_bricks.break",
+            "step": "minecraft:block.nether_bricks.step",
+            "place": "minecraft:block.nether_bricks.place",
+            "hit": "minecraft:block.nether_bricks.hit",
+            "fall": "minecraft:block.nether_bricks.fall"
+        },
+        "minecraft:nether_gold_ore": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.nether_gold_ore.break",
+            "step": "minecraft:block.nether_gold_ore.step",
+            "place": "minecraft:block.nether_gold_ore.place",
+            "hit": "minecraft:block.nether_gold_ore.hit",
+            "fall": "minecraft:block.nether_gold_ore.fall"
+        },
+        "minecraft:nether_ore": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.nether_ore.break",
+            "step": "minecraft:block.nether_ore.step",
+            "place": "minecraft:block.nether_ore.place",
+            "hit": "minecraft:block.nether_ore.hit",
+            "fall": "minecraft:block.nether_ore.fall"
+        },
+        "minecraft:nether_sprouts": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.nether_sprouts.break",
+            "step": "minecraft:block.nether_sprouts.step",
+            "place": "minecraft:block.nether_sprouts.place",
+            "hit": "minecraft:block.nether_sprouts.hit",
+            "fall": "minecraft:block.nether_sprouts.fall"
+        },
+        "minecraft:nether_wart": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.nether_wart.break",
+            "step": "minecraft:block.stone.step",
+            "place": "minecraft:item.nether_wart.plant",
+            "hit": "minecraft:block.stone.hit",
+            "fall": "minecraft:block.stone.fall"
+        },
+        "minecraft:nether_wood": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.nether_wood.break",
+            "step": "minecraft:block.nether_wood.step",
+            "place": "minecraft:block.nether_wood.place",
+            "hit": "minecraft:block.nether_wood.hit",
+            "fall": "minecraft:block.nether_wood.fall"
+        },
+        "minecraft:nether_wood_hanging_sign": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.nether_wood_hanging_sign.break",
+            "step": "minecraft:block.nether_wood_hanging_sign.step",
+            "place": "minecraft:block.nether_wood_hanging_sign.place",
+            "hit": "minecraft:block.nether_wood_hanging_sign.hit",
+            "fall": "minecraft:block.nether_wood_hanging_sign.fall"
+        },
+        "minecraft:netherite_block": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.netherite_block.break",
+            "step": "minecraft:block.netherite_block.step",
+            "place": "minecraft:block.netherite_block.place",
+            "hit": "minecraft:block.netherite_block.hit",
+            "fall": "minecraft:block.netherite_block.fall"
+        },
+        "minecraft:netherrack": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.netherrack.break",
+            "step": "minecraft:block.netherrack.step",
+            "place": "minecraft:block.netherrack.place",
+            "hit": "minecraft:block.netherrack.hit",
+            "fall": "minecraft:block.netherrack.fall"
+        },
+        "minecraft:nylium": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.nylium.break",
+            "step": "minecraft:block.nylium.step",
+            "place": "minecraft:block.nylium.place",
+            "hit": "minecraft:block.nylium.hit",
+            "fall": "minecraft:block.nylium.fall"
+        },
+        "minecraft:packed_ice": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.packed_ice.break",
+            "step": "minecraft:block.packed_ice.step",
+            "place": "minecraft:block.packed_ice.place",
+            "hit": "minecraft:block.packed_ice.hit",
+            "fall": "minecraft:block.packed_ice.fall"
+        },
+        "minecraft:packed_mud": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.packed_mud.break",
+            "step": "minecraft:block.packed_mud.step",
+            "place": "minecraft:block.packed_mud.place",
+            "hit": "minecraft:block.packed_mud.hit",
+            "fall": "minecraft:block.packed_mud.fall"
+        },
+        "minecraft:pink_petals": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.pink_petals.break",
+            "step": "minecraft:block.pink_petals.step",
+            "place": "minecraft:block.pink_petals.place",
+            "hit": "minecraft:block.pink_petals.hit",
+            "fall": "minecraft:block.pink_petals.fall"
+        },
+        "minecraft:pointed_dripstone": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.pointed_dripstone.break",
+            "step": "minecraft:block.pointed_dripstone.step",
+            "place": "minecraft:block.pointed_dripstone.place",
+            "hit": "minecraft:block.pointed_dripstone.hit",
+            "fall": "minecraft:block.pointed_dripstone.fall"
+        },
+        "minecraft:polished_deepslate": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.polished_deepslate.break",
+            "step": "minecraft:block.polished_deepslate.step",
+            "place": "minecraft:block.polished_deepslate.place",
+            "hit": "minecraft:block.polished_deepslate.hit",
+            "fall": "minecraft:block.polished_deepslate.fall"
+        },
+        "minecraft:polished_tuff": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.polished_tuff.break",
+            "step": "minecraft:block.polished_tuff.step",
+            "place": "minecraft:block.polished_tuff.place",
+            "hit": "minecraft:block.polished_tuff.hit",
+            "fall": "minecraft:block.polished_tuff.fall"
+        },
+        "minecraft:poplar_leaves": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.poplar_leaves.break",
+            "step": "minecraft:block.poplar_leaves.step",
+            "place": "minecraft:block.poplar_leaves.place",
+            "hit": "minecraft:block.poplar_leaves.hit",
+            "fall": "minecraft:block.poplar_leaves.fall"
+        },
+        "minecraft:potent_sulfur": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.potent_sulfur.break",
+            "step": "minecraft:block.potent_sulfur.step",
+            "place": "minecraft:block.potent_sulfur.place",
+            "hit": "minecraft:block.potent_sulfur.hit",
+            "fall": "minecraft:block.potent_sulfur.fall"
+        },
+        "minecraft:powder_snow": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.powder_snow.break",
+            "step": "minecraft:block.powder_snow.step",
+            "place": "minecraft:block.powder_snow.place",
+            "hit": "minecraft:block.powder_snow.hit",
+            "fall": "minecraft:block.powder_snow.fall"
+        },
+        "minecraft:red_shrub": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.red_shrub.break",
+            "place": "minecraft:block.red_shrub.place"
+        },
+        "minecraft:resin": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.resin.break",
+            "step": "minecraft:block.resin.step",
+            "place": "minecraft:block.resin.place",
+            "fall": "minecraft:block.resin.fall"
+        },
+        "minecraft:resin_bricks": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.resin_bricks.break",
+            "step": "minecraft:block.resin_bricks.step",
+            "place": "minecraft:block.resin_bricks.place",
+            "hit": "minecraft:block.resin_bricks.hit",
+            "fall": "minecraft:block.resin_bricks.fall"
+        },
+        "minecraft:rooted_dirt": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.rooted_dirt.break",
+            "step": "minecraft:block.rooted_dirt.step",
+            "place": "minecraft:block.rooted_dirt.place",
+            "hit": "minecraft:block.rooted_dirt.hit",
+            "fall": "minecraft:block.rooted_dirt.fall"
+        },
+        "minecraft:roots": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.roots.break",
+            "step": "minecraft:block.roots.step",
+            "place": "minecraft:block.roots.place",
+            "hit": "minecraft:block.roots.hit",
+            "fall": "minecraft:block.roots.fall"
+        },
+        "minecraft:sand": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.sand.break",
+            "step": "minecraft:block.sand.step",
+            "place": "minecraft:block.sand.place",
+            "hit": "minecraft:block.sand.hit",
+            "fall": "minecraft:block.sand.fall"
+        },
+        "minecraft:scaffolding": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.scaffolding.break",
+            "step": "minecraft:block.scaffolding.step",
+            "place": "minecraft:block.scaffolding.place",
+            "hit": "minecraft:block.scaffolding.hit",
+            "fall": "minecraft:block.scaffolding.fall"
+        },
+        "minecraft:sculk": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.sculk.break",
+            "step": "minecraft:block.sculk.step",
+            "place": "minecraft:block.sculk.place",
+            "hit": "minecraft:block.sculk.hit",
+            "fall": "minecraft:block.sculk.fall"
+        },
+        "minecraft:sculk_catalyst": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.sculk_catalyst.break",
+            "step": "minecraft:block.sculk_catalyst.step",
+            "place": "minecraft:block.sculk_catalyst.place",
+            "hit": "minecraft:block.sculk_catalyst.hit",
+            "fall": "minecraft:block.sculk_catalyst.fall"
+        },
+        "minecraft:sculk_sensor": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.sculk_sensor.break",
+            "step": "minecraft:block.sculk_sensor.step",
+            "place": "minecraft:block.sculk_sensor.place",
+            "hit": "minecraft:block.sculk_sensor.hit",
+            "fall": "minecraft:block.sculk_sensor.fall"
+        },
+        "minecraft:sculk_shrieker": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.sculk_shrieker.break",
+            "step": "minecraft:block.sculk_shrieker.step",
+            "place": "minecraft:block.sculk_shrieker.place",
+            "hit": "minecraft:block.sculk_shrieker.hit",
+            "fall": "minecraft:block.sculk_shrieker.fall"
+        },
+        "minecraft:sculk_vein": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.sculk_vein.break",
+            "step": "minecraft:block.sculk_vein.step",
+            "place": "minecraft:block.sculk_vein.place",
+            "hit": "minecraft:block.sculk_vein.hit",
+            "fall": "minecraft:block.sculk_vein.fall"
+        },
+        "minecraft:shelf": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.shelf.break",
+            "step": "minecraft:block.shelf.step",
+            "place": "minecraft:block.shelf.place",
+            "hit": "minecraft:block.shelf.hit",
+            "fall": "minecraft:block.shelf.fall"
+        },
+        "minecraft:shelf_mushroom": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.shelf_mushroom.break",
+            "step": "minecraft:block.shelf_mushroom.step",
+            "place": "minecraft:block.shelf_mushroom.place",
+            "fall": "minecraft:block.shelf_mushroom.fall"
+        },
+        "minecraft:shroomlight": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.shroomlight.break",
+            "step": "minecraft:block.shroomlight.step",
+            "place": "minecraft:block.shroomlight.place",
+            "hit": "minecraft:block.shroomlight.hit",
+            "fall": "minecraft:block.shroomlight.fall"
+        },
+        "minecraft:slime_block": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.slime_block.break",
+            "step": "minecraft:block.slime_block.step",
+            "place": "minecraft:block.slime_block.place",
+            "hit": "minecraft:block.slime_block.hit",
+            "fall": "minecraft:block.slime_block.fall"
+        },
+        "minecraft:small_amethyst_bud": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.small_amethyst_bud.break",
+            "step": "minecraft:block.amethyst_cluster.step",
+            "place": "minecraft:block.small_amethyst_bud.place",
+            "hit": "minecraft:block.amethyst_cluster.hit",
+            "fall": "minecraft:block.amethyst_cluster.fall"
+        },
+        "minecraft:small_dripleaf": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.small_dripleaf.break",
+            "step": "minecraft:block.small_dripleaf.step",
+            "place": "minecraft:block.small_dripleaf.place",
+            "hit": "minecraft:block.small_dripleaf.hit",
+            "fall": "minecraft:block.small_dripleaf.fall"
+        },
+        "minecraft:snow": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.snow.break",
+            "step": "minecraft:block.snow.step",
+            "place": "minecraft:block.snow.place",
+            "hit": "minecraft:block.snow.hit",
+            "fall": "minecraft:block.snow.fall"
+        },
+        "minecraft:soul_sand": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.soul_sand.break",
+            "step": "minecraft:block.soul_sand.step",
+            "place": "minecraft:block.soul_sand.place",
+            "hit": "minecraft:block.soul_sand.hit",
+            "fall": "minecraft:block.soul_sand.fall"
+        },
+        "minecraft:soul_soil": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.soul_soil.break",
+            "step": "minecraft:block.soul_soil.step",
+            "place": "minecraft:block.soul_soil.place",
+            "hit": "minecraft:block.soul_soil.hit",
+            "fall": "minecraft:block.soul_soil.fall"
+        },
+        "minecraft:spawner": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.spawner.break",
+            "step": "minecraft:block.spawner.step",
+            "place": "minecraft:block.spawner.place",
+            "hit": "minecraft:block.spawner.hit",
+            "fall": "minecraft:block.spawner.fall"
+        },
+        "minecraft:sponge": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.sponge.break",
+            "step": "minecraft:block.sponge.step",
+            "place": "minecraft:block.sponge.place",
+            "hit": "minecraft:block.sponge.hit",
+            "fall": "minecraft:block.sponge.fall"
+        },
+        "minecraft:spore_blossom": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.spore_blossom.break",
+            "step": "minecraft:block.spore_blossom.step",
+            "place": "minecraft:block.spore_blossom.place",
+            "hit": "minecraft:block.spore_blossom.hit",
+            "fall": "minecraft:block.spore_blossom.fall"
+        },
+        "minecraft:stem": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.stem.break",
+            "step": "minecraft:block.stem.step",
+            "place": "minecraft:block.stem.place",
+            "hit": "minecraft:block.stem.hit",
+            "fall": "minecraft:block.stem.fall"
+        },
+        "minecraft:stone": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.stone.break",
+            "step": "minecraft:block.stone.step",
+            "place": "minecraft:block.stone.place",
+            "hit": "minecraft:block.stone.hit",
+            "fall": "minecraft:block.stone.fall"
+        },
+        "minecraft:straw_bed": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.straw_bed.break",
+            "step": "minecraft:block.straw_bed.step",
+            "place": "minecraft:block.straw_bed.place",
+            "hit": "minecraft:block.straw_bed.hit",
+            "fall": "minecraft:block.straw_bed.fall"
+        },
+        "minecraft:sulfur": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.sulfur.break",
+            "step": "minecraft:block.sulfur.step",
+            "place": "minecraft:block.sulfur.place",
+            "hit": "minecraft:block.sulfur.hit",
+            "fall": "minecraft:block.sulfur.fall"
+        },
+        "minecraft:sulfur_spike": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.sulfur_spike.break",
+            "step": "minecraft:block.sulfur_spike.step",
+            "place": "minecraft:block.sulfur_spike.place",
+            "hit": "minecraft:block.sulfur_spike.hit",
+            "fall": "minecraft:block.sulfur_spike.fall"
+        },
+        "minecraft:suspicious_gravel": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.suspicious_gravel.break",
+            "step": "minecraft:block.suspicious_gravel.step",
+            "place": "minecraft:block.suspicious_gravel.place",
+            "hit": "minecraft:block.suspicious_gravel.hit",
+            "fall": "minecraft:block.suspicious_gravel.fall"
+        },
+        "minecraft:suspicious_sand": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.suspicious_sand.break",
+            "step": "minecraft:block.suspicious_sand.step",
+            "place": "minecraft:block.suspicious_sand.place",
+            "hit": "minecraft:block.suspicious_sand.hit",
+            "fall": "minecraft:block.suspicious_sand.fall"
+        },
+        "minecraft:sweet_berry_bush": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.sweet_berry_bush.break",
+            "step": "minecraft:block.grass.step",
+            "place": "minecraft:block.sweet_berry_bush.place",
+            "hit": "minecraft:block.grass.hit",
+            "fall": "minecraft:block.grass.fall"
+        },
+        "minecraft:trial_spawner": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.trial_spawner.break",
+            "step": "minecraft:block.trial_spawner.step",
+            "place": "minecraft:block.trial_spawner.place",
+            "hit": "minecraft:block.trial_spawner.hit",
+            "fall": "minecraft:block.trial_spawner.fall"
+        },
+        "minecraft:tuff": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.tuff.break",
+            "step": "minecraft:block.tuff.step",
+            "place": "minecraft:block.tuff.place",
+            "hit": "minecraft:block.tuff.hit",
+            "fall": "minecraft:block.tuff.fall"
+        },
+        "minecraft:tuff_bricks": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.tuff_bricks.break",
+            "step": "minecraft:block.tuff_bricks.step",
+            "place": "minecraft:block.tuff_bricks.place",
+            "hit": "minecraft:block.tuff_bricks.hit",
+            "fall": "minecraft:block.tuff_bricks.fall"
+        },
+        "minecraft:vault": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.vault.break",
+            "step": "minecraft:block.vault.step",
+            "place": "minecraft:block.vault.place",
+            "hit": "minecraft:block.vault.hit",
+            "fall": "minecraft:block.vault.fall"
+        },
+        "minecraft:vine": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.vine.break",
+            "step": "minecraft:block.vine.step",
+            "place": "minecraft:block.vine.place",
+            "hit": "minecraft:block.vine.hit",
+            "fall": "minecraft:block.vine.fall"
+        },
+        "minecraft:wart_block": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.wart_block.break",
+            "step": "minecraft:block.wart_block.step",
+            "place": "minecraft:block.wart_block.place",
+            "hit": "minecraft:block.wart_block.hit",
+            "fall": "minecraft:block.wart_block.fall"
+        },
+        "minecraft:weeping_vines": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.weeping_vines.break",
+            "step": "minecraft:block.weeping_vines.step",
+            "place": "minecraft:block.weeping_vines.place",
+            "hit": "minecraft:block.weeping_vines.hit",
+            "fall": "minecraft:block.weeping_vines.fall"
+        },
+        "minecraft:wet_grass": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.wet_grass.break",
+            "step": "minecraft:block.wet_grass.step",
+            "place": "minecraft:block.wet_grass.place",
+            "hit": "minecraft:block.wet_grass.hit",
+            "fall": "minecraft:block.wet_grass.fall"
+        },
+        "minecraft:wet_sponge": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.wet_sponge.break",
+            "step": "minecraft:block.wet_sponge.step",
+            "place": "minecraft:block.wet_sponge.place",
+            "hit": "minecraft:block.wet_sponge.hit",
+            "fall": "minecraft:block.wet_sponge.fall"
+        },
+        "minecraft:wood": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.wood.break",
+            "step": "minecraft:block.wood.step",
+            "place": "minecraft:block.wood.place",
+            "hit": "minecraft:block.wood.hit",
+            "fall": "minecraft:block.wood.fall"
+        },
+        "minecraft:wool": {
+            "volume": 1,
+            "pitch": 1,
+            "break": "minecraft:block.wool.break",
+            "step": "minecraft:block.wool.step",
+            "place": "minecraft:block.wool.place",
+            "hit": "minecraft:block.wool.hit",
+            "fall": "minecraft:block.wool.fall"
+        }
+    },
     "toggles": {
         "minecraft:acacia_button": {
             "on": "minecraft:block.wooden_button.click_on",

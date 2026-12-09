@@ -101,10 +101,13 @@ describe('javaBedrockPairs', () => {
 });
 
 describe('javaBedrockPair', () => {
-    it('pairs the default Java release with the default protocol', () => {
+    it('pairs the default Java release with its own protocol, or the default one', () => {
+        // A default promoted before the Bedrock default reaches its game drop names its own.
+        const versions: Readonly<Record<string, { readonly bedrockProtocol?: number }>> = sources.javaServer.versions;
+        const own = versions[sources.javaServer.defaultVersion]?.bedrockProtocol;
         expect(javaBedrockPair()).toEqual({
             java: sources.javaServer.defaultVersion,
-            protocol: sources.bds.defaultProtocolVersion
+            protocol: own ?? sources.bds.defaultProtocolVersion
         });
     });
 

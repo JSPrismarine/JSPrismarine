@@ -789,7 +789,7 @@ const coralPlant: PlacementRule = (input, java) => (supports(input, 'down', 'ful
  * @javaSource HopperBlock.getStateForPlacement
  * @javaSource LecternBlock.getStateForPlacement
  * @javaSource LightningRodBlock.getStateForPlacement
- * @javaSource AmethystClusterBlock.getStateForPlacement
+ * @javaSource AbstractCrystalClusterBlock.getStateForPlacement
  * @javaSource LoomBlock.getStateForPlacement
  * @javaSource ObserverBlock.getStateForPlacement
  * @javaSource BannerBlock.getStateForPlacement

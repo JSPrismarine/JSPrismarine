@@ -524,9 +524,10 @@ const isWithinBorder = (border: PortalWorldBorder | undefined, position: BlockPo
 const BORDER_CLAMP_MARGIN = 9.999999747378752e-6;
 
 /**
- * Java's `Mth.clamp` for doubles.
+ * Java's clamp for doubles. 26.4 calls `Math.clamp` where 26.3 called `Mth.clamp`, and the two
+ * agree whenever the low bound is below the high one, as a border's are.
  *
- * @javaSee Mth.clamp(DDD)D
+ * @javaSee WorldBorder.clampVec3ToBound(DDD)Lnet/minecraft/world/phys/Vec3;
  */
 const clampDouble = (value: number, min: number, max: number): number => (value < min ? min : Math.min(value, max));
 

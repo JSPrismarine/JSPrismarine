@@ -9,11 +9,14 @@ const javaName = (member: string): string => member.replace(/(?<=[a-z])(?=[A-Z])
 describe('the newest release entity data layout', () => {
     it("numbers each class's fields after its superclasses', so a field's index depends on the type", () => {
         expect(ENTITY_DATA.fieldOf('minecraft:villager', 'Villager.DATA_VILLAGER_DATA')?.index).toBe(19);
-        // Zombie's three fields and its own conversion flag come first.
-        expect(ENTITY_DATA.fieldOf('minecraft:zombie_villager', 'ZombieVillager.DATA_VILLAGER_DATA')?.index).toBe(20);
+        // A zombie's fields, as many as the release gives `Zombie`, and its own conversion flag come first.
+        const zombieFields = ENTITY_DATA.fieldsOf('minecraft:zombie')?.length ?? 0;
+        expect(ENTITY_DATA.fieldOf('minecraft:zombie_villager', 'ZombieVillager.DATA_VILLAGER_DATA')?.index).toBe(
+            zombieFields + 1
+        );
         expect(ENTITY_DATA.fieldOf('minecraft:zombie_villager', 'ZombieVillager.DATA_CONVERTING_ID')).toEqual({
             name: 'ZombieVillager.DATA_CONVERTING_ID',
-            index: 19,
+            index: zombieFields,
             serializer: ENTITY_DATA.serializerId('BOOLEAN')
         });
     });

@@ -4,7 +4,12 @@ import { beforeAll, it } from 'vitest';
 import { measureScenarios } from './behaviorScenarios.ts';
 import { FAMILIES } from './families.ts';
 import type { JavaReleaseData } from './javaReleaseDatapack.ts';
-import { javaReleaseData, javaReleaseDatapackScenarios, readJavaRelease } from './javaReleaseDatapack.ts';
+import {
+    javaReleaseData,
+    javaReleaseDatapackScenarios,
+    readJavaRelease,
+    UNREAD_JAVA_TYPES
+} from './javaReleaseDatapack.ts';
 import { describeFamily } from './measure.ts';
 import type { ReferenceSource } from './references.ts';
 
@@ -38,14 +43,7 @@ describeFamily(
             measureScenarios(
                 FAMILIES.datapackPreview,
                 import.meta.filename,
-                ...javaReleaseDatapackScenarios(data, [
-                    {
-                        registry: 'minecraft:worldgen/density_function_type',
-                        id: 'minecraft:domain_warp',
-                        reason: "26.4's domain_warp density function has no reader yet; no vanilla function uses it.",
-                        reference: 'issue #3280'
-                    }
-                ])
+                ...javaReleaseDatapackScenarios(data, UNREAD_JAVA_TYPES)
             );
         });
     },

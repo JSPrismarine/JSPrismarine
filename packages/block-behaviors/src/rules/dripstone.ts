@@ -167,16 +167,18 @@ export const fallStalactite = (world: WorldActions, block: HookBlock): number =>
 const DRIP_STEPS = 10;
 
 /**
- * The chance a random tick drips water from a stalactite under a water source.
+ * The chance a random tick drips water from a stalactite under a water source, which 26.4 keeps in
+ * the water's fluid properties and 26.3 in `PointedDripstoneBlock`.
  *
- * @javaSee PointedDripstoneBlock.WATER_TRANSFER_PROBABILITY_PER_RANDOM_TICK
+ * @javaSee Fluids.WATER
  */
 export const WATER_DRIP_CHANCE = 0.17578125;
 
 /**
- * The chance a random tick drips lava from a stalactite under a lava source.
+ * The chance a random tick drips lava from a stalactite under a lava source, kept beside the
+ * water's.
  *
- * @javaSee PointedDripstoneBlock.LAVA_TRANSFER_PROBABILITY_PER_RANDOM_TICK
+ * @javaSee Fluids.LAVA
  */
 export const LAVA_DRIP_CHANCE = 0.05859375;
 

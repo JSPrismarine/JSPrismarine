@@ -1,7 +1,7 @@
 {
     "provenance": {
         "edition": "java",
-        "version": "26.3",
+        "version": "26.4",
         "seed": 1234,
         "dimension": "minecraft:overworld",
         "source": "pnpm --filter @jsprismarine/parity run capture:java-structure-starts"
@@ -1185,7 +1185,7 @@
         {
             "structure": "minecraft:stronghold",
             "chunkX": -276,
-            "chunkZ": 135
+            "chunkZ": 132
         },
         {
             "structure": "minecraft:stronghold",

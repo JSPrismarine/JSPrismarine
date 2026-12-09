@@ -6,7 +6,7 @@
         {
             "namespace": "minecraft",
             "id": "core",
-            "version": "26.4-rc-1"
+            "version": "26.4"
         }
     ],
     "registries": [

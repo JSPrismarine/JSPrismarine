@@ -50,8 +50,8 @@ const VALID_NAME = /^[A-Za-z0-9_]{1,16}$/;
 const SHARED_SECRET_BYTES = 16;
 
 /**
- * The name a 26.4 server gives itself in the key exchange, which both sides derive with, as
- * 26.4's `ServerLoginPacketListenerImpl.SERVER_NAME` names it.
+ * The name a 26.4 server gives itself in the key exchange, which both sides derive with.
+ * @javaSee ServerLoginPacketListenerImpl.SERVER_NAME
  */
 const SERVER_NAME = 'server';
 
@@ -144,6 +144,7 @@ const finishLogin = async (
  * @param response - The client's key and digest.
  * @param pending - The login's salt and the server's key pair.
  * @param context - The connection and the server's services.
+ * @javaSee ServerLoginPacketListenerImpl.handleKey
  */
 const answerKey = async (
     { publicKey, signature }: JavaPayload<typeof EncryptionResponse>,

@@ -40,9 +40,11 @@ directory per Java release; the tests read the default release's and compare exa
 Refresh the vectors with `pnpm --filter @jsprismarine/worldgen run vectors`, adding `-- --java <release>`
 for a pinned release other than the default. The command prepares the pinned jar automatically and
 needs the JDK the jar's `version.json` declares to compile and run the Java oracle.
-The oracle does not compile against the 26.4 snapshots yet, because 26.4 changed
-`RandomState.create`, the `NoiseChunk` constructor and `NoiseGeneratorSettings.defaultBlock`. A
-26.4 preview therefore has no vectors, and the refresh fails for it, until [#3284](https://github.com/JSPrismarine/JSPrismarine/issues/3284) lands.
+The terrain oracle does not compile against 26.4 yet, because 26.4 changed `RandomState.create`,
+the `NoiseChunk` constructor and `NoiseGeneratorSettings.defaultBlock`. So 26.4 has no terrain
+vectors, the suites read 26.3's, which stays pinned, and the refresh fails for 26.4 until
+[#3284](https://github.com/JSPrismarine/JSPrismarine/issues/3284) lands. The blender's vectors are
+the exception: its dumper builds against both releases, and the suite reads the default's.
 
 26.3 computes the whole density and noise stack in single precision. This package rounds through
 `Math.fround` at every point Java narrows a value, which is why the comparisons above are exact
@@ -398,7 +400,9 @@ output directory. It builds old chunks as `ProtoChunk`s filled with a synthetic 
 `blending.test.ts` rebuilds block for block, and reaches the blender's private constructor and
 carving filter by reflection, because `Blender.of` needs a running server. It also records the
 jar's data version and the lowest one `IOWorker.isOldChunk` does not treat as old, which the test
-compares with `blending/generationVersion.ts`.
+compares with `blending/generationVersion.ts`. It reaches the chunk container record, the quart
+biome resolver and the biome fill by reflection, since 26.4 changed all three, so it builds against
+every pinned release. `blending.test.ts` reads the default release's file.
 
 `surface-registries.json` carries the `material_rule`, `material_condition`, `carver`,
 `density_function`, `noise`, `noise_settings` and biome climate documents straight out of the jar,

@@ -716,12 +716,14 @@ const BEHAVIORS: readonly Behavior[] = [
     {
         id: 'login',
         area: 'connection',
-        java: 'A client logs in with encryption and compression, verified by the session server.',
+        java: 'A client logs in with an X25519 key exchange, encryption and compression, verified by the session server.',
         needs: [
             read('login/serverbound/hello'),
-            sent('login/clientbound/hello'),
+            sent('login/clientbound/key'),
             read('login/serverbound/key'),
-            sent('login/clientbound/login_compression'),
+            sent('login/clientbound/apply_options'),
+            read('login/serverbound/options_applied'),
+            sent('login/clientbound/setup_compression'),
             sent('login/clientbound/login_finished'),
             read('login/serverbound/login_acknowledged'),
             sent('login/clientbound/login_disconnect')
@@ -1079,8 +1081,9 @@ const BEHAVIORS: readonly Behavior[] = [
             )
         ],
         // Words the chat box completes besides the players' names, which the tab list already
-        // gives it; vanilla's server never sends them either.
-        equivalents: ['play/clientbound/custom_chat_completions']
+        // gives it; vanilla's server never sends them either. 26.4 lets a server send the tree
+        // before play as well, which vanilla's does not; the play tree does the same job.
+        equivalents: ['play/clientbound/custom_chat_completions', 'configuration/clientbound/commands']
     },
     {
         id: 'advancements',
@@ -2029,7 +2032,10 @@ const BEHAVIORS: readonly Behavior[] = [
                 presenter.showMotion({ x: 0.4, y: 0.36, z: 0 })
             ),
             shown('play/clientbound/projectile_power', "a fireball's push", showEntityOf('minecraft:fireball'))
-        ]
+        ],
+        // 26.4's `ServerExplosion.hurtEntities` adds an explosion's push to the player with it;
+        // this server pushes the player with `Set Entity Velocity`, explosions included.
+        equivalents: ['play/clientbound/add_entity_motion']
     },
     {
         id: 'attack-entities',

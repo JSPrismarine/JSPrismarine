@@ -3,6 +3,13 @@ import { ConnectionIds } from '@jsprismarine/prismarine/network/transport/Connec
 import { TcpTransport } from '@jsprismarine/prismarine/network/transport/TcpTransport';
 import { offlineUuid } from '@jsprismarine/protocol/java/javaIdentity';
 import { FeatureFlags } from '@jsprismarine/protocol/java/packet/configuration';
+import { javaPacketIdIn } from '@jsprismarine/protocol/java/packet/JavaPacket';
+import {
+    EncryptionRequest,
+    LoginKey,
+    SetCompression,
+    SetupCompression
+} from '@jsprismarine/protocol/java/packet/login';
 import { PlayDisconnect } from '@jsprismarine/protocol/java/packet/play';
 import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -11,6 +18,13 @@ import type { JavaReceived } from './JavaClient';
 import { JavaClient } from './JavaClient';
 
 const quiet = { debug: () => {}, info: () => {}, warn: () => {} };
+
+/** Whether the newest release logs in with 26.4's key exchange, which renamed two login packets. */
+const keyLogin = javaPacketIdIn(NEWEST_JAVA_RELEASE, SetupCompression) !== undefined;
+/** The packet the newest release names its compression threshold in. */
+const COMPRESSION = keyLogin ? SetupCompression : SetCompression;
+/** The packet the newest release opens an online-mode login's encryption with. */
+const ENCRYPTION_REQUEST = keyLogin ? LoginKey : EncryptionRequest;
 
 /** A server's Java listener with no world behind it, so a join ends as it reaches play. */
 const listen = async ({
@@ -64,7 +78,7 @@ describe('JavaClient', () => {
         await expect(client.connect()).rejects.toThrow('Disconnected by the server');
 
         expect(read.map(({ definition }) => definition.name)).toEqual(
-            expect.arrayContaining(['Set Compression', 'Login Success', FeatureFlags.name, 'Finish Configuration'])
+            expect.arrayContaining([COMPRESSION.name, 'Login Success', FeatureFlags.name, 'Finish Configuration'])
         );
         expect(read.at(-1)?.definition).toBe(PlayDisconnect);
         expect(read.find(({ definition }) => definition.name === 'Login Success')?.payload).toMatchObject({
@@ -101,7 +115,9 @@ describe('JavaClient', () => {
         expect(joined).toHaveLength(1);
         expect(asked).toEqual(joined);
         // Everything after the encryption request was read through the cipher.
-        expect(read).toEqual(expect.arrayContaining(['Encryption Request', 'Login Success', 'Finish Configuration']));
+        expect(read).toEqual(
+            expect.arrayContaining([ENCRYPTION_REQUEST.name, 'Login Success', 'Finish Configuration'])
+        );
     });
 
     it('refuses an online-mode login it has no session for', async () => {

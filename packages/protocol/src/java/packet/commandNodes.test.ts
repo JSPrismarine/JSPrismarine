@@ -1,29 +1,36 @@
 import { describe, expect, it } from 'vitest';
 
-import { JAVA_PREVIEW_RELEASE, NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
+import { JAVA_PREVIEW_RELEASE, JAVA_RELEASES } from '../versions/javaReleases';
+import { SINCE_26_4, UNTIL_26_4 } from '../wire/javaGates';
 import { javaCommandArgumentAt } from './commandNodes';
 
 describe('javaCommandArgumentAt', () => {
-    const preview = JAVA_PREVIEW_RELEASE;
+    const pinned = [...JAVA_RELEASES, ...(JAVA_PREVIEW_RELEASE === undefined ? [] : [JAVA_PREVIEW_RELEASE])];
+    /** The newest pinned release in 26.3's words, and the newest in 26.4's. */
+    const older = pinned.find((release) => UNTIL_26_4.includedAt(release.protocolVersion));
+    const later = pinned.find((release) => SINCE_26_4.includedAt(release.protocolVersion));
 
-    it("leaves an argument in 26.3's words at 26.3", () => {
+    it.runIf(older !== undefined)("leaves an argument in 26.3's words at 26.3", () => {
         const argument = { parser: 'brigadier:string', properties: { type: 'greedy' } };
 
-        expect(javaCommandArgumentAt(argument, NEWEST_JAVA_RELEASE.protocolVersion)).toBe(argument);
+        expect(javaCommandArgumentAt(argument, older!.protocolVersion)).toBe(argument);
     });
 
-    it.runIf(preview !== undefined)("names every 26.3 parser by an argument type the preview's registry has", () => {
-        const at = preview!.protocolVersion;
-        const known = new Set(preview!.tables.COMMAND_ARGUMENT_TYPES.entries);
-        const missing = NEWEST_JAVA_RELEASE.tables.COMMAND_ARGUMENT_TYPES.entries
-            .map((parser) => javaCommandArgumentAt({ parser, properties: {} }, at).parser)
-            .filter((parser) => !known.has(parser));
+    it.runIf(later !== undefined && older !== undefined)(
+        "names every 26.3 parser by an argument type 26.4's registry has",
+        () => {
+            const at = later!.protocolVersion;
+            const known = new Set(later!.tables.COMMAND_ARGUMENT_TYPES.entries);
+            const missing = older!.tables.COMMAND_ARGUMENT_TYPES.entries
+                .map((parser) => javaCommandArgumentAt({ parser, properties: {} }, at).parser)
+                .filter((parser) => !known.has(parser));
 
-        expect(missing).toEqual([]);
-    });
+            expect(missing).toEqual([]);
+        }
+    );
 
-    it.runIf(preview !== undefined)("turns 26.3's properties into 26.4's fields", () => {
-        const at = preview!.protocolVersion;
+    it.runIf(later !== undefined)("turns 26.3's properties into 26.4's fields", () => {
+        const at = later!.protocolVersion;
 
         expect(javaCommandArgumentAt({ parser: 'brigadier:string', properties: { type: 'phrase' } }, at)).toEqual({
             parser: 'minecraft:quoted_string',
@@ -51,9 +58,9 @@ describe('javaCommandArgumentAt', () => {
         ).toEqual({ parser: 'minecraft:resource', properties: { registry: 'minecraft:recipe' } });
     });
 
-    it.runIf(preview !== undefined)("gives a loot argument a context the preview's registry has", () => {
-        const at = preview!.protocolVersion;
-        const contexts = new Set(preview!.tables.CONTEXT_KEY_SETS.entries);
+    it.runIf(later !== undefined)("gives a loot argument a context 26.4's registry has", () => {
+        const at = later!.protocolVersion;
+        const contexts = new Set(later!.tables.CONTEXT_KEY_SETS.entries);
         const given = ['loot_table', 'loot_modifier', 'loot_predicate', 'slot_source', 'context_int_provider'].map(
             (name) => javaCommandArgumentAt({ parser: `minecraft:${name}`, properties: {} }, at).properties.context
         );
@@ -61,9 +68,9 @@ describe('javaCommandArgumentAt', () => {
         expect(given.filter((context) => typeof context !== 'string' || !contexts.has(context))).toEqual([]);
     });
 
-    it.runIf(preview !== undefined)("leaves an argument already in 26.4's words as it is", () => {
+    it.runIf(later !== undefined)("leaves an argument already in 26.4's words as it is", () => {
         const argument = { parser: 'minecraft:entity', properties: { single_result: false, players_only: false } };
 
-        expect(javaCommandArgumentAt(argument, preview!.protocolVersion)).toBe(argument);
+        expect(javaCommandArgumentAt(argument, later!.protocolVersion)).toBe(argument);
     });
 });

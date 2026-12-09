@@ -9,10 +9,6 @@
  * keys, one each way, and two HMAC keys with HKDF-SHA256. The server is side A and the client side
  * B. The AES/CFB8 ciphers start from IVs a `java.util.Random` seeded with the proof draws, and
  * Mojang's session server is asked about a digest of both public keys rather than the server hash.
- *
- * Each 26.4 step names the class it copies in prose rather than with `@javaSource`: the
- * transcription check resolves tags in the default release's jar, which has none of them, until
- * 26.4 becomes the default.
  */
 import { createHash, createHmac, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
@@ -63,7 +59,7 @@ const SEPARATOR = Buffer.from([43]);
 
 /**
  * The HKDF salt vanilla appends to the session's own salt: three longs, big-endian.
- * Copied from `SessionKeyExchange.SALT` in 26.4.
+ * @javaSee SessionKeyExchange.SALT
  */
 const SALT = Buffer.concat(
     [3_195_254_534_265_565_831n, 8_302_438_179_253_405_948n, 6_794_457_759_077_931_664n].map(longBytes)
@@ -118,7 +114,7 @@ export interface JavaSessionKeys {
 /**
  * A fresh X25519 key pair.
  * @returns The pair.
- * As `SessionKeyExchange.createKeyPair` in 26.4 makes one.
+ * @javaSource SessionKeyExchange.createKeyPair
  */
 export const javaSessionKeyPair = (): JavaSessionKeyPair => {
     const { privateKey, publicKey } = generateKeyPairSync('x25519');
@@ -133,7 +129,9 @@ export const javaSessionKeyPair = (): JavaSessionKeyPair => {
  * @param own - This side's private key, the server's or the client's.
  * @returns The keys.
  * @throws When the peer's key is not an X25519 key.
- * Copied from `SessionKeyExchange.createSessionKeys` and `SessionKeys` in 26.4.
+ * @javaSource SessionKeyExchange.createSessionKeys
+ * @javaSource SessionKeys.computeIntegrityDigest
+ * @javaSource SessionKeys.computeKeysAuthenticationDigest
  */
 export const deriveJavaSessionKeys = (
     info: JavaSessionInfo,
@@ -197,7 +195,7 @@ const intBytes = (value: number): Buffer => {
 
 /**
  * A peer's part of the integrity digest: its name, `+`, then its public key.
- * Copied from `PublicPeerInfo.addToDigest` in 26.4.
+ * @javaSource PublicPeerInfo.addToDigest
  */
 const peerDigestInput = ({ name, publicKey }: JavaSessionPeer): Buffer =>
     Buffer.concat([Buffer.from(name, 'utf8'), SEPARATOR, publicKey]);
@@ -234,7 +232,7 @@ const MASK = (1n << 48n) - 1n;
  * integrity digest: the server's first, then the client's.
  * @param digest - The integrity digest.
  * @returns The server-to-client IV, then the client-to-server one.
- * Copied from `StreamCryptoUtils$IVGenerator.generatePair` in 26.4.
+ * @javaSource StreamCryptoUtils$IVGenerator.generatePair
  */
 export const javaRandomIvs = (digest: Buffer): [Buffer, Buffer] => {
     // `Arrays.hashCode(byte[])`: 31 times the hash plus each signed byte, in 32 bits.

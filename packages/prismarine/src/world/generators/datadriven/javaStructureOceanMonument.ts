@@ -1859,7 +1859,7 @@ const layOutMonument = (
  * Java reads every quart cell of the cube those 29 blocks span, through `BiomeResolver`.
  *
  * @javaSource OceanMonumentStructure.findGenerationPoint
- * @javaSource BiomeResolver.getBiomesWithin
+ * @javaSource NoiseBiomeResolver.getBiomesWithin
  */
 const surroundedByOcean = (context: StructureBuildContext): boolean => {
     const allowed = context.biomeTag?.(SURROUNDING_TAG);

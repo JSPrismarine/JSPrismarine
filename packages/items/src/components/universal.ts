@@ -22,6 +22,14 @@ export const attributeModifiers = dataComponent('minecraft:attribute_modifiers',
 /** `minecraft:break_sound`: the sound event for the item breaking from durability loss. */
 export const breakSound = dataComponent('minecraft:break_sound', identifier);
 
+/**
+ * `minecraft:dispense_behavior`, from 26.4: what a dispenser does with the item, as an entry of the
+ * `minecraft:dispense_behavior` registry, such as `minecraft:spawn_egg`. Every item carries one,
+ * `minecraft:default` for most. The server's dispensers do not read it yet (#3286 loads the
+ * registry).
+ */
+export const dispenseBehavior = dataComponent('minecraft:dispense_behavior', identifier);
+
 /** `minecraft:enchantments`: the enchantments on the stack, as a level per enchantment id. */
 export const enchantments = dataComponent('minecraft:enchantments', enchantmentLevels);
 
@@ -66,6 +74,7 @@ export const UNIVERSAL_COMPONENTS = [
     attackAnimation,
     attributeModifiers,
     breakSound,
+    dispenseBehavior,
     enchantments,
     interactAnimation,
     itemModel,

@@ -12,7 +12,7 @@ describe.skipIf(!sources)('the embedded vanilla dimension types', { tags: ['real
     if (!sources) return;
 
     it.each(Object.entries(VANILLA_DIMENSION_TYPE_JSON))(
-        'matches the cached 26.3 datapack for %s',
+        'matches the cached default release datapack for %s',
         (javaId, embedded) => {
             const [, name] = javaId.split(':');
             const path = join(sources.datapack, 'data', 'minecraft', 'dimension_type', `${name}.json`);

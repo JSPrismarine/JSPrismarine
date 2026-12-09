@@ -1,8 +1,9 @@
 /**
  * The vendored tables, loaded once and given the shapes the generator
  * guarantees. The generated ones live under `src/tables/<release>/`, one
- * directory per paired Java release; this module reads the default release's
- * directory by name, so flipping the default edits these imports. Everything else in the package reads the tables
+ * directory per paired Java release; this module reads, by name, the directory of
+ * the release paired with the Bedrock default, whose palette the tables map onto,
+ * so moving that pair edits these imports. Everything else in the package reads the tables
  * through this module, so the parsed-JSON boundary is cast exactly once per
  * table. `dimensions.json` is the one hand-maintained table; its test checks
  * the shape the cast asserts.

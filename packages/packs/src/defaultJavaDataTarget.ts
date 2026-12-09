@@ -6,7 +6,7 @@ import type { JavaDataTarget } from './javaDataTarget';
  * vanilla datapack. `java:regenerate` rewrites it when `sources.json` names another default.
  */
 export const GENERATED_DEFAULT_JAVA_DATA_TARGET: JavaDataTarget = {
-    release: '26.3',
-    format: [121, 0],
-    dataVersion: 5023
+    release: '26.4',
+    format: [129, 0],
+    dataVersion: 5136
 };

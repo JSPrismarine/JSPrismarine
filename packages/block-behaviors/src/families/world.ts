@@ -256,8 +256,7 @@ export const sculkFamily = defineFamily(
          * Sculk gives 1 experience, and a shrieker and a catalyst 5 each, beside what their loot
          * drops.
          *
-         * @javaSource SculkShriekerBlock.spawnAfterBreak
-         * @javaSource SculkCatalystBlock.spawnAfterBreak
+         * @javaSource DropExperienceEntityBlock.spawnAfterBreak
          */
         onBreak: (event, world) => {
             const experience = SCULK_EXPERIENCE[bareName(event.brokenBlock.identifier)];

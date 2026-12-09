@@ -9,8 +9,8 @@ import { javaPacketIdIn } from './JavaPacket';
 import { JAVA_PACKETS } from './javaPackets';
 
 /**
- * The definitions of packets only a later release has, such as the preview's: a tag resolves in
- * the default release's jar, which lacks their codecs, so they cite them in prose until then.
+ * The definitions of packets the newest release lacks, such as the preview's or 26.3's login: a tag resolves in
+ * the default release's jar, which lacks their codecs, so they cite them in prose.
  */
 const NOT_IN_NEWEST = new Set(
     JAVA_PACKETS.filter((definition) => javaPacketIdIn(NEWEST_JAVA_RELEASE, definition) === undefined).map(
