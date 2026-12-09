@@ -55,6 +55,7 @@ import { readGeneratedJavaVersion } from '../../src/sources.ts';
 import { fetchSource } from '../fetch/fetch.ts';
 import { verifyFileHash } from '../fetch/hash.ts';
 import type { SourceDescriptor } from '../fetch/manifest.ts';
+import { readCommandTreeLine } from './commandTreeLine.ts';
 import { javaLangPath } from './extract-lang.ts';
 import { writeTranscriptionsNote } from '../java-sources/transcriptions.ts';
 import { resolveJavaRelease } from './release.ts';
@@ -335,9 +336,6 @@ try {
 // Stage 7: server boot, and stage 8: command tree
 // ---------------------------------------------------------------------------
 
-/** The line `CommandManager.enable` logs once it has built the vanilla command tree. */
-const COMMAND_TREE_LINE = /Registered \S*?(\d+)\S* command\(s\)/;
-
 try {
     // Only the config key names the release. The harness hands this process's environment to the
     // server, where an exported `JSP_VANILLA_DATAPACK` would choose the datapack in the key's
@@ -345,7 +343,7 @@ try {
     delete process.env.JSP_VANILLA_DATAPACK;
     const server = await startServer({ seconds: 180, javaVersion: release });
     const listening = server.lines.find((line) => line.includes('now listening on port'));
-    const commandTree = server.lines.map((line) => COMMAND_TREE_LINE.exec(line)).find((match) => match !== null);
+    const commandTree = server.lines.map(readCommandTreeLine).find((counts) => counts !== undefined);
     await server.stop();
     report('server boot', true, listening?.trim() ?? `listening on port ${server.port}`);
     report(
@@ -353,7 +351,7 @@ try {
         commandTree !== undefined,
         commandTree === undefined
             ? 'the server logged no built command tree'
-            : `${commandTree[1]} vanilla commands registered against the loaded registries`
+            : `${commandTree.java} Java and ${commandTree.bedrock} Bedrock vanilla commands registered against the loaded registries`
     );
 } catch (error) {
     report('server boot', false, message(error));
