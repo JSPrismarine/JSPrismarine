@@ -2318,6 +2318,11 @@
             "reason": "Bedrock decides jump strength (ADR 0001): Jump strength is one of the movement attributes `ClientMovementPredictionSyncPacket` carries, so the client predicts a ridden mount with it.",
             "reference": "Java LivingEntity.jumpFromGround and getJumpPower (Attributes.JUMP_STRENGTH), travelInAir, and Rabbit.getJumpPower (0.3 for a walking hop)"
         },
+        "lands-on-supporting-block:minecraft:pig": {
+            "kind": "defect",
+            "reason": "A pig dropped onto the edge of a slime block, its middle over the drop beside the block, bounces as it does dropped onto the block's middle: Java's Entity.getOnPos reads mainSupportingBlockPos, the block under the box nearest its middle, before the block under the middle. Observed: dropped onto the slime block's edge it does not bounce, where Java bounces it.",
+            "reference": "Java Entity.getOnPos (mainSupportingBlockPos), Entity.checkSupportingBlock and Entity.move (updateEntityMovementAfterFallOn on getOnPosLegacy), read from the pinned jar; issue #4272"
+        },
         "melee-blow:minecraft:hoglin": {
             "kind": "intentional",
             "reason": "Bedrock writes the adult damage as a range whose mean is Java's number and the baby's as a separate component group, where Java halves the one attribute in code. Overriding the type would give a baby the adult's damage.",
