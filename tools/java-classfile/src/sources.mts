@@ -393,6 +393,108 @@ export const goldenProblems = (tags: readonly JavaSourceTag[], golden: JavaSourc
 export const needsReview = (stamped: Readonly<Record<string, string>> | undefined, fingerprint: string): boolean =>
     stamped !== undefined && Object.keys(stamped).length > 0 && !Object.values(stamped).includes(fingerprint);
 
+/** What {@link promoteJavaSourceMoves} makes of a golden. */
+export interface PromotedJavaSourceMoves {
+    /** The golden with the release's moves as its names. */
+    readonly golden: JavaSourceGolden;
+    /** The new spelling of each tag whose own spelling no longer names its member, by old spelling. */
+    readonly retags: ReadonlyMap<string, string>;
+}
+
+/**
+ * The golden once `release`, the new default, takes the moves recorded for it as its names.
+ *
+ * A move records where the default's spelling of a member lives in another release. When that
+ * release becomes the default, a spelling that still resolves there keeps its tag and names the
+ * moved member. A spelling it no longer resolves, such as a method that moved to a superclass,
+ * is retagged with the spelling `spell` gives the moved member. Either way the member the spelling
+ * named before is now another release's move, for each release the golden fingerprints it in, so
+ * a release still pinned beside the new default keeps its fingerprint. A spelling names one member
+ * per release, so where several subclasses' spellings become their superclass's, the old release
+ * keeps the member of the last, and the others lose their old-release fingerprints
+ * ([#4271](https://github.com/JSPrismarine/JSPrismarine/issues/4271)).
+ *
+ * @param golden - The golden, with the moves the promotion carried to `release`.
+ * @param release - The new default release.
+ * @param spell - The spelling a tag takes for a moved member: its own spelling when that still
+ *   resolves to the member's key in `release`, and otherwise the member's shortest spelling there.
+ */
+export const promoteJavaSourceMoves = (
+    golden: JavaSourceGolden,
+    release: string,
+    spell: (spelling: string, key: string) => string
+): PromotedJavaSourceMoves => {
+    const moved = golden.moves?.[release];
+    if (moved === undefined) return { golden, retags: new Map() };
+    const names: Record<string, string> = { ...golden.names };
+    const moves: Record<string, Record<string, string>> = {};
+    for (const [other, recorded] of Object.entries(golden.moves ?? {}))
+        if (other !== release) moves[other] = { ...recorded };
+    const retags = new Map<string, string>();
+    for (const [spelling, key] of Object.entries(moved)) {
+        const next = spell(spelling, key);
+        const previous = golden.names[spelling];
+        delete names[spelling];
+        names[next] = key;
+        if (next !== spelling) retags.set(spelling, next);
+        if (previous === undefined || previous === key) continue;
+        for (const other of Object.keys(golden.sources[previous] ?? {}))
+            if (other !== release) moves[other] = { ...moves[other], [next]: previous };
+    }
+    return { golden: { names, sources: golden.sources, moves }, retags };
+};
+
+/** One tag on a line of a file: which tag it is and the spelling after it. */
+export interface JavaTagLine {
+    /** {@link JAVA_SOURCE_TAG} or {@link JAVA_SEE_TAG}. */
+    readonly tag: string;
+    /** The line, counted from 1. */
+    readonly line: number;
+    readonly spelling: string;
+}
+
+/** One tag {@link retagJavaLines} rewrote. */
+export interface JavaRetag {
+    /** The line the tag was on, counted from 1. */
+    readonly line: number;
+    readonly from: string;
+    readonly to: string;
+}
+
+/**
+ * Rewrites a file's tags whose spelling `retags` maps to a new one.
+ *
+ * It works from the last line up, so a dropped line leaves the lines still to read where they were,
+ * and each tag is compared with the line under it as that line now reads. A tag that becomes the
+ * same as the line under it is dropped: two subclasses' tags in one comment that now name the
+ * member both inherit become one.
+ *
+ * @param lines - The file's lines.
+ * @param tags - The tags the scan read off them, of either kind.
+ * @param retags - The new spelling by old spelling, as {@link promoteJavaSourceMoves} returns it.
+ * @returns The rewritten lines, and each tag it rewrote.
+ */
+export const retagJavaLines = (
+    lines: readonly string[],
+    tags: readonly JavaTagLine[],
+    retags: ReadonlyMap<string, string>
+): { readonly lines: string[]; readonly retagged: JavaRetag[] } => {
+    const rewritten = [...lines];
+    const retagged: JavaRetag[] = [];
+    for (const tag of [...tags].sort((left, right) => right.line - left.line)) {
+        const next = retags.get(tag.spelling);
+        const line = rewritten[tag.line - 1];
+        if (next === undefined || line === undefined) continue;
+        // The tag's spelling is a whole word after the tag, which the scan read off this line.
+        const retaggedLine = line.replace(`${tag.tag} ${tag.spelling}`, `${tag.tag} ${next}`);
+        if (retaggedLine === line) continue;
+        if (rewritten[tag.line]?.trim() === retaggedLine.trim()) rewritten.splice(tag.line - 1, 1);
+        else rewritten[tag.line - 1] = retaggedLine;
+        retagged.push({ line: tag.line, from: tag.spelling, to: next });
+    }
+    return { lines: rewritten, retagged };
+};
+
 /** The classes of a jar, by binary name, and a reader for each. */
 export interface JavaClassIndex {
     /** Every class's binary name. */

@@ -39,7 +39,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { tagCitations } from '@jsprismarine/java-classfile/citations';
+import { spellJavaMember, tagCitations } from '@jsprismarine/java-classfile/citations';
 import type { JavaClass } from '@jsprismarine/java-classfile/classFile';
 import { parseJavaClass } from '@jsprismarine/java-classfile/classFile';
 import {
@@ -56,10 +56,14 @@ import type {
 } from '@jsprismarine/java-classfile/sources';
 import {
     formatJavaSourceGolden,
+    JAVA_SEE_TAG,
+    JAVA_SOURCE_TAG,
     javaSourceKeyIn,
     needsReview,
+    promoteJavaSourceMoves,
     readJavaSourceGolden,
     resolveJavaSource,
+    retagJavaLines,
     scanRepository
 } from '@jsprismarine/java-classfile/sources';
 
@@ -180,26 +184,36 @@ const pinnedJarProblems = (
  * as the preview, may have moved the member: to a superclass, to another descriptor, or under
  * another name. A reviewed spelling that resolves to another member there, or that a `--moved
  * <spelling>=<target>` names a target for, is recorded in `moves` for that release, so the
- * default's name and fingerprint stay as they are.
+ * default's name and fingerprint stay as they are. When the default has moves of its own, as it
+ * does after a promotion, {@link retagPromotedMoves} turns them into names first.
  *
- * @param tags - Every `@javaSource` tag.
- * @param golden - The committed golden.
+ * @param scanned - Every `@javaSource` tag, scanned again after a promotion retags its moves.
+ * @param committed - The committed golden.
  * @param reviewed - The spellings a maintainer read the change of.
  * @param moved - For a member the release no longer declares where the spelling points, the
  *   spelling of the member it moved to, by the tag's spelling.
  * @returns The problems that kept a tag from being stamped.
  */
 const update = async (
-    tags: readonly JavaSourceTag[],
-    golden: JavaSourceGolden,
+    scanned: readonly JavaSourceTag[],
+    committed: JavaSourceGolden,
     reviewed: ReadonlySet<string>,
     moved: ReadonlyMap<string, string>
 ) => {
     const { version, index } = await readJar();
     const { defaultVersion } = await loadJavaServerData(join(packageDir, 'sources.json'));
     const isDefault = version === defaultVersion;
-
+    let tags = scanned;
+    let golden = committed;
     const problems: string[] = [];
+    if (isDefault && golden.moves?.[version] !== undefined) {
+        const promoted = retagPromotedMoves(golden, version, index);
+        for (const line of promoted.retagged) console.log(`retagged ${line}`);
+        problems.push(...promoted.problems);
+        golden = promoted.golden;
+        tags = [...scanRepository(repoRoot).values()].flatMap((scan) => scan.tags);
+    }
+
     const names: Record<string, string> = {};
     const moves: Record<string, string> = {};
     const sources: Record<string, Record<string, string>> = {};
@@ -255,8 +269,10 @@ const update = async (
             if (releases !== undefined) sources[key] = { ...releases, ...sources[key] };
         }
     }
+    // A promotion's moves for the default stay while another release is stamped: they are what the
+    // default's own stamp retags from. Stamping the default consumed them above.
     const otherMoves = Object.fromEntries(
-        Object.entries(golden.moves ?? {}).filter(([release]) => release !== version && release !== defaultVersion)
+        Object.entries(golden.moves ?? {}).filter(([release]) => release !== version)
     );
     const allMoves = Object.keys(moves).length === 0 ? otherMoves : { ...otherMoves, [version]: moves };
     writeFileSync(goldenPath, formatJavaSourceGolden({ names, sources, moves: allMoves }));
@@ -265,6 +281,71 @@ const update = async (
             `${Object.keys(moves).length === 0 ? '' : `, ${Object.keys(moves).length} of them moved`}.`
     );
     return problems;
+};
+
+/**
+ * Retags the moves a promotion carried to the new default, before `--update` stamps it.
+ *
+ * `java:track --apply` carries the retired preview's moves to the release that replaces it, so on
+ * a promotion the default has moves of its own. Its spellings have to resolve in its own jar, as
+ * the `java.transcriptions` family checks, so each moved tag whose spelling the default no longer
+ * resolves to the moved member is rewritten to the member's spelling there, such as
+ * `SculkSensorBlock.spawnAfterBreak` to the `DropExperienceEntityBlock.spawnAfterBreak` it
+ * inherits. A `@javaSee` with the same spelling is rewritten with it. The member the old spelling
+ * named becomes the old release's move, so the release kept pinned beside the new default keeps
+ * its fingerprint.
+ *
+ * A move whose member the default's jar does not resolve, as after a re-pin that changed it again,
+ * keeps its tag and is reported on each tag that spells it, so the other moves are still retagged.
+ *
+ * @param golden - The committed golden.
+ * @param version - The release being stamped, which is the default.
+ * @param index - Its jar's classes.
+ * @returns The golden with the moves as names, `file:line: old -> new` per rewritten tag, and a
+ *   problem per tag whose move did not resolve.
+ */
+const retagPromotedMoves = (
+    golden: JavaSourceGolden,
+    version: string,
+    index: JavaClassIndex
+): { golden: JavaSourceGolden; retagged: string[]; problems: string[] } => {
+    const unresolved = new Map<string, string>();
+    const spell = (spelling: string, key: string): string => {
+        try {
+            if (javaSourceKey(resolveJavaSource(spelling, index)) === key) return spelling;
+        } catch (error) {
+            if (!(error instanceof JavaSourceError)) throw error;
+        }
+        try {
+            return spellJavaMember(resolveJavaSource(key, index), index);
+        } catch (error) {
+            if (!(error instanceof JavaSourceError)) throw error;
+            unresolved.set(
+                spelling,
+                `${spelling} moved to ${key}, which ${version} does not resolve: ${error.message}`
+            );
+            return spelling;
+        }
+    };
+    const promoted = promoteJavaSourceMoves(golden, version, spell);
+    const retagged: string[] = [];
+    const problems: string[] = [];
+    for (const [file, scan] of scanRepository(repoRoot)) {
+        const tags = [
+            ...scan.tags.map(({ line, spelling }) => ({ tag: JAVA_SOURCE_TAG, line, spelling })),
+            ...scan.references.map(({ line, spelling }) => ({ tag: JAVA_SEE_TAG, line, spelling }))
+        ];
+        for (const tag of tags) {
+            const problem = unresolved.get(tag.spelling);
+            if (problem !== undefined) problems.push(`${file}:${tag.line}: ${problem}`);
+        }
+        if (!tags.some((tag) => promoted.retags.has(tag.spelling))) continue;
+        const path = join(repoRoot, file);
+        const result = retagJavaLines(readFileSync(path, 'utf8').split('\n'), tags, promoted.retags);
+        if (result.retagged.length > 0) writeFileSync(path, result.lines.join('\n'));
+        for (const { line, from, to } of result.retagged) retagged.push(`${file}:${line}: ${from} -> ${to}`);
+    }
+    return { golden: promoted.golden, retagged, problems };
 };
 
 /**

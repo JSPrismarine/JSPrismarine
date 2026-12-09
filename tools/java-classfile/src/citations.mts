@@ -102,19 +102,32 @@ const tagClassName = (binaryName: string, index: JavaClassIndex): string => {
     return index.names.filter((candidate) => simpleName(candidate) === short).length === 1 ? short : binaryName;
 };
 
-/** A resolved method, spelled without a descriptor when the bare name already picks it. */
-const spellMethod = (owner: string, method: JavaCodeMethod, index: JavaClassIndex): ResolvedCitation => {
-    const bare = `${tagClassName(owner, index)}.${method.name}`;
-    let spelling = `${bare}(${method.descriptor.slice(1)}`;
+/**
+ * The shortest tag spelling that resolves to a member: its class's simple name when no other
+ * class has it, and a descriptor only when the bare name names another overload or a field.
+ *
+ * @param member - The member, as {@link resolveJavaSource} returns one.
+ * @param index - The jar's classes.
+ */
+export const spellJavaMember = (member: JavaSourceMember, index: JavaClassIndex): string => {
+    const bare = `${tagClassName(member.owner, index)}.${member.name}`;
+    if (member.descriptor === undefined) return bare;
     try {
-        if (resolveJavaSource(bare, index).descriptor === method.descriptor) spelling = bare;
+        const resolved = resolveJavaSource(bare, index);
+        if (resolved.owner === member.owner && resolved.descriptor === member.descriptor) return bare;
     } catch (error) {
         if (!(error instanceof JavaSourceError)) throw error;
     }
+    return `${bare}${member.descriptor}`;
+};
+
+/** A resolved method, spelled without a descriptor when the bare name already picks it. */
+const spellMethod = (owner: string, method: JavaCodeMethod, index: JavaClassIndex): ResolvedCitation => {
+    const member = { owner, name: method.name, descriptor: method.descriptor };
     return {
         kind: 'resolved',
-        spelling,
-        member: { owner, name: method.name, descriptor: method.descriptor },
+        spelling: spellJavaMember(member, index),
+        member,
         abstract: method.code === undefined
     };
 };
