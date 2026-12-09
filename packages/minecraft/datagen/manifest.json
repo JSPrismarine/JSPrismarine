@@ -235,7 +235,7 @@
                 "networkProtocolVersion": 2168
             },
             "blocks": {
-                "$comment": "Captured from BDS preview 1.26.70.24 the way 2193's was; `README-palette.md` is how.",
+                "$comment": "Captured from BDS 1.26.70.3 the way 2193's was; `README-palette.md` is how.",
                 "source": "snapshot/v2259/block-palette.json",
                 "target": "../src/generated/v2259/block-schemas.ts"
             }
