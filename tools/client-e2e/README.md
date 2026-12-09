@@ -177,6 +177,22 @@ one, and the server's preview support is checked with `@jsprismarine/client` thr
 `pnpm run bringup --protocol <n>`. When the preview's release ships, the protocol becomes a release
 and gets its pin like any other.
 
+A release can ship before cinnabar has a build that speaks it. Its protocol then goes under
+`pending` instead of `versions`, with the reason and the number of the issue that tracks the pin:
+
+```json
+"pending": {
+    "2259": { "reason": "cinnabar has no build that speaks 1.26.70 yet", "issue": 4246 }
+}
+```
+
+The matrix leaves a pending protocol out and `ensure` refuses it, naming the issue, so
+`pnpm run bringup --protocol <n>` checks it until the entry moves to `versions`. The runner still
+widens the server's `protocol-window` across every release newer than the client's, pending ones
+included, so the server accepts the pinned build. The shape check fails a released protocol that is
+neither pinned nor pending, and one that is both. Reading the file fails on a pending entry for a
+protocol this checkout does not serve or that is a preview.
+
 Moving a pin is one edit to `commit`. `ensure` cross-checks the build's Bedrock target
 (`assets/bedrock-target.json` in the checkout) against the protocol and the protocols this checkout
 serves, and the matrix fails if a newly supported protocol has no pin. Every skip written for the

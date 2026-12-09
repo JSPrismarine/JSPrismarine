@@ -8,17 +8,21 @@ import {
     BUILD_FORMAT,
     buildCacheKey,
     buildName,
+    checkPending,
     compiledAssetsPresent,
     parseManifest,
     parseTransport,
     pinMatrix,
     readManifest,
     recordCompiledAssets,
+    releasedProtocols,
     resolvePin,
     runName,
     servedProtocols,
     testedProtocols
 } from './cinnabar.mts';
+
+import type { ServedProtocol } from './cinnabar.mts';
 
 const older = '485c24673e9df7ba31a6788e24797cbc4a18c2a5';
 const newer = 'ae1c2073fc3bda1be7ce4a014acc080c6e31ecd5';
@@ -28,6 +32,7 @@ const manifest = parseManifest(
         versions: {
             '2193': { commit: older, transports: ['raknet'] },
             '2225': { commit: newer, transports: ['raknet', 'nethernet'] },
+            '2259': { commit: newer, transports: ['nethernet'] },
             '2300': { commit: newer, transports: ['nethernet'] }
         }
     },
@@ -74,6 +79,40 @@ describe('cinnabar pins', () => {
         expect(() => parseManifest({ repository: 'r', versions: { '2193': entry } }, 'cinnabar.json')).toThrow(message);
     });
 
+    it('reads a pending release with its reason and issue', () => {
+        const parsed = parseManifest(
+            { repository: 'r', versions: {}, pending: { '2300': { reason: 'no build yet', issue: 12 } } },
+            'cinnabar.json'
+        );
+
+        expect(parsed.pending).toEqual([{ protocol: 2300, reason: 'no build yet', issue: 12 }]);
+        expect(parseManifest({ repository: 'r', versions: {} }, 'cinnabar.json').pending).toEqual([]);
+    });
+
+    it.each([
+        [{ issue: 12 }, 'needs a reason and the number of the issue'],
+        [{ reason: ' ', issue: 12 }, 'needs a reason and the number of the issue'],
+        [{ reason: 'no build yet' }, 'needs a reason and the number of the issue'],
+        [{ reason: 'no build yet', issue: 0 }, 'needs a reason and the number of the issue']
+    ])('refuses the pending entry %j', (entry, message) => {
+        expect(() =>
+            parseManifest({ repository: 'r', versions: {}, pending: { '2300': entry } }, 'cinnabar.json')
+        ).toThrow(message);
+    });
+
+    it('refuses a protocol that is both pinned and pending', () => {
+        expect(() =>
+            parseManifest(
+                {
+                    repository: 'r',
+                    versions: { '2300': { commit: newer, transports: ['nethernet'] } },
+                    pending: { '2300': { reason: 'no build yet', issue: 12 } }
+                },
+                'cinnabar.json'
+            )
+        ).toThrow('pins protocol 2300 and lists it as pending');
+    });
+
     it('lists a run for every declared transport of every tested protocol', () => {
         const matrix = pinMatrix();
         const { versions } = readManifest();
@@ -92,18 +131,67 @@ describe('cinnabar pins', () => {
     });
 
     it('leaves preview protocols out of the cinnabar runs', () => {
-        // Read the flags straight from the pins, so a testedProtocols() that kept previews fails here.
-        const sources = new URL('../../../packages/bedrock-data/sources.json', import.meta.url);
-        // Parsed JSON is an untyped boundary; only `bds.versions[*].preview` is read.
-        const pins: Record<string, { preview?: boolean }> = JSON.parse(fs.readFileSync(sources, 'utf8')).bds.versions;
-        const previews = Object.entries(pins)
-            .filter(([, pin]) => pin.preview === true)
-            .map(([protocol]) => Number(protocol));
+        // A served list with a preview in it, since the pins may have none between previews.
+        const served: ServedProtocol[] = [
+            { protocol: 2193, preview: false },
+            { protocol: 2225, preview: false },
+            { protocol: 2259, preview: false },
+            { protocol: 2300, preview: true }
+        ];
 
-        expect(previews.length).toBeGreaterThan(0);
-        expect(servedProtocols()).toEqual(expect.arrayContaining(previews));
-        expect(testedProtocols().filter((protocol) => previews.includes(protocol))).toEqual([]);
-        expect(pinMatrix().filter((entry) => previews.includes(entry.protocol))).toEqual([]);
+        expect(servedProtocols(served)).toEqual([2193, 2225, 2259, 2300]);
+        expect(releasedProtocols(served)).toEqual([2193, 2225, 2259]);
+        expect(testedProtocols(manifest, served)).toEqual([2193, 2225, 2259]);
+        expect(pinMatrix(false, manifest, served).filter((entry) => entry.protocol === 2300)).toEqual([]);
+    });
+
+    it('refuses a pending entry for a protocol that is not served or is a preview', () => {
+        const served: ServedProtocol[] = [
+            { protocol: 2225, preview: false },
+            { protocol: 2300, preview: true }
+        ];
+        const pendingFor = (protocol: number) =>
+            parseManifest(
+                { repository: 'r', versions: {}, pending: { [protocol]: { reason: 'no build yet', issue: 12 } } },
+                'cinnabar.json'
+            );
+
+        expect(checkPending(pendingFor(2225), served).pending).toHaveLength(1);
+        expect(() => checkPending(pendingFor(2193), served)).toThrow(
+            'lists protocol 2193 as pending, which this checkout does not serve'
+        );
+        expect(() => checkPending(pendingFor(2300), served)).toThrow(
+            'lists protocol 2300 as pending, which is a preview that cinnabar does not speak'
+        );
+    });
+
+    it('pins every released protocol or records why it has no pin', () => {
+        const { versions, pending } = readManifest();
+
+        for (const protocol of releasedProtocols()) {
+            const pinned = versions.some((version) => version.protocol === protocol);
+            const waiting = pending.some((entry) => entry.protocol === protocol);
+            expect(pinned !== waiting, `protocol ${protocol} is pinned or pending, not both or neither`).toBe(true);
+        }
+    });
+
+    it('leaves a pending release out of the cinnabar runs', () => {
+        const withPending = parseManifest(
+            {
+                repository: 'https://example.test/cinnabar.git',
+                versions: { '2193': { commit: older, transports: ['raknet'] } },
+                pending: Object.fromEntries(
+                    releasedProtocols()
+                        .filter((protocol) => protocol !== 2193)
+                        .map((protocol) => [String(protocol), { reason: 'no build yet', issue: 1 }])
+                )
+            },
+            'cinnabar.json'
+        );
+
+        expect(testedProtocols(withPending)).toEqual([2193]);
+        expect(pinMatrix(false, withPending).map((entry) => entry.protocol)).toEqual([2193]);
+        expect(pinMatrix(true, withPending).map((entry) => entry.protocol)).toEqual([2193]);
     });
 
     it('gives every run of one commit the same build', () => {
