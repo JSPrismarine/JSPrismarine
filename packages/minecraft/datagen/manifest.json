@@ -189,30 +189,29 @@
         },
         "2259": {
             "$comment": [
-                "Minecraft Preview 1.26.70.24, BDS preview 1.26.70.24: a preview protocol. The server",
-                "negotiates it but advertises the newest release, and it is replaced, not kept beside, when",
-                "the next preview or the 1.26.70 release lands.",
+                "Minecraft 1.26.70, BDS 1.26.70.3. It was pinned as the preview 1.26.70.24 first; the",
+                "release schemas match the preview's field for field.",
                 "",
                 "See `docs/research/protocol-2259-delta.md` for what 2259 changed on the wire."
             ],
             "schemas": {
                 "$comment": [
-                    "The 1.26.70-preview.24 schemas. They carry `x-enum-binary-value` themselves, so `values`",
-                    "points back at the same asset. The release tag says `preview`; every schema inside",
-                    "declares `x-protocol-version` 2259, which is what decides.",
+                    "The 1.26.70 release schemas. They carry `x-enum-binary-value` themselves, so `values`",
+                    "points back at the same asset. Every schema declares `x-protocol-version` 2259, which",
+                    "is what decides; their `x-minecraft-version` reads `1.26.70-beta.0`.",
                     "",
-                    "sha256 measured on download, 2026-11-15."
+                    "sha256 measured on download, 2026-12-09."
                 ],
                 "repo": "Mojang/bedrock-protocol-docs",
-                "release": "v1.26.70-preview.24",
+                "release": "v1.26.70",
                 "asset": "metadata.zip",
-                "sha256": "25894ed1d026410cf504b9cae9703068368424ca819c9af73d72c6fd9229ccc4",
-                "minecraftVersion": "1.26.70.24",
+                "sha256": "ac0d80c26a5f610381503c50de500deb66ff00b8135b1c4ddf006d58883a6321",
+                "minecraftVersion": "1.26.70",
                 "networkProtocolVersion": 2259,
                 "values": {
-                    "release": "v1.26.70-preview.24",
+                    "release": "v1.26.70",
                     "asset": "metadata.zip",
-                    "sha256": "25894ed1d026410cf504b9cae9703068368424ca819c9af73d72c6fd9229ccc4",
+                    "sha256": "ac0d80c26a5f610381503c50de500deb66ff00b8135b1c4ddf006d58883a6321",
                     "networkProtocolVersion": 2259
                 },
                 "schemaNames": {
