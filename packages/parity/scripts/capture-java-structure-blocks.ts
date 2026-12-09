@@ -41,6 +41,7 @@ import type { BlockBox, CapturedStructure, JavaStructureBlocks } from '../src/ja
 import {
     CAPTURED_NETHER_FOSSILS,
     CAPTURED_OVERWORLD_STRUCTURES,
+    isFullChunk,
     isTerrainFor,
     javaStateKey,
     positionsOf
@@ -479,7 +480,7 @@ const readRegion = (path: string, wanted: ReadonlySet<string>): Map<string, Chun
         const body = file.subarray(offset + 5, offset + 4 + length);
         const raw = compression === 1 ? gunzipSync(body) : compression === 2 ? inflateSync(body) : body;
         const chunk = readNbt(raw);
-        if (chunk.Status !== 'minecraft:full') continue;
+        if (!isFullChunk(chunk)) continue;
 
         const sections: ChunkBlocks = new Map();
         for (const section of chunk.sections as Array<Record<string, unknown>>) {

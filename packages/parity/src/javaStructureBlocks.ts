@@ -242,6 +242,14 @@ export const parseJavaStateKey = (key: string): { name: string; properties: Reco
 };
 
 /**
+ * Whether a chunk the Java server saved is fully generated, which is what the capture reads.
+ * 26.4 writes the status as `status`, where 26.3 wrote `Status`.
+ * @param chunk - The chunk's root compound, as the region file holds it.
+ */
+export const isFullChunk = (chunk: Readonly<Record<string, unknown>>): boolean =>
+    (chunk.status ?? chunk.Status) === 'minecraft:full';
+
+/**
  * Every position inside a structure's piece boxes, each once, in one fixed order: by y, then z,
  * then x, the order the capture's gaps count in.
  */
