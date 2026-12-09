@@ -12,6 +12,7 @@ import { entityData } from '@jsprismarine/items';
 
 import type { ItemBehaviorSpec } from '../behavior';
 import { consumeOne } from '../behavior';
+import { classifyItem } from '../families';
 import { stringField } from '../raw';
 import { isSource } from './fluids';
 import type { BlockFace, BlockPosition, BlockReference, WorldActions } from '../world';
@@ -91,6 +92,9 @@ export const spawnEggBehavior: ItemBehaviorSpec = {
     hooks: ['onUse', 'onUseOn'],
     create: (context) => {
         if (!('minecraft:entity_data' in context.components)) return {};
+        // From 26.4 a boat, a minecart and their kin name their entity in `minecraft:entity_data`
+        // too, but they are placed along the view or on a rail by the entity placement behavior.
+        if (classifyItem(context) === 'entity placement') return {};
 
         const onUse: ItemHooks['onUse'] = ({ itemStack, source }) => {
             const target = context.world.targetOf(source);
