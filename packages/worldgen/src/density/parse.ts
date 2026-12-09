@@ -1,4 +1,5 @@
 import { normalizeIdentifier, typeName } from '../identifier';
+import { f32 } from '../math';
 import type {
     Axis,
     BinaryDensityType,
@@ -7,8 +8,11 @@ import type {
     RoundingDensityType,
     SplineNode,
     TilingMode,
-    UnaryDensityType
+    UnaryDensityType,
+    UpscaleAxis,
+    UpscaleMode
 } from './DensityFunction';
+import { MAX_UPSCALE_CELL_SIZE, UPSCALE_MODES } from './upscale';
 import { readsSince } from '@jsprismarine/packs/javaDataTarget';
 import { WorldgenErrors } from '@jsprismarine/errors/worldgen';
 
@@ -21,8 +25,12 @@ export type DensityFunctionResolver = (id: string) => DensityFunctionNode;
  */
 export const SINCE_UPSCALE_DENSITY_FUNCTION = 128;
 
+/** 26.4 (format 128) added `domain_warp`, which samples its input at offset coordinates. */
+export const SINCE_DOMAIN_WARP_DENSITY_FUNCTION = 128;
+
 /** The `upscale` mode that reads the same as the `interpolated` it replaced. */
 const LINEAR_UPSCALE_MODE = 'interpolate_linear';
+const UPSCALE_MODE_NAMES = new Set<string>(Object.keys(UPSCALE_MODES));
 
 const ZERO: DensityFunctionNode = { type: 'constant', value: 0 };
 
@@ -261,37 +269,52 @@ export const parseDensityFunction = (
             if (!readsSince(format, SINCE_UPSCALE_DENSITY_FUNCTION)) {
                 return fail(new WorldgenErrors.UnknownDensityFunctionType({ path, type }));
             }
-            // Every vanilla `upscale` interpolates linearly with equal x and z cells, which is
-            // the `interpolated` node the chunk sampler already fills cell by cell.
-            const cellSize = (axis: 'x' | 'y' | 'z'): number => {
-                const axisPath = `${path}.${axis}`;
-                const fields = asObject(raw[axis], axisPath);
-                if (fields['mode'] !== LINEAR_UPSCALE_MODE) {
+            const axis = (name: Axis): UpscaleAxis => {
+                const axisPath = `${path}.${name}`;
+                const fields = asObject(raw[name], axisPath);
+                const mode = enumValue<UpscaleMode>(fields['mode'], UPSCALE_MODE_NAMES, `${axisPath}.mode`);
+                const cellSize = integer(fields['cell_size'], `${axisPath}.cell_size`);
+                if (cellSize < 1 || cellSize > MAX_UPSCALE_CELL_SIZE) {
                     return fail(
-                        new WorldgenErrors.UnsupportedUpscaleMode({
-                            path: `${axisPath}.mode`,
-                            mode: JSON.stringify(fields['mode'])
-                        })
+                        new WorldgenErrors.UpscaleCellSizeOutOfRange({ path: `${axisPath}.cell_size`, size: cellSize })
                     );
                 }
-                const size = integer(fields['cell_size'], `${axisPath}.cell_size`);
-                // Interpolation divides by the cell size, so zero would sample NaN.
-                if (size <= 0) {
-                    return fail(new WorldgenErrors.NonPositiveUpscaleCell({ path: `${axisPath}.cell_size`, size }));
-                }
-                return size;
+                return { mode, cellSize };
             };
-            const cellSizeX = cellSize('x');
-            const cellSizeZ = cellSize('z');
-            if (cellSizeX !== cellSizeZ) {
-                return fail(new WorldgenErrors.UnevenUpscaleCells({ path, x: cellSizeX, z: cellSizeZ }));
+            const x = axis('x');
+            const y = axis('y');
+            const z = axis('z');
+            const input = parse(raw['input'], `${path}.input`);
+            // Every vanilla `upscale` interpolates linearly with equal x and z cells, which is
+            // the `interpolated` node the chunk sampler already fills cell by cell.
+            if (
+                x.mode === LINEAR_UPSCALE_MODE &&
+                y.mode === LINEAR_UPSCALE_MODE &&
+                z.mode === LINEAR_UPSCALE_MODE &&
+                x.cellSize === z.cellSize
+            ) {
+                return { type: 'interpolated', input, cellSizeXz: x.cellSize, cellSizeY: y.cellSize };
             }
-            return {
-                type: 'interpolated',
-                input: parse(raw['input'], `${path}.input`),
-                cellSizeXz: cellSizeX,
-                cellSizeY: cellSize('y')
-            };
+            return { type: 'upscale', input, x, y, z };
+        }
+        case 'domain_warp': {
+            if (!readsSince(format, SINCE_DOMAIN_WARP_DENSITY_FUNCTION)) {
+                return fail(new WorldgenErrors.UnknownDensityFunctionType({ path, type }));
+            }
+            const offset = (field: string): DensityFunctionNode =>
+                raw[field] === undefined ? ZERO : parse(raw[field], `${path}.${field}`);
+            // Java's codec refuses three offsets equal to `DensityFunctions.zero()`, a constant
+            // float +0. A reference never equals it, since Java keeps it as a holder, and neither
+            // does -0, since a record compares floats by their bits.
+            const isZero = (field: string, node: DensityFunctionNode): boolean =>
+                typeof raw[field] !== 'string' && node.type === 'constant' && Object.is(f32(node.value), 0);
+            const offsetX = offset('offset_x');
+            const offsetY = offset('offset_y');
+            const offsetZ = offset('offset_z');
+            if (isZero('offset_x', offsetX) && isZero('offset_y', offsetY) && isZero('offset_z', offsetZ)) {
+                return fail(new WorldgenErrors.DomainWarpWithoutOffset({ path }));
+            }
+            return { type: 'domain_warp', input: parse(raw['input'], `${path}.input`), offsetX, offsetY, offsetZ };
         }
         case 'interval_select': {
             const thresholdSource = raw['thresholds'];

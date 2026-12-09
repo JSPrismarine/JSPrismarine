@@ -3502,110 +3502,67 @@ class UnknownDensityFunctionType extends JSPrismarineTypeError {
 }
 
 /**
- * A 26.4 `upscale` density function names a mode other than `interpolate_linear` on one axis.
- * Every vanilla `upscale` interpolates linearly, and this server implements only that mode;
- * change the axis's `mode` to `interpolate_linear` or leave the function out.
+ * A 26.4 `upscale` density function gives an axis a `cell_size` outside 1 to 64, the range
+ * Java's codec accepts. Give each axis a whole number in that range.
  */
-class UnsupportedUpscaleMode extends JSPrismarineTypeError {
-    public static get code(): 'WORLDGEN_UNSUPPORTED_UPSCALE_MODE' {
-        return 'WORLDGEN_UNSUPPORTED_UPSCALE_MODE';
+class UpscaleCellSizeOutOfRange extends JSPrismarineRangeError {
+    public static get code(): 'WORLDGEN_UPSCALE_CELL_SIZE_OUT_OF_RANGE' {
+        return 'WORLDGEN_UPSCALE_CELL_SIZE_OUT_OF_RANGE';
     }
     public static get domain(): 'worldgen' {
         return 'worldgen';
     }
-    public static get template(): '{path}: upscale mode {mode} is not implemented; only "interpolate_linear" is' {
-        return '{path}: upscale mode {mode} is not implemented; only "interpolate_linear" is';
+    public static get template(): '{path}: expected an upscale cell size from 1 to 64, got {size}' {
+        return '{path}: expected an upscale cell size from 1 to 64, got {size}';
     }
-    public static get docs(): 'https://jsprismarine.dev/errors/worldgen#worldgen-unsupported-upscale-mode' {
-        return 'https://jsprismarine.dev/errors/worldgen#worldgen-unsupported-upscale-mode';
-    }
-
-    public override readonly code = 'WORLDGEN_UNSUPPORTED_UPSCALE_MODE';
-    public override readonly docs = 'https://jsprismarine.dev/errors/worldgen#worldgen-unsupported-upscale-mode';
-    readonly #params: { readonly path: unknown; readonly mode: unknown } & Readonly<Record<string, unknown>>;
-
-    public constructor(params: { readonly path: unknown; readonly mode: unknown }, options?: ErrorOptions) {
-        super(
-            `${String(params?.path)}: upscale mode ${String(params?.mode)} is not implemented; only "interpolate_linear" is`,
-            options
-        );
-        this.#params = params ?? { path: undefined, mode: undefined };
+    public static get docs(): 'https://jsprismarine.dev/errors/worldgen#worldgen-upscale-cell-size-out-of-range' {
+        return 'https://jsprismarine.dev/errors/worldgen#worldgen-upscale-cell-size-out-of-range';
     }
 
-    /** The placeholder values the message was built from. */
-    public override get params() {
-        return this.#params;
-    }
-}
-
-/**
- * A 26.4 `upscale` density function gives its x and z axes different cell sizes. The chunk
- * sampler fills square horizontal cells, as every vanilla `upscale` uses, so give `x` and `z`
- * the same `cell_size`.
- */
-class UnevenUpscaleCells extends JSPrismarineTypeError {
-    public static get code(): 'WORLDGEN_UNEVEN_UPSCALE_CELLS' {
-        return 'WORLDGEN_UNEVEN_UPSCALE_CELLS';
-    }
-    public static get domain(): 'worldgen' {
-        return 'worldgen';
-    }
-    public static get template(): '{path}: upscale cell sizes differ across x ({x}) and z ({z}); only equal sizes are implemented' {
-        return '{path}: upscale cell sizes differ across x ({x}) and z ({z}); only equal sizes are implemented';
-    }
-    public static get docs(): 'https://jsprismarine.dev/errors/worldgen#worldgen-uneven-upscale-cells' {
-        return 'https://jsprismarine.dev/errors/worldgen#worldgen-uneven-upscale-cells';
-    }
-
-    public override readonly code = 'WORLDGEN_UNEVEN_UPSCALE_CELLS';
-    public override readonly docs = 'https://jsprismarine.dev/errors/worldgen#worldgen-uneven-upscale-cells';
-    readonly #params: { readonly path: unknown; readonly x: unknown; readonly z: unknown } & Readonly<
-        Record<string, unknown>
-    >;
-
-    public constructor(
-        params: { readonly path: unknown; readonly x: unknown; readonly z: unknown },
-        options?: ErrorOptions
-    ) {
-        super(
-            `${String(params?.path)}: upscale cell sizes differ across x (${String(params?.x)}) and z (${String(params?.z)}); only equal sizes are implemented`,
-            options
-        );
-        this.#params = params ?? { path: undefined, x: undefined, z: undefined };
-    }
-
-    /** The placeholder values the message was built from. */
-    public override get params() {
-        return this.#params;
-    }
-}
-
-/**
- * A 26.4 `upscale` density function gives an axis a `cell_size` of zero or less. Interpolation
- * divides by the cell size, so give each axis a positive whole number, as every vanilla
- * `upscale` does.
- */
-class NonPositiveUpscaleCell extends JSPrismarineRangeError {
-    public static get code(): 'WORLDGEN_NON_POSITIVE_UPSCALE_CELL' {
-        return 'WORLDGEN_NON_POSITIVE_UPSCALE_CELL';
-    }
-    public static get domain(): 'worldgen' {
-        return 'worldgen';
-    }
-    public static get template(): '{path}: expected a positive upscale cell size, got {size}' {
-        return '{path}: expected a positive upscale cell size, got {size}';
-    }
-    public static get docs(): 'https://jsprismarine.dev/errors/worldgen#worldgen-non-positive-upscale-cell' {
-        return 'https://jsprismarine.dev/errors/worldgen#worldgen-non-positive-upscale-cell';
-    }
-
-    public override readonly code = 'WORLDGEN_NON_POSITIVE_UPSCALE_CELL';
-    public override readonly docs = 'https://jsprismarine.dev/errors/worldgen#worldgen-non-positive-upscale-cell';
+    public override readonly code = 'WORLDGEN_UPSCALE_CELL_SIZE_OUT_OF_RANGE';
+    public override readonly docs = 'https://jsprismarine.dev/errors/worldgen#worldgen-upscale-cell-size-out-of-range';
     readonly #params: { readonly path: unknown; readonly size: unknown } & Readonly<Record<string, unknown>>;
 
     public constructor(params: { readonly path: unknown; readonly size: unknown }, options?: ErrorOptions) {
-        super(`${String(params?.path)}: expected a positive upscale cell size, got ${String(params?.size)}`, options);
+        super(
+            `${String(params?.path)}: expected an upscale cell size from 1 to 64, got ${String(params?.size)}`,
+            options
+        );
         this.#params = params ?? { path: undefined, size: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A 26.4 `domain_warp` density function leaves `offset_x`, `offset_y` and `offset_z` all at
+ * zero, which Java's codec refuses because the function would sample its input unmoved. Give
+ * at least one of them a density function or a constant other than zero.
+ */
+class DomainWarpWithoutOffset extends JSPrismarineTypeError {
+    public static get code(): 'WORLDGEN_DOMAIN_WARP_WITHOUT_OFFSET' {
+        return 'WORLDGEN_DOMAIN_WARP_WITHOUT_OFFSET';
+    }
+    public static get domain(): 'worldgen' {
+        return 'worldgen';
+    }
+    public static get template(): '{path}: a domain_warp needs at least one of offset_x, offset_y or offset_z' {
+        return '{path}: a domain_warp needs at least one of offset_x, offset_y or offset_z';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/worldgen#worldgen-domain-warp-without-offset' {
+        return 'https://jsprismarine.dev/errors/worldgen#worldgen-domain-warp-without-offset';
+    }
+
+    public override readonly code = 'WORLDGEN_DOMAIN_WARP_WITHOUT_OFFSET';
+    public override readonly docs = 'https://jsprismarine.dev/errors/worldgen#worldgen-domain-warp-without-offset';
+    readonly #params: { readonly path: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly path: unknown }, options?: ErrorOptions) {
+        super(`${String(params?.path)}: a domain_warp needs at least one of offset_x, offset_y or offset_z`, options);
+        this.#params = params ?? { path: undefined };
     }
 
     /** The placeholder values the message was built from. */
@@ -3915,9 +3872,8 @@ export const WorldgenErrors = Object.freeze({
     UnknownBiomeSourceType,
     UnknownCarverType,
     UnknownDensityFunctionType,
-    UnsupportedUpscaleMode,
-    UnevenUpscaleCells,
-    NonPositiveUpscaleCell,
+    UpscaleCellSizeOutOfRange,
+    DomainWarpWithoutOffset,
     UnknownFloatProviderType,
     UnknownHeightProviderType,
     UnknownIntProviderType,

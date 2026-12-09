@@ -8,9 +8,6 @@
  * the default release's report does not expect it.
  */
 
-/** 26.4 (format 128) added the `domain_warp` density function type. */
-const SINCE_DOMAIN_WARP = 128;
-
 /** `minecraft:worldgen/material_rule_type` entries with no reader. */
 export const UNHANDLED_MATERIAL_RULE_TYPE: readonly string[] = [];
 
@@ -18,10 +15,7 @@ export const UNHANDLED_MATERIAL_RULE_TYPE: readonly string[] = [];
 export const UNHANDLED_MATERIAL_CONDITION_TYPE: readonly string[] = [];
 
 /** `minecraft:worldgen/density_function_type` entries with no reader. */
-export const UNHANDLED_DENSITY_FUNCTION_TYPE: readonly (string | { readonly id: string; readonly since: number })[] = [
-    // 26.4 samples an input at offset coordinates; no vanilla density function uses it. Issue #3280.
-    { id: 'minecraft:domain_warp', since: SINCE_DOMAIN_WARP }
-];
+export const UNHANDLED_DENSITY_FUNCTION_TYPE: readonly string[] = [];
 
 /** `minecraft:worldgen/carver_type` entries with no reader. */
 export const UNHANDLED_CARVER_TYPE: readonly string[] = [];

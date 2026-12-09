@@ -1,4 +1,4 @@
-import { clamp, f32, floor, floorDiv, floorMod, lerpF } from '../math';
+import { clamp, f32, floor, floorDiv, floorMod, javaIntCast, lerpF } from '../math';
 import {
     BLENDED_NOISE_SEED,
     blendedNoiseMultipliers,
@@ -18,6 +18,7 @@ import { densityInputsOf } from './DensityFunction';
 import { cube, square, squeeze } from './arithmetic';
 import { CellProgram } from './cellProgram';
 import type { SampleContext } from './SampleContext';
+import { domainWarpSampler, upscaleSampler } from './upscale';
 import { WorldgenErrors } from '@jsprismarine/errors/worldgen';
 
 /** A compiled density function: one closure that reads a position and the chunk context. */
@@ -1043,6 +1044,34 @@ export class DensityFunctionCompiler {
                 };
             }
 
+            case 'upscale':
+                return upscaleSampler(
+                    this.withNativeProgram(node.input, this.compile(node.input)),
+                    node.x,
+                    node.y,
+                    node.z,
+                    this.cacheId(node)
+                );
+
+            case 'domain_warp': {
+                const input = this.compile(node.input);
+                const { offsetX, offsetY, offsetZ } = node;
+                if (isConstant(offsetX) && isConstant(offsetY) && isConstant(offsetZ)) {
+                    return domainWarpSampler(input, {
+                        kind: 'constant',
+                        x: javaIntCast(f32(offsetX.value)),
+                        y: javaIntCast(f32(offsetY.value)),
+                        z: javaIntCast(f32(offsetZ.value))
+                    });
+                }
+                return domainWarpSampler(input, {
+                    kind: 'sampled',
+                    x: this.compile(offsetX),
+                    y: (this.domainAxes(node.input) & Y_AXIS) === 0 ? undefined : this.compile(offsetY),
+                    z: this.compile(offsetZ)
+                });
+            }
+
             case 'find_top_surface': {
                 const density = this.compile(node.density);
                 const upperBound = this.compile(node.upperBound);
@@ -1214,7 +1243,15 @@ export class DensityFunctionCompiler {
             case 'squeeze':
             case 'clamp':
             case 'interpolated':
+            case 'upscale':
                 axes = this.domainAxes(node.input);
+                break;
+            case 'domain_warp':
+                axes =
+                    this.domainAxes(node.input) |
+                    this.domainAxes(node.offsetX) |
+                    this.domainAxes(node.offsetY) |
+                    this.domainAxes(node.offsetZ);
                 break;
             case 'ceil':
             case 'floor':

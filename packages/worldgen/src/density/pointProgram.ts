@@ -391,6 +391,10 @@ class Encoder {
             case 'pow':
             case 'log':
             case 'end_outer_islands':
+            // 26.4's general `upscale` and `domain_warp` have no native operation; no vanilla tree
+            // uses either.
+            case 'upscale':
+            case 'domain_warp':
             // Unreached: node() lays a spline node out as its spline's record.
             case 'spline':
                 throw new NotNative();

@@ -110,6 +110,16 @@ and `old_blended_noise` with its three fractal Brownian motion stacks.
 
 The vanilla 26.3 data uses 34 of them; the other 10 are available to data packs.
 
+From 26.4's data pack format on, which `SINCE_UPSCALE_DENSITY_FUNCTION` in
+`src/density/parse.ts` names, the parser reads 26.4's two changes. `upscale` replaces
+`interpolated`, with a `cell_size` for each axis and one of the modes `UPSCALE_MODES` in
+`src/density/upscale.ts` lists. The vanilla shape, linear on every axis with equal x and z cells,
+becomes an `interpolated` node and keeps its cell buffers; every other shape is sampled one block
+at a time, with its input samples memoized per chunk. During a chunk fill it takes the arithmetic
+of Java's fill, which computes a linear y axis as a step times the block's index, and any other
+query takes Java's per-block value. `domain_warp` samples its input at the block moved by `offset_x`, `offset_y` and
+`offset_z`, each truncated to a whole block.
+
 Trees are parsed once, references resolved eagerly, and each tree compiled once. The closure
 compiler is the default. `RandomState` also accepts `{ generatedFunctions: true }` as its optional
 fourth argument to prototype JavaScript evaluators for supported arithmetic nodes; stateful and

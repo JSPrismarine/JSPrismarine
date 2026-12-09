@@ -27,6 +27,21 @@ export type BinaryDensityType = 'add' | 'div' | 'max' | 'min' | 'mul' | 'sub';
 /** The four rounding operators that take `input` and `multiple`. */
 export type RoundingDensityType = 'ceil' | 'floor' | 'round' | 'truncate';
 
+/**
+ * How a 26.4 `upscale` function fills the blocks between the input samples along one axis.
+ * Each mode reads its own number of samples: one for `nearest_neighbor`, two for the linear and
+ * cosine modes, and four for the cubic ones.
+ */
+export type UpscaleMode =
+    'nearest_neighbor' | 'interpolate_linear' | 'interpolate_cosine' | 'interpolate_cubic' | 'b_spline_cubic';
+
+/** One axis of a 26.4 `upscale` function: its mode and how many blocks apart its samples sit. */
+export interface UpscaleAxis {
+    readonly mode: UpscaleMode;
+    /** The distance between two input samples along the axis, from 1 to 64 blocks. */
+    readonly cellSize: number;
+}
+
 /** The three operators whose value comes from the chunk being generated, not from the data. */
 export type ContextDensityType = 'beardifier' | 'blend_alpha' | 'blend_offset';
 
@@ -54,7 +69,8 @@ export type SplineNode =
  * `weird_scaled_sampler`, `end_islands` and `old_blended_noise` either merged into the types
  * below or moved: caching became one value-neutral `cache`, the quantizing caches became
  * `slice` and `interpolated`, `shifted_noise` became `noise` with optional shift inputs, and
- * `y_clamped_gradient` became `gradient` with a tiling mode.
+ * `y_clamped_gradient` became `gradient` with a tiling mode. 26.4 replaced `interpolated` with
+ * `upscale` and added `domain_warp`.
  */
 export type DensityFunctionNode =
     | { readonly type: 'constant'; readonly value: number }
@@ -113,6 +129,25 @@ export type DensityFunctionNode =
           readonly input: DensityFunctionNode;
           readonly cellSizeXz: number;
           readonly cellSizeY: number;
+      }
+    | {
+          /**
+           * 26.4's general `upscale`. The parser reads the vanilla shape, linear on every axis with
+           * equal x and z cells, as `interpolated` instead, so this holds every other shape.
+           */
+          readonly type: 'upscale';
+          readonly input: DensityFunctionNode;
+          readonly x: UpscaleAxis;
+          readonly y: UpscaleAxis;
+          readonly z: UpscaleAxis;
+      }
+    | {
+          /** 26.4's `domain_warp`: the input sampled at the position moved by the three offsets. */
+          readonly type: 'domain_warp';
+          readonly input: DensityFunctionNode;
+          readonly offsetX: DensityFunctionNode;
+          readonly offsetY: DensityFunctionNode;
+          readonly offsetZ: DensityFunctionNode;
       }
     | {
           readonly type: 'interval_select';
@@ -174,7 +209,10 @@ export const densityInputsOf = (node: DensityFunctionNode): readonly DensityFunc
         case 'clamp':
         case 'interpolated':
         case 'slice':
+        case 'upscale':
             return [node.input];
+        case 'domain_warp':
+            return [node.input, node.offsetX, node.offsetY, node.offsetZ];
         case 'abs':
         case 'cube':
         case 'half_negative':
@@ -217,7 +255,10 @@ export const densityInputsOf = (node: DensityFunctionNode): readonly DensityFunc
     }
 };
 
-/** The 44 operator names Java Edition 26.3 registers, in registration order. */
+/**
+ * The node types a parsed tree can hold: the 44 operator names Java Edition 26.3 registers, in
+ * registration order, then 26.4's `upscale` and `domain_warp`.
+ */
 export const DENSITY_FUNCTION_TYPES = [
     'constant',
     'blend_alpha',
@@ -262,5 +303,7 @@ export const DENSITY_FUNCTION_TYPES = [
     'interpolated',
     'slice',
     'find_top_surface',
-    'old_blended_noise'
+    'old_blended_noise',
+    'upscale',
+    'domain_warp'
 ] as const satisfies readonly DensityFunctionNode['type'][];
