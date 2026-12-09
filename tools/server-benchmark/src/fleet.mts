@@ -94,6 +94,7 @@ class BenchmarkBot {
             viewDistance: number;
             seed: number;
             loginTimeoutMs: number;
+            protocolVersion: number;
         }
     ) {
         this.name = name;
@@ -106,7 +107,8 @@ class BenchmarkBot {
             random: new Random(options.seed),
             logger: new Logger('error'),
             viewDistance: options.viewDistance,
-            loginTimeoutMs: options.loginTimeoutMs
+            loginTimeoutMs: options.loginTimeoutMs,
+            protocolVersion: options.protocolVersion
         });
         const client = this.bot.getClient();
         client.getRegistry().registerAll([SubChunkPacket, ChunkRadiusUpdatedPacket]);
@@ -187,6 +189,8 @@ export interface FleetOptions {
     readonly viewDistance: number;
     readonly seed: number;
     readonly loginTimeoutMs: number;
+    /** The Bedrock protocol the bots speak. */
+    readonly protocolVersion: number;
     /** Time between one bot starting to join and the next. */
     readonly rampMs: number;
 }
@@ -213,7 +217,8 @@ export class BenchmarkFleet {
                     network: options.network,
                     viewDistance: options.viewDistance,
                     seed: options.seed + index,
-                    loginTimeoutMs: options.loginTimeoutMs
+                    loginTimeoutMs: options.loginTimeoutMs,
+                    protocolVersion: options.protocolVersion
                 })
         );
     }

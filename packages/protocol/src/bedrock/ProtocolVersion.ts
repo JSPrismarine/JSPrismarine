@@ -11,7 +11,6 @@ import {
 import {
     minecraftVersions as minecraftVersions2259,
     packetIds as packetIds2259,
-    preview as preview2259,
     protocolVersion as protocolVersion2259
 } from './wire/versions/v2259';
 
@@ -45,8 +44,7 @@ export const ProtocolVersions = {
     v2259: {
         protocolVersion: protocolVersion2259,
         minecraftVersions: minecraftVersions2259,
-        ids: packetIds2259,
-        preview: preview2259
+        ids: packetIds2259
     }
 } as const satisfies Record<string, ProtocolVersionDefinition>;
 

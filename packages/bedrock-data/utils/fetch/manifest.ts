@@ -46,6 +46,7 @@ export interface BdsVersion extends PinnedArchive {
     /**
      * Whether this is a preview build, from Mojang's `bin-linux-preview` channel. cinnabar does
      * not speak previews, so client-e2e leaves them out; `pnpm run bringup` checks them instead.
+     * At most one entry is a preview, and it is newer than every release.
      */
     preview?: boolean;
 }
@@ -76,7 +77,7 @@ export interface JavaVersion extends PinnedArchive {
     /**
      * The Bedrock protocol the release's mapping and item tables map onto. Required on an entry
      * that is neither `defaultVersion` nor the preview, whose pair cannot be derived, and refused
-     * on the preview, which pairs with the Bedrock preview. On the default it overrides
+     * on the preview, which pairs with the newest pinned Bedrock protocol. On the default it overrides
      * `bds.defaultProtocolVersion`: a promoted release keeps its own game drop's Bedrock protocol
      * until the Bedrock default reaches it.
      */
@@ -173,7 +174,7 @@ export const validateJavaServerData = (data: JavaServerData, bds: BdsData): void
         if (version.preview === true && version.bedrockProtocol !== undefined) {
             throw new Error(
                 `sources.json Java ${release} sets bedrockProtocol, but the preview pairs with the ` +
-                    'Bedrock preview, or the default protocol when none is pinned; remove it'
+                    'newest pinned Bedrock protocol; remove it'
             );
         }
         if (!derived && version.bedrockProtocol === undefined) {

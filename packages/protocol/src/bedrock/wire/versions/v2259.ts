@@ -1,25 +1,20 @@
 import { packetIds as packetIds2225 } from './v2225';
 
 /**
- * The wire facts of protocol 2259 (Minecraft Preview 1.26.70.24), as a delta over protocol 2225.
+ * The wire facts of protocol 2259 (Minecraft 1.26.70), as a delta over protocol 2225.
  *
- * A preview protocol: the server negotiates it with clients that announce it but advertises the
- * newest release. It is replaced, not kept beside, when the next preview or the 1.26.70 release
- * lands; see `docs/research/protocol-2259-delta.md`.
- *
- * Read off Mojang's bedrock-protocol-docs v1.26.70-preview.24 `metadata.zip`
- * (`MinecraftPacketIds.json`, sha256 25894ed1d026410cf504b9cae9703068368424ca819c9af73d72c6fd9229ccc4).
- * 2259 removes the two volume-entity packets and adds seven, renumbering nothing.
+ * Read off Mojang's bedrock-protocol-docs v1.26.70 `metadata.zip`
+ * (`MinecraftPacketIds.json`, sha256 ac0d80c26a5f610381503c50de500deb66ff00b8135b1c4ddf006d58883a6321)
+ * and checked against gophertunnel's `packet/id.go` at its 1.26.70 commit. 2259 removes the two
+ * volume-entity packets and adds seven, renumbering nothing. See
+ * docs/research/protocol-2259-delta.md for the full delta and its sources.
  */
 
 /** The protocol version, as `RequestNetworkSettings` carries it. */
 export const protocolVersion = 2259;
 
 /** The Minecraft versions that speak protocol 2259, in ascending order. */
-export const minecraftVersions: readonly string[] = ['1.26.70.24'];
-
-/** Whether this protocol is a Minecraft preview. The docs build reads this line. */
-export const preview = true;
+export const minecraftVersions: readonly string[] = ['1.26.70'];
 
 /**
  * The packets 1.26.70 added, keyed by the names their classes export from the packet barrel.

@@ -6,11 +6,11 @@ import Codec2259 from './Codec2259';
 import { advertisedCodec, codecForProtocol, latestCodec } from './CodecRegistry';
 
 describe('network/codec/Codec2259', () => {
-    it('is the preview the registry negotiates but does not advertise', () => {
-        expect(Codec2259.preview).toBe(true);
+    it('is the newest release, which the registry advertises', () => {
+        expect(Codec2259.preview).not.toBe(true);
         expect(codecForProtocol(2259)).toBe(Codec2259);
         expect(latestCodec).toBe(Codec2259);
-        expect(advertisedCodec).not.toBe(Codec2259);
+        expect(advertisedCodec).toBe(Codec2259);
     });
 
     it('has no id for the packets 2259 removed', () => {

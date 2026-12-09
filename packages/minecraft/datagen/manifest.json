@@ -125,9 +125,9 @@
         },
         "2225": {
             "$comment": [
-                "Minecraft 1.26.60, BDS 1.26.60.6, the newest release. Its block palette is the",
-                "unversioned block catalog, because `packages/bedrock-data/sources.json` names this",
-                "server as the default capture; see `paths.ts`.",
+                "Minecraft 1.26.60, BDS 1.26.60.6. Its block palette is the unversioned block catalog",
+                "while `packages/bedrock-data/sources.json` names this server as the default capture;",
+                "see `paths.ts`.",
                 "",
                 "Captured with:",
                 "  pnpm --filter @jsprismarine/bedrock-data run fetch:sources --protocol 2225",

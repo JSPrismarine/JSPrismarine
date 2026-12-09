@@ -14,8 +14,8 @@ import { networkSettingsPacket, SctpRecoveryProfile } from './worldStatus';
 import type { PayloadOf, PacketDefinition } from '../../../wire/define';
 
 /**
- * The layouts protocol 2259 (Minecraft Preview 1.26.70.24) changed, read off its
- * v1.26.70-preview.24 `metadata.zip` and Mojang's changelog, which agree. Each is checked to read
+ * The layouts protocol 2259 (Minecraft 1.26.70) changed, read off its v1.26.70 `metadata.zip`
+ * and Mojang's changelog, which agree. Each is checked to read
  * back what it wrote at 2259 and to be the 2225 bytes plus exactly what 2259 added, so a 2259
  * reader cannot mistake 2225 bytes for its own.
  */

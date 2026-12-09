@@ -13,8 +13,6 @@ import { availableParallelism, cpus, release, tmpdir, totalmem } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { PROTOCOL_VERSION } from '@jsprismarine/client';
-
 import {
     BUSY_WINDOW_MS,
     MEMORY_SAMPLE_MS,
@@ -164,12 +162,9 @@ const main = async (): Promise<void> => {
     const port = positiveInteger(values.port, 'port');
     const cooldownMs = positiveInteger(values.cooldown, 'cooldown') * 1000;
 
+    // Every server gets the bots the pinned Bedrock Dedicated Server accepts, which need not be the
+    // newest release the client announces by default.
     const pin = bdsPin();
-    if (PROTOCOL_VERSION !== pin.protocol) {
-        throw new Error(
-            `the bots speak protocol ${PROTOCOL_VERSION}, but the pinned Bedrock Dedicated Server speaks ${pin.protocol}`
-        );
-    }
 
     const startedAt = new Date();
     const out = path.resolve(
@@ -249,7 +244,7 @@ const main = async (): Promise<void> => {
                 node: process.version,
                 ci: ciRun()
             },
-            protocol: { version: PROTOCOL_VERSION, minecraftVersion: pin.minecraftVersion },
+            protocol: { version: pin.protocol, minecraftVersion: pin.minecraftVersion },
             inputs,
             servers: descriptions,
             scenarios,
@@ -297,6 +292,7 @@ const main = async (): Promise<void> => {
                     port,
                     readyTimeoutMs: 600_000,
                     loginTimeoutMs: 60_000,
+                    protocolVersion: pin.protocol,
                     stopTimeoutMs: 120_000,
                     quietBusyLimit: limit,
                     cooldownMs,

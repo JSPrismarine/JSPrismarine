@@ -71,6 +71,11 @@
                 "import": "./dist/generated/v2225/block-schemas.js",
                 "module": "./dist/generated/v2225/block-schemas.js"
             },
+            "./generated/v2259/block-schemas": {
+                "types": "./dist/generated/v2259/block-schemas.d.ts",
+                "import": "./dist/generated/v2259/block-schemas.js",
+                "module": "./dist/generated/v2259/block-schemas.js"
+            },
             "./package.json": "./package.json"
         }
     },
@@ -135,6 +140,10 @@
         "./generated/v2225/block-schemas": {
             "jsprismarine:dist": "./dist/generated/v2225/block-schemas.js",
             "default": "./src/generated/v2225/block-schemas.ts"
+        },
+        "./generated/v2259/block-schemas": {
+            "jsprismarine:dist": "./dist/generated/v2259/block-schemas.js",
+            "default": "./src/generated/v2259/block-schemas.ts"
         },
         "./package.json": "./package.json"
     },

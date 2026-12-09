@@ -170,6 +170,8 @@ export interface RunOptions {
     readonly seed: number;
     readonly port: number;
     readonly readyTimeoutMs: number;
+    /** The Bedrock protocol the bots speak, the pinned Bedrock Dedicated Server's. */
+    readonly protocolVersion: number;
     readonly loginTimeoutMs: number;
     readonly stopTimeoutMs: number;
     /** The cores the machine may keep busy before a run starts; see {@link coolDown}. */
@@ -279,6 +281,7 @@ export const runOnce = async (options: RunOptions): Promise<RunResult> => {
         viewDistance: scenario.viewDistance,
         seed: options.seed,
         loginTimeoutMs: options.loginTimeoutMs,
+        protocolVersion: options.protocolVersion,
         rampMs: 250
     });
     let serverProcess: ServerProcess | undefined;
@@ -300,6 +303,7 @@ export const runOnce = async (options: RunOptions): Promise<RunResult> => {
             viewDistance: scenario.viewDistance,
             simulationDistance: scenario.simulationDistance,
             maxPlayers: scenario.bots,
+            protocolVersion: options.protocolVersion,
             port: options.port,
             stageDir: path.join(options.workDir, 'stage')
         });

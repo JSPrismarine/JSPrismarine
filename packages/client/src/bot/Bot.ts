@@ -26,6 +26,8 @@ export interface BotOptions {
     readonly logger: Logger;
     readonly viewDistance: number;
     readonly loginTimeoutMs?: number;
+    /** Which protocol to speak. The client's default, the newest release, when left out. */
+    readonly protocolVersion?: number;
     /** A transport to use in place of dialing `host` and `port`, such as an in-process one. */
     readonly transport?: ITransport;
 }
@@ -75,7 +77,8 @@ export default class Bot {
             transport: options.transport,
             logger: options.logger,
             auth: new OfflineAuthProvider({ displayName: options.displayName }),
-            loginTimeoutMs: options.loginTimeoutMs
+            loginTimeoutMs: options.loginTimeoutMs,
+            protocolVersion: options.protocolVersion
         });
 
         // A teleport or a respawn reset is the server moving this player. A real client takes

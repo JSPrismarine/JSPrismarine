@@ -1,9 +1,9 @@
 /**
- * What protocol 2259's pinned Bedrock Dedicated Server sends a joining client, for a session speaking the
- * Minecraft Preview protocol 2259.
+ * What protocol 2259's pinned Bedrock Dedicated Server sends a joining client, for a session speaking
+ * protocol 2259.
  *
- * Published beside the unversioned exports, as `v2193` is. A preview is replaced, not kept, when
- * the next preview or its release lands, so this module goes with it.
+ * Published beside the unversioned exports, as `v2193` is, so a client of 1.26.70 is sent the
+ * numbering and the lists its own version knows while the default version stays older.
  *
  * `jigsaw_structure_data` is absent: no 2259 capture of it is committed, so a 2259 session sends
  * the default version's rules.
@@ -18,7 +18,7 @@ import block_definitions_data from './jsp/v2259/block_definitions.json';
 import type { BlockDefinitionEntry, ItemTypeEntry } from './index';
 
 /**
- * Every item a 1.26.70.24 client can be told about, and the number it travels as, from the
+ * Every item a 1.26.70 client can be told about, and the number it travels as, from the
  * capture's `ItemRegistryPacket` joined by `utils/build.js` the same way the other tables are.
  */
 export const item_table: Record<string, ItemTypeEntry> = item_table_data;
@@ -33,7 +33,7 @@ export const block_definitions: readonly BlockDefinitionEntry[] = block_definiti
 export const biome_definitions_network: Buffer = Buffer.from(biome_definitions_network_data.data, 'base64');
 
 /**
- * Every actor type a 1.26.70.24 client may be asked to render, as `AvailableActorIdentifiersPacket`
+ * Every actor type a 1.26.70 client may be asked to render, as `AvailableActorIdentifiersPacket`
  * carries it: one network NBT compound holding an `idlist`, replayed verbatim.
  */
 export const entity_identifiers: Buffer = Buffer.from(entity_identifiers_data.data, 'base64');

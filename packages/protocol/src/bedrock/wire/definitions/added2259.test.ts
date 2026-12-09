@@ -31,8 +31,8 @@ import type { ServerboundDataStore } from './serverboundDataStore';
 
 /**
  * The packets protocol 2259 added, and the two structures it reshaped. None appears in the
- * BDS 1.26.70.24 join capture, so each is held to what it writes reading back whole, and to the
- * byte the v1.26.70-preview.24 schema puts first.
+ * join capture from 2259's pinned BDS, so each is held to what it writes reading back whole, and to
+ * the byte the v1.26.70 schema puts first.
  */
 const PROTOCOL_2259 = 2259;
 

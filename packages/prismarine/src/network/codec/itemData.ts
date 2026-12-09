@@ -23,7 +23,7 @@ import { item_table as item_table_2193 } from '@jsprismarine/bedrock-data/v2193'
 import { item_table as item_table_2225 } from '@jsprismarine/bedrock-data/v2225';
 import { item_table as item_table_2259 } from '@jsprismarine/bedrock-data/v2259';
 
-import { newestRelease } from '@jsprismarine/protocol/bedrock/ProtocolVersion';
+import { defaultProtocolVersion } from '@jsprismarine/bedrock-data/sources';
 import { protocolVersion as protocol2193 } from '@jsprismarine/protocol/bedrock/wire/versions/v2193';
 import { protocolVersion as protocol2225 } from '@jsprismarine/protocol/bedrock/wire/versions/v2225';
 import { protocolVersion as protocol2259 } from '@jsprismarine/protocol/bedrock/wire/versions/v2259';
@@ -59,7 +59,7 @@ export const itemData2193: ProtocolItemData = itemDataOver(protocol2193, item_ta
 export const itemData2225: ProtocolItemData = itemDataOver(protocol2225, item_table_2225);
 
 /**
- * The Minecraft Preview protocol 2259's item data: the item table captured from protocol 2259's
+ * Protocol 2259's item data: the item table captured from protocol 2259's
  * pinned Bedrock Dedicated Server, and the item components every protocol shares, from one capture.
  */
 export const itemData2259: ProtocolItemData = itemDataOver(protocol2259, item_table_2259);
@@ -71,14 +71,14 @@ const byProtocol = new Map<number, ProtocolItemData>([
 ]);
 
 /**
- * The canonical item data: the newest release's.
+ * The canonical item data: the default capture's, which can trail the newest release.
  *
  * Server-side code that asks whether a name is an item Bedrock has at all, rather than what
  * number to write for it, reads this one at every protocol version, and so does a stack written
  * outside any session. It is the same table `@jsprismarine/bedrock-data` exports unversioned,
  * which `itemData.test.ts` holds to.
  */
-export const canonicalItemData: ProtocolItemData = byProtocol.get(newestRelease.protocolVersion)!;
+export const canonicalItemData: ProtocolItemData = byProtocol.get(defaultProtocolVersion)!;
 
 /**
  * The item data a session speaking `protocolVersion` must be sent.

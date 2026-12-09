@@ -2,9 +2,9 @@
  * The vanilla content a release lacks, which `protocol-content: oldest` keeps out of the world
  * ([ADR 0025](../../../../docs/adr/0025-older-protocols-are-a-window-relative-to-the-newest-release.md)).
  *
- * Measured against the world's own release, the newest: a block its catalog has and the
- * release's does not, an item its table names and the release's does not, and an actor type it
- * lists and the release does not. A pack's own content is in no capture, so it is never
+ * Measured against the world's own release, the default capture's: a block its catalog has and
+ * the release's does not, an item its table names and the release's does not, and an actor type
+ * it lists and the release does not. A pack's own content is in no capture, so it is never
  * withheld.
  */
 import type { ProtocolCodec } from '@jsprismarine/protocol';

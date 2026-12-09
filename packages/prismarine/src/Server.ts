@@ -2,6 +2,7 @@ import { randomInt as cryptoRandomInt } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { defaultProtocolVersion } from '@jsprismarine/bedrock-data/sources';
 import type { EventListener } from '@jsprismarine/kernel';
 import { Kernel } from '@jsprismarine/kernel';
 import { DisconnectReason } from '@jsprismarine/minecraft';
@@ -26,6 +27,7 @@ import { buildServerContent } from './content/ServerContent';
 import type { ServerContent } from './content/ServerContent';
 import { readContentSettings } from './content/settings';
 import { javaServedReleases } from './editions/java/javaServedReleases';
+import { codecForProtocol } from './network/codec/CodecRegistry';
 import { resolveProtocolPolicy } from './network/codec/ProtocolPolicy';
 import type { ProtocolPolicy } from './network/codec/ProtocolPolicy';
 import { NOTHING_WITHHELD, contentMissingAt, withheldNames } from './content/withheldContent';
@@ -682,8 +684,14 @@ export default class Server {
     private logProtocolPolicy(): void {
         const policy = this.protocolPolicy;
         const named = (codec: ProtocolCodec): string => `${codec.minecraftVersions.at(-1)} (${codec.protocolVersion})`;
+        // Nothing withheld means the world holds all of its own tables, which come from the default
+        // capture rather than from the newest release the server accepts.
+        const content =
+            this.withheld === NOTHING_WITHHELD
+                ? (codecForProtocol(defaultProtocolVersion) ?? policy.content)
+                : policy.content;
         this.logger.info(
-            `Accepting Bedrock §e${policy.releases.map(named).join('§r, §e')}§r, with the content of §e${named(policy.content)}§r`
+            `Accepting Bedrock §e${policy.releases.map(named).join('§r, §e')}§r, with the content of §e${named(content)}§r`
         );
         if (policy.clampedFrom !== undefined) {
             this.logger.warn(

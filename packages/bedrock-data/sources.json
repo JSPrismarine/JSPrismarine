@@ -28,8 +28,9 @@
             "editing this file. Each entry caches under",
             "`node_modules/.cache/jsprismarine/bds/v<protocol>/`, so several versions coexist.",
             "`--protocol <n>` on `fetch:sources` and `dump:bedrock` selects one and",
-            "`defaultProtocolVersion` is used when nothing asks; it is the newest release, the",
-            "version the server advertises. These are ~95 MB each, so",
+            "`defaultProtocolVersion` is used when nothing asks; it is the version whose capture",
+            "the world's tables come from, and can trail the newest release, which the server",
+            "advertises. These are ~95 MB each, so",
             "`fetch:sources` downloads only the selected version rather than every pinned one.",
             "",
             "Mojang publishes no checksum beyond a content-md5 header, so each `sha256` was",
@@ -62,19 +63,15 @@
             },
             "2259": {
                 "$comment": [
-                    "Minecraft Preview 1.26.70.24, from the `bin-linux-preview` channel. The server negotiates",
-                    "this protocol but advertises the newest release, and cinnabar does not test it; it is",
-                    "brought up and checked with `pnpm run bringup --protocol 2259`. Replaced, not kept",
-                    "beside, when the next preview or the 1.26.70 release lands. sha256 measured and sha1",
-                    "confirmed against Bedrock-OSS/BDS-Versions on 2026-11-15."
+                    "sha256 and size measured and sha1 confirmed against Bedrock-OSS/BDS-Versions on",
+                    "2026-12-09."
                 ],
-                "preview": true,
-                "minecraftVersion": "1.26.70.24",
-                "serverVersion": "1.26.70.24",
-                "url": "https://www.minecraft.net/bedrockdedicatedserver/bin-linux-preview/bedrock-server-1.26.70.24.zip",
-                "sha1": "bddb3c781059c578db4e56aa958c30c985554ab9",
-                "sha256": "1b0606bc9bf65be6ba14180c407339e9ba9acd9816240a4da328714556decc8a",
-                "sizeInBytes": 101731477
+                "minecraftVersion": "1.26.70",
+                "serverVersion": "1.26.70.3",
+                "url": "https://www.minecraft.net/bedrockdedicatedserver/bin-linux/bedrock-server-1.26.70.3.zip",
+                "sha1": "ef67b36f5a8f19abbada97819e55cef71ebbfa3f",
+                "sha256": "495b0440c31fe2eb721fe9a3c57144456dda202e70c464fac96dc501670560fb",
+                "sizeInBytes": 101997733
             }
         }
     },
@@ -107,7 +104,7 @@
             "`defaultVersion`; loading the manifest fails otherwise.",
             "",
             "The default release pairs with `bds.defaultProtocolVersion` and the preview with the",
-            "Bedrock preview, or the default protocol without one, for the mapping and item tables.",
+            "newest pinned Bedrock protocol, for the mapping and item tables.",
             "Any other entry, such as a release pinned before it becomes the default, needs",
             "`\"bedrockProtocol\": <n>` naming a pinned `bds` protocol; loading the manifest fails",
             "without it.",

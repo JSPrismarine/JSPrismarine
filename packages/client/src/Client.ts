@@ -73,7 +73,6 @@ export const PROTOCOL_VERSION = newestRelease.protocolVersion;
 const PROTOCOLS = new Map([
     [v2193.protocolVersion, { minecraftVersion: '1.26.51' }],
     [v2225.protocolVersion, { minecraftVersion: '1.26.60' }],
-    // A preview: the client speaks it to bring the server's preview support up against BDS.
     [v2259.protocolVersion, { minecraftVersion: v2259.minecraftVersions[0]! }]
 ]);
 

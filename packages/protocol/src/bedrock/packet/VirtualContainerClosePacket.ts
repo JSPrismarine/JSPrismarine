@@ -10,8 +10,8 @@ import FieldNetworkPacket from '../../FieldNetworkPacket';
 /**
  * One step of closing a virtual container: a request, the close, or its confirmation.
  *
- * Added at protocol 2259 (Minecraft Preview 1.26.70.24); the layout is read off Mojang's
- * v1.26.70-preview.24 schemas. A codec older than 2259 has no id for it.
+ * Added at protocol 2259 (Minecraft 1.26.70); the layout is read off Mojang's v1.26.70
+ * schemas. A codec older than 2259 has no id for it.
  *
  * @see `docs/research/protocol-2259-delta.md`
  */

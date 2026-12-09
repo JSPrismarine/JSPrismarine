@@ -140,8 +140,8 @@ still verifies each referenced identifier against the generated census.
 
 Each generated table lives under `src/tables/<release>/`, keyed by Java release id, beside a
 `pair.json` naming the Bedrock protocol `sources.json` pairs with that release: the default
-release with the default protocol, and a Java preview with the Bedrock preview, or with the
-default protocol when no Bedrock preview is pinned. The package exports the default release's
+release with the default protocol, and a Java preview with the newest pinned Bedrock protocol: the
+Bedrock preview when one is pinned, else the newest Bedrock release. The package exports the default release's
 tables. `src/tables/dimensions.json` is hand-maintained and stays unversioned.
 
 The generated tables are committed. They come from the pinned sources in

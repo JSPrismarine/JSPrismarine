@@ -33,7 +33,8 @@ import ItemStackResponsePacket, {
     ItemStackResponseResult
 } from '@jsprismarine/protocol/bedrock/packet/ItemStackResponsePacket';
 import type { ItemStackRequest, ItemStackRequestSlotInfo } from '@jsprismarine/protocol';
-import { ContainerUiId, ItemStackRequestActionType, newestRelease } from '@jsprismarine/protocol';
+import { ContainerUiId, ItemStackRequestActionType } from '@jsprismarine/protocol';
+import { defaultProtocolVersion } from '@jsprismarine/bedrock-data/sources';
 import ItemStackRequestHandler from './ItemStackRequestHandler';
 import { bedrockStackAnswers } from '../stackAnswers';
 import type { SessionPresenter } from '../../../player/presenter/SessionPresenter';
@@ -157,11 +158,11 @@ const run = async (
     });
 
     const { context, settled } = serverInputContext(server, session);
-    // Stamped the way a session's codec stamps it: the client speaks the release the server
-    // targets, whose numbering the content build below defaults to.
+    // Stamped the way a session's codec stamps it: the client speaks the default capture's
+    // release, whose numbering the content build below defaults to.
     const packet = Object.assign(new ItemStackRequestPacket(), {
         requests,
-        codecProtocol: newestRelease.protocolVersion
+        codecProtocol: defaultProtocolVersion
     });
     new ItemStackRequestHandler().handle(packet, context);
     await settled();
