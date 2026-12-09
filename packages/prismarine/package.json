@@ -3417,13 +3417,13 @@
         "@types/terminal-kit": "2.5.7",
         "@types/ws": "8.18.2",
         "ajv": "8.20.0",
-        "glob": "15.0.2",
+        "glob": "15.0.3",
         "rimraf": "6.1.4",
         "ts-json-schema-generator": "2.10.0",
         "tsc-ts": "0.2.0",
         "tsx": "4.23.15",
         "typescript": "7.0.2",
-        "vite": "8.4.1",
+        "vite": "8.4.2",
         "vitest": "5.1.2",
         "ws": "8.23.1"
     },
@@ -3473,9 +3473,9 @@
         "@jsprismarine/structures": "workspace:*",
         "@jsprismarine/trading": "workspace:*",
         "@jsprismarine/worldgen": "workspace:*",
-        "jose": "6.3.0",
+        "jose": "6.3.1",
         "jsonc-parser": "3.3.1",
-        "minimatch": "11.0.10"
+        "minimatch": "11.0.12"
     },
     "optionalDependencies": {
         "@jsprismarine/script-host": "workspace:*"

@@ -60,11 +60,11 @@
         "@types/node": "26.6.11",
         "@types/yargs": "17.0.35",
         "cross-env": "10.1.0",
-        "glob": "15.0.2",
+        "glob": "15.0.3",
         "rimraf": "6.1.4",
         "tsx": "4.23.15",
         "typescript": "7.0.2",
-        "vite": "8.4.1",
+        "vite": "8.4.2",
         "vitest": "5.1.2"
     },
     "dependencies": {
@@ -80,7 +80,7 @@
         "@jsprismarine/prismarine": "workspace:*",
         "@jsprismarine/raknet": "workspace:*",
         "@jsprismarine/script-host": "workspace:*",
-        "yargs": "18.2.0"
+        "yargs": "18.2.1"
     },
     "optionalDependencies": {
         "@jsprismarine/console": "workspace:*"
