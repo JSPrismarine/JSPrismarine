@@ -193,6 +193,8 @@ export interface LoggedBodyState {
     showBottom: boolean | undefined;
     canPickUpLoot: boolean | undefined;
     invulnerable: boolean;
+    /** Whether the entity makes no sound: see {@link MobBody.silent}. */
+    silent: boolean;
     fuseTicks: number | undefined;
     /** A trader's level, from zero, or undefined for an entity that has not drawn offers. */
     tradeTier: number | undefined;
@@ -592,6 +594,15 @@ export class MobBody {
         this.write('invulnerable', invulnerable);
     }
 
+    /** Whether the entity makes no sound, Java's `Silent`, which `/summon` and `/data` set. */
+    public get silent(): boolean {
+        return this.logged.silent;
+    }
+
+    public set silent(silent: boolean) {
+        this.write('silent', silent);
+    }
+
     /** Ticks an ignited entity remains visibly on fire after leaving sunlight. */
     public get fireTicks(): number {
         return this.logged.fireTicks;
@@ -944,6 +955,7 @@ export class MobBody {
             showBottom: undefined,
             canPickUpLoot: undefined,
             invulnerable: false,
+            silent: false,
             fuseTicks: undefined,
             tradeTier: undefined,
             fireTicks: 0,

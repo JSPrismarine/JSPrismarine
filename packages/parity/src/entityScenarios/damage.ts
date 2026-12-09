@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { AIR_STATE } from '@jsprismarine/entities';
 import type { ResolvedComponentGroup } from '@jsprismarine/entities/entityType';
-import { acceptsStatusEffect } from '@jsprismarine/prismarine/entity/data/EntityRuntime';
+import { THORNS_HIT_SOUND, acceptsStatusEffect } from '@jsprismarine/prismarine/entity/data/EntityRuntime';
 
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
 import { loadJavaEntityAttributes } from '../goldens.ts';
@@ -280,6 +280,34 @@ const foxFall = (bush: boolean): number | string => {
 };
 
 /**
+ * Whether the pinned jar's `LivingEntity.playSecondaryHurtSound` plays Java's thorns sound, and
+ * whether it asks `isSilent` first, as 26.4's does.
+ */
+const javaThornsSound = (): { readonly plays: boolean; readonly silenced: boolean } => {
+    const operations = javaOperations(javaMethod(LIVING, 'playSecondaryHurtSound'));
+    return {
+        plays: operations.some(
+            (operation) => operation.kind === 'field' && operation.target === 'SoundEvents.THORNS_HIT'
+        ),
+        silenced: operations.some((operation) => operation.kind === 'call' && operation.target.endsWith('.isSilent'))
+    };
+};
+
+/** Hurts an entity with a blow of Thorns, silent or not, and answers whether the thorns sound played. */
+const thornsSoundOf = (subject: EntitySubject, silent: boolean): boolean | string =>
+    inSandbox(subject.bedrock, 'air', (sandbox) => {
+        sandbox.entity.body.silent = silent;
+        const before = sandbox.stack.world.sounds.length;
+        sandbox.stack.runtime.damage({
+            target: sandbox.entity.id,
+            cause: 'thorns',
+            amount: 1,
+            source: { route: 'component', graced: true }
+        });
+        return sandbox.stack.world.sounds.slice(before).includes(THORNS_HIT_SOUND);
+    });
+
+/**
  * Java's fall damage for a type from {@link FALL_BLOCKS}: none for the `fall_damage_immune` tag,
  * else `LivingEntity.calculateFallDamage`, the fall past the `safe_fall_distance` attribute times
  * `fall_damage_multiplier`, floored, less what an override such as `Goat.calculateFallDamage`
@@ -455,6 +483,36 @@ const immunityScenarios: readonly BehaviorScenario<EntitySubject>[] = [
             if (!resets && pastBush !== open)
                 return `the bush changes its fall damage from ${open} to ${pastBush}, where Java leaves the fall whole`;
             return undefined;
+        }
+    },
+    {
+        name: 'silent-thorns',
+        java: "A living entity a blow of Thorns hurts plays Java's thorns sound beside its own hurt sound, LivingEntity.playSecondaryHurtSound: a silent one too in 26.3, and a silent one none from 26.4, whose method asks isSilent first.",
+        reference:
+            'Java LivingEntity.hurtServer and LivingEntity.playSecondaryHurtSound (DamageTypes.THORNS, SoundEvents.THORNS_HIT, 26.4 isSilent), read from the pinned jar; issue #4114',
+        subjects: () =>
+            ['minecraft:pig', 'minecraft:zombie'].flatMap((javaId) => {
+                const subject = mappedEntity(javaId);
+                return subject === undefined ? [] : [subject];
+            }),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const java = javaThornsSound();
+            const loud = thornsSoundOf(subject, false);
+            if (typeof loud === 'string') return loud;
+            const quiet = thornsSoundOf(subject, true);
+            if (typeof quiet === 'string') return quiet;
+            const differences: string[] = [];
+            if (loud !== java.plays)
+                differences.push(
+                    `it ${loud ? 'plays' : 'plays no'} thorns sound, where Java ${java.plays ? 'plays one' : 'plays none'}`
+                );
+            const javaQuiet = java.plays && !java.silenced;
+            if (quiet !== javaQuiet)
+                differences.push(
+                    `silent, it ${quiet ? 'plays' : 'plays no'} thorns sound, where Java ${javaQuiet ? 'plays one' : 'plays none'}`
+                );
+            return differences.length === 0 ? undefined : differences.join('; ');
         }
     },
     {

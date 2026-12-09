@@ -119,6 +119,8 @@ export interface DataEntityRecord {
     readonly canPickUpLoot?: boolean;
     /** Whether the entity refuses all damage, as the respawn sequence's crystals do. */
     readonly invulnerable?: boolean;
+    /** Whether the entity makes no sound, Java's `Silent`. */
+    readonly silent?: boolean;
     /** Remaining ticks on an active component-defined explosion fuse. */
     readonly fuseTicks?: number;
     readonly tradeTier?: number;
@@ -203,6 +205,7 @@ export const dataEntityRecordOf = (
         ...(body.showBottom === undefined ? {} : { showBottom: body.showBottom }),
         ...(body.canPickUpLoot === undefined ? {} : { canPickUpLoot: body.canPickUpLoot }),
         ...(body.invulnerable ? { invulnerable: true } : {}),
+        ...(body.silent ? { silent: true } : {}),
         ...(body.fuseTicks === undefined ? {} : { fuseTicks: body.fuseTicks }),
         ...(body.tradeTier === undefined ? {} : { tradeTier: body.tradeTier }),
         ...(body.fireTicks <= 0 ? {} : { fireTicks: body.fireTicks }),
@@ -469,6 +472,7 @@ export const dataEntityRecordFrom = (parsed: unknown): DataEntityRecord | undefi
         ...(typeof parsed['showBottom'] === 'boolean' ? { showBottom: parsed['showBottom'] } : {}),
         ...(typeof parsed['canPickUpLoot'] === 'boolean' ? { canPickUpLoot: parsed['canPickUpLoot'] } : {}),
         ...(parsed['invulnerable'] === true ? { invulnerable: true } : {}),
+        ...(parsed['silent'] === true ? { silent: true } : {}),
         ...(typeof parsed['fuseTicks'] === 'number' && Number.isFinite(parsed['fuseTicks'])
             ? { fuseTicks: Math.max(0, Math.trunc(parsed['fuseTicks'])) }
             : {}),
@@ -538,6 +542,7 @@ export const applyDataEntityRecord = (entity: DataEntity, record: DataEntityReco
     body.showBottom = record.showBottom;
     body.canPickUpLoot = record.canPickUpLoot;
     body.invulnerable = record.invulnerable === true;
+    body.silent = record.silent === true;
     body.fuseTicks = record.fuseTicks;
     body.tradeTier = record.tradeTier;
     body.fireTicks = record.fireTicks ?? 0;

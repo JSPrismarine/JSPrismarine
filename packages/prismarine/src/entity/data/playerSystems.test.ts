@@ -20,6 +20,7 @@ import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
 import { definitionOf } from '../../content/ContentOptions';
 import { moveStorePlayer, spawnStorePlayer, StorePlayers } from './storePlayers';
 import type { DataEntity } from './DataEntity';
+import { THORNS_HIT_SOUND } from './EntityRuntime';
 import { SINCE_FALL_RESET_INSIDE_BLOCK } from './fallResetting';
 import type { EntityFixture } from './testing';
 import { entityFixtureStack, FLOOR_Y, TestEntityWorld } from './testing';
@@ -787,6 +788,22 @@ describe('a store player', () => {
 
             expect(components.get('attributes.absorption')).toBe(0);
             expect(healthOf(player)).toBe(18);
+        });
+
+        it('plays the thorns sound for a blow of Thorns its absorption soaks whole', () => {
+            const fixture = storePlayerFixture();
+            const { player, components } = standingPlayer(fixture);
+            components.set('attributes.absorption', 4);
+
+            fixture.runtime.damage({
+                target: player.id,
+                cause: 'thorns',
+                amount: 2,
+                source: { route: 'component', graced: true, mitigated: true }
+            });
+
+            expect(healthOf(player)).toBe(20);
+            expect(fixture.world.sounds).toEqual([THORNS_HIT_SOUND]);
         });
 
         it('feeds and drains through the saturation and hunger effects', () => {

@@ -729,6 +729,26 @@ const FREEZING_EFFECT = 'minecraft:freezing';
 export const SINCE_BURNING_STOPS_FREEZING = 5134;
 
 /**
+ * 26.4 keeps a silent entity from playing the thorns sound when Thorns hurts it:
+ * `LivingEntity.playSecondaryHurtSound` asks `isSilent` first, where 26.3 plays the sound for any
+ * entity. First measured in 26.4 Pre-Release 1, data version 5131.
+ *
+ * @javaSee LivingEntity.playSecondaryHurtSound
+ */
+export const SINCE_SILENT_THORNS = 5131;
+
+/**
+ * The sound a blow of Thorns plays where the entity it hurt stands, beside the entity's own hurt
+ * or death sound.
+ *
+ * @javaSource LivingEntity.playSecondaryHurtSound
+ */
+export const THORNS_HIT_SOUND = 'minecraft:enchant.thorns.hit';
+
+/** The damage type whose blow plays {@link THORNS_HIT_SOUND}. */
+const THORNS_DAMAGE_TYPE = 'minecraft:thorns';
+
+/**
  * 26.4 slows a body that powder snow's cold has reached whether or not it stands on anything:
  * `LivingEntity.updateFrozenEffectMovementSpeedPenalty` puts the `minecraft:powder_snow` modifier
  * on whenever the body has cold, where 26.3's `tryAddFrost` puts it on only while the block under
@@ -4312,7 +4332,9 @@ export class EntityRuntime implements EntityScene {
         if (blocking !== undefined) this.blockedBlow(entity, intent, -blocking.value, wholeBlocked);
 
         const taken = computation.amount;
-        if (fresh && taken > 0 && source.feedback !== false) {
+        // Whether the blow plays the sounds a fresh blow makes, which a blow can turn off.
+        const sounds = fresh && source.feedback !== false;
+        if (sounds && taken > 0) {
             const attacker = intent.attacker === undefined ? undefined : this.store.get(intent.attacker);
             const damageType = javaDamageTypeOf(intent.cause, source.damageType);
             this.host.hurtFeedback?.(entity.id, {
@@ -4342,6 +4364,9 @@ export class EntityRuntime implements EntityScene {
             sensing?.events ?? []
         );
         if (totem !== undefined) this.applyDeathProtection(entity, totem);
+        // Beside the hurt or the death sound, on a fresh blow whatever it took, so absorption
+        // soaking it all still plays it; a blow a totem turns aside plays neither.
+        else if (sounds) this.playSecondaryHurtSound(entity, javaDamageTypeOf(intent.cause, source.damageType));
         // Java's `Player.actuallyHurt` charges the damage type's exhaustion for a blow that took health.
         if (result.amount > 0 && clientOwnsMovement(entity.identifier))
             this.playerSystems.exhaust(entity, foodExhaustionOf(this.content(), intent.cause, source.damageType));
@@ -8672,6 +8697,22 @@ export class EntityRuntime implements EntityScene {
             graced: true,
             mitigated: true
         });
+    }
+
+    /**
+     * Plays the sound a blow makes beside the entity's own hurt or death sound, as Java's
+     * `LivingEntity.hurtServer` calls `playSecondaryHurtSound` with either: the thorns sound for a
+     * blow of the `minecraft:thorns` damage type, where the entity stands. From
+     * {@link SINCE_SILENT_THORNS} on, a silent entity plays none. Java plays it in the player
+     * category for a player and the hostile one for the rest; a sound by name reaches a Java
+     * client in the neutral one.
+     *
+     * @javaSource LivingEntity.playSecondaryHurtSound
+     */
+    private playSecondaryHurtSound(entity: DataEntity, damageType: string): void {
+        if (damageType !== THORNS_DAMAGE_TYPE) return;
+        if (entity.body.silent && readsSince(this.world.level.javaDataVersion, SINCE_SILENT_THORNS)) return;
+        this.world.effects.playSound(blockPositionOf(entity.position), THORNS_HIT_SOUND);
     }
 
     /**

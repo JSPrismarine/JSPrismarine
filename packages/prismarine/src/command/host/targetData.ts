@@ -7,12 +7,12 @@
  * entity saves; this server shows the ones it models:
  *
  * - Every entity: `Pos`, `Motion`, `Rotation`, `OnGround`, `Fire`, `Invulnerable`,
- *   `PortalCooldown`, `CustomName` and `Tags`; a living one adds `Health` and `DeathTime`; one
+ *   `PortalCooldown`, `CustomName`, `Silent` and `Tags`; a living one adds `Health` and `DeathTime`; one
  *   with item slots adds `equipment`, and a player adds `Inventory` and `SelectedItem`.
  * - A block entity: `x`, `y`, `z`, `id` and, for a container, `Items`.
  *
- * A write applies `Pos`, `Motion`, `Rotation`, `Fire`, `Invulnerable`, `CustomName`, `Tags` and
- * `Health` to an entity, and `Items` to a block entity. Other fields are read only, and a key
+ * A write applies `Pos`, `Motion`, `Rotation`, `Fire`, `Invulnerable`, `CustomName`, `Silent`,
+ * `Tags` and `Health` to an entity, and `Items` to a block entity. Other fields are read only, and a key
  * this server does not model is dropped, as Java drops a key an entity does not read. A player's
  * data cannot be written, as in Java.
  */
@@ -105,6 +105,8 @@ const entityCompound = (server: Server, target: Extract<SlotTarget, { kind: 'ent
         ['Invulnerable', byteTag(body.invulnerable ? 1 : 0)],
         ['PortalCooldown', intTag(actor.getPortalCooldown())]
     ];
+    // Java writes `Silent` only for an entity that is silent.
+    if (body.silent) entries.push(['Silent', byteTag(1)]);
     if (body.nameTag !== undefined && body.nameTag.length > 0) entries.push(['CustomName', stringTag(body.nameTag)]);
     const tags = actor.getTags();
     if (tags.length > 0) entries.push(['Tags', listTag(tags.map(stringTag))]);
@@ -166,6 +168,9 @@ const applyEntityCompound = (actor: StoreActor, before: NbtCompoundTag, after: N
     if (fire !== undefined) body.fireTicks = Math.trunc(fire);
     const invulnerable = numberOf(changed('Invulnerable'));
     if (invulnerable !== undefined) body.invulnerable = invulnerable !== 0;
+    const silent = numberOf(changed('Silent'));
+    if (silent !== undefined) body.silent = silent !== 0;
+    else if (removed('Silent')) body.silent = false;
 
     const name = changed('CustomName');
     if (name?.type === 'string') actor.setName(name.value);

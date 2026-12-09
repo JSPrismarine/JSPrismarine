@@ -496,6 +496,11 @@ export interface ShownEntityState {
      */
     readonly baby?: boolean;
     /**
+     * Whether the entity makes no sound, for an edition whose clients read it from the entity's
+     * data. Left out where it is not known.
+     */
+    readonly silent?: boolean;
+    /**
      * The bed the entity lies in, or null for one that has lain in a bed and got up, for an
      * edition that turns a sleeper the way its bed faces. Left out for an entity that never slept.
      */

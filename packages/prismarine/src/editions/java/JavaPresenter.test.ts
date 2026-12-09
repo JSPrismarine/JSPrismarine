@@ -2220,6 +2220,27 @@ describe("a boat's paddles", () => {
     });
 });
 
+describe('a silent entity', () => {
+    const still = {
+        onFire: false,
+        sneaking: false,
+        sprinting: false,
+        swimming: false,
+        invisible: false,
+        gliding: false,
+        sleeping: false
+    };
+    const silentAt = ENTITY_DATA.fieldOf('minecraft:pig', 'Entity.DATA_SILENT')?.index;
+    const silentIn = (entries: ReturnType<typeof javaEntityDataOf>) =>
+        entries.find(({ index }) => index === silentAt)?.value;
+
+    it("sets Java's silent field while the entity is silent, and clears it after", () => {
+        expect(silentIn(javaEntityDataOf({ ...still, silent: true }, 'minecraft:pig'))).toBe(true);
+        expect(silentIn(javaEntityDataOf({ ...still, silent: false }, 'minecraft:pig'))).toBe(false);
+        expect(silentIn(javaEntityDataOf(still, 'minecraft:pig'))).toBeUndefined();
+    });
+});
+
 describe("a horse's stand and a camel's dash", () => {
     const still = {
         onFire: false,
