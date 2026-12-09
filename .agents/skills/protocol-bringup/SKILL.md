@@ -22,7 +22,8 @@ takes the same steps with these differences:
   codec, version file, pins and data rather than keeping them beside it. The registry refuses a
   second preview, or a preview older than a release.
 - Add no `cinnabar.json` pin: cinnabar speaks releases only, and step 6 is the validation.
-- When the release ships, drop `preview` everywhere and add the cinnabar pin. The `SINCE_<N>`
+- When the release ships, drop `preview` everywhere and add the cinnabar pin, or a `pending`
+  entry in `cinnabar.json` while cinnabar has no build for the release (step 5). The `SINCE_<N>`
   gates stay, since a gate is a lower bound.
 
 Work the steps in order; each later step consumes the one before it. Commit each completed,
@@ -92,7 +93,10 @@ deferred.
   size measured on download. Then `pnpm --filter @jsprismarine/bedrock-data run fetch:sources --protocol <N>`.
 - For a release, pin the cinnabar commit that speaks N in `tools/client-e2e/cinnabar.json` with
   `"transports": ["nethernet"]`: new protocols run over NetherNet only, and only older ones keep
-  RakNet. The "Version pin" section of `tools/client-e2e/README.md` describes the entry.
+  RakNet. The "Version pin" section of `tools/client-e2e/README.md` describes the entry. When
+  cinnabar has no build that speaks N yet (its `assets/bedrock-target.json` names an older
+  `wire_protocol`), open an issue and list N under `pending` with the reason and the issue
+  number instead; step 6 stays its check until the pin lands.
 - Add N to the `PROTOCOLS` map in `packages/client/src/Client.ts` with its Minecraft version
   string and the `StartGamePacket` layout it reads. The client is a data-capture and bring-up
   client, so only the packets it decodes need versioning here.
