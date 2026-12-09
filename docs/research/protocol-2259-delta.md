@@ -61,3 +61,14 @@ The changelog's preview.24 developer notes say `Attach Options` "replaced the `E
 ## Transport
 
 BDS 1.26.70.24 drops the `transport` and `server-portv6` settings and speaks only NetherNet. The capture and bring-up stage a server without the setting over NetherNet, advertising 127.0.0.1 and publishing TCP 19132 for signaling. `pnpm run bringup --protocol 2259` reaches spawn over that path.
+
+## The 1.26.70 release against preview.24
+
+Added 2026-12-09. Minecraft 1.26.70 shipped on 2026-12-08 on protocol 2259, the protocol preview.24 announced, so the codec stays 2259 and the preview pins move to the release builds.
+
+The v1.26.70 `metadata.zip` (sha256 `ac0d80c26a5f610381503c50de500deb66ff00b8135b1c4ddf006d58883a6321`) holds the same 1036 schema files as the v1.26.70-preview.24 one, and every one declares `x-protocol-version` 2259. With the `x-minecraft-version` line removed, every file is byte-identical to its preview.24 counterpart. That line reads `1.26.70-beta.0` in the release, against `1.26.70-beta.24` in the preview. The two releases' `developer_notes.zip` archives unpack to identical files.
+
+Mojang's changelog has a 1.26.70 section for protocol 2259 that sums the preview chain from 2225: the same seven added and two removed packets as the table above, and 26 changed packets, each of which this note already lists or records as a rename with unchanged values. gophertunnel's 1.26.70 commit (`50defa730e`, "Support for 1.26.70") reads 2259 with the same layout changes. It also notes two actor flags added in 1.26.70 that the schemas do not name; `ClientMovementPredictionSyncPacket` reads the flag bit set with no fixed width, so they need no layout change.
+
+No layout moved between preview.24 and the release, so the codec carries no change for it.
+

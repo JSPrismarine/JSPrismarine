@@ -8,15 +8,15 @@
   "the manifest names that this release has no schema for are listed in `absent`;",
   "the generator falls back to the older HTML dump for those."
  ],
- "minecraftVersion": "1.26.70.24",
+ "minecraftVersion": "1.26.70",
  "networkProtocolVersion": 2259,
  "source": {
   "repo": "Mojang/bedrock-protocol-docs",
-  "release": "v1.26.70-preview.24",
-  "sha256": "25894ed1d026410cf504b9cae9703068368424ca819c9af73d72c6fd9229ccc4",
+  "release": "v1.26.70",
+  "sha256": "ac0d80c26a5f610381503c50de500deb66ff00b8135b1c4ddf006d58883a6321",
   "values": {
-   "release": "v1.26.70-preview.24",
-   "sha256": "25894ed1d026410cf504b9cae9703068368424ca819c9af73d72c6fd9229ccc4"
+   "release": "v1.26.70",
+   "sha256": "ac0d80c26a5f610381503c50de500deb66ff00b8135b1c4ddf006d58883a6321"
   }
  },
  "absent": [
