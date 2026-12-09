@@ -29,6 +29,7 @@ import {
     ensureCinnabar,
     parseTransport,
     readManifest,
+    releasedProtocols,
     repoRoot
 } from './cinnabar.mts';
 import { CinnabarClient } from './client.mts';
@@ -250,10 +251,9 @@ const cinnabar = ensureCinnabar(
 );
 const { transport } = cinnabar.pin;
 // The server accepts the newest release alone unless its window says otherwise, so the window
-// reaches back to the client's release through every newer one the manifest pins.
-const protocolWindow = readManifest().versions.filter(
-    (version) => version.protocol >= cinnabar.target.wireProtocol
-).length;
+// reaches back to the client's release through every newer one the server has, pinned in
+// cinnabar.json or not.
+const protocolWindow = releasedProtocols().filter((protocol) => protocol >= cinnabar.target.wireProtocol).length;
 console.log(
     `client targets Bedrock ${cinnabar.target.gameVersion} (protocol ${cinnabar.target.wireProtocol}) over ${transport}`
 );

@@ -4,7 +4,9 @@
  * `cinnabar.json` gives each wire protocol one cinnabar commit and the transports it runs over. A
  * build belongs to its commit, not to a protocol or transport: its checkout and its Cargo and Go
  * outputs live under `$XDG_CACHE_HOME/jsprismarine/cinnabar/<build>`, where `<build>` is the
- * commit's first 12 characters, so every entry that names a commit shares one build.
+ * commit's first 12 characters, so every entry that names a commit shares one build. A released
+ * protocol that cinnabar has no build for yet goes under `pending` instead, with the reason and
+ * the issue that tracks the pin.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -57,10 +59,20 @@ export interface PinnedVersion {
     transports: ClientTransport[];
 }
 
+/** One `pending` entry of `cinnabar.json`: a released protocol cinnabar has no build for yet. */
+export interface PendingVersion {
+    protocol: number;
+    /** Why there is no pin, such as cinnabar not speaking the release yet. */
+    reason: string;
+    /** The JSPrismarine issue that tracks pinning a build. */
+    issue: number;
+}
+
 /** What `cinnabar.json` declares. */
 export interface PinManifest {
     repository: string;
     versions: PinnedVersion[];
+    pending: PendingVersion[];
 }
 
 /** The name a build's cache directory goes by: its commit's first 12 characters. */
@@ -87,17 +99,22 @@ export const isCommit = (value: unknown): value is string => typeof value === 's
  *
  * @param file - The parsed JSON.
  * @param source - The file's path, for the error messages.
- * @throws When an entry has no full commit, or lists no transports, an unknown one or one twice.
+ * @throws When an entry has no full commit, or lists no transports, an unknown one or one twice,
+ * when a pending entry has no reason or issue, or when a protocol is both pinned and pending.
  */
 export const parseManifest = (file: unknown, source: string): PinManifest => {
     if (!isRecord(file) || typeof file.repository !== 'string' || !isRecord(file.versions)) {
         throw new Error(`${source} must contain a repository and protocol-keyed versions`);
     }
-    const versions = Object.entries(file.versions).map(([key, version]): PinnedVersion => {
+    const protocolOf = (key: string): number => {
         const protocol = Number(key);
         if (!Number.isSafeInteger(protocol) || protocol <= 0) {
             throw new Error(`${source} version key ${key} must be a wire protocol number`);
         }
+        return protocol;
+    };
+    const versions = Object.entries(file.versions).map(([key, version]): PinnedVersion => {
+        const protocol = protocolOf(key);
         if (!isRecord(version)) throw new Error(`${source} version ${key} must be an object`);
         if (!isCommit(version.commit)) {
             throw new Error(`${source} version ${key} needs a full 40-character cinnabar commit in commit`);
@@ -116,11 +133,56 @@ export const parseManifest = (file: unknown, source: string): PinManifest => {
         }
         return { protocol, commit: version.commit, transports };
     });
-    return { repository: file.repository, versions };
+    if (file.pending !== undefined && !isRecord(file.pending)) {
+        throw new Error(`${source} pending must be an object keyed by wire protocol`);
+    }
+    const pending = Object.entries(file.pending ?? {}).map(([key, entry]): PendingVersion => {
+        const protocol = protocolOf(key);
+        if (
+            !isRecord(entry) ||
+            typeof entry.reason !== 'string' ||
+            entry.reason.trim() === '' ||
+            !Number.isSafeInteger(entry.issue) ||
+            Number(entry.issue) <= 0
+        ) {
+            throw new Error(`${source} pending ${key} needs a reason and the number of the issue that tracks its pin`);
+        }
+        if (versions.some((version) => version.protocol === protocol)) {
+            throw new Error(`${source} pins protocol ${key} and lists it as pending; drop the pending entry`);
+        }
+        return { protocol, reason: entry.reason, issue: Number(entry.issue) };
+    });
+    return { repository: file.repository, versions, pending };
 };
 
-/** Reads `cinnabar.json`. */
-export const readManifest = (): PinManifest => parseManifest(JSON.parse(fs.readFileSync(pinFile, 'utf8')), pinFile);
+/**
+ * Checks that every pending entry names a release this checkout serves. A pending entry stands in
+ * for a pin, so one for a protocol nothing serves, or for a preview, which cinnabar never speaks,
+ * is left over from an earlier bring-up.
+ *
+ * @param manifest - The parsed `cinnabar.json`.
+ * @param served - The wire protocols this checkout serves.
+ * @returns The manifest.
+ * @throws When a pending protocol is not served or is a preview.
+ */
+export const checkPending = (manifest: PinManifest, served = readServedProtocols()): PinManifest => {
+    for (const { protocol } of manifest.pending) {
+        const entry = served.find((candidate) => candidate.protocol === protocol);
+        if (entry === undefined) {
+            throw new Error(`${pinFile} lists protocol ${protocol} as pending, which this checkout does not serve`);
+        }
+        if (entry.preview) {
+            throw new Error(
+                `${pinFile} lists protocol ${protocol} as pending, which is a preview that cinnabar does not speak`
+            );
+        }
+    }
+    return manifest;
+};
+
+/** Reads `cinnabar.json` and checks its pending entries against the protocols this checkout serves. */
+export const readManifest = (): PinManifest =>
+    checkPending(parseManifest(JSON.parse(fs.readFileSync(pinFile, 'utf8')), pinFile));
 
 /**
  * Picks the build and transport for one run.
@@ -161,12 +223,18 @@ export interface MatrixEntry extends PinTarget {
 
 /**
  * The client runs CI makes: every declared transport of every protocol cinnabar tests, oldest
- * protocol first. A preview protocol has no runs; see {@link testedProtocols}.
+ * protocol first. A preview or pending protocol has no runs; see {@link testedProtocols}.
  * @param latestOnly - Keep only the newest tested protocol's runs.
+ * @param manifest - The parsed `cinnabar.json`.
+ * @param served - The wire protocols this checkout serves.
  * @throws When a tested protocol has no pin.
  */
-export const pinMatrix = (latestOnly = false, manifest = readManifest()): MatrixEntry[] => {
-    const tested = testedProtocols();
+export const pinMatrix = (
+    latestOnly = false,
+    manifest = readManifest(),
+    served = readServedProtocols()
+): MatrixEntry[] => {
+    const tested = testedProtocols(manifest, served);
     const protocols = latestOnly ? tested.slice(-1) : tested;
     return protocols.flatMap((protocol) => {
         const version = manifest.versions.find((candidate) => candidate.protocol === protocol);
@@ -230,7 +298,7 @@ export const bedrockTarget = (checkout: string): { wireProtocol: number; gameVer
 };
 
 /** One wire protocol this checkout serves, and whether it is a Minecraft preview. */
-interface ServedProtocol {
+export interface ServedProtocol {
     protocol: number;
     preview: boolean;
 }
@@ -253,17 +321,20 @@ const readServedProtocols = (): ServedProtocol[] => {
 };
 
 /** The wire protocols this JSPrismarine checkout serves, previews included, from the bedrock-data manifest. */
-export const servedProtocols = (): number[] => readServedProtocols().map(({ protocol }) => protocol);
+export const servedProtocols = (served = readServedProtocols()): number[] => served.map(({ protocol }) => protocol);
+
+/** The served wire protocols that are releases, oldest first: the ones the server's window counts. */
+export const releasedProtocols = (served = readServedProtocols()): number[] =>
+    served.filter(({ preview }) => !preview).map(({ protocol }) => protocol);
 
 /**
- * The served wire protocols cinnabar tests, oldest first: every one but a preview. cinnabar
- * speaks only released versions, so a preview is brought up and checked with
- * `@jsprismarine/client` through `pnpm run bringup` instead, and needs no `cinnabar.json` pin.
+ * The served wire protocols cinnabar tests, oldest first: every release `cinnabar.json` does not
+ * list as pending. cinnabar speaks only released versions, so a preview is brought up and checked
+ * with `@jsprismarine/client` through `pnpm run bringup` instead, and needs no pin. A pending
+ * release is checked the same way until cinnabar ships a build for it.
  */
-export const testedProtocols = (): number[] =>
-    readServedProtocols()
-        .filter(({ preview }) => !preview)
-        .map(({ protocol }) => protocol);
+export const testedProtocols = (manifest = readManifest(), served = readServedProtocols()): number[] =>
+    releasedProtocols(served).filter((protocol) => !manifest.pending.some((entry) => entry.protocol === protocol));
 
 const run = (command: string, args: string[], cwd: string, env = process.env): void => {
     const result = spawnSync(command, args, { cwd, env, stdio: 'inherit' });
@@ -535,24 +606,28 @@ const readStamp = (cache: string): string | undefined => {
  * @param requestedProtocol - Wire protocol to test. Defaults to the highest protocol cinnabar tests.
  * @param requestedTransport - Transport to run over. Defaults to the first one the protocol lists.
  * @returns The pin, the checkout path, its binaries, and the Bedrock version it targets.
- * @throws When this JSPrismarine checkout does not serve the protocol, the protocol is a preview,
- * or the protocol's build does not run over the transport.
+ * @throws When this JSPrismarine checkout does not serve the protocol, the protocol is a preview
+ * or pending, or the protocol's build does not run over the transport.
  */
 export const ensureCinnabar = (requestedProtocol?: number, requestedTransport?: ClientTransport) => {
+    const manifest = readManifest();
     const served = servedProtocols();
-    const tested = testedProtocols();
+    const tested = testedProtocols(manifest);
     if (tested.length === 0) throw new Error('packages/bedrock-data/sources.json declares no released BDS protocols');
     const protocolVersion = requestedProtocol ?? tested.at(-1)!;
     if (!Number.isSafeInteger(protocolVersion) || !served.includes(protocolVersion)) {
         throw new Error(`wire protocol ${protocolVersion} is not served; this checkout serves ${served.join(', ')}`);
     }
     if (!tested.includes(protocolVersion)) {
+        const pending = manifest.pending.find((entry) => entry.protocol === protocolVersion);
         throw new Error(
-            `wire protocol ${protocolVersion} is a preview, which cinnabar does not speak; ` +
+            (pending === undefined
+                ? `wire protocol ${protocolVersion} is a preview, which cinnabar does not speak; `
+                : `wire protocol ${protocolVersion} has no cinnabar pin yet: ${pending.reason} (#${pending.issue}); `) +
                 `check it with \`pnpm run bringup --protocol ${protocolVersion}\` instead`
         );
     }
-    const pin = resolvePin(readManifest(), protocolVersion, requestedTransport);
+    const pin = resolvePin(manifest, protocolVersion, requestedTransport);
     const checkout = ensureCheckout(pin);
     const target = bedrockTarget(checkout);
     if (target.wireProtocol !== protocolVersion) {
