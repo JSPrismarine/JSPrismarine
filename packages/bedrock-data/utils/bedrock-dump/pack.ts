@@ -45,8 +45,12 @@ const SERVER_MODULE_VERSION = '2.0.0';
  * The `@minecraft/server` version the `dump` pass asks for: the beta BDS ships, because block
  * facts such as `isSolid` and `getMapColor` are beta members. Its world turns on the Beta APIs
  * experiment ({@link DUMP_EXPERIMENTS}).
+ *
+ * Each server ships one beta under its own number, 2.12.0-beta at protocol 2225 and 2.13.0-beta
+ * at 2259, and refuses a pack that names another. `beta` resolves to whichever one the server
+ * has, as the `editor` pack every pinned server ships asks for it, so one pack runs on all of them.
  */
-const DUMP_MODULE_VERSION = '2.12.0-beta';
+const DUMP_MODULE_VERSION = 'beta';
 
 /** The world experiments the `dump` pass's world has on, by their `level.dat` names. */
 export const DUMP_EXPERIMENTS: readonly string[] = ['gametest'];
