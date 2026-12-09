@@ -61,7 +61,8 @@
         "build": "vite build && node ../../scripts/emit-dts.mts",
         "build:watch": "vite build --watch",
         "test": "vitest run",
-        "typecheck": "tsc-ts --noEmit -p tsconfig.test.json"
+        "typecheck": "tsc-ts --noEmit -p tsconfig.test.json",
+        "vectors": "pnpm --filter @jsprismarine/bedrock-data run ensure:java-server && node utils/oracle/run.mjs"
     },
     "repository": {
         "type": "git",
@@ -85,6 +86,7 @@
         "@jsprismarine/items": "workspace:*"
     },
     "devDependencies": {
+        "@jsprismarine/bedrock-data": "workspace:*",
         "@types/node": "26.6.11",
         "glob": "15.0.3",
         "rimraf": "6.1.4",

@@ -1115,6 +1115,9 @@ importers:
         specifier: workspace:*
         version: link:../items
     devDependencies:
+      '@jsprismarine/bedrock-data':
+        specifier: workspace:*
+        version: link:../bedrock-data
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11

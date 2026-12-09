@@ -176,9 +176,13 @@ they are exported functions, each listed in the family catalog's `entryPoints` a
 
 ## The formulas
 
-Every formula here is transcribed from the pinned, unobfuscated 26.3 server jar, and the JSDoc on each
-one quotes the Java it came from. `utils/oracle/DumpItemFormulas.java` compiles against that jar and
-writes `vectors/formulas.json`, which is 1665 cases the test suite checks exactly. All the arithmetic
+Every formula here is transcribed from a pinned, unobfuscated server jar, and the JSDoc on each one
+quotes the Java it came from. `utils/oracle/DumpItemFormulas.java` holds the same transcriptions and
+calls nothing in the jar: it runs them on the JVM, so the vectors carry Java's `float` arithmetic, and
+writes `vectors/<release>/formulas.json`, whose every case the test suite checks exactly. A release's
+vectors are therefore the transcription run again, and a release that changes a formula needs its
+copy updated by hand; 26.4's only change to these methods is `Mth.clamp`, which the dumper replaces
+with `Math.clamp` for every release. All the arithmetic
 runs through `Math.fround`, because Java computes these in `float` and the difference shows: `0.2F` is
 not `0.2`, and a speed rounded twice in `float` is not a speed rounded once in `double`.
 
@@ -310,12 +314,16 @@ attachment rules and the dispatch order are under test and not only the handlers
 
 ## Regenerating the oracle vectors
 
-`vectors/formulas.json` is generated and committed. After a Java version bump:
+`vectors/<release>/formulas.json` is generated and committed for each pinned Java release. After a
+Java version bump:
 
 ```sh
-pnpm --filter @jsprismarine/bedrock-data run dump:java
-node packages/item-behaviors/utils/oracle/run.mjs
+pnpm --filter @jsprismarine/item-behaviors run vectors --java <release>
 ```
+
+`formulas.test.ts` reads the file of the release a run plays: the default release, or the one
+`JSP_JAVA_RELEASE` names. The dumper calls nothing in the jar, so a release whose formulas changed
+needs its transcriptions updated by hand before its file means anything.
 
 The dumper compiles against the pinned server jar and needs a JDK of at least version 25 (`JAVA_HOME`
 or `JSP_JAVA_HOME`). It runs with its working directory inside the cache, because Mojang's logger

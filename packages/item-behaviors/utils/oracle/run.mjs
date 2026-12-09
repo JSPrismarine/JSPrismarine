@@ -8,7 +8,7 @@ import { readJarVersion, resolveJavaRelease } from '../../../bedrock-data/utils/
 
 /**
  * Compiles and runs the formula oracle against a pinned Java Edition server jar, then writes
- * `vectors/formulas.json`. This is a capture-time task, run on a Java version bump rather than
+ * `vectors/<release>/formulas.json`. This is a capture-time task, run on a Java version bump rather than
  * on every build; the committed vectors are what the test suite reads.
  *
  * Run `pnpm --filter @jsprismarine/bedrock-data run fetch:sources` first. The jar and everything
@@ -60,7 +60,7 @@ execFileSync(
     { cwd: cacheDir, stdio: 'inherit' }
 );
 
-const vectorsDir = path.join(packageRoot, 'vectors');
+const vectorsDir = path.join(packageRoot, 'vectors', javaVersion);
 fs.mkdirSync(vectorsDir, { recursive: true });
 const target = path.join(vectorsDir, 'formulas.json');
 fs.copyFileSync(path.join(outputDir, 'formulas.json'), target);
