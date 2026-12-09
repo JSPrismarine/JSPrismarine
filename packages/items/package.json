@@ -86,11 +86,11 @@
         "@jsprismarine/bedrock-data": "workspace:*",
         "@jsprismarine/mapping": "workspace:*",
         "@types/node": "26.6.11",
-        "glob": "15.0.2",
+        "glob": "15.0.3",
         "prettier": "3.10.2",
         "rimraf": "6.1.4",
         "typescript": "7.0.2",
-        "vite": "8.4.1",
+        "vite": "8.4.2",
         "vitest": "5.1.2"
     }
 }

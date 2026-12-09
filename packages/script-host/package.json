@@ -330,12 +330,12 @@
     "devDependencies": {
         "@jsprismarine/addon-tools": "workspace:*",
         "@types/node": "26.6.11",
-        "glob": "15.0.2",
+        "glob": "15.0.3",
         "rimraf": "6.1.4",
         "rolldown": "1.4.0",
         "tsx": "4.23.15",
         "typescript": "7.0.2",
-        "vite": "8.4.1",
+        "vite": "8.4.2",
         "vitest": "5.1.2"
     },
     "dependencies": {
