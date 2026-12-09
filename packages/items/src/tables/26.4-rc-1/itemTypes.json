@@ -1,6 +1,6 @@
 {
     "javaVersion": "26.4-rc-1",
-    "bedrockVersion": "1.26.70.24",
+    "bedrockVersion": "1.26.70.3",
     "componentTypes": [
         "minecraft:additional_trade_cost",
         "minecraft:attack_animation",
