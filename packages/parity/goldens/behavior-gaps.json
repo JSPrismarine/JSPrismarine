@@ -1888,11 +1888,6 @@
             "kind": "intentional",
             "reason": "Java game tests are a development tool, not gameplay.",
             "reference": "issue #2912"
-        },
-        "type-has-reader:minecraft:worldgen/density_function_type minecraft:domain_warp": {
-            "kind": "deferred",
-            "reason": "26.4's domain_warp density function has no reader yet; no vanilla function uses it.",
-            "reference": "issue #3280"
         }
     },
     "datapack.preview": {
@@ -1925,11 +1920,6 @@
             "kind": "intentional",
             "reason": "Java game tests are a development tool, not gameplay.",
             "reference": "issue #2912"
-        },
-        "type-has-reader:minecraft:worldgen/density_function_type minecraft:domain_warp": {
-            "kind": "deferred",
-            "reason": "26.4's domain_warp density function has no reader yet; no vanilla function uses it.",
-            "reference": "issue #3280"
         }
     },
     "entities.behavior": {

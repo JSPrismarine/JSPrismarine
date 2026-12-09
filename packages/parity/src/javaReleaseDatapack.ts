@@ -231,14 +231,7 @@ const TYPE_READERS: ReadonlyArray<{
  * the default's and the preview's families take it, since a type stays unread across releases
  * until its reader lands; a release that does not register a type has no row for it.
  */
-export const UNREAD_JAVA_TYPES: readonly DeferredType[] = [
-    {
-        registry: 'minecraft:worldgen/density_function_type',
-        id: 'minecraft:domain_warp',
-        reason: "26.4's domain_warp density function has no reader yet; no vanilla function uses it.",
-        reference: 'issue #3280'
-    }
-];
+export const UNREAD_JAVA_TYPES: readonly DeferredType[] = [];
 
 /**
  * The scenarios of one release's `datapack.<release>` family.

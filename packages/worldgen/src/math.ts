@@ -15,6 +15,17 @@ export const f32 = Math.fround;
 /** `Math.floor` as a 32-bit integer, matching Java's `(int) Math.floor(v)`. */
 export const floor = (value: number): number => Math.floor(value) | 0;
 
+/**
+ * Java's `(int)` cast of a `float` or `double`: truncated toward zero, saturating at the `int`
+ * range, with `NaN` read as 0.
+ */
+export const javaIntCast = (value: number): number => {
+    if (Number.isNaN(value)) return 0;
+    if (value >= 2147483647) return 2147483647;
+    if (value <= -2147483648) return -2147483648;
+    return Math.trunc(value);
+};
+
 /** Floored division, matching Java's `Math.floorDiv`. */
 export const floorDiv = (a: number, b: number): number => Math.floor(a / b);
 

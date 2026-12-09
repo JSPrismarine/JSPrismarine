@@ -29,7 +29,7 @@ Branch `docs/java-datapack-version-support`, 2026-11-19.
 | 8. Docs | Done. `docs/guide/java-versions.md`, the pipeline and pack pages read the target through facts. |
 
 Open follow-ups from the preview:
-[#3280](https://github.com/JSPrismarine/JSPrismarine/issues/3280) `domain_warp` and the other `upscale` modes,
+[#4247](https://github.com/JSPrismarine/JSPrismarine/issues/4247) the vanilla `upscale`'s 26.4 arithmetic,
 [#3287](https://github.com/JSPrismarine/JSPrismarine/issues/3287) the generators' data generator run, and
 [#3271](https://github.com/JSPrismarine/JSPrismarine/issues/3271) the vanilla-mcdoc pin.
 

@@ -599,31 +599,21 @@ export const WorldgenErrors = defineErrors('worldgen', {
         base: TypeError
     },
     /**
-     * A 26.4 `upscale` density function names a mode other than `interpolate_linear` on one axis.
-     * Every vanilla `upscale` interpolates linearly, and this server implements only that mode;
-     * change the axis's `mode` to `interpolate_linear` or leave the function out.
+     * A 26.4 `upscale` density function gives an axis a `cell_size` outside 1 to 64, the range
+     * Java's codec accepts. Give each axis a whole number in that range.
      */
-    UnsupportedUpscaleMode: {
-        message: '{path}: upscale mode {mode} is not implemented; only "interpolate_linear" is',
-        base: TypeError
-    },
-    /**
-     * A 26.4 `upscale` density function gives its x and z axes different cell sizes. The chunk
-     * sampler fills square horizontal cells, as every vanilla `upscale` uses, so give `x` and `z`
-     * the same `cell_size`.
-     */
-    UnevenUpscaleCells: {
-        message: '{path}: upscale cell sizes differ across x ({x}) and z ({z}); only equal sizes are implemented',
-        base: TypeError
-    },
-    /**
-     * A 26.4 `upscale` density function gives an axis a `cell_size` of zero or less. Interpolation
-     * divides by the cell size, so give each axis a positive whole number, as every vanilla
-     * `upscale` does.
-     */
-    NonPositiveUpscaleCell: {
-        message: '{path}: expected a positive upscale cell size, got {size}',
+    UpscaleCellSizeOutOfRange: {
+        message: '{path}: expected an upscale cell size from 1 to 64, got {size}',
         base: RangeError
+    },
+    /**
+     * A 26.4 `domain_warp` density function leaves `offset_x`, `offset_y` and `offset_z` all at
+     * zero, which Java's codec refuses because the function would sample its input unmoved. Give
+     * at least one of them a density function or a constant other than zero.
+     */
+    DomainWarpWithoutOffset: {
+        message: '{path}: a domain_warp needs at least one of offset_x, offset_y or offset_z',
+        base: TypeError
     },
     /**
      * A world generation file, from a datapack or the generated Java data, uses a float provider
