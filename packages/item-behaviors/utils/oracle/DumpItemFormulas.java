@@ -6,20 +6,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import net.minecraft.util.Mth;
-
 /**
  * Dumps golden vectors for the mining speed, break progress and attack damage formulas.
  *
  * The method bodies below are transcribed verbatim from the pinned, unobfuscated 26.3 server
- * jar, which this file compiles against: {@code Player.getDestroySpeed(BlockState)},
+ * jar: {@code Player.getDestroySpeed(BlockState)},
  * {@code BlockBehaviour.getDestroyProgress}, {@code Player.getAttackStrengthScale},
  * {@code Player.baseDamageScaleFactor} and the damage half of {@code Player.attack}. The jar's
  * versions take a level and a block state this dumper has no way to build, so the arithmetic is
  * copied and its inputs are passed in; the point of the vectors is that the JVM's float
  * arithmetic is what the TypeScript has to reproduce, not just the shape of the expression.
  *
- * {@code Mth.clamp} comes from the jar itself.
+ * It calls nothing in the jar, so it builds against every pinned release, and a release whose
+ * formulas changed needs its transcriptions updated by hand.
  */
 public final class DumpItemFormulas {
     /** {@code Player.getDestroySpeed}, with each attribute and effect passed in. */
@@ -71,7 +70,9 @@ public final class DumpItemFormulas {
     /** {@code Player.getAttackStrengthScale(0.5F)} over {@code getCurrentItemAttackStrengthDelay}. */
     private static float attackStrengthScale(int attackStrengthTicker, double attackSpeed) {
         float delay = (float) (1.0 / attackSpeed * 20.0);
-        return Mth.clamp((attackStrengthTicker + 0.5F) / delay, 0.0F, 1.0F);
+        // 26.3 calls Mth.clamp(FFF)F, which 26.4 removed for Math.clamp(FFF)F. They differ only on NaN
+        // and on -0.0, and the ticker plus 0.5 over a positive delay is neither.
+        return Math.clamp((attackStrengthTicker + 0.5F) / delay, 0.0F, 1.0F);
     }
 
     /** The damage half of {@code Player.attack}, with the enchanted delta passed in. */
