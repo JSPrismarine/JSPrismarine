@@ -12,6 +12,7 @@ import type { ItemHooks, ItemRegistry, ItemStack, ItemUseResult } from '@jsprism
 import { ItemStack as Stack, loadItemTypes } from '@jsprismarine/items';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { spawnEggBehavior } from './behaviors/placement';
 import { deferredItemFactory } from './items';
 import { registerVanillaItemBehaviors } from './registry';
 import type { TestWorld, TestWorldOptions } from './testing';
@@ -909,6 +910,19 @@ describe('placement', () => {
             testBlock('minecraft:water', { x: 0, y: 64, z: 0 }, { liquid_depth: 3 })
         );
         expect(flowing.performed('spawn-entity')[0]?.position).toEqual({ x: 0.5, y: 65, z: 0.5 });
+    });
+
+    it('leaves a boat that names its entity, as from 26.4, to the entity placement behavior', () => {
+        const context = {
+            world,
+            items,
+            components: { 'minecraft:entity_data': { id: 'minecraft:oak_chest_boat' } }
+        };
+        expect(spawnEggBehavior.create({ ...context, identifier: 'minecraft:oak_chest_boat' })).toEqual({});
+        expect(Object.keys(spawnEggBehavior.create({ ...context, identifier: 'minecraft:pig_spawn_egg' }))).toEqual([
+            'onUse',
+            'onUseOn'
+        ]);
     });
 
     it('spawns a boat with the wood it is made of as a variant', () => {
