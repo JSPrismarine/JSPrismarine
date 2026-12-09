@@ -449,7 +449,7 @@ jobs:
                   lookup-only: true
 
             # The Java data generator and the property dumper need a JDK of the jar's class file
-            # version. `sources.json` pins Java 26.3, whose `version.json` asks for 25.
+            # version. The default Java release `sources.json` pins, 26.4, asks for 25 in `version.json`.
             - name: ☕ Setup JDK
               if: ${{ steps.filter.outputs.tests == 'true' && steps.prepared.outputs.cache-hit != 'true' }}
               uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -514,6 +514,15 @@ jobs:
             - name: 🏭 Run the Java property dumper
               if: ${{ steps.filter.outputs.tests == 'true' && steps.prepared.outputs.cache-hit != 'true' }}
               run: pnpm --filter @jsprismarine/bedrock-data run dump:java
+
+            # The other pinned releases' inner jars, which the worldgen suites read when their
+            # vectors come from a release other than the default.
+            - name: 📦 Unpack every pinned Java server jar
+              if: ${{ steps.filter.outputs.tests == 'true' && steps.prepared.outputs.cache-hit != 'true' }}
+              run: |
+                  for release in $(jq -r '.javaServer.versions | keys[]' packages/bedrock-data/sources.json); do
+                      pnpm --filter @jsprismarine/bedrock-data run ensure:java-server --java "$release"
+                  done
 
             - name: 🔎 Check the Java goldens still match the jar
               if: ${{ steps.filter.outputs.tests == 'true' && steps.prepared.outputs.cache-hit != 'true' }}
@@ -821,8 +830,12 @@ jobs:
                   FILES_JSON
                   )
                   mkdir -p "$RUNNER_TEMP/parity-inputs"
-                  echo "::group::Java server jar"
-                  pnpm --filter @jsprismarine/bedrock-data run ensure:java-server
+                  # Every pinned release's jar: the worldgen suites read the jar of the release their
+                  # vectors come from, and fail when it is not unpacked.
+                  echo "::group::Java server jars"
+                  for release in $(jq -r '.javaServer.versions | keys[]' packages/bedrock-data/sources.json); do
+                      pnpm --filter @jsprismarine/bedrock-data run ensure:java-server --java "$release"
+                  done
                   echo "::endgroup::"
                   # The plan's files for this shard; an empty list means the changes reach no file, since
                   # files on the command line filter the run and none would run them all.
@@ -1143,6 +1156,10 @@ jobs:
                   data fetch:sources
                   data datagen:java
                   data dump:java
+                  # The preview runs the vanilla pack of the Bedrock protocol it pairs with, which
+                  # the prepared data holds only when that protocol is the default.
+                  paired="$(node --input-type=module -e "import { javaBedrockPair } from './packages/bedrock-data/src/sources.ts'; console.log(javaBedrockPair(process.env.PREVIEW).protocol)")"
+                  pnpm --filter @jsprismarine/bedrock-data run fetch:sources --protocol "$paired"
 
             # The files that declare a family the preview plays, from packages/parity/src/families.ts.
             # The real-data paths name the preview's Java data, so every loader reads the preview.

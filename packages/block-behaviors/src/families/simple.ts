@@ -37,9 +37,10 @@ const ore = (identifier: string, min: number, max: number, count = 1): OreDrop =
 /**
  * The drop of each ore, keyed by the bare name of the ore block, with the experience range each
  * `DropExperienceBlock` registration gives in Java's `Blocks`: none for the metals, which smelt
- * instead, and a range for the rest. Redstone ore's is `RedStoneOreBlock.spawnAfterBreak`'s own.
+ * instead, and a range for the rest. Redstone ore is a `DropExperienceBlock` from 26.4, where 26.3's
+ * `RedStoneOreBlock.spawnAfterBreak` dropped the same range itself.
  *
- * @javaSee RedStoneOreBlock.spawnAfterBreak
+ * @javaSee Blocks.REDSTONE_ORE
  */
 export const ORE_DROPS: Readonly<Record<string, OreDrop>> = {
     coal_ore: ore('minecraft:coal', 0, 2),

@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 
 import { LevelChunkWithLight, JavaHeightmapType, LightUpdate } from '../chunk/levelChunk';
-import { JAVA_PREVIEW_RELEASE, NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
+import { JAVA_PREVIEW_RELEASE, JAVA_RELEASES, NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
+import { SINCE_26_4, UNTIL_26_4 } from '../wire/javaGates';
 import type { JavaProtocol } from '../versions/javaRelease';
 import {
     AcknowledgeFinishConfiguration,
@@ -273,13 +274,19 @@ const roundTrip = <D extends JavaPacketDefinition>(
     expect(encodeJavaPacket(release, definition, read)).toEqual(frame);
 };
 
-/** The releases the samples run at: the newest, and the preview when one is dumped. */
+/** The releases the samples run at: every pinned release, and the preview when one is dumped. */
 const RELEASES: readonly JavaProtocol[] = [
-    NEWEST_JAVA_RELEASE,
-    ...(JAVA_PREVIEW_RELEASE === undefined || JAVA_PREVIEW_RELEASE === NEWEST_JAVA_RELEASE
+    ...JAVA_RELEASES,
+    ...(JAVA_PREVIEW_RELEASE === undefined || JAVA_RELEASES.includes(JAVA_PREVIEW_RELEASE)
         ? []
         : [JAVA_PREVIEW_RELEASE])
 ];
+
+/** The newest release in 26.3's layouts, whose samples below are 26.3's, if one is pinned. */
+const BEFORE_26_4 = RELEASES.find((release) => UNTIL_26_4.includedAt(release.protocolVersion));
+
+/** The newest release in 26.4's layouts, whose samples below are 26.4's, if one is pinned. */
+const FROM_26_4 = RELEASES.find((release) => SINCE_26_4.includedAt(release.protocolVersion));
 
 /** Payloads that read back the same at every release that has the packet. */
 const sample = <D extends JavaPacketDefinition>(definition: D, ...values: JavaPayload<D>[]): Sample => ({
@@ -492,13 +499,13 @@ const SAMPLES: readonly Sample[] = [
         verifyToken: Buffer.from([4, 5, 6, 7]),
         shouldAuthenticate: true
     }),
-    sampleAt(NEWEST_JAVA_RELEASE, EncryptionResponse, {
+    sampleAt(BEFORE_26_4, EncryptionResponse, {
         sharedSecret: Buffer.alloc(128, 1),
         verifyToken: Buffer.alloc(128, 2),
         publicKey: Buffer.alloc(0),
         signature: Buffer.alloc(INTEGRITY_DIGEST_BYTES)
     }),
-    sampleAt(JAVA_PREVIEW_RELEASE, EncryptionResponse, {
+    sampleAt(FROM_26_4, EncryptionResponse, {
         sharedSecret: Buffer.alloc(0),
         verifyToken: Buffer.alloc(0),
         publicKey: Buffer.alloc(44, 3),
@@ -514,7 +521,7 @@ const SAMPLES: readonly Sample[] = [
     sample(OptionsApplied, {}),
     sample(SetCompression, { threshold: 256 }),
     sample(SetupCompression, { threshold: 256 }),
-    sampleAt(NEWEST_JAVA_RELEASE, LoginSuccess, {
+    sampleAt(BEFORE_26_4, LoginSuccess, {
         uuid: STEVE,
         username: 'Steve',
         properties: [
@@ -524,7 +531,7 @@ const SAMPLES: readonly Sample[] = [
         sessionId: '83b77f6c-6c4b-4976-b32e-1c63c8d95583',
         options: 0
     }),
-    sampleAt(JAVA_PREVIEW_RELEASE, LoginSuccess, {
+    sampleAt(FROM_26_4, LoginSuccess, {
         uuid: STEVE,
         username: 'Steve',
         properties: [{ name: 'textures', value: 'e30=', signature: 'c2ln' }],
@@ -1049,7 +1056,7 @@ const SAMPLES: readonly Sample[] = [
     sample(SetHealth, { health: 20, food: 20, saturation: 5 }),
     sample(PlayerCombatKill, { playerId: 7, message: { translate: 'death.attack.fall', with: ['Steve'] } }),
     sample(ClientCommand, { action: ClientCommandAction.PerformRespawn }),
-    sampleAt(NEWEST_JAVA_RELEASE, Commands, {
+    sampleAt(BEFORE_26_4, Commands, {
         nodes: [
             {
                 kind: 'root',
@@ -1134,8 +1141,8 @@ const SAMPLES: readonly Sample[] = [
         ],
         rootIndex: 0
     }),
-    sampleAt(JAVA_PREVIEW_RELEASE, Commands, TREE_26_4),
-    sampleAt(JAVA_PREVIEW_RELEASE, ConfigurationCommands, TREE_26_4),
+    sampleAt(FROM_26_4, Commands, TREE_26_4),
+    sampleAt(FROM_26_4, ConfigurationCommands, TREE_26_4),
     sample(CommandSuggestion, { id: 3, command: '/give @p ' }),
     sample(GameRuleValues, {
         values: [
@@ -1409,8 +1416,8 @@ const SAMPLES: readonly Sample[] = [
         { motd: 'A server', icon: null },
         { motd: { translate: 'menu.server' }, icon: Buffer.from([0x89, 0x50]) }
     ),
-    sampleAt(NEWEST_JAVA_RELEASE, PlayTransfer, { host: 'play.example.org', port: 25_565, properties: [] }),
-    sampleAt(JAVA_PREVIEW_RELEASE, PlayTransfer, {
+    sampleAt(BEFORE_26_4, PlayTransfer, { host: 'play.example.org', port: 25_565, properties: [] }),
+    sampleAt(FROM_26_4, PlayTransfer, {
         host: 'play.example.org',
         port: 25_565,
         properties: [{ key: 'party', value: 'blue' }]
@@ -1498,7 +1505,7 @@ const SAMPLES: readonly Sample[] = [
     ),
     sample(SwingAnimation, { entityId: 8, hand: JavaHand.Off, animation: 'whack', duration: 6 }),
     // An impulse whose coordinates quantize exactly: one in each of the scale's units.
-    sampleAt(JAVA_PREVIEW_RELEASE, AddEntityMotion, { entityId: 12, impulse: { x: 1, y: 0, z: -1 } }),
+    sampleAt(FROM_26_4, AddEntityMotion, { entityId: 12, impulse: { x: 1, y: 0, z: -1 } }),
     sample(SetEntityMotion, { entityId: 7, velocity: { x: 0, y: 0, z: 0 } }),
     sample(ProjectilePower, { entityId: 9, power: 0.1 }),
     sample(PlayerCombatEnter, {}),
@@ -1526,7 +1533,7 @@ const SAMPLES: readonly Sample[] = [
         type: 'minecraft:sign',
         data: SIGN_DATA
     }),
-    sampleAt(NEWEST_JAVA_RELEASE, Explode, {
+    sampleAt(BEFORE_26_4, Explode, {
         center: { x: 0.5, y: 64, z: 0.5 },
         radius: 4,
         blockCount: 12,
@@ -1540,7 +1547,7 @@ const SAMPLES: readonly Sample[] = [
         playSound: true
     }),
     sampleAt(
-        JAVA_PREVIEW_RELEASE,
+        FROM_26_4,
         Explode,
         {
             center: { x: 0.5, y: 64, z: 0.5 },
@@ -1586,7 +1593,7 @@ describe('every Java packet goes both ways', () => {
                 (definition) =>
                     javaPacketIdIn(release, definition) !== undefined &&
                     !sampled.has(definition) &&
-                    !(release !== NEWEST_JAVA_RELEASE && UNSAMPLED.has(definition))
+                    !UNSAMPLED.has(definition)
             );
             expect(missing.map(({ name }) => name)).toEqual([]);
         }

@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { load, reportIdentifiers } from '@jsprismarine/packs';
+import { DEFAULT_JAVA_DATA_TARGET } from '@jsprismarine/packs/javaDataTarget';
 import { createPackIdentifierResolver } from './packIdentifierResolver';
 
 const resolver = createPackIdentifierResolver();
@@ -40,7 +41,7 @@ describe('createPackIdentifierResolver', () => {
     });
 
     it('resolves a server-side registry against the pinned Java census', () => {
-        expect(resolver.resolve('fluid', 'minecraft:flowing_water')).toBe('known');
+        expect(resolver.resolve('fluid', 'minecraft:water')).toBe('known');
         expect(resolver.resolve('villager_trade', 'minecraft:armorer/1/emerald_iron_boots')).toBe('known');
         expect(resolver.resolve('point_of_interest_type', 'minecraft:librarian')).toBe('known');
         expect(resolver.resolve('fluid', 'minecraft:custard')).toBe('unknown');
@@ -77,7 +78,9 @@ const writeDatapack = (files: Record<string, string>): string => {
 describe('reportIdentifiers with the mapping resolver', () => {
     it('reports each referenced identifier with the mapping tables verdict', () => {
         const pack = writeDatapack({
-            'pack.mcmeta': JSON.stringify({ pack: { min_format: 121, max_format: 121 } }),
+            'pack.mcmeta': JSON.stringify({
+                pack: { min_format: DEFAULT_JAVA_DATA_TARGET.format[0], max_format: DEFAULT_JAVA_DATA_TARGET.format[0] }
+            }),
             'data/fixture/loot_table/arrows.json': JSON.stringify({
                 pools: [
                     {

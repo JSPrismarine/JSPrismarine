@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import type { IdentifierResolver } from './identifiers';
 import { reportIdentifiers, unknownResolver } from './identifiers';
+import { DEFAULT_JAVA_DATA_TARGET } from './javaDataTarget';
 import { load } from './load';
 
 const temporaryDirs: string[] = [];
@@ -23,7 +24,9 @@ const writeDatapack = (files: Record<string, string>): string => {
     return root;
 };
 
-const MCMETA = JSON.stringify({ pack: { min_format: 121, max_format: 121 } });
+const MCMETA = JSON.stringify({
+    pack: { min_format: DEFAULT_JAVA_DATA_TARGET.format[0], max_format: DEFAULT_JAVA_DATA_TARGET.format[0] }
+});
 
 const fixturePack = (): string =>
     writeDatapack({

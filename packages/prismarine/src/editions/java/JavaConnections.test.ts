@@ -80,10 +80,13 @@ import {
     LoginDisconnect,
     LoginStart,
     LoginSuccess,
-    SetCompression
+    SetCompression,
+    SetupCompression
 } from '@jsprismarine/protocol/java/packet/login';
+import { javaPacketIdIn } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import { PingRequest, PongResponse, StatusRequest, StatusResponse } from '@jsprismarine/protocol/java/packet/status';
-import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
+import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
+import { JAVA_RELEASES, NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { javaClient } from '../../testing/javaClient.test-utils';
@@ -107,6 +110,33 @@ import type { JavaProfile } from './javaAuth';
 import { offlineUuid, serverHash } from '@jsprismarine/protocol/java/javaIdentity';
 import { JavaConnections } from './JavaConnections';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
+
+/**
+ * Whether a release logs in with `Setup Compression`, as 26.4 does, where 26.3's `Set Compression`
+ * turns compression on at once and an online login encrypts with the server's RSA key.
+ */
+const setsUpCompression = (release: JavaProtocol): boolean => javaPacketIdIn(release, SetupCompression) !== undefined;
+
+/** The newest release with 26.3's RSA login, which its own tests below log in with, if one is pinned. */
+const RSA_RELEASE = JAVA_RELEASES.find((release) => !setsUpCompression(release));
+
+/** The compression packet the newest release's login names its threshold in. */
+const COMPRESSION = setsUpCompression(NEWEST_JAVA_RELEASE) ? SetupCompression : SetCompression;
+
+/**
+ * Takes an offline login from `Login Start` on through `Login Acknowledged`, as a client of the
+ * newest release does: 26.4 acknowledges uncompressed and compresses after, 26.3 compresses from
+ * `Set Compression` on.
+ * @returns The `Login Success` the server sent.
+ */
+const finishOfflineLogin = async (java: Awaited<ReturnType<typeof javaClient>>) => {
+    const { threshold } = await java.receive(COMPRESSION);
+    if (COMPRESSION === SetCompression) java.compress(threshold);
+    const success = await java.receive(LoginSuccess);
+    java.send(LoginAcknowledged, {});
+    java.compress(threshold);
+    return success;
+};
 
 /** What the test worlds tell a joining client: vanilla's three dimensions and the default rules. */
 const JOIN_SETTINGS = {
@@ -229,30 +259,46 @@ describe('JavaConnections', () => {
         await java.closed;
     });
 
-    it('logs an offline player in under the UUID their name gives, compressed from Set Compression on', async () => {
+    it('logs an offline player in under the UUID their name gives', async () => {
         const port = await listen();
         const java = await javaClient(port);
 
         java.send(Intention, handshake(ClientIntent.Login, port));
         java.send(LoginStart, { name: 'Steve', profileId: offlineUuid('Steve') });
-        const { threshold } = await java.receive(SetCompression);
-        java.compress(threshold);
-        const success = await java.receive(LoginSuccess);
-        java.send(LoginAcknowledged, {});
+        const success = await finishOfflineLogin(java);
 
         expect(success).toMatchObject({ uuid: offlineUuid('Steve'), username: 'Steve', properties: [] });
         expect(asked).toEqual([]);
         java.destroy();
     });
 
+    it.runIf(RSA_RELEASE !== undefined)(
+        "logs a 26.3 client in offline, compressed from Set Compression on, beside the newest release's",
+        async () => {
+            // `runIf` skips the test without one; this narrows it for the compiler.
+            const release = RSA_RELEASE;
+            if (release === undefined) return;
+            const port = await listen();
+            const java = await javaClient(port, release);
+
+            java.send(Intention, handshake(ClientIntent.Login, port, release.protocolVersion));
+            java.send(LoginStart, { name: 'Steve', profileId: offlineUuid('Steve') });
+            const { threshold } = await java.receive(SetCompression);
+            java.compress(threshold);
+            const success = await java.receive(LoginSuccess);
+            java.send(LoginAcknowledged, {});
+
+            expect(success).toMatchObject({ uuid: offlineUuid('Steve'), username: 'Steve', properties: [] });
+            java.destroy();
+        }
+    );
+
     /** A client logged in offline and acknowledged, at the start of its configuration phase. */
     const configuring = async (port: number) => {
         const java = await javaClient(port);
         java.send(Intention, handshake(ClientIntent.Login, port));
         java.send(LoginStart, { name: 'Steve', profileId: offlineUuid('Steve') });
-        java.compress((await java.receive(SetCompression)).threshold);
-        await java.receive(LoginSuccess);
-        java.send(LoginAcknowledged, {});
+        await finishOfflineLogin(java);
         return java;
     };
 
@@ -873,41 +919,47 @@ describe('JavaConnections', () => {
         expect(offlineUuid('Notch')).toBe('b50ad385-829d-3141-a216-7e7d7539ba7f');
     });
 
-    it('logs an online player in with the profile Mojang holds, encrypted from the encryption response on', async () => {
-        const mojang: JavaProfile = {
-            id: '069a79f4-44e9-4726-a5be-fca90e38aaf5',
-            name: 'Notch',
-            properties: [{ name: 'textures', value: 'e30=', signature: 'c2ln' }]
-        };
-        const port = await listen({ onlineMode: true, mojang });
-        const java = await javaClient(port);
+    it.runIf(RSA_RELEASE !== undefined)(
+        'logs a 26.3 player in online with the profile Mojang holds, encrypted from the encryption response on',
+        async () => {
+            // `runIf` skips the test without one; this narrows it for the compiler.
+            const release = RSA_RELEASE;
+            if (release === undefined) return;
+            const mojang: JavaProfile = {
+                id: '069a79f4-44e9-4726-a5be-fca90e38aaf5',
+                name: 'Notch',
+                properties: [{ name: 'textures', value: 'e30=', signature: 'c2ln' }]
+            };
+            const port = await listen({ onlineMode: true, mojang });
+            const java = await javaClient(port, release);
 
-        java.send(Intention, handshake(ClientIntent.Login, port));
-        java.send(LoginStart, { name: 'Notch', profileId: mojang.id });
-        const request = await java.receive(EncryptionRequest);
-        const secret = randomBytes(16);
-        const key = {
-            key: request.publicKey,
-            format: 'der' as const,
-            type: 'spki' as const,
-            padding: constants.RSA_PKCS1_PADDING
-        };
-        java.send(
-            EncryptionResponse,
-            rsaEncryptionResponse(publicEncrypt(key, secret), publicEncrypt(key, request.verifyToken))
-        );
-        java.encrypt(secret);
-        java.compress((await java.receive(SetCompression)).threshold);
+            java.send(Intention, handshake(ClientIntent.Login, port, release.protocolVersion));
+            java.send(LoginStart, { name: 'Notch', profileId: mojang.id });
+            const request = await java.receive(EncryptionRequest);
+            const secret = randomBytes(16);
+            const key = {
+                key: request.publicKey,
+                format: 'der' as const,
+                type: 'spki' as const,
+                padding: constants.RSA_PKCS1_PADDING
+            };
+            java.send(
+                EncryptionResponse,
+                rsaEncryptionResponse(publicEncrypt(key, secret), publicEncrypt(key, request.verifyToken))
+            );
+            java.encrypt(secret);
+            java.compress((await java.receive(SetCompression)).threshold);
 
-        expect(request).toMatchObject({ serverId: '', shouldAuthenticate: true });
-        expect(await java.receive(LoginSuccess)).toMatchObject({
-            uuid: mojang.id,
-            username: 'Notch',
-            properties: mojang.properties
-        });
-        expect(asked).toEqual([{ name: 'Notch', hash: serverHash('', secret, request.publicKey) }]);
-        java.destroy();
-    });
+            expect(request).toMatchObject({ serverId: '', shouldAuthenticate: true });
+            expect(await java.receive(LoginSuccess)).toMatchObject({
+                uuid: mojang.id,
+                username: 'Notch',
+                properties: mojang.properties
+            });
+            expect(asked).toEqual([{ name: 'Notch', hash: serverHash('', secret, request.publicKey) }]);
+            java.destroy();
+        }
+    );
 
     it('refuses a login the server turns away in vanilla words, before compression', async () => {
         transport = new TcpTransport(new ConnectionIds(), quiet);
@@ -998,11 +1050,14 @@ describe('JavaConnections', () => {
         ]);
     });
 
-    it('refuses a player Mojang has no record of joining', async () => {
+    it.runIf(RSA_RELEASE !== undefined)('refuses a 26.3 player Mojang has no record of joining', async () => {
+        // `runIf` skips the test without one; this narrows it for the compiler.
+        const release = RSA_RELEASE;
+        if (release === undefined) return;
         const port = await listen({ onlineMode: true });
-        const java = await javaClient(port);
+        const java = await javaClient(port, release);
 
-        java.send(Intention, handshake(ClientIntent.Login, port));
+        java.send(Intention, handshake(ClientIntent.Login, port, release.protocolVersion));
         java.send(LoginStart, { name: 'Notch', profileId: offlineUuid('Notch') });
         const request = await java.receive(EncryptionRequest);
         const secret = randomBytes(16);
@@ -1028,7 +1083,9 @@ describe('JavaConnections', () => {
         const port = await listen();
         const java = await javaClient(port);
 
-        java.send(Intention, handshake(ClientIntent.Login, port, NEWEST_JAVA_RELEASE.protocolVersion - 1));
+        // Older than every release the server speaks.
+        const older = Math.min(...JAVA_RELEASES.map(({ protocolVersion }) => protocolVersion)) - 1;
+        java.send(Intention, handshake(ClientIntent.Login, port, older));
 
         expect(JSON.parse((await java.receive(LoginDisconnect)).reason)).toEqual({
             translate: 'multiplayer.disconnect.outdated_client',
@@ -1096,7 +1153,7 @@ describe('JavaConnections', () => {
         );
         expect(url.searchParams.get('body')).toContain('- Join phase: configuration');
         // The packets the server sent before the client hung up.
-        expect(url.searchParams.get('body')).toContain('Set Compression');
+        expect(url.searchParams.get('body')).toContain(COMPRESSION.name);
         // The issue is public, so it does not name the player.
         expect(url.searchParams.get('body')).not.toContain('Steve');
     });
@@ -1157,8 +1214,7 @@ describe('JavaConnections session id', () => {
                 intent: ClientIntent.Login
             });
             java.send(LoginStart, { name, profileId: offlineUuid(name) });
-            java.compress((await java.receive(SetCompression)).threshold);
-            const { sessionId } = await java.receive(LoginSuccess);
+            const { sessionId } = await finishOfflineLogin(java);
             java.destroy();
             return sessionId;
         };

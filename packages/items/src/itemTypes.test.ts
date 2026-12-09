@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 /** The pins the table was generated from. */
 const sources = JSON.parse(readFileSync(join(import.meta.dirname, '../../bedrock-data/sources.json'), 'utf8')) as {
-    javaServer: { defaultVersion: string };
+    javaServer: { defaultVersion: string; versions: Record<string, { bedrockProtocol?: number }> };
     bds: { defaultProtocolVersion: number; versions: Record<string, { serverVersion: string }> };
 };
 
@@ -36,10 +36,13 @@ describe('the generated item type table', () => {
     });
 
     it('is pinned to the versions the sources name', () => {
-        expect(itemTypesTable.javaVersion).toBe(sources.javaServer.defaultVersion);
-        expect(itemTypesTable.bedrockVersion).toBe(
-            sources.bds.versions[String(sources.bds.defaultProtocolVersion)]?.serverVersion
-        );
+        // A pinned release, and the Bedrock release it pairs with: its own protocol when its entry
+        // names one, else the default. The package exports the release paired with the Bedrock
+        // default, which trails the Java default while the Bedrock default has not reached its drop.
+        const release = sources.javaServer.versions[itemTypesTable.javaVersion];
+        expect(release).toBeDefined();
+        const paired = release?.bedrockProtocol ?? sources.bds.defaultProtocolVersion;
+        expect(itemTypesTable.bedrockVersion).toBe(sources.bds.versions[String(paired)]?.serverVersion);
         reportProgress(
             `Item type table covers ${Object.keys(itemTypesTable.items).length} Bedrock identifiers and ${itemTypesTable.javaItemCount} Java items.`
         );

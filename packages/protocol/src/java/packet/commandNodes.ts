@@ -140,8 +140,8 @@ const context: PropertiesCodec = {
 };
 
 /**
- * 26.3's parsers that write properties; every other parser writes none.
- * @javaSee ArgumentTypeInfos.bootstrap
+ * 26.3's parsers that write properties; every other parser writes none. 26.3's
+ * `ArgumentTypeInfos.bootstrap` registers them, which the default release's jar lacks.
  */
 const PROPERTIES: ReadonlyMap<string, PropertiesCodec> = new Map([
     ['brigadier:float', range(float, same, same)],
@@ -202,8 +202,8 @@ const PROPERTIES: ReadonlyMap<string, PropertiesCodec> = new Map([
 /**
  * 26.4's argument types that write fields; every other type is a singleton that writes none.
  * `minecraft:pattern`, a regular expression and an optional message, is left out: no vanilla
- * command uses it, and the server sends none. 26.4's `SerializableArgumentTypes.bootstrap`
- * registers them.
+ * command uses it, and the server sends none.
+ * @javaSee SerializableArgumentTypes.bootstrap
  */
 const PROPERTIES_26_4: ReadonlyMap<string, PropertiesCodec> = new Map([
     ['minecraft:float', range(float, same, same)],
@@ -264,8 +264,8 @@ const nodeName = javaString(32_767);
 /**
  * A custom suggestion: the provider's identifier in 26.3, and from 26.4 its id in
  * `minecraft:command_suggestion_type` followed by its fields, which only `minecraft:literal` has,
- * as 26.4's `SerializableSuggestionTypes.STREAM_CODEC` writes it. The tags here resolve in the
- * default release's jar, which lacks these 26.4 classes, so they are named in prose.
+ * as 26.4's `SerializableSuggestionTypes.STREAM_CODEC` writes it.
+ * @javaSource SerializableSuggestionTypes.STREAM_CODEC
  */
 const customSuggestion: WireType<JavaCustomSuggestion> = custom<JavaCustomSuggestion>(
     'Custom Suggestion',

@@ -3,11 +3,17 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { decodeJavaPacket, encodeJavaPacket, readJavaPacketId, javaPacketId } from '../packet/JavaPacket';
-import { NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
-import { BLOCK_STATES } from '../versions/newest';
-import { CONFIGURATION } from '../versions/newest';
+import { TABLES } from '../versions/26.3/tables';
+import { JAVA_RELEASES } from '../versions/javaReleases';
 import { decodeSections, encodeSections, LevelChunkWithLight } from './levelChunk';
 import { biomesKind, blockStatesKind, unpackHeightmap } from './palettedContainer';
+
+/**
+ * The release the fixture was captured from, 26.3, whose block state ids and biome registry it
+ * holds, so the test reads it with that release's own tables rather than the newest release's.
+ */
+const RELEASE = JAVA_RELEASES.find(({ tables }) => tables === TABLES)!;
+const { BLOCK_STATES, CONFIGURATION } = TABLES;
 
 /** The chunk at (0, -1) of a vanilla 26.3 flat world, as the server sent it, without its packet id. */
 const vanilla = Buffer.from(
@@ -20,8 +26,8 @@ const kinds = { blocks: blockStatesKind(BLOCK_STATES.size), biomes: biomesKind(b
 
 /** The fixture read through the packet definition. */
 const read = () => {
-    const frame = Buffer.concat([Buffer.from([javaPacketId(NEWEST_JAVA_RELEASE, LevelChunkWithLight)]), vanilla]);
-    return decodeJavaPacket(NEWEST_JAVA_RELEASE, LevelChunkWithLight, readJavaPacketId(frame).body);
+    const frame = Buffer.concat([Buffer.from([javaPacketId(RELEASE, LevelChunkWithLight)]), vanilla]);
+    return decodeJavaPacket(RELEASE, LevelChunkWithLight, readJavaPacketId(frame).body);
 };
 
 describe('LevelChunkWithLight', () => {
@@ -59,7 +65,7 @@ describe('LevelChunkWithLight', () => {
         const chunk = read();
         const sections = decodeSections(chunk.data, 24, kinds);
 
-        const written = encodeJavaPacket(NEWEST_JAVA_RELEASE, LevelChunkWithLight, {
+        const written = encodeJavaPacket(RELEASE, LevelChunkWithLight, {
             ...chunk,
             data: encodeSections(sections, kinds)
         });

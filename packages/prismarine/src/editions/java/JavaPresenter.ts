@@ -931,8 +931,8 @@ export const javaGameModeOf = (gamemode: Gametype): number =>
 
 /**
  * The game mode a Java game mode id names, by Bedrock's numbers. An id past Java's four is
- * survival, as Java's `GameType.BY_ID` reads it.
- * @javaSee GameType.BY_ID
+ * survival, as Java's `GameType.byId` reads it.
+ * @javaSee GameType.byId
  */
 export const gametypeOfJava = (mode: number): Gametype =>
     mode === 3
@@ -1381,7 +1381,7 @@ export class JavaPresenter implements SessionPresenter {
      * A hanging entity's facing goes in the packet's data. A Java client hangs a painting by it
      * and throws, dropping the connection, on one that is not horizontal, so a painting whose
      * facing is not yet logged must not be sent with the default 0, which is down.
-     * @javaSee Painting.recreateFromPacket
+     * @javaSee HangingEntity.recreateFromPacket
      */
     public async showEntity(entity: ShownEntity): Promise<void> {
         const facts = entity.describe?.();

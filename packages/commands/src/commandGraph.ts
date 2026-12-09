@@ -15,8 +15,9 @@ import { javaParserOf } from './javaParsers';
 
 /**
  * The suggestion provider that has the client ask the server, which is how a Java client completes
- * an argument whose values only the server knows.
- * @javaSee SuggestionProviders.ASK_SERVER
+ * an argument whose values only the server knows. 26.3 named it in `SuggestionProviders.ASK_SERVER`,
+ * and 26.4 registers it in `minecraft:command_suggestion_type`.
+ * @javaSee AskServer.TYPE
  */
 export const ASK_SERVER = 'minecraft:ask_server';
 

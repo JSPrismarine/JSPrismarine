@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { DEFAULT_JAVA_DATA_TARGET } from '@jsprismarine/packs/javaDataTarget';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { buildServerContent } from './ServerContent';
@@ -16,7 +17,12 @@ afterAll(() => {
 const writeDatapack = (files: Record<string, string>): string => {
     const root = mkdtempSync(join(tmpdir(), 'jsp-unmapped-'));
     temporaryDirs.push(root);
-    writeFileSync(join(root, 'pack.mcmeta'), JSON.stringify({ pack: { min_format: 121, max_format: 121 } }));
+    writeFileSync(
+        join(root, 'pack.mcmeta'),
+        JSON.stringify({
+            pack: { min_format: DEFAULT_JAVA_DATA_TARGET.format[0], max_format: DEFAULT_JAVA_DATA_TARGET.format[0] }
+        })
+    );
     for (const [path, text] of Object.entries(files)) {
         const absolute = join(root, ...path.split('/'));
         mkdirSync(dirname(absolute), { recursive: true });
@@ -91,7 +97,7 @@ describe('the Java identifier check', () => {
             'data/fixture/loot_table/lossy.json': lootTable('minecraft:spectral_arrow'),
             'data/fixture/predicate/wet.json': JSON.stringify({
                 type: 'minecraft:location_check',
-                predicate: { fluid: 'minecraft:flowing_water' }
+                predicate: { fluid: 'minecraft:water' }
             })
         });
 

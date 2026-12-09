@@ -119,7 +119,7 @@
             "vanilla Java textures from; it caches as `java-client/<release>/client.jar`. Nothing",
             "else downloads it."
         ],
-        "defaultVersion": "26.3",
+        "defaultVersion": "26.4",
         "versions": {
             "26.3": {
                 "url": "https://piston-data.mojang.com/v1/objects/33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c/server.jar",
@@ -131,19 +131,25 @@
                     "sha1": "e877b6a07acd633fb3bb475002175cec036e7b87",
                     "sha256": "4508d006323f24fa02876310c192d739af56516eb259000ac50f0909a68c9a2d",
                     "sizeInBytes": 41483720
-                }
+                },
+                "bedrockProtocol": 2225
             },
-            "26.4-rc-1": {
+            "26.4": {
                 "$comment": [
-                    "Java Edition 26.4-rc-1, the preview, pinned by `java:track`.",
-                    "URLs, sha1s and sizes from the version's piston-meta package; sha256 measured on 2026-12-04.",
-                    "Replaced, not kept beside, when a later pre-release ships or the release does."
+                    "Java Edition 26.4, the default release, pinned by `java:track`.",
+                    "URLs, sha1s and sizes from the version's piston-meta package; sha256 measured on 2026-12-09."
                 ],
-                "preview": true,
-                "url": "https://piston-data.mojang.com/v1/objects/5beed0a6d37bae91cc6553a71298a7c3db0af5e8/server.jar",
-                "sha1": "5beed0a6d37bae91cc6553a71298a7c3db0af5e8",
-                "sha256": "3cff384938333e76ad06c2d33ba15f9a9addf6e284b9ab40d9879037f4e10a1b",
-                "sizeInBytes": 64186483
+                "url": "https://piston-data.mojang.com/v1/objects/61082a6d523bb729ae1e775a0c3c74bdee576c27/server.jar",
+                "sha1": "61082a6d523bb729ae1e775a0c3c74bdee576c27",
+                "sha256": "1b7108022d738aa558ae4834cc361f9fc0082f63b9d4962f21b191866e62465d",
+                "sizeInBytes": 64185881,
+                "client": {
+                    "url": "https://piston-data.mojang.com/v1/objects/4c2bf9e253762186ec9d85a4583ace96caa2a82e/client.jar",
+                    "sha1": "4c2bf9e253762186ec9d85a4583ace96caa2a82e",
+                    "sha256": "14299f656b8cd21c26192296a43617c345479f7223e7e58b5383c90e3c459bb3",
+                    "sizeInBytes": 42626456
+                },
+                "bedrockProtocol": 2259
             }
         }
     },

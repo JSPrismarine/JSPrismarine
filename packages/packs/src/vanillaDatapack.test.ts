@@ -132,12 +132,32 @@ describe.skipIf(!enabled)('the vanilla 26.3 datapack', { tags: ['real-data'] }, 
         });
 
         expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
+        // Vanilla-mcdoc's fluid state schema has no 26.4 `source` key yet, which names a source
+        // fluid where 26.3 named the `flowing_*` fluid.
+        const fluidSource = (path: string, at: string) =>
+            expect.objectContaining({
+                severity: 'warning',
+                code: 'definition.schema',
+                path,
+                message: expect.stringContaining(`${at}/state/source Unknown key`)
+            });
         expect(diagnostics).toEqual([
+            fluidSource(
+                'data/minecraft/enchantment/frost_walker.json',
+                '/effects/minecraft:location_changed/0/effect/predicate/predicates/2'
+            ),
             expect.objectContaining({
                 severity: 'warning',
                 code: 'definition.schema',
                 path: 'data/minecraft/recipe/map_extending.json',
                 message: expect.stringContaining('/result Missing key')
+            }),
+            // Vanilla-mcdoc's sulfur cube archetype schema has no 26.4 `location_based_effects` yet.
+            expect.objectContaining({
+                severity: 'warning',
+                code: 'definition.schema',
+                path: 'data/minecraft/sulfur_cube_archetype/cold.json',
+                message: expect.stringContaining('/location_based_effects Unknown key')
             }),
             // Vanilla-mcdoc's wolf sound schema has no `step_sound` yet, on
             // either the adult or the baby set.
@@ -153,6 +173,16 @@ describe.skipIf(!enabled)('the vanilla 26.3 datapack', { tags: ['real-data'] }, 
                 path: 'data/minecraft/wolf_sound_variant/angry.json',
                 message: expect.stringContaining('/baby_sounds/step_sound Unknown key')
             }),
+            fluidSource(
+                'data/minecraft/worldgen/feature/disk_grass.json',
+                '/state_provider/rules/0/if_true/predicate/predicates/1'
+            ),
+            fluidSource(
+                'data/minecraft/worldgen/feature/sulfur_pool.json',
+                '/features/1/placement/0/target_condition/predicates/1'
+            ),
+            fluidSource('data/minecraft/worldgen/placed_feature/disk_clay.json', '/placement/2/predicate'),
+            fluidSource('data/minecraft/worldgen/placed_feature/disk_sand.json', '/placement/3/predicate'),
             // Vanilla writes the NBT byte `1` where the schema types a boolean.
             expect.objectContaining({
                 severity: 'warning',

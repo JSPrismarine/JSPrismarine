@@ -112,9 +112,10 @@ const FORTRESS_CHEST_CHUNK = { x: 13, z: 9 };
  * The block names of {@link FORTRESS_CHEST_CHUNK}, hashed in y, x, z order.
  *
  * The Nether has no parity corpus yet, so this one chunk is the determinism check for it: a
- * change to the fortress, the Nether terrain or its decoration moves the digest.
+ * change to the fortress, the Nether terrain or its decoration moves the digest. It is the default
+ * release's, recorded when 26.4 became the default.
  */
-const FORTRESS_CHEST_CHUNK_DIGEST = '2a684d8a3c81ccd2545c5c3a649566262ce3bec42dccf28c866b6962ee7379e6';
+const FORTRESS_CHEST_CHUNK_DIGEST = 'bf34bb73d8f1ec0edf6b945130a643a009d2ab2e5245c873e4d3726713d43854';
 
 describe.skipIf(!enabled)('the structures the data-driven overworld generates', { tags: ['real-data'] }, () => {
     let generator: DataDrivenGenerator;

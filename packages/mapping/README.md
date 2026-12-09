@@ -140,9 +140,14 @@ still verifies each referenced identifier against the generated census.
 
 Each generated table lives under `src/tables/<release>/`, keyed by Java release id, beside a
 `pair.json` naming the Bedrock protocol `sources.json` pairs with that release: the default
-release with the default protocol, and a Java preview with the newest pinned Bedrock protocol: the
-Bedrock preview when one is pinned, else the newest Bedrock release. The package exports the default release's
-tables. `src/tables/dimensions.json` is hand-maintained and stays unversioned.
+release with the default protocol, and a Java preview with the Bedrock preview, or with the
+default protocol when no Bedrock preview is pinned. A release whose entry names a
+`bedrockProtocol` pairs with that protocol, as a default promoted before the Bedrock default
+reaches its game drop does. The package exports the tables of the release paired with the Bedrock
+default, since they map onto the Bedrock palette the server runs. While the Java default pairs with
+a newer Bedrock protocol than the Bedrock default, the exports trail the Java default, and they move
+to it when the Bedrock default reaches its pair. `src/tables/dimensions.json` is hand-maintained
+and stays unversioned.
 
 The generated tables are committed. They come from the pinned sources in
 `packages/bedrock-data/sources.json`: GeyserMC/mappings `blocks.nbt` (positional over Java block

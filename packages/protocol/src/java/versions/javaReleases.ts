@@ -8,29 +8,28 @@
  * of {@link JAVA_RELEASES}, and a server speaks {@link JAVA_PREVIEW_RELEASE} only when its content
  * is the preview.
  */
+import { PACKETS as PACKETS_26_4 } from './26.4/packets';
+import { RELEASE as RELEASE_26_4 } from './26.4/release';
+import { TABLES as TABLES_26_4 } from './26.4/tables';
 import { PACKETS as PACKETS_26_3 } from './26.3/packets';
 import { RELEASE as RELEASE_26_3 } from './26.3/release';
 import { TABLES as TABLES_26_3 } from './26.3/tables';
-import { PACKETS as PACKETS_26_4_RC_1 } from './26.4-rc-1/packets';
-import { RELEASE as RELEASE_26_4_RC_1 } from './26.4-rc-1/release';
-import { TABLES as TABLES_26_4_RC_1 } from './26.4-rc-1/tables';
 import type { JavaProtocol } from './javaRelease';
 
+/** Java Edition 26.3 and its packet ids. */
+const JAVA_26_3: JavaProtocol = { ...RELEASE_26_3, packets: PACKETS_26_3, tables: TABLES_26_3 };
+
 /** The newest release this server speaks, which a server list ping advertises. */
-export const NEWEST_JAVA_RELEASE: JavaProtocol = { ...RELEASE_26_3, packets: PACKETS_26_3, tables: TABLES_26_3 };
+export const NEWEST_JAVA_RELEASE: JavaProtocol = { ...RELEASE_26_4, packets: PACKETS_26_4, tables: TABLES_26_4 };
 
 /** Every release this server speaks, newest first. */
-export const JAVA_RELEASES: readonly JavaProtocol[] = [NEWEST_JAVA_RELEASE];
+export const JAVA_RELEASES: readonly JavaProtocol[] = [NEWEST_JAVA_RELEASE, JAVA_26_3];
 
 /**
  * The preview `sources.json` pins, which a server whose `content-java-version` names it speaks
  * instead of the releases, or undefined when no preview is dumped.
  */
-export const JAVA_PREVIEW_RELEASE: JavaProtocol | undefined = {
-    ...RELEASE_26_4_RC_1,
-    packets: PACKETS_26_4_RC_1,
-    tables: TABLES_26_4_RC_1
-};
+export const JAVA_PREVIEW_RELEASE: JavaProtocol | undefined = undefined;
 
 /** Each release's packet ids, by phase, direction and Mojang's name, which the packet paths are checked against. */
-export type JavaPacketTables = typeof PACKETS_26_3 | typeof PACKETS_26_4_RC_1;
+export type JavaPacketTables = typeof PACKETS_26_4 | typeof PACKETS_26_3;

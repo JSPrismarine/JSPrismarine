@@ -6,7 +6,9 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import {
     bedrockSamplesCacheFolder,
     defaultBdsCacheFolder,
-    javaServerCacheFolder
+    javaBedrockPair,
+    javaServerCacheFolder,
+    pinnedJavaReleases
 } from '@jsprismarine/bedrock-data/sources';
 import { VANILLA_BEHAVIOR_PACK_UUID } from '@jsprismarine/packs';
 
@@ -107,6 +109,47 @@ describe('resolvePackStack', () => {
                 uuids: [VANILLA_BEHAVIOR_PACK_UUID],
                 skipRegistries: ['recipes']
             }
+        ]);
+    });
+
+    it.each(pinnedJavaReleases)('reads the vanilla pack of the protocol Java %s pairs with', (release) => {
+        // Mojang ships one drop to both editions, so a server on an older Java release runs that
+        // drop's Bedrock content rather than the default's, which can hold entities and events
+        // the release never had.
+        const project = mkdtempSync(join(tmpdir(), 'jsp-pack-cache-'));
+        temporaryDirs.push(project);
+        const cache = join(project, 'node_modules', '.cache', 'jsprismarine');
+        const behaviorPacks = (version: string) => join(cache, 'bds', version, 'unpacked', 'behavior_packs');
+        const paired = `v${javaBedrockPair(release)?.protocol}`;
+        for (const version of new Set([defaultBdsCacheFolder, paired]))
+            mkdirSync(behaviorPacks(version), { recursive: true });
+        vi.stubEnv(PACK_STACK_ENV.vanillaBedrockPack, '');
+        vi.stubEnv(PACK_STACK_ENV.bedrockSamples, '/nowhere/samples');
+
+        const { stack } = resolvePackStack({
+            overlay: false,
+            javaVanilla: false,
+            javaVersion: release,
+            cacheRoot: cache
+        });
+
+        expect(stack.map((source) => source.path)).toEqual([behaviorPacks(paired)]);
+    });
+
+    it("reads the vanilla pack of the default release's pair when no release is named", () => {
+        const project = mkdtempSync(join(tmpdir(), 'jsp-pack-cache-'));
+        temporaryDirs.push(project);
+        const cache = join(project, 'node_modules', '.cache', 'jsprismarine');
+        const behaviorPacks = (version: string) => join(cache, 'bds', version, 'unpacked', 'behavior_packs');
+        const pairs = pinnedJavaReleases.map((release) => `v${javaBedrockPair(release)?.protocol}`);
+        for (const version of new Set(pairs)) mkdirSync(behaviorPacks(version), { recursive: true });
+        vi.stubEnv(PACK_STACK_ENV.vanillaBedrockPack, '');
+        vi.stubEnv(PACK_STACK_ENV.bedrockSamples, '/nowhere/samples');
+
+        const { stack } = resolvePackStack({ overlay: false, javaVanilla: false, cacheRoot: cache });
+
+        expect(stack.map((source) => source.path)).toEqual([
+            behaviorPacks(`v${javaBedrockPair(javaServerCacheFolder)?.protocol}`)
         ]);
     });
 

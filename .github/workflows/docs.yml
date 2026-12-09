@@ -89,7 +89,7 @@ jobs:
             # The Java data generator needs a JDK of the jar's class file version, and the parity
             # tracker reports "not measured" for every row whose Java or Bedrock sources are missing.
             # The caches use the test workflow's keys, so a master run reuses what it stored.
-            # `sources.json` pins Java 26.3, whose `version.json` asks for 25.
+            # The default Java release `sources.json` pins, 26.4, asks for 25 in `version.json`.
             - name: ☕ Setup JDK
               uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
               with:

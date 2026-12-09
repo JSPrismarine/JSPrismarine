@@ -1,7 +1,7 @@
 /**
  * The bare terrain a structure is laid out against.
  *
- * Java's `ChunkGenerator.getBaseHeight` and `getBaseColumn` answer from the noise alone: no
+ * Java's `ChunkGenerator.getFirstFreeHeight` and `getBaseColumn` answer from the noise alone: no
  * chunk is loaded, no surface rule has run and nothing has decorated. That is what lets a
  * village be laid out identically from any of the chunks it covers, and it is why a structure
  * never sees the grass the surface pass will put on top of the stone it settles onto.
@@ -17,7 +17,7 @@
  * again. A height query does not memoize the column it walked, because it stops at the first
  * block that matches and has no blocks below it to keep.
  *
- * @javaSee ChunkGenerator.getBaseHeight
+ * @javaSee ChunkGenerator.getFirstFreeHeight
  */
 import type { BlockState, HeightmapType } from '@jsprismarine/features';
 import type { NoiseGeneratorSettings, RandomState } from '@jsprismarine/worldgen';

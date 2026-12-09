@@ -25,10 +25,10 @@ export interface StructureLevel {
     readonly height: number;
     readonly seaLevel: number;
     /**
-     * Java's `ChunkGenerator.getBaseHeight`: the first y above the topmost block of the bare
+     * Java's `ChunkGenerator.getFirstFreeHeight`: the first y above the topmost block of the bare
      * noise terrain that matches the heightmap, with nothing decorated and no surface rule run.
      *
-     * @javaSee ChunkGenerator.getBaseHeight
+     * @javaSee ChunkGenerator.getFirstFreeHeight
      */
     baseHeight(x: number, z: number, heightmap: HeightmapType): number;
     /**

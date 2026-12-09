@@ -135,7 +135,7 @@ export const BABY_VILLAGER_SCHEDULE: Schedule = {
 /**
  * The point-of-interest types a villager works at, one for each profession that has a job site,
  * as Java's `PoiTypes` names them.
- * @javaSee PoiTypes.bootstrap
+ * @javaSee PoiTypes.register
  */
 export const JOB_SITE_POI_TYPES: readonly string[] = [
     'minecraft:armorer',

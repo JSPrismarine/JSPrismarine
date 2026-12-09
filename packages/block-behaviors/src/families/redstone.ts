@@ -482,7 +482,7 @@ const updateNeighborsOfNeighboringWires = (world: WorldActions, at: HookBlock['p
 /**
  * The experience breaking a sculk sensor gives.
  *
- * @javaSource SculkSensorBlock.spawnAfterBreak
+ * @javaSource DropExperienceEntityBlock.spawnAfterBreak
  */
 const SCULK_SENSOR_EXPERIENCE = { min: 5, max: 5 } as const;
 

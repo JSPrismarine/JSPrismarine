@@ -18,7 +18,14 @@ afterAll(() => {
     for (const dir of temporaryDirs) rmSync(dir, { recursive: true, force: true });
 });
 
-const MCMETA = JSON.stringify({ pack: { description: 'fixture', min_format: 121, max_format: 121 } });
+/** The default target's data pack format major, which a fixture pack declares to load clean. */
+const CURRENT = DEFAULT_JAVA_DATA_TARGET.format[0];
+/** A major past the default's, which only another target loads clean. */
+const NEWER = CURRENT + 1;
+/** A major before the default's, which an overlay for an older release names. */
+const OLDER = CURRENT - 14;
+
+const MCMETA = JSON.stringify({ pack: { description: 'fixture', min_format: CURRENT, max_format: CURRENT } });
 const RECIPE = JSON.stringify({ type: 'minecraft:crafting_shapeless', ingredients: [], result: {} });
 
 /** Writes a datapack folder from path-to-JSON-text entries. */
@@ -96,7 +103,7 @@ describe('datapack sources', () => {
         expect(definitions.recipesJava.get('fixture:ruby_sword')).toBeDefined();
     });
 
-    it('reports a format range that misses 121.0 but loads the pack anyway', () => {
+    it('reports a format range that misses the default target but loads the pack anyway', () => {
         const pack = writeDatapack({
             'pack.mcmeta': JSON.stringify({ pack: { pack_format: 61 } }),
             'data/fixture/recipe/old.json': RECIPE
@@ -117,15 +124,15 @@ describe('datapack sources', () => {
         expect(definitions.recipesJava.get('fixture:bare')).toBeDefined();
     });
 
-    it('applies only the overlays whose range covers 121.0, later entries winning', () => {
+    it('applies only the overlays whose range covers the default target, later entries winning', () => {
         const pack = writeDatapack({
             'pack.mcmeta': JSON.stringify({
-                pack: { min_format: 107, max_format: 121 },
+                pack: { min_format: OLDER, max_format: CURRENT },
                 overlays: {
                     entries: [
-                        { directory: 'first', min_format: 121, max_format: 121 },
-                        { directory: 'second', min_format: 121, max_format: 121 },
-                        { directory: 'older', min_format: 107, max_format: 107 }
+                        { directory: 'first', min_format: CURRENT, max_format: CURRENT },
+                        { directory: 'second', min_format: CURRENT, max_format: CURRENT },
+                        { directory: 'older', min_format: OLDER, max_format: OLDER }
                     ]
                 }
             }),
@@ -144,11 +151,11 @@ describe('datapack sources', () => {
         expect(definitions.recipesJava.get('fixture:older_only')).toBeUndefined();
     });
 
-    it('keeps a declared overlay directory out of the base view even when its range misses 121.0', () => {
+    it('keeps a declared overlay directory out of the base view even when its range misses the target', () => {
         const pack = writeDatapack({
             'pack.mcmeta': JSON.stringify({
-                pack: { min_format: 107, max_format: 121 },
-                overlays: { entries: [{ directory: 'older', min_format: 107, max_format: 107 }] }
+                pack: { min_format: OLDER, max_format: CURRENT },
+                overlays: { entries: [{ directory: 'older', min_format: OLDER, max_format: OLDER }] }
             }),
             'data/fixture/recipe/base.json': RECIPE,
             'older/data/fixture/recipe/older_only.json': RECIPE
@@ -160,15 +167,19 @@ describe('datapack sources', () => {
     });
 
     describe('under a Java data target other than the default', () => {
-        const preview: JavaDataTarget = { release: '26.4-snapshot-8', format: [127, 0], dataVersion: 5100 };
-        const packFor127 = (): string =>
+        const preview: JavaDataTarget = {
+            release: 'preview',
+            format: [NEWER, 0],
+            dataVersion: DEFAULT_JAVA_DATA_TARGET.dataVersion + 100
+        };
+        const packForNewer = (): string =>
             writeDatapack({
-                'pack.mcmeta': JSON.stringify({ pack: { min_format: 127, max_format: 127 } }),
+                'pack.mcmeta': JSON.stringify({ pack: { min_format: NEWER, max_format: NEWER } }),
                 'data/fixture/recipe/new.json': RECIPE
             });
 
-        it('loads a pack covering 127 clean when the target is 127.0', () => {
-            const { definitions, diagnostics } = load([{ kind: 'datapack', path: packFor127() }], {
+        it('loads a pack covering a newer format clean under a target of that format', () => {
+            const { definitions, diagnostics } = load([{ kind: 'datapack', path: packForNewer() }], {
                 strict: true,
                 java: preview
             });
@@ -177,8 +188,8 @@ describe('datapack sources', () => {
             expect(definitions.recipesJava.get('fixture:new')).toBeDefined();
         });
 
-        it('reports the same pack under the default target, 121.0', () => {
-            const pack = packFor127();
+        it('reports the same pack under the default target', () => {
+            const pack = packForNewer();
 
             expect(load([{ kind: 'datapack', path: pack }]).diagnostics).toMatchObject([
                 { severity: 'error', code: 'mcmeta.format-mismatch' }
@@ -188,14 +199,14 @@ describe('datapack sources', () => {
             ).toThrow(PackLoadError);
         });
 
-        it('applies the overlays that cover the target and not the ones that cover 121.0', () => {
+        it('applies the overlays that cover the target and not the ones that cover the default', () => {
             const pack = writeDatapack({
                 'pack.mcmeta': JSON.stringify({
-                    pack: { min_format: 121, max_format: 127 },
+                    pack: { min_format: CURRENT, max_format: NEWER },
                     overlays: {
                         entries: [
-                            { directory: 'current', min_format: 121, max_format: 121 },
-                            { directory: 'preview', min_format: 127, max_format: 127 }
+                            { directory: 'current', min_format: CURRENT, max_format: CURRENT },
+                            { directory: 'preview', min_format: NEWER, max_format: NEWER }
                         ]
                     }
                 }),
@@ -217,8 +228,8 @@ describe('datapack sources', () => {
     it('warns about a declared overlay directory the pack does not carry', () => {
         const pack = writeDatapack({
             'pack.mcmeta': JSON.stringify({
-                pack: { min_format: 121, max_format: 121 },
-                overlays: { entries: [{ directory: 'typod', min_format: 121, max_format: 121 }] }
+                pack: { min_format: CURRENT, max_format: CURRENT },
+                overlays: { entries: [{ directory: 'typod', min_format: CURRENT, max_format: CURRENT }] }
             }),
             'data/fixture/recipe/base.json': RECIPE
         });
@@ -238,8 +249,8 @@ describe('datapack sources', () => {
         // what it says, so the count is taken over the paths rather than over what was read.
         const pack = writeDatapack({
             'pack.mcmeta': JSON.stringify({
-                pack: { min_format: 121, max_format: 121 },
-                overlays: { entries: [{ directory: 'patch', min_format: 121, max_format: 121 }] }
+                pack: { min_format: CURRENT, max_format: CURRENT },
+                overlays: { entries: [{ directory: 'patch', min_format: CURRENT, max_format: CURRENT }] }
             }),
             'data/fixture/recipe/base.json': RECIPE,
             'patch/data/fixture/chat_type/shout.json': JSON.stringify({ chat: {} })
@@ -254,8 +265,8 @@ describe('datapack sources', () => {
         // pack's file at a higher priority, so the base copy is not read.
         const pack = writeDatapack({
             'pack.mcmeta': JSON.stringify({
-                pack: { min_format: 121, max_format: 121 },
-                overlays: { entries: [{ directory: 'patch', min_format: 121, max_format: 121 }] }
+                pack: { min_format: CURRENT, max_format: CURRENT },
+                overlays: { entries: [{ directory: 'patch', min_format: CURRENT, max_format: CURRENT }] }
             }),
             'data/fixture/tags/item/gems.json': JSON.stringify({ values: ['fixture:ruby'] }),
             'patch/data/fixture/tags/item/gems.json': JSON.stringify({ values: ['fixture:sapphire'] })

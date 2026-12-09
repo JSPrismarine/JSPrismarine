@@ -11,6 +11,30 @@ import { itemTypesTable } from '../tables';
 
 const registry = createItemComponentRegistry();
 
+/** What the catalog tests read of one release's generated item type table. */
+interface ReleaseTable {
+    readonly componentTypes: readonly string[];
+    readonly defaultCounts: Readonly<Record<string, number>>;
+    readonly javaItemCount: number;
+}
+
+/**
+ * Every pinned release's item type table. The catalog covers each release the server can load, so
+ * a component a newer release added, such as 26.4's `minecraft:dispense_behavior`, is registered
+ * while the package still exports an older release's table.
+ */
+const RELEASE_TABLES: readonly ReleaseTable[] = readdirSync(resolve(import.meta.dirname, '../tables'), {
+    withFileTypes: true
+})
+    .filter((entry) => entry.isDirectory())
+    // Generated JSON with the shape `ReleaseTable` names, read through those fields.
+    .map(
+        (entry) =>
+            JSON.parse(
+                readFileSync(resolve(import.meta.dirname, '../tables', entry.name, 'itemTypes.json'), 'utf8')
+            ) as ReleaseTable
+    );
+
 const bind = (name: string, value: unknown) =>
     registry.bind(name, value, {
         identifier: 'minecraft:test',
@@ -25,7 +49,9 @@ const accept = (name: string, value: unknown): unknown => {
 
 describe('the item component catalog', () => {
     it('registers every data component type the pinned Java registry report lists', () => {
-        expect([...ITEM_COMPONENT_NAMES].sort()).toEqual([...itemTypesTable.componentTypes].sort());
+        const registered = new Set(RELEASE_TABLES.flatMap((table) => table.componentTypes));
+        expect([...ITEM_COMPONENT_NAMES].sort()).toEqual([...registered].sort());
+        expect(itemTypesTable.componentTypes.every((name) => registered.has(name))).toBe(true);
         reportProgress(`${ITEM_COMPONENT_NAMES.length} item component types are registered.`);
     });
 
@@ -37,7 +63,7 @@ describe('the item component catalog', () => {
         expect(new Set(grouped).size).toBe(grouped.length);
         expect([...grouped].sort()).toEqual([...ITEM_COMPONENT_NAMES].sort());
 
-        const defaulted = new Set(Object.keys(itemTypesTable.defaultCounts));
+        const defaulted = new Set(RELEASE_TABLES.flatMap((table) => Object.keys(table.defaultCounts)));
         for (const component of [...UNIVERSAL_COMPONENTS, ...DEFAULTED_COMPONENTS]) {
             expect(defaulted.has(component.name)).toBe(true);
         }
@@ -48,8 +74,11 @@ describe('the item component catalog', () => {
     });
 
     it('gives every universal component a default on every Java item', () => {
-        for (const component of UNIVERSAL_COMPONENTS) {
-            expect(itemTypesTable.defaultCounts[component.name]).toBe(itemTypesTable.javaItemCount);
+        for (const table of RELEASE_TABLES) {
+            for (const component of UNIVERSAL_COMPONENTS) {
+                if (!table.componentTypes.includes(component.name)) continue;
+                expect(table.defaultCounts[component.name]).toBe(table.javaItemCount);
+            }
         }
     });
 

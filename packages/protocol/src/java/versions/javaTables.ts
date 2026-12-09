@@ -14,8 +14,12 @@ import type * as NEWEST from './newest';
 import type { JavaProtocol } from './javaRelease';
 import { NEWEST_JAVA_RELEASE } from './javaReleases';
 
-/** A release's tables, under the names `newest.ts` gives the newest release's. */
-export type JavaTables = typeof NEWEST;
+/**
+ * A release's tables, under the names `newest.ts` gives the newest release's. The English is any
+ * release's set of keys, since an older release kept pinned beside the newest lacks the keys the
+ * newest added; code that names a key reads `newest.ts` itself.
+ */
+export type JavaTables = Omit<typeof NEWEST, 'ENGLISH'> & { readonly ENGLISH: Readonly<Record<string, string>> };
 
 /** The release being encoded or decoded, while a packet is. */
 let current: Pick<JavaProtocol, 'protocolVersion' | 'tables'> | undefined;

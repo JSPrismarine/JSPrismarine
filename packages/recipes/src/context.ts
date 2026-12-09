@@ -26,18 +26,18 @@ export interface RecipeContext {
     readonly maxDamageOf?: (itemId: string) => number | undefined;
     /**
      * The packed 24-bit RGB value a dye color name such as `red` tints with,
-     * Java's `DyeColor.getTextureDiffuseColor`. Without it dyed armor keeps
-     * its old color.
+     * Java's `CommonColors.TEXTURE_TINT_COLORS` entry for it. Without it dyed
+     * armor keeps its old color.
      *
-     * @javaSee DyeColor.getTextureDiffuseColor
+     * @javaSee CommonColors.TEXTURE_TINT_COLORS
      */
     readonly dyeColorRgb?: (dyeColor: string) => number | undefined;
     /**
      * The packed 24-bit RGB value a dye color name gives a firework, Java's
-     * `DyeColor.getFireworkColor`, which differs from the tint for every dye.
-     * Without it a firework star records no colors.
+     * `FireworkExplosion.defaultFireworkTint`, which differs from the tint for
+     * every dye. Without it a firework star records no colors.
      *
-     * @javaSee DyeColor.getFireworkColor
+     * @javaSee FireworkExplosion.defaultFireworkTint
      */
     readonly dyeFireworkRgb?: (dyeColor: string) => number | undefined;
 }

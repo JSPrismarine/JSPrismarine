@@ -670,6 +670,11 @@
             "reason": "A Bedrock bed keeps its color in its block entity, which the map's terrain reader does not read, so every bed's foot is drawn in one color.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3699"
         },
+        "map-color:minecraft:spruce_wall_hanging_sign": {
+            "kind": "deferred",
+            "reason": "A held map draws a block, seen from above, in its Java map color in each state, and looks through a state with none to the block under it. Observed: a map draws it wood, Java podzol.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4232"
+        },
         "map-color:minecraft:white_bed": {
             "kind": "deferred",
             "reason": "A Bedrock bed keeps its color in its block entity, which the map's terrain reader does not read, so every bed's foot is drawn in one color.",
@@ -1431,13 +1436,6 @@
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3553"
         }
     },
-    "blocks.behavior@preview": {
-        "map-color:minecraft:spruce_wall_hanging_sign": {
-            "kind": "deferred",
-            "reason": "A held map draws a block, seen from above, in its Java map color in each state, and looks through a state with none to the block under it. Observed: a map draws it wood, Java podzol.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4232"
-        }
-    },
     "commands.tree": {
         "bedrock-overload:clear [player:SELECTION] [itemName:ITEM] [data:INT] [maxCount:INT]": {
             "kind": "deferred",
@@ -1870,6 +1868,11 @@
             "kind": "intentional",
             "reason": "Java game tests are a development tool, not gameplay.",
             "reference": "issue #2912"
+        },
+        "type-has-reader:minecraft:worldgen/density_function_type minecraft:domain_warp": {
+            "kind": "deferred",
+            "reason": "26.4's domain_warp density function has no reader yet; no vanilla function uses it.",
+            "reference": "issue #3280"
         }
     },
     "datapack.preview": {
@@ -2600,23 +2603,6 @@
             "reason": "The Java dump cannot tell a declared speed from the inherited 0.7 default, which 17 of the 93 types carry, and the client predicts the speed of a mob the player rides.",
             "reference": "Java minecraft:movement_speed in each type's createAttributes (packages/bedrock-data/src/jsp/java/26.3/entity_attributes.json); docs/adr/0001-entity-stat-authority.md"
         },
-        "spawns-on-a-clock:minecraft:ocelot": {
-            "kind": "intentional",
-            "reason": "Bedrock spawns an ocelot with two kittens one time in seven, where Java's ocelot spawns alone. The litter is part of how Bedrock composes a natural spawn, and docs/data-driven/parity.md category 7 keeps Bedrock's spawn model.",
-            "reference": "Java Chicken.aiStep and gameplay/chicken_lay, Armadillo.pickNextScuteDropTime and gameplay/armadillo_shed, CopperGolem.shear, Drowned.finalizeSpawn, Sniffer.spawnChildFromBreeding and WanderingTraderSpawner.spawn"
-        },
-        "summoned-baby:minecraft:wandering_trader": {
-            "kind": "deferred",
-            "reason": "Java's minecraft:wandering_trader can be a baby, but Bedrock's minecraft:wandering_trader has no minecraft:entity_born event and no baby group to give it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4169"
-        },
-        "warden-heartbeat:minecraft:warden": {
-            "kind": "intentional",
-            "reason": "The heartbeat is the client's sound and animation, which Java times on the client from the synced anger level: rendered presentation, category 1 of docs/data-driven/parity.md.",
-            "reference": "Java Warden.getHeartBeatDelay (40 - floor(clamp(anger / 80, 0, 1) * 30)) and Warden.tick, which runs it only on the client, read from the pinned jar"
-        }
-    },
-    "entities.behavior@preview": {
         "spawns-in-biome:minecraft:deep_frozen_ocean/minecraft:frostbite": {
             "kind": "deferred",
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:frostbite maps to no Bedrock entity.",
@@ -2717,6 +2703,11 @@
             "reason": "A mob in a biome's natural spawn list can spawn there. Observed: minecraft:frostbite maps to no Bedrock entity.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
+        "spawns-on-a-clock:minecraft:ocelot": {
+            "kind": "intentional",
+            "reason": "Bedrock spawns an ocelot with two kittens one time in seven, where Java's ocelot spawns alone. The litter is part of how Bedrock composes a natural spawn, and docs/data-driven/parity.md category 7 keeps Bedrock's spawn model.",
+            "reference": "Java Chicken.aiStep and gameplay/chicken_lay, Armadillo.pickNextScuteDropTime and gameplay/armadillo_shed, CopperGolem.shear, Drowned.finalizeSpawn, Sniffer.spawnChildFromBreeding and WanderingTraderSpawner.spawn"
+        },
         "sulfur-cube-archetype:minecraft:sulfur_cube/cold": {
             "kind": "deferred",
             "reason": "A sulfur cube that absorbs a block takes that archetype's bounciness, friction and air drag, floats when the archetype is buoyant, drags uniformly while it holds the block, and bounces off the floor by Java's restitution. Observed: bounciness 0 where Java's is 0.1; friction modifier 1 where Java's is 0.05; air drag modifier 1 where Java's is 0.01; on stone it kept 0.546 of its slide where Java keeps 0.9791; it bounced off the floor at 0 where Java bounces it at 0.0239.",
@@ -2727,10 +2718,20 @@
             "reason": "A mob summoned with the tag its class reads its age from, `Age` below zero or `IsBaby`, is a baby; the other tag makes none. Observed: minecraft:frostbite maps to no Bedrock entity.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
         },
+        "summoned-baby:minecraft:wandering_trader": {
+            "kind": "deferred",
+            "reason": "Java's minecraft:wandering_trader can be a baby, but Bedrock's minecraft:wandering_trader has no minecraft:entity_born event and no baby group to give it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4169"
+        },
         "trade-offers:minecraft:wandering_trader": {
             "kind": "deferred",
             "reason": "A villager of each profession and level, and a wandering trader, offer the items Java's trade sets offer. Observed: the wandering trader lacks minecraft:ice_crystal, minecraft:icicle.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "warden-heartbeat:minecraft:warden": {
+            "kind": "intentional",
+            "reason": "The heartbeat is the client's sound and animation, which Java times on the client from the synced anger level: rendered presentation, category 1 of docs/data-driven/parity.md.",
+            "reference": "Java Warden.getHeartBeatDelay (40 - floor(clamp(anger / 80, 0, 1) * 30)) and Warden.tick, which runs it only on the client, read from the pinned jar"
         }
     },
     "gameplay.datapack": {
@@ -3466,6 +3467,11 @@
             "reason": "The server applies no conduit power.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4017"
         },
+        "brewing-every-recipe:mechanic/brewing": {
+            "kind": "deferred",
+            "reason": "On the last tick of a brew, each bottle a brewing recipe takes with the ingredient above it turns into that recipe's result. Observed: the stand brews minecraft:brewing/lingering_potion_awkward_ice_ball brews no Bedrock potion, minecraft:brewing/lingering_potion_freezing_redstone: Bedrock holds no minecraft:freezing, minecraft:brewing/lingering_potion_water_ice_ball brews no Bedrock potion, minecraft:brewing/potion_awkward_ice_ball brews no Bedrock potion, minecraft:brewing/potion_freezing_gunpowder: Bedrock holds no minecraft:freezing and 8 more wrong.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
         "cartography-table-copies-maps:mechanic/cartography": {
             "kind": "defect",
             "reason": "A Java client's cartography table works; the server cannot read a Bedrock client's cartography table request, so it does nothing.",
@@ -3646,6 +3652,61 @@
             "reason": "Bedrock has no counterpart for this Java rule, so the client has no setting to show for it.",
             "reference": "Java 26.3 minecraft:game_rule registry and packages/commands/src/gamerules.ts"
         },
+        "recipe-crafts:recipe/minecraft:calcite_pillar": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:calcite_pillar_from_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:calcite_slab": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:calcite_slab_from_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:calcite_stairs": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:calcite_stairs_from_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:calcite_wall": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:calcite_wall_from_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:chiseled_packed_ice": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:chiseled_packed_ice_from_packed_ice_bricks_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:chiseled_packed_ice_from_packed_ice_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
         "recipe-crafts:recipe/minecraft:leather_boots_dyed": {
             "kind": "defect",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
@@ -3671,10 +3732,215 @@
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3690"
         },
+        "recipe-crafts:recipe/minecraft:packed_ice_brick_slab": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:packed_ice_brick_slab_from_packed_ice_bricks_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:packed_ice_brick_slab_from_packed_ice_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:packed_ice_brick_stairs": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:packed_ice_brick_stairs_from_packed_ice_bricks_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:packed_ice_brick_stairs_from_packed_ice_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:packed_ice_brick_wall": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:packed_ice_brick_wall_from_packed_ice_bricks_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:packed_ice_brick_wall_from_packed_ice_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:packed_ice_bricks": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:packed_ice_bricks_from_packed_ice_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_brick_slab": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_brick_slab_from_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_brick_slab_from_polished_calcite_bricks_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_brick_slab_from_polished_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_brick_stairs": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_brick_stairs_from_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_brick_stairs_from_polished_calcite_bricks_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_brick_stairs_from_polished_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_brick_wall": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_brick_wall_from_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_brick_wall_from_polished_calcite_bricks_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_brick_wall_from_polished_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_bricks": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_bricks_from_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_bricks_from_polished_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_from_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_slab": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_slab_from_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_slab_from_polished_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_stairs": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_stairs_from_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_stairs_from_polished_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_wall": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_wall_from_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:polished_calcite_wall_from_polished_calcite_stonecutting": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
         "recipe-crafts:recipe/minecraft:shield_decoration": {
             "kind": "defect",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3690"
+        },
+        "recipe-crafts:recipe/minecraft:snow_brick_slab": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:snow_brick_stairs": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:snow_brick_wall": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
+        },
+        "recipe-crafts:recipe/minecraft:snow_bricks": {
+            "kind": "deferred",
+            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
         },
         "recipe-crafts:recipe/minecraft:tipped_arrow": {
             "kind": "defect",
@@ -4241,282 +4507,15 @@
             "reason": "The server does not award this statistic or criterion yet.",
             "reference": "issue #3866"
         },
-        "villager-profession-trades:minecraft:mason": {
-            "kind": "defect",
-            "reason": "Every Java villager profession that trades has a trade table on the server. Observed: no trade table is named for the minecraft:mason profession.",
-            "reference": "Java 26.3 minecraft:villager_profession registry; Bedrock trading/*_trades.json"
-        }
-    },
-    "gameplay.mechanics@preview": {
-        "brewing-every-recipe:mechanic/brewing": {
-            "kind": "deferred",
-            "reason": "On the last tick of a brew, each bottle a brewing recipe takes with the ingredient above it turns into that recipe's result. Observed: the stand brews minecraft:brewing/lingering_potion_awkward_ice_ball brews no Bedrock potion, minecraft:brewing/lingering_potion_freezing_redstone: Bedrock holds no minecraft:freezing, minecraft:brewing/lingering_potion_water_ice_ball brews no Bedrock potion, minecraft:brewing/potion_awkward_ice_ball brews no Bedrock potion, minecraft:brewing/potion_freezing_gunpowder: Bedrock holds no minecraft:freezing and 8 more wrong.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:calcite_pillar": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:calcite_pillar_from_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:calcite_slab": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:calcite_slab_from_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:calcite_stairs": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:calcite_stairs_from_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:calcite_wall": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:calcite_wall_from_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:chiseled_packed_ice": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:chiseled_packed_ice_from_packed_ice_bricks_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:chiseled_packed_ice_from_packed_ice_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:packed_ice_brick_slab": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:packed_ice_brick_slab_from_packed_ice_bricks_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:packed_ice_brick_slab_from_packed_ice_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:packed_ice_brick_stairs": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:packed_ice_brick_stairs_from_packed_ice_bricks_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:packed_ice_brick_stairs_from_packed_ice_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:packed_ice_brick_wall": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:packed_ice_brick_wall_from_packed_ice_bricks_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:packed_ice_brick_wall_from_packed_ice_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:packed_ice_bricks": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:packed_ice_bricks_from_packed_ice_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_brick_slab": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_brick_slab_from_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_brick_slab_from_polished_calcite_bricks_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_brick_slab_from_polished_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_brick_stairs": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_brick_stairs_from_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_brick_stairs_from_polished_calcite_bricks_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_brick_stairs_from_polished_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_brick_wall": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_brick_wall_from_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_brick_wall_from_polished_calcite_bricks_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_brick_wall_from_polished_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_bricks": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_bricks_from_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_bricks_from_polished_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_from_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_slab": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_slab_from_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_slab_from_polished_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_stairs": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_stairs_from_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_stairs_from_polished_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_wall": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_wall_from_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:polished_calcite_wall_from_polished_calcite_stonecutting": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:snow_brick_slab": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:snow_brick_stairs": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:snow_brick_wall": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
-        "recipe-crafts:recipe/minecraft:snow_bricks": {
-            "kind": "deferred",
-            "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4230"
-        },
         "sleeping-skips-the-night:mechanic/sleeping": {
             "kind": "deferred",
             "reason": "Players asleep in the share the players_sleeping_percentage rule names skip the night after 100 ticks, waking to morning with the rain stopped; a bed takes a sleeper only at night or in a thunderstorm and with no monster nearby. Observed: the monsters that keep a player up miss minecraft:frostbite and add none.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4231"
+        },
+        "villager-profession-trades:minecraft:mason": {
+            "kind": "defect",
+            "reason": "Every Java villager profession that trades has a trade table on the server. Observed: no trade table is named for the minecraft:mason profession.",
+            "reference": "Java 26.3 minecraft:villager_profession registry; Bedrock trading/*_trades.json"
         }
     },
     "items.behavior": {
@@ -4736,18 +4735,7 @@
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4015"
         }
     },
-    "java.transcriptions": {
-        "preview:ClientboundHelloPacket.STREAM_CODEC": {
-            "kind": "deferred",
-            "reason": "ClientboundHelloPacket.STREAM_CODEC does not resolve: ClientboundHelloPacket.STREAM_CODEC: the jar holds no class ClientboundHelloPacket in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/login.ts then.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "preview:ClientboundLoginCompressionPacket.STREAM_CODEC": {
-            "kind": "deferred",
-            "reason": "ClientboundLoginCompressionPacket.STREAM_CODEC does not resolve: ClientboundLoginCompressionPacket.STREAM_CODEC: the jar holds no class ClientboundLoginCompressionPacket in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/login.ts then.",
-            "reference": "Java 26.4-rc-1"
-        }
-    },
+    "java.transcriptions": {},
     "protocol.bedrock-exchanges": {
         "v2259:respawn": {
             "kind": "defect",
@@ -5254,12 +5242,12 @@
             "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         },
-        "block:minecraft:ruined_portal_ocean@8,20:minecraft:magma_block#0a1a19b8": {
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:magma_block#63061cff": {
             "kind": "defect",
             "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         },
-        "block:minecraft:ruined_portal_ocean@8,20:minecraft:netherrack#28519f51": {
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:netherrack#d78161b5": {
             "kind": "defect",
             "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
@@ -5284,17 +5272,12 @@
             "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         },
-        "block:minecraft:village_taiga@-112,93:extra:minecraft:spruce_log#64691e86": {
+        "block:minecraft:village_taiga@-112,93:extra:minecraft:spruce_log#8d772887": {
             "kind": "defect",
             "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         },
-        "block:minecraft:village_taiga@-112,93:minecraft:cobblestone_wall#e6706646": {
-            "kind": "defect",
-            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
-        },
-        "block:minecraft:village_taiga@-112,93:minecraft:spruce_log#2ac95fde": {
+        "block:minecraft:village_taiga@-112,93:minecraft:spruce_log#745bfc75": {
             "kind": "defect",
             "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"

@@ -185,7 +185,7 @@ describe('Level', () => {
             expect(storedVersion(saved.folder)).toBe(newer.dataVersion);
 
             await expect(buildLevel('java-downgrade').level.enable()).rejects.toThrowError(
-                `the world java-downgrade was saved with Java data version ${newer.dataVersion}, newer than Java 26.3 (${DEFAULT_JAVA_DATA_TARGET.dataVersion})`
+                `the world java-downgrade was saved with Java data version ${newer.dataVersion}, newer than Java ${DEFAULT_JAVA_DATA_TARGET.release} (${DEFAULT_JAVA_DATA_TARGET.dataVersion})`
             );
 
             const reopened = buildLevel('java-downgrade', { javaTarget: newer });

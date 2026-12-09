@@ -249,7 +249,7 @@ rolling its nested entries takes the very context whose content view is being bu
 | --- | --- | --- |
 | `smeltingResult` | `furnace_smelt` | Indexed from the `minecraft:smelting` recipes you pass in. Without recipes the modifier reports and leaves the stack alone. |
 | `rollEntries` | `set_contents` | This package's own entry grammar, rolled against the same context. Always available. |
-| `dyeColors` | `set_random_dyes` | `DYE_COLORS`, the 16 `DyeColor.textureDiffuseColor` values of Java 26.3 in registry order. |
+| `dyeColors` | `set_random_dyes` | `DYE_COLORS`, the 16 dye tints of Java's `CommonColors.TEXTURE_TINT_COLORS` in registry order. |
 | `profileOf` | `fill_player_head` | The entity's own `minecraft:profile` component. Override with `profiles`. |
 | `explorationMap` | `exploration_map` | Your `structures` locator, or else the level view's `nearestStructure`, searched from the roll's `origin` with the modifier's `search_radius` and `skip_existing_chunks`. A roll whose level cannot search reports and leaves the stack alone; one with no `origin` leaves it alone silently, as Java does. When the search finds a structure, it writes a `minecraft:map_id` from your `mapIds` allocator, or else from the level view's `newMapId`, and a `minecraft:map_decorations` entry keyed `"+"` at rotation 180, matching Java's `addTargetDecoration`. With neither allocator the map has no id. |
 

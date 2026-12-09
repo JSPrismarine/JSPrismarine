@@ -4,7 +4,12 @@ import { beforeAll, it } from 'vitest';
 import { measureScenarios } from './behaviorScenarios.ts';
 import { FAMILIES } from './families.ts';
 import type { JavaReleaseData } from './javaReleaseDatapack.ts';
-import { javaReleaseData, javaReleaseDatapackScenarios, readJavaRelease } from './javaReleaseDatapack.ts';
+import {
+    javaReleaseData,
+    javaReleaseDatapackScenarios,
+    readJavaRelease,
+    UNREAD_JAVA_TYPES
+} from './javaReleaseDatapack.ts';
 import { describeFamily } from './measure.ts';
 
 /**
@@ -25,7 +30,11 @@ describeFamily(
         }, 120_000);
 
         it('loads strict and agrees with its registry report', () => {
-            measureScenarios(FAMILIES.datapackDefault, import.meta.filename, ...javaReleaseDatapackScenarios(data, []));
+            measureScenarios(
+                FAMILIES.datapackDefault,
+                import.meta.filename,
+                ...javaReleaseDatapackScenarios(data, UNREAD_JAVA_TYPES)
+            );
         });
     },
     { tags: ['real-data'] }

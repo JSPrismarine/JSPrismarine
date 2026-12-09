@@ -68,6 +68,7 @@ const contentPackPaths = (): string[] => {
     try {
         const settings = readContentSettings();
         const { stack } = resolvePackStack({
+            ...(settings.javaVersion === undefined ? {} : { javaVersion: settings.javaVersion }),
             worldPacks: settings.worldPacks.map((packPath) => ({ kind: 'directory', path: packPath })),
             pluginPacks: settings.datapacks.map((packPath) => ({ kind: 'datapack', path: packPath }))
         });

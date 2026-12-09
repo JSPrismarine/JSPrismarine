@@ -1,9 +1,9 @@
 /**
- * The three `dimension_type` documents Java 26.3 ships, copied verbatim from
+ * The three `dimension_type` documents the default Java release ships, 26.4, copied verbatim from
  * `data/minecraft/dimension_type/` in the vanilla datapack so `Dimensions` can be built at module
  * load without the Java data cache. `vanillaDimensionTypes.test.ts` compares each copy to the
- * cached datapack when the cache is warm, so a 26.3 bump that changes a type fails that test
- * rather than drifting here unnoticed.
+ * cached datapack when the cache is warm, so a release bump that changes a type fails that test
+ * rather than drifting here unnoticed. 26.4 added `visual/has_sky_occluder` to the overworld.
  */
 import { parseDimensionType } from '@jsprismarine/worldgen';
 import type { DimensionTypeDefinition } from '@jsprismarine/worldgen';
@@ -53,6 +53,7 @@ export const OVERWORLD_DIMENSION_TYPE_JSON = {
         'minecraft:visual/cloud_color': '#ccffffff',
         'minecraft:visual/cloud_height': 192.33,
         'minecraft:visual/fog_color': '#c0d8ff',
+        'minecraft:visual/has_sky_occluder': true,
         'minecraft:visual/sky_color': '#78a7ff'
     },
     coordinate_scale: 1.0,

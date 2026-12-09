@@ -21,8 +21,9 @@ import { parseLootEntries, produceEntries } from './table';
  */
 
 /**
- * The 16 `DyeColor.textureDiffuseColor` values of Java 26.3, in registry
- * order, which is the palette `set_random_dyes` draws from.
+ * The 16 dye tints of `CommonColors.TEXTURE_TINT_COLORS`, which 26.3 kept as
+ * `DyeColor.textureDiffuseColor`, in registry order: the palette
+ * `set_random_dyes` draws from.
  */
 export const DYE_COLORS = [
     16383998, 16351261, 13061821, 3847130, 16701501, 8439583, 15961002, 4673362, 10329495, 1481884, 8991416, 3949738,

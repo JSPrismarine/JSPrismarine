@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { JavaPacketDefinition, JavaPayload } from './JavaPacket';
 import { decodeJavaPacket, encodeJavaPacket, readJavaPacketId, javaPacketId } from './JavaPacket';
 import { NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
+import { SINCE_26_4 } from '../wire/javaGates';
 import { DATA_COMPONENT_TYPES } from '../versions/newest';
 import {
     ConfigurationClientboundKeepAlive,
@@ -694,13 +695,16 @@ describe('the services packets', () => {
         expect(roundTrip(PlayPongResponse, { timestamp: 42n })).toEqual({ timestamp: 42n });
     });
 
-    it('writes a transfer as the host, then the port as a VarInt', () => {
+    it('writes a transfer as the host, the port as a VarInt, then from 26.4 its properties', () => {
+        // 26.4 follows the port with a map of string properties, empty here.
+        const properties = SINCE_26_4.includedAt(NEWEST_JAVA_RELEASE.protocolVersion) ? [0] : [];
         expect(bodyOf(PlayTransfer, { host: 'a.b', port: 25_565, properties: [] })).toEqual([
             3,
             ...Buffer.from('a.b'),
             0xdd,
             0xc7,
-            0x01
+            0x01,
+            ...properties
         ]);
         expect(roundTrip(PlayTransfer, { host: 'a.b', port: 25_565, properties: [] })).toEqual({
             host: 'a.b',

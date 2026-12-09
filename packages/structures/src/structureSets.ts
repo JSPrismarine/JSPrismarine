@@ -380,7 +380,7 @@ export const pickStructure = (set: StructureSet, random: { nextInt(bound: number
  *
  * @param random - The source Java seeds with the chunk's large feature seed.
  * @returns Every structure with weight, in the order Java tries them.
- * @javaSource ChunkGenerator.lambda$createStructures$0
+ * @javaSource StructureSet.tryGenerateStartInChunk
  */
 export const structureAttemptOrder = (
     set: StructureSet,
