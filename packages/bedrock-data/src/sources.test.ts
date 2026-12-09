@@ -6,7 +6,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import sources from '../sources.json' with { type: 'json' };
 import type { PairedSources } from './sources';
-import { javaBedrockPair, javaBedrockPairs, javaServerCacheFolder, readGeneratedJavaVersion } from './sources';
+import {
+    javaBedrockPair,
+    javaBedrockPairs,
+    javaReleaseUnderTest,
+    javaServerCacheFolder,
+    pinnedJavaReleases,
+    readGeneratedJavaVersion
+} from './sources';
 
 let dir: string;
 
@@ -21,6 +28,21 @@ afterEach(async () => {
 describe('javaServerCacheFolder', () => {
     it('is the default Java release', () => {
         expect(javaServerCacheFolder).toBe(sources.javaServer.defaultVersion);
+    });
+});
+
+describe('javaReleaseUnderTest', () => {
+    it('plays the default release when the variable is unset or empty', () => {
+        expect(javaReleaseUnderTest(undefined)).toBe(javaServerCacheFolder);
+        expect(javaReleaseUnderTest('  ')).toBe(javaServerCacheFolder);
+    });
+
+    it('plays each pinned release the variable names', () => {
+        for (const release of pinnedJavaReleases) expect(javaReleaseUnderTest(` ${release} `)).toBe(release);
+    });
+
+    it('answers undefined for a release sources.json does not pin', () => {
+        expect(javaReleaseUnderTest('1.0-not-pinned')).toBeUndefined();
     });
 });
 

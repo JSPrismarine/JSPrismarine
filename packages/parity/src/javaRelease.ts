@@ -1,5 +1,7 @@
 import {
     JAVA_PREVIEW_KEY_SUFFIX,
+    JAVA_RELEASE_ENV,
+    javaReleaseUnderTest,
     javaServerCacheFolder,
     pinnedJavaReleases,
     readGeneratedJavaVersion
@@ -19,23 +21,19 @@ import { findJavaWorldgenSources } from '@jsprismarine/prismarine/world/generato
  * `scripts/capture-corpus.ts` can still load that under plain node.
  */
 
-/** The environment variable that names the Java release a parity run plays. */
-export const JAVA_RELEASE_ENV = 'JSP_JAVA_RELEASE';
-
 /**
- * The release a run plays: the value of {@link JAVA_RELEASE_ENV}, or the default release when it
- * is unset or empty.
+ * The release a run plays: the value of `JSP_JAVA_RELEASE`, or the default release when it is unset
+ * or empty, as {@link javaReleaseUnderTest} reads it.
  *
  * @param value - The variable's value.
  * @throws {Error} When the value names a release `sources.json` does not pin. A typo would
  *   otherwise run the default and record its rows as the preview's.
  */
 export const parityJavaRelease = (value: string | undefined = process.env[JAVA_RELEASE_ENV]): string => {
-    const release = value?.trim() ?? '';
-    if (release === '') return javaServerCacheFolder;
-    if (!pinnedJavaReleases.includes(release)) {
+    const release = javaReleaseUnderTest(value);
+    if (release === undefined) {
         throw new Error(
-            `${JAVA_RELEASE_ENV} names ${release}, which sources.json does not pin; it pins ${pinnedJavaReleases.join(', ')}`
+            `${JAVA_RELEASE_ENV} names ${value}, which sources.json does not pin; it pins ${pinnedJavaReleases.join(', ')}`
         );
     }
     return release;

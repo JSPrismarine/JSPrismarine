@@ -57,6 +57,9 @@
             "jsprismarine:dist": "./dist/sources.js",
             "default": "./src/sources.ts"
         },
+        "./testing/javaVectors": {
+            "default": "./src/testing/javaVectors.test-utils.ts"
+        },
         "./script-catalog": {
             "jsprismarine:dist": "./dist/scriptCatalog.js",
             "default": "./src/scriptCatalog.ts"
