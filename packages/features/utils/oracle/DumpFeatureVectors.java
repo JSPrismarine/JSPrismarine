@@ -1,6 +1,9 @@
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -26,27 +29,10 @@ import net.minecraft.util.valueproviders.UniformFloat;
 import net.minecraft.util.valueproviders.UniformInt;
 import net.minecraft.util.valueproviders.VeryBiasedToBottomInt;
 import net.minecraft.util.valueproviders.WeightedListInt;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.world.level.LevelHeightAccessor;
-import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeManager;
-import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.blending.Blender;
-import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
-import net.minecraft.world.level.StructureManager;
-import net.minecraft.server.level.WorldGenRegion;
-import com.mojang.serialization.MapCodec;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import net.minecraft.world.level.levelgen.VerticalAnchor;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
 import net.minecraft.world.level.levelgen.heightproviders.BiasedToBottomHeight;
 import net.minecraft.world.level.levelgen.heightproviders.ConstantHeight;
 import net.minecraft.world.level.levelgen.heightproviders.HeightProvider;
@@ -199,11 +185,9 @@ public final class DumpFeatureVectors {
         return rows;
     }
 
-    private static JsonArray heightProviders() {
-        // The overworld's extent, supplied through the two objects WorldGenerationContext reads
-        // rather than by overriding it, so the resolution arithmetic is Java's own.
-        WorldGenerationContext context =
-            new WorldGenerationContext(new OverworldExtentGenerator(), LevelHeightAccessor.create(-64, 384));
+    private static JsonArray heightProviders() throws ReflectiveOperationException {
+        Object context = overworldContext();
+        Method sample = heightSample();
 
         Map<String, HeightProvider> providers = new LinkedHashMap<>();
         providers.put("constant:absolute:11", ConstantHeight.of(VerticalAnchor.absolute(11)));
@@ -238,7 +222,7 @@ public final class DumpFeatureVectors {
         for (Map.Entry<String, HeightProvider> entry : providers.entrySet()) {
             RandomSource random = new XoroshiroRandomSource(99L);
             List<Integer> drawn = new ArrayList<>();
-            for (int draw = 0; draw < 24; draw++) drawn.add(entry.getValue().sample(random, context));
+            for (int draw = 0; draw < 24; draw++) drawn.add((Integer) sample.invoke(entry.getValue(), random, context));
             rows.add(samples(entry.getKey(), drawn));
         }
         return rows;
@@ -281,73 +265,42 @@ public final class DumpFeatureVectors {
         return rows;
     }
 
+    /** The overworld's extent: the minimum y, the height and the sea level. */
+    private static final int MIN_Y = -64;
+    private static final int HEIGHT = 384;
+    private static final int SEA_LEVEL = 63;
+
     /**
-     * A chunk generator that answers only the three extent questions
-     * {@link WorldGenerationContext} asks and refuses everything else, so the height providers
-     * resolve their anchors against the overworld without a world.
+     * The extent object a height provider resolves its anchors against, for the overworld. 26.3
+     * passes a {@code WorldGenerationContext}, which only a chunk generator and a level build, so
+     * this allocates one and sets the three fields its constructor would set. 26.4 replaced it with
+     * the {@code VerticalAnchor.Context} record, built from the same three numbers. Either way the
+     * anchor arithmetic that reads them is Java's own.
      */
-    private static final class OverworldExtentGenerator extends ChunkGenerator {
-        private OverworldExtentGenerator() {
-            super(null);
+    private static Object overworldContext() throws ReflectiveOperationException {
+        try {
+            Class<?> record = Class.forName("net.minecraft.world.level.levelgen.VerticalAnchor$Context");
+            Constructor<?> constructor = record.getConstructor(int.class, int.class, int.class);
+            return constructor.newInstance(MIN_Y, HEIGHT, SEA_LEVEL);
+        } catch (ClassNotFoundException absent) {
+            Class<?> type = Class.forName("net.minecraft.world.level.levelgen.WorldGenerationContext");
+            Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+            unsafeField.setAccessible(true);
+            Object context = ((sun.misc.Unsafe) unsafeField.get(null)).allocateInstance(type);
+            for (Object[] field : new Object[][] {{"minY", MIN_Y}, {"height", HEIGHT}, {"seaLevel", SEA_LEVEL}}) {
+                Field target = type.getDeclaredField((String) field[0]);
+                target.setAccessible(true);
+                target.setInt(context, (Integer) field[1]);
+            }
+            return context;
         }
+    }
 
-        @Override
-        protected MapCodec<? extends ChunkGenerator> codec() {
-            throw new UnsupportedOperationException();
+    /** {@code HeightProvider.sample}, whose second parameter is the extent type of the release. */
+    private static Method heightSample() {
+        for (Method method : HeightProvider.class.getMethods()) {
+            if (method.getName().equals("sample") && method.getParameterCount() == 2) return method;
         }
-
-        @Override
-        public void spawnOriginalMobs(final WorldGenRegion region) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public int getGenDepth() {
-            return 384;
-        }
-
-        @Override
-        public CompletableFuture<ChunkAccess> buildTerrain(
-            final ChunkAccess chunk,
-            final Blender blender,
-            final RandomState randomState,
-            final StructureManager structureManager,
-            final BiomeManager biomeManager,
-            final WorldGenRegion region,
-            final Set<Holder<Biome>> biomes
-        ) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public int getSeaLevel() {
-            return 63;
-        }
-
-        @Override
-        public int getMinY() {
-            return -64;
-        }
-
-        @Override
-        public int getBaseHeight(
-            final int x, final int z, final Heightmap.Types type, final LevelHeightAccessor accessor, final RandomState randomState
-        ) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public NoiseColumn getBaseColumn(
-            final int x, final int z, final LevelHeightAccessor accessor, final RandomState randomState
-        ) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public void addDebugScreenInfo(
-            final List<String> lines, final RandomState randomState, final BlockPos pos, final SamplerContext samplerContext
-        ) {
-            throw new UnsupportedOperationException();
-        }
+        throw new IllegalStateException("HeightProvider has no two-argument sample");
     }
 }
