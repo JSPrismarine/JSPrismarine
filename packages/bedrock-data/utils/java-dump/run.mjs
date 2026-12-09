@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 import { findJdkHome } from '../java/jdk.ts';
 import { readJarVersion, resolveJavaRelease } from '../java/release.ts';
+import { worldgenCachePaths } from '../java/worldgen-cache.ts';
 import { extractServer } from './extract.ts';
+import { JAVA_BLOCK_SOUND_EVENTS } from '../../src/javaBlockSoundEvents.ts';
 
 /**
  * Compiles and runs the Java property, support, attribute, navigation, tracking and sound dumper against the
@@ -199,6 +201,45 @@ const writeGolden = (outputDir, name) => {
 };
 
 /**
+ * Fills `sounds.json`'s `soundTypes` from the release's `block_sound_set` registry when the dumper
+ * found no `SoundType` constants, as from 26.4, which moved a block's sounds into data. Each set
+ * is keyed by its id, as the dumper names a 26.4 block's sound, with the volume and pitch the
+ * codec defaults to 1. Without it no block event resolves to a Java sound.
+ *
+ * @param outputDir - The dumper's output directory, whose `sounds.json` is rewritten in place.
+ */
+const fillSoundSets = (outputDir) => {
+    const file = path.join(outputDir, 'sounds.json');
+    const sounds = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (Object.keys(sounds.soundTypes).length > 0) return;
+    const setDir = path.join(worldgenCachePaths(JAVA_VERSION).datapack, 'data/minecraft/block_sound_set');
+    if (!fs.existsSync(setDir)) {
+        throw new Error(
+            `${setDir} is missing; run \`pnpm --filter @jsprismarine/bedrock-data run datagen:java --java ${JAVA_VERSION}\` first`
+        );
+    }
+    for (const name of fs
+        .readdirSync(setDir)
+        .filter((entry) => entry.endsWith('.json'))
+        .sort()) {
+        // Generated game data: parsed, never executed.
+        const set = JSON.parse(fs.readFileSync(path.join(setDir, name), 'utf8'));
+        sounds.soundTypes[`minecraft:${name.slice(0, -'.json'.length)}`] = {
+            volume: set.volume ?? 1,
+            pitch: set.pitch ?? 1,
+            // A sound is an event id, or an inline event, such as fire's break, which names its id.
+            ...Object.fromEntries(
+                JAVA_BLOCK_SOUND_EVENTS.map((event) => {
+                    const sound = set[`${event}_sound`];
+                    return [event, sound?.sound_id ?? sound];
+                })
+            )
+        };
+    }
+    fs.writeFileSync(file, JSON.stringify(sounds));
+};
+
+/**
  * Run-length encodes one block's per-state values the way the mapping table encodes its targets:
  * a bare value is a run of one and `[value, count]` a longer run. A block whose states all agree
  * collapses to the one value.
@@ -251,4 +292,5 @@ writeSupportGolden(outputDir);
 writeGolden(outputDir, 'entity_attributes.json');
 writeGolden(outputDir, 'entity_navigation.json');
 writeGolden(outputDir, 'entity_tracking.json');
+fillSoundSets(outputDir);
 writeGolden(outputDir, 'sounds.json');

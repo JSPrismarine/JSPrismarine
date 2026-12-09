@@ -89,7 +89,12 @@ const BLOCK_EVENTS = {
     break: (type) => ({ volume: (type.volume + 1) / 2, pitch: type.pitch * 0.8 }),
     step: (type) => ({ volume: type.volume * 0.15, pitch: type.pitch }),
     fall: (type) => ({ volume: type.volume * 0.5, pitch: type.pitch * 0.75 })
-} as const satisfies Record<string, (type: JavaBlockSoundType) => { volume: number; pitch: number }>;
+} as const satisfies Partial<
+    Record<
+        Exclude<keyof JavaBlockSoundType, 'volume' | 'pitch'>,
+        (type: JavaBlockSoundType) => { volume: number; pitch: number }
+    >
+>;
 
 /** One of the events {@link BLOCK_EVENTS} plays. */
 type BlockEvent = keyof typeof BLOCK_EVENTS;
@@ -101,8 +106,9 @@ const blockSoundOf = (event: string, javaBlock: string | undefined): JavaPlayedS
     if (!isBlockEvent(event) || javaBlock === undefined) return undefined;
     const typeName = java_sounds.blocks[javaBlock];
     const type = typeName === undefined ? undefined : java_sounds.soundTypes[typeName];
-    if (type === undefined) return undefined;
-    return { id: type[event], source: 'block', ...BLOCK_EVENTS[event](type) };
+    const id = type?.[event];
+    if (type === undefined || id === undefined) return undefined;
+    return { id, source: 'block', ...BLOCK_EVENTS[event](type) };
 };
 
 /**
