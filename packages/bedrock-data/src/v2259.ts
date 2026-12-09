@@ -4,15 +4,13 @@
  *
  * Published beside the unversioned exports, as `v2193` is, so a client of 1.26.70 is sent the
  * numbering and the lists its own version knows while the default version stays older.
- *
- * `jigsaw_structure_data` is absent: no 2259 capture of it is committed, so a 2259 session sends
- * the default version's rules.
  */
 import biome_definitions_network_data from './generated/v2259/biome_definitions_network.json';
 import aim_assist_presets_data from './generated/v2259/aim_assist_presets.json';
 import camera_presets_data from './generated/v2259/camera_presets.json';
 import entity_identifiers_data from './generated/v2259/entity_identifiers.json';
 import item_table_data from './generated/v2259/item_table.json';
+import jigsaw_structure_data_data from './generated/v2259/jigsaw_structure_data.json';
 import block_definitions_data from './jsp/v2259/block_definitions.json';
 
 import type { BlockDefinitionEntry, ItemTypeEntry } from './index';
@@ -39,7 +37,13 @@ export const biome_definitions_network: Buffer = Buffer.from(biome_definitions_n
 export const entity_identifiers: Buffer = Buffer.from(entity_identifiers_data.data, 'base64');
 
 /**
- * The camera presets protocol 2225's pinned Bedrock Dedicated Server sends a joining client, as the payload
+ * The jigsaw structure rules at 2259, as `JigsawStructureDataPacket` carries them, with each of
+ * the four registries in identifier order.
+ */
+export const jigsaw_structure_data: Buffer = Buffer.from(jigsaw_structure_data_data.data, 'base64');
+
+/**
+ * The camera presets protocol 2259's pinned Bedrock Dedicated Server sends a joining client, as the payload
  * of `CameraPresetsPacket`, replayed verbatim. A camera instruction names a preset by its place
  * in this list.
  */
