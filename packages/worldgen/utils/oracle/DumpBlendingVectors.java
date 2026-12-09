@@ -29,7 +29,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -102,14 +101,7 @@ public final class DumpBlendingVectors {
             biomes.add(holder);
             biomeIds.add(holder);
         }
-        PalettedContainerFactory containers = new PalettedContainerFactory(
-            Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY),
-            Blocks.AIR.defaultBlockState(),
-            null,
-            Strategy.createForBiomes(biomeIds),
-            biomes.get(0),
-            null
-        );
+        PalettedContainerFactory containers = containerFactory(biomeIds, biomes.get(0));
         LevelHeightAccessor world = LevelHeightAccessor.create(-64, 384);
 
         Map<Long, ProtoChunk> oldChunks = new HashMap<>();
@@ -248,13 +240,14 @@ public final class DumpBlendingVectors {
                 }
             }
 
-            BiomeResolver base = (quartX, quartY, quartZ) -> null;
-            BiomeResolver resolver = blender.getBiomeResolver(base);
+            Method getBiomeResolver = Blender.class.getMethod("getBiomeResolver", noiseBiomeResolverType());
+            Object resolver = getBiomeResolver.invoke(blender, noiseBiomeResolver((quartX, quartY, quartZ) -> null));
+            Method getNoiseBiome = noiseBiomeResolverType().getMethod("getNoiseBiome", int.class, int.class, int.class);
             StringBuilder biomeAnswers = new StringBuilder();
             for (int quartY : new int[] { -17, -16, -1, 0, 15, 16, 20, 63, 64, 79, 80 }) {
                 for (int quartZ = centerZ * 4 - 8; quartZ < centerZ * 4 + 12; quartZ++) {
                     for (int quartX = centerX * 4 - 8; quartX < centerX * 4 + 12; quartX++) {
-                        Holder<Biome> biome = resolver.getNoiseBiome(quartX, quartY, quartZ);
+                        Holder<?> biome = (Holder<?>) getNoiseBiome.invoke(resolver, quartX, quartY, quartZ);
                         biomeAnswers.append(biome == null ? "-" : Integer.toString(biomes.indexOf(biome)));
                     }
                 }
@@ -357,13 +350,13 @@ public final class DumpBlendingVectors {
         final LevelHeightAccessor world,
         final PalettedContainerFactory containers,
         final List<Holder<Biome>> biomes
-    ) {
+    ) throws Exception {
         BlendingData data = BlendingData.unpack(new BlendingData.Packed(minSection, maxSection, java.util.Optional.empty()));
         ProtoChunk chunk = new ProtoChunk(new ChunkPos(at[0], at[1]), UpgradeData.EMPTY, world, containers, data);
         // Past `terrain` before any block is placed, so only the final heightmaps are primed and the
         // record walks down from the top of the old area, as it does for a chunk loaded from disk.
         chunk.setPersistedStatus(ChunkStatus.FEATURES);
-        chunk.fillBiomesFromNoise((quartX, quartY, quartZ) -> biomes.get(biomeAt(quartX, quartY, quartZ)));
+        fillNoiseBiomes(chunk, containers, (quartX, quartY, quartZ) -> biomes.get(biomeAt(quartX, quartY, quartZ)));
         int minY = minSection * 16;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int localX = 0; localX < 16; localX++) {
@@ -377,6 +370,89 @@ public final class DumpBlendingVectors {
             }
         }
         return chunk;
+    }
+
+    /** A biome lookup by absolute quart, which the reflection below hands Java as its resolver type. */
+    @FunctionalInterface
+    private interface QuartBiomes {
+        Holder<Biome> at(int quartX, int quartY, int quartZ);
+    }
+
+    /**
+     * The resolver type `Blender.getBiomeResolver` takes: 26.3's `BiomeResolver`, or 26.4's
+     * `NoiseBiomeResolver`, which kept the quart lookup when `BiomeResolver` became the
+     * block-resolution one. Both have `getNoiseBiome(int, int, int)`, so one dumper builds against
+     * either release.
+     */
+    private static Class<?> noiseBiomeResolverType() {
+        for (Method method : Blender.class.getMethods()) {
+            if (method.getName().equals("getBiomeResolver")) return method.getParameterTypes()[0];
+        }
+        throw new IllegalStateException("Blender has no getBiomeResolver");
+    }
+
+    /** A {@link #noiseBiomeResolverType} whose `getNoiseBiome` answers from a {@link QuartBiomes}. */
+    private static Object noiseBiomeResolver(final QuartBiomes biomes) {
+        Class<?> type = noiseBiomeResolverType();
+        return Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type }, (proxy, method, methodArgs) -> {
+            if (method.getName().equals("getNoiseBiome")) {
+                return biomes.at((Integer) methodArgs[0], (Integer) methodArgs[1], (Integer) methodArgs[2]);
+            }
+            throw new UnsupportedOperationException(method.getName());
+        });
+    }
+
+    /**
+     * Fills a chunk's quart biomes: 26.3's `fillBiomesFromNoise(resolver)`, or 26.4's
+     * `fillNoiseBiomesFromNoise(containers, resolver)`, which keeps them in the chunk's
+     * `NoiseBiomeChunk` that `BlendingData` reads a proto chunk's biome columns from.
+     */
+    private static void fillNoiseBiomes(
+        final ProtoChunk chunk,
+        final PalettedContainerFactory containers,
+        final QuartBiomes biomes
+    ) throws Exception {
+        Object resolver = noiseBiomeResolver(biomes);
+        for (Method method : ProtoChunk.class.getMethods()) {
+            if (method.getName().equals("fillNoiseBiomesFromNoise")) {
+                method.invoke(chunk, containers, resolver);
+                return;
+            }
+            if (method.getName().equals("fillBiomesFromNoise")) {
+                method.invoke(chunk, resolver);
+                return;
+            }
+        }
+        throw new IllegalStateException("ProtoChunk has no way to fill its noise biomes");
+    }
+
+    /**
+     * The chunk containers, with no codecs since nothing is saved. 26.3's record takes the block
+     * strategy, the default block, a codec, the biome strategy, the default biome and a codec;
+     * 26.4's the block strategy, the default block, a codec, the default biome, then a strategy
+     * and a codec each for the quart noise biomes and the block biomes.
+     */
+    private static PalettedContainerFactory containerFactory(
+        final IdMapper<Holder<Biome>> biomeIds,
+        final Holder<Biome> defaultBiome
+    ) throws Exception {
+        Object blocks = Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY);
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (Constructor<?> constructor : PalettedContainerFactory.class.getConstructors()) {
+            if (constructor.getParameterCount() == 6) {
+                return (PalettedContainerFactory) constructor.newInstance(
+                    blocks, air, null, Strategy.createForBiomes(biomeIds), defaultBiome, null
+                );
+            }
+            if (constructor.getParameterCount() == 8) {
+                Object noiseBiomes = Strategy.class.getMethod("createForNoiseBiomes", net.minecraft.core.IdMap.class)
+                    .invoke(null, biomeIds);
+                return (PalettedContainerFactory) constructor.newInstance(
+                    blocks, air, null, defaultBiome, noiseBiomes, null, Strategy.createForBiomes(biomeIds), null
+                );
+            }
+        }
+        throw new IllegalStateException("no PalettedContainerFactory constructor this dumper knows");
     }
 
     /** The lowest data version `IOWorker.isOldChunk` does not call old, found by asking it. */
