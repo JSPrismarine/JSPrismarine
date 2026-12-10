@@ -723,6 +723,9 @@ importers:
         specifier: 18.2.1
         version: 18.2.1
     devDependencies:
+      '@jsprismarine/bedrock-data':
+        specifier: workspace:*
+        version: link:../bedrock-data
       '@jsprismarine/packs':
         specifier: workspace:*
         version: link:../packs

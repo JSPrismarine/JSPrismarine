@@ -61,6 +61,7 @@
     "license": "(MIT OR MPL-2.0)",
     "homepage": "https://github.com/JSPrismarine/JSPrismarine/tree/master/packages/client",
     "devDependencies": {
+        "@jsprismarine/bedrock-data": "workspace:*",
         "@jsprismarine/packs": "workspace:*",
         "@jsprismarine/prismarine": "workspace:*",
         "@types/node": "26.6.11",
