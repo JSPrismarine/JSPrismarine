@@ -86,7 +86,7 @@ JWG_EXPORT double jwg_climate_find(
 #endif
 
 /* The interface version; the binding refuses a library that answers another. */
-#define JWG_ABI_VERSION 1
+#define JWG_ABI_VERSION 2
 
 /*
  * The number of doubles per layer in jwg_stack_create's params: x, y and z offsets, frequency,
@@ -311,8 +311,9 @@ JWG_EXPORT int32_t jwg_aquifer_fill(double handle, const double *densities, cons
 /*
  * Registers a material rule program for the surface pass: ops in MaterialRuleProgram's three-word
  * layout, condition and vein records as above, biome_set_words words of membership bitsets of
- * biome_words words each, state_count block states, and the jitter seed's high and low halves.
- * Returns its handle, or 0 when an op or record names something that does not exist.
+ * biome_words words each, state_count block states, the jitter seed's high and low halves, and
+ * floor_is_opening: nonzero when a stone_depth ceiling counts the world's floor as an opening, as
+ * 26.3 does, and 0 for 26.4, which stops at the lowest block. Returns its handle, or 0 when an op or record names something that does not exist.
  */
 JWG_EXPORT double jwg_surface_create(
     const int32_t *ops,
@@ -326,7 +327,8 @@ JWG_EXPORT double jwg_surface_create(
     int32_t vein_count,
     int32_t state_count,
     double zoom_hi,
-    double zoom_lo
+    double zoom_lo,
+    int32_t floor_is_opening
 );
 
 /* Frees a surface program. A handle of 0 is ignored. */

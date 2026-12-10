@@ -486,6 +486,10 @@ export class SurfaceSystem {
         let nextCeilingStoneY = Number.POSITIVE_INFINITY;
         const endY = chunk.minY;
         const maxY = chunk.maxY;
+        // 26.3 looks one block below the world, where it finds air, so the floor counts as an
+        // opening under a ceiling. 26.4's NoiseColumn.getCeilingBelowIndex stops at the lowest
+        // block and answers WAY_BELOW_MIN_Y when everything below is solid.
+        const lowestOpening = this.placesSolid ? endY : endY - 1;
 
         // The walk writes only at the y it stands on and reads only there and below, so a copy
         // taken before it starts reads the same blocks as the chunk would.
@@ -508,7 +512,7 @@ export class SurfaceSystem {
             if (nextCeilingStoneY >= y) {
                 // Java's DimensionType.WAY_BELOW_MIN_Y, the sentinel for "no opening below".
                 nextCeilingStoneY = -2048;
-                for (let lookahead = y - 1; lookahead >= endY - 1; lookahead--) {
+                for (let lookahead = y - 1; lookahead >= lowestOpening; lookahead--) {
                     const next = blockAt(lookahead);
                     if (!isStone(next)) {
                         nextCeilingStoneY = lookahead + 1;

@@ -206,6 +206,7 @@ export class NativeSurfacePass {
             veins,
             programs,
             stateCount: names.length,
+            floorIsOpening: randomState.settings.materialRulePlacesSolid !== true,
             zoomSeed: [Number(unsignedSeed >> 32n), Number(unsignedSeed & 0xffffffffn)]
         });
         return new NativeSurfacePass(surface, names, biomeIds, otherBiome, veinSetups, verdictCell);

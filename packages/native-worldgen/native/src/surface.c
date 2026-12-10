@@ -48,6 +48,8 @@ typedef struct {
     Vein *veins;
     int32_t vein_count;
     uint64_t zoom_hi, zoom_lo;
+    /* 1 when a stone_depth ceiling counts the world's floor as an opening (26.3), 0 for 26.4. */
+    int32_t floor_is_opening;
     /* Each lattice point's jitter, as BiomeManager.jitterAt caches it. */
     int32_t jitter_x[JITTER_SLOTS], jitter_y[JITTER_SLOTS], jitter_z[JITTER_SLOTS];
     double jitter[JITTER_SLOTS * 3];
@@ -279,7 +281,8 @@ double jwg_surface_create(
     int32_t vein_count,
     int32_t state_count,
     double zoom_hi,
-    double zoom_lo
+    double zoom_lo,
+    int32_t floor_is_opening
 ) {
     if (op_count <= 0 || condition_count < 0 || biome_set_words < 0 || biome_words < 0 || vein_count < 0 ||
         state_count < 0)
@@ -292,6 +295,7 @@ double jwg_surface_create(
     s->vein_count = vein_count;
     s->zoom_hi = (uint32_t)zoom_hi;
     s->zoom_lo = (uint32_t)zoom_lo;
+    s->floor_is_opening = floor_is_opening ? 1 : 0;
     s->ops = malloc((size_t)op_count * OP_WORDS * sizeof(int32_t));
     s->conditions = malloc((condition_count > 0 ? (size_t)condition_count : 1) * sizeof(Condition));
     s->biome_sets = malloc((biome_set_words > 0 ? (size_t)biome_set_words : 1) * sizeof(uint32_t));
@@ -426,7 +430,7 @@ int32_t jwg_surface_chunk(
             if (next_ceiling >= y) {
                 /* Java's DimensionType.WAY_BELOW_MIN_Y, for no opening below. */
                 next_ceiling = -2048;
-                for (int32_t look = y - 1; look >= min_y - 1; look--) {
+                for (int32_t look = y - 1; look >= min_y - s->floor_is_opening; look--) {
                     const uint8_t next = look >= min_y ? categories[look - min_y] : BLOCK_AIR;
                     if (next != BLOCK_SOLID) {
                         next_ceiling = look + 1;

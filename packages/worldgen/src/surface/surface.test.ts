@@ -5,7 +5,7 @@ import type biomeVectorsFile from '../../vectors/26.4/biome-points.json';
 import { loadVanillaWorldgenData } from '../../vectors/javaWorldgenData';
 import type columnVectorsFile from '../../vectors/26.4/surface-columns.json';
 import type registryVectorsFile from '../../vectors/26.4/surface-registries.json';
-import { readVectors, VECTOR_RELEASE } from '../../vectors/vectors';
+import { readVectors } from '../../vectors/vectors';
 import type { BiomeClimate, BiomeClimateLookup } from '../biome/BiomeClimate';
 import { parseBiomeClimate } from '../biome/BiomeClimate';
 import { BiomeManager } from '../biome/BiomeManager';
@@ -404,15 +404,6 @@ describe('the surface pass over whole columns', () => {
     }
 });
 
-/**
- * The synthetic cases this package does not follow on a release yet, by release and case, with
- * the issue that records why: 26.4 no longer counts the world's floor as the opening under a
- * ceiling (#4256). Such a case expects the difference, so the fix fails it until its entry goes.
- */
-const KNOWN_CONDITION_GAPS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-    '26.4': { stone_depth_ceiling: '#4256' }
-};
-
 describe('one synthetic rule per material condition type', () => {
     let overworld: ReturnType<typeof buildChunk>;
     beforeAll(() => {
@@ -420,19 +411,17 @@ describe('one synthetic rule per material condition type', () => {
     }, 120_000);
 
     for (const testCase of columnVectors.conditions) {
-        const gap = KNOWN_CONDITION_GAPS[VECTOR_RELEASE]?.[testCase.name];
         const expectJava = (chunk: BlockArraySurfaceChunk): void => {
             const placed = testCase.columns.entries.map((column) => runsOf(chunk, column.x, column.z));
             const java = testCase.columns.entries.map((column) => column.runs);
-            if (gap === undefined) expect(placed).toEqual(java);
-            else expect(placed, `matches Java; remove ${testCase.name} from KNOWN_CONDITION_GAPS`).not.toEqual(java);
+            expect(placed).toEqual(java);
         };
 
-        it(`places the same blocks as Java for ${testCase.name}${gap === undefined ? '' : `, but for ${gap}`}`, () => {
+        it(`places the same blocks as Java for ${testCase.name}`, () => {
             expectJava(runRule(overworld, materialRuleData.parseRule(testCase.rule, testCase.name)));
         }, 120_000);
 
-        it(`places the same blocks as Java for ${testCase.name} through the native pass where the library loads${gap === undefined ? '' : `, but for ${gap}`}`, () => {
+        it(`places the same blocks as Java for ${testCase.name} through the native pass where the library loads`, () => {
             expectJava(runRule(overworld, materialRuleData.parseRule(testCase.rule, testCase.name), true));
         });
     }

@@ -47,10 +47,10 @@ members whose shape changed between them by reflection, such as `RandomState.cre
 `surface-registries.json` records the release's data pack format and data version, and the tests
 parse the documents and gate the release's code on them.
 
-A few 26.4 differences stay open, and the tests that meet them expect the difference until the fix
-lands: the climate search's exclusive parameter maximum
-([#4255](https://github.com/JSPrismarine/JSPrismarine/issues/4255)) and a `stone_depth` ceiling at
-the world's floor ([#4256](https://github.com/JSPrismarine/JSPrismarine/issues/4256)). The native
+A `stone_depth` ceiling under 26.4's material rules stops at the world's lowest block, where 26.3
+counted the floor as an opening. One 26.4 difference stays open, and the tests that meet it expect
+the difference until the fix lands: the climate search's exclusive parameter maximum
+([#4255](https://github.com/JSPrismarine/JSPrismarine/issues/4255)). The native
 library computes 26.3's `interpolated` arithmetic only, so 26.4's `upscale` cells, and the ore veins
 and surface pass that read them, run in TypeScript until
 [#4257](https://github.com/JSPrismarine/JSPrismarine/issues/4257) ports it.
