@@ -47,6 +47,7 @@ describe('the config file a boot generates', () => {
         'max-players',
         'gamemode',
         'difficulty',
+        'difficulty-locked',
         'motd',
         'view-distance',
         'preload-radius',

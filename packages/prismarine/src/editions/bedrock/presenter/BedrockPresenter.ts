@@ -1480,7 +1480,7 @@ export class BedrockPresenter implements SessionPresenter {
         await Promise.all(weatherPacketsOf(from, to).map((packet) => this.connection.sendDataPacket(packet)));
     }
 
-    /** Sends `SetDifficulty`. */
+    /** Sends `SetDifficulty`. Bedrock's options screen has no lock to show. */
     public async showDifficulty(difficulty: Difficulty): Promise<void> {
         await this.connection.sendDataPacket(new SetDifficultyPacket({ difficulty }));
     }

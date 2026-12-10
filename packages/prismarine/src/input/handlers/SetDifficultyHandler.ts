@@ -13,10 +13,12 @@ const isDifficulty = (value: number): value is Difficulty =>
  * Applies the difficulty a player picked on its options screen, for everyone.
  *
  * Only a player who may run `minecraft.command.difficulty` gets the change, as Java's
- * `handleChangeDifficulty` asks for the game master permission `/difficulty` needs. Anyone else,
- * and any value that is not a difficulty, is shown the server's own back, since its client already
- * moved its menu to what it asked for.
+ * `handleChangeDifficulty` asks for the game master permission `/difficulty` needs, and only while
+ * the difficulty is unlocked, as Java's `setDifficulty` refuses a change that is not forced. Anyone
+ * else, and any value that is not a difficulty, is shown the server's own back, since its client
+ * already moved its menu to what it asked for.
  * @javaSee ServerGamePacketListenerImpl.handleChangeDifficulty
+ * @javaSee MinecraftServer.setDifficulty
  */
 export default class SetDifficultyHandler implements IntentHandler<'setDifficulty'> {
     public static readonly Kind = 'setDifficulty';
@@ -27,9 +29,10 @@ export default class SetDifficultyHandler implements IntentHandler<'setDifficult
         { session, services, config, log, step }: InputContext
     ): undefined {
         const allowed = services.permissions.can(session).execute('minecraft.command.difficulty');
-        if (!allowed || !isDifficulty(difficulty)) {
+        const locked = config.isDifficultyLocked();
+        if (!allowed || locked || !isDifficulty(difficulty)) {
             log.debug(`${session.identity.name} asked for difficulty ${difficulty}, which they may not set`);
-            step.output(session.presenter.showDifficulty(config.getDifficulty()));
+            step.output(session.presenter.showDifficulty(config.getDifficulty(), locked));
             return;
         }
 

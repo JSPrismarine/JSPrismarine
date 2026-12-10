@@ -67,6 +67,7 @@ import {
     Punch,
     ChangeGameMode,
     ChangeDifficultyServerbound,
+    LockDifficulty,
     Interact,
     JavaHand,
     UseItem,
@@ -1223,8 +1224,11 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'world',
         java: 'A client is shown the difficulty, and an operator changes or locks it from the options screen.',
         needs: [
-            shown('play/clientbound/change_difficulty', 'the difficulty', (presenter) =>
-                presenter.showDifficulty(Difficulty.HARD)
+            shown(
+                'play/clientbound/change_difficulty',
+                'the locked difficulty',
+                (presenter) => presenter.showDifficulty(Difficulty.HARD, true),
+                (payload) => isRecord(payload) && payload['locked'] === true
             ),
             decoded(
                 ChangeDifficultyServerbound,
@@ -1232,7 +1236,7 @@ const BEHAVIORS: readonly Behavior[] = [
                 { difficulty: 3 },
                 { kind: 'setDifficulty', difficulty: 3 }
             ),
-            read('play/serverbound/lock_difficulty')
+            decoded(LockDifficulty, 'lock', { locked: true }, { kind: 'lockDifficulty', locked: true })
         ]
     },
     {

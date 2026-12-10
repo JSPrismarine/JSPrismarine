@@ -1485,11 +1485,12 @@ export interface SessionPresenter {
     showWeather(from: Weather | undefined, to: Weather): Promise<void>;
 
     /**
-     * Shows the client the server's difficulty.
+     * Shows the client the server's difficulty, and whether its options screen may change it.
      *
      * @param difficulty - The difficulty.
+     * @param locked - Whether the difficulty is locked.
      */
-    showDifficulty(difficulty: Difficulty): Promise<void>;
+    showDifficulty(difficulty: Difficulty, locked: boolean): Promise<void>;
 
     /**
      * Shows the client a world's spawn, which its compass points to.

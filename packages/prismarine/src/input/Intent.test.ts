@@ -34,6 +34,7 @@ describe('input/Intent', () => {
             'interactEntity',
             'jump',
             'leaveBed',
+            'lockDifficulty',
             'mineBlock',
             'move',
             'moveStacks',
