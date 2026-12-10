@@ -327,9 +327,9 @@ Progress:
 - The difficulty: under review. Bedrock's `SetDifficulty` is a decoder now, and Java's
   `Change Difficulty` decodes into the same `setDifficulty` intent. Its handler sets the difficulty
   for everyone when the player may run `/difficulty`, as Java's `handleChangeDifficulty` asks for
-  the game master permission, and shows anyone else the server's own back. A Java client's lock
-  on the difficulty is not read yet, since the world keeps no lock
-  ([#3813](https://github.com/JSPrismarine/JSPrismarine/issues/3813)).
+  the game master permission, and shows anyone else the server's own back. A Java client's
+  `Lock Difficulty` decodes into a `lockDifficulty` intent, which writes the `difficulty-locked`
+  setting; a locked difficulty refuses the options screen and still follows `/difficulty`.
 
 ## Problem
 
