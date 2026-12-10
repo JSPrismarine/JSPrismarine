@@ -720,6 +720,39 @@ class UnknownApiMember extends JSPrismarineRangeError {
 }
 
 /**
+ * A member's implementation asked for the name of an argument the member's metadata does not
+ * declare. This is a bug in the script host; report it with the stack trace.
+ */
+class MemberHasNoArgument extends JSPrismarineRangeError {
+    public static get code(): 'SCRIPT_HOST_MEMBER_HAS_NO_ARGUMENT' {
+        return 'SCRIPT_HOST_MEMBER_HAS_NO_ARGUMENT';
+    }
+    public static get domain(): 'script-host' {
+        return 'script-host';
+    }
+    public static get template(): '{member} has no argument {index}' {
+        return '{member} has no argument {index}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-member-has-no-argument' {
+        return 'https://jsprismarine.dev/errors/script-host#script-host-member-has-no-argument';
+    }
+
+    public override readonly code = 'SCRIPT_HOST_MEMBER_HAS_NO_ARGUMENT';
+    public override readonly docs = 'https://jsprismarine.dev/errors/script-host#script-host-member-has-no-argument';
+    readonly #params: { readonly member: unknown; readonly index: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly member: unknown; readonly index: unknown }, options?: ErrorOptions) {
+        super(`${String(params?.member)} has no argument ${String(params?.index)}`, options);
+        this.#params = params ?? { member: undefined, index: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * A script called a Script API member that its current privilege forbids, such as a world
  * change in a before event. The script sees Bedrock Dedicated Server's `ReferenceError`. Move
  * the call into `system.run`.
@@ -1392,8 +1425,8 @@ class ArgumentConversionFailed extends JSPrismarineTypeError {
     public static get domain(): 'script-host' {
         return 'script-host';
     }
-    public static get template(): 'Native type conversion failed. Function argument [{index}] expected type: {expected}' {
-        return 'Native type conversion failed. Function argument [{index}] expected type: {expected}';
+    public static get template(): 'Native type conversion failed.\n{target} expected type: {expected}.' {
+        return 'Native type conversion failed.\n{target} expected type: {expected}.';
     }
     public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-argument-conversion-failed' {
         return 'https://jsprismarine.dev/errors/script-host#script-host-argument-conversion-failed';
@@ -1402,14 +1435,15 @@ class ArgumentConversionFailed extends JSPrismarineTypeError {
     public override readonly code = 'SCRIPT_HOST_ARGUMENT_CONVERSION_FAILED';
     public override readonly docs =
         'https://jsprismarine.dev/errors/script-host#script-host-argument-conversion-failed';
-    readonly #params: { readonly index: unknown; readonly expected: unknown } & Readonly<Record<string, unknown>>;
+    readonly #params: { readonly target: unknown; readonly expected: unknown } & Readonly<Record<string, unknown>>;
 
-    public constructor(params: { readonly index: unknown; readonly expected: unknown }, options?: ErrorOptions) {
+    public constructor(params: { readonly target: unknown; readonly expected: unknown }, options?: ErrorOptions) {
         super(
-            `Native type conversion failed. Function argument [${String(params?.index)}] expected type: ${String(params?.expected)}`,
+            `Native type conversion failed.
+${String(params?.target)} expected type: ${String(params?.expected)}.`,
             options
         );
-        this.#params = params ?? { index: undefined, expected: undefined };
+        this.#params = params ?? { target: undefined, expected: undefined };
     }
 
     /** The placeholder values the message was built from. */
@@ -1429,8 +1463,8 @@ class InterfacePropertyConversionFailed extends JSPrismarineTypeError {
     public static get domain(): 'script-host' {
         return 'script-host';
     }
-    public static get template(): "Native type conversion failed. Interface property ['{property}'] expected type: {expected} (failed parsing interface to Function argument [1])." {
-        return "Native type conversion failed. Interface property ['{property}'] expected type: {expected} (failed parsing interface to Function argument [1]).";
+    public static get template(): "Native type conversion failed.\nInterface property ['{property}'] in interface '{interfaceName}' expected type: {expected}.\nFailed parsing interface to {target} expected type: {interfaceName}." {
+        return "Native type conversion failed.\nInterface property ['{property}'] in interface '{interfaceName}' expected type: {expected}.\nFailed parsing interface to {target} expected type: {interfaceName}.";
     }
     public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-interface-property-conversion-failed' {
         return 'https://jsprismarine.dev/errors/script-host#script-host-interface-property-conversion-failed';
@@ -1439,14 +1473,34 @@ class InterfacePropertyConversionFailed extends JSPrismarineTypeError {
     public override readonly code = 'SCRIPT_HOST_INTERFACE_PROPERTY_CONVERSION_FAILED';
     public override readonly docs =
         'https://jsprismarine.dev/errors/script-host#script-host-interface-property-conversion-failed';
-    readonly #params: { readonly property: unknown; readonly expected: unknown } & Readonly<Record<string, unknown>>;
+    readonly #params: {
+        readonly property: unknown;
+        readonly interfaceName: unknown;
+        readonly expected: unknown;
+        readonly target: unknown;
+    } & Readonly<Record<string, unknown>>;
 
-    public constructor(params: { readonly property: unknown; readonly expected: unknown }, options?: ErrorOptions) {
+    public constructor(
+        params: {
+            readonly property: unknown;
+            readonly interfaceName: unknown;
+            readonly expected: unknown;
+            readonly target: unknown;
+        },
+        options?: ErrorOptions
+    ) {
         super(
-            `Native type conversion failed. Interface property ['${String(params?.property)}'] expected type: ${String(params?.expected)} (failed parsing interface to Function argument [1]).`,
+            `Native type conversion failed.
+Interface property ['${String(params?.property)}'] in interface '${String(params?.interfaceName)}' expected type: ${String(params?.expected)}.
+Failed parsing interface to ${String(params?.target)} expected type: ${String(params?.interfaceName)}.`,
             options
         );
-        this.#params = params ?? { property: undefined, expected: undefined };
+        this.#params = params ?? {
+            property: undefined,
+            interfaceName: undefined,
+            expected: undefined,
+            target: undefined
+        };
     }
 
     /** The placeholder values the message was built from. */
@@ -1458,8 +1512,8 @@ class InterfacePropertyConversionFailed extends JSPrismarineTypeError {
 /**
  * A script passed or set an object that lacks a property the Script API's interface needs, such
  * as an `RGB` color without `blue`. The script sees Bedrock Dedicated Server's `TypeError`,
- * which names the argument, or `Function return value` for a value a script set on a property.
- * Pass an object with every property the interface lists.
+ * which names the interface, the argument and the function, or the property for a value a
+ * script set on one. Pass an object with every property the interface lists.
  */
 class InterfacePropertyMissing extends JSPrismarineTypeError {
     public static get code(): 'SCRIPT_HOST_INTERFACE_PROPERTY_MISSING' {
@@ -1468,8 +1522,8 @@ class InterfacePropertyMissing extends JSPrismarineTypeError {
     public static get domain(): 'script-host' {
         return 'script-host';
     }
-    public static get template(): "Native setter cannot be assigned null or undefined. Interface property ['{property}'] expected type: {expected} (failed parsing interface to {target})." {
-        return "Native setter cannot be assigned null or undefined. Interface property ['{property}'] expected type: {expected} (failed parsing interface to {target}).";
+    public static get template(): "Native setter cannot be assigned null or undefined.\nInterface property ['{property}'] in interface '{interfaceName}' expected type: {expected}.\nFailed parsing interface to {target} expected type: {interfaceName}." {
+        return "Native setter cannot be assigned null or undefined.\nInterface property ['{property}'] in interface '{interfaceName}' expected type: {expected}.\nFailed parsing interface to {target} expected type: {interfaceName}.";
     }
     public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-interface-property-missing' {
         return 'https://jsprismarine.dev/errors/script-host#script-host-interface-property-missing';
@@ -1478,19 +1532,34 @@ class InterfacePropertyMissing extends JSPrismarineTypeError {
     public override readonly code = 'SCRIPT_HOST_INTERFACE_PROPERTY_MISSING';
     public override readonly docs =
         'https://jsprismarine.dev/errors/script-host#script-host-interface-property-missing';
-    readonly #params: { readonly property: unknown; readonly expected: unknown; readonly target: unknown } & Readonly<
-        Record<string, unknown>
-    >;
+    readonly #params: {
+        readonly property: unknown;
+        readonly interfaceName: unknown;
+        readonly expected: unknown;
+        readonly target: unknown;
+    } & Readonly<Record<string, unknown>>;
 
     public constructor(
-        params: { readonly property: unknown; readonly expected: unknown; readonly target: unknown },
+        params: {
+            readonly property: unknown;
+            readonly interfaceName: unknown;
+            readonly expected: unknown;
+            readonly target: unknown;
+        },
         options?: ErrorOptions
     ) {
         super(
-            `Native setter cannot be assigned null or undefined. Interface property ['${String(params?.property)}'] expected type: ${String(params?.expected)} (failed parsing interface to ${String(params?.target)}).`,
+            `Native setter cannot be assigned null or undefined.
+Interface property ['${String(params?.property)}'] in interface '${String(params?.interfaceName)}' expected type: ${String(params?.expected)}.
+Failed parsing interface to ${String(params?.target)} expected type: ${String(params?.interfaceName)}.`,
             options
         );
-        this.#params = params ?? { property: undefined, expected: undefined, target: undefined };
+        this.#params = params ?? {
+            property: undefined,
+            interfaceName: undefined,
+            expected: undefined,
+            target: undefined
+        };
     }
 
     /** The placeholder values the message was built from. */
@@ -1502,8 +1571,8 @@ class InterfacePropertyMissing extends JSPrismarineTypeError {
 /**
  * A script passed or set an object whose number property is `NaN` or an infinity, such as a
  * debug shape's `bound` with an `x` of `NaN`. The script sees Bedrock Dedicated Server's
- * `TypeError`, which names the argument, or `Function return value` for a value a script set on
- * a property. Give every number property a finite value.
+ * `TypeError`, which names the interface, the argument and the function, or the property for a
+ * value a script set on one. Give every number property a finite value.
  */
 class InterfacePropertyNotFinite extends JSPrismarineTypeError {
     public static get code(): 'SCRIPT_HOST_INTERFACE_PROPERTY_NOT_FINITE' {
@@ -1512,8 +1581,8 @@ class InterfacePropertyNotFinite extends JSPrismarineTypeError {
     public static get domain(): 'script-host' {
         return 'script-host';
     }
-    public static get template(): "{value} value is not supported. Interface property ['{property}'] expected type: {expected} (failed parsing interface to {target})." {
-        return "{value} value is not supported. Interface property ['{property}'] expected type: {expected} (failed parsing interface to {target}).";
+    public static get template(): "{value} value is not supported.\nInterface property ['{property}'] in interface '{interfaceName}' expected type: {expected}.\nFailed parsing interface to {target} expected type: {interfaceName}." {
+        return "{value} value is not supported.\nInterface property ['{property}'] in interface '{interfaceName}' expected type: {expected}.\nFailed parsing interface to {target} expected type: {interfaceName}.";
     }
     public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-interface-property-not-finite' {
         return 'https://jsprismarine.dev/errors/script-host#script-host-interface-property-not-finite';
@@ -1525,6 +1594,7 @@ class InterfacePropertyNotFinite extends JSPrismarineTypeError {
     readonly #params: {
         readonly value: unknown;
         readonly property: unknown;
+        readonly interfaceName: unknown;
         readonly expected: unknown;
         readonly target: unknown;
     } & Readonly<Record<string, unknown>>;
@@ -1533,16 +1603,25 @@ class InterfacePropertyNotFinite extends JSPrismarineTypeError {
         params: {
             readonly value: unknown;
             readonly property: unknown;
+            readonly interfaceName: unknown;
             readonly expected: unknown;
             readonly target: unknown;
         },
         options?: ErrorOptions
     ) {
         super(
-            `${String(params?.value)} value is not supported. Interface property ['${String(params?.property)}'] expected type: ${String(params?.expected)} (failed parsing interface to ${String(params?.target)}).`,
+            `${String(params?.value)} value is not supported.
+Interface property ['${String(params?.property)}'] in interface '${String(params?.interfaceName)}' expected type: ${String(params?.expected)}.
+Failed parsing interface to ${String(params?.target)} expected type: ${String(params?.interfaceName)}.`,
             options
         );
-        this.#params = params ?? { value: undefined, property: undefined, expected: undefined, target: undefined };
+        this.#params = params ?? {
+            value: undefined,
+            property: undefined,
+            interfaceName: undefined,
+            expected: undefined,
+            target: undefined
+        };
     }
 
     /** The placeholder values the message was built from. */
@@ -1553,7 +1632,8 @@ class InterfacePropertyNotFinite extends JSPrismarineTypeError {
 
 /**
  * A script passed a value no dynamic property can hold, such as an object that is not a vector.
- * The script sees Bedrock Dedicated Server's `TypeError`.
+ * The script sees Bedrock Dedicated Server's `TypeError`, which names the argument and the
+ * function.
  */
 class VariantConversionFailed extends JSPrismarineTypeError {
     public static get code(): 'SCRIPT_HOST_VARIANT_CONVERSION_FAILED' {
@@ -1562,8 +1642,8 @@ class VariantConversionFailed extends JSPrismarineTypeError {
     public static get domain(): 'script-host' {
         return 'script-host';
     }
-    public static get template(): 'Native variant type conversion failed.' {
-        return 'Native variant type conversion failed.';
+    public static get template(): 'Native variant type conversion failed.\n{target} expected type: {expected}.' {
+        return 'Native variant type conversion failed.\n{target} expected type: {expected}.';
     }
     public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-variant-conversion-failed' {
         return 'https://jsprismarine.dev/errors/script-host#script-host-variant-conversion-failed';
@@ -1571,10 +1651,76 @@ class VariantConversionFailed extends JSPrismarineTypeError {
 
     public override readonly code = 'SCRIPT_HOST_VARIANT_CONVERSION_FAILED';
     public override readonly docs = 'https://jsprismarine.dev/errors/script-host#script-host-variant-conversion-failed';
-    readonly #params: Readonly<Record<string, unknown>> = {};
+    readonly #params: { readonly target: unknown; readonly expected: unknown } & Readonly<Record<string, unknown>>;
 
-    public constructor(options?: ErrorOptions) {
-        super('Native variant type conversion failed.', options);
+    public constructor(params: { readonly target: unknown; readonly expected: unknown }, options?: ErrorOptions) {
+        super(
+            `Native variant type conversion failed.
+${String(params?.target)} expected type: ${String(params?.expected)}.`,
+            options
+        );
+        this.#params = params ?? { target: undefined, expected: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A script passed `setDynamicProperties` a map with a value no dynamic property can hold. The
+ * script sees Bedrock Dedicated Server's `TypeError`, which names the key, the argument and the
+ * function.
+ */
+class DictionaryValueConversionFailed extends JSPrismarineTypeError {
+    public static get code(): 'SCRIPT_HOST_DICTIONARY_VALUE_CONVERSION_FAILED' {
+        return 'SCRIPT_HOST_DICTIONARY_VALUE_CONVERSION_FAILED';
+    }
+    public static get domain(): 'script-host' {
+        return 'script-host';
+    }
+    public static get template(): "Native variant type conversion failed.\nDictionary key ['{key}'] ('{argument}') expected type: {value}.\nFailed parsing dictionary to {target} expected type: {expected}." {
+        return "Native variant type conversion failed.\nDictionary key ['{key}'] ('{argument}') expected type: {value}.\nFailed parsing dictionary to {target} expected type: {expected}.";
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-dictionary-value-conversion-failed' {
+        return 'https://jsprismarine.dev/errors/script-host#script-host-dictionary-value-conversion-failed';
+    }
+
+    public override readonly code = 'SCRIPT_HOST_DICTIONARY_VALUE_CONVERSION_FAILED';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/script-host#script-host-dictionary-value-conversion-failed';
+    readonly #params: {
+        readonly key: unknown;
+        readonly argument: unknown;
+        readonly value: unknown;
+        readonly target: unknown;
+        readonly expected: unknown;
+    } & Readonly<Record<string, unknown>>;
+
+    public constructor(
+        params: {
+            readonly key: unknown;
+            readonly argument: unknown;
+            readonly value: unknown;
+            readonly target: unknown;
+            readonly expected: unknown;
+        },
+        options?: ErrorOptions
+    ) {
+        super(
+            `Native variant type conversion failed.
+Dictionary key ['${String(params?.key)}'] ('${String(params?.argument)}') expected type: ${String(params?.value)}.
+Failed parsing dictionary to ${String(params?.target)} expected type: ${String(params?.expected)}.`,
+            options
+        );
+        this.#params = params ?? {
+            key: undefined,
+            argument: undefined,
+            value: undefined,
+            target: undefined,
+            expected: undefined
+        };
     }
 
     /** The placeholder values the message was built from. */
@@ -1594,8 +1740,8 @@ class TextConversionFailed extends JSPrismarineTypeError {
     public static get domain(): 'script-host' {
         return 'script-host';
     }
-    public static get template(): 'Native variant type conversion failed. Function argument [{argument}] expected type: string | RawMessage' {
-        return 'Native variant type conversion failed. Function argument [{argument}] expected type: string | RawMessage';
+    public static get template(): 'Native variant type conversion failed.\n{target} expected type: string | RawMessage.' {
+        return 'Native variant type conversion failed.\n{target} expected type: string | RawMessage.';
     }
     public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-text-conversion-failed' {
         return 'https://jsprismarine.dev/errors/script-host#script-host-text-conversion-failed';
@@ -1603,14 +1749,15 @@ class TextConversionFailed extends JSPrismarineTypeError {
 
     public override readonly code = 'SCRIPT_HOST_TEXT_CONVERSION_FAILED';
     public override readonly docs = 'https://jsprismarine.dev/errors/script-host#script-host-text-conversion-failed';
-    readonly #params: { readonly argument: unknown } & Readonly<Record<string, unknown>>;
+    readonly #params: { readonly target: unknown } & Readonly<Record<string, unknown>>;
 
-    public constructor(params: { readonly argument: unknown }, options?: ErrorOptions) {
+    public constructor(params: { readonly target: unknown }, options?: ErrorOptions) {
         super(
-            `Native variant type conversion failed. Function argument [${String(params?.argument)}] expected type: string | RawMessage`,
+            `Native variant type conversion failed.
+${String(params?.target)} expected type: string | RawMessage.`,
             options
         );
-        this.#params = params ?? { argument: undefined };
+        this.#params = params ?? { target: undefined };
     }
 
     /** The placeholder values the message was built from. */
@@ -1665,8 +1812,8 @@ class ArgumentVariantConversionFailed extends JSPrismarineTypeError {
     public static get domain(): 'script-host' {
         return 'script-host';
     }
-    public static get template(): 'Native variant type conversion failed. Function argument [{argument}] expected type: {type}' {
-        return 'Native variant type conversion failed. Function argument [{argument}] expected type: {type}';
+    public static get template(): 'Native variant type conversion failed.\n{target} expected type: {expected}.' {
+        return 'Native variant type conversion failed.\n{target} expected type: {expected}.';
     }
     public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-argument-variant-conversion-failed' {
         return 'https://jsprismarine.dev/errors/script-host#script-host-argument-variant-conversion-failed';
@@ -1675,14 +1822,15 @@ class ArgumentVariantConversionFailed extends JSPrismarineTypeError {
     public override readonly code = 'SCRIPT_HOST_ARGUMENT_VARIANT_CONVERSION_FAILED';
     public override readonly docs =
         'https://jsprismarine.dev/errors/script-host#script-host-argument-variant-conversion-failed';
-    readonly #params: { readonly argument: unknown; readonly type: unknown } & Readonly<Record<string, unknown>>;
+    readonly #params: { readonly target: unknown; readonly expected: unknown } & Readonly<Record<string, unknown>>;
 
-    public constructor(params: { readonly argument: unknown; readonly type: unknown }, options?: ErrorOptions) {
+    public constructor(params: { readonly target: unknown; readonly expected: unknown }, options?: ErrorOptions) {
         super(
-            `Native variant type conversion failed. Function argument [${String(params?.argument)}] expected type: ${String(params?.type)}`,
+            `Native variant type conversion failed.
+${String(params?.target)} expected type: ${String(params?.expected)}.`,
             options
         );
-        this.#params = params ?? { argument: undefined, type: undefined };
+        this.#params = params ?? { target: undefined, expected: undefined };
     }
 
     /** The placeholder values the message was built from. */
@@ -3538,6 +3686,7 @@ export const ScriptHostErrors = Object.freeze({
     ModuleVersionConflict,
     DependencyHasNoShape,
     UnknownApiMember,
+    MemberHasNoArgument,
     MemberNotPrivileged,
     ExportNotOfModuleClass,
     SegmentVersionMissing,
@@ -3563,6 +3712,7 @@ export const ScriptHostErrors = Object.freeze({
     InterfacePropertyMissing,
     InterfacePropertyNotFinite,
     VariantConversionFailed,
+    DictionaryValueConversionFailed,
     TextConversionFailed,
     InfinityNotSupported,
     ArgumentVariantConversionFailed,

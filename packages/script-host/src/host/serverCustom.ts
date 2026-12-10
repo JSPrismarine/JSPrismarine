@@ -146,7 +146,7 @@ export const implementCustom = (implementations: ScriptApiImplementations, host:
         if (typeof name !== 'string' || !(component instanceof ScriptHandle)) {
             throw new ScriptHostErrors.NotAnObject({ what: 'The component' });
         }
-        host.custom.registerComponent(kind, name, component);
+        host.custom.registerComponent(kind, name, component, call.argument(1));
         return undefined;
     };
 

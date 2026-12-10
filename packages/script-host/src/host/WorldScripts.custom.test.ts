@@ -306,7 +306,7 @@ describe.skipIf(!scriptHostAvailable())('WorldScripts custom content', () => {
             "bare: NamespaceNameError: There was an error with name 'recorder': string must be prefixed with a namespace (eg. namespace:value).",
             "minecraft: NamespaceNameError: There was an error with name 'minecraft:wand': string has invalid namespace (minecraft).",
             "item again: ItemCustomComponentAlreadyRegisteredError: Item custom component 'jsp:wand' was already registered.",
-            "not a function: TypeError: Native type conversion failed. Interface property ['onPlace'] expected type: Closure: (BlockComponentOnPlaceEvent, CustomComponentParameters) => void | undefined (failed parsing interface to Function argument [1]).",
+            "not a function: TypeError: Native type conversion failed.\nInterface property ['onPlace'] in interface 'BlockCustomComponent' expected type: Closure: (BlockComponentOnPlaceEvent, CustomComponentParameters) => void | undefined.\nFailed parsing interface to Function argument [1] ('customComponent') in function 'BlockComponentRegistry::registerCustomComponent' expected type: BlockCustomComponent.",
             'late: CustomComponentInvalidRegistryError: Cannot register custom component outside of the ModuleStartup event.'
         ]);
     });

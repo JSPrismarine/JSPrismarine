@@ -238,7 +238,8 @@ system.runTimeout(() => log('cooldown later', () => player.getItemCooldown('jsp:
         const { lines, world, player } = start(
             `${PLAYER}
 ${PIG}
-player.playMusic('music.game', { fade: 1, loop: true, volume: 0.5 });
+log('quiet music', () => player.playMusic('music.game', { fade: 1, loop: true, volume: 0.5 }));
+log('loud music', () => { const sound = player.playMusic('music.game', { volume: 2 }); return [sound.id, sound.soundEventId, sound.recipient === player]; });
 log('negative fade', () => player.playMusic('music.game', { fade: -1 }));
 player.stopMusic();
 player.setPropertyOverrideForEntity(pig, 'minecraft:climate_variant', 'cold');
@@ -260,7 +261,11 @@ player.camera.playAnimation(catmull, {
     }
 });`
         );
+        // Protocol 2259's pinned server returns a SoundInstance only for music louder than 1, as the
+        // `player-client-feedback` scenario recorded.
         expect(lines).toEqual([
+            'quiet music undefined',
+            'loud music ["1","music.game",true]',
             'negative fade ! PropertyOutOfBoundsError: Unsupported or out of bounds value set on Property: fade, Value: -1, Property min: 0',
             'one point ! Error: Linear needs at least 2 control points',
             'two points ! Error: CatmullRom needs at least 3 control points',
@@ -271,6 +276,7 @@ player.camera.playAnimation(catmull, {
         const sent = world.entitySystems.sent.filter((each) => each.player === player).map(({ message }) => message);
         expect(sent).toEqual([
             { kind: 'music', action: 'play', track: 'music.game', volume: 0.5, fade: 1, loop: true },
+            expect.objectContaining({ kind: 'music', action: 'play', track: 'music.game', volume: 2 }),
             { kind: 'music', action: 'stop' },
             {
                 kind: 'propertyOverride',

@@ -5,12 +5,18 @@ import { writeBdsJsonValue } from './formJson';
 import type { FormKind, FormParts, PlainValue } from './forms';
 import { buildForm, formChange, formText, readFormResponse } from './forms';
 
+/** How BDS names an argument of `ActionFormData.button`, which the error test below checks. */
+const BUTTON_TEXT = "Function argument [0] ('text') in function 'ActionFormData::button'";
+
+/** Names each argument by its index, as the metadata would. */
+const target = (index: number): string => `Function argument [${index}]`;
+
 /** Builds a form from builder calls the way the host does: each call a fragment, then the document. */
 const build = (kind: FormKind, major: number, calls: readonly [string, ...PlainValue[]][]): string => {
     const fields: Record<string, string> = {};
     const elements: [string, string][] = [];
     for (const [member, ...args] of calls) {
-        const change = formChange(kind, member, args, major);
+        const change = formChange(kind, member, args, major, target);
         if ('field' in change) fields[change.field] = writeBdsJsonValue(change.json);
         else elements.push([change.element, writeBdsJsonValue(change.json)]);
     }
@@ -108,7 +114,7 @@ describe('building a form as BDS writes it', () => {
 });
 
 describe('writing a RawMessage as BDS writes it in a form', () => {
-    const written = (message: PlainValue): string => writeBdsJsonValue(formText(message, 0));
+    const written = (message: PlainValue): string => writeBdsJsonValue(formText(message, target(0)));
 
     it.each<[string, PlainValue, string]>([
         ['translate over text', { text: 'a', translate: 'b' }, '{"rawtext":[{"translate":"b"}]}'],
@@ -142,7 +148,7 @@ describe('writing a RawMessage as BDS writes it in a form', () => {
     ])('refuses %s with RawMessageError', (_name, message) => {
         let caught: unknown;
         try {
-            formText(message, 0);
+            formText(message, target(0));
         } catch (error) {
             caught = error;
         }
@@ -154,8 +160,8 @@ describe('writing a RawMessage as BDS writes it in a form', () => {
     });
 
     it('refuses a rawtext of strings with the binding’s variant error', () => {
-        expect(() => formText({ rawtext: ['a'] }, 0)).toThrow(
-            'Native variant type conversion failed. Function argument [0] expected type: string | RawMessage'
+        expect(() => formText({ rawtext: ['a'] }, BUTTON_TEXT)).toThrow(
+            `Native variant type conversion failed.\n${BUTTON_TEXT} expected type: string | RawMessage.`
         );
     });
 });

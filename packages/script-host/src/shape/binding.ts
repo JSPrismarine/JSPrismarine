@@ -11,7 +11,15 @@ import { isNumberType, PRIVILEGE_NAMES } from './format';
 import type { ModuleShape } from './history';
 import { shapeAt } from './history';
 import type { Implementation, MemberFunction, ScriptApiImplementations } from './implementations';
-import type { MemberEntry, RuntimeArgument, RuntimeCall, RuntimeExport, RuntimeMember, RuntimeType } from './plan';
+import type {
+    ArgumentLabel,
+    MemberEntry,
+    RuntimeArgument,
+    RuntimeCall,
+    RuntimeExport,
+    RuntimeMember,
+    RuntimeType
+} from './plan';
 import { parseVersion } from './version';
 
 /** Where the binding reports a member a pack used that has no implementation. */
@@ -98,6 +106,67 @@ const closureSignature = (arguments_: readonly ShapeType[], returns: ShapeType):
         return 'unknown';
     };
     return `(${arguments_.map((type, index) => `arg${index}: ${named(type)}`).join(', ')}) => ${named(returns)}`;
+};
+
+/**
+ * Where BDS lists a variant's type in its conversion errors: numbers, booleans, strings and
+ * `undefined` first, in that order, then classes and interfaces, then arrays, each group in the
+ * metadata's order. The goldens hold `string | ItemType`, `string | RawMessage | (string |
+ * RawMessage)[]` and, for the metadata's `boolean | double | float | string | Vector3`,
+ * `number | number | boolean | string | Vector3`.
+ */
+const variantRank = (type: RuntimeType): number => {
+    switch (type.kind) {
+        case 'number':
+            return 0;
+        case 'boolean':
+            return 1;
+        case 'string':
+            return 2;
+        case 'undefined':
+            return 3;
+        case 'array':
+            return 5;
+        default:
+            return 4;
+    }
+};
+
+/** A type as BDS's conversion errors write it. */
+const describeType = (type: RuntimeType): string => {
+    switch (type.kind) {
+        case 'instance':
+        case 'enum':
+        case 'object':
+            return type.name;
+        case 'function':
+            return `Closure: ${type.signature}`;
+        case 'array': {
+            const element = describeType(type.element);
+            return type.element.kind === 'variant' ? `(${element})[]` : `${element}[]`;
+        }
+        case 'optional':
+            return `${describeType(type.type)} | undefined`;
+        case 'variant':
+            return [...type.types]
+                .map((each, index) => ({ each, index }))
+                .sort((a, b) => variantRank(a.each) - variantRank(b.each) || a.index - b.index)
+                .map(({ each }) => describeType(each))
+                .join(' | ');
+        default:
+            return type.kind;
+    }
+};
+
+/**
+ * How BDS's conversion errors name an argument of a member: `Function argument [0] ('callback')
+ * in function 'System::run'`, with the class alone for a constructor and the function alone for a
+ * module function, or `Variable assignment ('scale') for 'DebugShape::scale'` for a setter's value.
+ */
+const argumentTarget = (owner: string, member: string, access: MemberEntry['access'], index: number, name: string) => {
+    const qualified = owner === '' ? member : `${owner}::${member}`;
+    if (access === 'set') return `Variable assignment ('${member}') for '${qualified}'`;
+    return `Function argument [${index}] ('${name}') in function '${access === 'construct' ? owner : qualified}'`;
 };
 
 const handleOf = (value: ScriptValue, what: string): ScriptHandle => {
@@ -359,6 +428,13 @@ export class ScriptApiContext {
             const json = this.engine.call(this.stringifyFunction, this.runtime, value);
             return typeof json === 'string' ? json : undefined;
         };
+        const argument = (index: number): ArgumentLabel => {
+            const label = entry.arguments[index];
+            if (label === undefined) {
+                throw new ScriptHostErrors.MemberHasNoArgument({ member: nativeName(entry), index });
+            }
+            return label;
+        };
         try {
             return implementation({
                 engine: this.engine,
@@ -371,6 +447,7 @@ export class ScriptApiContext {
                 stateOf,
                 setStateOf,
                 stringify,
+                argument,
                 args
             });
         } catch (error) {
@@ -392,10 +469,11 @@ export class ScriptApiContext {
         owner: string,
         member: string,
         access: MemberEntry['access'],
-        privilege: readonly Privilege[] | undefined
+        privilege: readonly Privilege[] | undefined,
+        labels: readonly ArgumentLabel[] = []
     ): number {
         // A getter or setter the metadata gives no privileges allows only the default one.
-        this.entries.push({ module, owner, member, access, privilege: privilege ?? [] });
+        this.entries.push({ module, owner, member, access, privilege: privilege ?? [], arguments: labels });
         return this.entries.length - 1;
     }
 
@@ -424,7 +502,8 @@ export class ScriptApiContext {
             case 'array':
                 return { kind: 'array', element: this.runtimeType(type.element, shape) };
             case 'map':
-                return { kind: 'object', name: 'Record' };
+                // BDS writes a map's type as an index signature in its conversion errors.
+                return { kind: 'object', name: `[key: string]: ${describeType(this.runtimeType(type.value, shape))}` };
             case 'closure':
                 return { kind: 'function', signature: closureSignature(type.arguments, type.returns) };
             case 'promise':
@@ -441,7 +520,7 @@ export class ScriptApiContext {
         return { kind: 'object', name };
     }
 
-    private argument(argument: ShapeArgument, shape: ModuleShape): RuntimeArgument {
+    private argument(argument: ShapeArgument, shape: ModuleShape, target: string): RuntimeArgument {
         const type = this.runtimeType(argument.type, shape);
         // A number type's own `valid_range`, when it differs from the default, bounds it like
         // `details`; an integer type without either is bounded by the type itself.
@@ -454,6 +533,9 @@ export class ScriptApiContext {
         const max = declaredBounds ? (argument.max ?? range?.max) : intrinsic?.[1];
         return {
             type,
+            name: argument.name,
+            target,
+            expected: describeType(type),
             optional: 'default' in argument || type.kind === 'optional',
             ...(argument.default === undefined || argument.default === null ? {} : { default: argument.default }),
             ...(min === undefined ? {} : { min }),
@@ -472,16 +554,20 @@ export class ScriptApiContext {
         returns?: ShapeType
     ): RuntimeCall {
         const converted = this.options.implementations.converts(shape.module, owner, member);
-        const checks = args.map((argument): RuntimeArgument => {
-            const checked = this.argument(argument, shape);
-            return converted.includes(argument.name) ? { type: { kind: 'host' }, optional: checked.optional } : checked;
+        const checks = args.map((argument, index): RuntimeArgument => {
+            const checked = this.argument(argument, shape, argumentTarget(owner, member, access, index, argument.name));
+            if (!converted.includes(argument.name)) return checked;
+            const { optional, name, target, expected } = checked;
+            return { type: { kind: 'host' }, optional, name, target, expected };
         });
         const required = checks.reduce((count, check, index) => (check.optional ? count : index + 1), 0);
+        const labels = checks.map(({ name, target, expected }) => ({ name, target, expected }));
         return {
-            id: this.entry(shape.module, owner, member, access, privilege),
+            id: this.entry(shape.module, owner, member, access, privilege, labels),
             arguments: checks,
             required,
-            ...(returns !== undefined && this.isPlainResult(returns, shape) ? { json: true } : {})
+            ...(returns !== undefined && this.isPlainResult(returns, shape) ? { json: true } : {}),
+            ...(returns === 'undefined' ? { void: true } : {})
         };
     }
 
@@ -554,7 +640,7 @@ export class ScriptApiContext {
                         'get',
                         member.baked === true ? ['early_execution', 'restricted_execution'] : member.get
                     );
-                    const value = { name: 'value', type: member.type, min: member.min, max: member.max };
+                    const value = { name: memberName, type: member.type, min: member.min, max: member.max };
                     const set = member.readOnly
                         ? undefined
                         : integerProperty(

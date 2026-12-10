@@ -23,6 +23,7 @@ import { ScriptHostErrors } from '@jsprismarine/errors/script-host';
 import { isRecord } from '../isRecord';
 import type { ScriptApiContext } from '../shape/binding';
 import type { ScriptApiImplementations, ScriptCall } from '../shape/implementations';
+import type { ArgumentLabel } from '../shape/plan';
 import type { ScriptEngine } from '../ScriptEngine';
 import type { ScriptValue } from '../values';
 import { ScriptHandle } from '../values';
@@ -103,17 +104,29 @@ const jsonOf = (call: ScriptCall, value: ScriptValue): unknown => {
     return json === undefined ? undefined : JSON.parse(json);
 };
 
+/** The interface an argument or a property holds, without the `undefined` an optional one allows. */
+const interfaceName = (label: ArgumentLabel): string => label.expected.replace(/ \| undefined$/, '');
+
 /**
  * Reads an interface whose properties are all numbers, such as an `RGBA` or a `Vector3`, in BDS's
  * order, which is alphabetical, keeping what a 32-bit float keeps of each.
- * @param target - What BDS's error names: `Function argument [n]`, or `Function return value` for a setter.
+ * @param label - How BDS's error names the argument, or the property for a setter, and the interface.
  */
-const numbers = <Key extends string>(parsed: unknown, keys: readonly Key[], target: string): Record<Key, number> => {
+const numbers = <Key extends string>(
+    parsed: unknown,
+    keys: readonly Key[],
+    label: ArgumentLabel
+): Record<Key, number> => {
     const read: Partial<Record<Key, number>> = {};
     for (const key of [...keys].sort()) {
         const value = isRecord(parsed) ? parsed[key] : undefined;
         if (typeof value !== 'number') {
-            throw new ScriptHostErrors.InterfacePropertyMissing({ property: key, expected: 'number', target });
+            throw new ScriptHostErrors.InterfacePropertyMissing({
+                property: key,
+                interfaceName: interfaceName(label),
+                expected: 'number',
+                target: label.target
+            });
         }
         // JSON.stringify writes NaN and the infinities as null, so a value here is finite.
         read[key] = f32(value);
@@ -128,6 +141,7 @@ const numbers = <Key extends string>(parsed: unknown, keys: readonly Key[], targ
  */
 const setterNumbers = <Key extends string>(call: ScriptCall, keys: readonly Key[]): Record<Key, number> => {
     const [value] = call.args;
+    const label = call.argument(0);
     if (value instanceof ScriptHandle) {
         for (const key of [...keys].sort()) {
             const part = call.engine.get(value, key);
@@ -136,13 +150,14 @@ const setterNumbers = <Key extends string>(call: ScriptCall, keys: readonly Key[
                 throw new ScriptHostErrors.InterfacePropertyNotFinite({
                     value: String(part),
                     property: key,
+                    interfaceName: interfaceName(label),
                     expected: 'number',
-                    target: 'Function return value'
+                    target: label.target
                 });
             }
         }
     }
-    return numbers(jsonOf(call, value), keys, 'Function return value');
+    return numbers(jsonOf(call, value), keys, label);
 };
 
 const VECTOR3 = ['x', 'y', 'z'] as const;
@@ -167,15 +182,21 @@ const locationArgument = (
     const finite = (key: string): boolean =>
         isRecord(parsed) && typeof parsed[key] === 'number' && Number.isFinite(parsed[key]);
     if (!VECTOR3.every(finite) || !(value instanceof ScriptHandle)) {
-        throw new ScriptHostErrors.ArgumentVariantConversionFailed({ argument: index, type: LOCATION_TYPE });
+        throw new ScriptHostErrors.ArgumentVariantConversionFailed({
+            ...call.argument(index),
+            expected: LOCATION_TYPE
+        });
     }
-    const location = numbers(parsed, VECTOR3, `Function argument [${index}]`);
+    const location = numbers(parsed, VECTOR3, call.argument(index));
     const held = call.engine.get(value, 'dimension');
     if (held === undefined) return { location };
     const dimension = host.dimensionOf(held);
     if (held instanceof ScriptHandle) call.engine.free(held);
     if (dimension === undefined) {
-        throw new ScriptHostErrors.ArgumentVariantConversionFailed({ argument: index, type: LOCATION_TYPE });
+        throw new ScriptHostErrors.ArgumentVariantConversionFailed({
+            ...call.argument(index),
+            expected: LOCATION_TYPE
+        });
     }
     return { location, dimension };
 };
@@ -220,7 +241,7 @@ const textArgument = (call: ScriptCall, index: number): Pick<ShapeState, 'messag
     const value = call.args[index];
     const parsed = jsonOf(call, value);
     if (typeof value !== 'string' && !(value instanceof ScriptHandle && isRecord(parsed))) {
-        throw new ScriptHostErrors.ArgumentVariantConversionFailed({ argument: index, type: TEXT_TYPE });
+        throw new ScriptHostErrors.ArgumentVariantConversionFailed({ ...call.argument(index), expected: TEXT_TYPE });
     }
     return { message: messageOf(parsed), text: textOf(call, value) };
 };
@@ -402,7 +423,7 @@ export const shapeHelpers = (host: DebugPackHost) => {
     };
     /** A line's or an arrow's constructor: a location and the other end. */
     const lineMade = (kind: 'DebugArrow' | 'DebugLine') => (call: ScriptCall) =>
-        made(call, kind, { endLocation: numbers(jsonOf(call, call.args[1]), VECTOR3, 'Function argument [1]') });
+        made(call, kind, { endLocation: numbers(jsonOf(call, call.args[1]), VECTOR3, call.argument(1)) });
 
     /** A text's constructor: a location and the text. */
     const textMade = (call: ScriptCall) => made(call, 'DebugText', textArgument(call, 1));

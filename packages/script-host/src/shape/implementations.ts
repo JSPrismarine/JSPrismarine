@@ -4,6 +4,7 @@ import type { ScriptApiMembers } from '../generated/scriptApi';
 import type { ScriptEngine } from '../ScriptEngine';
 import type { ScriptValue } from '../values';
 import type { ModuleShape } from './history';
+import type { ArgumentLabel } from './plan';
 
 /** One call from a script into a member's implementation. */
 export interface ScriptCall {
@@ -32,6 +33,12 @@ export interface ScriptCall {
     setStateOf(value: ScriptValue, state: string): void;
     /** A plain argument, such as a `Record` of block states, as JSON; undefined when it has none. */
     stringify(value: ScriptValue): string | undefined;
+    /**
+     * How BDS's conversion errors name an argument of the member, or a setter's value at index 0,
+     * from the metadata, for an implementation that converts an argument itself.
+     * @throws {RangeError} When the member has no argument at that index.
+     */
+    argument(index: number): ArgumentLabel;
     /**
      * The arguments after the metadata's checks, with each omitted argument's default filled in.
      * A setter's one argument is the value. Handles last until the implementation returns.

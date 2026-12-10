@@ -116,7 +116,7 @@ const transferTarget = (call: ScriptCall): ScriptTransferTarget => {
             return { netherNetId };
         }
     }
-    throw new ScriptHostErrors.ArgumentVariantConversionFailed({ argument: 1, type: TRANSFER_OPTIONS });
+    throw new ScriptHostErrors.ArgumentVariantConversionFailed({ ...call.argument(1), expected: TRANSFER_OPTIONS });
 };
 
 /**

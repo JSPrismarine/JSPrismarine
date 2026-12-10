@@ -215,7 +215,7 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's structures, entity compo
             'apple on the chest false',
             'armor 2',
             'feet slot [false,"minecraft:leather_boots x1",3]',
-            'bad slot ! TypeError: Native type conversion failed. Function argument [0] expected type: EquipmentSlot',
+            "bad slot ! TypeError: Native type conversion failed.\nFunction argument [0] ('equipmentSlot') in function 'EntityEquippableComponent::getEquipment' expected type: EquipmentSlot.",
             'health ["minecraft:health",10,10,0,10]',
             'movement 0.25',
             'no attribute null',

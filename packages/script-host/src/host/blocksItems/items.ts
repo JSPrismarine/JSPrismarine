@@ -335,7 +335,10 @@ interface EnchantmentArgument {
 /** Reads an `Enchantment` a script passed, whose type is an `EnchantmentType` or its id. */
 const enchantmentArgument = (call: ScriptCall, value: ScriptValue | undefined): EnchantmentArgument => {
     if (!(value instanceof ScriptHandle)) {
-        throw new ScriptHostErrors.ArgumentConversionFailed({ index: 0, expected: 'Enchantment' });
+        throw new ScriptHostErrors.ArgumentConversionFailed({
+            target: call.argument(0).target,
+            expected: 'Enchantment'
+        });
     }
     const type = call.engine.get(value, 'type');
     const level = call.engine.get(value, 'level');

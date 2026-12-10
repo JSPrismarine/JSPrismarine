@@ -25,6 +25,7 @@ const callOn = (player: string, args: readonly ScriptValue[]): ScriptCall => ({
     setStateOf: () => {},
     // A list argument stands in as its JSON, which is what the members read of one.
     stringify: (value) => (typeof value === 'string' && value.startsWith('[') ? value : undefined),
+    argument: (index) => ({ name: 'value', target: `Function argument [${index}]`, expected: 'unknown' }),
     args
 });
 

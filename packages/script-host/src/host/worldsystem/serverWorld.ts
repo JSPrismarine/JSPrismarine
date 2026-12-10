@@ -195,7 +195,10 @@ export const implementWorldSettings = (implementations: ScriptApiImplementations
         .implement(SERVER, 'World', 'setDifficulty', (call) => {
             const [difficulty] = call.args;
             if (!isDifficulty(difficulty)) {
-                throw new ScriptHostErrors.ArgumentConversionFailed({ index: 0, expected: 'Difficulty' });
+                throw new ScriptHostErrors.ArgumentConversionFailed({
+                    target: call.argument(0).target,
+                    expected: 'Difficulty'
+                });
             }
             system().setDifficulty(difficulty);
             return undefined;

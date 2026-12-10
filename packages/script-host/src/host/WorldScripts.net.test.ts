@@ -274,7 +274,7 @@ system.run(() => {
 });`);
         scripts.flush();
         const refused =
-            'TypeError: Native variant type conversion failed. Function argument [1] expected type: TransferPlayerIpPortOptions | TransferPlayerNetherNetOptions';
+            "TypeError: Native variant type conversion failed.\nFunction argument [1] ('options') in function 'transferPlayer' expected type: TransferPlayerIpPortOptions | TransferPlayerNetherNetOptions.";
         expect(printed()).toEqual([
             'ok',
             'ok',

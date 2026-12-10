@@ -191,12 +191,18 @@ export const serverNetImplementations = (
         'secret' in header
             ? engine.release(host.create(SERVER_ADMIN, 'SecretString', ADMIN_TAG.secret, secretState(header.secret)))
             : header.value;
-    /** A header from a key and a value the binding checked to be a string or a `SecretString`. */
-    const makeHeader = (call: ScriptCall, key: ScriptValue, value: ScriptValue): HeaderState => {
+    /**
+     * A header from a key and a value the binding checked to be a string or a `SecretString`.
+     * @param index - The value's argument, which BDS's error names.
+     */
+    const makeHeader = (call: ScriptCall, key: ScriptValue, value: ScriptValue, index: number): HeaderState => {
         if (typeof value === 'string') return { key: String(key), value };
         const secret = secretText(call.stateOf(value));
         if (secret === undefined) {
-            throw new ScriptHostErrors.ArgumentVariantConversionFailed({ argument: 1, type: 'SecretString | string' });
+            throw new ScriptHostErrors.ArgumentVariantConversionFailed({
+                ...call.argument(index),
+                expected: 'SecretString | string'
+            });
         }
         return { key: String(key), secret };
     };
@@ -216,9 +222,13 @@ export const serverNetImplementations = (
         return headers;
     };
     /** A body: a string, as BDS converts neither an object nor anything else to `ISerializable`. */
-    const bodyOf = (value: ScriptValue): string => {
+    const bodyOf = (call: ScriptCall): string => {
+        const [value] = call.args;
         if (typeof value === 'string') return value;
-        throw new ScriptHostErrors.ArgumentVariantConversionFailed({ argument: 0, type: 'string | ISerializable' });
+        throw new ScriptHostErrors.ArgumentVariantConversionFailed({
+            ...call.argument(0),
+            expected: 'string | ISerializable'
+        });
     };
     /**
      * Changes a request's state and returns the request, for the builder methods. A change to its
@@ -329,7 +339,7 @@ export const serverNetImplementations = (
             'body',
             {
                 get: (call) => requestState(call.state).body,
-                set: set((_, call) => ({ body: bodyOf(call.args[0]) }))
+                set: set((_, call) => ({ body: bodyOf(call) }))
             },
             { converts: ['body'] }
         )
@@ -346,7 +356,7 @@ export const serverNetImplementations = (
             'HttpRequest',
             'addHeader',
             change((request, call) => ({
-                headers: [...request.headers, makeHeader(call, call.args[0], call.args[1])]
+                headers: [...request.headers, makeHeader(call, call.args[0], call.args[1], 1)]
             }))
         )
         .implement(
@@ -365,7 +375,7 @@ export const serverNetImplementations = (
             SERVER_NET,
             'HttpRequest',
             'setBody',
-            change((_, call) => ({ body: bodyOf(call.args[0]) })),
+            change((_, call) => ({ body: bodyOf(call) })),
             { converts: ['body'] }
         )
         .implement(
@@ -375,7 +385,7 @@ export const serverNetImplementations = (
             change((_, call) => ({ timeout: Number(call.args[0]) }))
         )
         .implement(SERVER_NET, 'HttpHeader', 'constructor', (call) =>
-            JSON.stringify(makeHeader(call, call.args[0], call.args[1]))
+            JSON.stringify(makeHeader(call, call.args[0], call.args[1], 1))
         )
         .implement(SERVER_NET, 'HttpHeader', 'key', {
             get: (call) => headerOf(parseState(call.state, 'HTTP header')).key,
@@ -388,7 +398,7 @@ export const serverNetImplementations = (
             get: (call) => headerValue(headerOf(parseState(call.state, 'HTTP header'))),
             set: (call) => {
                 const { key } = headerOf(parseState(call.state, 'HTTP header'));
-                call.setState(JSON.stringify(makeHeader(call, key, call.args[0])));
+                call.setState(JSON.stringify(makeHeader(call, key, call.args[0], 0)));
             }
         })
         .implement(SERVER_NET, 'HttpResponse', 'status', { get: (call) => responseOf(call).status })

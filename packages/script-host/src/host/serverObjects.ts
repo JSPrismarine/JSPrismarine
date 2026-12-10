@@ -329,7 +329,10 @@ export const vectorArgument = (call: ScriptCall, index: number): ScriptVector3 =
     const read = (key: string): number => {
         const value = isRecord(parsed) ? parsed[key] : undefined;
         if (typeof value !== 'number' || !Number.isFinite(value)) {
-            throw new ScriptHostErrors.ArgumentConversionFailed({ index, expected: 'Vector3' });
+            throw new ScriptHostErrors.ArgumentConversionFailed({
+                target: call.argument(index).target,
+                expected: 'Vector3'
+            });
         }
         return value;
     };

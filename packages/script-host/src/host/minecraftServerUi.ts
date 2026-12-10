@@ -79,7 +79,10 @@ export const serverUiImplementations = (
             // Each member is one of the class's own, by the table above.
             implementations.implement(SERVER_UI, owner, member as 'title', (call) => {
                 const args = call.args.map((arg) => forms.plain(arg));
-                forms.apply(call.self, formChange(kind, member, args, forms.major));
+                forms.apply(
+                    call.self,
+                    formChange(kind, member, args, forms.major, (index) => call.argument(index).target)
+                );
                 return call.self;
             });
         }

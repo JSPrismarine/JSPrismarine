@@ -17,6 +17,7 @@ import { ScriptHostErrors } from '@jsprismarine/errors/script-host';
 import { ScriptApiError } from '../errors';
 import { isRecord } from '../isRecord';
 import type { ScriptApiImplementations, ScriptCall } from '../shape/implementations';
+import type { ArgumentLabel } from '../shape/plan';
 import type { ScriptValue } from '../values';
 import { ScriptHandle } from '../values';
 import type { PackHost } from './minecraftServer';
@@ -53,20 +54,40 @@ export const propertiesByteCount = (properties: ScriptProperties | undefined): n
     return total;
 };
 
-/** BDS's error for a value no property can hold, which names no argument. */
-const conversionFailed = (): TypeError => new ScriptHostErrors.VariantConversionFailed();
+/** BDS's error for a value no property can hold, passed as an argument of its own. */
+const conversionFailed = (label: ArgumentLabel): TypeError => new ScriptHostErrors.VariantConversionFailed(label);
+
+/** The prefix BDS writes before a map's value type, as the binding describes a map. */
+const MAP_PREFIX = '[key: string]: ';
+
+/** BDS's error for a value no property can hold in a `setDynamicProperties` record. */
+const dictionaryFailed = (label: ArgumentLabel, key: string): TypeError =>
+    new ScriptHostErrors.DictionaryValueConversionFailed({
+        key,
+        argument: label.name,
+        value: label.expected.startsWith(MAP_PREFIX) ? label.expected.slice(MAP_PREFIX.length) : label.expected,
+        target: label.target,
+        expected: label.expected
+    });
 
 /**
  * Converts a value a script passed to the value BDS stores: undefined and null delete, a number
  * must be finite, and an object must have numeric `x`, `y` and `z`, which become 32-bit floats.
+ * @param failed - BDS's conversion error; by default the one for `setDynamicProperty`'s value,
+ *   its argument 1.
  * @throws {TypeError} BDS's conversion error for anything else, an array, a bigint and NaN included.
  * @throws {ScriptApiError} `ArgumentOutOfBoundsError` for a string longer than BDS allows.
  */
-export const propertyValueOf = (call: ScriptCall, id: string, value: ScriptValue): ScriptPropertyValue | undefined => {
+export const propertyValueOf = (
+    call: ScriptCall,
+    id: string,
+    value: ScriptValue,
+    failed: () => TypeError = () => conversionFailed(call.argument(1))
+): ScriptPropertyValue | undefined => {
     if (value === undefined || value === null) return undefined;
     if (typeof value === 'boolean') return value;
     if (typeof value === 'number') {
-        if (!Number.isFinite(value)) throw conversionFailed();
+        if (!Number.isFinite(value)) throw failed();
         return value;
     }
     if (typeof value === 'string') {
@@ -86,9 +107,9 @@ export const propertyValueOf = (call: ScriptCall, id: string, value: ScriptValue
     const json = call.stringify(value);
     // The engine wrote the string with JSON.stringify.
     const parsed: unknown = json === undefined ? undefined : JSON.parse(json);
-    if (!isRecord(parsed) || Array.isArray(parsed)) throw conversionFailed();
+    if (!isRecord(parsed) || Array.isArray(parsed)) throw failed();
     const { x, y, z } = parsed;
-    if (typeof x !== 'number' || typeof y !== 'number' || typeof z !== 'number') throw conversionFailed();
+    if (typeof x !== 'number' || typeof y !== 'number' || typeof z !== 'number') throw failed();
     return { x: Math.fround(x), y: Math.fround(y), z: Math.fround(z) };
 };
 
@@ -119,7 +140,8 @@ export const idList = (properties: ScriptProperties | undefined): string =>
  */
 export const recordArgument = (call: ScriptCall): Map<string, ScriptPropertyValue | undefined> => {
     const [record] = call.args;
-    if (!(record instanceof ScriptHandle)) throw conversionFailed();
+    const label = call.argument(0);
+    if (!(record instanceof ScriptHandle)) throw conversionFailed(label);
     const { engine } = call;
     const global = engine.global();
     let keys: ScriptValue;
@@ -143,7 +165,10 @@ export const recordArgument = (call: ScriptCall): Map<string, ScriptPropertyValu
         if (typeof id !== 'string') continue;
         const value = engine.get(record, id);
         try {
-            values.set(id, propertyValueOf(call, id, value));
+            values.set(
+                id,
+                propertyValueOf(call, id, value, () => dictionaryFailed(label, id))
+            );
         } finally {
             if (value instanceof ScriptHandle) engine.free(value);
         }

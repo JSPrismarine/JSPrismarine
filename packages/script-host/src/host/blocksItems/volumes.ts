@@ -152,11 +152,15 @@ const plainArgument = (call: ScriptCall, index: number): unknown => {
     return json === undefined ? undefined : JSON.parse(json);
 };
 
-const vectorOf = (value: unknown, index: number, expected: string): ScriptVector3 => {
+/**
+ * Reads one vector of an argument.
+ * @param target - How BDS's error names the argument, from {@link ScriptCall.argument}.
+ */
+const vectorOf = (value: unknown, target: string, expected: string): ScriptVector3 => {
     const read = (key: string): number => {
         const part = isRecord(value) ? value[key] : undefined;
         if (typeof part !== 'number' || !Number.isFinite(part)) {
-            throw new ScriptHostErrors.ArgumentConversionFailed({ index, expected });
+            throw new ScriptHostErrors.ArgumentConversionFailed({ target, expected });
         }
         return part;
     };
@@ -167,15 +171,16 @@ const vectorOf = (value: unknown, index: number, expected: string): ScriptVector
 const boxArgument = (call: ScriptCall, index: number): BlockBox => {
     const value = plainArgument(call, index);
     const part = (key: 'min' | 'max') =>
-        truncated(vectorOf(isRecord(value) ? value[key] : undefined, index, 'BlockBoundingBox'));
+        truncated(vectorOf(isRecord(value) ? value[key] : undefined, call.argument(index).target, 'BlockBoundingBox'));
     return { min: part('min'), max: part('max') };
 };
 
 /** A `Vector3[]` argument, as plain data. */
 const vectorsArgument = (call: ScriptCall, index: number): ScriptVector3[] => {
     const value = plainArgument(call, index);
-    if (!Array.isArray(value)) throw new ScriptHostErrors.ArgumentConversionFailed({ index, expected: 'Vector3[]' });
-    return value.map((each) => blockOf(vectorOf(each, index, 'Vector3[]')));
+    const { target } = call.argument(index);
+    if (!Array.isArray(value)) throw new ScriptHostErrors.ArgumentConversionFailed({ target, expected: 'Vector3[]' });
+    return value.map((each) => blockOf(vectorOf(each, target, 'Vector3[]')));
 };
 
 /** Reads a volume object's state. The host wrote every state, so a bad one is a host bug. */
@@ -183,13 +188,20 @@ export const volumeOf = (state: string): VolumeState =>
     // The host wrote the string with JSON.stringify.
     volumeFrom(state === '' ? undefined : JSON.parse(state));
 
+/** What a vector in a volume's state is named by in the error for a bad one, which only a host bug writes. */
+const STATE = "The block volume's state";
+
 /** A volume's state, parsed. */
 const volumeFrom = (parsed: unknown): VolumeState => {
     if (isRecord(parsed) && parsed.kind === 'corners') {
-        return { kind: 'corners', from: vectorOf(parsed.from, 0, 'Vector3'), to: vectorOf(parsed.to, 0, 'Vector3') };
+        return {
+            kind: 'corners',
+            from: vectorOf(parsed.from, STATE, 'Vector3'),
+            to: vectorOf(parsed.to, STATE, 'Vector3')
+        };
     }
     if (isRecord(parsed) && parsed.kind === 'list' && Array.isArray(parsed.locations)) {
-        return { kind: 'list', locations: parsed.locations.map((each) => vectorOf(each, 0, 'Vector3')) };
+        return { kind: 'list', locations: parsed.locations.map((each) => vectorOf(each, STATE, 'Vector3')) };
     }
     throw new ScriptHostErrors.ObjectCarriesNoState({ what: 'block volume' });
 };

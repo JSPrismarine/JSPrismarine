@@ -20,6 +20,7 @@ import { ScriptHandle } from '../../values';
 import type { PackHost } from '../minecraftServer';
 import { COMMON, entityKeyOf, invalidEntity, itemOf, plainError, SERVER, TAG } from '../serverObjects';
 import type { ScriptVector3 } from '../world';
+import { soundInstance } from '../serverFeedback';
 import { musicFadeOf } from '../worldsystem/serverWorld';
 import { aimAssistPresetExists } from './aimAssist';
 import { ENTITY_AREA_TAG } from './components';
@@ -453,15 +454,13 @@ export const implementPlayerMembers = (implementations: ScriptApiImplementations
     const music = (action: 'play' | 'queue') => (call: ScriptCall) => {
         const id = present(call, 'call', action === 'play' ? 'playMusic' : 'queueMusic');
         const options = optionsOf(call, 1);
-        send(id, {
-            kind: 'music',
-            action,
-            track: String(call.args[0]),
-            volume: typeof options.volume === 'number' ? options.volume : 1,
-            fade: musicFadeOf(call, 1),
-            loop: options.loop === true
-        });
-        return undefined;
+        const track = String(call.args[0]);
+        const volume = typeof options.volume === 'number' ? options.volume : 1;
+        send(id, { kind: 'music', action, track, volume, fade: musicFadeOf(call, 1), loop: options.loop === true });
+        // Protocol 2259's pinned server returns a SoundInstance from playMusic louder than 1 and
+        // nothing from a quieter one, as the `player-client-feedback` scenario recorded. A version
+        // whose playMusic returns nothing drops it in the binding.
+        return action === 'play' && volume > 1 ? soundInstance(host, track, call.state) : undefined;
     };
     implementations
         .implement(SERVER, 'Player', 'playMusic', music('play'))
