@@ -45,6 +45,8 @@ const run = (
         content?: ContentRegistryIds;
         /** The edition the line is written in, Java's by default. */
         dialect?: SelectorDialect;
+        /** The `min_engine_version` of the pack running the line, when one runs it. */
+        engineVersion?: readonly [number, number, number];
     } = {}
 ): { results: unknown[]; host: CommandHost; registry: CommandRegistry<CommandSource> } => {
     const host = testCommandHost(overrides);
@@ -57,6 +59,7 @@ const run = (
         host,
         dialect,
         ...(extra.entity === undefined ? {} : { entity: extra.entity }),
+        ...(extra.engineVersion === undefined ? {} : { engineVersion: extra.engineVersion }),
         permissionLevel: 4,
         onFeedback: (message) => extra.feedback?.push(message),
         onError: (message) => extra.errors?.push(message)
@@ -954,6 +957,20 @@ describe('the world commands', () => {
             "Cannot find time marker 'nonsense' on 'minecraft:overworld'"
         );
         expect(set).toEqual([]);
+    });
+
+    it('/time set takes only a TimeSpec name from a pack older than 1.26.60, as BDS does', () => {
+        // The scripting record `world-basics`: a pack at `min_engine_version` 1.26.50 gets a syntax
+        // error for `nonsense` and `minecraft:noon`, and one at 1.26.60 gets the time markers.
+        const set: number[] = [];
+        const world = { setTime: (ticks: number) => void set.push(ticks) };
+        const old = { dialect: 'bedrock', engineVersion: [1, 26, 50] } as const;
+        expect(() => run('time set nonsense', { world }, old)).toThrow(CommandSyntaxException);
+        expect(() => run('time set minecraft:noon', { world }, old)).toThrow(CommandSyntaxException);
+        run('time set noon', { world }, old);
+        run('time set minecraft:noon', { world }, { dialect: 'bedrock', engineVersion: [1, 26, 60] });
+
+        expect(set).toEqual([6000, 6000]);
     });
 
     it('/time set refuses a negative tick count and a fraction, as Bedrock does', () => {

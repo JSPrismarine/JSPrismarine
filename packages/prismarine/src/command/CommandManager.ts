@@ -13,7 +13,7 @@ import type {
 import { argumentWords, bedrockCommand, createCommandSource, flattenCommandTree } from '@jsprismarine/commands';
 import { bedrockSyntaxError } from '@jsprismarine/commands/syntaxError';
 import { select } from '@jsprismarine/commands/commands/support';
-import type { EntityRef } from '@jsprismarine/commands/host';
+import type { EngineVersion, EntityRef } from '@jsprismarine/commands/host';
 import { parseSelector } from '@jsprismarine/commands/selector';
 import type { SelectorDialect } from '@jsprismarine/commands/selector';
 import { SelectorSyntaxError } from '@jsprismarine/errors/commands';
@@ -1223,16 +1223,20 @@ export class CommandManager implements Service {
     /**
      * Runs a command for a script, as `Dimension.runCommand` and `Entity.runCommand` do, with the
      * permission a game director has and without a chat line for its output.
+     * @param engineVersion - The running pack's `min_engine_version`, whose command grammar BDS
+     *   parses the line in. Absent parses the latest.
      * @returns How many contexts the command succeeded in, or the first error when it failed.
      */
     public runScriptCommand(
         input: string,
-        source: { readonly entity: ReferencedEntity } | { readonly dimension: string }
+        source: { readonly entity: ReferencedEntity } | { readonly dimension: string },
+        engineVersion?: EngineVersion
     ): { readonly successCount: number } | { readonly error: string } {
         const errors: string[] = [];
         const commandSource = createCommandSource({
             host: this.hostOf(source),
             ...('entity' in source ? { entity: entityRefOf(source.entity) } : { dimension: source.dimension }),
+            ...(engineVersion === undefined ? {} : { engineVersion }),
             permissionLevel: CommandPermissionLevel.GAME_DIRECTORS,
             silent: true,
             dialect: 'bedrock',

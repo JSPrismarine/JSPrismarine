@@ -27,7 +27,7 @@ import {
 } from '../argumentTypes';
 import type { GameRule } from '../gamerules';
 import { JAVA_GAME_RULES, bedrockGameRuleNames, bedrockOnlyGameRuleNames } from '../gamerules';
-import type { BlockRef, CommandSource } from '../host';
+import type { BlockRef, CommandSource, EngineVersion } from '../host';
 import { suggestFromData } from '../suggestions';
 import type { CommandRegistry, ContentRegistryIds } from '../tree';
 import type { Context } from './support';
@@ -68,6 +68,23 @@ const TIME_SPEC_TICKS: Record<TimeSpec, number> = {
     sunset: 12_000,
     night: 13_000,
     midnight: 18_000
+};
+
+/** The first engine version whose `time set` reads a time marker rather than a `TimeSpec` name. */
+const TIME_MARKER_ENGINE_VERSION: EngineVersion = [1, 26, 60];
+
+/**
+ * Whether a command source parses `time set`'s word as a time marker, which a source with no
+ * pack's engine version always does. The scripting record `world-basics` holds BDS's answer for
+ * a pack before the cutoff.
+ */
+const readsTimeMarkers = (engineVersion: EngineVersion | undefined): boolean => {
+    if (engineVersion === undefined) return true;
+    for (const [index, part] of engineVersion.entries()) {
+        const since = TIME_MARKER_ENGINE_VERSION[index] ?? 0;
+        if (part !== since) return part > since;
+    }
+    return true;
 };
 
 /**
@@ -450,14 +467,17 @@ export const registerWorldCommands = (registry: CommandRegistry<CommandSource>):
                         // parses, `minecraft:noon` included, and is looked up as a marker of the
                         // source's dimension; one the dimension lacks is refused by name. A word
                         // that starts like a number, such as `1.5`, is neither a tick count nor a
-                        // marker name, and is refused as a syntax error.
+                        // marker name, and is refused as a syntax error. A pack older than
+                        // 1.26.60 parses `time set` in the grammar before time markers, which
+                        // takes only a bare `TimeSpec` name, so any other word is a syntax error.
                         arg('timemarker', timeMarkerArgument()).executes(
                             command((context) => {
                                 const word = value<string>(context, 'timemarker');
-                                const marker = word.replace(/^minecraft:/, '');
+                                const markers = readsTimeMarkers(source(context).engineVersion);
+                                const marker = markers ? word.replace(/^minecraft:/, '') : word;
                                 const spec = TIME_SPECS.find((name) => name === marker);
                                 if (spec !== undefined) return setTime(context, TIME_SPEC_TICKS[spec]);
-                                if (/^[-+.\d]/.test(word)) return unexpectedArgument(context, 'timemarker');
+                                if (!markers || /^[-+.\d]/.test(word)) return unexpectedArgument(context, 'timemarker');
                                 return fail(
                                     `Cannot find time marker '${word}' on '${toBedrockDimensionName(source(context).dimension)}'`
                                 );

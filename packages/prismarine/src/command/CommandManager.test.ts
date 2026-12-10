@@ -527,6 +527,21 @@ describe('command', () => {
             ).toEqual({ error: 'Syntax error: Unexpected "maybe": at "alldamage >>maybe<<"\n' });
         });
 
+        it("parses a script's command in the grammar of its pack's min_engine_version, as BDS does", async () => {
+            const { commandManager } = managerWithPermissionSpy();
+            await commandManager.enable();
+            const overworld = { dimension: 'minecraft:overworld' };
+
+            // The scripting record `world-basics`: before 1.26.60 `time set` takes a TimeSpec name,
+            // and from 1.26.60 a time marker, which `nonsense` names none of.
+            expect(commandManager.runScriptCommand('time set nonsense', overworld, [1, 21, 0])).toEqual({
+                error: 'Syntax error: Unexpected "nonsense": at "time set >>nonsense<<"\n'
+            });
+            expect(commandManager.runScriptCommand('time set nonsense', overworld, [1, 26, 60])).toEqual({
+                successCount: 0
+            });
+        });
+
         it("counts no success, without an error, for a script's command that fails or is above its level", async () => {
             const { commandManager } = managerWithPermissionSpy();
             await commandManager.enable();

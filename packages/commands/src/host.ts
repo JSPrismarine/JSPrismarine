@@ -15,6 +15,9 @@
  */
 import type { SelectorDialect, SelectorModel } from './selector';
 
+/** A Bedrock engine version, `[major, minor, patch]`, as a pack manifest's `min_engine_version` gives it. */
+export type EngineVersion = readonly [number, number, number];
+
 /** A position in a dimension. */
 export interface Vector3 {
     readonly x: number;
@@ -874,6 +877,12 @@ export interface CommandSource {
      * Where a command line came from decides it, never who reads the output.
      */
     readonly dialect: SelectorDialect;
+    /**
+     * The `min_engine_version` of the behavior pack whose script runs the command. BDS parses a
+     * pack's command in the grammar of that version, so a command whose syntax changed reads the
+     * old form there. Absent for the console, a player and anything else that parses the latest.
+     */
+    readonly engineVersion?: EngineVersion;
     /** The `execute store` sinks waiting for this command's result. */
     readonly stores: readonly CommandResultSink[];
 
@@ -908,6 +917,8 @@ export interface CommandSourceInput {
     readonly permissionLevel?: number;
     readonly silent?: boolean;
     readonly dialect?: SelectorDialect;
+    /** See `CommandSource.engineVersion`. Absent for a source that parses the latest grammar. */
+    readonly engineVersion?: EngineVersion;
     /** Where feedback goes. The default drops it. */
     readonly onFeedback?: (message: string) => void;
     /** Where errors go. The default drops them. */
@@ -926,6 +937,7 @@ interface SourceState {
     readonly permissionLevel: number;
     readonly silent: boolean;
     readonly dialect: SelectorDialect;
+    readonly engineVersion?: EngineVersion;
     readonly stores: readonly CommandResultSink[];
     readonly onFeedback: (message: string) => void;
     readonly onError: (message: string) => void;
@@ -979,6 +991,10 @@ class StackCommandSource implements CommandSource {
 
     public get dialect(): SelectorDialect {
         return this.state.dialect;
+    }
+
+    public get engineVersion(): EngineVersion | undefined {
+        return this.state.engineVersion;
     }
 
     public get stores(): readonly CommandResultSink[] {
@@ -1052,6 +1068,7 @@ export const createCommandSource = (input: CommandSourceInput): CommandSource =>
         permissionLevel: input.permissionLevel ?? 0,
         silent: input.silent ?? false,
         dialect: input.dialect ?? 'java',
+        ...(input.engineVersion === undefined ? {} : { engineVersion: input.engineVersion }),
         stores: [],
         onFeedback: input.onFeedback ?? (() => {}),
         onError: input.onError ?? (() => {})

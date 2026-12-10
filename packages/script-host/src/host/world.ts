@@ -508,8 +508,13 @@ export interface EntityInteractIntent {
 /** What a command a script ran did: how many times it succeeded, or why it failed. */
 export type ScriptCommandResult = { readonly successCount: number } | { readonly error: string };
 
-/** Who a script's command runs as: a dimension, as the server does, or an entity, as `@s`. */
-export type ScriptCommandSource = { readonly dimension: string } | { readonly entity: string };
+/**
+ * Who a script's command runs as: a dimension, as the server does, or an entity, as `@s`, with the
+ * `min_engine_version` of the pack running it, whose command grammar BDS parses the line in.
+ */
+export type ScriptCommandSource = ({ readonly dimension: string } | { readonly entity: string }) & {
+    readonly minEngineVersion?: readonly [number, number, number];
+};
 
 /** Why an entity appeared, as `EntityInitializationCause` names it. */
 export type ScriptSpawnCause = 'Born' | 'Event' | 'Loaded' | 'Spawned' | 'Transformed';

@@ -45,6 +45,22 @@ describe('readScriptPack', () => {
         if (pack !== undefined) expect(packLabel(pack)).toBe('probe - 1.2.3');
     });
 
+    it('reads min_engine_version written as an array or a string, and leaves out one that is not a version', () => {
+        const engineVersionOf = (minEngineVersion: unknown): unknown => {
+            const directory = temporary();
+            writeJson(join(directory, 'manifest.json'), {
+                header: { name: 'p', uuid: 'u', version: [1, 0, 0], min_engine_version: minEngineVersion },
+                modules: [{ type: 'script', uuid: MODULE_UUID, entry: 'scripts/main.js' }]
+            });
+            return readScriptPack(directory)?.minEngineVersion;
+        };
+
+        expect(engineVersionOf([1, 21, 0])).toEqual([1, 21, 0]);
+        expect(engineVersionOf('1.26.60')).toEqual([1, 26, 60]);
+        expect(engineVersionOf('latest')).toBeUndefined();
+        expect(engineVersionOf(undefined)).toBeUndefined();
+    });
+
     it('reads nothing for a pack without a script module', () => {
         const directory = temporary();
         writeJson(join(directory, 'manifest.json'), {
