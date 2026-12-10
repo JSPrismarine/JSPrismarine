@@ -77,7 +77,6 @@ export const WORLD_EVENT_SIGNALS = [
     'PlayerStartBreakingBlockAfterEventSignal',
     'PlayerCancelBreakingBlockAfterEventSignal',
     'PlayerSwingStartAfterEventSignal',
-    'PlayerItemAttackEntityBeforeEventSignal',
     'ProjectileHitEntityAfterEventSignal',
     'ProjectileHitBlockAfterEventSignal',
     'DataDrivenEntityTriggerAfterEventSignal',
@@ -388,18 +387,7 @@ export const implementWorldEvents = (
         .implement(SERVER, 'WorldAfterEvents', 'playerSwingStart', signal('PlayerSwingStartAfterEventSignal'))
         .implement(SERVER, 'PlayerSwingStartAfterEvent', 'player', field('player'))
         .implement(SERVER, 'PlayerSwingStartAfterEvent', 'heldItemStack', field('heldItemStack'))
-        .implement(SERVER, 'PlayerSwingStartAfterEvent', 'swingSource', field('swingSource'))
-        .implement(
-            SERVER,
-            'WorldBeforeEvents',
-            'playerItemAttackEntity',
-            signal('PlayerItemAttackEntityBeforeEventSignal')
-        )
-        .implement(SERVER, 'PlayerItemAttackEntityBeforeEvent', 'cancel', cancel)
-        .implement(SERVER, 'PlayerItemAttackEntityBeforeEvent', 'player', field('player'))
-        .implement(SERVER, 'PlayerItemAttackEntityBeforeEvent', 'target', field('target'))
-        .implement(SERVER, 'PlayerItemAttackEntityBeforeEvent', 'itemStack', field('itemStack'))
-        .implement(SERVER, 'PlayerItemAttackEntityBeforeEvent', 'aimDirection', field('aimDirection'));
+        .implement(SERVER, 'PlayerSwingStartAfterEvent', 'swingSource', field('swingSource'));
 
     const blockHit = (call: ScriptCall) => {
         const { fields } = data(call);

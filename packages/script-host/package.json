@@ -329,6 +329,7 @@
     "homepage": "https://github.com/JSPrismarine/JSPrismarine/tree/master/packages/script-host",
     "devDependencies": {
         "@jsprismarine/addon-tools": "workspace:*",
+        "@jsprismarine/bedrock-data": "workspace:*",
         "@types/node": "26.6.11",
         "glob": "15.0.3",
         "rimraf": "6.1.4",

@@ -1,3 +1,5 @@
+import { defaultMinecraftVersion, defaultProtocolVersion } from '@jsprismarine/bedrock-data/sources';
+
 import { ScriptHostLibrary } from '../ScriptEngine';
 import { locateLibrary } from '../library';
 import type { JsprismarineServerInfo } from '../host/jsprismarineServer';
@@ -21,10 +23,10 @@ export const scriptHostAvailable = (): boolean => {
 /** Loads the library once for a test file. */
 export const loadLibrary = (): ScriptHostLibrary => ScriptHostLibrary.load();
 
-/** What a test's runtime tells `@jsprismarine/server` about the server. */
+/** What a test's runtime tells `@jsprismarine/server` about the server: a server of the default protocol. */
 export const TEST_SERVER: JsprismarineServerInfo = {
     version: '0.0.0-test',
-    minecraftVersion: '1.26.60',
-    protocolVersion: 2225,
+    minecraftVersion: defaultMinecraftVersion,
+    protocolVersion: defaultProtocolVersion,
     maxPlayers: 10
 };

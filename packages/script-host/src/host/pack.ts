@@ -163,12 +163,14 @@ export const packScripts = (pack: ScriptPack): Map<string, string> => {
  * that file holds in the pinned BDS archive.
  */
 export const DEFAULT_ALLOWED_MODULES: readonly string[] = [
+    '@minecraft/common',
     '@minecraft/server-gametest',
     '@minecraft/server',
     '@minecraft/server-ui',
     '@minecraft/server-admin',
     '@minecraft/server-editor',
-    '@minecraft/debug-utilities'
+    '@minecraft/debug-utilities',
+    '@minecraft/server-graphics'
 ];
 
 /** What `config/` says about one script module. */

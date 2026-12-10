@@ -7,7 +7,7 @@ import type Server from '../../Server';
 import type { Level } from '../../world/Level';
 import type { StoreActor } from '../../entity/data/storeActors';
 import { scriptDamageSource } from '../scriptEntityEvents';
-import { entityValue, fieldsOf, itemValue, playerValue } from './values';
+import { entityValue, fieldsOf, playerValue } from './values';
 import type { WorldEventSource } from './worldEvents';
 
 /** The entities of one level, as its scripts hear them. */
@@ -42,19 +42,6 @@ export const entityEvents = (server: Server, level: Level): WorldEventSource => 
                         if (damage <= 0) event.preventDefault();
                         else event.setAmount(damage);
                     }
-                }),
-                events.on('playerAttackEntity', (event) => {
-                    const player = event.getPlayer();
-                    if (!here(player) || event.isCanceled()) return;
-                    const verdict = guard({
-                        event: 'PlayerItemAttackEntityBeforeEvent',
-                        fields: fieldsOf({
-                            player: entityValue(player),
-                            target: entityValue(event.getTarget()),
-                            itemStack: itemValue(event.getItem())
-                        })
-                    });
-                    if (verdict.veto) event.preventDefault();
                 }),
                 events.on('entityEffectAdd', (event) => {
                     const actor = event.getEntity();

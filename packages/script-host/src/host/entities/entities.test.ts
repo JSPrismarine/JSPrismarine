@@ -11,13 +11,14 @@ import { WorldScripts } from '../WorldScripts';
 import { EntityMemoryWorld } from './entities.test-utils';
 import { addLevels, addPoints, pointsAtLevel, pointsToReach } from './playerMembers';
 import { rayBoxDistance, walkRay } from './entityMembers';
+import { SERVER_BETA } from '../../testing/serverBeta.test-utils';
 
 const directories: string[] = [];
 afterAll(() => {
     for (const directory of directories) rmSync(directory, { recursive: true, force: true });
 });
 
-/** Writes a pack declaring `@minecraft/server` 2.12.0-beta whose entry is `source`. */
+/** Writes a pack declaring `@minecraft/server`'s current beta whose entry is `source`. */
 const writePack = (source: string) => {
     const directory = mkdtempSync(join(tmpdir(), 'jsp-world-entities-'));
     directories.push(directory);
@@ -27,7 +28,7 @@ const writePack = (source: string) => {
         JSON.stringify({
             header: { name: 'entities', uuid: '6f1e9c3a-1b2d-4e5f-8a9b-0c1d2e3f4a51', version: [1, 0, 0] },
             modules: [{ type: 'script', uuid: '6f1e9c3a-1b2d-4e5f-8a9b-0c1d2e3f4a52', entry: 'scripts/main.js' }],
-            dependencies: [{ module_name: '@minecraft/server', version: '2.12.0-beta' }]
+            dependencies: [{ module_name: '@minecraft/server', version: SERVER_BETA }]
         })
     );
     writeFileSync(join(directory, 'scripts', 'main.js'), source);
