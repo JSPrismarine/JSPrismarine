@@ -45,7 +45,7 @@ export default mergeConfig(
             }
         },
         plugins: [
-            preserveJsonAssets(__dirname, ['tables/26.3/itemTypes.json']),
+            preserveJsonAssets(__dirname, ['tables/26.4/itemTypes.json']),
             codecovVitePlugin({
                 enableBundleAnalysis: process.env.CODECOV_TOKEN !== undefined,
                 bundleName: pkg.name,

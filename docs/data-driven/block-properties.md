@@ -8,7 +8,7 @@ category: Guides
 
 Block gameplay values, including hardness, blast resistance and light emission, no longer come
 from hand-written values in block classes. They come from a generated table in
-`@jsprismarine/mapping`, sourced from Java Edition 26.3 and keyed by Bedrock block state. This
+`@jsprismarine/mapping`, sourced from Java Edition <!-- fact:java.version -->26.4<!-- /fact --> and keyed by Bedrock block state. This
 page explains where the values come from, what reads them, and which numbers changed because the
 old hand-written ones were wrong.
 
@@ -68,7 +68,7 @@ Routing the reads through the table corrected hand-written values. The headline 
 by a test in `packages/prismarine/src/block/Block.test.ts` or
 `packages/mapping/src/blockProperties.test.ts`:
 
-| Block            | Property         | Old value  | Java 26.3 value |
+| Block            | Property         | Old value  | Java value      |
 | ---------------- | ---------------- | ---------- | --------------- |
 | Obsidian         | blast resistance | 6000       | 1200            |
 | Crying obsidian  | blast resistance | 6000       | 1200            |

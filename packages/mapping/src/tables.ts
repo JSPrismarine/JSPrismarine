@@ -10,14 +10,14 @@
  */
 import type { Generator } from '@jsprismarine/minecraft';
 
-import blockStatesTableJson from './tables/26.3/blockStates.json';
-import blocksTableJson from './tables/26.3/blocks.json';
+import blockStatesTableJson from './tables/26.4/blockStates.json';
+import blocksTableJson from './tables/26.4/blocks.json';
 import dimensionsTableJson from './tables/dimensions.json';
-import entitiesTableJson from './tables/26.3/entities.json';
-import itemsTableJson from './tables/26.3/items.json';
-import javaIdentifiersTableJson from './tables/26.3/javaIdentifiers.json';
-import registriesTableJson from './tables/26.3/registries.json';
-import soundsTableJson from './tables/26.3/sounds.json';
+import entitiesTableJson from './tables/26.4/entities.json';
+import itemsTableJson from './tables/26.4/items.json';
+import javaIdentifiersTableJson from './tables/26.4/javaIdentifiers.json';
+import registriesTableJson from './tables/26.4/registries.json';
+import soundsTableJson from './tables/26.4/sounds.json';
 
 /** The generated block table: the target palette and one entry per Java block. */
 export interface BlocksTable {

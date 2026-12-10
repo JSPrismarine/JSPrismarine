@@ -1,7 +1,7 @@
 # @jsprismarine/mapping
 
 The Java Edition to Bedrock Edition seam. This package owns the knowledge that two editions exist:
-it maps Java 26.3 identifiers onto the identifiers of the pinned Bedrock release through generated, vendored tables
+it maps Java <!-- fact:java.version -->26.4<!-- /fact --> identifiers onto the identifiers of the pinned Bedrock release through generated, vendored tables
 and a reviewed loss list. Nothing outside this package should name both editions.
 
 ## Interface
@@ -143,11 +143,12 @@ Each generated table lives under `src/tables/<release>/`, keyed by Java release 
 release with the default protocol, and a Java preview with the Bedrock preview, or with the
 default protocol when no Bedrock preview is pinned. A release whose entry names a
 `bedrockProtocol` pairs with that protocol, as a default promoted before the Bedrock default
-reaches its game drop does. The package exports the tables of the release paired with the Bedrock
-default, since they map onto the Bedrock palette the server runs. While the Java default pairs with
-a newer Bedrock protocol than the Bedrock default, the exports trail the Java default, and they move
-to it when the Bedrock default reaches its pair. `src/tables/dimensions.json` is hand-maintained
-and stays unversioned.
+reaches its game drop does, or as an older release kept pinned beside the default does. The
+package exports the tables of the release paired with the Bedrock default, since they map onto the
+Bedrock palette the server runs. That is the Java default whenever the two defaults are the same
+game drop. While the Java default pairs with a newer Bedrock protocol than the Bedrock default, the
+exports trail the Java default, and they move to it when the Bedrock default reaches its pair.
+`src/tables/dimensions.json` is hand-maintained and stays unversioned.
 
 The generated tables are committed. They come from the pinned sources in
 `packages/bedrock-data/sources.json`: GeyserMC/mappings `blocks.nbt` (positional over Java block

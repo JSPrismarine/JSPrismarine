@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
+import { defaultProtocolVersion, javaBedrockPair, pinnedJavaReleases } from '@jsprismarine/bedrock-data/sources';
 import { blockPaletteSnapshotPath } from '@jsprismarine/minecraft/datagen/paths';
 
 import {
@@ -9,7 +10,7 @@ import {
     BLOCK_PROPERTY_VERSIONS,
     bedrockBlockPropertiesOf
 } from './blockProperties';
-import blockPropertiesJson from './tables/26.3/blockProperties.json';
+import blockPropertiesJson from './tables/26.4/blockProperties.json';
 
 // The pinned BDS palette capture; parsed JSON, shape documented in the generator.
 const palette = JSON.parse(readFileSync(blockPaletteSnapshotPath(), 'utf8')) as {
@@ -25,7 +26,11 @@ const table = blockPropertiesJson as unknown as {
 
 describe('the flattened block property table', () => {
     it('pins the version pair the goldens were dumped from', () => {
-        expect(BLOCK_PROPERTY_VERSIONS.javaVersion).toBe('26.3');
+        // The package exports the tables of the Java release paired with the Bedrock default.
+        const paired = pinnedJavaReleases.find(
+            (release) => javaBedrockPair(release)?.protocol === defaultProtocolVersion
+        );
+        expect(BLOCK_PROPERTY_VERSIONS.javaVersion).toBe(paired);
         expect(BLOCK_PROPERTY_VERSIONS.bedrockVersion).toBe(palette.minecraftVersion);
     });
 
