@@ -259,10 +259,12 @@ Each slice merges on its own with CI green.
    that release's Java data. The merge group and the nightly run play the behavior and world
    generation families on the preview in the Bedrock Dedicated Server suites job, rows that fail
    only there are deferred under `<family>@preview`, and the dashboard has a column for the
-   preview. Each preview row points at an issue: 26.4's new blocks, items and recipes wait on the
+   preview. Each preview row points at an issue: 26.4's new blocks, items and recipes waited on the
    server running the Bedrock content the preview pairs with
-   ([#4230](https://github.com/JSPrismarine/JSPrismarine/issues/4230)), the frostbite and the
-   ice caves on a Bedrock protocol that has them
+   ([#4230](https://github.com/JSPrismarine/JSPrismarine/issues/4230)). The vanilla behavior pack
+   now follows the release; the item and block tables still follow the default protocol
+   ([#4264](https://github.com/JSPrismarine/JSPrismarine/issues/4264)). The frostbite and the
+   ice caves waited on a Bedrock protocol that has them
    ([#4231](https://github.com/JSPrismarine/JSPrismarine/issues/4231)). A held map draws the map
    colors of the release its world runs, from that release's block property table
    ([#4232](https://github.com/JSPrismarine/JSPrismarine/issues/4232)). A reference recorded from the default alone, such as the generation corpus
