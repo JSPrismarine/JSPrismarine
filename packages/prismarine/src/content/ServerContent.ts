@@ -867,6 +867,8 @@ const isKnownTagMember = (
                 return definitions.itemModifiers.has(identifier);
             case 'slot_source':
                 return definitions.slotSources.has(identifier);
+            case 'block_sound_set':
+                return definitions.blockSoundSets.has(identifier);
             case 'function':
                 return definitions.functions.has(identifier);
             default:
