@@ -231,6 +231,74 @@ describe('HttpSignaling', () => {
         expect(unreached).toStrictEqual(['127.0.0.1']);
     });
 
+    describe('joins waiting to connect', () => {
+        /** Signaling whose answerer answers each offer with a peer that stays connecting until a test moves it. */
+        const startLimited = async (limits: { maxPendingJoins?: number; maxPendingJoinsPerAddress?: number }) => {
+            const peers: ReturnType<typeof fakePeer>[] = [];
+            const connections = new Map<bigint, { close(): void; peer: ReturnType<typeof fakePeer>['peer'] }>();
+            const answerer: NetherNetOfferAnswerer = {
+                connections,
+                handleOffer: async (signal, respond) => {
+                    const fake = fakePeer();
+                    peers.push(fake);
+                    connections.set(signal.connectionId, { close: () => {}, peer: fake.peer });
+                    respond(new SignalStructure(SignalType.ConnectResponse, signal.connectionId, 'v=0\r\n'));
+                }
+            };
+            const signaling = new HttpSignaling({
+                answerer,
+                status: () => '{}',
+                sign: (answer) => answer,
+                logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
+                ...limits
+            });
+            running.push(signaling);
+            const base = `http://127.0.0.1:${await signaling.listen(0, '127.0.0.1')}`;
+            const join = async () => (await post(`${base}/v1/join/1`, OFFER)).status;
+            return { peers, connections, join };
+        };
+
+        it('answers 503 to an address past its limit, until one of its joins connects', async () => {
+            const { peers, join } = await startLimited({ maxPendingJoinsPerAddress: 2 });
+
+            expect([await join(), await join(), await join()]).toStrictEqual([200, 200, 503]);
+            peers[0]!.state('connected');
+            expect(await join()).toBe(200);
+        });
+
+        it('answers 503 past the limit across every address, until a waiting peer goes away', async () => {
+            const { connections, join } = await startLimited({ maxPendingJoins: 1 });
+
+            expect([await join(), await join()]).toStrictEqual([200, 503]);
+            // The peer closed without a state change reaching the trace.
+            connections.clear();
+            expect(await join()).toBe(200);
+        });
+
+        it('counts an offer that is still being answered', async () => {
+            const offered = Promise.withResolvers<void>();
+            // Never answered: the offer stays in negotiation.
+            const { answerer } = fakeAnswerer(() => offered.resolve());
+            const signaling = new HttpSignaling({
+                answerer,
+                status: () => '{}',
+                sign: (answer) => answer,
+                logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
+                maxPendingJoins: 1
+            });
+            running.push(signaling);
+            const base = `http://127.0.0.1:${await signaling.listen(0, '127.0.0.1')}`;
+
+            const first = post(`${base}/v1/join/1`, OFFER).catch(() => undefined);
+            await offered.promise;
+            const second = await post(`${base}/v1/join/1`, OFFER);
+
+            expect(second.status).toBe(503);
+            signaling.close();
+            await first;
+        });
+    });
+
     it('picks a connection ID no live peer has for every offer', async () => {
         const { answerer, offers } = fakeAnswerer((signal, respond) =>
             respond(new SignalStructure(SignalType.ConnectResponse, signal.connectionId, 'v=0\r\n', signal.networkId))

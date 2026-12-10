@@ -18,7 +18,10 @@ implements it, for a server and a client:
 - `SignalStructure`, `encodeDiscoveryPacket` and `decodeDiscoveryPacket` are the wire formats:
   the signal text, and LAN discovery's packets with their checksum and AES encryption.
 - `HttpSignaling`, the HTTP signaling a client joining by address uses: `GET /v1/join` for the
-  server's status and `POST /v1/join/{networkId}` to trade an SDP offer for an answer.
+  server's status and `POST /v1/join/{networkId}` to trade an SDP offer for an answer. It
+  limits the joins whose peer has not yet connected, overall and per client address
+  (`maxPendingJoins` and `maxPendingJoinsPerAddress`), and answers a join past either limit
+  with 503.
 - `lookupPublicIp` asks the web services in `PUBLIC_IP_SERVICES`, one after another, for the
   host's public address. `withAdvertisedCandidates` adds the configured and dialed addresses to an
   answer, and a fallback address beside them, which `HttpSignaling` asks for through `sign` when

@@ -42,6 +42,14 @@ const RESOLVED_LIMIT = 64;
 const UNREACHED_TTL_MS = 10 * 60_000;
 const UNREACHED_LIMIT = 256;
 
+/**
+ * How many joins may wait for their peer to connect at once, and how many of them one client
+ * address may hold. Each holds a native peer connection, which costs the server ports and
+ * memory before the client has proved anything.
+ */
+const DEFAULT_MAX_PENDING_JOINS = 32;
+const DEFAULT_MAX_PENDING_JOINS_PER_ADDRESS = 4;
+
 /** A hostname as DNS allows one, which keeps anything else in a `Host` header from being looked up. */
 const HOSTNAME = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\.?$/i;
 
@@ -91,6 +99,13 @@ export interface HttpSignalingOptions {
     readonly logger: SignalingLogger;
     /** How long an offer may wait for its answer. */
     readonly answerTimeoutMs?: number;
+    /**
+     * How many joins may wait for their peer to connect at once, from the offer until the peer
+     * connects or closes. A join past this is answered 503. 32 when absent.
+     */
+    readonly maxPendingJoins?: number;
+    /** How many of those one client address may hold; 4 when absent. */
+    readonly maxPendingJoinsPerAddress?: number;
 }
 
 /** How a negotiation ended. */
@@ -117,6 +132,8 @@ export class HttpSignaling {
     private readonly resolved = new Map<string, { readonly addresses: readonly string[]; readonly until: number }>();
     /** Client addresses whose last answer reached them at no address it offered, and until when that holds. */
     private readonly unreached = new Map<string, number>();
+    /** The client address of each join whose peer has not yet connected or closed, by connection ID. */
+    private readonly pending = new Map<bigint, string>();
 
     public constructor(private readonly options: HttpSignalingOptions) {
         this.answerTimeoutMs = options.answerTimeoutMs ?? DEFAULT_ANSWER_TIMEOUT_MS;
@@ -186,7 +203,12 @@ export class HttpSignaling {
 
         const started = Date.now();
         const client = unmapped(request.socket.remoteAddress ?? '');
-        const result = await this.negotiate(offer, (reached) => this.settled(client, reached));
+        if (!this.admits(client)) {
+            logger.warn(`NetherNet join from ${from} refused: too many joins are waiting to connect`);
+            text(response, 503, 'Service Unavailable');
+            return;
+        }
+        const result = await this.negotiate(offer, client, (reached) => this.settled(client, reached));
         if ('answer' in result) {
             const answer = await this.options.sign(
                 result.answer,
@@ -279,21 +301,45 @@ export class HttpSignaling {
     }
 
     /**
-     * Hands the offer to the answerer under a fresh connection ID and waits for its answer.
+     * Whether `client` may start another join, under {@link HttpSignalingOptions.maxPendingJoins}
+     * overall and {@link HttpSignalingOptions.maxPendingJoinsPerAddress} for its address. A join
+     * whose peer the answerer no longer holds closed without its trace being told, and stops
+     * counting here.
+     */
+    private admits(client: string): boolean {
+        const { connections } = this.options.answerer;
+        let fromClient = 0;
+        for (const [connectionId, address] of this.pending) {
+            if (!connections.has(connectionId)) this.pending.delete(connectionId);
+            else if (address === client) fromClient++;
+        }
+        return (
+            this.pending.size < (this.options.maxPendingJoins ?? DEFAULT_MAX_PENDING_JOINS) &&
+            fromClient < (this.options.maxPendingJoinsPerAddress ?? DEFAULT_MAX_PENDING_JOINS_PER_ADDRESS)
+        );
+    }
+
+    /**
+     * Hands the offer to the answerer under a fresh connection ID and waits for its answer. The
+     * join counts as pending from here until its peer connects or closes.
+     * @param client - The client's address, which the join is counted against.
      * @param settled - Told once whether the client reached an address in the answer.
      */
-    private negotiate(offer: string, settled: (reached: boolean) => void): Promise<Negotiation> {
+    private negotiate(offer: string, client: string, settled: (reached: boolean) => void): Promise<Negotiation> {
         const { answerer } = this.options;
         let connectionId = randomUint64();
         while (answerer.connections.has(connectionId)) connectionId = randomUint64();
+        this.pending.set(connectionId, client);
 
         return new Promise((resolve) => {
             const timeout = setTimeout(() => {
+                this.pending.delete(connectionId);
                 answerer.connections.get(connectionId)?.close('Timed out waiting for answer');
                 resolve({ timedOut: true });
             }, this.answerTimeoutMs);
             const settle = (result: Negotiation) => {
                 clearTimeout(timeout);
+                if (!('answer' in result)) this.pending.delete(connectionId);
                 resolve(result);
             };
 
@@ -309,7 +355,10 @@ export class HttpSignaling {
                                 this.options.logger[failed ? 'warn' : 'debug'](
                                     `NetherNet connection ${connectionId}: ${line}`
                                 ),
-                            settled
+                            (reached) => {
+                                this.pending.delete(connectionId);
+                                settled(reached);
+                            }
                         );
                     }
                     settle({ answer: signal.data, connectionId });
