@@ -15,7 +15,7 @@ import { AIR } from '../identifiers';
 import { bareName, hasState, stateBoolean, stateString } from '../state';
 import type { WorldActions } from '../world';
 import { fluidAt, NETHER } from './fluid';
-import { isSolidSupport } from './support';
+import { isSolidSupport, popBlock } from './support';
 
 /** The state Bedrock keeps a segment's thickness in. */
 export const DRIPSTONE_THICKNESS = 'dripstone_thickness';
@@ -148,11 +148,21 @@ const STALACTITE_MIN_SIZE = 6;
  * tick may be stale.
  *
  * @returns The number of segments that fell.
- * @javaSource SpeleothemBlock.spawnFallingStalactite
+ * @javaSource SpeleothemBlock.tick
  */
 export const fallStalactite = (world: WorldActions, block: HookBlock): number => {
     if (tipDirectionOf(block) !== 'down' || canDripstoneSurvive(world, block, 'down')) return 0;
+    return spawnFallingStalactite(world, block);
+};
 
+/**
+ * Brings down a stalactite from a segment, with every segment hanging from it down to its tip,
+ * whether or not the segment still has its support.
+ *
+ * @returns The number of segments that fell.
+ * @javaSource SpeleothemBlock.spawnFallingStalactite
+ */
+const spawnFallingStalactite = (world: WorldActions, block: HookBlock): number => {
     const fallen: HookBlock[] = [];
     let segment: HookBlock | undefined = block;
     while (isSegmentPointing(segment, 'down')) {
@@ -410,25 +420,110 @@ interface SpeleothemGrowth {
     readonly needsWater: boolean;
     /** Whether a block stops the search for where a stalagmite grows below. */
     readonly blocksScan: (world: WorldActions, block: HookBlock, at: BlockPosition) => boolean;
+    /**
+     * Whether a stalagmite may grow under the tip, which Java's `getNaturalGrowthDirections` holds
+     * as `UP` beside `DOWN`. A kind that only grows its stalactite draws no coin for the way.
+     */
+    readonly growsStalagmites: boolean;
+    /** Whether a tip that grows into an opposing tip merges with it, Java's `shouldMergeTips`. */
+    readonly mergesTips: boolean;
+    /** A further rule the segment a stalactite hangs by has to meet to grow. */
+    readonly canGrow?: (world: WorldActions, start: HookBlock) => boolean;
 }
+
+/** The block light above which an icicle melts. */
+export const ICICLE_MELT_LIGHT = 4;
+
+/** The Java block tag of the blocks that melt an icicle one or two blocks above them. */
+export const MELTS_ICICLE_ABOVE_TAG = 'minecraft:melts_icicle_above';
+
+/** Whether a block melts an icicle above it; a stack without the tag names magma, its only entry. */
+const meltsIcicleAbove = (world: WorldActions, block: HookBlock | undefined): boolean =>
+    block !== undefined &&
+    (world.hasBlockTag?.(block, MELTS_ICICLE_ABOVE_TAG) ?? bareName(block.identifier) === 'magma');
+
+/**
+ * Whether an icicle at a position melts: water evaporates in its dimension, the block light at it
+ * is above {@link ICICLE_MELT_LIGHT}, or a block one or two below it melts icicles.
+ *
+ * @javaSource IcicleBlock.wouldMelt
+ * @javaSource IcicleBlock.isTooBright
+ * @javaSource IcicleBlock.isAboveMeltingBlock
+ */
+export const icicleWouldMelt = (world: WorldActions, block: HookBlock): boolean => {
+    const at = block.position;
+    if (world.waterEvaporates?.() ?? block.dimension === NETHER) return true;
+    if ((world.blockLight?.(at) ?? world.lightLevel(at)) > ICICLE_MELT_LIGHT) return true;
+    return (
+        meltsIcicleAbove(world, world.getBlock(offset(at, 'down'))) ||
+        meltsIcicleAbove(world, world.getBlock(offset(at, 'down', 2)))
+    );
+};
+
+/**
+ * Melts an icicle segment that does not start its column where it would melt: a stalagmite, or a
+ * tip with something under it, breaks with its drops, and any other stalactite segment brings
+ * itself and everything hanging from it down as falling blocks.
+ *
+ * @returns Whether it melted, which ends the random tick before any growth.
+ * @javaSource IcicleBlock.randomTick
+ * @javaSource IcicleBlock.isStartPos
+ */
+export const meltIcicle = (world: WorldActions, block: HookBlock): boolean => {
+    const tip = tipDirectionOf(block);
+    if (startsColumn(world, block, tip) || !icicleWouldMelt(world, block)) return false;
+    const thickness = stateString(block, DRIPSTONE_THICKNESS);
+    const isTip = thickness === 'tip' || thickness === 'merge';
+    const below = world.getBlock(offset(block.position, 'down'));
+    if (tip === 'up' || (isTip && below !== undefined && below.identifier !== AIR)) {
+        popBlock(world, block);
+    } else {
+        spawnFallingStalactite(world, block);
+    }
+    return true;
+};
 
 /**
  * Pointed dripstone grows from a dripstone block under water to seven blocks, its stalagmite search
- * stopped by what a drop does not fall through; a sulfur spike grows from sulfur to two.
+ * stopped by what a drop does not fall through; a sulfur spike grows from sulfur to two. An icicle
+ * grows from packed ice to four, only down, only where it would not melt, and stops at an opposing
+ * tip instead of merging with it.
  *
  * @javaSource PointedDripstoneBlock.canGrow
  * @javaSource PointedDripstoneBlock.blocksStalagmiteScan
  * @javaSource SpeleothemBlock.getMaxGrowthLength
  * @javaSource SulfurSpikeBlock.getMaxGrowthLength
+ * @javaSource IcicleBlock.getMaxGrowthLength
+ * @javaSource IcicleBlock.getNaturalGrowthDirections
+ * @javaSource IcicleBlock.shouldMergeTips
+ * @javaSource IcicleBlock.canGrow
  */
 const SPELEOTHEM_GROWTH: Readonly<Record<string, SpeleothemGrowth>> = {
     pointed_dripstone: {
         base: 'minecraft:dripstone_block',
         maxLength: 7,
         needsWater: true,
-        blocksScan: (world, block, at) => !canDripThrough(world, block, at)
+        blocksScan: (world, block, at) => !canDripThrough(world, block, at),
+        growsStalagmites: true,
+        mergesTips: true
     },
-    sulfur_spike: { base: 'minecraft:sulfur', maxLength: 2, needsWater: false, blocksScan: () => false }
+    sulfur_spike: {
+        base: 'minecraft:sulfur',
+        maxLength: 2,
+        needsWater: false,
+        blocksScan: () => false,
+        growsStalagmites: true,
+        mergesTips: true
+    },
+    icicle: {
+        base: 'minecraft:packed_ice',
+        maxLength: 4,
+        needsWater: false,
+        blocksScan: () => false,
+        growsStalagmites: false,
+        mergesTips: false,
+        canGrow: (world, start) => !icicleWouldMelt(world, start)
+    }
 };
 
 const javaNameOf = (block: HookBlock | undefined): string | undefined => {
@@ -478,17 +573,23 @@ const createSpeleothem = (
 };
 
 /**
- * Grows a tip a block a way: into a tip pointing back it merges, both becoming merged tips, and
- * into air or water it adds a new tip.
+ * Grows a tip a block a way: into a tip pointing back it merges, both becoming merged tips, when
+ * its kind merges tips, and into air or water it adds a new tip.
  *
  * @javaSource SpeleothemBlock.grow
  * @javaSource SpeleothemBlock.createMergedTips
  */
-const growTip = (world: WorldActions, kind: string, from: BlockPosition, direction: TipDirection): void => {
+const growTip = (
+    world: WorldActions,
+    kind: string,
+    growth: SpeleothemGrowth,
+    from: BlockPosition,
+    direction: TipDirection
+): void => {
     const at = offset(from, direction);
     const block = world.getBlock(at);
     if (block === undefined) return;
-    if (isUnmergedTip(block, kind, reverse(direction))) {
+    if (growth.mergesTips && isUnmergedTip(block, kind, reverse(direction))) {
         // The tip met points back: a stalagmite under a stalactite growing down, and the other way.
         const stalactite = direction === 'down' ? offset(at, 'up') : at;
         createSpeleothem(world, kind, stalactite, 'down', 'merge');
@@ -515,13 +616,13 @@ const growStalagmiteBelow = (world: WorldActions, kind: string, growth: Speleoth
         const block = world.getBlock(at);
         if (block === undefined) return;
         if (isUnmergedTip(block, kind, 'up') && canTipGrow(world, kind, at, 'up')) {
-            growTip(world, kind, at, 'up');
+            growTip(world, kind, growth, at, 'up');
             return;
         }
         const below = offset(at, 'down');
         const supported = isSolidSupport(world, below) || isSameSegmentPointing(world.getBlock(below), kind, 'up');
         if (supported && fluidAt(world, below)?.kind !== 'water') {
-            growTip(world, kind, below, 'up');
+            growTip(world, kind, growth, below, 'up');
             return;
         }
         if (growth.blocksScan(world, block, at)) return;
@@ -532,11 +633,11 @@ const growStalagmiteBelow = (world: WorldActions, kind: string, growth: Speleoth
  * A speleothem's random tick, from the segment a stalactite hangs by: at its chance, a stalactite
  * hanging from the block its kind grows on, with water on top of that for dripstone, shorter than
  * its longest and with a free tip, grows. A coin decides whether the tip grows down or a
- * stalagmite grows under it.
+ * stalagmite grows under it; a kind that grows no stalagmites always grows its tip.
  *
  * @param roll - The random tick's growth draw in [0, 1).
- * @param down - Tosses the coin, drawn only when it grows: true grows the stalactite's tip, false
- *   the stalagmite below.
+ * @param down - Tosses the coin, drawn only when it grows a kind that also grows stalagmites:
+ *   true grows the stalactite's tip, false the stalagmite below.
  * @returns Whether it grew.
  * @javaSource SpeleothemBlock.randomTick
  * @javaSource SpeleothemBlock.growStalactiteOrStalagmiteIfPossible
@@ -555,6 +656,7 @@ export const growSpeleothem = (world: WorldActions, block: HookBlock, roll: numb
         const water = fluidAt(world, offset(block.position, 'up', 2));
         if (water?.kind !== 'water' || !water.source) return false;
     }
+    if (growth.canGrow !== undefined && !growth.canGrow(world, block)) return false;
     const isTip = (candidate: HookBlock): boolean =>
         candidate.identifier === kind && stateString(candidate, DRIPSTONE_THICKNESS, 'tip') === 'tip';
     const tip = isTip(block)
@@ -569,7 +671,7 @@ export const growSpeleothem = (world: WorldActions, block: HookBlock, roll: numb
           );
     if (tip === undefined || fluidAt(world, tip) !== undefined) return false;
     if (!isUnmergedTip(world.getBlock(tip), kind, 'down') || !canTipGrow(world, kind, tip, 'down')) return false;
-    if (down()) growTip(world, kind, tip, 'down');
+    if (!growth.growsStalagmites || down()) growTip(world, kind, growth, tip, 'down');
     else growStalagmiteBelow(world, kind, growth, tip);
     return true;
 };

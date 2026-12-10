@@ -16,6 +16,7 @@ import {
     fallStalactite,
     growSpeleothem,
     isDripstone,
+    meltIcicle,
     placedTipDirection,
     cauldronTakesDrip,
     startsColumn,
@@ -553,7 +554,7 @@ const placeDripstone = (world: WorldActions, event: BlockPlaceEvent): void => {
 /** Dripstone, the sulfur spike, the icicle, amethyst, budding amethyst and the ice crystal. */
 export const dripstoneFamily = defineFamily(
     'jsprismarine:dripstone',
-    'Points placed dripstone, sulfur spikes and icicles away from where the placer looks, joins them into columns, drops a stalactite that lost its support and breaks a stalagmite or an amethyst bud without the block it grows from, grows a stalactite or the stalagmite under it on a random tick, drips the water or lava above a stalactite into a cauldron below it and dries mud above it into clay, grows an amethyst bud on a free face of a budding block, advances a bud a stage, and drops shards from a cluster.',
+    'Points placed dripstone, sulfur spikes and icicles away from where the placer looks, joins them into columns, drops a stalactite that lost its support and breaks a stalagmite or an amethyst bud without the block it grows from, grows a stalactite or the stalagmite under it on a random tick, melts an icicle by light, heat or the Nether, drips the water or lava above a stalactite into a cauldron below it and dries mud above it into clay, grows an amethyst bud on a free face of a budding block, advances a bud a stage, and drops shards from a cluster.',
     {
         /**
          * A thrown trident fast enough breaks pointed dripstone, a sulfur spike and an icicle,
@@ -576,7 +577,8 @@ export const dripstoneFamily = defineFamily(
         onRandomTick: (event, world) => {
             const name = bareName(event.block.identifier);
 
-            if (name === 'pointed_dripstone' || name === 'sulfur_spike') {
+            if (name === 'pointed_dripstone' || name === 'sulfur_spike' || name === 'icicle') {
+                if (name === 'icicle' && meltIcicle(world, event.block)) return;
                 if (name === 'pointed_dripstone') {
                     transferDripstoneFluid(world, event.block, world.random(), cauldronTakesDrip);
                 }
