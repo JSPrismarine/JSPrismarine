@@ -1,13 +1,17 @@
 import assert from 'node:assert';
 import {
+    DEFAULT_MAX_SEND_BACKLOG_BYTES,
     DISCONNECT_LINGER_TIMEOUT_MS,
+    HANDSHAKE_TIMEOUT_MS,
     MAX_CHANNELS,
     MAX_CONCURRENT_SPLITS,
     MAX_DATAGRAM_HISTORY,
+    MAX_INBOUND_BUFFER_BYTES,
     MAX_NACK_WINDOW,
     MAX_ORDERING_QUEUE_SIZE,
     MAX_RECEIVE_WINDOW,
     MAX_SKIPPED_DATAGRAMS,
+    MAX_SPLIT_MESSAGE_BYTES,
     MAX_SPLIT_PACKET_COUNT,
     MAX_TRIAD_VALUE,
     RTO_ADDITIONAL_VARIANCE_MS,
@@ -90,6 +94,16 @@ interface ResendEntry {
     timesSent: number;
 }
 
+/** What a session lets its peer cost it. */
+export interface SessionOptions {
+    /**
+     * The most bytes of datagrams the session queues while its congestion window is closed. A
+     * peer that falls further behind is disconnected. Defaults to
+     * {@link DEFAULT_MAX_SEND_BACKLOG_BYTES}.
+     */
+    readonly maxSendBacklogBytes?: number;
+}
+
 interface DatagramHistoryEntry {
     messageNumbers: number[];
     sentAt: number;
@@ -122,6 +136,9 @@ export default class Session {
     /** Earliest datagram timeout, so ordinary update ticks can skip the history walk. */
     private earliestResendAt = Number.POSITIVE_INFINITY;
     private readonly pendingFrameSets: FrameSet[] = [];
+    /** Wire size of everything in {@link pendingFrameSets}, which the send backlog cap is held to. */
+    private pendingFrameSetBytes = 0;
+    private readonly maxSendBacklogBytes: number;
     private readonly queuedRetransmissions = new Set<number>();
 
     private readonly outputOrderIndex: number[];
@@ -185,6 +202,17 @@ export default class Session {
     /** Split messages being reassembled, keyed by the peer's fragment id. */
     private readonly fragmentsQueue: Map<number, SplitEntry> = new Map();
 
+    /**
+     * Bytes held for the peer in {@link inputOrderingQueue} and {@link fragmentsQueue}
+     * together, which {@link MAX_INBOUND_BUFFER_BYTES} bounds.
+     */
+    private inboundBufferedBytes = 0;
+
+    /** The `ConnectionRequestAccepted` sent for the first `CONNECTION_REQUEST`, once there is one. */
+    private connectionRequestReply: Buffer | null = null;
+    /** Whether a repeated `CONNECTION_REQUEST` has already had the reply sent again. */
+    private connectionRequestReplyResent = false;
+
     // ---------------------------------------------------------------- timing
 
     /** Smoothed RTT and its deviation, in milliseconds; null until the first ACK lands. */
@@ -195,6 +223,13 @@ export default class Session {
 
     // Last timestamp of packet received, helpful for timeout
     private lastUpdate: number = monotonicNow();
+    /** When the session was created, which the handshake deadline counts from. */
+    private readonly createdAt: number = monotonicNow();
+    /**
+     * When the peer last acknowledged a datagram of ours, or when the resend buffer last
+     * filled from empty if that is later. The unacknowledged-data timeout counts from here.
+     */
+    private acknowledgmentWaitSince: number = monotonicNow();
     private active = true;
 
     // ---------------------------------------------------------------- teardown
@@ -215,9 +250,11 @@ export default class Session {
         private readonly mtuSize: number,
         public readonly rinfo: RemoteInfo,
         public readonly guid: bigint,
-        public readonly role: RakNetRole = RakNetRole.SERVER
+        public readonly role: RakNetRole = RakNetRole.SERVER,
+        options: SessionOptions = {}
     ) {
         this.lastUpdate = monotonicNow();
+        this.maxSendBacklogBytes = options.maxSendBacklogBytes ?? DEFAULT_MAX_SEND_BACKLOG_BYTES;
         this.address = new InetAddress(rinfo.address, rinfo.port);
         this.congestionWindowBytes = this.getMTU();
 
@@ -257,6 +294,30 @@ export default class Session {
             return;
         }
 
+        // A handshake has a fixed deadline from the request that opened it. Traffic does not
+        // extend it, so a peer cannot hold a pending session open by sending datagrams.
+        if (this.state === SessionStatus.CONNECTING && this.createdAt + HANDSHAKE_TIMEOUT_MS < timestamp) {
+            this.disconnectImmediate('handshake timeout');
+            return;
+        }
+
+        // A peer that keeps sending but never acknowledges is as gone as one that went quiet,
+        // and its unacknowledged data would otherwise queue up behind a closed window for ever.
+        // As in RakNet, the test is that no acknowledgment has arrived at all while data waits
+        // for one, so a single message lost several times over a live link does not end it.
+        if (
+            this.state !== SessionStatus.DISCONNECTING &&
+            this.resendBuffer.size > 0 &&
+            this.acknowledgmentWaitSince + SESSION_TIMEOUT_MS < timestamp
+        ) {
+            this.disconnectImmediate('unacknowledged');
+            return;
+        }
+        if (this.pendingFrameSetBytes > this.maxSendBacklogBytes) {
+            this.disconnectImmediate('send backlog');
+            return;
+        }
+
         this.active = false;
 
         this.sendAcknowledgments();
@@ -290,8 +351,16 @@ export default class Session {
 
     // https://github.com/facebookarchive/RakNet/blob/1a169895a900c9fc4841c556e16514182b75faf8/Source/ReliabilityLayer.cpp#L635
     public handle(buffer: Buffer): void {
-        this.active = true;
-        this.lastUpdate = monotonicNow();
+        // The peer agreed this MTU, so nothing it sends is larger. A datagram that is can only
+        // be meant to make us buffer more than the session was sized for.
+        if (buffer.byteLength > this.getMTU()) {
+            this.listener
+                .getLogger()
+                .debug(
+                    `Discarded datagram of ${buffer.byteLength} bytes, over the MTU, from client=${this.getAddress().toString()}`
+                );
+            return;
+        }
 
         // The datagram header is a bitfield, not an enumeration: bit 0x40 is ACK, 0x20 is
         // NAK, and everything else is a data datagram whose remaining low bits (packet
@@ -305,6 +374,7 @@ export default class Session {
             try {
                 ack.reuse(buffer);
                 ack.decode();
+                this.markAlive();
                 this.handleACK(ack);
             } finally {
                 this.packetPool.returnAck(ack);
@@ -314,6 +384,7 @@ export default class Session {
             try {
                 nack.reuse(buffer);
                 nack.decode();
+                this.markAlive();
                 this.handleNACK(nack);
             } finally {
                 this.packetPool.returnNack(nack);
@@ -323,11 +394,21 @@ export default class Session {
             try {
                 frameSet.reuse(buffer);
                 frameSet.decode();
+                this.markAlive();
                 this.handleFrameSet(frameSet);
             } finally {
                 this.packetPool.returnFrameSet(frameSet);
             }
         }
+    }
+
+    /**
+     * Records that the peer is still there. Called only once a datagram has decoded, so bytes
+     * that are not RakNet do not keep a session from timing out.
+     */
+    private markAlive(): void {
+        this.active = true;
+        this.lastUpdate = monotonicNow();
     }
 
     /**
@@ -368,6 +449,7 @@ export default class Session {
         this.ackQueue.add(sequenceNumber);
 
         for (const frame of frameSet.frames) {
+            if (this.isDisconnected()) return;
             this.handleFrame(frame);
         }
     }
@@ -395,6 +477,7 @@ export default class Session {
             }
         }
 
+        if (acknowledgedDatagrams > 0) this.acknowledgmentWaitSince = now;
         for (let index = 0; index < acknowledgedDatagrams; index++) this.growCongestionWindow();
         if (acknowledgedDatagrams > 0) this.sendFrameQueue();
     }
@@ -600,6 +683,11 @@ export default class Session {
             return;
         }
 
+        // Held as a copy: the frame's content is a view of its datagram, and keeping the view
+        // would keep the whole datagram alive however small the frame.
+        if (!this.reserveInboundBytes(frame.content.byteLength)) return;
+        frame.content = Buffer.from(frame.content);
+
         const queue = this.inputOrderingQueue.get(orderChannel)!;
         const bucket = queue.get(orderIndex);
 
@@ -623,6 +711,25 @@ export default class Session {
         this.inputOrderingQueueSize[orderChannel]!++;
     }
 
+    /**
+     * Charges `byteLength` against {@link MAX_INBOUND_BUFFER_BYTES}, and disconnects the peer
+     * instead when it does not fit.
+     * @returns whether the bytes may be held.
+     */
+    private reserveInboundBytes(byteLength: number): boolean {
+        if (this.inboundBufferedBytes + byteLength > MAX_INBOUND_BUFFER_BYTES) {
+            this.listener
+                .getLogger()
+                .debug(
+                    `Receive buffer full at ${this.inboundBufferedBytes} bytes, disconnecting client=${this.getAddress().toString()}`
+                );
+            this.disconnectImmediate('receive buffer full');
+            return false;
+        }
+        this.inboundBufferedBytes += byteLength;
+        return true;
+    }
+
     private processOrderingHeap(orderChannel: number): void {
         // https://github.com/facebookarchive/RakNet/blob/master/Source/ReliabilityLayer.cpp#L1376-L1423
         const queue = this.inputOrderingQueue.get(orderChannel)!;
@@ -637,6 +744,7 @@ export default class Session {
 
             const bufferedFrame = bucket.shift()!;
             this.inputOrderingQueueSize[orderChannel]!--;
+            this.inboundBufferedBytes -= bufferedFrame.content.byteLength;
             if (bucket.length === 0) queue.delete(expectedIndex);
 
             this.handlePacket(bufferedFrame);
@@ -814,15 +922,20 @@ export default class Session {
         if (this.state === SessionStatus.CONNECTING) {
             if (this.role === RakNetRole.SERVER) {
                 if (id === MessageIdentifiers.CONNECTION_REQUEST) {
-                    this.handleConnectionRequest(packet.content).then(
-                        (encapsulated) => this.sendFrame(encapsulated, RakNetPriority.IMMEDIATE),
-                        () => {}
-                    );
+                    this.answerConnectionRequest(packet);
                 } else if (id === MessageIdentifiers.NEW_INCOMING_CONNECTION) {
                     // Nothing here depends on online mode. Bedrock never enables RakNet's own
                     // security, so this handshake is the same whether or not the server will
                     // demand an Xbox Live identity; that check belongs to the game layer's
                     // login, which is the first thing to follow this.
+                    //
+                    // The connection limit was checked when the handshake began, but several
+                    // handshakes may have begun against the same free slot. Only the first to
+                    // finish takes it; the rest are told the server is full.
+                    if (this.listener.allowIncomingConnections?.() === false) {
+                        this.refuseAsFull();
+                        return;
+                    }
                     this.state = SessionStatus.CONNECTED;
                     this.listener.emit('openConnection', this);
                 }
@@ -840,7 +953,52 @@ export default class Session {
         }
     }
 
+    /**
+     * Answers the first `CONNECTION_REQUEST` and sends that same answer again for one repeat.
+     *
+     * Each answer is a reliable message the session retransmits until it is acknowledged, so
+     * answering every request would let a peer that forges the source address turn each small
+     * request into a stream of replies to that address. An unreliable request is not one a
+     * RakNet client sends, and is ignored.
+     */
+    private answerConnectionRequest(request: Frame): void {
+        if (!request.isReliable()) return;
+
+        if (this.connectionRequestReply === null) {
+            let reply: Frame;
+            try {
+                reply = this.createConnectionRequestAccepted(request.content);
+            } catch (error: unknown) {
+                this.listener
+                    .getLogger()
+                    .debug(
+                        `Discarded malformed CONNECTION_REQUEST from client=${this.getAddress().toString()}, error=${
+                            error instanceof Error ? error.message : String(error)
+                        }`
+                    );
+                return;
+            }
+            this.connectionRequestReply = reply.content;
+            this.sendFrame(reply, RakNetPriority.IMMEDIATE);
+            return;
+        }
+
+        // The client may have resent its request because our reply was slow to arrive.
+        if (this.connectionRequestReplyResent) return;
+        this.connectionRequestReplyResent = true;
+
+        const resend = new Frame();
+        resend.reliability = FrameReliability.RELIABLE_ORDERED;
+        resend.orderChannel = 0;
+        resend.content = this.connectionRequestReply;
+        this.sendFrame(resend, RakNetPriority.IMMEDIATE);
+    }
+
     public async handleConnectionRequest(buffer: Buffer): Promise<Frame> {
+        return this.createConnectionRequestAccepted(buffer);
+    }
+
+    private createConnectionRequestAccepted(buffer: Buffer): Frame {
         const dataPacket = new ConnectionRequest(buffer);
         dataPacket.decode();
 
@@ -982,8 +1140,22 @@ export default class Session {
             return;
         }
 
+        const fragmentBytes = frame.content.byteLength;
+        if (entry.byteLength + fragmentBytes > MAX_SPLIT_MESSAGE_BYTES) {
+            this.listener
+                .getLogger()
+                .debug(
+                    `Split message over ${MAX_SPLIT_MESSAGE_BYTES} bytes, disconnecting client=${this.getAddress().toString()}`
+                );
+            this.disconnectImmediate('message too large');
+            return;
+        }
+        // Held as a copy, for the same reason as a frame behind an ordering hole.
+        if (!this.reserveInboundBytes(fragmentBytes)) return;
+        frame.content = Buffer.from(frame.content);
+
         entry.fragments.set(frame.fragmentIndex, frame);
-        entry.byteLength += frame.content.byteLength;
+        entry.byteLength += fragmentBytes;
 
         if (entry.fragments.size !== entry.count) {
             return;
@@ -1010,6 +1182,7 @@ export default class Session {
         assembledFrame.orderChannel = frame.orderChannel;
 
         this.fragmentsQueue.delete(frame.fragmentId);
+        this.inboundBufferedBytes -= entry.byteLength;
 
         // The fragments were already deduplicated one by one on their own message numbers,
         // so the reassembled message goes straight to the ordering stage.
@@ -1026,6 +1199,7 @@ export default class Session {
         for (const [fragmentId, entry] of this.fragmentsQueue) {
             if (entry.startedAt + SPLIT_PACKET_TIMEOUT_MS < timestamp) {
                 this.fragmentsQueue.delete(fragmentId);
+                this.inboundBufferedBytes -= entry.byteLength;
             }
         }
     }
@@ -1096,6 +1270,8 @@ export default class Session {
                 this.retransmissionCount++;
                 this.queuedRetransmissions.delete(frame.reliableIndex);
             } else {
+                // Nothing was waiting for an acknowledgment, so the wait starts now.
+                if (this.resendBuffer.size === 0) this.acknowledgmentWaitSince = sentAt;
                 this.resendBuffer.set(frame.reliableIndex, { frame, nextActionTime: deadline, timesSent: 1 });
             }
 
@@ -1161,6 +1337,9 @@ export default class Session {
         if (this.outputFrameQueue.frames.length === 0) return;
 
         this.pendingFrameSets.push(this.outputFrameQueue);
+        // Not outputFrameQueueByteLength, which counts RakNet's 6-byte header allowance: the
+        // count goes down by getByteLength, so it has to go up by it too.
+        this.pendingFrameSetBytes += this.outputFrameQueue.getByteLength();
         this.outputFrameQueue = new FrameSet();
         this.outputFrameQueueByteLength = DATAGRAM_HEADER_BYTE_LENGTH;
     }
@@ -1190,6 +1369,7 @@ export default class Session {
         }
         if (frameSet.frames.length > 0) datagrams.push(frameSet);
 
+        for (const datagram of datagrams) this.pendingFrameSetBytes += datagram.getByteLength();
         this.pendingFrameSets.unshift(...datagrams);
     }
 
@@ -1212,6 +1392,7 @@ export default class Session {
             if (this.resendBuffer.size + newReliableMessages > MAX_DATAGRAM_HISTORY) return;
 
             this.pendingFrameSets.shift();
+            this.pendingFrameSetBytes -= byteLength;
             this.sendFrameSet(frameSet);
         }
     }
@@ -1247,8 +1428,10 @@ export default class Session {
         // that stale retry so an acknowledged message cannot be put back in resendBuffer.
         for (let index = this.pendingFrameSets.length - 1; index >= 0; index--) {
             const frameSet = this.pendingFrameSets[index]!;
+            this.pendingFrameSetBytes -= frameSet.getByteLength();
             frameSet.frames = frameSet.frames.filter((frame) => frame.reliableIndex !== reliableIndex);
             if (frameSet.frames.length === 0) this.pendingFrameSets.splice(index, 1);
+            else this.pendingFrameSetBytes += frameSet.getByteLength();
         }
     }
 
@@ -1327,6 +1510,19 @@ export default class Session {
 
     private sendPacket(packet: Packet): void {
         this.listener.sendPacket(packet, this.rinfo);
+    }
+
+    /**
+     * Turns away a peer that finished its handshake after the server filled: RakNet's
+     * in-connection `ID_NO_FREE_INCOMING_CONNECTIONS`, sent reliably, then a hang-up.
+     */
+    private refuseAsFull(): void {
+        const frame = new Frame();
+        frame.reliability = FrameReliability.RELIABLE_ORDERED;
+        frame.orderChannel = 0;
+        frame.content = Buffer.from([MessageIdentifiers.NO_FREE_INCOMING_CONNECTIONS]);
+        this.sendFrame(frame, RakNetPriority.IMMEDIATE);
+        this.disconnect('server full');
     }
 
     /**

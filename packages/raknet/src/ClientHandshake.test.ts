@@ -1,3 +1,4 @@
+import assert from 'node:assert';
 import BinaryStream from '@jsprismarine/binaryutils';
 import Dgram from 'node:dgram';
 import type { EventEmitter } from 'node:events';
@@ -10,6 +11,7 @@ import {
     RAKNET_PROTOCOL_VERSION,
     SESSION_TIMEOUT_MS
 } from './Constants';
+import { UdpDatagramSource } from './DatagramSource';
 import ServerSocket from './ServerSocket';
 import { RakNetRole, SessionStatus } from './Session';
 import Frame from './protocol/Frame';
@@ -17,6 +19,8 @@ import FrameReliability from './protocol/FrameReliability';
 import { MessageIdentifiers } from './protocol/MessageIdentifiers';
 import { monotonicNow } from './utils/Clock';
 import IncompatibleProtocolVersion from './protocol/connection/IncompatibleProtocolVersion';
+import OpenConnectionReply1 from './protocol/connection/OpenConnectionReply1';
+import OpenConnectionReply2 from './protocol/connection/OpenConnectionReply2';
 
 /**
  * The outgoing half of `Handshake.test.ts`: a real ClientSocket dialling a real
@@ -317,6 +321,73 @@ describe('outgoing handshake over a real socket', () => {
         expect(received).toHaveLength(0);
     });
 
+    it('ignores a refusal from anywhere but the server it dialled', async () => {
+        // A server that never answers, so only the impostor's refusal could end the attempt.
+        const port = await startRefusingServer(() => {});
+        const client = newClient({ timeoutMs: 300 });
+        const attempt = client.connect('127.0.0.1', port);
+
+        const impostor = Dgram.createSocket('udp4');
+        running!.sockets.push(impostor);
+        await new Promise<void>((resolve) => impostor.bind(0, '127.0.0.1', resolve));
+        const stream = new BinaryStream();
+        stream.writeByte(MessageIdentifiers.NO_FREE_INCOMING_CONNECTIONS);
+        stream.write(OFFLINE_MESSAGE_DATA_ID);
+        stream.writeLong(42n);
+        const read = new Promise((resolve) => client['socket'].once('message', resolve));
+        impostor.send(stream.getBuffer(), client.getAddress().getPort(), '127.0.0.1');
+        await read;
+
+        await expect(attempt).rejects.toThrow('timed out');
+    });
+
+    it('builds the session on the server it dialled, not on whoever replies', async () => {
+        const impostor = Dgram.createSocket('udp4');
+        await new Promise<void>((resolve) => impostor.bind(0, '127.0.0.1', resolve));
+        const impostorReceived: Buffer[] = [];
+        impostor.on('message', (msg) => impostorReceived.push(msg));
+
+        // The dialled server answers the first request and nothing after; the impostor
+        // answers the second request in its place.
+        const server = Dgram.createSocket('udp4');
+        await new Promise<void>((resolve) => server.bind(0, '127.0.0.1', resolve));
+        running = { server: null, clients: [], sockets: [server, impostor] };
+        const secondRequest = Promise.withResolvers<void>();
+        server.on('message', (msg, rinfo) => {
+            if (msg[0] === MessageIdentifiers.OPEN_CONNECTION_REQUEST_2) secondRequest.resolve();
+            if (msg[0] !== MessageIdentifiers.OPEN_CONNECTION_REQUEST_1) return;
+            const reply = new OpenConnectionReply1();
+            reply.serverGUID = 42n;
+            reply.mtuSize = MIN_MTU_SIZE;
+            reply.encode();
+            server.send(reply.getBuffer(), rinfo.port, rinfo.address);
+        });
+        const client = newClient({ timeoutMs: 300 });
+        const attempt = client.connect('127.0.0.1', server.address().port);
+        await secondRequest.promise;
+
+        const reply = new OpenConnectionReply2();
+        reply.serverGuid = 42n;
+        reply.clientAddress = client.getAddress();
+        reply.mtuSize = MIN_MTU_SIZE;
+        reply.encode();
+        const read = new Promise((resolve) => client['socket'].once('message', resolve));
+        impostor.send(reply.getBuffer(), client.getAddress().getPort(), '127.0.0.1');
+        await read;
+
+        expect(client.getSession()).toBeNull();
+        await expect(attempt).rejects.toThrow('timed out');
+        expect(impostorReceived).toHaveLength(0);
+    });
+
+    it('connects to a server named by hostname', async () => {
+        const { port } = await startServer();
+
+        const session = await newClient().connect('localhost', port);
+
+        expect(session.rinfo.address).toBe('127.0.0.1');
+    });
+
     it('keeps a connected but idle session alive past the timeout window', async () => {
         const { server, port } = await startServer();
 
@@ -324,6 +395,13 @@ describe('outgoing handshake over a real socket', () => {
         const session = await client.connect('127.0.0.1', port);
         await until(() => server.getSessions()[0]?.getState() === SessionStatus.CONNECTED, server, 'openConnection');
         const serverSession = server.getSessions()[0]!;
+        // The test moves the server's clock a whole timeout window ahead, so the client's
+        // acknowledgment of the handshake reply has to be in first, or that jump would make
+        // the reply look unacknowledged for the whole window. The server reads each datagram
+        // before this listener on its socket sees it.
+        const source = server['source'];
+        assert(source instanceof UdpDatagramSource && source['socket'] !== undefined);
+        await until(() => serverSession['resendBuffer'].size === 0, source['socket'], 'message');
 
         // The keepalive the client's tick sends every CONNECTED_PING_INTERVAL_MS, sent by hand
         // so the test does not wait out the interval.

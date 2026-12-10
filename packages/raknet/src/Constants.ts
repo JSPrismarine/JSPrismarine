@@ -54,6 +54,50 @@ export const MAX_SPLIT_PACKET_COUNT = 2048;
 export const SPLIT_PACKET_TIMEOUT_MS = 10_000;
 
 /**
+ * The most bytes a session holds for the peer while they wait to be delivered: frames buffered
+ * behind an ordering hole and the fragments of split messages under reassembly, together. A
+ * peer that makes the session hold more is disconnected. Buffered bytes are copies, so the
+ * budget is the memory spent and not a view into a larger datagram.
+ */
+export const MAX_INBOUND_BUFFER_BYTES = 8 * 1024 * 1024;
+
+/**
+ * The largest message a peer may send as one split message. A peer whose split message grows
+ * past this is disconnected. Prismarine's largest message, a resource pack chunk, is 256 KiB.
+ */
+export const MAX_SPLIT_MESSAGE_BYTES = 2 * 1024 * 1024;
+
+/**
+ * The default for the most bytes of datagrams a session queues while its congestion window
+ * is closed. A peer that falls this far behind is not reading, and the session is dropped.
+ * A join's chunks are a few megabytes; NetherNet's send backlog has the same default.
+ */
+export const DEFAULT_MAX_SEND_BACKLOG_BYTES = 64 * 1024 * 1024;
+
+/**
+ * How long a server session may stay in the connected handshake, counted from the
+ * `OpenConnectionRequest2` that created it. The same as {@link CONNECTION_ATTEMPT_TIMEOUT_MS},
+ * the whole budget a client gives a connection attempt, so a handshake that outlasts it has
+ * no client waiting on it.
+ */
+export const HANDSHAKE_TIMEOUT_MS = 10_000;
+
+/**
+ * The default for how many sessions may be in the connected handshake at once. These count
+ * apart from the connection limit, so peers that open handshakes and never finish them cannot
+ * fill the server's player slots. A request over the cap gets no reply, and the client's
+ * retransmission of it is admitted once a handshake finishes.
+ */
+export const DEFAULT_MAX_PENDING_CONNECTIONS = 64;
+
+/**
+ * The default for how many of the pending handshakes one IP address may hold. Half the
+ * overall default, so one address cannot take every slot, and room for the players of one
+ * NAT or a bot fleet on one host joining at once.
+ */
+export const DEFAULT_MAX_PENDING_CONNECTIONS_PER_ADDRESS = 32;
+
+/**
  * Retransmission timeout bounds, in milliseconds.
  * `RTO = 2 * estimatedRTT + 4 * deviationRTT + variance`, capped at the maximum, and equal
  * to the maximum until the first RTT sample lands.

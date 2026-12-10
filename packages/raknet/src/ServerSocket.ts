@@ -2,8 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'events';
 import { isIPv6 } from 'node:net';
 import type { RemoteInfo } from 'node:dgram';
-import { MIN_DATAGRAM_BYTE_LENGTH, RAKNET_TICK_INTERVAL_MS } from './Constants';
-import RakNetSession from './Session';
+import {
+    DEFAULT_MAX_PENDING_CONNECTIONS,
+    DEFAULT_MAX_PENDING_CONNECTIONS_PER_ADDRESS,
+    MIN_DATAGRAM_BYTE_LENGTH,
+    RAKNET_TICK_INTERVAL_MS
+} from './Constants';
+import RakNetSession, { RakNetRole, SessionStatus } from './Session';
+import type { SessionOptions } from './Session';
 import BitFlags from './protocol/BitFlags';
 import { MessageIdentifiers } from './protocol/MessageIdentifiers';
 import { OfflineHandler } from './protocol/OfflineHandler';
@@ -23,6 +29,20 @@ export type DatagramSendMode = 'copy' | 'scatter-gather';
 
 /** Keep the iovec count conservative because UDP vector limits vary by platform. */
 const MAX_SCATTER_GATHER_FRAMES = 32;
+
+/** What a server's sessions let their peers cost it, before and after the handshake. */
+export interface ServerSessionOptions extends SessionOptions {
+    /**
+     * How many sessions may be in the connected handshake at once. Defaults to
+     * {@link DEFAULT_MAX_PENDING_CONNECTIONS}.
+     */
+    readonly maxPendingConnections?: number;
+    /**
+     * How many of those one IP address may hold. Defaults to
+     * {@link DEFAULT_MAX_PENDING_CONNECTIONS_PER_ADDRESS}.
+     */
+    readonly maxPendingConnectionsPerAddress?: number;
+}
 
 /** A nonzero identifier RakNet advertises in every offline reply. */
 const makeGuid = (): bigint => {
@@ -48,9 +68,14 @@ export default class ServerSocket extends EventEmitter implements RakNetListener
     private stopped = false;
 
     private readonly offlineHandler = new OfflineHandler(this);
+    /** What each new session lets its peer cost it; see {@link setSessionOptions}. */
+    private sessionOptions: ServerSessionOptions = {};
 
     /**
-     * @param maxConnections - how many sessions may exist at once; see {@link setMaxConnections}.
+     * @param maxConnections - how many sessions may have finished the handshake at once; see
+     * {@link setMaxConnections}. Sessions still in the handshake count against the separate
+     * caps in {@link ServerSessionOptions}, and one that finishes while the limit is full is
+     * refused.
      * @param _onlineMode - accepted for compatibility and unused. RakNet has no part in
      * Bedrock's online mode: the client never enables RakNet security, and the identity
      * check belongs to the game layer's login.
@@ -247,12 +272,50 @@ export default class ServerSocket extends EventEmitter implements RakNetListener
     }
 
     /**
-     * Used to retrieve if we are overflowing the maximum
-     * connections we can allow, value given in the constructor.
+     * Whether the connected sessions leave room for another, against the limit given in the
+     * constructor. Sessions still in the handshake do not count: {@link allowPendingConnection}
+     * limits those, so peers that never finish a handshake cannot fill the server. A session
+     * asks again as it finishes its handshake, so the handshakes admitted while one slot was
+     * free cannot all take it.
      * @returns {boolean} if we can hold new connections.
      */
     public allowIncomingConnections(): boolean {
-        return this.sessions.size < this.maxConnections;
+        let connected = 0;
+        for (const session of this.sessions.values()) {
+            if (session.getState() === SessionStatus.CONNECTED) connected++;
+        }
+        return connected < this.maxConnections;
+    }
+
+    /**
+     * Whether `address` may open another handshake: fewer sessions are in the handshake than
+     * {@link ServerSessionOptions.maxPendingConnections}, and fewer of them come from that
+     * address than {@link ServerSessionOptions.maxPendingConnectionsPerAddress}.
+     * @param address - The IP address of the peer asking.
+     */
+    public allowPendingConnection(address: string): boolean {
+        let pending = 0;
+        let fromAddress = 0;
+        for (const session of this.sessions.values()) {
+            if (!session.isHandshaking()) continue;
+            pending++;
+            if (session.rinfo.address === address) fromAddress++;
+        }
+        const {
+            maxPendingConnections = DEFAULT_MAX_PENDING_CONNECTIONS,
+            maxPendingConnectionsPerAddress = DEFAULT_MAX_PENDING_CONNECTIONS_PER_ADDRESS
+        } = this.sessionOptions;
+        return pending < maxPendingConnections && fromAddress < maxPendingConnectionsPerAddress;
+    }
+
+    /**
+     * Sets what sessions let their peers cost the server: the handshake caps, which apply at
+     * once, and the per-session limits such as the send backlog, which apply to sessions
+     * created from now on. Sessions that already exist keep the limits they were created with.
+     * @param options - The session options.
+     */
+    public setSessionOptions(options: ServerSessionOptions): void {
+        this.sessionOptions = options;
     }
 
     /**
@@ -277,7 +340,10 @@ export default class ServerSocket extends EventEmitter implements RakNetListener
 
     public addSession(rinfo: RemoteInfo, mtuSize: number, incomingGuid: bigint): void {
         const key = ServerSocket.sessionKey(rinfo.address, rinfo.port);
-        this.sessions.set(key, new RakNetSession(this, mtuSize, rinfo, incomingGuid));
+        this.sessions.set(
+            key,
+            new RakNetSession(this, mtuSize, rinfo, incomingGuid, RakNetRole.SERVER, this.sessionOptions)
+        );
         this.logger.verbose(`Session created for client=${rinfo.address}:${rinfo.port}, mtu=${mtuSize}`);
         this.serverName.setSessionCount(this.sessions.size);
     }

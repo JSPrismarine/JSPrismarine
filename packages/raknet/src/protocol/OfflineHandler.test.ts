@@ -24,6 +24,7 @@ function makeHandler(serverName: ServerName) {
     const listener = {
         addSession: () => {},
         allowIncomingConnections: () => true,
+        allowPendingConnection: () => true,
         emit: () => true,
         getLogger: () => ({
             info: () => {},

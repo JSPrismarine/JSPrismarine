@@ -29,7 +29,7 @@ export type Logger = {
  * distinction lives in {@link Session}'s handshake branch and nowhere else, so the same
  * ACK/NACK, ordering, fragmentation and retransmission code serves both roles.
  *
- * The surface is four members wide, which is the whole point: `@jsprismarine/client` used
+ * The surface is four required members wide, which is the whole point: `@jsprismarine/client` used
  * to drive a session by passing itself as `this as any` in place of a `ServerSocket`,
  * because there was no smaller contract to implement. There is now.
  */
@@ -49,6 +49,12 @@ export interface RakNetPeer {
      * per session, from {@link Session.disconnect}.
      */
     removeSession(session: Session, reason?: string): void;
+
+    /**
+     * Whether the finished sessions leave room for another. A server session asks this as its
+     * handshake finishes; a peer that accepts no connections need not implement it.
+     */
+    allowIncomingConnections?(): boolean;
 }
 
 /** The server-facing RakNet API shared by the socket and worker-backed implementations. */

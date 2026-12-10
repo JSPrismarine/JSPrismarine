@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import Dgram from 'node:dgram';
+import { lookup } from 'node:dns/promises';
 import type { RemoteInfo } from 'node:dgram';
 import { EventEmitter } from 'node:events';
 import {
@@ -149,7 +150,8 @@ export default class ClientSocket extends EventEmitter implements RakNetPeer {
      *
      * Rejects with the server's own reason when it refuses us - full, banned, wrong
      * protocol version - rather than letting all four failures look like a timeout.
-     * @param address - the server's address.
+     * @param address - the server's address, or a hostname, which is resolved to an IPv4
+     * address first: offline replies are accepted only from the address dialled.
      * @param port - the server's port.
      * @returns the connected session.
      */
@@ -161,7 +163,9 @@ export default class ClientSocket extends EventEmitter implements RakNetPeer {
 
         await this.ensureBound();
 
-        const rinfo: RemoteInfo = { address, port, family: 'IPv4', size: 0 };
+        // Resolved here rather than by `dgram.send`, so replies can be matched against it.
+        const { address: resolved } = await lookup(address, { family: 4 });
+        const rinfo: RemoteInfo = { address: resolved, port, family: 'IPv4', size: 0 };
         const now = monotonicNow();
 
         return new Promise<RakNetSession>((resolve, reject) => {
@@ -323,9 +327,10 @@ export default class ClientSocket extends EventEmitter implements RakNetPeer {
      * The server is willing and has told us the MTU it saw. Everything downstream sizes
      * buffers against this, so it is clamped exactly as the server clamps ours.
      */
-    public onOpenConnectionReply1(reply: OpenConnectionReply1): void {
+    public onOpenConnectionReply1(reply: OpenConnectionReply1, rinfo: RemoteInfo): void {
         const attempt = this.attempt;
         if (!attempt || attempt.stage !== OfflineStage.OPEN_CONNECTION_REQUEST_1) return;
+        if (!this.isAttemptPeer(attempt, rinfo)) return;
 
         attempt.serverGuid = reply.serverGUID;
         attempt.negotiatedMtu = clampMTU(reply.mtuSize);
@@ -338,13 +343,15 @@ export default class ClientSocket extends EventEmitter implements RakNetPeer {
     public onOpenConnectionReply2(reply: OpenConnectionReply2, rinfo: RemoteInfo): void {
         const attempt = this.attempt;
         if (!attempt || attempt.stage !== OfflineStage.OPEN_CONNECTION_REQUEST_2) return;
+        if (!this.isAttemptPeer(attempt, rinfo)) return;
 
         attempt.stage = OfflineStage.ONLINE;
 
         // The server's value, not ours: it is the one that sized its own session.
         const mtuSize = clampMTU(reply.mtuSize);
-        this.session = new RakNetSession(this, mtuSize, rinfo, attempt.serverGuid, RakNetRole.CLIENT);
-        this.logger.verbose(`Session created for server=${rinfo.address}:${rinfo.port}, mtu=${mtuSize}`);
+        const server = attempt.rinfo;
+        this.session = new RakNetSession(this, mtuSize, server, attempt.serverGuid, RakNetRole.CLIENT);
+        this.logger.verbose(`Session created for server=${server.address}:${server.port}, mtu=${mtuSize}`);
 
         this.lastPingAt = monotonicNow();
         this.session.sendConnectionRequest(this.guid);
@@ -364,7 +371,9 @@ export default class ClientSocket extends EventEmitter implements RakNetPeer {
     }
 
     /** The server refused us, and said why. Terminal: retrying cannot change the answer. */
-    public onOfflineFailure(reason: string): void {
+    public onOfflineFailure(reason: string, rinfo: RemoteInfo): void {
+        const attempt = this.attempt;
+        if (!attempt || !this.isAttemptPeer(attempt, rinfo)) return;
         this.failAttempt(new RaknetErrors.ConnectionRefused({ reason }));
     }
 
@@ -521,6 +530,15 @@ export default class ClientSocket extends EventEmitter implements RakNetPeer {
     private isSessionPeer(rinfo: RemoteInfo): boolean {
         const peer = this.session!.rinfo;
         return peer.address === rinfo.address && peer.port === rinfo.port;
+    }
+
+    /**
+     * Whether an offline reply came from the server the attempt dialled. Anyone can put a
+     * datagram on our socket, and a reply from anywhere else must neither end the attempt
+     * nor pick the address the session talks to.
+     */
+    private isAttemptPeer(attempt: ConnectAttempt, rinfo: RemoteInfo): boolean {
+        return attempt.rinfo.address === rinfo.address && attempt.rinfo.port === rinfo.port;
     }
 
     private failAttempt(error: Error): void {

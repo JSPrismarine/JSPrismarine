@@ -37,6 +37,7 @@ type OfflineHandlerListener = Pick<
     ServerSocket,
     | 'addSession'
     | 'allowIncomingConnections'
+    | 'allowPendingConnection'
     | 'emit'
     | 'getLogger'
     | 'getServerGuid'
@@ -167,12 +168,22 @@ export class OfflineHandler {
                     return;
                 }
 
+                // Connected sessions are held to the connection limit, and a full server is a
+                // final answer.
                 if (!this.listener.allowIncomingConnections()) {
                     const str = new BinaryStream();
                     str.writeByte(MessageIdentifiers.NO_FREE_INCOMING_CONNECTIONS);
                     str.write(OFFLINE_MESSAGE_DATA_ID);
                     str.writeUnsignedLong(this.listener.getServerGuid());
                     this.listener.sendBuffer(str.getBuffer(), rinfo);
+                    return;
+                }
+
+                // Handshakes have a limit of their own, overall and per address. A request over
+                // it gets no reply: a refusal would end the client's attempt, while silence has
+                // it ask again, and the retry gets in once a handshake ahead of it finishes.
+                if (!this.listener.allowPendingConnection(rinfo.address)) {
+                    this.discard(msg, rinfo, 'too many pending handshakes');
                     return;
                 }
 

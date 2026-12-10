@@ -313,6 +313,7 @@ describe('C3 / C5 / C8 - offline path', () => {
             getLogger: () => logger,
             getServerGuid: () => 1234n,
             allowIncomingConnections: () => true,
+            allowPendingConnection: () => true,
             getSessionByAddress: () => null,
             getSessionByGUID: () => null,
             serverName: { toString: () => 'test', setOnlinePlayerCount: vi.fn(), setPort: vi.fn() },
@@ -557,6 +558,8 @@ describe('H5 - split message limits', () => {
 
     it('abandons a reassembly that never completes', () => {
         const { session } = makeSession();
+        // Connected, so the handshake deadline does not end the session before the sweep runs.
+        session['state'] = SessionStatus.CONNECTED;
         const fragment = new Frame();
         fragment.reliability = FrameReliability.UNRELIABLE;
         fragment.orderChannel = 0;

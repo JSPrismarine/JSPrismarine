@@ -67,7 +67,7 @@ export class OfflineClientHandler {
 
                 const reply = new OpenConnectionReply1(msg);
                 reply.decode();
-                this.socket.onOpenConnectionReply1(reply);
+                this.socket.onOpenConnectionReply1(reply, rinfo);
                 break;
             }
             case MessageIdentifiers.OPEN_CONNECTION_REPLY_2: {
@@ -92,18 +92,19 @@ export class OfflineClientHandler {
                 const incompatible = new IncompatibleProtocolVersion(msg);
                 incompatible.decode();
                 this.socket.onOfflineFailure(
-                    `incompatible RakNet protocol version: the server speaks ${incompatible.protocol}, we speak ${RAKNET_PROTOCOL_VERSION}`
+                    `incompatible RakNet protocol version: the server speaks ${incompatible.protocol}, we speak ${RAKNET_PROTOCOL_VERSION}`,
+                    rinfo
                 );
                 break;
             }
             case MessageIdentifiers.ALREADY_CONNECTED:
-                this.socket.onOfflineFailure('the server already has a connection from this address or guid');
+                this.socket.onOfflineFailure('the server already has a connection from this address or guid', rinfo);
                 break;
             case MessageIdentifiers.NO_FREE_INCOMING_CONNECTIONS:
-                this.socket.onOfflineFailure('the server is full');
+                this.socket.onOfflineFailure('the server is full', rinfo);
                 break;
             case MessageIdentifiers.CONNECTION_BANNED:
-                this.socket.onOfflineFailure('banned from this server');
+                this.socket.onOfflineFailure('banned from this server', rinfo);
                 break;
             default:
                 // RakNet ignores traffic it does not recognize, and so must anything
