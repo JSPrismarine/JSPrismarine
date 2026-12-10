@@ -54,7 +54,9 @@ describe('resolved block state allocation', { tags: ['real-data'] }, () => {
         // dropped the disc press and gave repeaters their lock and scaffolding its bottom, and
         // when the ice crystal joined the dripstone family and the packed ice bricks and chiseled
         // packed ice left the ice family for the plain block, and packed, blue and brittle ice
-        // for the glass family.
-        expect(digest).toBe('9e78961c331ca8b5568521470fa84e77a65bc3d1e801355bb80196f35cc36b68');
+        // for the glass family, and when the icicle took the dripstone family's placement and
+        // random tick, brittle ice cracked under what stands on it, and the 1.26.70 slabs, stairs
+        // and walls took their kind's shape.
+        expect(digest).toBe('737e0a5e2c62a8d53add6bbfbf9cdabd125f8c4989d76dab4e6972f71ac5db53');
     });
 });
