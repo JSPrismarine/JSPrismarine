@@ -235,6 +235,10 @@ changes for this, but a few things behave differently from BDS:
 - **HTTP results arrive in a later tick.** A request from `@minecraft/server-net` runs off the
   tick, and its promise settles in a later tick's script flush, never in the tick that sent it. A
   replay settles it with the recorded result instead of the network.
+- **HTTP requests have limits of their own.** A request whose script set no `timeout` ends after
+  the server's default timeout, and a response body past the server's byte limit, or a request
+  past the pack's limit of requests in flight, fails too. Each rejects with
+  `InternalHttpRequestError` and `E_FAIL`.
 
 A replay doesn't write the clock or the HTTP results it admitted to its trace file yet, so a replay
 from that file can still differ where a script reads them

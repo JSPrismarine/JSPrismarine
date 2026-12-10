@@ -7,7 +7,7 @@ import { ScriptHandle } from '../values';
 import { SCRIPT_MODULE_HISTORIES } from '../generated/scriptModules';
 import { engineRuntimeSource } from './engineRuntime';
 import type { ModuleHistory, NumberType, Privilege, ShapeArgument, ShapeType } from './format';
-import { isNumberType } from './format';
+import { isNumberType, PRIVILEGE_NAMES } from './format';
 import type { ModuleShape } from './history';
 import { shapeAt } from './history';
 import type { Implementation, MemberFunction, ScriptApiImplementations } from './implementations';
@@ -76,13 +76,6 @@ const integerProperty = (call: RuntimeCall, type: ShapeType): RuntimeCall => {
     if (range === undefined || value === undefined || (value.min === undefined) === (value.max === undefined))
         return call;
     return { ...call, arguments: [{ ...value, min: value.min ?? range[0], max: value.max ?? range[1] }] };
-};
-
-/** How BDS writes a privilege in its error. */
-const PRIVILEGE_NAMES: Readonly<Record<Privilege, string>> = {
-    default: 'default execution',
-    early_execution: 'early execution',
-    restricted_execution: 'restricted execution'
 };
 
 /**

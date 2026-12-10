@@ -43,6 +43,18 @@ export const HTTP_E_FAIL = -2147467259;
 /** The user agent BDS's HTTP client sends, as the `net-http` scenario's echo recorded it. */
 export const HTTP_USER_AGENT = 'libhttpclient/1.0.0.0';
 
+/**
+ * The seconds a request runs before it ends with {@link HTTP_E_FAIL} when the script set no
+ * timeout, so a server that never answers cannot hold a request, and its socket, forever.
+ */
+export const HTTP_DEFAULT_TIMEOUT_SECONDS = 30;
+
+/**
+ * The most bytes of response body a request reads. A longer body ends the request with
+ * {@link HTTP_E_FAIL}, so a response that never ends cannot fill the server's memory.
+ */
+export const HTTP_MAX_BODY_BYTES = 16 * 1024 * 1024;
+
 /** The error code of a failed request: the operating system's number for its `code`, or {@link HTTP_E_FAIL}. */
 const errorCodeOf = (error: unknown): number => {
     const code = error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
@@ -61,10 +73,22 @@ const outgoingHeaders = (request: ScriptHttpRequest, url: URL, body: Buffer): st
     return headers;
 };
 
-/** Reads a response's status, its headers with their names in lower case, and its body as UTF-8 text. */
-const readResponse = async (response: IncomingMessage): Promise<ScriptHttpOutcome> => {
+/**
+ * Reads a response's status, its headers with their names in lower case, and its body as UTF-8
+ * text, or ends it with {@link HTTP_E_FAIL} once the body passes `maxBodyBytes`.
+ */
+const readResponse = async (response: IncomingMessage, maxBodyBytes: number): Promise<ScriptHttpOutcome> => {
     const chunks: Buffer[] = [];
-    for await (const chunk of response) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+    let bytes = 0;
+    for await (const chunk of response) {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+        bytes += buffer.length;
+        if (bytes > maxBodyBytes) {
+            response.destroy();
+            return { errorCode: HTTP_E_FAIL };
+        }
+        chunks.push(buffer);
+    }
     const raw = response.rawHeaders;
     const headers: (readonly [string, string])[] = [];
     for (let index = 0; index + 1 < raw.length; index += 2) {
@@ -73,51 +97,70 @@ const readResponse = async (response: IncomingMessage): Promise<ScriptHttpOutcom
     return { status: response.statusCode ?? 0, headers, body: Buffer.concat(chunks).toString('utf8') };
 };
 
+/** The limits {@link createNetworkTransport} applies to every request. */
+export interface NetworkTransportLimits {
+    /** Seconds before a request without a timeout of its own ends; {@link HTTP_DEFAULT_TIMEOUT_SECONDS} by default. */
+    readonly defaultTimeoutSeconds?: number;
+    /** The most bytes of response body a request reads; {@link HTTP_MAX_BODY_BYTES} by default. */
+    readonly maxBodyBytes?: number;
+}
+
 /**
- * Sends requests over the host's network with `node:http` and `node:https`, as BDS's HTTP client
- * does: no redirect followed, BDS's user agent and `Accept` unless the script set them, and a
- * timeout in seconds that ends the request with `E_FAIL`. A connection the operating system refuses
- * ends it with the system's error number, such as 111 for `ECONNREFUSED` on Linux.
+ * Makes a transport that sends requests over the host's network with `node:http` and
+ * `node:https`, as BDS's HTTP client does: no redirect followed, BDS's user agent and `Accept`
+ * unless the script set them, and a timeout in seconds that ends the request with `E_FAIL`. A
+ * request whose script set no timeout gets `defaultTimeoutSeconds`, and a response body longer
+ * than `maxBodyBytes` ends it with `E_FAIL` too. A connection the operating system refuses ends it
+ * with the system's error number, such as 111 for `ECONNREFUSED` on Linux.
  */
-export const networkTransport: ScriptHttpTransport = (request, signal) =>
-    new Promise((settle) => {
-        let url: URL;
-        try {
-            url = new URL(request.uri);
-        } catch {
-            settle({ errorCode: HTTP_E_FAIL });
-            return;
-        }
-        const body = Buffer.from(request.body, 'utf8');
-        const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const finish = (outcome: ScriptHttpOutcome): void => {
-            if (timer !== undefined) clearTimeout(timer);
-            settle(outcome);
-        };
-        const outgoing = send(
-            url,
-            {
-                method: request.method.toUpperCase(),
-                headers: outgoingHeaders(request, url, body),
-                // Node adds no `Connection`, `Host` or `Content-Length` of its own; BDS sends no
-                // `Connection` either.
-                setDefaultHeaders: false,
-                signal
-            },
-            (response) => {
-                readResponse(response).then(finish, (error: unknown) => finish({ errorCode: errorCodeOf(error) }));
+export const createNetworkTransport =
+    ({
+        defaultTimeoutSeconds = HTTP_DEFAULT_TIMEOUT_SECONDS,
+        maxBodyBytes = HTTP_MAX_BODY_BYTES
+    }: NetworkTransportLimits = {}): ScriptHttpTransport =>
+    (request, signal) =>
+        new Promise((settle) => {
+            let url: URL;
+            try {
+                url = new URL(request.uri);
+            } catch {
+                settle({ errorCode: HTTP_E_FAIL });
+                return;
             }
-        );
-        outgoing.on('error', (error) => finish({ errorCode: errorCodeOf(error) }));
-        if (request.timeout > 0) {
+            const body = Buffer.from(request.body, 'utf8');
+            const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            const finish = (outcome: ScriptHttpOutcome): void => {
+                if (timer !== undefined) clearTimeout(timer);
+                settle(outcome);
+            };
+            const outgoing = send(
+                url,
+                {
+                    method: request.method.toUpperCase(),
+                    headers: outgoingHeaders(request, url, body),
+                    // Node adds no `Connection`, `Host` or `Content-Length` of its own; BDS sends no
+                    // `Connection` either.
+                    setDefaultHeaders: false,
+                    signal
+                },
+                (response) => {
+                    readResponse(response, maxBodyBytes).then(finish, (error: unknown) =>
+                        finish({ errorCode: errorCodeOf(error) })
+                    );
+                }
+            );
+            outgoing.on('error', (error) => finish({ errorCode: errorCodeOf(error) }));
+            const timeout = request.timeout > 0 ? request.timeout : defaultTimeoutSeconds;
             timer = setTimeout(() => {
                 outgoing.destroy();
                 finish({ errorCode: HTTP_E_FAIL });
-            }, request.timeout * 1000);
-        }
-        outgoing.end(body);
-    });
+            }, timeout * 1000);
+            outgoing.end(body);
+        });
+
+/** {@link createNetworkTransport} with the default limits. */
+export const networkTransport: ScriptHttpTransport = createNetworkTransport();
 
 /**
  * The scripts' `@minecraft/server-net` requests, as inputs

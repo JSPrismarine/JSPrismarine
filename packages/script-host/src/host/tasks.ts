@@ -21,6 +21,8 @@
 
 import { ScriptHostErrors } from '@jsprismarine/errors/script-host';
 
+import type { OwnerLimit } from './ownerLimit';
+
 /** One queued task. */
 export interface ScriptTask<Callback> {
     readonly id: number;
@@ -36,9 +38,28 @@ export type TaskKind = 'run' | 'timeout' | 'interval';
 
 /** The queue of one script runtime's tasks. */
 export class TaskQueue<Callback> {
-    private readonly tasks: ScriptTask<Callback>[] = [];
+    /**
+     * The tasks in the order they run: by due tick, then by id. A cleared task stays here until it
+     * reaches the front or a compaction drops it, so clearing one looks only at {@link byId}.
+     */
+    private tasks: ScriptTask<Callback>[] = [];
+    /** Each queued task by id; an entry of {@link tasks} that this does not hold is cleared. */
+    private readonly byId = new Map<number, ScriptTask<Callback>>();
+    /** How many cleared tasks {@link tasks} still holds. */
+    private cleared = 0;
     private nextId = 1;
     private running = false;
+
+    /**
+     * @param limit - The most tasks one owner may have queued, and the owner of each callback;
+     *   no limit when absent.
+     */
+    public constructor(private readonly limit?: OwnerLimit<Callback>) {}
+
+    /** How many tasks are queued. */
+    public get size(): number {
+        return this.byId.size;
+    }
 
     /**
      * Queues a task.
@@ -47,9 +68,11 @@ export class TaskQueue<Callback> {
      * @returns The task's id.
      * @throws {RangeError} When the delay is NaN or infinite. The Script API's argument check
      * refuses those first, as BDS does, so this only stops a caller that skips it.
+     * @throws {RangeError} When the callback's owner already has as many tasks as the limit allows.
      */
     public schedule(kind: TaskKind, callback: Callback, tick: number, delay = 0): number {
         if (!Number.isFinite(delay)) throw new ScriptHostErrors.TaskDelayNotFinite({ delay });
+        this.limit?.take(callback);
         const id = this.nextId++;
         const wait = Math.max(0, Math.floor(delay));
         const due = kind === 'run' ? tick + (this.running ? 1 : 0) : tick + wait;
@@ -62,14 +85,33 @@ export class TaskQueue<Callback> {
      * @returns The task, or undefined when no queued task has the id.
      */
     public clear(id: number): ScriptTask<Callback> | undefined {
-        const index = this.tasks.findIndex((task) => task.id === id);
-        if (index < 0) return undefined;
-        return this.tasks.splice(index, 1)[0];
+        const task = this.byId.get(id);
+        if (task === undefined) return undefined;
+        this.byId.delete(id);
+        this.limit?.give(task.callback);
+        this.cleared++;
+        // Drops the cleared tasks once they are most of the list, so a script that queues and
+        // clears far-off tasks in a loop does not grow it.
+        if (this.cleared > this.byId.size) {
+            this.tasks = this.tasks.filter((each) => this.byId.get(each.id) === each);
+            this.cleared = 0;
+        }
+        return task;
+    }
+
+    /** The task at the front, past the cleared ones there. */
+    private front(): ScriptTask<Callback> | undefined {
+        for (;;) {
+            const first = this.tasks[0];
+            if (first === undefined || this.byId.get(first.id) === first) return first;
+            this.tasks.shift();
+            this.cleared--;
+        }
     }
 
     /** Whether a task is due in a tick. */
     public hasDue(tick: number): boolean {
-        const first = this.tasks[0];
+        const first = this.front();
         return first !== undefined && first.due <= tick;
     }
 
@@ -85,10 +127,15 @@ export class TaskQueue<Callback> {
         let count = 0;
         try {
             for (;;) {
-                const task = this.tasks[0];
+                const task = this.front();
                 if (task === undefined || task.due > tick || !mayRun()) break;
                 this.tasks.shift();
-                if (task.interval !== undefined) this.insert({ ...task, due: tick + task.interval });
+                if (task.interval === undefined) {
+                    this.byId.delete(task.id);
+                    this.limit?.give(task.callback);
+                } else {
+                    this.insert({ ...task, due: tick + task.interval });
+                }
                 run(task);
                 count++;
             }
@@ -100,11 +147,17 @@ export class TaskQueue<Callback> {
 
     /** Takes every task out, for a runtime that stops. */
     public drain(): ScriptTask<Callback>[] {
-        return this.tasks.splice(0);
+        const tasks = [...this.byId.values()];
+        for (const task of tasks) this.limit?.give(task.callback);
+        this.tasks = [];
+        this.byId.clear();
+        this.cleared = 0;
+        return tasks;
     }
 
     /** Puts a task in its place: by due tick, then by id. */
     private insert(task: ScriptTask<Callback>): void {
+        this.byId.set(task.id, task);
         let index = this.tasks.length;
         while (index > 0) {
             const before = this.tasks[index - 1];

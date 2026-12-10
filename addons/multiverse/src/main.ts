@@ -8,6 +8,7 @@ import {
     world
 } from '@minecraft/server';
 
+import { deferOperation } from './deferred.ts';
 import type { Action, Config, GameModeName, World } from './worlds.ts';
 import {
     ACTIONS,
@@ -78,6 +79,19 @@ const tell = (player: Player | undefined, message: string): void => {
     if (player?.isValid === true) player.sendMessage(message);
     else if (player === undefined) console.warn(`${LOG} ${message}`);
 };
+
+/**
+ * Runs a level operation on the next tick, since a command's callback cannot change the world: not
+ * at all when the player it acts on has left by then, and telling whoever ran the command when it
+ * throws, as the command's own failure would have.
+ */
+const onTick = (caller: Caller, operation: () => void, player?: Player): void =>
+    deferOperation(
+        (callback) => system.run(callback),
+        operation,
+        (message) => tell(caller.player, `§c${message}`),
+        player
+    );
 
 /** Takes the config file's value in and says what it left out. */
 const applyConfig = (value: unknown): void => {
@@ -195,7 +209,8 @@ const tpCommand = (
     const limit = worldRules(config, level).playerLimit;
     if (limit !== undefined && !caller.operator && level.players.length >= limit)
         return failure(`${displayName(config, level)} is full: ${limit} players.`);
-    sendTo(server, player, level);
+    const sent = player;
+    onTick(caller, () => sendTo(server, sent, level), sent);
     return success(`Sending ${player.name} to ${displayName(config, level)}.`);
 };
 
@@ -204,7 +219,7 @@ const spawnCommand = (server: Jsprismarine, caller: Caller): CustomCommandResult
     const player = caller.player;
     if (player === undefined) return failure('Only a player can go to a spawn.');
     const level = server.levels.current;
-    sendTo(server, player, level);
+    onTick(caller, () => sendTo(server, player, level), player);
     return success(`Sending you to the spawn of ${displayName(config, level)}.`);
 };
 
@@ -246,21 +261,25 @@ const createCommand = (
     seed: string | undefined
 ): CustomCommandResult => {
     if (name === undefined) return failure('Name the world to create.');
-    server.levels
-        .create(name, { ...(preset === undefined ? {} : { preset }), ...(seed === undefined ? {} : { seed }) })
-        .then(
-            (level) => tell(caller.player, `Created ${level.name}. /mv tp ${level.name} goes there.`),
-            (error: unknown) => tell(caller.player, `§c${error instanceof Error ? error.message : String(error)}`)
-        );
+    onTick(caller, () =>
+        server.levels
+            .create(name, { ...(preset === undefined ? {} : { preset }), ...(seed === undefined ? {} : { seed }) })
+            .then(
+                (level) => tell(caller.player, `Created ${level.name}. /mv tp ${level.name} goes there.`),
+                (error: unknown) => tell(caller.player, `§c${error instanceof Error ? error.message : String(error)}`)
+            )
+    );
     return success(`Creating ${name}.`);
 };
 
 /** `/mv load <world>`: attaches an unloaded level again. */
 const loadCommand = (server: Jsprismarine, caller: Caller, name: string | undefined): CustomCommandResult => {
     if (name === undefined) return failure('Name the world to load.');
-    server.levels.attach(name).then(
-        (level) => tell(caller.player, `Loaded ${level.name}.`),
-        (error: unknown) => tell(caller.player, `§c${error instanceof Error ? error.message : String(error)}`)
+    onTick(caller, () =>
+        server.levels.attach(name).then(
+            (level) => tell(caller.player, `Loaded ${level.name}.`),
+            (error: unknown) => tell(caller.player, `§c${error instanceof Error ? error.message : String(error)}`)
+        )
     );
     return success(`Loading ${name}.`);
 };
@@ -268,9 +287,11 @@ const loadCommand = (server: Jsprismarine, caller: Caller, name: string | undefi
 /** `/mv unload <world>`: saves a level, sends its players to the entry world and detaches it. Its files stay. */
 const unloadCommand = (server: Jsprismarine, caller: Caller, name: string | undefined): CustomCommandResult => {
     if (name === undefined) return failure('Name the world to unload.');
-    server.levels.detach(name).then(
-        () => tell(caller.player, `Unloaded ${name}. Its files stay, and /mv load ${name} opens it again.`),
-        (error: unknown) => tell(caller.player, `§c${error instanceof Error ? error.message : String(error)}`)
+    onTick(caller, () =>
+        server.levels.detach(name).then(
+            () => tell(caller.player, `Unloaded ${name}. Its files stay, and /mv load ${name} opens it again.`),
+            (error: unknown) => tell(caller.player, `§c${error instanceof Error ? error.message : String(error)}`)
+        )
     );
     return success(`Unloading ${name}.`);
 };

@@ -5,10 +5,17 @@ import type { AddressInfo } from 'node:net';
 import { constants } from 'node:os';
 
 import type { ScriptHttpRequest } from '@jsprismarine/script-host/host/world';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ScriptHttpAdmissionRecord, ScriptHttpOutcome, ScriptHttpTransport } from './ScriptHttpInputs';
-import { HTTP_E_FAIL, HTTP_USER_AGENT, networkTransport, ScriptHttpInputs } from './ScriptHttpInputs';
+import {
+    createNetworkTransport,
+    HTTP_DEFAULT_TIMEOUT_SECONDS,
+    HTTP_E_FAIL,
+    HTTP_USER_AGENT,
+    networkTransport,
+    ScriptHttpInputs
+} from './ScriptHttpInputs';
 
 const request = (uri: string, overrides: Partial<ScriptHttpRequest> = {}): ScriptHttpRequest => ({
     uri,
@@ -98,6 +105,11 @@ describe('networkTransport', () => {
             incoming.on('data', (chunk: Buffer) => chunks.push(chunk));
             incoming.on('end', () => {
                 if (incoming.url === '/slow') return;
+                const size = /^\/bytes\/(\d+)$/.exec(incoming.url ?? '')?.[1];
+                if (size !== undefined) {
+                    response.end('x'.repeat(Number(size)));
+                    return;
+                }
                 const status = incoming.url === '/redirect' ? 302 : 200;
                 response.writeHead(status, { 'X-Echo': 'yes', ...(status === 302 ? { Location: '/' } : {}) });
                 response.end(
@@ -164,5 +176,32 @@ describe('networkTransport', () => {
         expect(await networkTransport(request(`${base}/slow`, { timeout: 1 }), signal())).toEqual({
             errorCode: HTTP_E_FAIL
         });
+    });
+
+    it('reads a body up to its byte limit, and ends one past it with E_FAIL', async () => {
+        const base = await listen();
+        const transport = createNetworkTransport({ maxBodyBytes: 1024 });
+        const fits = await transport(request(`${base}/bytes/1024`), signal());
+        expect('body' in fits && fits.body.length).toBe(1024);
+        expect(await transport(request(`${base}/bytes/4096`), signal())).toEqual({ errorCode: HTTP_E_FAIL });
+    });
+
+    it('ends a request with no timeout of its own at the default timeout', async () => {
+        const base = await listen();
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            let outcome: ScriptHttpOutcome | undefined;
+            const sent = networkTransport(request(`${base}/slow`), signal()).then((ended) => {
+                outcome = ended;
+            });
+            vi.advanceTimersByTime(HTTP_DEFAULT_TIMEOUT_SECONDS * 1000 - 1);
+            await Promise.resolve();
+            expect(outcome).toBeUndefined();
+            vi.advanceTimersByTime(1);
+            await sent;
+            expect(outcome).toEqual({ errorCode: HTTP_E_FAIL });
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

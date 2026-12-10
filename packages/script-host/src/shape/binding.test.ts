@@ -248,6 +248,9 @@ describe.skipIf(!scriptHostAvailable())('binding the Script API into an engine',
         });
         const global = scripts.global();
         scripts.set(global, 'mc', context.bind(serve('2.0.0')));
+        const dimension = context.create('@minecraft/server', 'Dimension', 1);
+        scripts.set(global, 'dimension', dimension);
+        scripts.free(dimension);
         scripts.free(global);
 
         // The messages are the ones the `privileges` and `weather-events` goldens hold.
@@ -260,7 +263,7 @@ describe.skipIf(!scriptHostAvailable())('binding the Script API into an engine',
         expect(thrown(scripts, 'mc.system.currentTick')).toContain('NotImplementedError');
         privilege = 'restricted_execution';
         expect(thrown(scripts, "mc.world.sendMessage('hi')")).toBe('returned');
-        expect(thrown(scripts, "mc.Dimension.prototype.setWeather.call(mc.world, 'Rain')")).toBe(
+        expect(thrown(scripts, "dimension.setWeather('Rain')")).toBe(
             'ReferenceError: Native function [Dimension::setWeather] cannot be used in restricted execution.'
         );
         privilege = 'default';
@@ -409,6 +412,54 @@ describe.skipIf(!scriptHostAvailable())('binding the Script API into an engine',
         );
         expect(thrown(scripts, "Object.getOwnPropertyDescriptor(mc.World.prototype, 'seed').get.call(1)")).toBe(
             'ReferenceError: Native property getter [World::seed] object bound to prototype does not exist.'
+        );
+    });
+
+    it("refuses an instance member called on an instance of another class, so it never reads that instance's state", () => {
+        const scripts = engine();
+        const reads: string[] = [];
+        const implementations = new ScriptApiImplementations()
+            .implement('@minecraft/server', 'ItemType', 'id', {
+                get: (call) => {
+                    reads.push(call.state);
+                    return call.state;
+                }
+            })
+            .implement('@minecraft/server', 'World', 'getDimension', (call) => {
+                reads.push(call.state);
+                return undefined;
+            });
+        const { context } = bindServer(scripts, '2.0.0', implementations);
+        const dimension = context.create('@minecraft/server', 'Dimension', 7, 'secret text');
+        const global = scripts.global();
+        scripts.set(global, 'dimension', dimension);
+        scripts.free(global);
+        scripts.free(dimension);
+
+        expect(
+            thrown(scripts, "Object.getOwnPropertyDescriptor(mc.ItemType.prototype, 'id').get.call(dimension)")
+        ).toBe('ReferenceError: Native property getter [ItemType::id] object bound to prototype does not exist.');
+        expect(thrown(scripts, "mc.World.prototype.getDimension.call(dimension, 'overworld')")).toBe(
+            'ReferenceError: Native function [World::getDimension] object bound to prototype does not exist.'
+        );
+        expect(reads).toEqual([]);
+    });
+
+    it("lets a subclass's instance use its base class's members", () => {
+        const scripts = engine();
+        const implementations = new ScriptApiImplementations().implement('@minecraft/server', 'Entity', 'id', {
+            get: (call) => `entity ${call.tag}`
+        });
+        const { context } = bindServer(scripts, '2.0.0', implementations);
+        const player = context.create('@minecraft/server', 'Player', 9);
+        const global = scripts.global();
+        scripts.set(global, 'player', player);
+        scripts.free(global);
+        scripts.free(player);
+
+        expect(scripts.evaluate('player.id')).toBe('entity 9');
+        expect(scripts.evaluate("Object.getOwnPropertyDescriptor(mc.Entity.prototype, 'id').get.call(player)")).toBe(
+            'entity 9'
         );
     });
 

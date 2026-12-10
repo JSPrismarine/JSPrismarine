@@ -76,7 +76,7 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's dynamic properties and s
         scripts.startEarly();
         scripts.startWorld();
         scripts.flush();
-        return { world, lines };
+        return { world, lines, scripts };
     };
 
     it("keeps the world's properties in the world, by the pack's header UUID, and counts bytes as BDS does", () => {
@@ -139,6 +139,15 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's dynamic properties and s
             'clear undefined',
             'after clear []'
         ]);
+    });
+
+    it('holds no more handles after many setDynamicProperties calls than after a few', () => {
+        const handlesAfter = (calls: number) =>
+            run(
+                `for (let index = 0; index < ${calls}; index++) world.setDynamicProperties({ 'jsp:m': index });`
+            ).scripts.stats().handles;
+
+        expect(handlesAfter(1000)).toBe(handlesAfter(10));
     });
 
     it("keeps an entity's properties on the entity, and throws InvalidEntityError once it is gone", () => {

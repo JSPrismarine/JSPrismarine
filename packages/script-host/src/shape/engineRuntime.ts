@@ -87,6 +87,12 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
     /** Every instance the host made or a constructor built, with the tag its members receive. */
     const bound = new WeakMap<object, number>();
     /**
+     * The prototype of the bound class each instance was made for. An instance member accepts a
+     * receiver only when the member's class is that class or one of its bases, so one class's
+     * member never runs on another class's instance and reads its state.
+     */
+    const madeFor = new WeakMap<object, object>();
+    /**
      * The state of each instance that has one, which its members receive. It lives as long as the
      * instance does, so a value the host gives an object, such as an item stack, needs no table
      * in the host that a script's garbage would grow.
@@ -370,10 +376,15 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
         return checked;
     };
 
-    /** Throws BDS's error for an instance member called on something the host did not make. */
-    const checkReceiver = (self: unknown, label: string | undefined): void => {
+    /**
+     * Throws BDS's error for an instance member called on something the host did not make, or on
+     * an instance of a class that neither is nor extends the member's class.
+     * @param owner - The prototype that holds the member.
+     */
+    const checkReceiver = (self: unknown, label: string | undefined, owner: object): void => {
         if (label === undefined) return;
-        if ((typeof self === 'object' || typeof self === 'function') && self !== null && weakHas(bound, self)) return;
+        const made = isObject(self) ? weakGet(madeFor, self) : undefined;
+        if (made !== undefined && (made === owner || isPrototypeOf(owner, made))) return;
         // biome-ignore lint/plugin/no-raw-errors: runs inside the script engine, and the script gets the native error BDS throws.
         throw new ReferenceError(`${label} object bound to prototype does not exist.`);
     };
@@ -386,11 +397,16 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
      * @param receiver - How BDS names the member in a receiver error, such as `Native function
      *   [World::getDimension]`; undefined for a static member or a module function.
      */
-    const method = (name: string, call: RuntimeCall, receiver?: string): ((...args: unknown[]) => unknown) => {
+    const method = (
+        name: string,
+        call: RuntimeCall,
+        target: object,
+        receiver?: string
+    ): ((...args: unknown[]) => unknown) => {
         const holder = {
             [name](this: unknown, ...args: unknown[]): unknown {
                 const checked = check(call, args);
-                checkReceiver(this, receiver);
+                checkReceiver(this, receiver, target);
                 return decode(call.json, invoke(call.id, this, checked));
             }
         };
@@ -415,9 +431,11 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
 
     /**
      * A property's getter and setter. A read-only property's setter throws, as BDS's does.
+     * @param target - The prototype or class that holds the property.
      * @param owner - The class, for receiver errors; undefined for a static property.
      */
     const accessors = (
+        target: object,
         name: string,
         get: number,
         json: boolean | undefined,
@@ -426,14 +444,22 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
     ): PropertyDescriptor => {
         const holder = {
             get [name](): unknown {
-                checkReceiver(this, owner === undefined ? undefined : `Native property getter [${owner}::${name}]`);
+                checkReceiver(
+                    this,
+                    owner === undefined ? undefined : `Native property getter [${owner}::${name}]`,
+                    target
+                );
                 return decode(json, invoke(get, this, []));
             },
             set [name](value: unknown) {
                 // biome-ignore lint/plugin/no-raw-errors: runs inside the script engine, and the script gets the native error BDS throws.
                 if (set === undefined) throw new TypeError(`'${name}' is read-only`);
                 const checked = check(set, [value], name);
-                checkReceiver(this, owner === undefined ? undefined : `Native property setter [${owner}::${name}]`);
+                checkReceiver(
+                    this,
+                    owner === undefined ? undefined : `Native property setter [${owner}::${name}]`,
+                    target
+                );
                 invoke(set.id, this, checked);
             }
         };
@@ -447,6 +473,7 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
                 value: method(
                     member.name,
                     member.call,
+                    target,
                     member.static ? undefined : `Native function [${owner}::${member.name}]`
                 ),
                 writable: true,
@@ -456,7 +483,7 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
             define(
                 target,
                 member.name,
-                accessors(member.name, member.get, member.json, member.set, member.static ? undefined : owner)
+                accessors(target, member.name, member.get, member.json, member.set, member.static ? undefined : owner)
             );
         } else {
             define(target, member.name, { value: member.value, enumerable: true });
@@ -476,6 +503,7 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
                 if (construct === undefined) throw noConstructor(name);
                 const checked = check(construct, args);
                 weakSet(bound, this, 0);
+                weakSet(madeFor, this, prototype);
                 // A constructor's implementation returns the new object's state, when it has one.
                 const state = invoke(construct.id, this, checked);
                 if (typeof state === 'string') weakSet(states, this, state);
@@ -484,6 +512,9 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
         const Class = holder[name];
         // biome-ignore lint/plugin/no-raw-errors: runs inside the script engine, which cannot load the catalog, and only a binding bug throws it.
         if (Class === undefined) throw new ReferenceError(`The class ${name} was not made`);
+        // The constructor records this class's prototype, not `new.target`'s, so a script's
+        // subclass of a bound class still reaches the bound class's members.
+        const prototype: object = Class.prototype;
         if (entry.base !== undefined) {
             const Base = mapGet(classes, key(entry.base.module, entry.base.name));
             // biome-ignore lint/plugin/no-raw-errors: runs inside the script engine, which cannot load the catalog, and only a binding bug throws it.
@@ -545,6 +576,7 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
         if (Class === undefined) throw new ReferenceError(`${module} has no bound class ${name}`);
         const instance = createObject(Class.prototype);
         weakSet(bound, instance, tag);
+        weakSet(madeFor, instance, Class.prototype);
         if (state !== '') weakSet(states, instance, state);
         return instance;
     };

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { OwnerLimit } from './ownerLimit';
 import { TaskQueue } from './tasks';
 
 /** Runs a tick's due tasks and returns their names, in the order they ran. */
@@ -99,5 +100,60 @@ describe('TaskQueue', () => {
             queue.schedule('timeout', 'b', 0, 5),
             queue.schedule('interval', 'c', 0)
         ]).toEqual([1, 2, 3]);
+    });
+
+    describe('holding many tasks', () => {
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        /** A queue whose tasks are named `owner:name`, at most `max` for each owner. */
+        const limited = (max: number) =>
+            new TaskQueue<string>(new OwnerLimit(max, 'queued tasks', (callback) => callback.split(':')[0]));
+
+        it("refuses an owner's task past the limit, and gives the place back once a task is cleared or has run", () => {
+            const queue = limited(2);
+            const first = queue.schedule('timeout', 'a:1', 0, 1_000_000_000);
+            queue.schedule('run', 'a:2', 0);
+            expect(() => queue.schedule('run', 'a:3', 0)).toThrow('A pack may have at most 2 queued tasks at once');
+            expect(queue.schedule('run', 'b:1', 0)).toBe(3);
+
+            queue.clear(first);
+            queue.schedule('interval', 'a:4', 0, 5);
+            expect(() => queue.schedule('run', 'a:5', 0)).toThrow(RangeError);
+            expect(runTick(queue, 0)).toEqual(['a:2', 'b:1']);
+            queue.schedule('run', 'a:6', 0);
+            expect(queue.size).toBe(2);
+        });
+
+        it('clears a task without walking the queue, however long it is', () => {
+            const scans = (queued: number): number => {
+                const queue = new TaskQueue<string>();
+                const ids = Array.from({ length: queued }, (_, index) =>
+                    queue.schedule('timeout', `t${index}`, 0, index)
+                );
+                const methods = ['findIndex', 'find', 'indexOf', 'filter', 'splice', 'some', 'shift'] as const;
+                const spies = methods.map((method) => vi.spyOn(Array.prototype, method));
+                queue.clear(ids[Math.floor(queued / 2)] ?? 0);
+                const calls = spies.reduce((total, spy) => total + spy.mock.calls.length, 0);
+                for (const spy of spies) spy.mockRestore();
+                return calls;
+            };
+
+            expect(scans(10_000)).toBe(0);
+            expect(scans(10)).toBe(0);
+        });
+
+        it('keeps no more entries than live tasks need while a script queues and clears far-off tasks', () => {
+            const queue = new TaskQueue<string>();
+            queue.schedule('interval', 'kept', 0, 1);
+            for (let index = 0; index < 10_000; index++) {
+                queue.clear(queue.schedule('timeout', 'far', 0, 1_000_000_000));
+            }
+            const entries: unknown = Reflect.get(queue, 'tasks');
+            expect(Array.isArray(entries) && entries.length).toBeLessThanOrEqual(3);
+            expect(queue.size).toBe(1);
+            expect(runTick(queue, 1)).toEqual(['kept']);
+        });
     });
 });

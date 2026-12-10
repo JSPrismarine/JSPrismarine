@@ -625,6 +625,11 @@ record each rule below on the pinned BDS.
   admits the recorded results in the same ticks, so it settles the same promises the same way
   without the network. A failure rejects with `InternalHttpRequestError` and the code BDS's HTTP
   client gives it, such as 111 for a refused connection or `E_FAIL` for a timeout.
+- **Limits.** A pack has at most `HTTP_MAX_IN_FLIGHT_PER_PACK` requests in flight; one past it
+  reaches no network and fails in the next flush with `E_FAIL`. The server's transport ends a
+  request whose script set no `timeout` after its default timeout, and a response whose body
+  passes its byte limit, both with `E_FAIL`. BDS's own request limits and their errors are
+  [#3638](https://github.com/JSPrismarine/JSPrismarine/issues/3638).
 - **Variables and secrets.** `variables` and `secrets` read the pack's `variables.json` and
   `secrets.json`. `variables.get` returns a copy, its object keys in byte order. `secrets.get`
   returns a new `SecretString` each time, which a script cannot read; only a request header sends

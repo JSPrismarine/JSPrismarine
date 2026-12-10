@@ -16,6 +16,8 @@
  * its own.
  */
 
+import type { OwnerLimit } from './ownerLimit';
+
 /** What one step of a job did: there is more to do, or the job is over. */
 export type JobStep = 'more' | 'done';
 
@@ -25,10 +27,18 @@ export class JobQueue<Job> {
     private nextId = 1;
 
     /**
+     * @param limit - The most jobs one owner may have queued, and the owner of each job; no limit
+     *   when absent.
+     */
+    public constructor(private readonly limit?: OwnerLimit<Job>) {}
+
+    /**
      * Queues a job, which first runs in the next call to {@link JobQueue.run}.
      * @returns The job's id. Ids count from 1 for the whole runtime.
+     * @throws {RangeError} When the job's owner already has as many jobs as the limit allows.
      */
     public add(job: Job): number {
+        this.limit?.take(job);
         const id = this.nextId++;
         this.jobs.set(id, job);
         return id;
@@ -40,7 +50,9 @@ export class JobQueue<Job> {
      */
     public clear(id: number): Job | undefined {
         const job = this.jobs.get(id);
+        if (job === undefined) return undefined;
         this.jobs.delete(id);
+        this.limit?.give(job);
         return job;
     }
 
@@ -68,6 +80,7 @@ export class JobQueue<Job> {
             const result = step(job);
             if (result === 'done' && this.jobs.get(id) === job) {
                 this.jobs.delete(id);
+                this.limit?.give(job);
                 release(job);
             }
             return result;
@@ -83,5 +96,6 @@ export class JobQueue<Job> {
     public dispose(release: (job: Job) => void): void {
         for (const job of this.jobs.values()) release(job);
         this.jobs.clear();
+        this.limit?.reset();
     }
 }

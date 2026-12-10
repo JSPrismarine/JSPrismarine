@@ -740,7 +740,7 @@ export interface ScriptHttpRequest {
     readonly headers: readonly (readonly [string, string])[];
     /** The body; a `Get` or `Head` request sends none. */
     readonly body: string;
-    /** Seconds before the request is abandoned; 0 for no limit. */
+    /** Seconds before the request is abandoned; 0 for the transport's default. */
     readonly timeout: number;
 }
 

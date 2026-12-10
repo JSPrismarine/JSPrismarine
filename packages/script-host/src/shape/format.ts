@@ -11,6 +11,13 @@
 /** An execution privilege as the metadata names it. */
 export type Privilege = 'default' | 'restricted_execution' | 'early_execution';
 
+/** How BDS writes a privilege in its error. */
+export const PRIVILEGE_NAMES: Readonly<Record<Privilege, string>> = {
+    default: 'default execution',
+    early_execution: 'early execution',
+    restricted_execution: 'restricted execution'
+};
+
 /** The numeric types the metadata uses. Every one crosses into a script as a JavaScript number. */
 export const NUMBER_TYPES = [
     'int8',

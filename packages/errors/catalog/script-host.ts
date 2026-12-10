@@ -489,6 +489,12 @@ export const ScriptHostErrors = defineErrors('script-host', {
      */
     TaskDelayNotFinite: { message: 'A task delay must be a finite number, not {delay}', base: RangeError },
     /**
+     * A pack queued more `system.run` tasks, `system.runJob` jobs or event subscriptions than the
+     * host keeps for one pack at once. The script sees a `RangeError`. Clear tasks and jobs it no
+     * longer needs, and unsubscribe callbacks it subscribed again, instead of queuing more.
+     */
+    PackQueueFull: { message: 'A pack may have at most {limit} {what} at once', base: RangeError },
+    /**
      * Code attached a debugger session that is already attached to an engine. Make a new session
      * for each connection.
      */

@@ -121,7 +121,13 @@ export const recordArgument = (call: ScriptCall): Map<string, ScriptPropertyValu
     const [record] = call.args;
     if (!(record instanceof ScriptHandle)) throw conversionFailed();
     const { engine } = call;
-    const keys = engine.get(engine.global(), 'Object');
+    const global = engine.global();
+    let keys: ScriptValue;
+    try {
+        keys = engine.get(global, 'Object');
+    } finally {
+        engine.free(global);
+    }
     if (!(keys instanceof ScriptHandle)) throw new ScriptHostErrors.EngineGlobalMissing({ name: 'The global Object' });
     const keysOf = engine.get(keys, 'keys');
     engine.free(keys);

@@ -2616,6 +2616,40 @@ class TaskDelayNotFinite extends JSPrismarineRangeError {
 }
 
 /**
+ * A pack queued more `system.run` tasks, `system.runJob` jobs or event subscriptions than the
+ * host keeps for one pack at once. The script sees a `RangeError`. Clear tasks and jobs it no
+ * longer needs, and unsubscribe callbacks it subscribed again, instead of queuing more.
+ */
+class PackQueueFull extends JSPrismarineRangeError {
+    public static get code(): 'SCRIPT_HOST_PACK_QUEUE_FULL' {
+        return 'SCRIPT_HOST_PACK_QUEUE_FULL';
+    }
+    public static get domain(): 'script-host' {
+        return 'script-host';
+    }
+    public static get template(): 'A pack may have at most {limit} {what} at once' {
+        return 'A pack may have at most {limit} {what} at once';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-pack-queue-full' {
+        return 'https://jsprismarine.dev/errors/script-host#script-host-pack-queue-full';
+    }
+
+    public override readonly code = 'SCRIPT_HOST_PACK_QUEUE_FULL';
+    public override readonly docs = 'https://jsprismarine.dev/errors/script-host#script-host-pack-queue-full';
+    readonly #params: { readonly limit: unknown; readonly what: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly limit: unknown; readonly what: unknown }, options?: ErrorOptions) {
+        super(`A pack may have at most ${String(params?.limit)} ${String(params?.what)} at once`, options);
+        this.#params = params ?? { limit: undefined, what: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * Code attached a debugger session that is already attached to an engine. Make a new session
  * for each connection.
  */
@@ -3558,6 +3592,7 @@ export const ScriptHostErrors = Object.freeze({
     ManifestHeaderIncomplete,
     ScriptModuleWithoutUuid,
     TaskDelayNotFinite,
+    PackQueueFull,
     DebugSessionAlreadyAttached,
     UnhandledDebuggerCommand,
     NoScriptStopped,

@@ -139,6 +139,8 @@ describe.skipIf(!scriptHostAvailable())('the Multiverse addon', () => {
         });
         expect(mv(['unload', 'lobby'])?.message).toBe('Unloading lobby.');
         expect(mv(['load', 'archive'])?.message).toBe('Loading archive.');
+        // A command's callback cannot change the world, so the operations start in the next tick.
+        tick(1);
         // The server's operations finish between ticks, as the double's do between these flushes.
         await new Promise((resolve) => setImmediate(resolve));
         tick(1);

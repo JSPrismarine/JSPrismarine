@@ -27,6 +27,13 @@ export type SettleRequestInPack<Owner> = (owner: Owner, settle: () => void) => v
 export const HTTP_FAILURE_CODE = -2147467259;
 
 /**
+ * The most requests one pack may have in flight. A request past it never reaches the network and
+ * fails in the next flush with {@link HTTP_FAILURE_CODE}, as a request the network could not send
+ * does, so a pack that sends in a loop cannot open sockets without bound.
+ */
+export const HTTP_MAX_IN_FLIGHT_PER_PACK = 256;
+
+/**
  * The `@minecraft/server-net` requests every pack of one runtime has in flight, and what settles
  * them. The network answers off the tick, and its result enters the world as an input
  * ([ADR 0009](../../../../docs/adr/0009-external-inputs-enter-once-per-tick.md),
@@ -42,6 +49,17 @@ export class ScriptHttp<Owner> {
     private local: ScriptHttpResult[] = [];
     /** Request ids count from 1 for the runtime's life, and a reload keeps counting. */
     private nextId = 1;
+    /** How many requests each pack has in {@link pending}. */
+    private readonly inFlight = new Map<Owner, number>();
+
+    /** @param maxInFlight - The most requests one pack may have in flight. */
+    public constructor(private readonly maxInFlight = HTTP_MAX_IN_FLIGHT_PER_PACK) {}
+
+    private count(owner: Owner, change: number): void {
+        const next = (this.inFlight.get(owner) ?? 0) + change;
+        if (next > 0) this.inFlight.set(owner, next);
+        else this.inFlight.delete(owner);
+    }
 
     /** The requests in flight, for tests that count them. */
     public get pendingCount(): number {
@@ -50,7 +68,8 @@ export class ScriptHttp<Owner> {
 
     /**
      * Sends a request over the world's channel. A world without one fails it in the next flush,
-     * as a network that cannot connect does.
+     * as a network that cannot connect does, and so does a pack with {@link maxInFlight} requests
+     * already in flight.
      */
     public send(
         channel: ScriptHttpChannel | undefined,
@@ -59,8 +78,10 @@ export class ScriptHttp<Owner> {
         settlement: HttpSettlement
     ): void {
         const id = this.nextId++;
+        const full = (this.inFlight.get(owner) ?? 0) >= this.maxInFlight;
         this.pending.push({ id, owner, settlement });
-        if (channel === undefined) this.local.push({ id, errorCode: HTTP_FAILURE_CODE });
+        this.count(owner, 1);
+        if (channel === undefined || full) this.local.push({ id, errorCode: HTTP_FAILURE_CODE });
         else channel.send(id, request);
     }
 
@@ -71,6 +92,7 @@ export class ScriptHttp<Owner> {
     public cancelAll(channel: ScriptHttpChannel | undefined, owner: Owner, reason: string): void {
         const canceled = this.pending.filter((each) => each.owner === owner);
         this.pending = this.pending.filter((each) => each.owner !== owner);
+        this.inFlight.delete(owner);
         for (const request of canceled) {
             channel?.cancel(request.id);
             try {
@@ -89,6 +111,7 @@ export class ScriptHttp<Owner> {
             // A result for a request a pack canceled, or one a reload dropped.
             if (request === undefined) continue;
             this.pending.splice(at, 1);
+            this.count(request.owner, -1);
             settle(request.owner, () => request.settlement.respond(result));
             request.settlement.release();
         }
@@ -100,6 +123,7 @@ export class ScriptHttp<Owner> {
      */
     public clear(channel: ScriptHttpChannel | undefined): void {
         this.local = [];
+        this.inFlight.clear();
         for (const request of this.pending.splice(0)) {
             channel?.cancel(request.id);
             request.settlement.release();

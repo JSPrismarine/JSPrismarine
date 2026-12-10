@@ -8,7 +8,15 @@ import { loadLibrary, scriptHostAvailable, TEST_SERVER } from '../testing/librar
 import type { ScriptPack } from './pack';
 import { readScriptConfig } from './pack';
 import type { CriticalException, WatchdogSettings } from './WorldScripts';
-import { JOB_STEPS_PER_TICK, jobStepsForTick, STEPS_PER_MILLISECOND, WorldScripts } from './WorldScripts';
+import {
+    JOB_STEPS_PER_TICK,
+    jobStepsForTick,
+    MAX_JOBS_PER_PACK,
+    MAX_SUBSCRIPTIONS_PER_PACK,
+    MAX_TASKS_PER_PACK,
+    STEPS_PER_MILLISECOND,
+    WorldScripts
+} from './WorldScripts';
 import { viewDirection } from './serverEntities';
 import type { ScriptValue } from '../values';
 import { writeInlinePack } from '../testing/inlinePack.test-utils';
@@ -304,6 +312,103 @@ describe.skipIf(!scriptHostAvailable())('WorldScripts', () => {
         expect(log.lines).toContain(
             "error [Scripting] [Watchdog] Unhandled critical exception of type 'Hang' in behavior pack 'probe'"
         );
+    });
+
+    it('gives a before-event in a later tick a budget of its own, not what the last flush left', () => {
+        const source = `import { system, world } from '@minecraft/server';
+            const burn = () => { let total = 0; for (let index = 0; index < 500_000; index++) total += index; return total; };
+            system.run(() => burn());
+            world.beforeEvents.chatSend.subscribe(() => burn());`;
+        // Measures the steps the task and the handler each take, on a budget neither reaches.
+        const measuring = start([writePack(source, SERVER_BETA)], {
+            watchdog: { hangSteps: 1_000_000, shutdown: true },
+            betaApis: true
+        });
+        const player = measuring.world.join('Tester');
+        const before = measuring.scripts.stats().steps;
+        measuring.scripts.flush();
+        const task = measuring.scripts.stats().steps - before;
+        measuring.world.chat(player, 'hello');
+        const handler = measuring.scripts.stats().steps - before - task;
+        expect(task).toBeGreaterThan(0);
+        expect(handler).toBeGreaterThan(0);
+
+        // A budget either one fits in, and both together do not.
+        const critical: CriticalException[] = [];
+        const { scripts, world, log } = start([writePack(source, SERVER_BETA)], {
+            watchdog: { hangSteps: Math.max(task, handler) + 5, shutdown: true },
+            critical,
+            betaApis: true
+        });
+        expect(Math.max(task, handler) + 5).toBeLessThan(task + handler);
+        scripts.flush();
+        world.chat(world.join('Tester'), 'hello');
+
+        expect(log.lines.filter((line) => line.includes('Watchdog'))).toEqual([]);
+        expect(critical).toEqual([]);
+        expect(world.chats).toHaveLength(1);
+    });
+
+    it('refuses a task past the per-pack limit with an error the script catches, and frees its callback', () => {
+        const { scripts, log } = start(
+            [
+                writePack(`import { system, world } from '@minecraft/server';
+                let queued = 0;
+                try {
+                    for (;;) { system.runTimeout(() => {}, 1_000_000_000); queued++; }
+                } catch (error) {
+                    console.warn(queued, error.name, error.message);
+                }
+                world.afterEvents.worldLoad.subscribe(() => {
+                    let refused = 0;
+                    for (let index = 0; index < 100; index++) {
+                        try { system.runTimeout(() => {}, 1); } catch { refused++; }
+                    }
+                    console.warn('refused', refused);
+                });`)
+            ],
+            { watchdog: { hangSteps: 10_000_000, shutdown: false } }
+        );
+        const handles = scripts.stats().handles;
+        scripts.flush();
+
+        expect(log.printed()).toEqual([
+            `${MAX_TASKS_PER_PACK} RangeError A pack may have at most ${MAX_TASKS_PER_PACK} queued tasks at once`,
+            'refused 100'
+        ]);
+        expect(scripts.stats().handles).toBe(handles);
+    });
+
+    it('refuses a job or a subscription past the per-pack limit, and takes more once one leaves', () => {
+        const { log } = start(
+            [
+                writePack(`import { system, world } from '@minecraft/server';
+                const fill = (label, add) => {
+                    let added = 0;
+                    try { for (;;) { add(); added++; } } catch (error) { console.warn(label, added, error.message); }
+                };
+                const ids = [];
+                fill('jobs', () => ids.push(system.runJob((function* () { yield; })())));
+                system.clearJob(ids[0]);
+                system.runJob((function* () {})());
+                const callbacks = [];
+                fill('subscriptions', () => {
+                    const callback = () => {};
+                    world.afterEvents.worldLoad.subscribe(callback);
+                    callbacks.push(callback);
+                });
+                world.afterEvents.worldLoad.unsubscribe(callbacks[0]);
+                world.afterEvents.worldLoad.subscribe(() => {});
+                console.warn('took more');`)
+            ],
+            { watchdog: { hangSteps: 10_000_000, shutdown: false } }
+        );
+
+        expect(log.printed()).toEqual([
+            `jobs ${MAX_JOBS_PER_PACK} A pack may have at most ${MAX_JOBS_PER_PACK} queued jobs at once`,
+            `subscriptions ${MAX_SUBSCRIPTIONS_PER_PACK} A pack may have at most ${MAX_SUBSCRIPTIONS_PER_PACK} event subscriptions at once`,
+            'took more'
+        ]);
     });
 
     it('asks for a shutdown after a hang or a caught stack overflow while the watchdog says to', () => {
@@ -1851,6 +1956,53 @@ system.run(() => {
                 [at(shop, steve, 'coins'), '12'],
                 [at(quests, steve, 'coins'), '3']
             ]);
+        });
+
+        it('refuses a change from a before-event, as a Script API write is refused there, and lets reads through', () => {
+            const members = new RecordingMembers();
+            const entries = new Map<string, string>();
+            members.playerStore = {
+                get: (_pack, player, key) => entries.get(`${player} ${key}`),
+                set: (_pack, player, key, json) => void entries.set(`${player} ${key}`, json),
+                delete: (_pack, player, key) => entries.delete(`${player} ${key}`),
+                keys: () => []
+            };
+            const world = new MemoryWorld();
+            const { scripts, log } = start(
+                [
+                    writePack(
+                        `import { system, world } from '@minecraft/server';
+                        let jsp;
+                        import('@jsprismarine/server').then((module) => { jsp = module; });
+                        const attempt = (label, call) => {
+                            try { console.warn(label, JSON.stringify(call())); } catch (error) { console.warn(label, String(error)); }
+                        };
+                        world.beforeEvents.chatSend.subscribe(({ sender }) => {
+                            attempt('set', () => jsp.playerStore.set(sender, 'coins', 1));
+                            attempt('delete', () => jsp.playerStore.delete(sender, 'coins'));
+                            attempt('bar', () => jsp.bossBars.show(sender, { title: 'hi' }));
+                            attempt('get', () => jsp.playerStore.get(sender, 'coins'));
+                            system.run(() => attempt('later', () => jsp.playerStore.set(sender, 'coins', 2)));
+                        });`,
+                        SERVER_BETA
+                    )
+                ],
+                { world, members, betaApis: true }
+            );
+            const steve = world.join('Steve');
+            scripts.flush();
+            world.chat(steve, 'hello');
+            scripts.flush();
+
+            const refused = (member: string) => `ReferenceError: ${member} cannot be used in restricted execution.`;
+            expect(log.printed()).toEqual([
+                `set ${refused('playerStore.set')}`,
+                `delete ${refused('playerStore.delete')}`,
+                `bar ${refused('bossBars.show')}`,
+                'get undefined',
+                'later undefined'
+            ]);
+            expect([...entries]).toEqual([[`${steve} coins`, '2']]);
         });
 
         it("tells a player's login from a transfer into the level, and refuses a player who is gone", () => {

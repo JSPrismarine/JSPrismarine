@@ -33,6 +33,7 @@ import {
 import type { ScriptContextId, ScriptEngine, ScriptHostLibrary } from '../ScriptEngine';
 import { ScriptApiContext } from '../shape/binding';
 import type { Privilege } from '../shape/format';
+import { PRIVILEGE_NAMES } from '../shape/format';
 import type { ModuleShape } from '../shape/history';
 import { implementationCoverage } from '../shape/implementations';
 import type { ScriptApiImplementations } from '../shape/implementations';
@@ -50,6 +51,7 @@ import type { AddonConfigStore } from './addonConfig';
 import type { JsprismarineServerInfo } from './jsprismarineServer';
 import {
     JSPRISMARINE_CONFIG_FUNCTIONS,
+    JSPRISMARINE_HOST_ACCESS,
     JSPRISMARINE_HOST_FUNCTIONS,
     JSPRISMARINE_MODULE,
     JSPRISMARINE_PLACEHOLDERS_HOST_FUNCTIONS,
@@ -107,6 +109,7 @@ import { isBeforeEvent, signalOfEvent } from './events/worldEvents';
 import { JobQueue } from './jobs';
 import type { JobStep } from './jobs';
 import { TaskQueue } from './tasks';
+import { OwnerLimit } from './ownerLimit';
 import type {
     BlockBreakIntent,
     BlockInteractIntent,
@@ -364,6 +367,35 @@ interface TaskCallback {
 }
 
 /**
+ * The most `system.run` tasks, `system.runJob` jobs and event subscriptions one pack may hold at
+ * once. They live in host memory, which the watchdog's memory limit does not count, so these
+ * bound them. Each is far above what a real pack holds.
+ */
+export const MAX_TASKS_PER_PACK = 100_000;
+/** See {@link MAX_TASKS_PER_PACK}. */
+export const MAX_JOBS_PER_PACK = 10_000;
+/** See {@link MAX_TASKS_PER_PACK}. */
+export const MAX_SUBSCRIPTIONS_PER_PACK = 10_000;
+
+const newTaskQueue = () =>
+    new TaskQueue<TaskCallback>(new OwnerLimit(MAX_TASKS_PER_PACK, 'queued tasks', (task) => task.loaded));
+const newJobQueue = () =>
+    new JobQueue<TaskCallback>(new OwnerLimit(MAX_JOBS_PER_PACK, 'queued jobs', (job) => job.loaded));
+
+/**
+ * Runs `keep` with a handle it takes ownership of, and frees the handle when `keep` throws, as
+ * when a pack's queue is full.
+ */
+const holding = <Result>(engine: ScriptEngine, handle: ScriptHandle, keep: (held: ScriptHandle) => Result): Result => {
+    try {
+        return keep(handle);
+    } catch (error) {
+        engine.free(handle);
+        throw error;
+    }
+};
+
+/**
  * An after-event waiting for the flush: one the lifecycle queued, one the world committed, or a
  * custom component hook the world raised.
  */
@@ -409,8 +441,13 @@ export class WorldScripts {
     private config: ScriptConfig;
     private readonly byContext = new Map<ScriptContextId, LoadedPack>();
     private subscriptions: Subscription[] = [];
-    private tasks = new TaskQueue<TaskCallback>();
-    private jobs = new JobQueue<TaskCallback>();
+    private readonly subscriptionLimit = new OwnerLimit<Subscription>(
+        MAX_SUBSCRIPTIONS_PER_PACK,
+        'event subscriptions',
+        (subscription) => subscription.loaded
+    );
+    private tasks = newTaskQueue();
+    private jobs = newJobQueue();
     private readonly lifecycleEvents: AfterEvent[] = [];
     private readonly events = new Map<number, EventData>();
     private nextEventTag = EVENT_TAG_START;
@@ -437,6 +474,13 @@ export class WorldScripts {
      * reach a poll, and a chain of those would otherwise never end a tick.
      */
     private tickEntries = 0;
+    /**
+     * The tick whose step budget the engine counts, or undefined while the packs load and until
+     * the entry after. The first script entry of a tick starts its budget, whether a flush or a
+     * before-event outside one, and the rest of the tick shares it, so an entry never runs on what
+     * an earlier tick left.
+     */
+    private budgetTick: number | undefined;
     /** Set while `watchdogTerminate` is delivered, so a handler that itself trips the watchdog shuts down. */
     private deliveringWatchdogTerminate = false;
     /** How many entity objects a pack may hold before the ones of entities that are gone leave. */
@@ -623,6 +667,8 @@ export class WorldScripts {
             ];
         }
         this.refreshClock();
+        // Loading the packs has a budget of its own, which ends with startWorld.
+        this.beginTick();
         // Each load is a run of its own, so a reload draws new numbers unless the seed is fixed.
         this.runSeed = this.options.randomSeed();
         const early = this.loadPacks(2);
@@ -661,6 +707,8 @@ export class WorldScripts {
         }
         this.bindComponents();
         this.lifecycleEvents.push({ type: 'worldLoad' }, { type: 'worldInitialize' });
+        // The next entry, such as the first flush, starts a budget of its own.
+        this.budgetTick = undefined;
     }
 
     /**
@@ -669,18 +717,16 @@ export class WorldScripts {
      */
     public flush(): void {
         if (this.stopped) return;
-        this.engine.beginTick();
+        if (this.budgetTick !== this.tick) this.beginTick();
         this.tickEntries = 0;
-        this.flushing = true;
-        try {
-            this.flushBody();
-        } finally {
-            this.flushing = false;
-        }
+        this.flushBody();
     }
 
-    /** Whether a flush is running, so a notification from outside one knows to start a tick budget of its own. */
-    private flushing = false;
+    /** Starts the step budget of the current tick. */
+    private beginTick(): void {
+        this.budgetTick = this.tick;
+        this.engine.beginTick();
+    }
 
     private flushBody(): void {
         this.refreshClock();
@@ -812,11 +858,12 @@ export class WorldScripts {
         for (const release of this.releaseCustom.splice(0)) release();
         this.custom.free();
         for (const task of this.tasks.drain()) this.engine.free(task.callback.callback);
-        this.tasks = new TaskQueue();
+        this.tasks = newTaskQueue();
         this.jobs.dispose((job) => this.engine.free(job.callback));
-        this.jobs = new JobQueue();
+        this.jobs = newJobQueue();
         for (const subscription of this.subscriptions) this.engine.free(subscription.callback);
         this.subscriptions = [];
+        this.subscriptionLimit.reset();
         // Tests belong to the packs that registered them; a reload registers them again.
         this.gametests.clear();
         // A reload or shutdown settles no open form: the contexts that would see it go with it.
@@ -916,23 +963,32 @@ export class WorldScripts {
             moduleUuid: pack.moduleUuid,
             currentTick: () => this.tick,
             schedule: (kind, callback, delay) =>
-                this.tasks.schedule(kind, { loaded: self(), callback: engine.duplicate(callback) }, this.tick, delay),
+                holding(engine, engine.duplicate(callback), (held) =>
+                    this.tasks.schedule(kind, { loaded: self(), callback: held }, this.tick, delay)
+                ),
             clearRun: (id) => {
                 const task = this.tasks.clear(id);
                 if (task !== undefined) engine.free(task.callback.callback);
             },
-            runJob: (generator) => this.jobs.add({ loaded: self(), callback: engine.duplicate(generator) }),
+            runJob: (generator) =>
+                holding(engine, engine.duplicate(generator), (held) =>
+                    this.jobs.add({ loaded: self(), callback: held })
+                ),
             clearJob: (id) => {
                 const job = this.jobs.clear(id);
                 if (job !== undefined) engine.free(job.callback);
             },
             subscribe: (signal, callback, filter) =>
-                this.subscriptions.push({
-                    signal,
-                    loaded: self(),
-                    callback: engine.duplicate(callback),
-                    ...(filter === undefined ? {} : { filter }),
-                    priority: DEFAULT_EVENT_PRIORITY
+                holding(engine, engine.duplicate(callback), (held) => {
+                    const subscription: Subscription = {
+                        signal,
+                        loaded: self(),
+                        callback: held,
+                        ...(filter === undefined ? {} : { filter }),
+                        priority: DEFAULT_EVENT_PRIORITY
+                    };
+                    this.subscriptionLimit.take(subscription);
+                    this.subscriptions.push(subscription);
                 }),
             unsubscribe: (signal, callback) => this.unsubscribe(signal, self(), callback),
             world: this.options.world,
@@ -1312,7 +1368,24 @@ export class WorldScripts {
             // And `serverList` without a status to change.
             if (this.serverList === undefined && (SERVER_LIST_HOST_FUNCTIONS as readonly string[]).includes(name))
                 continue;
-            const fn = engine.hostFunction(name, functions[name]);
+            const access = JSPRISMARINE_HOST_ACCESS[name];
+            const run = functions[name];
+            // A change throws in restricted execution, as a Script API write does. Early execution
+            // may change the server, as a pack writing its config file's defaults at load does.
+            const fn = engine.hostFunction(
+                name,
+                access === 'read'
+                    ? run
+                    : (...args) => {
+                          if (this.privilege === 'restricted_execution') {
+                              throw new ScriptHostErrors.MemberNotPrivileged({
+                                  member: access.writes,
+                                  privilege: PRIVILEGE_NAMES[this.privilege]
+                              });
+                          }
+                          return run(...args);
+                      }
+            );
             engine.set(host, name, fn);
             engine.free(fn);
         }
@@ -1894,9 +1967,6 @@ export class WorldScripts {
      */
     private permissionsChanged(change: ScriptPermissionsChange): void {
         if (this.stopped) return;
-        // A change that arrives between flushes runs on a budget of its own, not on what the last
-        // flush left; one that a script's own write raised inside a flush stays on that flush's.
-        if (!this.flushing) this.engine.beginTick();
         const target = change.target;
         for (const loaded of [...this.loaded]) {
             const dispatch = loaded.permissionsChange;
@@ -2111,6 +2181,7 @@ export class WorldScripts {
             if (subscription.signal !== signal || subscription.loaded !== loaded) return true;
             if (this.engine.call(same, undefined, subscription.callback, callback) !== true) return true;
             this.engine.free(subscription.callback);
+            this.subscriptionLimit.give(subscription);
             return false;
         });
         this.engine.free(same);
@@ -2839,6 +2910,7 @@ export class WorldScripts {
      */
     private guarded(loaded: LoadedPack, run: () => void, failed?: (message: string) => void): void {
         if (this.stopped) return;
+        if (this.budgetTick !== this.tick) this.beginTick();
         const overflows = this.engine.stats().stackOverflows;
         try {
             run();

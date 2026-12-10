@@ -65,6 +65,11 @@ runs. `performance`, `getPing`, `bossBars`, `playerList` and `serverList` reach 
 server: each property of `performance` and `serverList` reads the server when the script reads
 it, so a script that wants the numbers for the current tick reads them again.
 
+A member that changes the server, such as `bossBars.show`, `config.write`, `permissions.grant`,
+`levels.create` or `playerStore.set`, throws a `ReferenceError` in restricted execution: in a
+before-event callback or a custom command's callback, as a `@minecraft/server` write does there.
+Reads work anywhere. Call the change from `system.run` instead.
+
 <!-- fact:scripting.jspModule.table -->
 | Member                                           | Type                     | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------------------------------------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1098,6 +1098,60 @@ export const JSPRISMARINE_HOST_FUNCTIONS = [
 ] as const;
 
 /**
+ * Whether each host function only reads, or changes the server, and for a change the member a
+ * script calls. A change throws in restricted execution, as a Script API write does in a
+ * before-event or a custom command ([ADR 0013](../../../../docs/adr/0013-vetoable-actions-are-staged.md)).
+ * Subscribing and unsubscribing count as reads, as `subscribe` does in the Script API.
+ */
+export const JSPRISMARINE_HOST_ACCESS: Readonly<
+    Record<(typeof JSPRISMARINE_HOST_FUNCTIONS)[number], 'read' | { readonly writes: string }>
+> = {
+    read: 'read',
+    ping: 'read',
+    showBar: { writes: 'bossBars.show' },
+    updateBar: { writes: 'BossBar.update' },
+    hideBar: { writes: 'BossBar.hide' },
+    barValid: 'read',
+    setListName: { writes: 'playerList.setDisplayName' },
+    resetListName: { writes: 'playerList.reset' },
+    serverListStatus: 'read',
+    updateServerList: { writes: 'serverList.update' },
+    resetServerList: { writes: 'serverList.reset' },
+    readConfig: 'read',
+    writeConfig: { writes: 'config.write' },
+    onConfigChange: 'read',
+    offConfigChange: 'read',
+    setConfigEventMaker: 'read',
+    hasPermission: 'read',
+    groupsOf: 'read',
+    primaryGroupOf: 'read',
+    metaOf: 'read',
+    grant: { writes: 'permissions.grant' },
+    revoke: { writes: 'permissions.revoke' },
+    grantToGroup: { writes: 'permissions.grantToGroup' },
+    revokeFromGroup: { writes: 'permissions.revokeFromGroup' },
+    addToGroup: { writes: 'permissions.addToGroup' },
+    removeFromGroup: { writes: 'permissions.removeFromGroup' },
+    onPermissionsChange: 'read',
+    levels: 'read',
+    currentLevel: 'read',
+    levelOf: 'read',
+    arrivalOf: 'read',
+    transferPlayer: { writes: 'levels.transfer' },
+    createLevel: { writes: 'levels.create' },
+    attachLevel: { writes: 'levels.attach' },
+    detachLevel: { writes: 'levels.detach' },
+    deleteLevel: { writes: 'levels.delete' },
+    setEventPriority: 'read',
+    playerIdentity: 'read',
+    findPlayer: 'read',
+    storeGet: 'read',
+    storeSet: { writes: 'playerStore.set' },
+    storeDelete: { writes: 'playerStore.delete' },
+    storeKeys: 'read'
+};
+
+/**
  * The functions `@jsprismarine/placeholders` calls, which the embedder makes in the pack's
  * context: `host.namespaces()` answers the registered namespaces as JSON, `host.parseTemplate` and
  * `host.renderTemplate` take and give templates as JSON, and the others are named for what they
