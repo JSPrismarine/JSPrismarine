@@ -2179,7 +2179,9 @@ describe('the data-driven entity runtime over a live world', () => {
             expect(zombie.target).toBeUndefined();
 
             player.getPlayer().gamemode = Gametype.SURVIVAL;
-            await run(20);
+            // Java's NearestAttackableTargetGoal looks for a target on a random one in 10 ticks, so
+            // how soon the zombie picks the player depends on the draws before it.
+            for (let ticks = 0; ticks < 200 && zombie.target === undefined; ticks += 1) await run(1);
             expect(zombie.target).toBe(Number(player.getRuntimeId()));
 
             player.getPlayer().gamemode = Gametype.CREATIVE;
