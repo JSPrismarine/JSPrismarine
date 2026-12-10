@@ -132,6 +132,11 @@ has never been stamped. A source holds a fingerprint for the default release and
 lands, the preview. The TypeScript sites that cite it are not recorded; the checks find them from
 the tags each run, so moving code needs no golden update.
 
+A `moves` map records, per release, the member a spelling names in a release that moved it to a
+superclass, another descriptor or another name. When a promotion merges several spellings into one,
+as 26.4 did with the three sculk blocks' `spawnAfterBreak` tags, the older release's move lists
+every member they named, so each keeps its fingerprint for that release.
+
 ## Checks
 
 **`pnpm run lint:java-sources`** runs in `lint:custom` and needs no jar. It reads the JSDoc

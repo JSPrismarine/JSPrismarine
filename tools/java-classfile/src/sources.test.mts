@@ -10,7 +10,7 @@ import { JavaSourceError } from './fingerprint.mts';
 import {
     formatJavaSourceGolden,
     goldenProblems,
-    javaSourceKeyIn,
+    javaSourceKeysIn,
     javaSourceKindCounts,
     needsReview,
     promoteJavaSourceMoves,
@@ -136,8 +136,9 @@ describe('goldenProblems', () => {
 
         expect(pending).toEqual([]);
         expect(problems).toEqual(['the golden moves Sponge.gone in 26.4, which no tag uses']);
-        expect(javaSourceKeyIn(golden, 'Sponge.absorb', '26.4')).toBe(moved);
-        expect(javaSourceKeyIn(golden, 'Sponge.absorb', '26.3')).toBe('net/example/Sponge.absorb([I)I');
+        expect(javaSourceKeysIn(golden, 'Sponge.absorb', '26.4')).toEqual([moved]);
+        expect(javaSourceKeysIn(golden, 'Sponge.absorb', '26.3')).toEqual(['net/example/Sponge.absorb([I)I']);
+        expect(javaSourceKeysIn(golden, 'Sponge.gone', '26.3')).toEqual([]);
     });
 
     it('writes the golden with sorted keys', () => {
@@ -242,6 +243,41 @@ describe('promoteJavaSourceMoves', () => {
         expect(promoted.sources).toBe(golden.sources);
     });
 
+    it('keeps every member several old spellings named when the new default merges them into one', () => {
+        const merged = {
+            names: {
+                'A.spawnAfterBreak': 'net/example/A.spawnAfterBreak()V',
+                'B.spawnAfterBreak': 'net/example/B.spawnAfterBreak()V'
+            },
+            sources: {
+                'net/example/A.spawnAfterBreak()V': { '26.3': 'sha256:a' },
+                'net/example/B.spawnAfterBreak()V': { '26.3': 'sha256:b' },
+                'net/example/Drop.spawnAfterBreak()V': { '26.4': 'sha256:c' }
+            },
+            moves: {
+                '26.4': {
+                    'A.spawnAfterBreak': 'net/example/Drop.spawnAfterBreak()V',
+                    'B.spawnAfterBreak': 'net/example/Drop.spawnAfterBreak()V'
+                }
+            }
+        };
+        const { golden: promoted } = promoteJavaSourceMoves(merged, '26.4', () => 'Drop.spawnAfterBreak');
+
+        expect(promoted.names).toEqual({ 'Drop.spawnAfterBreak': 'net/example/Drop.spawnAfterBreak()V' });
+        expect(promoted.moves).toEqual({
+            '26.3': {
+                'Drop.spawnAfterBreak': ['net/example/A.spawnAfterBreak()V', 'net/example/B.spawnAfterBreak()V']
+            }
+        });
+        expect(javaSourceKeysIn(promoted, 'Drop.spawnAfterBreak', '26.3')).toEqual([
+            'net/example/A.spawnAfterBreak()V',
+            'net/example/B.spawnAfterBreak()V'
+        ]);
+        expect(
+            goldenProblems([{ file: 'f.ts', line: 1, spelling: 'Drop.spawnAfterBreak', verified: undefined }], promoted)
+        ).toEqual({ pending: [], problems: [] });
+    });
+
     it('leaves a golden with no moves for the release as it is', () => {
         expect(promoteJavaSourceMoves(golden, '26.5', spell)).toEqual({ golden, retags: new Map() });
     });
@@ -307,13 +343,13 @@ describe('readJavaSourceGolden', () => {
         expect(() => readJavaSourceGolden(import.meta.dirname)).toThrow(/EISDIR/);
     });
 
-    it('reads back the moves it writes, and writes none when there are none', () => {
+    it('reads back the moves it writes, merged ones as a list, and writes none when there are none', () => {
         const dir = mkdtempSync(join(tmpdir(), 'java-sources-'));
         const path = join(dir, 'golden.json');
         const golden = {
             names: { 'Sponge.absorb': 'k' },
-            sources: { k: { '26.3': 'x' }, m: { '26.4': 'y' } },
-            moves: { '26.4': { 'Sponge.absorb': 'm' } }
+            sources: { k: { '26.3': 'x' }, m: { '26.4': 'y' }, n: { '26.4': 'z' } },
+            moves: { '26.4': { 'Sponge.absorb': 'm' }, '26.5': { 'Sponge.absorb': ['m', 'n'] } }
         };
         writeFileSync(path, formatJavaSourceGolden(golden));
 

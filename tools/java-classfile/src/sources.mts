@@ -250,26 +250,47 @@ export interface JavaSourceGolden {
      * The member a spelling names in another pinned release, by release id, where that release
      * moved it: to a superclass, to another descriptor, or under another name. A reviewer records
      * each one, and the member's fingerprint for that release sits under the moved key. When the
-     * release becomes the default its moves become its names.
+     * release becomes the default its moves become its names. Where a promotion merged several
+     * spellings into one, as when three subclasses' tags become their superclass's, the older
+     * release's move lists every member they named there, sorted.
      */
-    readonly moves?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+    readonly moves?: Readonly<Record<string, Readonly<Record<string, JavaSourceMove>>>>;
 }
 
+/** The member a spelling moved to in a release, or the sorted members of spellings a promotion merged. */
+export type JavaSourceMove = string | readonly string[];
+
+/** The keys a move names, one or several. */
+export const javaSourceMoveKeys = (move: JavaSourceMove): readonly string[] =>
+    typeof move === 'string' ? [move] : move;
+
 /**
- * The key of the member a spelling names in a release: its recorded move, or its default name.
+ * The keys of the members a spelling names in a release: its recorded move, or its default name.
  *
  * @param golden - The golden.
  * @param spelling - The tag's spelling.
- * @param release - The release the member is looked up in.
+ * @param release - The release the members are looked up in.
+ * @returns One key, several where a promotion merged spellings, or none for a spelling the
+ *   golden does not name.
  */
-export const javaSourceKeyIn = (golden: JavaSourceGolden, spelling: string, release: string): string | undefined =>
-    golden.moves?.[release]?.[spelling] ?? golden.names[spelling];
+export const javaSourceKeysIn = (golden: JavaSourceGolden, spelling: string, release: string): readonly string[] => {
+    const moved = golden.moves?.[release]?.[spelling];
+    if (moved !== undefined) return javaSourceMoveKeys(moved);
+    const name = golden.names[spelling];
+    return name === undefined ? [] : [name];
+};
 
 const isStringRecord = (value: unknown): value is Record<string, string> =>
     typeof value === 'object' &&
     value !== null &&
     !Array.isArray(value) &&
     Object.values(value).every((entry) => typeof entry === 'string');
+
+const isMove = (value: unknown): value is JavaSourceMove =>
+    typeof value === 'string' || (Array.isArray(value) && value.every((entry) => typeof entry === 'string'));
+
+const isMoveRecord = (value: unknown): value is Record<string, JavaSourceMove> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every(isMove);
 
 /**
  * Reads the golden file, or an empty golden when it does not exist yet.
@@ -298,15 +319,15 @@ export const readJavaSourceGolden = (path: string): JavaSourceGolden => {
     const moves = 'moves' in parsed ? parsed.moves : undefined;
     if (
         moves !== undefined &&
-        (typeof moves !== 'object' || moves === null || !Object.values(moves).every(isStringRecord))
+        (typeof moves !== 'object' || moves === null || !Object.values(moves).every(isMoveRecord))
     )
-        throw new Error(`${path}: moves must map releases to spellings and keys`);
+        throw new Error(`${path}: moves must map releases to spellings and a key or a list of keys`);
     return {
         names,
         sources: Object.fromEntries(Object.entries(sources).filter((entry) => isStringRecord(entry[1]))),
         ...(moves === undefined
             ? {}
-            : { moves: Object.fromEntries(Object.entries(moves).filter((entry) => isStringRecord(entry[1]))) })
+            : { moves: Object.fromEntries(Object.entries(moves).filter((entry) => isMoveRecord(entry[1]))) })
     };
 };
 
@@ -324,7 +345,15 @@ export const formatJavaSourceGolden = (golden: JavaSourceGolden): string => {
                 ? {}
                 : {
                       moves: Object.fromEntries(
-                          Object.entries(sorted(golden.moves)).map(([release, moved]) => [release, sorted(moved)])
+                          Object.entries(sorted(golden.moves)).map(([release, moved]) => [
+                              release,
+                              Object.fromEntries(
+                                  Object.entries(sorted(moved)).map(([spelling, move]) => [
+                                      spelling,
+                                      typeof move === 'string' ? move : [...move].sort()
+                                  ])
+                              )
+                          ])
                       )
                   })
         },
@@ -367,7 +396,7 @@ export const goldenProblems = (tags: readonly JavaSourceTag[], golden: JavaSourc
                 problems.push(`the golden moves ${spelling} in ${release}, which no tag uses`);
     const named = new Set([
         ...Object.values(golden.names),
-        ...Object.values(golden.moves ?? {}).flatMap((moved) => Object.values(moved))
+        ...Object.values(golden.moves ?? {}).flatMap((moved) => Object.values(moved).flatMap(javaSourceMoveKeys))
     ]);
     for (const key of Object.keys(golden.sources))
         if (!named.has(key)) pending.push(`the golden fingerprints ${key}, which no name points at`);
@@ -409,10 +438,9 @@ export interface PromotedJavaSourceMoves {
  * moved member. A spelling it no longer resolves, such as a method that moved to a superclass,
  * is retagged with the spelling `spell` gives the moved member. Either way the member the spelling
  * named before is now another release's move, for each release the golden fingerprints it in, so
- * a release still pinned beside the new default keeps its fingerprint. A spelling names one member
- * per release, so where several subclasses' spellings become their superclass's, the old release
- * keeps the member of the last, and the others lose their old-release fingerprints
- * ([#4271](https://github.com/JSPrismarine/JSPrismarine/issues/4271)).
+ * a release still pinned beside the new default keeps its fingerprint. Where several subclasses'
+ * spellings become their superclass's, the old release's move lists every member they named, so
+ * each keeps its fingerprint there.
  *
  * @param golden - The golden, with the moves the promotion carried to `release`.
  * @param release - The new default release.
@@ -427,9 +455,14 @@ export const promoteJavaSourceMoves = (
     const moved = golden.moves?.[release];
     if (moved === undefined) return { golden, retags: new Map() };
     const names: Record<string, string> = { ...golden.names };
-    const moves: Record<string, Record<string, string>> = {};
+    const moves: Record<string, Record<string, JavaSourceMove>> = {};
     for (const [other, recorded] of Object.entries(golden.moves ?? {}))
         if (other !== release) moves[other] = { ...recorded };
+    const addMove = (other: string, spelling: string, key: string) => {
+        const recorded = moves[other]?.[spelling];
+        const keys = [...new Set([...(recorded === undefined ? [] : javaSourceMoveKeys(recorded)), key])].sort();
+        moves[other] = { ...moves[other], [spelling]: keys.length === 1 ? key : keys };
+    };
     const retags = new Map<string, string>();
     for (const [spelling, key] of Object.entries(moved)) {
         const next = spell(spelling, key);
@@ -439,7 +472,7 @@ export const promoteJavaSourceMoves = (
         if (next !== spelling) retags.set(spelling, next);
         if (previous === undefined || previous === key) continue;
         for (const other of Object.keys(golden.sources[previous] ?? {}))
-            if (other !== release) moves[other] = { ...moves[other], [next]: previous };
+            if (other !== release) addMove(other, next, previous);
     }
     return { golden: { names, sources: golden.sources, moves }, retags };
 };
