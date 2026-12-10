@@ -390,6 +390,7 @@
         "packages/errors/src/JSPrismarineError.ts",
         "packages/errors/src/addon-tools.ts",
         "packages/errors/src/auth.ts",
+        "packages/errors/src/bedrock-data.ts",
         "packages/errors/src/binaryutils.ts",
         "packages/errors/src/block-behaviors.ts",
         "packages/errors/src/blocks.ts",

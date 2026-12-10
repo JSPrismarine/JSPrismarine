@@ -35,7 +35,8 @@ reaches Node.js only when code outside a member call throws it.
 
 ## `SCRIPT_HOST_ARGUMENT_CONVERSION_FAILED`
 
-`Native type conversion failed. Function argument [{index}] expected type: {expected}`
+`Native type conversion failed.
+{target} expected type: {expected}.`
 
 Thrown as `ScriptHostErrors.ArgumentConversionFailed`, which extends `TypeError`.
 
@@ -54,7 +55,8 @@ another type. This is a bug in the script host; report it with the stack trace.
 
 ## `SCRIPT_HOST_ARGUMENT_VARIANT_CONVERSION_FAILED`
 
-`Native variant type conversion failed. Function argument [{argument}] expected type: {type}`
+`Native variant type conversion failed.
+{target} expected type: {expected}.`
 
 Thrown as `ScriptHostErrors.ArgumentVariantConversionFailed`, which extends `TypeError`.
 
@@ -213,6 +215,18 @@ Thrown as `ScriptHostErrors.DependencyHasNoShape`, which extends `Error`.
 A bound Script API module depends on a module version the generated shapes do not have.
 Regenerate the shapes with `pnpm --filter
 
+## `SCRIPT_HOST_DICTIONARY_VALUE_CONVERSION_FAILED`
+
+`Native variant type conversion failed.
+Dictionary key ['{key}'] ('{argument}') expected type: {value}.
+Failed parsing dictionary to {target} expected type: {expected}.`
+
+Thrown as `ScriptHostErrors.DictionaryValueConversionFailed`, which extends `TypeError`.
+
+A script passed `setDynamicProperties` a map with a value no dynamic property can hold. The
+script sees Bedrock Dedicated Server's `TypeError`, which names the key, the argument and the
+function.
+
 ## `SCRIPT_HOST_DISPLAY_OPTIONS_NOT_AN_OBJECT`
 
 `The display options are not an object`
@@ -357,7 +371,9 @@ Server stores such a part as infinity and refuses to read it back, and the scrip
 
 ## `SCRIPT_HOST_INTERFACE_PROPERTY_CONVERSION_FAILED`
 
-`Native type conversion failed. Interface property ['{property}'] expected type: {expected} (failed parsing interface to Function argument [1]).`
+`Native type conversion failed.
+Interface property ['{property}'] in interface '{interfaceName}' expected type: {expected}.
+Failed parsing interface to {target} expected type: {interfaceName}.`
 
 Thrown as `ScriptHostErrors.InterfacePropertyConversionFailed`, which extends `TypeError`.
 
@@ -366,25 +382,29 @@ Bedrock Dedicated Server's `TypeError`. Make each hook of the component a functi
 
 ## `SCRIPT_HOST_INTERFACE_PROPERTY_MISSING`
 
-`Native setter cannot be assigned null or undefined. Interface property ['{property}'] expected type: {expected} (failed parsing interface to {target}).`
+`Native setter cannot be assigned null or undefined.
+Interface property ['{property}'] in interface '{interfaceName}' expected type: {expected}.
+Failed parsing interface to {target} expected type: {interfaceName}.`
 
 Thrown as `ScriptHostErrors.InterfacePropertyMissing`, which extends `TypeError`.
 
 A script passed or set an object that lacks a property the Script API's interface needs, such
 as an `RGB` color without `blue`. The script sees Bedrock Dedicated Server's `TypeError`,
-which names the argument, or `Function return value` for a value a script set on a property.
-Pass an object with every property the interface lists.
+which names the interface, the argument and the function, or the property for a value a
+script set on one. Pass an object with every property the interface lists.
 
 ## `SCRIPT_HOST_INTERFACE_PROPERTY_NOT_FINITE`
 
-`{value} value is not supported. Interface property ['{property}'] expected type: {expected} (failed parsing interface to {target}).`
+`{value} value is not supported.
+Interface property ['{property}'] in interface '{interfaceName}' expected type: {expected}.
+Failed parsing interface to {target} expected type: {interfaceName}.`
 
 Thrown as `ScriptHostErrors.InterfacePropertyNotFinite`, which extends `TypeError`.
 
 A script passed or set an object whose number property is `NaN` or an infinity, such as a
 debug shape's `bound` with an `x` of `NaN`. The script sees Bedrock Dedicated Server's
-`TypeError`, which names the argument, or `Function return value` for a value a script set on
-a property. Give every number property a finite value.
+`TypeError`, which names the interface, the argument and the function, or the property for a
+value a script set on one. Give every number property a finite value.
 
 ## `SCRIPT_HOST_INVALID_DEBUGGER_MESSAGE`
 
@@ -490,6 +510,15 @@ in the script host; report it with the stack trace.
 Thrown as `ScriptHostErrors.ManifestHeaderIncomplete`, which extends `Error`.
 
 A pack's `manifest.json` lacks its header's `name`, `uuid` or `version`. Fix the manifest.
+
+## `SCRIPT_HOST_MEMBER_HAS_NO_ARGUMENT`
+
+`{member} has no argument {index}`
+
+Thrown as `ScriptHostErrors.MemberHasNoArgument`, which extends `RangeError`.
+
+A member's implementation asked for the name of an argument the member's metadata does not
+declare. This is a bug in the script host; report it with the stack trace.
 
 ## `SCRIPT_HOST_MEMBER_NOT_PRIVILEGED`
 
@@ -837,7 +866,8 @@ Dedicated Server's `ReferenceError`.
 
 ## `SCRIPT_HOST_TEXT_CONVERSION_FAILED`
 
-`Native variant type conversion failed. Function argument [{argument}] expected type: string | RawMessage`
+`Native variant type conversion failed.
+{target} expected type: string | RawMessage.`
 
 Thrown as `ScriptHostErrors.TextConversionFailed`, which extends `TypeError`.
 
@@ -939,12 +969,14 @@ different builds, or the transfer buffer was overwritten. Rebuild the library wi
 
 ## `SCRIPT_HOST_VARIANT_CONVERSION_FAILED`
 
-`Native variant type conversion failed.`
+`Native variant type conversion failed.
+{target} expected type: {expected}.`
 
 Thrown as `ScriptHostErrors.VariantConversionFailed`, which extends `TypeError`.
 
 A script passed a value no dynamic property can hold, such as an object that is not a vector.
-The script sees Bedrock Dedicated Server's `TypeError`.
+The script sees Bedrock Dedicated Server's `TypeError`, which names the argument and the
+function.
 
 ## `SCRIPT_HOST_VERSIONS_NOT_COMPARABLE`
 

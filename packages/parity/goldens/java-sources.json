@@ -187,6 +187,11 @@
         "BrewingStandBlockEntity.getPotionBits": "net/minecraft/world/level/block/entity/BrewingStandBlockEntity.getPotionBits()[Z",
         "BrewingStandBlockEntity.isBrewable": "net/minecraft/world/level/block/entity/BrewingStandBlockEntity.isBrewable(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/block/entity/BrewingStandBlockEntity;)Z",
         "BrewingStandBlockEntity.serverTick": "net/minecraft/world/level/block/entity/BrewingStandBlockEntity.serverTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BrewingStandBlockEntity;)V",
+        "BrittleIceBlock.getCrackingIceSound": "net/minecraft/world/level/block/BrittleIceBlock.getCrackingIceSound()Lnet/minecraft/sounds/SoundEvent;",
+        "BrittleIceBlock.getTickDelay": "net/minecraft/world/level/block/BrittleIceBlock.getTickDelay(Lnet/minecraft/util/RandomSource;)I",
+        "BrittleIceBlock.melt": "net/minecraft/world/level/block/BrittleIceBlock.melt(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V",
+        "BrittleIceBlock.shouldEntityIncreaseCracking": "net/minecraft/world/level/block/BrittleIceBlock.shouldEntityIncreaseCracking(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;Lnet/minecraft/server/level/ServerLevel;)Z",
+        "BrittleIceBlock.stepOn": "net/minecraft/world/level/block/BrittleIceBlock.stepOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/Entity;)V",
         "BubbleColumnBlock.getFluidState": "net/minecraft/world/level/block/BubbleColumnBlock.getFluidState(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/material/FluidState;",
         "BubbleColumnBlock.updateColumn(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V": "net/minecraft/world/level/block/BubbleColumnBlock.updateColumn(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V",
         "BundleContents.asMutable": "net/minecraft/world/item/component/BundleContents.asMutable()Lnet/minecraft/world/item/component/BundleContents$Mutable;",
@@ -390,6 +395,9 @@
         "ClientboundUpdateRecipesPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundUpdateRecipesPacket.STREAM_CODEC",
         "ClientboundUpdateTagsPacket.STREAM_CODEC": "net/minecraft/network/protocol/common/ClientboundUpdateTagsPacket.STREAM_CODEC",
         "ClientIntentionPacket.STREAM_CODEC": "net/minecraft/network/protocol/handshake/ClientIntentionPacket.STREAM_CODEC",
+        "Climate$Parameter.distance": "net/minecraft/world/level/biome/Climate$Parameter.distance(J)J",
+        "Climate$ParameterPoint.fitness": "net/minecraft/world/level/biome/Climate$ParameterPoint.fitness(Lnet/minecraft/world/level/biome/Climate$TargetPoint;)J",
+        "Climate$RTree$Node.distance": "net/minecraft/world/level/biome/Climate$RTree$Node.distance([J)J",
         "ClockTimeMarker.resolveTimeToMoveTo": "net/minecraft/world/clock/ClockTimeMarker.resolveTimeToMoveTo(J)J",
         "CocoaBlock.getStateForPlacement": "net/minecraft/world/level/block/CocoaBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Column.scan": "net/minecraft/world/level/levelgen/Column.scan(Lnet/minecraft/world/level/LevelSimulatedReader;Lnet/minecraft/core/BlockPos;ILjava/util/function/Predicate;Ljava/util/function/Predicate;)Ljava/util/Optional;",
@@ -419,6 +427,8 @@
         "CopperGolemStatueBlock.getStateForPlacement": "net/minecraft/world/level/block/CopperGolemStatueBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "CoralBlock.scanForWater": "net/minecraft/world/level/block/CoralBlock.scanForWater(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z",
         "CoralBlock.tick": "net/minecraft/world/level/block/CoralBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
+        "CrackingIceBlock.propagateMelting": "net/minecraft/world/level/block/CrackingIceBlock.propagateMelting(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
+        "CrackingIceBlock.slightlyMelt": "net/minecraft/world/level/block/CrackingIceBlock.slightlyMelt(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z",
         "CrafterBlock.getStateForPlacement": "net/minecraft/world/level/block/CrafterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "CrafterBlockEntity.setSlotState": "net/minecraft/world/level/block/entity/CrafterBlockEntity.setSlotState(IZ)V",
         "CrafterMenu.quickMoveStack": "net/minecraft/world/inventory/CrafterMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;",
@@ -5469,6 +5479,15 @@
             "26.3": "sha256:3df5a0e29e758668311118ac89693aecbb1a8a43fe6f7b654e3240c27a0d7f10",
             "26.4": "sha256:c9fb7ab4057522bd374923dbc73d813e6ff0e9d410cef148107962cbd97a8e2c"
         },
+        "net/minecraft/world/level/biome/Climate$Parameter.distance(J)J": {
+            "26.4": "sha256:160a3a10fa8a5a7edddef00510d60ab6c1942007d537fd0b0a1fcc645898fbfd"
+        },
+        "net/minecraft/world/level/biome/Climate$ParameterPoint.fitness(Lnet/minecraft/world/level/biome/Climate$TargetPoint;)J": {
+            "26.4": "sha256:aa5a66a12f57d32dfd9f320b6aed822d00eebca7602dbc92bc66c43519261a8b"
+        },
+        "net/minecraft/world/level/biome/Climate$RTree$Node.distance([J)J": {
+            "26.4": "sha256:e6e32f8b713ce0f089062763b7dfbb7834b1df9a238a7423aa2fe1b4bde5cbba"
+        },
         "net/minecraft/world/level/biome/NoiseBiomeResolver.getBiomesWithin(IIII)Ljava/util/Set;": {
             "26.4": "sha256:22e45af91f8a219b269b487ab8b0d28f7f4cde9e899b1947088837aa2ee70e98"
         },
@@ -5649,6 +5668,21 @@
         "net/minecraft/world/level/block/Blocks.SNOW": {
             "26.3": "sha256:536f3faebb18a76f39e23d7f61d0790897c34bb8cec7a8a57797914a506a4246",
             "26.4": "sha256:6c4eae5faa28a9235d0e810829958cb3444b1a59d814871017905b7cb4ccd29d"
+        },
+        "net/minecraft/world/level/block/BrittleIceBlock.getCrackingIceSound()Lnet/minecraft/sounds/SoundEvent;": {
+            "26.4": "sha256:cc93ceed82284bd4d4db27d596d7e0f04155b0837b04e80ccb0061609ca31db4"
+        },
+        "net/minecraft/world/level/block/BrittleIceBlock.getTickDelay(Lnet/minecraft/util/RandomSource;)I": {
+            "26.4": "sha256:258e866998df38750f7e50900e700fb62be1a5e2ba984655e295d3b1c341bfe3"
+        },
+        "net/minecraft/world/level/block/BrittleIceBlock.melt(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V": {
+            "26.4": "sha256:a67e78cdbcdea9b322420fc1f4596af5f2b19e950944c521f6bb8de84c262b24"
+        },
+        "net/minecraft/world/level/block/BrittleIceBlock.shouldEntityIncreaseCracking(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;Lnet/minecraft/server/level/ServerLevel;)Z": {
+            "26.4": "sha256:89ab23485ab81ff74b092d14e95e5a328398b84bba5790ae4f9d1cb6c3415ca2"
+        },
+        "net/minecraft/world/level/block/BrittleIceBlock.stepOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/Entity;)V": {
+            "26.4": "sha256:13d0f68efd49a22a115a6cd66ad9ff95acdfee0e3ba889b06533b75430ea61c3"
         },
         "net/minecraft/world/level/block/BubbleColumnBlock.getFluidState(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/material/FluidState;": {
             "26.3": "sha256:60243038651688f0c4d73fb7a27eef147acdfd7587e080bfbd077e20b622db19",
@@ -5837,6 +5871,12 @@
         "net/minecraft/world/level/block/CoralBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
             "26.3": "sha256:d2c533b76989378e95120d7ac931c0c3c6e8930e00076036675fbcbca48ce83a",
             "26.4": "sha256:d2c533b76989378e95120d7ac931c0c3c6e8930e00076036675fbcbca48ce83a"
+        },
+        "net/minecraft/world/level/block/CrackingIceBlock.propagateMelting(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
+            "26.4": "sha256:b5d140ff5de3d677bab36ecade744181086ac140144dd0880bf627cb1179d54c"
+        },
+        "net/minecraft/world/level/block/CrackingIceBlock.slightlyMelt(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.4": "sha256:9abe10616a887a32ba3c71e2587d75183287c274c4b0ed4d48652e31653d39fd"
         },
         "net/minecraft/world/level/block/CrafterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:9e50c16db53aeac2d395aabac566944c2ba84d0131f217b6d4a085cfa772c96c",

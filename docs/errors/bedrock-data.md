@@ -21,7 +21,7 @@ against the `javaServer.versions` keys the message lists.
 
 ## `BEDROCK_DATA_JAVA_VERSION_NOT_GENERATED`
 
-`{path} is missing; run `pnpm --filter @jsprismarine/bedrock-data run datagen:java --java {release}``
+`` {path} is missing; run `pnpm --filter @jsprismarine/bedrock-data run datagen:java --java {release}` ``
 
 Thrown as `BedrockDataErrors.JavaVersionNotGenerated`, which extends `Error`.
 
@@ -31,7 +31,7 @@ Generate it with the command the message names.
 
 ## `BEDROCK_DATA_RETIRE_NEEDS_RELEASE`
 
-`java:retire needs a release id, such as `java:retire 26.3 --dry-run``
+`` java:retire needs a release id, such as `java:retire 26.3 --dry-run` ``
 
 Thrown as `BedrockDataErrors.RetireNeedsRelease`, which extends `Error`.
 
