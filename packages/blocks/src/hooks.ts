@@ -71,6 +71,12 @@ export interface HookActor {
     readonly pitch?: number;
     /** The actor's yaw when the host knows it. */
     readonly yaw?: number;
+    /**
+     * Whether the actor steps carefully, which is a sneaking player; absent reads as false.
+     *
+     * @javaSee Entity.isSteppingCarefully
+     */
+    readonly sneaking?: boolean;
 }
 
 /** The player and hit details that distinguish an item placement from a world write. */
