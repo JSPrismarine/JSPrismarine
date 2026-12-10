@@ -65,7 +65,9 @@ hand-written, and the generator records every count below in it:
 46 command names appear in both editions. 48 Java root names have no Bedrock counterpart at all,
 among them `/advancement`, `/bossbar`, `/team`, `/worldborder`, `/trigger` and `/datapack`. This
 server registers `/return` anyway, because `execute if function` reads Java's rule and needs a
-function to have a return value to read. A few of the 48 are only spelling differences, such as `/tp`, `/msg`, `/w` and `/tm`, or
+function to have a return value to read. It registers `/worldborder` for Java lines too: the
+server keeps a border for each dimension and holds players of both editions to it, though only a
+Java client draws it. A few of the 48 are only spelling differences, such as `/tp`, `/msg`, `/w` and `/tm`, or
 server administration that Bedrock names differently, such as `/whitelist` against `/allowlist`.
 Most of them describe a system Bedrock has no client-side model for.
 
