@@ -29,6 +29,7 @@ import path from 'node:path';
 import { commitMessage } from './commit-message.mts';
 import type { ChangedPath } from './lint-gate-checks.mts';
 import { customChecks, gateScripts } from './lint-gate-checks.mts';
+import { failureReport } from './lint-gate-report.mts';
 import { REGENERATE_LOCAL, regeneratedBy } from './regenerate-plan.mts';
 
 /** Matches `git commit`, including `git -C dir commit`. */
@@ -154,7 +155,7 @@ const lintFailure = (cwd: string): string | undefined => {
         return undefined;
     }
     const output = `${result.stdout}${result.stderr}${result.error ? `\n${result.error.message}` : ''}`;
-    return output.split('\n').slice(-OUTPUT_TAIL_LINES).join('\n').trim();
+    return failureReport(output, OUTPUT_TAIL_LINES);
 };
 
 /** Runs commitlint on `message` and returns its report when the message breaks a rule. */
