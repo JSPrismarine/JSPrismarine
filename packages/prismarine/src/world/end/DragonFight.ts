@@ -16,6 +16,7 @@ import type { EndSpike } from '@jsprismarine/features';
 import { Vector3 } from '@jsprismarine/math';
 import { LegacyRandomSource } from '@jsprismarine/worldgen';
 
+import { boxOverlapsCell } from '../../entity/data/collision';
 import type { DataEntity } from '../../entity/data/DataEntity';
 import { explode } from '../../entity/Explosion';
 import { BossBar } from '../../player/BossBar';
@@ -98,28 +99,6 @@ export const respawnCrystalCells = (origin: BlockPosition): BlockPosition[] =>
         { x: 0, z: 2 },
         { x: 0, z: -2 }
     ].map(({ x, z }) => ({ x: origin.x + x, y: origin.y + 1, z: origin.z + z }));
-
-/**
- * Whether an entity's box overlaps a block cell, as Java's `getEntitiesOfClass` over
- * `new AABB(pos)` finds it. A box that only touches the cell's face does not count.
- *
- * @param feet - The entity's feet, the bottom center of its box.
- */
-export const boxOverlapsCell = (
-    feet: EntityPosition,
-    box: { readonly width: number; readonly height: number },
-    cell: BlockPosition
-): boolean => {
-    const half = box.width / 2;
-    return (
-        feet.x - half < cell.x + 1 &&
-        feet.x + half > cell.x &&
-        feet.y < cell.y + 1 &&
-        feet.y + box.height > cell.y &&
-        feet.z - half < cell.z + 1 &&
-        feet.z + half > cell.z
-    );
-};
 
 /** How many crystals start a respawn, one per side of the exit portal. */
 const RESPAWN_CRYSTAL_COUNT = 4;
