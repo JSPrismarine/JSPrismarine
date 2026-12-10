@@ -282,7 +282,13 @@ const vanillaDimensions = (environment: GenerationEnvironment, normal: WorldPres
 
         const document = environment.registries.dimensionTypes.get(stem.type);
         const dimension = dimensionTypeOf(parseDimensionType(document, stem.type), stem.type);
-        const biomes = parseBiomeSource(generator.biomeSource, environment.registries.biomeParameters, stemId);
+        const biomes = parseBiomeSource(
+            generator.biomeSource,
+            environment.registries.biomeParameters,
+            stemId,
+            undefined,
+            environment.registries.dataVersion
+        );
 
         return {
             stemId,

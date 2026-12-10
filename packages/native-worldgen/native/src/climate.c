@@ -15,6 +15,8 @@
 
 typedef struct {
     int32_t node_count, child_total, max_depth;
+    /* What a target above a range adds to its distance: 1 where the maximum is exclusive (26.4), else 0. */
+    double maximum_bias;
     double *bounds;
     uint32_t *child_starts, *child_counts, *children, *first_leaf_ranks;
     int32_t *value_indices;
@@ -24,8 +26,8 @@ typedef struct {
     int32_t *closest_leaves;
 } Climate;
 
-static inline double parameter_distance(double min, double max, double target) {
-    double above = target - max;
+static inline double parameter_distance(double min, double max, double target, double maximum_bias) {
+    double above = target - max + maximum_bias;
     double below = min - target;
     return above > 0 ? above : (below > 0 ? below : 0);
 }
@@ -34,7 +36,7 @@ static double node_distance(const Climate *c, int32_t node, const double *target
     const double *b = c->bounds + (size_t)node * AXES * 2;
     double total = 0;
     for (int axis = 0; axis < AXES; axis++) {
-        double distance = parameter_distance(b[axis * 2], b[axis * 2 + 1], target[axis]);
+        double distance = parameter_distance(b[axis * 2], b[axis * 2 + 1], target[axis], c->maximum_bias);
         total += distance * distance;
     }
     return total;
@@ -158,7 +160,8 @@ double jwg_climate_create(
     int32_t node_count,
     const uint32_t *children,
     int32_t child_total,
-    int32_t max_depth
+    int32_t max_depth,
+    int32_t exclusive_maximum
 ) {
     if (node_count <= 0 || child_total < 0 || max_depth <= 0) return 0;
     Climate *c = calloc(1, sizeof(Climate));
@@ -167,6 +170,7 @@ double jwg_climate_create(
     c->node_count = node_count;
     c->child_total = child_total;
     c->max_depth = (int32_t)depth;
+    c->maximum_bias = exclusive_maximum ? 1 : 0;
     c->bounds = copy_of(bounds, nodes * AXES * 2 * sizeof(double));
     c->child_starts = copy_of(child_starts, nodes * sizeof(uint32_t));
     c->child_counts = copy_of(child_counts, nodes * sizeof(uint32_t));

@@ -496,18 +496,7 @@ export const allowList: readonly AllowListEntry[] = [
     ...entityStatLossEntries(),
     ...mappingLossEntries(),
     ...untranslatedRegistryEntries(),
-    ...behaviorGapEntries(),
-
-    // Java 26.4 counts a climate parameter's maximum as exclusive, and the biome search still
-    // counts it inclusive, so at these cells, ties under 26.3, it keeps 26.3's answer.
-    ...['65,0,-186', '65,16,-186', '65,40,-186'].map((quart) => ({
-        family: 'worldgen.biomes' as const,
-        id: `tie:${quart}`,
-        kind: 'deferred' as const,
-        reason: "The lookup reads 26.3's inclusive parameter maximum, where Java 26.4's is exclusive.",
-        reference:
-            "packages/worldgen/vectors/26.4/climate-ties.json, Java's multi-noise lookups at the cells; issue #4255"
-    }))
+    ...behaviorGapEntries()
 ];
 
 /**

@@ -3841,7 +3841,8 @@ export class DataDrivenGenerator implements Generator {
             key.biomeSource,
             this.options.registries.biomeParameters,
             `${key.dimension.id}.biome_source`,
-            this.sharedClimateParameters
+            this.sharedClimateParameters,
+            this.options.registries.dataVersion
         );
         this.biomeSources.set(cacheKey, parsed);
         return parsed;

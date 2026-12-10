@@ -365,7 +365,9 @@ describe('carver selection against the overworld Java generates', () => {
                     },
                     value: overworld.biomes[values[0] as number] as string
                 };
-            })
+            }),
+            undefined,
+            { dataVersion: registryVectors.dataVersion }
         )
     );
     const seed = BigInt(carverBiomeVectors.seed);

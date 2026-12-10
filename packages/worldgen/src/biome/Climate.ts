@@ -1,3 +1,5 @@
+import { readsSince } from '@jsprismarine/packs/javaDataTarget';
+
 import { f32 } from '../math';
 import { asObject, number } from '../json';
 import { nativeWorldgen } from '../noise/nativeNoise';
@@ -100,9 +102,28 @@ export const climateTarget = (
     weirdness: quantizeClimateCoord(weirdness)
 });
 
-/** How far a target value lies outside a range, or zero when it lies inside. */
-const parameterDistance = (min: number, max: number, target: number): number => {
-    const above = target - max;
+/**
+ * The data version from which Java counts a climate parameter's maximum as exclusive: a target
+ * above the range lies one step further out, measured from `max - 1`. Java 26.4 made the change,
+ * and 26.3 measures from `max`.
+ */
+export const SINCE_EXCLUSIVE_CLIMATE_MAXIMUM = 5136;
+
+/**
+ * What a release adds to a target's distance above a parameter's maximum: 1 where the maximum is
+ * exclusive, from {@link SINCE_EXCLUSIVE_CLIMATE_MAXIMUM} on, and 0 before.
+ * @param dataVersion - The target release's data version, or undefined for 26.3's arithmetic.
+ */
+export const climateMaximumBias = (dataVersion: number | undefined): number =>
+    readsSince(dataVersion, SINCE_EXCLUSIVE_CLIMATE_MAXIMUM) ? 1 : 0;
+
+/**
+ * How far a target value lies outside a range, or zero when it lies inside.
+ * @param maximumBias - {@link climateMaximumBias}'s answer for the target release.
+ * @javaSource Climate$Parameter.distance
+ */
+const parameterDistance = (min: number, max: number, target: number, maximumBias: number): number => {
+    const above = target - max + maximumBias;
     const below = min - target;
     return above > 0 ? above : Math.max(below, 0);
 };
@@ -123,24 +144,30 @@ const parameterSpaceOf = (point: ClimateParameterPoint): ClimateParameter[] => [
 
 /**
  * The squared distance from a target to a parameter point, which is what "nearest biome"
- * means.
+ * means. Java squares the offset directly rather than measuring it as an eighth range, so the
+ * maximum's bias never reaches it.
+ * @param dataVersion - The target release's data version, or undefined for 26.3's arithmetic.
+ * @javaSource Climate$ParameterPoint.fitness
  */
-export const climateFitness = (point: ClimateParameterPoint, target: ClimateTargetPoint): number => {
-    let distance = parameterDistance(point.temperature.min, point.temperature.max, target.temperature);
+export const climateFitness = (
+    point: ClimateParameterPoint,
+    target: ClimateTargetPoint,
+    dataVersion?: number
+): number => {
+    const bias = climateMaximumBias(dataVersion);
+    let distance = parameterDistance(point.temperature.min, point.temperature.max, target.temperature, bias);
     let total = distance * distance;
-    distance = parameterDistance(point.humidity.min, point.humidity.max, target.humidity);
+    distance = parameterDistance(point.humidity.min, point.humidity.max, target.humidity, bias);
     total += distance * distance;
-    distance = parameterDistance(point.continentalness.min, point.continentalness.max, target.continentalness);
+    distance = parameterDistance(point.continentalness.min, point.continentalness.max, target.continentalness, bias);
     total += distance * distance;
-    distance = parameterDistance(point.erosion.min, point.erosion.max, target.erosion);
+    distance = parameterDistance(point.erosion.min, point.erosion.max, target.erosion, bias);
     total += distance * distance;
-    distance = parameterDistance(point.depth.min, point.depth.max, target.depth);
+    distance = parameterDistance(point.depth.min, point.depth.max, target.depth, bias);
     total += distance * distance;
-    distance = parameterDistance(point.weirdness.min, point.weirdness.max, target.weirdness);
+    distance = parameterDistance(point.weirdness.min, point.weirdness.max, target.weirdness, bias);
     total += distance * distance;
-    distance = parameterDistance(point.offset, point.offset, 0);
-    total += distance * distance;
-    return total;
+    return total + point.offset * point.offset;
 };
 
 /** A node of the construction tree: a single entry, or a subtree that groups up to {@link CLIMATE_CHILDREN_PER_NODE} nodes. */
@@ -295,13 +322,14 @@ const closestLeaf = (
     tree: ClimateSearchArrays,
     stack: ClimateSearchStack,
     candidate: number,
-    target: ClimateTargetPoint
+    target: ClimateTargetPoint,
+    maximumBias: number
 ): number => {
     let depth = 0;
     let returnedLeaf = -1;
     stack.nodes[0] = 0;
     stack.nextChildren[0] = tree.childStarts[0] ?? 0;
-    stack.minimumDistances[0] = candidate < 0 ? Number.POSITIVE_INFINITY : climateNodeDistance(tree, candidate, target);
+    stack.minimumDistances[0] = candidate < 0 ? Number.POSITIVE_INFINITY : climateNodeDistance(tree, candidate, target, maximumBias);
     stack.closestLeaves[0] = candidate;
 
     for (;;) {
@@ -312,7 +340,7 @@ const closestLeaf = (
             const child = stack.pendingChildren[depth + 1] ?? 0;
             const childDistance = stack.pendingDistances[depth + 1] ?? Number.POSITIVE_INFINITY;
             const leafDistance =
-                child === returnedLeaf ? childDistance : climateNodeDistance(tree, returnedLeaf, target);
+                child === returnedLeaf ? childDistance : climateNodeDistance(tree, returnedLeaf, target, maximumBias);
             const parentMinimum = stack.minimumDistances[depth] ?? Number.POSITIVE_INFINITY;
             const parentClosest = stack.closestLeaves[depth] ?? -1;
             const parentRank = parentClosest < 0 ? Number.POSITIVE_INFINITY : (tree.valueIndices[parentClosest] ?? -1);
@@ -342,7 +370,7 @@ const closestLeaf = (
 
         const child = tree.children[nextChild] ?? 0;
         stack.nextChildren[depth] = nextChild + 1;
-        const childDistance = climateNodeDistance(tree, child, target);
+        const childDistance = climateNodeDistance(tree, child, target, maximumBias);
         const minimumDistance = stack.minimumDistances[depth] ?? Number.POSITIVE_INFINITY;
         const closest = stack.closestLeaves[depth] ?? -1;
         const closestRank = closest < 0 ? Number.POSITIVE_INFINITY : (tree.valueIndices[closest] ?? -1);
@@ -363,7 +391,7 @@ const closestLeaf = (
                 stack.minimumDistances[depth] =
                     inheritedCandidate < 0
                         ? Number.POSITIVE_INFINITY
-                        : climateNodeDistance(tree, inheritedCandidate, target);
+                        : climateNodeDistance(tree, inheritedCandidate, target, maximumBias);
                 stack.pendingChildren[depth] = child;
                 stack.pendingDistances[depth] = childDistance;
             }
@@ -371,22 +399,34 @@ const closestLeaf = (
     }
 };
 
-/** The lower-bound distance from a target to one flattened tree node. */
-const climateNodeDistance = (tree: ClimateSearchArrays, node: number, target: ClimateTargetPoint): number => {
+/**
+ * The lower-bound distance from a target to one flattened tree node. Java measures all seven
+ * axes here, the offset as a point range searched at 0, so the maximum's bias reaches the offset
+ * too.
+ * @param maximumBias - {@link climateMaximumBias}'s answer for the target release.
+ * @javaSource Climate$RTree$Node.distance
+ */
+const climateNodeDistance = (
+    tree: ClimateSearchArrays,
+    node: number,
+    target: ClimateTargetPoint,
+    maximumBias: number
+): number => {
     const offset = node * CLIMATE_PARAMETER_COUNT * 2;
-    let distance = parameterDistance(tree.bounds[offset] ?? 0, tree.bounds[offset + 1] ?? 0, target.temperature);
+    const bounds = tree.bounds;
+    let distance = parameterDistance(bounds[offset] ?? 0, bounds[offset + 1] ?? 0, target.temperature, maximumBias);
     let total = distance * distance;
-    distance = parameterDistance(tree.bounds[offset + 2] ?? 0, tree.bounds[offset + 3] ?? 0, target.humidity);
+    distance = parameterDistance(bounds[offset + 2] ?? 0, bounds[offset + 3] ?? 0, target.humidity, maximumBias);
     total += distance * distance;
-    distance = parameterDistance(tree.bounds[offset + 4] ?? 0, tree.bounds[offset + 5] ?? 0, target.continentalness);
+    distance = parameterDistance(bounds[offset + 4] ?? 0, bounds[offset + 5] ?? 0, target.continentalness, maximumBias);
     total += distance * distance;
-    distance = parameterDistance(tree.bounds[offset + 6] ?? 0, tree.bounds[offset + 7] ?? 0, target.erosion);
+    distance = parameterDistance(bounds[offset + 6] ?? 0, bounds[offset + 7] ?? 0, target.erosion, maximumBias);
     total += distance * distance;
-    distance = parameterDistance(tree.bounds[offset + 8] ?? 0, tree.bounds[offset + 9] ?? 0, target.depth);
+    distance = parameterDistance(bounds[offset + 8] ?? 0, bounds[offset + 9] ?? 0, target.depth, maximumBias);
     total += distance * distance;
-    distance = parameterDistance(tree.bounds[offset + 10] ?? 0, tree.bounds[offset + 11] ?? 0, target.weirdness);
+    distance = parameterDistance(bounds[offset + 10] ?? 0, bounds[offset + 11] ?? 0, target.weirdness, maximumBias);
     total += distance * distance;
-    distance = parameterDistance(tree.bounds[offset + 12] ?? 0, tree.bounds[offset + 13] ?? 0, 0);
+    distance = parameterDistance(bounds[offset + 12] ?? 0, bounds[offset + 13] ?? 0, 0, maximumBias);
     total += distance * distance;
     return total;
 };
@@ -558,6 +598,11 @@ export interface ClimateIndexOptions {
      * TypeScript search.
      */
     readonly native?: boolean;
+    /**
+     * The target release's data version, which picks how far a target above a parameter's
+     * maximum lies ({@link SINCE_EXCLUSIVE_CLIMATE_MAXIMUM}). Undefined keeps 26.3's arithmetic.
+     */
+    readonly dataVersion?: number;
 }
 
 /**
@@ -568,6 +613,8 @@ class LeafSearch {
     private lastResult = -1;
     /** The native tree, made on the first lookup so building an index never loads the library. */
     private native: NativeClimateSearch | null | undefined;
+    /** {@link climateMaximumBias}'s answer for the index's release. */
+    private readonly maximumBias: number;
 
     public constructor(
         private readonly tree: ClimateSearchArrays,
@@ -576,16 +623,21 @@ class LeafSearch {
         options: ClimateIndexOptions
     ) {
         if (options.native === false) this.native = null;
+        this.maximumBias = climateMaximumBias(options.dataVersion);
     }
 
     /** The leaf nearest the target. */
     public find(target: ClimateTargetPoint): number {
         if (this.native === undefined) {
-            this.native = nativeWorldgen()?.createClimate({ ...this.tree, maxDepth: this.maxDepth }) ?? null;
+            this.native = nativeWorldgen()?.createClimate({
+                    ...this.tree,
+                    maxDepth: this.maxDepth,
+                    exclusiveMaximum: this.maximumBias === 1
+                }) ?? null;
         }
         const leaf =
             this.native === null
-                ? closestLeaf(this.tree, this.stack, this.lastResult, target)
+                ? closestLeaf(this.tree, this.stack, this.lastResult, target, this.maximumBias)
                 : this.native.find(
                       this.lastResult,
                       target.temperature,
@@ -621,6 +673,8 @@ export class ClimateParameterList<T> implements ClimateParameterIndex<T> {
     /** The most nodes from the root through one leaf, which sizes a search stack. */
     private readonly maxDepth: number;
     private readonly search: LeafSearch;
+    /** The index's release, which {@link findBruteForce} measures with. */
+    private readonly dataVersion: number | undefined;
 
     public constructor(
         /** The boxes, in the order the data pack lists them. */
@@ -634,6 +688,7 @@ export class ClimateParameterList<T> implements ClimateParameterIndex<T> {
         this.tree = tree;
         this.values = tree.values;
         this.maxDepth = tree.maxDepth;
+        this.dataVersion = options.dataVersion;
         // Searches are synchronous, so one instance-owned stack avoids allocating a frame per lookup.
         this.search = new LeafSearch(tree, createClimateSearchStack(tree.maxDepth), tree.maxDepth, options);
     }
@@ -650,10 +705,10 @@ export class ClimateParameterList<T> implements ClimateParameterIndex<T> {
     public findBruteForce(target: ClimateTargetPoint): T {
         const first = this.entries[0] as ClimateEntry<T>;
         let best = first.value;
-        let bestFitness = climateFitness(first.point, target);
+        let bestFitness = climateFitness(first.point, target, this.dataVersion);
         for (let index = 1; index < this.entries.length; index++) {
             const entry = this.entries[index] as ClimateEntry<T>;
-            const fitness = climateFitness(entry.point, target);
+            const fitness = climateFitness(entry.point, target, this.dataVersion);
             if (fitness < bestFitness) {
                 bestFitness = fitness;
                 best = entry.value;
@@ -752,6 +807,8 @@ export class SharedClimateParameterList implements ClimateParameterIndex<string>
     private readonly entryValueIndices: Uint32Array;
     private readonly values: readonly string[];
     private readonly search: LeafSearch;
+    /** {@link climateMaximumBias}'s answer for the reader's release. */
+    private readonly maximumBias: number;
     private materializedEntries: readonly ClimateEntry<string>[] | undefined;
 
     /**
@@ -824,6 +881,7 @@ export class SharedClimateParameterList implements ClimateParameterIndex<string>
         this.entryValueIndices = new Uint32Array(buffer, entryValueOffset, entryCount);
         this.values = decodedValues;
         this.search = new LeafSearch(this.tree, createClimateSearchStack(maxDepth), maxDepth, options);
+        this.maximumBias = climateMaximumBias(options.dataVersion);
     }
 
     /** Source entries, materialized only when a caller asks for them. */
@@ -848,9 +906,14 @@ export class SharedClimateParameterList implements ClimateParameterIndex<string>
     /** Returns the value of the nearest box by scanning each source entry in order. */
     public findBruteForce(target: ClimateTargetPoint): string {
         let best = 0;
-        let bestFitness = climateFitnessFromFlat(this.entryBounds, 0, target);
+        let bestFitness = climateFitnessFromFlat(this.entryBounds, 0, target, this.maximumBias);
         for (let index = 1; index < this.entryValueIndices.length; index++) {
-            const fitness = climateFitnessFromFlat(this.entryBounds, index * CLIMATE_PARAMETER_COUNT * 2, target);
+            const fitness = climateFitnessFromFlat(
+                this.entryBounds,
+                index * CLIMATE_PARAMETER_COUNT * 2,
+                target,
+                this.maximumBias
+            );
             if (fitness < bestFitness) {
                 bestFitness = fitness;
                 best = index;
@@ -882,23 +945,27 @@ const pointFromFlat = (bounds: Float64Array, offset: number): ClimateParameterPo
     offset: bounds[offset + 12] ?? 0
 });
 
-/** The fitness of a target against one climate point stored as flat min/max pairs. */
-const climateFitnessFromFlat = (bounds: Float64Array, offset: number, target: ClimateTargetPoint): number => {
-    let distance = parameterDistance(bounds[offset] ?? 0, bounds[offset + 1] ?? 0, target.temperature);
+/** The fitness of a target against one climate point stored as flat min/max pairs, as {@link climateFitness} measures it. */
+const climateFitnessFromFlat = (
+    bounds: Float64Array,
+    offset: number,
+    target: ClimateTargetPoint,
+    maximumBias: number
+): number => {
+    let distance = parameterDistance(bounds[offset] ?? 0, bounds[offset + 1] ?? 0, target.temperature, maximumBias);
     let total = distance * distance;
-    distance = parameterDistance(bounds[offset + 2] ?? 0, bounds[offset + 3] ?? 0, target.humidity);
+    distance = parameterDistance(bounds[offset + 2] ?? 0, bounds[offset + 3] ?? 0, target.humidity, maximumBias);
     total += distance * distance;
-    distance = parameterDistance(bounds[offset + 4] ?? 0, bounds[offset + 5] ?? 0, target.continentalness);
+    distance = parameterDistance(bounds[offset + 4] ?? 0, bounds[offset + 5] ?? 0, target.continentalness, maximumBias);
     total += distance * distance;
-    distance = parameterDistance(bounds[offset + 6] ?? 0, bounds[offset + 7] ?? 0, target.erosion);
+    distance = parameterDistance(bounds[offset + 6] ?? 0, bounds[offset + 7] ?? 0, target.erosion, maximumBias);
     total += distance * distance;
-    distance = parameterDistance(bounds[offset + 8] ?? 0, bounds[offset + 9] ?? 0, target.depth);
+    distance = parameterDistance(bounds[offset + 8] ?? 0, bounds[offset + 9] ?? 0, target.depth, maximumBias);
     total += distance * distance;
-    distance = parameterDistance(bounds[offset + 10] ?? 0, bounds[offset + 11] ?? 0, target.weirdness);
+    distance = parameterDistance(bounds[offset + 10] ?? 0, bounds[offset + 11] ?? 0, target.weirdness, maximumBias);
     total += distance * distance;
-    distance = parameterDistance(bounds[offset + 12] ?? 0, bounds[offset + 13] ?? 0, 0);
-    total += distance * distance;
-    return total;
+    const pointOffset = bounds[offset + 12] ?? 0;
+    return total + pointOffset * pointOffset;
 };
 
 /**

@@ -49,8 +49,9 @@ JWG_EXPORT double jwg_program_eval(double handle, double x, double y, double z);
 /*
  * Registers a climate search tree as packages/worldgen/src/biome/Climate.ts flattens it: per node,
  * seven min/max bound pairs, its child range, its leaf value index (-1 for a subtree) and its
- * first leaf rank; then the child list. Returns the tree's handle, or 0 when a node names a child
- * that does not exist or memory runs out.
+ * first leaf rank; then the child list. exclusiveMaximum is nonzero for Java 26.4's arithmetic,
+ * which measures a target above a range from max - 1. Returns the tree's handle, or 0 when a node
+ * names a child that does not exist or memory runs out.
  */
 JWG_EXPORT double jwg_climate_create(
     const double *bounds,
@@ -61,7 +62,8 @@ JWG_EXPORT double jwg_climate_create(
     int32_t nodeCount,
     const uint32_t *children,
     int32_t childTotal,
-    int32_t maxDepth
+    int32_t maxDepth,
+    int32_t exclusiveMaximum
 );
 
 /* Frees a climate tree. A handle of 0 is ignored. */
@@ -144,8 +146,9 @@ JWG_EXPORT double jwg_program_eval(double handle, double x, double y, double z);
 /*
  * Registers a climate search tree as packages/worldgen/src/biome/Climate.ts flattens it: per node,
  * seven min/max bound pairs, its child range, its leaf value index (-1 for a subtree) and its
- * first leaf rank; then the child list. Returns the tree's handle, or 0 when a node names a child
- * that does not exist or memory runs out.
+ * first leaf rank; then the child list. exclusiveMaximum is nonzero for Java 26.4's arithmetic,
+ * which measures a target above a range from max - 1. Returns the tree's handle, or 0 when a node
+ * names a child that does not exist or memory runs out.
  */
 JWG_EXPORT double jwg_climate_create(
     const double *bounds,
@@ -156,7 +159,8 @@ JWG_EXPORT double jwg_climate_create(
     int32_t nodeCount,
     const uint32_t *children,
     int32_t childTotal,
-    int32_t maxDepth
+    int32_t maxDepth,
+    int32_t exclusiveMaximum
 );
 
 /* Frees a climate tree. A handle of 0 is ignored. */

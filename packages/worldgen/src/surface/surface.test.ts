@@ -91,7 +91,10 @@ const createBiomeSource = (name: string): BiomeSource => {
     const preset = name === 'nether' ? 'minecraft:nether' : 'minecraft:overworld';
     const list = biomeVectors.parameterLists.find((entry) => entry.name === preset);
     if (!list) throw new Error(`the vector file has no ${preset} parameter list`);
-    return new MultiNoiseBiomeSource(new ClimateParameterList(list.points.map((row) => unpackPoint(row, list.biomes))));
+    const entries = list.points.map((row) => unpackPoint(row, list.biomes));
+    return new MultiNoiseBiomeSource(
+        new ClimateParameterList(entries, undefined, { dataVersion: registryVectors.dataVersion })
+    );
 };
 
 /** Fills one chunk of a dimension from the noise router, which is what the surface pass reads. */

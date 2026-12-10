@@ -46,8 +46,14 @@ import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 public final class DumpClimateTies {
     private static final long SEED = 1234L;
 
-    /** Cells the 26.3 review found tied, as quart x, y, z. */
-    private static final int[][] POSITIONS = { { 65, 0, -186 }, { 65, 16, -186 }, { 65, 40, -186 } };
+    /**
+     * Candidate cells, as quart x, y, z: the three the 26.3 review found tied, then two that tie
+     * under 26.4's exclusive parameter maximum. A cell that does not tie on the running release
+     * is left out of the file, since it answers the same whatever the thread looked up before.
+     */
+    private static final int[][] POSITIONS = {
+        { 65, 0, -186 }, { 65, 16, -186 }, { 65, 40, -186 }, { 37, 16, 190 }, { 176, 0, -77 }
+    };
 
     public static void main(final String[] args) throws Exception {
         if (args.length != 1) {
@@ -84,6 +90,7 @@ public final class DumpClimateTies {
                     tied.putIfAbsent(nameOf(entry.getSecond()), entry.getFirst());
                 }
             }
+            if (tied.size() < 2) continue;
 
             String fresh = onNewThread(() -> nameOf(parameters.findValue(target)));
             List<String> primed = new ArrayList<>();

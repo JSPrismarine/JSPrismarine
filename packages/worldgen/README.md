@@ -47,12 +47,11 @@ members whose shape changed between them by reflection, such as `RandomState.cre
 `surface-registries.json` records the release's data pack format and data version, and the tests
 parse the documents and gate the release's code on them.
 
-A `stone_depth` ceiling under 26.4's material rules stops at the world's lowest block, where 26.3
-counted the floor as an opening. One 26.4 difference stays open, and the tests that meet it expect
-the difference until the fix lands: the climate search's exclusive parameter maximum
-([#4255](https://github.com/JSPrismarine/JSPrismarine/issues/4255)). The native
-library computes 26.3's `interpolated` arithmetic only, so 26.4's `upscale` cells, and the ore veins
-and surface pass that read them, run in TypeScript until
+The climate search reads the release from its data version: from 26.4 on, a target above a
+parameter's range is measured from `max - 1`, so the maximum is exclusive. A `stone_depth` ceiling
+under 26.4's material rules stops at the world's lowest block, where 26.3 counted the floor as an
+opening. The native library computes 26.3's `interpolated` arithmetic only, so 26.4's `upscale`
+cells, and the ore veins and surface pass that read them, run in TypeScript until
 [#4257](https://github.com/JSPrismarine/JSPrismarine/issues/4257) ports it.
 
 26.3 computes the whole density and noise stack in single precision. This package rounds through
@@ -347,7 +346,9 @@ back with its counters and runs on the interpreter; `SurfacePass.handedBack` cou
 ranges plus the tie-breaking offset, quantized by Java's single-precision multiply by 10000.
 `ClimateParameterList` builds the same search tree Java builds over the vanilla overworld's 7594
 parameter points and answers a nearest-box query through it; `findBruteForce` is the linear scan
-the tests check it against. When two boxes are exactly as near, Java keeps the one its thread found
+the tests check it against. Its `dataVersion` option, which `parseBiomeSource` and
+`MultiNoiseBiomeSource.fromJson` pass on, picks the release's distance: from 26.4 on a parameter's
+maximum is exclusive. When two boxes are exactly as near, Java keeps the one its thread found
 last, so its answer depends on that thread's earlier lookups. `ClimateParameterList` returns the box
 that comes first in the tree instead, which is Java's answer for a thread with no earlier lookup.
 A biome then depends on the seed and the position only, whatever order chunks generate in.

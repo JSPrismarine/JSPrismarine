@@ -2,44 +2,40 @@
     "seed": "1234",
     "cells": [
         {
-            "quart": [65, 0, -186],
-            "target": [2000, -2593, -6130, 2835, 2740, 66],
-            "distance": 7513081,
-            "tied": ["minecraft:deep_lukewarm_ocean"],
-            "fresh": "minecraft:deep_lukewarm_ocean",
+            "quart": [37, 16, 190],
+            "target": [-1072, 802, 3270, -5202, 4729, -4265],
+            "distance": 22372900,
+            "tied": ["minecraft:grove", "minecraft:dripstone_caves"],
+            "fresh": "minecraft:grove",
             "primed": [
                 {
-                    "primedWith": "minecraft:deep_lukewarm_ocean",
-                    "primer": [2000, -10000, -10500, -10000, 0, -10000],
-                    "answer": "minecraft:deep_lukewarm_ocean"
+                    "primedWith": "minecraft:grove",
+                    "primer": [-1500, -1000, 300, -7799, 0, -5666],
+                    "answer": "minecraft:grove"
+                },
+                {
+                    "primedWith": "minecraft:dripstone_caves",
+                    "primer": [-10000, -10000, 8000, -10000, 2000, -10000],
+                    "answer": "minecraft:dripstone_caves"
                 }
             ]
         },
         {
-            "quart": [65, 16, -186],
-            "target": [2000, -2593, -6130, 2835, -2259, 66],
-            "distance": 5103081,
-            "tied": ["minecraft:deep_lukewarm_ocean"],
-            "fresh": "minecraft:deep_lukewarm_ocean",
+            "quart": [176, 0, -77],
+            "target": [1922, -2154, -1123, 4533, 4883, -3617],
+            "distance": 23853456,
+            "tied": ["minecraft:beach", "minecraft:sulfur_caves"],
+            "fresh": "minecraft:beach",
             "primed": [
                 {
-                    "primedWith": "minecraft:deep_lukewarm_ocean",
-                    "primer": [2000, -10000, -10500, -10000, 0, -10000],
-                    "answer": "minecraft:deep_lukewarm_ocean"
-                }
-            ]
-        },
-        {
-            "quart": [65, 40, -186],
-            "target": [2000, -2593, -6130, 2835, -9759, 66],
-            "distance": 95238081,
-            "tied": ["minecraft:deep_lukewarm_ocean"],
-            "fresh": "minecraft:deep_lukewarm_ocean",
-            "primed": [
+                    "primedWith": "minecraft:beach",
+                    "primer": [-1500, -3500, -1900, 4500, 0, -4000],
+                    "answer": "minecraft:beach"
+                },
                 {
-                    "primedWith": "minecraft:deep_lukewarm_ocean",
-                    "primer": [2000, -10000, -10500, -10000, 0, -10000],
-                    "answer": "minecraft:deep_lukewarm_ocean"
+                    "primedWith": "minecraft:sulfur_caves",
+                    "primer": [-10000, -10000, -1900, 4500, 2000, -11000],
+                    "answer": "minecraft:sulfur_caves"
                 }
             ]
         }
