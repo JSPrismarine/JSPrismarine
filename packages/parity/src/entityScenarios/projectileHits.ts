@@ -431,6 +431,16 @@ const JAVA_PROJECTILE_HITS: Readonly<Record<string, readonly JavaHitProbe[]>> = 
             removed: true
         }
     ],
+    'minecraft:ice_ball': [
+        {
+            label: 'an ice ball at 1.3 blocks a tick',
+            probe: { target: 'minecraft:cow', speed: PROBE_SPEED },
+            damage: () =>
+                Math.ceil(PROBE_SPEED * pushedBeside('minecraft:ice_ball', 'getDamage', 'Vec3.length', 'after')),
+            knockback: 'blow',
+            removed: true
+        }
+    ],
     'minecraft:egg': [
         {
             label: 'an egg',
@@ -717,6 +727,7 @@ const JAVA_BLOCK_HITS: Readonly<Record<string, { readonly outcome: string; reado
     'minecraft:dragon_fireball': { outcome: 'breaks', where: 'DragonFireball.onHit (discard)' },
     'minecraft:llama_spit': { outcome: 'breaks', where: 'LlamaSpit.onHitBlock (discard)' },
     'minecraft:snowball': { outcome: 'breaks', where: 'Snowball.onHit (discard)' },
+    'minecraft:ice_ball': { outcome: 'breaks', where: 'ThrowableBallProjectile.onHit (discard)' },
     'minecraft:egg': { outcome: 'breaks', where: 'ThrownEgg.onHit (discard)' },
     'minecraft:ender_pearl': { outcome: 'breaks', where: 'ThrownEnderpearl.onHit (discard)' },
     'minecraft:experience_bottle': { outcome: 'breaks', where: 'ThrownExperienceBottle.onHit (discard)' },
@@ -822,7 +833,7 @@ export const projectileHitScenarios: readonly BehaviorScenario<EntitySubject>[] 
         name: 'projectile-hits-entity',
         java: "A projectile that hits a mob deals Java's blow, push, effect and fire for its class, leaves its cloud or experience, takes its thrower along, and is discarded or stays as Java's is.",
         reference:
-            'Java AbstractArrow.onHitEntity (ceil(speed * baseDamage 2)), ThrownTrident.onHitEntity (8), Snowball.onHitEntity (3 for a blaze), ThrownEgg and ThrownEnderpearl.onHitEntity (0) and ThrownEnderpearl.onHit (teleport, enderPearl 5), LargeFireball (6) and SmallFireball.onHitEntity (5, igniteForSeconds 5), LlamaSpit (1 from a llama), ShulkerBullet (4, Levitation 200), WitherSkull (witherSkull 8 or magic 5, Wither II 10 s on normal), AbstractWindCharge (1), DragonFireball.onHit (cloud radius 3, 600 ticks), ThrownExperienceBottle.onHit (3 + nextInt(5) + nextInt(5)), FishingHook.onHitEntity (hooks, no blow), AbstractThrownPotion.onHitAsWater (indirect magic 1 to a water-sensitive mob), and LivingEntity.hurtServer and knockback (0.4 along the flight, lift capped at 0.4), read from the pinned jar; issue #3184, #3183',
+            'Java AbstractArrow.onHitEntity (ceil(speed * baseDamage 2)), ThrownTrident.onHitEntity (8), Snowball.onHitEntity (3 for a blaze), IceBall.getDamage (ceil(speed * 1.3)), ThrownEgg and ThrownEnderpearl.onHitEntity (0) and ThrownEnderpearl.onHit (teleport, enderPearl 5), LargeFireball (6) and SmallFireball.onHitEntity (5, igniteForSeconds 5), LlamaSpit (1 from a llama), ShulkerBullet (4, Levitation 200), WitherSkull (witherSkull 8 or magic 5, Wither II 10 s on normal), AbstractWindCharge (1), DragonFireball.onHit (cloud radius 3, 600 ticks), ThrownExperienceBottle.onHit (3 + nextInt(5) + nextInt(5)), FishingHook.onHitEntity (hooks, no blow), AbstractThrownPotion.onHitAsWater (indirect magic 1 to a water-sensitive mob), and LivingEntity.hurtServer and knockback (0.4 along the flight, lift capped at 0.4), read from the pinned jar; issue #3184, #3183',
         subjects: () => entitiesDeclaring('minecraft:projectile'),
         idOf: (subject) => subject.javaId,
         aspects: (subject) =>
