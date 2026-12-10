@@ -25,9 +25,15 @@ type Shown = Array<{ readonly method: string; readonly args: readonly unknown[] 
 /** A Java client standing at `x` along the x axis, recording what its presenter is asked to show. */
 const javaClient = (
     runtimeId: bigint,
-    { x = 0, tracked = [], held = [] }: { x?: number; tracked?: bigint[]; held?: string[] } = {}
+    {
+        x = 0,
+        tracked = [],
+        held = [],
+        sending = []
+    }: { x?: number; tracked?: bigint[]; held?: string[]; sending?: string[] } = {}
 ) => {
     const shown: Shown = [];
+    const resent: string[] = [];
     const recorder =
         (method: string) =>
         async (...args: unknown[]): Promise<void> =>
@@ -42,6 +48,7 @@ const javaClient = (
             showLevelEvent: recorder('showLevelEvent'),
             showExplosion: recorder('showExplosion'),
             showLight: recorder('showLight'),
+            showBiomes: recorder('showBiomes'),
             showTransientBlock: recorder('showTransientBlock'),
             playSound: recorder('playSound')
         }),
@@ -52,9 +59,11 @@ const javaClient = (
         getConnection: () => stub<ClientConnection>({ codec: Codec2193 }),
         send: async () => {},
         tracks: (id: bigint) => id === runtimeId || tracked.includes(id),
-        holdsChunk: (chunkX: number, chunkZ: number) => held.includes(`${chunkX},${chunkZ}`)
+        holdsChunk: (chunkX: number, chunkZ: number) => held.includes(`${chunkX},${chunkZ}`),
+        sendingChunk: (chunkX: number, chunkZ: number) => sending.includes(`${chunkX},${chunkZ}`),
+        resendChunk: (chunkX: number, chunkZ: number) => void resent.push(`${chunkX},${chunkZ}`)
     });
-    return { session, shown, methods: () => shown.map(({ method }) => method) };
+    return { session, shown, resent, methods: () => shown.map(({ method }) => method) };
 };
 
 /** A replicator over a world with the given viewers, one chest at 1, 64, 2, and the given light changes. */
@@ -288,5 +297,32 @@ describe('NetworkWorldReplicator for a Java client', () => {
             }
         ]);
         expect(elsewhere.shown).toEqual([]);
+    });
+
+    it('shows each client the chunks it holds of those whose biomes changed, in one call', () => {
+        const both = javaClient(1n, { held: ['0,0', '1,0'] });
+        const one = javaClient(2n, { held: ['1,0'] });
+        const neither = javaClient(3n);
+        const { replicator } = replicatorOver([both.session, one.session, neither.session]);
+        const west = stub<Chunk>({ getX: () => 0, getZ: () => 0 });
+        const east = stub<Chunk>({ getX: () => 1, getZ: () => 0 });
+
+        replicator.showBiomes([west, east]);
+
+        expect(both.shown).toEqual([{ method: 'showBiomes', args: [[west, east]] }]);
+        expect(one.shown).toEqual([{ method: 'showBiomes', args: [[east]] }]);
+        expect(neither.shown).toEqual([]);
+    });
+
+    it('sends a changed chunk on its way again once it lands, rather than showing biomes the client would drop', () => {
+        const receiving = javaClient(1n, { held: ['1,0'], sending: ['0,0'] });
+        const { replicator } = replicatorOver([receiving.session]);
+        const landing = stub<Chunk>({ getX: () => 0, getZ: () => 0 });
+        const held = stub<Chunk>({ getX: () => 1, getZ: () => 0 });
+
+        replicator.showBiomes([landing, held]);
+
+        expect(receiving.shown).toEqual([{ method: 'showBiomes', args: [[held]] }]);
+        expect(receiving.resent).toEqual(['0,0']);
     });
 });

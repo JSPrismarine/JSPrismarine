@@ -48,6 +48,7 @@ import SyncWorldClocksPacket, {
     SyncWorldClocksDataType
 } from '@jsprismarine/protocol/bedrock/packet/SyncWorldClocksPacket';
 import { OVERWORLD_CLOCK_ID } from '../worldClock';
+import Chunk from '../../../world/chunk/Chunk';
 import { describe, expect, it } from 'vitest';
 
 import { PlayerRespawnState } from '@jsprismarine/minecraft';
@@ -722,6 +723,26 @@ describe('BedrockPresenter', () => {
             expect([event.runtimeEntityId, event.event]).toEqual([7n, ActorEvent.SPAWN_ALIVE]);
             expect(health.getPacketData()).toEqual({ health: 20 });
         });
+    });
+
+    it('sends chunks whose biomes changed again through the session, and no packet of its own', async () => {
+        const sent: NetworkPacket[] = [];
+        const resent: { x: number; z: number }[][] = [];
+        const bedrock = new BedrockPresenter({ sendDataPacket: async (packet) => void sent.push(packet) }, undefined, {
+            runtimeId: 7n,
+            lastInputTick: () => 0n,
+            resendChunks: (chunks) => void resent.push([...chunks])
+        });
+
+        await bedrock.showBiomes([new Chunk(2, -1), new Chunk(3, -1)]);
+
+        expect(resent).toEqual([
+            [
+                { x: 2, z: -1 },
+                { x: 3, z: -1 }
+            ]
+        ]);
+        expect(sent).toEqual([]);
     });
 
     describe('the world change and the respawn exchange', () => {
