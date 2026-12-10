@@ -256,16 +256,34 @@ describe('buildAddons on a version whose README facts changed after it was publi
     const README = (value: string, prose = 'It greets each player.') =>
         `# Hello\n\n${prose} It waits <!-- fact:hello.delay -->${value}<!-- /fact --> ticks.\n`;
 
-    /** Publishes `hello` with a README, and gives a fetch that serves the published files. */
+    const servers: { close: () => void }[] = [];
+    afterEach(() => {
+        for (const server of servers.splice(0)) server.close();
+    });
+
+    /**
+     * Publishes `hello` with a README and serves the published files over HTTP, with a fetch that
+     * records each URL the build asks for and downloads it from that server.
+     */
     const publish = async (readme: string) => {
         const { addons, addon } = await copyHello();
         await writeFile(path.join(addon, 'README.md'), readme);
         const release = await temporaryDirectory();
         const first = await buildAddons({ addonsDirectory: addons, outDirectory: release, baseUrl: BASE_URL });
+        const server = createServer((request, response) => {
+            readFile(path.join(release, path.posix.basename(request.url ?? ''))).then(
+                (body) => response.writeHead(200).end(body),
+                () => response.writeHead(404).end('Not Found')
+            );
+        });
+        servers.push(server);
+        await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+        // listen() on a TCP port gives an AddressInfo.
+        const served = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
         const requested: string[] = [];
-        const fetcher: typeof fetch = async (input) => {
+        const fetcher: typeof fetch = (input, init) => {
             requested.push(String(input));
-            return new Response(await readFile(path.join(release, path.posix.basename(String(input)))));
+            return fetch(String(input).replace(BASE_URL, served), init);
         };
         return { addons, addon, release, first, fetcher, requested };
     };
