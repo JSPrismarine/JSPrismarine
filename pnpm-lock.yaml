@@ -2466,6 +2466,9 @@ importers:
       '@types/markdown-it':
         specifier: 14.2.0
         version: 14.2.0
+      '@vue/compiler-dom':
+        specifier: 3.5.47
+        version: 3.5.47
       focus-trap:
         specifier: 8.2.6
         version: 8.2.6

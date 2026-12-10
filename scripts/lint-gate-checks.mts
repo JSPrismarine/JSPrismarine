@@ -81,6 +81,8 @@ export const CHECK_INPUTS: Readonly<Record<string, (change: ChangedPath) => bool
     // Facts also read code all over the repository; a code change that moves a fact is left to the
     // Regenerate workflow, which writes the value on master, and the docs build refills it on the site.
     'lint:docs-facts': ({ path }) => MARKDOWN.test(path) || MANIFEST.test(path) || path.startsWith('tools/docs/'),
+    'lint:docs-readmes': ({ path }) =>
+        /^packages\/[^/]+\/README\.md$/.test(path) || under('tools/docs/check-readmes.mts')(path),
     'lint:brand-assets': ({ path }) => under('docs/brand/', 'tools/docs/')(path),
     'lint:coderabbit-labels': ({ path }) =>
         under('.github/labels.yml', '.coderabbit.yaml', 'scripts/coderabbit-labels.mts')(path),
