@@ -664,6 +664,18 @@ export interface CameraShake {
     readonly shakeType: 'positional' | 'rotational';
 }
 
+/** The camera aim assist `/aimassist set` gives a player. */
+export interface AimAssistSettings {
+    /** A preset's identifier, as {@link ServerCommandHost.aimAssistPreset} resolved it. */
+    readonly presetId: string;
+    /** The horizontal and vertical angles the `angle` mode searches around the crosshair, in degrees. */
+    readonly xAngle: number;
+    readonly yAngle: number;
+    /** How far the `distance` mode searches, in blocks. */
+    readonly distance: number;
+    readonly targetMode: 'angle' | 'distance';
+}
+
 /**
  * One change to a player's fog stack, as `/fog` makes it.
  *
@@ -784,6 +796,23 @@ export interface ServerCommandHost {
      * @returns How many players were shaken.
      */
     shakeCamera(players: readonly EntityRef[], shake: CameraShake): number;
+    /**
+     * Resolves the name `/aimassist set` gives for a preset.
+     *
+     * @param name - The name as typed, with or without a namespace.
+     * @param dimension - The dimension the command runs in, whose level holds the presets.
+     * @returns The preset's identifier, or undefined when no such preset is registered.
+     */
+    aimAssistPreset(name: string, dimension: string): string | undefined;
+    /**
+     * Sets the players' camera aim assist, or clears it when `settings` is undefined.
+     *
+     * A player's client says whether its camera allows aim assist. Settings reach only the
+     * players whose client allows it, and a clear reaches every player.
+     *
+     * @returns The players the change was applied to.
+     */
+    setAimAssist(players: readonly EntityRef[], settings: AimAssistSettings | undefined): readonly EntityRef[];
     /**
      * Changes the players' fog stack.
      *

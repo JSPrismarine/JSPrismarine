@@ -19,6 +19,10 @@
  * because the packets are the entire behavior, so nothing about them is
  * approximated.
  *
+ * `/aimassist` sets or clears the camera aim assist of players whose client
+ * allows it. Its checks, their order and its messages are the ones Bedrock
+ * Dedicated Server answers with.
+ *
  * `/allowlist` manages the server's allow list. Java's `/whitelist` does the
  * same job under another name and syntax, so it is Bedrock's command here,
  * with `whitelist` as its alias, as Bedrock Dedicated Server has it.
@@ -40,13 +44,14 @@ import {
     stringArgument
 } from '../argumentTypes';
 import { gameRule } from '../gamerules';
-import type { CommandSource, SlotTarget } from '../host';
+import type { CommandSource, EntityRef, SlotTarget } from '../host';
+import type { SelectorModel } from '../selector';
 import type { CommandRegistry } from '../tree';
 import { registerTitleRaw } from './server';
 import { registerAllowList } from './allowlist';
 import { registerTickingArea } from './tickingarea';
 import type { Context } from './support';
-import { answer, arg, command, lit, report, resolvePosition, select, source, value } from './support';
+import { answer, arg, command, fail, lit, report, resolvePosition, select, source, value } from './support';
 import { parseBlockStates } from './world';
 
 const CHEATS = {
@@ -88,7 +93,7 @@ export const ENTITY_EQUIPMENT_SLOTS = [
  */
 export const BLOCK_EQUIPMENT_SLOTS = ['slot.container'] as const;
 
-/** Registers the ten Bedrock-only commands. */
+/** Registers the Bedrock-only commands. */
 export const registerBedrockCommands = (registry: CommandRegistry<CommandSource>): void => {
     const content = registry.getContent();
 
@@ -288,6 +293,50 @@ export const registerBedrockCommands = (registry: CommandRegistry<CommandSource>
         { description: "Applies shaking to the players' camera.", ...CHEATS }
     );
 
+    registry.register(
+        lit('aimassist').then(
+            arg('players', entityArgument())
+                .then(
+                    lit('set')
+                        .executes(command((context) => aimAssist(context, 0)))
+                        .then(
+                            arg('xAngle', floatArgument())
+                                .executes(command((context) => aimAssist(context, 1)))
+                                .then(
+                                    arg('yAngle', floatArgument())
+                                        .executes(command((context) => aimAssist(context, 2)))
+                                        .then(
+                                            arg('maxDistance', floatArgument())
+                                                .executes(command((context) => aimAssist(context, 3)))
+                                                .then(
+                                                    arg(
+                                                        'targetMode',
+                                                        enumArgument('AimAssistTargetMode', AIM_ASSIST_TARGET_MODES)
+                                                    )
+                                                        .executes(command((context) => aimAssist(context, 4)))
+                                                        .then(
+                                                            arg('presetId', stringArgument()).executes(
+                                                                command((context) => aimAssist(context, 5))
+                                                            )
+                                                        )
+                                                )
+                                        )
+                                )
+                        )
+                )
+                .then(
+                    lit('clear').executes(
+                        command((context) => {
+                            const current = source(context);
+                            const players = aimAssistPlayers(context);
+                            return aimAssistApplied(current, current.host.server.setAimAssist(players, undefined));
+                        })
+                    )
+                )
+        ),
+        { description: 'Enable Aim Assist', ...CHEATS }
+    );
+
     // Literals rather than one `mode` argument: Brigadier keys argument nodes
     // by name, so two siblings both called `mode` would collapse into one and
     // only the first spelling would parse. The flattener folds sibling literals
@@ -462,6 +511,97 @@ const fog = (context: Context, mode: 'pop' | 'remove'): number => {
         userId: value(context, 'userProvidedId')
     });
     return report(current, changed, `Changed the fog for ${changed} players`);
+};
+
+/** `/aimassist`'s target modes, in the order Mojang's `AimAssistTargetMode` enum lists them. */
+const AIM_ASSIST_TARGET_MODES = ['distance', 'angle'] as const;
+
+/** What `/aimassist set` uses for an argument the line left out. */
+const AIM_ASSIST_DEFAULTS = {
+    xAngle: 50,
+    yAngle: 50,
+    distance: 8.5,
+    targetMode: 'angle',
+    presetId: 'minecraft:aim_assist_default'
+} as const;
+
+/** The angles and the distance `/aimassist set` accepts. */
+const AIM_ASSIST_ANGLES = { min: 10, max: 90 } as const;
+const AIM_ASSIST_DISTANCES = { min: 1, max: 16 } as const;
+
+/** Whether a selector can only match players: every base but `@e`, and `@e` with `type=player`. */
+const selectsPlayersOnly = (selector: SelectorModel): boolean =>
+    selector.base !== '@e' ||
+    selector.type.some((test) => !test.negated && (test.value === 'player' || test.value === 'minecraft:player'));
+
+/**
+ * Refuses a selector that can match something other than a player, before anything else about
+ * the line is checked, as Bedrock Dedicated Server does.
+ * @throws {CommandSyntaxException} For a selector that is not player-type.
+ */
+const requirePlayerSelector = (context: Context): SelectorModel => {
+    const selector = value<SelectorModel>(context, 'players');
+    if (!selectsPlayersOnly(selector)) fail('Selector must be player-type');
+    return selector;
+};
+
+/**
+ * The players `/aimassist` names.
+ * @throws {CommandSyntaxException} For a selector that is not player-type, or one that matched nobody.
+ */
+const aimAssistPlayers = (context: Context): readonly EntityRef[] => {
+    const players = select(source(context), requirePlayerSelector(context)).filter((entity) => entity.isPlayer);
+    if (players.length === 0) fail('No targets matched selector');
+    return players;
+};
+
+const aimAssistApplied = (current: CommandSource, applied: readonly EntityRef[]): number =>
+    answer(
+        current,
+        applied.length,
+        `Applied aim assist settings to the following players: ${applied.map((player) => player.name).join(', ')}`
+    );
+
+/**
+ * `/aimassist <players> set`, with the first `given` of its optional arguments on the line.
+ *
+ * The checks run in Bedrock Dedicated Server's order: the selector's type, the angles, the
+ * distance, the preset, and only then whether the selector matched anybody. A line that reaches
+ * nobody whose client allows aim assist succeeds with a message that says so and changes nothing.
+ */
+const aimAssist = (context: Context, given: number): number => {
+    const current = source(context);
+    requirePlayerSelector(context);
+    const xAngle = given >= 1 ? value<number>(context, 'xAngle') : AIM_ASSIST_DEFAULTS.xAngle;
+    const yAngle = given >= 2 ? value<number>(context, 'yAngle') : AIM_ASSIST_DEFAULTS.yAngle;
+    const distance = given >= 3 ? value<number>(context, 'maxDistance') : AIM_ASSIST_DEFAULTS.distance;
+    const within = (amount: number, range: { readonly min: number; readonly max: number }) =>
+        amount >= range.min && amount <= range.max;
+    const angles = `must be between ${AIM_ASSIST_ANGLES.min} and ${AIM_ASSIST_ANGLES.max}`;
+    if (!within(xAngle, AIM_ASSIST_ANGLES)) fail(`Aim assist X angle ${angles}`);
+    if (!within(yAngle, AIM_ASSIST_ANGLES)) fail(`Aim assist Y angle ${angles}`);
+    if (!within(distance, AIM_ASSIST_DISTANCES)) {
+        fail(`Aim assist distance must be between ${AIM_ASSIST_DISTANCES.min} and ${AIM_ASSIST_DISTANCES.max}`);
+    }
+    const presetId = current.host.server.aimAssistPreset(
+        given >= 5 ? value<string>(context, 'presetId') : AIM_ASSIST_DEFAULTS.presetId,
+        current.dimension
+    );
+    if (presetId === undefined) fail('Unknown aim assist preset name');
+
+    const applied = current.host.server.setAimAssist(aimAssistPlayers(context), {
+        presetId,
+        xAngle,
+        yAngle,
+        distance,
+        targetMode: given >= 4 ? value<'angle' | 'distance'>(context, 'targetMode') : AIM_ASSIST_DEFAULTS.targetMode
+    });
+    if (applied.length > 0) return aimAssistApplied(current, applied);
+    return answer(
+        current,
+        1,
+        'Current camera type does not support aim assist. The following types are supported: third_person, fixed_boom, follow_orbit, free'
+    );
 };
 
 const shake = (

@@ -92,6 +92,7 @@ export const JAVA_ONLY_COMMAND_NAMES: readonly string[] = ['attribute', 'data', 
  * {@link registerBedrockCommands} for why these and not the other 28.
  */
 export const BEDROCK_ONLY_COMMAND_NAMES: readonly string[] = [
+    'aimassist',
     'allowlist',
     'camerashake',
     'daylock',

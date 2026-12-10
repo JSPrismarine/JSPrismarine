@@ -2,6 +2,7 @@ import { CommandSyntaxException } from '@jsprismarine/brigadier';
 import { describe, expect, it } from 'vitest';
 
 import type {
+    AimAssistSettings,
     AnimationRequest,
     BlockRef,
     CameraShake,
@@ -318,6 +319,102 @@ describe('the Bedrock-only commands', () => {
 
         it('refuses an intensity above the four the client accepts', () => {
             expect(() => run('camerashake add @a 9')).toThrow();
+        });
+    });
+
+    describe('/aimassist', () => {
+        /** Runs one line against a host whose players' clients allow aim assist, or do not. */
+        const aim = (line: string, allowed = true, players: readonly EntityRef[] = [steve]) => {
+            const sent: (AimAssistSettings | undefined)[] = [];
+            const feedback: string[] = [];
+            const errors: string[] = [];
+            const results = run(
+                line,
+                {
+                    entities: { select: () => players },
+                    server: {
+                        setAimAssist: (targets, settings) => {
+                            sent.push(settings);
+                            return settings === undefined || allowed ? targets : [];
+                        }
+                    }
+                },
+                { feedback, errors }
+            );
+            return { sent, feedback, errors, results };
+        };
+
+        it('defaults the angles, the distance, the mode and the preset', () => {
+            const { sent, feedback, results } = aim('aimassist @a set');
+
+            expect(sent).toEqual([
+                { presetId: 'minecraft:aim_assist_default', xAngle: 50, yAngle: 50, distance: 8.5, targetMode: 'angle' }
+            ]);
+            expect(feedback).toEqual(['Applied aim assist settings to the following players: Steve']);
+            expect(results).toEqual([1]);
+        });
+
+        it('carries every argument the line gave, and reads a preset without a namespace', () => {
+            expect(aim('aimassist @a set 20 30.5 4 distance aim_assist_default').sent).toEqual([
+                {
+                    presetId: 'minecraft:aim_assist_default',
+                    xAngle: 20,
+                    yAngle: 30.5,
+                    distance: 4,
+                    targetMode: 'distance'
+                }
+            ]);
+        });
+
+        it('succeeds without applying anything when no client allows aim assist', () => {
+            const { feedback, errors, results } = aim('aimassist @a set', false);
+
+            expect(feedback).toEqual([
+                'Current camera type does not support aim assist. The following types are supported: third_person, fixed_boom, follow_orbit, free'
+            ]);
+            expect(errors).toEqual([]);
+            expect(results).toEqual([1]);
+        });
+
+        it('clears whether or not the client allows aim assist', () => {
+            const { sent, feedback } = aim('aimassist @a clear', false);
+
+            expect(sent).toEqual([undefined]);
+            expect(feedback).toEqual(['Applied aim assist settings to the following players: Steve']);
+        });
+
+        it.each([
+            ['aimassist @a set 9', 'Aim assist X angle must be between 10 and 90'],
+            ['aimassist @a set 91', 'Aim assist X angle must be between 10 and 90'],
+            ['aimassist @a set 10 9', 'Aim assist Y angle must be between 10 and 90'],
+            ['aimassist @a set 10 91', 'Aim assist Y angle must be between 10 and 90'],
+            ['aimassist @a set 10 90 0.5', 'Aim assist distance must be between 1 and 16'],
+            ['aimassist @a set 10 90 17', 'Aim assist distance must be between 1 and 16'],
+            ['aimassist @a set 10 90 16 angle jsp:nothing', 'Unknown aim assist preset name'],
+            ['aimassist @e set', 'Selector must be player-type'],
+            ['aimassist @e clear', 'Selector must be player-type']
+        ])('refuses %s', (line, message) => {
+            const { sent, errors } = aim(line);
+
+            expect(errors).toEqual([message]);
+            expect(sent).toEqual([]);
+        });
+
+        it('checks the selector type, then the numbers, then the preset, then the targets', () => {
+            expect(aim('aimassist @e set 5 5 0 angle jsp:nothing', true, []).errors).toEqual([
+                'Selector must be player-type'
+            ]);
+            expect(aim('aimassist @a set 5 5 0 angle jsp:nothing', true, []).errors).toEqual([
+                'Aim assist X angle must be between 10 and 90'
+            ]);
+            expect(aim('aimassist @a set 10 10 1 angle jsp:nothing', true, []).errors).toEqual([
+                'Unknown aim assist preset name'
+            ]);
+            expect(aim('aimassist @a set', true, []).errors).toEqual(['No targets matched selector']);
+        });
+
+        it('takes @e narrowed to players', () => {
+            expect(aim('aimassist @e[type=player] clear').sent).toEqual([undefined]);
         });
     });
 
