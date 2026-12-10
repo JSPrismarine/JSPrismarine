@@ -12,9 +12,9 @@ import { numberOf } from './stackNbt';
 export const BORN_EVENT = 'minecraft:entity_born';
 
 /**
- * The Java mobs that read `IsBaby` as they load: `Zombie` and its subclasses, `Piglin` and
- * `Zoglin`. Every other Java mob that can be a baby is an `AgeableMob` and reads `Age`. The
- * parity suite checks this list against the pinned jar.
+ * The Java mobs that read `IsBaby` as they load: `Zombie` and its subclasses, among them 26.4's
+ * `Frostbite`, `Piglin` and `Zoglin`. Every other Java mob that can be a baby is an `AgeableMob`
+ * and reads `Age`. The parity suite checks this list against the pinned jar.
  *
  * @javaSee Zombie.readAdditionalSaveData
  * @javaSee Piglin.readAdditionalSaveData
@@ -24,6 +24,7 @@ const JAVA_IS_BABY_READERS = [
     'minecraft:zombie',
     'minecraft:husk',
     'minecraft:drowned',
+    'minecraft:frostbite',
     'minecraft:zombie_villager',
     'minecraft:zombified_piglin',
     'minecraft:piglin',

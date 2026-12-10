@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { deathExperience, experienceOrbs } from './deathExperience';
+import { JAVA_EXPERIENCE, deathExperience, experienceOrbs } from './deathExperience';
 import type { ExperienceFacts, ExperienceRule } from './deathExperience';
 
 /** Facts for one death, drawing `draws` in turn. */
@@ -28,6 +28,10 @@ describe('deathExperience', () => {
         const monster: ExperienceRule = { kind: 'mob', xp: 5 };
         expect(deathExperience(monster, facts())).toBe(5);
         expect(deathExperience(monster, facts({ equippedItems: 2 }, [0, 0.99]))).toBe(5 + 1 + 3);
+    });
+
+    it('pays a frostbite Zombie’s reward, as its Java class extends Zombie', () => {
+        expect(JAVA_EXPERIENCE.get('minecraft:frostbite')).toEqual(JAVA_EXPERIENCE.get('minecraft:zombie'));
     });
 
     it('multiplies a baby zombie’s reward by two and a half before its gear', () => {

@@ -111,10 +111,10 @@ export const JAVA_EXPERIENCE: ReadonlyMap<string, ExperienceRule> = new Map<stri
             ['zoglin', 5]
         ] as const
     ).map(([name, xp]): [string, ExperienceRule] => [`minecraft:${name}`, mob(xp)]),
-    ...['drowned', 'husk', 'zombie', 'zombie_villager_v2', 'zombie_pigman'].map((name): [string, ExperienceRule] => [
-        `minecraft:${name}`,
-        zombie
-    ]),
+    // 26.4's frostbite is a `RangedZombie`, a `Zombie` subclass, so it pays Zombie's reward.
+    ...['drowned', 'frostbite', 'husk', 'zombie', 'zombie_villager_v2', 'zombie_pigman'].map(
+        (name): [string, ExperienceRule] => [`minecraft:${name}`, zombie]
+    ),
     ['minecraft:piglin', { kind: 'fixed', xp: 5 }],
     ['minecraft:hoglin', { kind: 'fixed', xp: 5 }],
     ['minecraft:slime', { kind: 'size' }],
