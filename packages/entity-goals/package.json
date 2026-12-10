@@ -16,6 +16,11 @@
                 "import": "./dist/goals/dragonPhases.js",
                 "module": "./dist/goals/dragonPhases.js"
             },
+            "./goals/drownedBeach": {
+                "types": "./dist/goals/drownedBeach.d.ts",
+                "import": "./dist/goals/drownedBeach.js",
+                "module": "./dist/goals/drownedBeach.js"
+            },
             "./goals/mobAttacks": {
                 "types": "./dist/goals/mobAttacks.d.ts",
                 "import": "./dist/goals/mobAttacks.js",
@@ -95,6 +100,10 @@
         "./goals/dragonPhases": {
             "jsprismarine:dist": "./dist/goals/dragonPhases.js",
             "default": "./src/goals/dragonPhases.ts"
+        },
+        "./goals/drownedBeach": {
+            "jsprismarine:dist": "./dist/goals/drownedBeach.js",
+            "default": "./src/goals/drownedBeach.ts"
         },
         "./goals/mobAttacks": {
             "jsprismarine:dist": "./dist/goals/mobAttacks.js",

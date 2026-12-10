@@ -1,3 +1,4 @@
+import { DROWNED_GO_TO_BEACH } from './goals/drownedBeach';
 import type { GoalBody } from './params';
 import { isRecord } from './params';
 
@@ -166,6 +167,18 @@ interface Translation {
     /** Narrows the matching goals by what else matched, such as a stroll that only swims when nothing else does. */
     readonly among?: (matching: readonly JavaGoalEntry[]) => readonly JavaGoalEntry[];
     readonly translate: Translate;
+    /**
+     * Other Bedrock goals a vanilla file runs the same Java goal with, under their own name: a
+     * file that declares one of them needs no copy of this goal added.
+     */
+    readonly doneBy?: readonly string[];
+    /**
+     * The goals whose component groups an added copy joins, for a Java goal that only runs in the
+     * state those groups stand for. An added goal joins the base components otherwise.
+     */
+    readonly beside?: readonly string[];
+    /** False for a goal that comes off a file but is never added to one. */
+    readonly adds?: false;
 }
 
 /** A body whose speed multiplier is the one Java goal's `speedModifier`. */
@@ -312,7 +325,9 @@ const TRANSLATIONS: Readonly<Record<string, Translation>> = {
     'minecraft:behavior.random_stroll': {
         javaClasses: ['RandomStrollGoal'],
         select: (goal) => !goal.classes.includes('RandomSwimmingGoal'),
-        translate: wander
+        translate: wander,
+        // A parrot's flight and a silverfish's hiding in stone are its stroll.
+        doneBy: ['minecraft:behavior.random_fly', 'minecraft:behavior.silverfish_merge_with_stone']
     },
     'minecraft:behavior.random_swim': {
         javaClasses: ['RandomSwimmingGoal', TURTLE_TRAVEL, 'RandomStrollGoal'],
@@ -333,11 +348,15 @@ const TRANSLATIONS: Readonly<Record<string, Translation>> = {
                 : wander(body, goals, context)
     },
     // `RandomLookAroundGoal` and `SitWhenOrderedToGoal` take no arguments.
-    'minecraft:behavior.random_look_around': { javaClasses: ['RandomLookAroundGoal'], translate: (body) => body },
+    'minecraft:behavior.random_look_around': {
+        javaClasses: ['RandomLookAroundGoal'],
+        translate: (body) => body,
+        doneBy: ['minecraft:behavior.random_look_around_and_sit']
+    },
     'minecraft:behavior.stay_while_sitting': { javaClasses: ['SitWhenOrderedToGoal'], translate: (body) => body },
     // No Java goal walks a mob to a mount: `Zombie.finalizeSpawn` seats a chicken jockey as it
     // spawns, and `LandOnOwnersShoulderGoal` puts a tamed parrot on its owner.
-    'minecraft:behavior.find_mount': { javaClasses: [], translate: (body) => body },
+    'minecraft:behavior.find_mount': { javaClasses: [], translate: (body) => body, adds: false },
     'minecraft:behavior.swim_wander': {
         javaClasses: ['RandomSwimmingGoal'],
         // The body's `interval` is a tenth of the one-in-n draw a swim starts on.
@@ -352,7 +371,10 @@ const TRANSLATIONS: Readonly<Record<string, Translation>> = {
     },
     'minecraft:behavior.nearest_attackable_target': {
         javaClasses: ['NearestAttackableTargetGoal'],
-        translate: nearestTarget
+        translate: nearestTarget,
+        // A fox picks its prey by priority, and an angry mob holds the player it is angry at as
+        // its target, as a zombified piglin's `isAngryAt` target goal picks only that player.
+        doneBy: ['minecraft:behavior.nearest_prioritized_attackable_target', 'minecraft:angry']
     },
     'minecraft:behavior.hurt_by_target': { javaClasses: ['HurtByTargetGoal'], translate: revenge },
     'minecraft:behavior.avoid_mob_type': { javaClasses: ['AvoidEntityGoal'], translate: avoid },
@@ -373,13 +395,23 @@ const TRANSLATIONS: Readonly<Record<string, Translation>> = {
         }
     },
     'minecraft:behavior.tempt': { javaClasses: ['TemptGoal'], translate: tempt },
-    'minecraft:behavior.melee_box_attack': { javaClasses: ['MeleeAttackGoal'], translate: speedOf() },
+    'minecraft:behavior.melee_box_attack': {
+        javaClasses: ['MeleeAttackGoal'],
+        translate: speedOf(),
+        // A polar bear's stomp and a ravager's delayed attack are its melee attack.
+        doneBy: [
+            'minecraft:behavior.melee_attack',
+            'minecraft:behavior.stomp_attack',
+            'minecraft:behavior.delayed_attack'
+        ]
+    },
     'minecraft:behavior.breed': { javaClasses: ['BreedGoal'], translate: speedOf() },
     'minecraft:behavior.follow_parent': { javaClasses: ['FollowParentGoal'], translate: speedOf() },
     'minecraft:behavior.flee_sun': {
         javaClasses: ['FleeSunGoal'],
         select: (goal) => goal.classes[0] === 'FleeSunGoal',
-        translate: speedOf()
+        translate: speedOf(),
+        doneBy: ['minecraft:behavior.find_cover']
     },
     // The fox's `SeekShelterGoal` is a `FleeSunGoal` with its own conditions.
     'minecraft:behavior.find_cover': { javaClasses: ['Fox$SeekShelterGoal'], translate: speedOf() },
@@ -418,7 +450,9 @@ const TRANSLATIONS: Readonly<Record<string, Translation>> = {
     },
     'minecraft:behavior.leap_at_target': {
         javaClasses: ['LeapAtTargetGoal'],
-        translate: (body, goals) => withKeys(body, { yd: numberParam(goals[0] ?? EMPTY_GOAL, 'yd') })
+        translate: (body, goals) => withKeys(body, { yd: numberParam(goals[0] ?? EMPTY_GOAL, 'yd') }),
+        // A fox's pounce is its leap.
+        doneBy: ['minecraft:behavior.stalk_and_pounce_on_target']
     },
     'minecraft:behavior.stomp_turtle_egg': {
         javaClasses: ['RemoveBlockGoal'],
@@ -445,6 +479,36 @@ const TRANSLATIONS: Readonly<Record<string, Translation>> = {
     'minecraft:behavior.move_to_village': {
         javaClasses: ['PathfindToRaidGoal'],
         translate: (body) => ({ ...body, speed_multiplier: RAID_PATHFIND_SPEED })
+    },
+    'minecraft:behavior.move_through_village': {
+        // An iron golem's `GolemRandomStrollInVillageGoal` strolls about its village at any hour;
+        // a zombie's `MoveThroughVillageGoal` walks the village's doors at night.
+        javaClasses: ['MoveThroughVillageGoal', 'GolemRandomStrollInVillageGoal'],
+        translate: (body, goals) => {
+            const goal = goals[0] ?? EMPTY_GOAL;
+            return withKeys(body, {
+                speed_multiplier: numberParam(goal, 'speedModifier'),
+                only_at_night: isGoal(goal, ['MoveThroughVillageGoal']) ? goal.params.onlyAtNight === 1 : false
+            });
+        }
+    },
+    'minecraft:behavior.hold_ground': {
+        javaClasses: ['Raider$HoldGroundAttackGoal'],
+        // `HoldGroundAttackGoal.canUse` holds only while `isPatrolling`, which is the state of a
+        // patrol's leader and its followers.
+        beside: ['minecraft:behavior.follow_target_leader', 'minecraft:behavior.move_to_random_block'],
+        translate: (body, goals) => withKeys(body, { min_radius: numberParam(goals[0] ?? EMPTY_GOAL, 'hostileRadius') })
+    },
+    [DROWNED_GO_TO_BEACH]: {
+        javaClasses: ['Drowned$DrownedGoToBeachGoal'],
+        translate: (body, goals) => {
+            const goal = goals[0] ?? EMPTY_GOAL;
+            return withKeys(body, {
+                speed_multiplier: numberParam(goal, 'speedModifier'),
+                search_range: numberParam(goal, 'searchRange'),
+                search_height: numberParam(goal, 'verticalSearchRange')
+            });
+        }
     },
     'minecraft:behavior.use_kinetic_weapon': {
         javaClasses: ['SpearUseGoal'],
@@ -502,4 +566,59 @@ export const javaGoalBody = (
     return translation === undefined || matching === undefined || matching.length === 0
         ? body
         : translation.translate(body, matching, context);
+};
+
+/** A goal a mob's Java class registers that its file declares nothing for, ready to add. */
+export interface JavaGoalAddition {
+    /** The goal component, such as `minecraft:behavior.move_through_village`. */
+    readonly component: string;
+    /** Its body: the Java goal's priority and the arguments it was constructed with. */
+    readonly body: GoalBody;
+    /**
+     * The goals whose component groups it joins, because the Java goal only runs in the state
+     * those groups stand for. Empty when it joins the base components.
+     */
+    readonly beside: readonly string[];
+}
+
+/**
+ * The Bedrock goals a mob's Java class registers that its file runs nothing for.
+ *
+ * A Java goal counts as run when the file declares, in its base components or any group, a goal
+ * {@link javaGoalBody} translates from it, or a goal that does the same job under another name.
+ * Each goal that is left is added with the Java goal's priority and arguments.
+ *
+ * @param declared - Every component the file declares, in its base components and its groups.
+ * @param goals - Every goal the mob's Java class registers.
+ * @param context - What the server resolves: attributes, entity filters and items.
+ * @returns The goals to add, in component name order.
+ */
+export const missingJavaGoals = (
+    declared: ReadonlySet<string>,
+    goals: readonly JavaGoalEntry[],
+    context: JavaGoalContext
+): readonly JavaGoalAddition[] => {
+    // A Java goal runs when the file declares a goal that stands for it, under its own name or
+    // another: a parrot's flight runs its `RandomStrollGoal`, so it needs no swim either.
+    const runs = new Set(
+        JAVA_TRANSLATED_GOALS.filter(
+            (component) =>
+                declared.has(component) ||
+                TRANSLATIONS[component]?.doneBy?.some((other) => declared.has(other)) === true
+        ).flatMap((component) => matchingJavaGoals(component, goals) ?? [])
+    );
+    return JAVA_TRANSLATED_GOALS.flatMap((component): JavaGoalAddition[] => {
+        const translation = TRANSLATIONS[component];
+        if (translation === undefined || translation.adds === false || declared.has(component)) return [];
+        const left = (matchingJavaGoals(component, goals) ?? []).filter((goal) => !runs.has(goal));
+        if (left.length === 0) return [];
+        const priority = left.map((goal) => goal.priority).find((value) => value !== null);
+        return [
+            {
+                component,
+                body: translation.translate(priority === undefined ? {} : { priority }, left, context),
+                beside: translation.beside ?? []
+            }
+        ];
+    });
 };

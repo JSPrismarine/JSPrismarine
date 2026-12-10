@@ -87,6 +87,19 @@ item tag. JSPrismarine's server applies it to every entity file it loads, becaus
 client runs no mob AI and [ADR 0024](../../docs/adr/0024-java-decides-server-decided-goal-parameters.md)
 gives those numbers to Java. A server that leaves it out runs the pack's numbers.
 
+`missingJavaGoals` goes one step further and lists the goals a mob's Java class registers that its
+file runs nothing for, each with the Java goal's priority and a body built from its arguments, and
+the component groups it belongs in when the Java goal only runs in one state. A Java goal counts as
+run when the file declares a goal that stands for it, or one that does its job under another name,
+such as `random_look_around_and_sit` for `RandomLookAroundGoal`. JSPrismarine's server adds them, as
+[ADR 0034](../../docs/adr/0034-java-decides-which-goals-a-mob-runs.md) decides, so a zombie walks
+through a village at night and a vindicator in a patrol holds its ground, as Java's do.
+
+A few Java goals have no Bedrock goal at all, and the package carries its own in the
+`jsprismarine:` namespace: a tamed parrot landing on its owner's shoulder, the blaze's, ghast's and
+shulker's attacks, the phantom's target search and the drowned's walk to the beach at night
+(`jsprismarine:behavior.drowned_go_to_beach`, Java's `DrownedGoToBeachGoal`).
+
 Two cases are worth naming. Java's `TemptGoal` scares the entity off when the player moves more than
 0.1 blocks or turns more than 5 degrees; Bedrock spells that as the single `can_get_scared` flag,
 which is parsed and handed to the server, because the goal seam carries no player rotation. Java
