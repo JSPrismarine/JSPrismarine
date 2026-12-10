@@ -355,7 +355,9 @@ describe('buildBlockProperties', () => {
                             minY: 'float:4',
                             minZ: 'float:9'
                         }
-                    ]
+                    ],
+                    shape: 'string:',
+                    useVoxelShapes: 'byte:0'
                 }
             });
         });

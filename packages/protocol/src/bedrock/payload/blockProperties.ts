@@ -67,7 +67,8 @@ export const BLOCK_SERVER_ONLY_COMPONENTS: Readonly<Record<string, string>> = {
     'minecraft:redstone_producer': 'Redstone is simulated on the server.',
     'minecraft:sound': 'The block sound group comes from the resource pack’s blocks.json.',
     'minecraft:tags': 'Promoted out of components into the definition’s top-level blockTags list.',
-    'minecraft:tick': 'A server scheduler.'
+    'minecraft:tick': 'A server scheduler.',
+    'minecraft:vibration_properties': 'Sculk vibrations are simulated on the server.'
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -134,14 +135,22 @@ const boundingBox = (box: Record<string, unknown>): NBTTagCompound => {
     });
 };
 
+/**
+ * The two fields protocol 2259's pinned server added to every collision box it sends: an empty
+ * voxel shape name and the flag that leaves voxel shapes off. Older pins sent neither, and a
+ * client ignores a key it does not read.
+ */
+const VOXEL_SHAPE_FIELDS = { shape: nbtString(''), useVoxelShapes: nbtByte(false) };
+
 /** `minecraft:collision_box`, which is a boolean, one box or a list of boxes. */
 const collisionBox = (value: unknown): NBTTagCompound => {
-    if (value === false) return nbtCompound({ enabled: nbtByte(false), boxes: nbtList([]) });
+    if (value === false) return nbtCompound({ enabled: nbtByte(false), boxes: nbtList([]), ...VOXEL_SHAPE_FIELDS });
     const boxes = Array.isArray(value) ? value : isRecord(value) ? [value] : [];
 
     return nbtCompound({
         enabled: nbtByte(true),
-        boxes: nbtList(boxes.filter(isRecord).map(boundingBox))
+        boxes: nbtList(boxes.filter(isRecord).map(boundingBox)),
+        ...VOXEL_SHAPE_FIELDS
     });
 };
 
@@ -412,7 +421,10 @@ export const BLOCK_NBT_TRANSLATIONS: Readonly<Record<string, BlockComponentTrans
     },
     'minecraft:destructible_by_mining': (value) => {
         if (value === false) return nbtCompound({ value: nbtFloat(-1) });
-        const seconds = isRecord(value) ? numberAt(value, 'seconds_to_destroy', 0) : 0;
+        // 1.26.70's vanilla blocks name the time `base_time_to_destroy`; older files say `seconds_to_destroy`.
+        const seconds = isRecord(value)
+            ? numberAt(value, 'base_time_to_destroy', numberAt(value, 'seconds_to_destroy', 0))
+            : 0;
         return nbtCompound({ value: nbtFloat(seconds) });
     },
     'minecraft:destruction_particles': (value) => {
