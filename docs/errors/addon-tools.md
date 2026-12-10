@@ -129,6 +129,16 @@ Thrown as `AddonToolsErrors.NotABehaviorPack`, which extends `InvalidAddonError`
 An addon is a behavior pack, so its manifest may declare only `data` and `script` modules.
 Move resource pack content into a pack of its own.
 
+## `ADDON_TOOLS_PUBLISHED_FILE_UNAVAILABLE`
+
+`could not download the published file {url}: {status}`
+
+Thrown as `AddonToolsErrors.PublishedFileUnavailable`, which extends `Error`.
+
+A built addon's version is already published with another hash, and its published pack or
+README could not be downloaded to check whether only its docs-fact values differ: the
+release answered with an error or did not answer. Check the URL and try again.
+
 ## `ADDON_TOOLS_PUBLISHED_INDEX_UNAVAILABLE`
 
 `could not download the published index {url}: {status}`
