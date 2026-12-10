@@ -379,7 +379,7 @@ console says so.
 
 A biome a behavior pack defines outside the `minecraft` namespace, such as The Sift's
 `the_sift:singer_meadow`, joins the `BiomeDefinitionList` a player gets as they join, after the
-vanilla biomes, as BDS 1.26.60.6 sends it. Each pack biome takes a numeric id from 30000, in
+vanilla biomes, as the pinned BDS sends it. Each pack biome takes a numeric id from 30000, in
 identifier order, which is what a chunk in that biome carries. It sends the temperature and
 downfall of `minecraft:climate` and the tags of `minecraft:tags`, and fills the fields BDS fills
 for a biome without them with the values BDS sent. BDS numbers pack biomes in an order of its own,

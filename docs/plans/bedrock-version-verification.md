@@ -35,8 +35,8 @@ The server speaks three Bedrock protocols, each with a Bedrock Dedicated Server 
 | Protocol | Game version | Pinned BDS | Role |
 | --- | --- | --- | --- |
 | 2193 | 1.26.51 | 1.26.51.1 | an older release, accepted when `protocol-window` reaches it |
-| 2225 | 1.26.60 | 1.26.60.6 | `defaultProtocolVersion`, whose capture the world's tables come from |
-| 2259 | 1.26.70 | 1.26.70.3 | the newest release, which the server advertises |
+| 2225 | 1.26.60 | 1.26.60.6 | an older release, accepted when `protocol-window` reaches it |
+| 2259 | 1.26.70 | 1.26.70.3 | the newest release and `defaultProtocolVersion`: the server advertises it and the world's tables come from its capture |
 
 The data each protocol needs is captured from its own pin, under `src/jsp/v<n>/`: the join's
 packets, the block palette, the items and the command answers. Behavior is not. What the server
