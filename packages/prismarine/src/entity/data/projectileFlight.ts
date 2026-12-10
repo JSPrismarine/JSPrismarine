@@ -89,6 +89,7 @@ const JAVA_FLIGHT: ReadonlyMap<string, ProjectileFlight> = new Map([
     // `ThrownTrident.getWaterInertia`.
     ['minecraft:thrown_trident', { ...ARROW, waterDrag: float(0.99) }],
     ['minecraft:snowball', THROWABLE],
+    ['minecraft:ice_ball', THROWABLE],
     ['minecraft:egg', THROWABLE],
     ['minecraft:ender_pearl', THROWABLE],
     // `ThrownExperienceBottle.getDefaultGravity`.

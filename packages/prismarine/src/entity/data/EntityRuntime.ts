@@ -10756,9 +10756,12 @@ const KNOCKS_BACK_PLAYERS_EVEN_WITH_ZERO_DAMAGE = 'minecraft:knocks_back_players
 
 /**
  * The item each ball projectile was thrown as, which 26.4's `ThrowableBallProjectile` answers as
- * its weapon. Its other subclass, the ice ball, is new in 26.4 and not on this server.
+ * its weapon: the snowball and 26.4's ice ball.
  */
-const BALL_PROJECTILE_ITEMS: ReadonlyMap<string, string> = new Map([['minecraft:snowball', 'minecraft:snowball']]);
+const BALL_PROJECTILE_ITEMS: ReadonlyMap<string, string> = new Map([
+    ['minecraft:snowball', 'minecraft:snowball'],
+    ['minecraft:ice_ball', 'minecraft:ice_ball']
+]);
 
 /**
  * Java's `Entity.getTicksRequiredToFreeze`: how many ticks of cold freeze a body through.
