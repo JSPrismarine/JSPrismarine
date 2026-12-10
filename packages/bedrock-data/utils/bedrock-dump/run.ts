@@ -64,6 +64,7 @@ import { spawnProbe } from './probe.ts';
 import { assertComplete, collectDumpTables } from './protocol.ts';
 import { blockBounds, REFERENCE_DIMENSION, REFERENCE_REGION, REFERENCE_SEED, tileRegion } from './region.ts';
 import type { ReferenceRegion } from './region.ts';
+import { waitForPortToClear } from './lingering.ts';
 import { launcherForHost } from './runner.ts';
 import type { ServerLauncher } from './runner.ts';
 import { READY_LINE, stageServer, startServer } from './server.ts';
@@ -532,6 +533,12 @@ const runPacketPass = async (): Promise<void> => {
 /** The port the exchange capture's server listens on, clear of the default one. */
 const EXCHANGE_PORT = 29152;
 
+/** The line a NetherNet server prints once it listens for clients' signaling. */
+const LISTENING_LINE = 'Accepting clients on';
+
+/** How long a boot waits for the last run's connections to leave TIME_WAIT, which lasts 60 seconds. */
+const PORT_CLEAR_MS = 120_000;
+
 /** How long a scenario's console command may go unanswered before the capture fails. */
 const EXCHANGE_COMMAND_MS = 5000;
 
@@ -556,26 +563,47 @@ const runExchangePass = async (): Promise<void> => {
         }
     });
 
-    const boot = () =>
-        startServer({
+    // A server started while its last run's signaling connections linger in TIME_WAIT on the port
+    // prints its ready line but never listens, and refuses every client, so a boot waits them out:
+    // after a restart, and after an earlier capture on the same port.
+    const boot = async () => {
+        const lingered = await waitForPortToClear(EXCHANGE_PORT, { timeoutMs: PORT_CLEAR_MS });
+        if (lingered !== undefined && lingered > 0) {
+            console.log(`  waited for ${lingered} connections in TIME_WAIT on port ${EXCHANGE_PORT} to clear`);
+        }
+        const started = startServer({
             ...launcher.launch(staged.root, { clientConnects: true, serverPort: EXCHANGE_PORT }),
             cwd: staged.root,
             onLine: (line) => console.log(`  ${line}`)
         });
-    let server = boot();
+        try {
+            await started.waitForLine((line) => line.includes(READY_LINE), 'the ready line', TIMEOUTS.boot);
+            if (staged.transport === 'nethernet' && !started.lines.some((line) => line.includes(LISTENING_LINE))) {
+                throw new Error(
+                    `The server started without "${LISTENING_LINE}" on port ${EXCHANGE_PORT}, so no client can join it`
+                );
+            }
+        } catch (error) {
+            // Nobody holds the handle yet, so the server that never came up is stopped here.
+            await started.stop(TIMEOUTS.stop);
+            throw error;
+        }
+        return started;
+    };
+    let server: Awaited<ReturnType<typeof boot>> | undefined;
     // Stops the server, which saves the world, and starts it again on the same world, for a
-    // scenario about what a server keeps across a restart. Answered on the new server's ready line.
+    // scenario about what a server keeps across a restart. Answered once the new server is ready.
     const restart = async (): Promise<void> => {
-        await server.stop(TIMEOUTS.stop);
+        await server?.stop(TIMEOUTS.stop);
         launcher.cleanup();
-        server = boot();
-        await server.waitForLine((line) => line.includes(READY_LINE), 'the ready line', TIMEOUTS.boot);
+        server = await boot();
     };
     // Types a line at the console and waits for its answer: the next log line the server did not
     // print on its own. Every command a scenario sends prints one once it has run, so a scenario
     // step after it meets the world the command left. One that never answers fails the capture,
     // rather than letting the scenario run on a world the command did not change.
     const answer = async (line: string): Promise<void> => {
+        if (server === undefined) throw new Error('The exchange capture asked for a command before the server started');
         const from = server.lines.length;
         server.send(line);
         await server.waitForLine(
@@ -589,7 +617,7 @@ const runExchangePass = async (): Promise<void> => {
         );
     };
     try {
-        await server.waitForLine((line) => line.includes(READY_LINE), 'the ready line', TIMEOUTS.boot);
+        server = await boot();
 
         const child = spawn(
             process.execPath,
@@ -625,7 +653,7 @@ const runExchangePass = async (): Promise<void> => {
         if (unanswered !== undefined) throw unanswered;
         if (status !== 0) throw new Error(`The exchange capture client exited with status ${status}`);
     } finally {
-        await server.stop(TIMEOUTS.stop);
+        await server?.stop(TIMEOUTS.stop);
         launcher.cleanup();
     }
 };
