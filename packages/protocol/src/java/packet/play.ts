@@ -2301,6 +2301,14 @@ export const ChangeDifficultyServerbound = defineJavaPacket('Change Difficulty',
 });
 
 /**
+ * `Lock Difficulty` (serverbound): an operator locked the difficulty from the options screen.
+ * @javaSource ServerboundLockDifficultyPacket.<init>(Lnet/minecraft/network/FriendlyByteBuf;)V
+ */
+export const LockDifficulty = defineJavaPacket('Lock Difficulty', 'play/serverbound/lock_difficulty', {
+    locked: bool
+});
+
+/**
  * `Unload Chunk` (clientbound): a chunk the client drops. The position is vanilla's packed
  * `ChunkPos`, a long whose high half is z and low half x, so z comes first on the wire.
  * @javaSource ClientboundForgetLevelChunkPacket.STREAM_CODEC
