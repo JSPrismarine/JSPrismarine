@@ -16,7 +16,6 @@ import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
-import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
@@ -25,7 +24,7 @@ import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 
 /**
- * Dumps `vectors/carver-biomes.json`: the biome Java reads a source chunk's carvers from, beside
+ * Dumps `vectors/<release>/carver-biomes.json`: the biome Java reads a source chunk's carvers from, beside
  * the biome a jittered block lookup at the same corner would give.
  *
  * `NoiseBasedChunkGenerator.getBiomeGenerationSettingsForCarver` asks the biome source for the
@@ -56,8 +55,9 @@ public final class DumpCarverBiomes {
         );
         NoiseGeneratorSettings settings = provider.lookupOrThrow(Registries.NOISE_SETTINGS)
             .getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
-        RandomState state = RandomState.create(provider.lookupOrThrow(Registries.NOISE), SEED, settings);
-        BiomeResolver resolver = source.createResolver(state.createClimateSampler(SamplerContext.EMPTY_UNCACHED));
+        RandomState state = WorldgenCompat.randomState(provider.lookupOrThrow(Registries.NOISE), SEED, settings);
+        // 26.4 returns a NoiseBiomeResolver here, which its BiomeManager takes; 26.3 a BiomeResolver.
+        var resolver = source.createResolver(state.createClimateSampler(SamplerContext.EMPTY_UNCACHED));
         BiomeManager manager = new BiomeManager(resolver, BiomeManager.obfuscateSeed(SEED));
 
         Map<String, Integer> index = new LinkedHashMap<>();
