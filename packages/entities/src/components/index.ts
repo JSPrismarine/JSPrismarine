@@ -132,6 +132,7 @@ export const DATA_COMPONENTS: readonly string[] = [
     'minecraft:can_fly',
     'minecraft:can_join_raid',
     'minecraft:can_power_jump',
+    'minecraft:can_stand_on_brittle_ice',
     'minecraft:can_stand_on_powder_snow',
     'minecraft:celebrate_hunt',
     'minecraft:cannot_be_attacked',
