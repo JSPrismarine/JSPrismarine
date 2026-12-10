@@ -915,6 +915,49 @@ describe('frost-walker-on-magma', { tags: ['real-data'] }, () => {
     });
 });
 
+describe('cold-sulfur-cube-spares-occupied-water', { tags: ['real-data'] }, () => {
+    const STAND = { x: 286.5, y: -60, z: 272.5 };
+    const CUBE = { x: 280.5, y: -60, z: 280.5 };
+    /** Open water two blocks west of the cube, and water an armor stand stands in two blocks east. */
+    const OPEN = { x: 278, y: -61, z: 280 };
+    const OCCUPIED = { x: 282, y: -61, z: 280 };
+    /** Ticks the cube has to land and freeze its disk, with room to spare. */
+    const FREEZE_TICKS = 40;
+
+    it("freezes open water but not water an entity is in, as Java's minecraft:unobstructed spares it", async () => {
+        const player = await jsp.join('FrostWatcher');
+        const shown = showBlocks(player);
+        await standAt(player, STAND);
+        // A pool of still water in the floor around a stone block for the cube to stand on.
+        await jsp.command('fill 278 -61 278 282 -61 282 minecraft:water');
+        await place({ x: 280, y: -61, z: 280 }, 'minecraft:stone');
+        expect(serverBlockName(OPEN)).toBe('minecraft:water');
+        await jsp.command(`summon minecraft:armor_stand ${OCCUPIED.x + 0.5} ${OCCUPIED.y} ${OCCUPIED.z + 0.5}`);
+        await jsp.command(`summon minecraft:sulfur_cube ${CUBE.x} ${CUBE.y} ${CUBE.z} 0 0 minecraft:become_cold`);
+
+        for (let tick = 0; tick < FREEZE_TICKS && serverBlockName(OPEN) !== 'minecraft:frosted_ice'; tick++) {
+            await player.input({ position: { ...STAND, y: STAND.y + EYE_HEIGHT } });
+            await jsp.tick();
+        }
+        expect(serverBlockName(OPEN), `the open water froze within ${FREEZE_TICKS} ticks`).toBe(
+            'minecraft:frosted_ice'
+        );
+        await jsp.tick();
+
+        expect(shown.at(OPEN), 'the client was sent the frosted ice').toBe(serverRuntimeId(OPEN));
+        expect(serverBlockName(OCCUPIED), 'the armor stand kept its water').toBe('minecraft:water');
+        expect(shown.at(OCCUPIED), 'the client was sent no ice where the armor stand is').toBe(
+            serverRuntimeId(OCCUPIED)
+        );
+
+        await jsp.command('kill @e[type=minecraft:sulfur_cube]');
+        await jsp.command('kill @e[type=minecraft:armor_stand]');
+        await jsp.command('fill 278 -61 278 282 -61 282 minecraft:grass_block');
+        player.leave();
+        await jsp.tick();
+    });
+});
+
 describe('bucket-pickup-place', { tags: ['real-data'] }, () => {
     /** A spot on the flat surface, clear of what the other scenarios build. */
     const STAND = { x: 160.5, y: -60, z: 160.5 };
