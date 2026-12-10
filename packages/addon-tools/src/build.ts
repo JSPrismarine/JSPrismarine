@@ -3,11 +3,15 @@ import path from 'node:path';
 
 import { AddonToolsErrors } from '@jsprismarine/errors/addon-tools';
 
-import type { Addon } from './addon';
+import { readZip } from '@jsprismarine/packs/zip';
+
+import type { Addon, AddonListingFiles, AddonPack } from './addon';
 import { addonIndexEntry, addonListingFiles, listingFileList, packAddon, readAddon } from './addon';
 import type { AddonIndex, AddonIndexEntry } from './addonIndex';
 import { compileAddon } from './compile';
+import { hasFacts, samePackOutsideFacts, sameReadmeOutsideFacts } from './readmeFacts';
 import { readAddonCommands } from './scriptCommands';
+import { sha256Of } from './sha256';
 import { fileUrl } from './url';
 import {
     ADDON_INDEX_BACKUP_FILE,
@@ -72,6 +76,8 @@ export interface BuildAddonsOptions {
     readonly baseUrl: string;
     /** The index already published, merged with the build's entries; none before a first release. */
     readonly published?: AddonIndex;
+    /** What downloads a published pack or README to compare; the global `fetch` unless a caller routes requests itself. */
+    readonly fetcher?: typeof fetch;
 }
 
 /** What {@link buildAddons} wrote. */
@@ -119,35 +125,91 @@ const addonFolders = async (addonsDirectory: string): Promise<string[]> =>
         .sort()
         .map((folder) => path.join(addonsDirectory, folder));
 
+/** Downloads a file a release published. */
+const downloadPublished = async (url: string, fetcher: typeof fetch): Promise<Uint8Array> => {
+    let response: Response;
+    try {
+        response = await fetcher(url);
+    } catch (cause) {
+        throw new AddonToolsErrors.PublishedFileUnavailable({ url, status: 'no response' }, { cause });
+    }
+    if (!response.ok) throw new AddonToolsErrors.PublishedFileUnavailable({ url, status: response.status });
+    return new Uint8Array(await response.arrayBuffer());
+};
+
+/** One addon as a build packed it. */
+interface BuiltAddon {
+    readonly addon: Addon;
+    readonly pack: AddonPack;
+    readonly files: AddonListingFiles;
+}
+
+/**
+ * Keeps the published pack and README of a version whose build differs from them only in its
+ * README's docs-fact values. Master's Regenerate workflow fills those values after the version may
+ * already be published, so the committed README can change under a published version without the
+ * addon changing. Each file whose hash differs from the published one is downloaded and compared
+ * with the facts' values emptied; when that is the only difference, the published bytes replace
+ * the built ones, so the entry keeps its hashes. A README without facts downloads nothing. Any other difference is left for
+ * {@link mergeAddonIndex} to refuse.
+ *
+ * @throws {Error} `PublishedFileUnavailable` when a file to compare cannot be downloaded.
+ */
+const keepPublishedFiles = async (
+    built: BuiltAddon,
+    published: AddonIndexEntry,
+    fetcher: typeof fetch
+): Promise<BuiltAddon> => {
+    let { pack, files } = built;
+    // Without a fact in the README, nothing is left out of the comparison, so a hash that differs is a change.
+    if (!hasFacts(files.readme.bytes)) return built;
+    if (published.sha256 !== pack.sha256) {
+        const bytes = await downloadPublished(published.url, fetcher);
+        if (sha256Of(bytes) === published.sha256 && samePackOutsideFacts(built.addon.files, readZip(bytes)))
+            pack = { ...pack, bytes, sha256: published.sha256 };
+    }
+    const readme = published.listing?.readme;
+    if (readme && readme.sha256 !== files.readme.sha256) {
+        const bytes = await downloadPublished(readme.url, fetcher);
+        if (sha256Of(bytes) === readme.sha256 && sameReadmeOutsideFacts(files.readme.bytes, bytes))
+            files = { ...files, readme: { ...files.readme, bytes, sha256: readme.sha256 } };
+    }
+    return { ...built, pack, files };
+};
+
 /**
  * Builds every addon in a folder: compiles the TypeScript ones with {@link compileAddons}, reads
  * them with {@link readAddons}, merges their entries into the published index, then writes each
  * pack into the output folder as `<name>-<version>.mcpack`, its listing files beside it, and
  * `index.json`. Each listing records the commands the addon's scripts register, read with
  * `readAddonCommands`; an addon whose commands cannot be read is built without them, and the
- * result's warnings say why. A build it refuses writes nothing to the output folder, so it keeps
- * the last good build.
+ * result's warnings say why. A version already published whose build differs only in its README's
+ * docs-fact values keeps its published pack and README, downloaded through `fetcher`. A build it
+ * refuses writes nothing to the output folder, so it keeps the last good build.
  *
  * @throws {InvalidAddonError} When an addon is invalid or does not compile, or a built version is
  * published with other contents.
  * @throws {TypeError} `InvalidBaseUrl` when the base URL is not an `https:` URL.
  */
 export const buildAddons = async (options: BuildAddonsOptions): Promise<BuildAddonsResult> => {
-    const { addonsDirectory, outDirectory, baseUrl, published } = options;
+    const { addonsDirectory, outDirectory, baseUrl, published, fetcher = fetch } = options;
     if (!URL.canParse(baseUrl) || new URL(baseUrl).protocol !== 'https:')
         throw new AddonToolsErrors.InvalidBaseUrl({ url: baseUrl });
 
     await compileAddons(addonsDirectory);
     const warnings: string[] = [];
+    const publishedEntries = new Map(
+        (published?.addons ?? []).map((entry) => [`${entry.name}@${entry.version}`, entry])
+    );
     const packs = [];
     for (const addon of await readAddons(addonsDirectory)) {
         const read = await readAddonCommands(addon);
         if ('problem' in read)
             warnings.push(`${addon.name}: its commands are left out of its listing, as ${read.problem}`);
+        const built: BuiltAddon = { addon, pack: packAddon(addon), files: addonListingFiles(addon) };
+        const existing = publishedEntries.get(`${addon.name}@${addon.version}`);
         packs.push({
-            addon,
-            pack: packAddon(addon),
-            files: addonListingFiles(addon),
+            ...(existing ? await keepPublishedFiles(built, existing, fetcher) : built),
             commands: 'commands' in read ? read.commands : undefined
         });
     }

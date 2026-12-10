@@ -551,6 +551,41 @@ class PublishedIndexUnavailable extends JSPrismarineError {
     }
 }
 
+/**
+ * A built addon's version is already published with another hash, and its published pack or
+ * README could not be downloaded to check whether only its docs-fact values differ: the
+ * release answered with an error or did not answer. Check the URL and try again.
+ */
+class PublishedFileUnavailable extends JSPrismarineError {
+    public static get code(): 'ADDON_TOOLS_PUBLISHED_FILE_UNAVAILABLE' {
+        return 'ADDON_TOOLS_PUBLISHED_FILE_UNAVAILABLE';
+    }
+    public static get domain(): 'addon-tools' {
+        return 'addon-tools';
+    }
+    public static get template(): 'could not download the published file {url}: {status}' {
+        return 'could not download the published file {url}: {status}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/addon-tools#addon-tools-published-file-unavailable' {
+        return 'https://jsprismarine.dev/errors/addon-tools#addon-tools-published-file-unavailable';
+    }
+
+    public override readonly code = 'ADDON_TOOLS_PUBLISHED_FILE_UNAVAILABLE';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/addon-tools#addon-tools-published-file-unavailable';
+    readonly #params: { readonly url: unknown; readonly status: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly url: unknown; readonly status: unknown }, options?: ErrorOptions) {
+        super(`could not download the published file ${String(params?.url)}: ${String(params?.status)}`, options);
+        this.#params = params ?? { url: undefined, status: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
 /** The URL a release's files download from must be an `https:` URL. */
 class InvalidBaseUrl extends JSPrismarineTypeError {
     public static get code(): 'ADDON_TOOLS_INVALID_BASE_URL' {
@@ -628,6 +663,7 @@ export const AddonToolsErrors = Object.freeze({
     InvalidAddonIndex,
     UnsupportedAddonIndexVersion,
     PublishedIndexUnavailable,
+    PublishedFileUnavailable,
     InvalidBaseUrl,
     InvalidArguments
 });

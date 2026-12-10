@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -12,6 +11,7 @@ import type { AddonCommand, AddonIndexEntry, AddonListing } from './addonIndex';
 import { isAddonInstallId, isAddonName, isAddonRange, isAddonVersion, packFileName } from './addonIndex';
 import { ADDON_SOURCE_ENTRIES, ADDON_SOURCE_MAP_EXTENSION, isTypeScriptAddon } from './compile';
 import { isRecord } from './isRecord';
+import { sha256Of } from './sha256';
 import { fileUrl } from './url';
 
 /**
@@ -144,8 +144,6 @@ const METADATA_KEYS: readonly string[] = [
     ...ADDON_JSON_OPTIONAL_KEYS,
     ...ADDON_JSON_INSTALL_KEYS
 ];
-
-const sha256Of = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
 /**
  * Reads every file under a folder, skipping names that start with a dot. For a TypeScript addon it

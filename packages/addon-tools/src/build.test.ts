@@ -252,6 +252,93 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) =>
     });
 });
 
+describe('buildAddons on a version whose README facts changed after it was published', () => {
+    const README = (value: string, prose = 'It greets each player.') =>
+        `# Hello\n\n${prose} It waits <!-- fact:hello.delay -->${value}<!-- /fact --> ticks.\n`;
+
+    /** Publishes `hello` with a README, and gives a fetch that serves the published files. */
+    const publish = async (readme: string) => {
+        const { addons, addon } = await copyHello();
+        await writeFile(path.join(addon, 'README.md'), readme);
+        const release = await temporaryDirectory();
+        const first = await buildAddons({ addonsDirectory: addons, outDirectory: release, baseUrl: BASE_URL });
+        const requested: string[] = [];
+        const fetcher: typeof fetch = async (input) => {
+            requested.push(String(input));
+            return new Response(await readFile(path.join(release, path.posix.basename(String(input)))));
+        };
+        return { addons, addon, release, first, fetcher, requested };
+    };
+
+    it('keeps the published pack and README when only a fact value differs', async () => {
+        const { addons, addon, release, first, fetcher, requested } = await publish(README('`20`'));
+        await writeFile(path.join(addon, 'README.md'), README('`40`'));
+        const out = await temporaryDirectory();
+
+        const again = await buildAddons({
+            addonsDirectory: addons,
+            outDirectory: out,
+            baseUrl: BASE_URL,
+            published: first.index,
+            fetcher
+        });
+
+        expect(again.added).toEqual([]);
+        expect(again.index).toEqual(first.index);
+        expect(await readFile(path.join(out, 'hello-1.2.3.mcpack'))).toEqual(
+            await readFile(path.join(release, 'hello-1.2.3.mcpack'))
+        );
+        expect(await readFile(path.join(out, 'hello-1.2.3.md'), 'utf8')).toBe(README('`20`'));
+        expect(requested).toEqual([`${BASE_URL}/hello-1.2.3.mcpack`, `${BASE_URL}/hello-1.2.3.md`]);
+    });
+
+    it('refuses a README whose text outside the facts changed', async () => {
+        const { addons, addon, first, fetcher } = await publish(README('`20`'));
+        await writeFile(path.join(addon, 'README.md'), README('`20`', 'It greets every player.'));
+
+        await expect(
+            buildAddons({
+                addonsDirectory: addons,
+                outDirectory: await temporaryDirectory(),
+                baseUrl: BASE_URL,
+                published: first.index,
+                fetcher
+            })
+        ).rejects.toBeInstanceOf(AddonToolsErrors.PublishedVersionChanged);
+    });
+
+    it('refuses a changed script even when the README differs only in a fact', async () => {
+        const { addons, addon, first, fetcher } = await publish(README('`20`'));
+        await writeFile(path.join(addon, 'README.md'), README('`40`'));
+        await writeFile(path.join(addon, 'scripts', 'main.js'), '// changed\n');
+
+        await expect(
+            buildAddons({
+                addonsDirectory: addons,
+                outDirectory: await temporaryDirectory(),
+                baseUrl: BASE_URL,
+                published: first.index,
+                fetcher
+            })
+        ).rejects.toBeInstanceOf(AddonToolsErrors.PublishedVersionChanged);
+    });
+
+    it('refuses when a published file to compare cannot be downloaded', async () => {
+        const { addons, addon, first } = await publish(README('`20`'));
+        await writeFile(path.join(addon, 'README.md'), README('`40`'));
+
+        await expect(
+            buildAddons({
+                addonsDirectory: addons,
+                outDirectory: await temporaryDirectory(),
+                baseUrl: BASE_URL,
+                published: first.index,
+                fetcher: async () => new Response('Not Found', { status: 404 })
+            })
+        ).rejects.toBeInstanceOf(AddonToolsErrors.PublishedFileUnavailable);
+    });
+});
+
 describe('readAddons', () => {
     it('reads every addon folder in name order, skipping files and dot folders', async () => {
         const { addons } = await copyHello('zeta');
