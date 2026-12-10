@@ -108,7 +108,7 @@ export const tickCarriedMaps = (session: PlayerSession): Promise<void>[] => {
             updateMapAround(
                 map,
                 { x: position.getX(), z: position.getZ(), step },
-                mapTerrainOf(world),
+                mapTerrainOf(world, level.getJavaTarget().release),
                 mapCarriers.paint
             );
         }

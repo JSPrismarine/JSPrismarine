@@ -15,7 +15,7 @@ import { Dimensions } from '@jsprismarine/prismarine/world/DimensionType';
 import { MapColors, mapColorIdOf } from '@jsprismarine/prismarine/world/mapColors';
 import { mapTerrainOf } from '@jsprismarine/prismarine/world/mapTerrain';
 
-import { dimensionPlayingParityRelease } from '../javaRelease.ts';
+import { dimensionPlayingParityRelease, PARITY_JAVA_RELEASE } from '../javaRelease.ts';
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
 import type { JavaBlockPropertyRow } from '../goldens.ts';
 import { loadJavaBlockProperties } from '../goldens.ts';
@@ -326,7 +326,8 @@ const drawnMapColor = (subject: BlockStateSubject, waterlogged: boolean): number
     // A Bedrock world keeps a waterlogged block's water in the second storage layer.
     if (waterlogged) chunk.setBlockRuntimeId(0, 61, 0, BlockRuntimeIds.getByName('minecraft:water'), 1);
     const world = { getLoadedChunk: () => chunk, getDimension: () => Dimensions.Overworld };
-    return mapTerrainOf(world).column(0, 0).colorId;
+    // A map draws the colors of the release its world runs, as a server does.
+    return mapTerrainOf(world, PARITY_JAVA_RELEASE).column(0, 0).colorId;
 };
 
 /** The scenarios over a block's Java properties. */
