@@ -5,7 +5,7 @@ import {
     MultiNoiseBiomeSource,
     TheEndBiomeSource
 } from '../biome/BiomeSource';
-import type { ClimateEntry, ClimateParameterPoint } from '../biome/Climate';
+import type { ClimateEntry, ClimateIndexOptions, ClimateParameterPoint } from '../biome/Climate';
 import { ClimateParameterList, SharedClimateParameterList, parseClimateParameterPoint } from '../biome/Climate';
 import { normalizeIdentifier } from '../identifier';
 import { asArray, asObject, inRange, integer, optional } from '../json';
@@ -95,16 +95,20 @@ export const parseBiomeSourceDefinition = (json: unknown, path = '<biome_source>
  * `reports/biome_parameters` documents, which {@link MultiNoiseBiomeSource.fromJson} reads.
  *
  * @param parameterLists - Raw parameter list documents, keyed by identifier.
- * @param sharedParameterLists - Optional immutable tables keyed by preset identifier.
  * @param path - Where the definition came from, for error messages.
+ * @param sharedParameterLists - Optional immutable tables keyed by preset identifier.
+ * @param dataVersion - The target release's data version, which picks the release's climate
+ *   distance; undefined keeps 26.3's.
  * @throws When a preset is not in `parameterLists`, or the type is not a Java biome source.
  */
 export const parseBiomeSource = (
     definition: BiomeSourceDefinition,
     parameterLists: ReadonlyMap<string, unknown>,
     path = '<biome_source>',
-    sharedParameterLists?: ReadonlyMap<string, SharedArrayBuffer>
+    sharedParameterLists?: ReadonlyMap<string, SharedArrayBuffer>,
+    dataVersion?: number
 ): BiomeSource => {
+    const options: ClimateIndexOptions = dataVersion === undefined ? {} : { dataVersion };
     switch (definition.type) {
         case 'minecraft:multi_noise': {
             if ('preset' in definition) {
@@ -112,11 +116,11 @@ export const parseBiomeSource = (
                 const shared = sharedParameterLists?.get(definition.preset);
                 if (shared !== undefined) {
                     if (list === undefined) {
-                        return new MultiNoiseBiomeSource(new SharedClimateParameterList(shared));
+                        return new MultiNoiseBiomeSource(new SharedClimateParameterList(shared, options));
                     }
 
                     try {
-                        return new MultiNoiseBiomeSource(new SharedClimateParameterList(shared));
+                        return new MultiNoiseBiomeSource(new SharedClimateParameterList(shared, options));
                     } catch {
                         // Keep malformed or incompatible tables on the existing parser path.
                     }
@@ -127,13 +131,13 @@ export const parseBiomeSource = (
                         preset: JSON.stringify(definition.preset)
                     });
                 }
-                return MultiNoiseBiomeSource.fromJson(list, definition.preset);
+                return MultiNoiseBiomeSource.fromJson(list, definition.preset, options);
             }
             const entries: ClimateEntry<string>[] = definition.biomes.map((entry) => ({
                 point: entry.parameters,
                 value: entry.biome
             }));
-            return new MultiNoiseBiomeSource(new ClimateParameterList(entries));
+            return new MultiNoiseBiomeSource(new ClimateParameterList(entries, undefined, options));
         }
         case 'minecraft:fixed':
             return new FixedBiomeSource(definition.biome);

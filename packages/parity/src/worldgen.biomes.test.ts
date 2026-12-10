@@ -66,6 +66,7 @@ const compareBiomeSource = (): {
     cases: BiomeParityCase[];
 } => {
     const vectors = loadJavaBiomePoints();
+    const { dataVersion } = loadJavaWorldgenRegistries();
     const advertised = new Set(loadNetworkBiomes().map((biome) => biome.name));
     const gaps: string[] = [];
     const detail: string[] = [];
@@ -76,7 +77,7 @@ const compareBiomeSource = (): {
     for (const list of vectors.parameterLists) {
         const entries = list.points.map((packed) => unpackClimatePoint(packed, list.biomes));
         boxes += entries.length;
-        const source = new MultiNoiseBiomeSource(new ClimateParameterList(entries));
+        const source = new MultiNoiseBiomeSource(new ClimateParameterList(entries, undefined, { dataVersion }));
 
         for (const biome of list.biomes) {
             if (!caseMap.has(biome)) caseMap.set(biome, { id: biome, lookups: 0, gaps: [] });
@@ -142,7 +143,8 @@ const needs = [
  */
 const compareClimateTies = (): { tieGaps: string[]; tieDetail: string[]; unsound: string[] } => {
     const vectors = loadJavaClimateTies();
-    const { entries, sampler } = overworldAt(BigInt(vectors.seed));
+    const { entries, registries, sampler } = overworldAt(BigInt(vectors.seed));
+    const release = { dataVersion: registries.dataVersion };
     const tieGaps: string[] = [];
     const tieDetail: string[] = [];
     const unsound: string[] = [];
@@ -162,7 +164,7 @@ const compareClimateTies = (): { tieGaps: string[]; tieDetail: string[]; unsound
 
         const wrong: string[] = [];
         for (const side of cell.primed) {
-            const parameters = new ClimateParameterList(entries);
+            const parameters = new ClimateParameterList(entries, undefined, release);
             parameters.find(targetOf(side.primer));
             const found = parameters.find(target);
             if (found !== cell.fresh) wrong.push(`after ${side.primedWith}: ${found}`);
@@ -235,7 +237,9 @@ describeFamily(FAMILIES.worldgenBiomes, needs, () => {
     it("selects a data pack's carvers from the noise biome Java reads, not the jittered one", () => {
         const vectors = loadJavaCarverBiomes();
         const { entries, registries, sampler } = overworldAt(BigInt(vectors.seed));
-        const noiseBiome = new MultiNoiseBiomeSource(new ClimateParameterList(entries)).resolver(sampler);
+        const noiseBiome = new MultiNoiseBiomeSource(
+            new ClimateParameterList(entries, undefined, { dataVersion: registries.dataVersion })
+        ).resolver(sampler);
 
         // A data pack whose biomes list different carvers: every other biome digs canyons.
         const cave = parseCarver(

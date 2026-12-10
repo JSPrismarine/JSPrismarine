@@ -1,6 +1,6 @@
 import { normalizeIdentifier } from '../identifier';
 import { floorMod, quartToBlock } from '../math';
-import type { ClimateEntry } from './Climate';
+import type { ClimateEntry, ClimateIndexOptions } from './Climate';
 import { ClimateParameterList, parseClimateParameterPoint } from './Climate';
 import type { ClimateParameterIndex } from './Climate';
 import type { ClimateSampler } from './ClimateSampler';
@@ -167,9 +167,14 @@ export class MultiNoiseBiomeSource implements BiomeSource {
      * Reads a `worldgen/multi_noise_biome_source_parameter_list` document, or the `biomes` list
      * a `multi_noise` biome source carries inline.
      *
+     * @param options - How the index searches, including the target release's data version.
      * @throws When an entry is missing its `biome` or `parameters` field.
      */
-    public static fromJson(source: unknown, path = '<multi_noise>'): MultiNoiseBiomeSource {
+    public static fromJson(
+        source: unknown,
+        path = '<multi_noise>',
+        options: ClimateIndexOptions = {}
+    ): MultiNoiseBiomeSource {
         const list = Array.isArray(source)
             ? source
             : (() => {
@@ -192,7 +197,7 @@ export class MultiNoiseBiomeSource implements BiomeSource {
                 value: normalizeIdentifier(entry['biome'])
             };
         });
-        return new MultiNoiseBiomeSource(new ClimateParameterList(entries));
+        return new MultiNoiseBiomeSource(new ClimateParameterList(entries, undefined, options));
     }
 
     /** @inheritDoc */

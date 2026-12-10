@@ -40,7 +40,8 @@ interface NativeSymbols {
         nodeCount: number,
         children: Uint32Array,
         childTotal: number,
-        maxDepth: number
+        maxDepth: number,
+        exclusiveMaximum: number
     ): number;
     jwg_climate_destroy(handle: number): void;
     jwg_climate_find(
@@ -115,7 +116,10 @@ const signatures: { readonly [Name in keyof NativeSymbols]: FfiSignature } = {
     jwg_program_create: ['f64', ['buffer', 'i32', 'buffer', 'i32', 'buffer', 'i32', 'buffer', 'i32', 'i32']],
     jwg_program_destroy: ['void', ['f64']],
     jwg_program_eval: ['f64', ['f64', 'f64', 'f64', 'f64']],
-    jwg_climate_create: ['f64', ['buffer', 'buffer', 'buffer', 'buffer', 'buffer', 'i32', 'buffer', 'i32', 'i32']],
+    jwg_climate_create: [
+        'f64',
+        ['buffer', 'buffer', 'buffer', 'buffer', 'buffer', 'i32', 'buffer', 'i32', 'i32', 'i32']
+    ],
     jwg_climate_destroy: ['void', ['f64']],
     jwg_climate_find: ['f64', ['f64', 'f64', 'f64', 'f64', 'f64', 'f64', 'f64', 'f64']],
     jwg_biome_jitter: ['f64', ['f64', 'f64', 'f64', 'f64', 'f64']],
@@ -259,6 +263,11 @@ export interface NativeClimateSource {
     readonly children: Uint32Array;
     /** The most nodes from the root through one leaf. */
     readonly maxDepth: number;
+    /**
+     * Whether a parameter's maximum is exclusive, as Java 26.4 measures it: a target above a range
+     * lies one step further out, measured from `max - 1`. False or absent keeps 26.3's arithmetic.
+     */
+    readonly exclusiveMaximum?: boolean;
 }
 
 /** The 32-bit words of one density program record, `JWG_PROGRAM_WORDS` in the C. */
@@ -438,7 +447,8 @@ export class NativeWorldgen {
             nodeCount,
             source.children,
             source.children.length,
-            source.maxDepth
+            source.maxDepth,
+            source.exclusiveMaximum === true ? 1 : 0
         );
         if (handle === 0) throw new NativeWorldgenErrors.ClimateTreeNotCreated({ nodes: nodeCount });
         const search = new NativeClimateSearch(symbols, handle, () => this.climates.unregister(search));
