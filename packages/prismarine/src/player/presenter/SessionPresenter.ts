@@ -380,6 +380,11 @@ export interface WorldChangeShown {
 
 /** Where a dead player comes back, as the death screen is told it. */
 export interface ShownRespawnPoint {
+    /**
+     * Where the player's own spawn point last stood it, when that point stopped holding and had a
+     * standing spot recorded: shown before the block the player comes back at instead.
+     */
+    readonly lost?: { readonly x: number; readonly y: number; readonly z: number };
     /** The block the player comes back at, which the screen is told first; absent to send only the eyes. */
     readonly block?: { readonly x: number; readonly y: number; readonly z: number };
     /** Where the player's eyes are once it is back. */

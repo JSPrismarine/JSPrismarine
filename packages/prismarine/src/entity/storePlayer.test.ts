@@ -269,6 +269,19 @@ describe('a store player', () => {
             ).toEqual([]);
         });
 
+        it('logs the standing spot a bed records on the same point', () => {
+            const fixture = storePlayerFixture();
+            const { player } = enteredStorePlayer(fixture);
+            const point = { x: 1, y: FLOOR_Y + 1, z: 1, dimension: 'minecraft:overworld' };
+            player.setSpawnPoint(point);
+
+            const standing = { x: 1, y: FLOOR_Y + 1, z: 2 };
+            const entries = logged(fixture.runtime, () => player.setSpawnPoint({ ...point, standing }));
+
+            expect(fieldsOf(entries, 'respawn.spawnPoint')).toHaveLength(1);
+            expect(player.getSpawnPoint()).toEqual({ ...point, standing });
+        });
+
         it('stops logging once it left the store', () => {
             const fixture = storePlayerFixture();
             const { player } = enteredStorePlayer(fixture);

@@ -163,6 +163,7 @@ import type { ChunkPipelineSetup, ChunkTaskInput, FeatureTaskInput, MergedChunkT
 import type { TerrainPipelineSetup } from './terrainPipeline';
 import { bedrockBiomeIdOf, JavaStateTranslator } from './javaTranslation';
 import type { ChunkCompletionScheduler } from '../../ChunkCompletionQueue';
+import { isPosition } from '../../../utils/isPosition';
 import { isRecord } from '../../../utils/isRecord';
 import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/generation';
 
@@ -877,9 +878,6 @@ const identifiersOf = (value: unknown): readonly string[] => {
     if (typeof value === 'string') return [value];
     return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
 };
-
-const isPosition = (value: unknown): value is { readonly x: number; readonly y: number; readonly z: number } =>
-    isRecord(value) && typeof value.x === 'number' && typeof value.y === 'number' && typeof value.z === 'number';
 
 const isBoundingBox = (value: unknown): value is BoundingBox =>
     isRecord(value) &&

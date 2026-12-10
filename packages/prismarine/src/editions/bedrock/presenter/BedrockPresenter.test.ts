@@ -799,6 +799,27 @@ describe('BedrockPresenter', () => {
             ]);
         });
 
+        it("tells a player whose bed is gone the bed's standing spot first, then where it comes back", async () => {
+            const { sent, bedrock } = player7();
+
+            await bedrock.showRespawnPoint({
+                lost: { x: 0, y: -59, z: 3 },
+                block: { x: 0, y: -60, z: 0 },
+                eyes: { x: 0, y: -58.38, z: 0 }
+            });
+
+            const respawns = sent.flatMap((packet) => {
+                const data = packet instanceof RespawnPacket ? packet.getPacketData() : null;
+                return data === null ? [] : [[data.state, data.position.z]];
+            });
+            // @bdsSee respawn-at-lost-bed
+            expect(respawns).toEqual([
+                [PlayerRespawnState.SEARCHING_FOR_SPAWN, 3],
+                [PlayerRespawnState.SEARCHING_FOR_SPAWN, 0],
+                [PlayerRespawnState.READY_TO_SPAWN, 0]
+            ]);
+        });
+
         it("closes the join with the player's spawn, ahead of the queue, and rolls the credits for the player", async () => {
             const sent: [NetworkPacket, boolean | undefined][] = [];
             const bedrock = new BedrockPresenter(
