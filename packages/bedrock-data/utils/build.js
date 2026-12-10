@@ -87,12 +87,17 @@ for (const name of ['entity_attributes', 'entity_goals', 'entity_navigation', 'e
 }
 
 /**
- * The generator's own files. A target older than either was written by an earlier generator,
- * which may have read other inputs: the tables used to come from a CloudburstMC download, and a
- * checkout that built them then would otherwise keep them, newer than every capture, after the
- * generator stopped reading it.
+ * The generator's own files and `sources.json`. A target older than any of them was written by an
+ * earlier generator or for another default, which may have read other inputs: the tables used to
+ * come from a CloudburstMC download, and moving `defaultProtocolVersion` points the unversioned
+ * tables at another capture that can be older than the tables. Either way a checkout that built
+ * them then would otherwise keep them, newer than every capture they should now come from.
  */
-const generatorFiles = [fileURLToPath(import.meta.url), fileURLToPath(new URL('./joinPayloads.ts', import.meta.url))];
+const generatorFiles = [
+    fileURLToPath(import.meta.url),
+    fileURLToPath(new URL('./joinPayloads.ts', import.meta.url)),
+    path.resolve('sources.json')
+];
 
 const isUpToDate = (sources, target) => {
     const generated = fs.statSync(target, { throwIfNoEntry: false });
