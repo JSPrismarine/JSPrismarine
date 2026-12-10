@@ -65,6 +65,7 @@ import { PrismarineNetworkErrors } from '@jsprismarine/errors/prismarine/network
 import type {
     SessionPresenter,
     ShownAnimation,
+    ShownBiomeChunk,
     ShownBlockChange,
     ShownBlockCracks,
     ShownEntityEvent,
@@ -927,6 +928,31 @@ export class NetworkWorldReplicator implements WorldChangeSink {
                 );
             const light = { chunkX, chunkZ, dimension, sky: read('sky', sky), block: read('block', block) };
             for (const session of viewers) sends.push(session.presenter.showLight(light));
+        }
+        this.released(sends);
+    }
+
+    /**
+     * Shows each player the chunks it holds of those whose biomes changed, in one call a player,
+     * as vanilla's chunk map does after `/fillbiome`. A player that holds none of them is shown
+     * nothing, and a chunk still queued for it carries its biomes when it is sent.
+     *
+     * A chunk on its way may have been read before the change, so it is sent again whole once it
+     * lands, rather than shown: a Java client drops the biomes of a chunk it does not have yet.
+     * @param chunks - The chunks whose biomes changed.
+     * @javaSee ChunkMap.resendBiomesForChunks
+     */
+    public showBiomes(chunks: readonly ShownBiomeChunk[]): void {
+        if (chunks.length === 0) return;
+        const sends: Promise<void>[] = [];
+        for (const session of this.world.getViewers()) {
+            const held: ShownBiomeChunk[] = [];
+            for (const chunk of chunks) {
+                const [x, z] = [chunk.getX(), chunk.getZ()];
+                if (session.holdsChunk(x, z)) held.push(chunk);
+                else if (session.sendingChunk(x, z)) session.resendChunk(x, z);
+            }
+            if (held.length > 0) sends.push(session.presenter.showBiomes(held));
         }
         this.released(sends);
     }

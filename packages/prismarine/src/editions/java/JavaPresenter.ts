@@ -19,7 +19,7 @@ import type {
     JavaVillagerData,
     SectionBlock
 } from '@jsprismarine/protocol/java/packet/play';
-import { LevelChunkWithLight, LightUpdate } from '@jsprismarine/protocol/java/chunk/levelChunk';
+import { ChunksBiomes, LevelChunkWithLight, LightUpdate } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import {
     JavaAbilityFlag,
     PlayerAbilities,
@@ -181,6 +181,7 @@ import type {
     ShownExplosion,
     ShownHurt,
     ShownLevelEvent,
+    ShownBiomeChunk,
     ShownLight,
     ShownParticle,
     ShownPlayerEvent,
@@ -1992,6 +1993,18 @@ export class JavaPresenter implements SessionPresenter {
         )
             return;
         this.send(LightUpdate, update);
+    }
+
+    /**
+     * Sends `Chunk Biomes` with every chunk's biomes in one packet, as vanilla's chunk map sends
+     * each player the chunks it holds after `/fillbiome`.
+     * @javaSee ChunkMap.resendBiomesForChunks
+     */
+    public async showBiomes(chunks: readonly ShownBiomeChunk[]): Promise<void> {
+        if (chunks.length === 0) return;
+        this.send(ChunksBiomes, {
+            chunks: chunks.map((chunk) => ({ z: chunk.getZ(), x: chunk.getX(), data: this.columns.biomesOf(chunk) }))
+        });
     }
 
     /**

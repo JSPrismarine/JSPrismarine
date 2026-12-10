@@ -31,6 +31,7 @@ import type { ShownActor, ShownEntity } from '../../world/ShownActor';
 import type { NBTTagCompound } from '@jsprismarine/nbt';
 import type Skin from '@jsprismarine/protocol/bedrock/wire/structures/skin/Skin';
 import type { DimensionType } from '../../world/DimensionType';
+import type Chunk from '../../world/chunk/Chunk';
 import type { MapUpdate } from '../../world/mapCarriers';
 import type { SavedMap } from '../../world/savedMap';
 import type { Attribute } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
@@ -266,6 +267,9 @@ export interface ShownLight {
     /** The block light of each changed section, by section y. */
     readonly block: ReadonlyMap<number, Uint8Array | undefined>;
 }
+
+/** A chunk whose biomes changed, as a client that holds it is shown them. */
+export type ShownBiomeChunk = Pick<Chunk, 'getX' | 'getZ' | 'getBiome' | 'getDimension'>;
 
 /** An explosion, as a client near it is shown it. */
 export interface ShownExplosion {
@@ -992,6 +996,12 @@ export interface SessionPresenter {
      * copy of the light. A Bedrock client works out its light itself.
      */
     showLight(light: ShownLight): Promise<void>;
+
+    /**
+     * Shows the biomes of chunks the client holds, after a command such as `/fillbiome` changed
+     * them. A chunk still on its way is not shown: the session sends it again once it lands.
+     */
+    showBiomes(chunks: readonly ShownBiomeChunk[]): Promise<void>;
 
     /**
      * Shows the block a falling block the client tracks came to rest as, before the block change

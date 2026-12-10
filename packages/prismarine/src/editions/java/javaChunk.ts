@@ -10,7 +10,7 @@ import type {
     JavaChunkSection,
     JavaSectionKinds
 } from '@jsprismarine/protocol/java/chunk/levelChunk';
-import { encodeSections, JavaHeightmapType } from '@jsprismarine/protocol/java/chunk/levelChunk';
+import { encodeSectionBiomes, encodeSections, JavaHeightmapType } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import { biomesKind, blockStatesKind, packHeightmap } from '@jsprismarine/protocol/java/chunk/palettedContainer';
 import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
@@ -220,6 +220,21 @@ export class JavaChunkTranslator {
         }
         return Array.from({ length: 64 }, (_, i) =>
             this.biomes.toJava(chunk.getBiome((i & 3) * 4, Math.min(baseY + (i >> 4) * 4, top), ((i >> 2) & 3) * 4))
+        );
+    }
+
+    /**
+     * Every section's biomes, bottom first, as a column of `Chunk Biomes` carries them, over the
+     * height of the Java dimension the client was configured with.
+     * @param chunk - The world's chunk.
+     * @returns The bytes.
+     * @javaSee ClientboundChunksBiomesPacket$ChunkBiomeData.extractChunkData
+     */
+    public biomesOf(chunk: Pick<Chunk, 'getBiome' | 'getDimension'>): Buffer {
+        const { minY, height } = chunk.getDimension().java;
+        return encodeSectionBiomes(
+            Array.from({ length: height / 16 }, (_, section) => this.sectionBiomes(chunk, minY + section * 16)),
+            this.kinds.biomes
         );
     }
 

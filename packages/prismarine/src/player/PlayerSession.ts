@@ -596,6 +596,9 @@ export default class PlayerSession {
                     runtimeId: player.runtimeId,
                     lastInputTick: () => this.getLastInputTick(),
                     loadingScreens: { begin: () => this.beginLoadingScreen() },
+                    resendChunks: (chunks) => {
+                        for (const { x, z } of chunks) this.resendChunk(x, z);
+                    },
                     chunks: new BedrockChunkWire(connection, {
                         world: () => (this.isConnected() ? this.getWorld() : undefined),
                         holds: (x, z) => this.chunks.holds(x, z),
@@ -1033,6 +1036,19 @@ export default class PlayerSession {
     /** Whether the client holds a chunk, which it was sent and has not been told to forget. */
     public holdsChunk(x: number, z: number): boolean {
         return this.chunks.holds(x, z);
+    }
+
+    /** Whether a chunk is on its way to the client: taken off its queue and not settled yet. */
+    public sendingChunk(x: number, z: number): boolean {
+        return this.chunks.isSending(x, z);
+    }
+
+    /**
+     * Sends a chunk the client holds or waits for again, read as it is when it leaves the queue;
+     * one on its way is sent again once it lands.
+     */
+    public resendChunk(x: number, z: number): void {
+        this.chunks.resend(x, z);
     }
 
     /**
