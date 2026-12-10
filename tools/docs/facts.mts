@@ -1342,14 +1342,17 @@ function dataSources(sources: Sources): FactSource[] {
         {
             label: 'the Java entity attribute and goal captures',
             dir: path.join(repoRoot, 'packages', 'bedrock-data', 'src', 'jsp', 'java', java),
-            names: ['java.entityAttributes', 'java.entityGoals'],
+            names: ['java.entityAttributes', 'java.entityGoals', 'java.entityMobs'],
             read: (dir) => {
                 const attributes: unknown = JSON.parse(readFileSync(path.join(dir, 'entity_attributes.json'), 'utf8'));
                 const goals: unknown = JSON.parse(readFileSync(path.join(dir, 'entity_goals.json'), 'utf8'));
+                // Every Java mob type has an entry; one whose class registers no goals has an empty list.
+                const lists = typeof goals === 'object' && goals !== null ? Object.values(goals) : [];
                 return {
                     'java.entityAttributes':
                         typeof attributes === 'object' && attributes !== null ? Object.keys(attributes).length : 0,
-                    'java.entityGoals': typeof goals === 'object' && goals !== null ? Object.keys(goals).length : 0
+                    'java.entityGoals': lists.filter((list) => Array.isArray(list) && list.length > 0).length,
+                    'java.entityMobs': lists.length
                 };
             }
         },

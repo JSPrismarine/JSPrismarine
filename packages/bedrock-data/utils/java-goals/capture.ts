@@ -16,9 +16,13 @@ import type { JavaGoal, JavaGoalReader, JavaValue } from './goals.ts';
 const simpleMember = (member: JavaMemberRef): string =>
     `${member.owner.slice(member.owner.lastIndexOf('/') + 1)}.${member.name}`;
 
+/** Java's `Mob`, the class that holds the goal selectors. */
+const MOB_CLASS = 'net/minecraft/world/entity/Mob';
+
 /**
- * Builds the capture: every Java entity type that registers at least one goal, with its goals in
- * the order the walk recorded them.
+ * Builds the capture: every Java mob type with its goals in the order the walk recorded them,
+ * and an empty list for a mob that registers none, such as the bat or the camel, so a runtime can
+ * tell a mob whose class registers no goals from an entity that is no mob.
  *
  * @param reader - The goal reader over the pinned jar.
  */
@@ -102,7 +106,8 @@ export const captureJavaGoals = (reader: JavaGoalReader): Record<string, readonl
     const capture: Record<string, readonly JavaEntityGoal[]> = {};
     for (const [javaId, entityClass] of types) {
         const goals = reader.javaGoalsOf(entityClass);
-        if (goals.length > 0) capture[javaId] = goals.map((goal) => entry(goal, entityClass));
+        if (goals.length > 0 || reader.javaSuperChain(entityClass).includes(MOB_CLASS))
+            capture[javaId] = goals.map((goal) => entry(goal, entityClass));
     }
     return capture;
 };
