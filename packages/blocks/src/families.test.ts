@@ -28,3 +28,22 @@ describe('PORTAL_BLOCK_NAMES', () => {
         }
     });
 });
+
+describe('behaviorFor', () => {
+    it('melts only the ice blocks Java melts', () => {
+        expect(behaviorFor('minecraft:ice')).toBe('jsprismarine:ice');
+        expect(behaviorFor('minecraft:packed_ice_bricks')).toBe('jsprismarine:plain_block');
+        expect(behaviorFor('minecraft:chiseled_packed_ice')).toBe('jsprismarine:plain_block');
+        expect(behaviorFor('minecraft:frosted_ice')).toBe('jsprismarine:ice');
+    });
+
+    it('breaks packed, blue and brittle ice as glass breaks, with no water left behind', () => {
+        for (const name of ['packed_ice', 'blue_ice', 'brittle_ice']) {
+            expect(behaviorFor(`minecraft:${name}`)).toBe(behaviorFor('minecraft:glass'));
+        }
+    });
+
+    it('gives the ice crystal the amethyst cluster family', () => {
+        expect(behaviorFor('minecraft:ice_crystal')).toBe(behaviorFor('minecraft:amethyst_cluster'));
+    });
+});

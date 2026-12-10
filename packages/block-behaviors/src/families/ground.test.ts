@@ -377,27 +377,19 @@ describe('iceFamily', () => {
         expect(harness.dimension.identifierAt(origin)).toBe('minecraft:water');
         expect(harness.dimension.drops).toEqual([]);
 
-        harness.dimension.set(origin, 'minecraft:packed_ice');
+        harness.dimension.set(origin, 'minecraft:ice');
         harness.breakBlock(origin, { itemStack: silkTouchTool() });
 
-        expect(harness.dimension.drops.map((entry) => entry.drop)).toEqual([
-            { identifier: 'minecraft:packed_ice', count: 1 }
-        ]);
+        expect(harness.dimension.drops.map((entry) => entry.drop)).toEqual([{ identifier: 'minecraft:ice', count: 1 }]);
     });
 
-    it('melts to water in the light and keeps packed ice solid', () => {
+    it('melts to water in the light', () => {
         const harness = bindFamily(iceFamily, 'minecraft:ice');
         harness.dimension.set(origin, 'minecraft:ice');
 
         harness.randomTick(origin);
 
         expect(harness.dimension.identifierAt(origin)).toBe('minecraft:water');
-
-        const packed = bindFamily(iceFamily, 'minecraft:packed_ice');
-        packed.dimension.set(origin, 'minecraft:packed_ice');
-        packed.randomTick(origin);
-
-        expect(packed.dimension.identifierAt(origin)).toBe('minecraft:packed_ice');
     });
 
     it('stays frozen in the dark', () => {
