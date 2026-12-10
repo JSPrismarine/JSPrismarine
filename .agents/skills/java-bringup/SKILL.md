@@ -274,5 +274,16 @@ moved member, merging two tags of one comment that become the same. The old rele
 lists every member the merged tags named. Review the retagged lines it
 prints, and fix by hand each tag it reports as a move R does not resolve.
 
-Done when: `pnpm run test` passes with the old release's directories gone, and a search for the
-old release id outside dated notes finds only gates named for a change.
+To retire the previous default once nothing needs it, run
+`pnpm --filter @jsprismarine/bedrock-data run java:retire <old> --dry-run`, read what it lists, then
+run it without `--dry-run`. It removes the release's `sources.json` entry, pack hash, release
+directories, fingerprints and gap rows. It keeps the Java protocol directory while a package
+export or another module names it, and otherwise deletes it and writes `javaReleases.ts` and
+`newest.ts` again. It refuses a release a pinned Bedrock protocol still pairs
+with unless `--drop-pair` is passed. Then regenerate with `generate`, and delete the old branch
+and two-sided test of each `SINCE_` gate it lists.
+
+Done when: `pnpm run test` passes with the old release's directories gone, except the Java protocol
+directory `java:retire` reports as kept, and a search for the old release id outside dated notes
+finds only gates named for a change, that kept directory and the files the report lists as naming
+it.

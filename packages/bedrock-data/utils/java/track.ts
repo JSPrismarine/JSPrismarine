@@ -40,17 +40,20 @@ import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import type { JavaServerData, JavaVersion } from '../fetch/manifest.ts';
+import { JAVA_SOURCE_NAME, type JavaServerData, type JavaVersion } from '../fetch/manifest.ts';
 import { isRecord } from '../isRecord.ts';
 import { javaBedrockPair } from '../../src/sources.ts';
 import { readZipEntriesFrom } from '../fetch/unzip.ts';
 import {
+    BEHAVIOR_GAPS_GOLDEN,
     carriedGaps,
     type DataPackFormat,
     decideJavaTracking,
+    JAVA_SOURCES_GOLDEN,
     javaVersionKind,
     nextJavaServer,
     type PistonManifest,
+    releaseDirectories,
     renameKey,
     snapshotToMeasure,
     type TrackingDecision
@@ -127,19 +130,13 @@ const git = (...args: string[]): string => {
 };
 
 /**
- * Moves every tracked directory named exactly `from` to `to`, outside the dated notes under
- * `docs/`. These are the release directories of generated data: tables, goldens, vectors.
+ * Moves every directory of generated data named for `from` to `to`, as
+ * {@link releaseDirectories} finds them.
  */
 const moveReleaseDirectories = (from: string, to: string): string[] => {
-    const roots = new Set<string>();
-    for (const file of git('ls-files', '-z').split('\0')) {
-        if (file === '' || file.startsWith('docs/')) continue;
-        const segments = file.split('/');
-        const index = segments.indexOf(from);
-        if (index > 0 && index < segments.length - 1) roots.add(segments.slice(0, index + 1).join('/'));
-    }
+    const roots = releaseDirectories(git('ls-files', '-z').split('\0'), from);
     for (const root of roots) git('mv', root, join(root, '..', to));
-    return [...roots];
+    return roots;
 };
 
 /**
@@ -154,9 +151,7 @@ const moveReleaseDirectories = (from: string, to: string): string[] => {
  * keeps; one the new version undoes shows up in the update as an unresolved spelling.
  */
 const retireRecords = async (from: string, to: string, promote: boolean): Promise<void> => {
-    const goldens = join(repoRoot, 'packages/parity/goldens');
-
-    const fingerprints = await readJson(join(goldens, 'java-sources.json'));
+    const fingerprints = await readJson(join(repoRoot, JAVA_SOURCES_GOLDEN));
     const { sources, moves } = fingerprints;
     if (isRecord(sources)) {
         for (const [key, releases] of Object.entries(sources)) {
@@ -167,13 +162,13 @@ const retireRecords = async (from: string, to: string, promote: boolean): Promis
     }
     // On a promotion `java:sources --update` then turns the carried moves into names.
     if (isRecord(moves) && moves[from] !== undefined) fingerprints.moves = renameKey(moves, from, to, moves[from]);
-    await writeJson(join(goldens, 'java-sources.json'), fingerprints);
+    await writeJson(join(repoRoot, JAVA_SOURCES_GOLDEN), fingerprints);
 
-    const gaps = await readJson(join(goldens, 'behavior-gaps.json'));
-    await writeJson(join(goldens, 'behavior-gaps.json'), carriedGaps(gaps, from, to, promote));
+    const gaps = await readJson(join(repoRoot, BEHAVIOR_GAPS_GOLDEN));
+    await writeJson(join(repoRoot, BEHAVIOR_GAPS_GOLDEN), carriedGaps(gaps, from, to, promote));
 
     const hashes = await readJson(join(packageDir, 'pack-hashes.json'));
-    delete hashes[`java-server/${from}`];
+    delete hashes[`${JAVA_SOURCE_NAME}/${from}`];
     await writeJson(join(packageDir, 'pack-hashes.json'), hashes);
 };
 

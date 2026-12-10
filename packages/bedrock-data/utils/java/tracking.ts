@@ -193,6 +193,38 @@ export const renameKey = (
 ): Record<string, unknown> =>
     Object.fromEntries(Object.entries(record).map(([key, entry]) => (key === from ? [to, value] : [key, entry])));
 
+/** The parity golden of Java fingerprints, relative to the repository root, which `java:sources` stamps. */
+export const JAVA_SOURCES_GOLDEN = 'packages/parity/goldens/java-sources.json';
+
+/** The parity golden of recorded behavior gaps, relative to the repository root. */
+export const BEHAVIOR_GAPS_GOLDEN = 'packages/parity/goldens/behavior-gaps.json';
+
+/**
+ * The directories of generated data named for a release: every directory called exactly `release`
+ * among the tracked files outside the dated notes under `docs/`, such as tables, goldens and
+ * vectors. `java:track` moves them to a preview's successor and `java:retire` deletes them.
+ *
+ * @param files - The tracked files, relative to the repository root with `/` separators.
+ * @param release - The release id.
+ * @returns Each directory, relative to the repository root, in path order.
+ */
+export const releaseDirectories = (files: readonly string[], release: string): string[] => {
+    const roots = new Set<string>();
+    for (const file of files) {
+        if (file === '' || file.startsWith('docs/')) continue;
+        const segments = file.split('/');
+        const index = segments.indexOf(release);
+        if (index > 0 && index < segments.length - 1) roots.add(segments.slice(0, index + 1).join('/'));
+    }
+    return [...roots].sort();
+};
+
+/**
+ * The reference a parity gap row carries when the release's own regeneration recorded it, such as
+ * a `java.transcriptions` row, so the row belongs to that release.
+ */
+export const javaGapReference = (release: string): string => `Java ${release}`;
+
 /** A family's rows in a gap record, by row id: each one's kind, reason and reference. */
 export type GapRows = Record<string, Record<string, unknown>>;
 
@@ -222,7 +254,7 @@ export const carriedGaps = (
     promote: boolean
 ): Record<string, unknown> => {
     const rename = (row: Record<string, unknown>): Record<string, unknown> =>
-        row.reference === `Java ${from}` ? { ...row, reference: `Java ${to}` } : row;
+        row.reference === javaGapReference(from) ? { ...row, reference: javaGapReference(to) } : row;
     const rowsOf = (value: unknown): GapRows => {
         const rows: GapRows = {};
         if (isRecord(value)) for (const [id, row] of Object.entries(value)) if (isRecord(row)) rows[id] = row;
@@ -237,7 +269,7 @@ export const carriedGaps = (
             continue;
         }
         next[key] = Object.fromEntries(
-            Object.entries(rowsOf(value)).filter(([, row]) => row.reference !== `Java ${from}`)
+            Object.entries(rowsOf(value)).filter(([, row]) => row.reference !== javaGapReference(from))
         );
     }
     if (promote) {

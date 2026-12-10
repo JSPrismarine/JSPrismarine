@@ -12,9 +12,8 @@
  * dump:java-protocol [--java <release>]`.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { javaPreviewRelease } from '../../src/sources.ts';
 import { isRecord } from '../isRecord.ts';
@@ -27,19 +26,18 @@ import {
     blockStatesModuleSource,
     blockStatesSource,
     configurationModuleSource,
-    javaReleasesSource,
     LANG_PREFIXES,
     langModuleSource,
     langSource,
-    newestSource,
     packetTableSource,
     registriesModuleSource,
     releaseSource,
     STATIC_REGISTRIES,
     staticRegistriesSource,
-    tablesModuleSource
+    tablesModuleSource,
+    writeReleaseIndex
 } from './source.ts';
-import type { DumpedRelease, PacketTable, ReportBlock } from './source.ts';
+import type { PacketTable, ReportBlock } from './source.ts';
 
 const release = await resolveJavaRelease(process.argv);
 const reportPath = join(worldgenCachePaths(release.version).reports, 'reports', 'packets.json');
@@ -118,16 +116,7 @@ console.log(
 // promotion moves the retired preview's directory to the release's id with `git mv`, and the old
 // `javaReleases.ts` still imports it under the preview's id until it is written again here.
 const versionsDir = resolve(outDir, '..');
-const dumped: DumpedRelease[] = [];
-for (const entry of readdirSync(versionsDir, { withFileTypes: true })) {
-    const releaseModule = join(versionsDir, entry.name, 'release.ts');
-    if (!entry.isDirectory() || !existsSync(releaseModule)) continue;
-    // A module this script wrote, loaded by path because the releases are found at run time.
-    const { RELEASE } = await import(pathToFileURL(releaseModule).href);
-    dumped.push({ version: RELEASE.minecraftVersion, protocolVersion: RELEASE.protocolVersion });
-}
-writeFileSync(join(versionsDir, 'javaReleases.ts'), javaReleasesSource(dumped, javaPreviewRelease));
-writeFileSync(join(versionsDir, 'newest.ts'), newestSource(dumped));
+const { dumped } = await writeReleaseIndex(versionsDir, javaPreviewRelease);
 spawnSync(
     'pnpm',
     [

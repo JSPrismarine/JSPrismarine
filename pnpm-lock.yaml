@@ -489,6 +489,9 @@ importers:
       '@jsprismarine/binaryutils':
         specifier: workspace:*
         version: link:../binaryutils
+      '@jsprismarine/errors':
+        specifier: workspace:*
+        version: link:../errors
       '@jsprismarine/java-classfile':
         specifier: workspace:*
         version: link:../../tools/java-classfile
