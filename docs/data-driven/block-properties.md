@@ -29,13 +29,19 @@ small dumper in this repository reads the properties out of it:
    `packages/mapping/utils/generate/generate-block-properties.ts`, which pushes every Java state's
    property row through the Java-to-Bedrock block mapping and files it under the Bedrock state it
    resolves to. The output is `packages/mapping/src/tables/<release>/blockProperties.json`, generated and
-   committed, keyed by Bedrock state because the Bedrock state is the server's identity. The
-   flattening needs only committed inputs, no network.
+   committed, keyed by Bedrock state because the Bedrock state is the server's identity. Each
+   pinned release has its own table. The generator also rewrites
+   `packages/mapping/src/tables/blockPropertyTables.ts`, which imports every release's table and
+   names the release paired with the Bedrock default. The flattening needs only committed inputs,
+   no network.
 
-The engine reads the table through `bedrockBlockPropertiesOf(name, states?)` from
-`@jsprismarine/mapping`. Without `states` it answers the block's base row; with them it folds in
-any per-state override, so a lit candle reports its light and a fully grown crop stops random
-ticking.
+The engine reads the default release's table through `bedrockBlockPropertiesOf(name, states?)`
+from `@jsprismarine/mapping`. Without `states` it answers the block's base row; with them it folds
+in any per-state override, so a lit candle reports its light and a fully grown crop stops random
+ticking. `blockPropertiesOfRelease(release)` answers the same lookups over another pinned
+release's table, and throws for a release with no table. A held map draws with it in the colors
+of the release its world runs, and reads a block the release's table lacks, such as one a newer
+Bedrock version added, from the default release's table.
 
 ## What reads it
 
@@ -117,7 +123,8 @@ pnpm --filter @jsprismarine/bedrock-data run dump:java --java <release>
 pnpm --filter @jsprismarine/mapping run generate:block-properties --java <release>
 ```
 
-The first command refreshes the golden from that release's jar; the second reflattens the table.
+The first command refreshes the golden from that release's jar; the second reflattens the table
+and rewrites `blockPropertyTables.ts`.
 Both outputs are committed, so the diff shows exactly which values Mojang changed. If the Bedrock
 pin or the block mapping moved too, regenerate the mapping tables first
 (`pnpm --filter @jsprismarine/bedrock-data run fetch:sources --java <release>` followed by

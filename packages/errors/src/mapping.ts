@@ -36,5 +36,44 @@ class UnmappedBiome extends JSPrismarineError {
     }
 }
 
+/**
+ * Block properties were asked of a Java release that has no generated block property table:
+ * `sources.json` in `@jsprismarine/bedrock-data` does not pin it, or the table was never
+ * generated for it. Run the server on a release the message lists, or generate the release's
+ * table with `pnpm --filter @jsprismarine/mapping run generate:block-properties --java
+ * <release>`.
+ */
+class NoBlockPropertyTable extends JSPrismarineError {
+    public static get code(): 'MAPPING_NO_BLOCK_PROPERTY_TABLE' {
+        return 'MAPPING_NO_BLOCK_PROPERTY_TABLE';
+    }
+    public static get domain(): 'mapping' {
+        return 'mapping';
+    }
+    public static get template(): 'Java {release} has no block property table; the releases with one are {releases}' {
+        return 'Java {release} has no block property table; the releases with one are {releases}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/mapping#mapping-no-block-property-table' {
+        return 'https://jsprismarine.dev/errors/mapping#mapping-no-block-property-table';
+    }
+
+    public override readonly code = 'MAPPING_NO_BLOCK_PROPERTY_TABLE';
+    public override readonly docs = 'https://jsprismarine.dev/errors/mapping#mapping-no-block-property-table';
+    readonly #params: { readonly release: unknown; readonly releases: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly release: unknown; readonly releases: unknown }, options?: ErrorOptions) {
+        super(
+            `Java ${String(params?.release)} has no block property table; the releases with one are ${String(params?.releases)}`,
+            options
+        );
+        this.#params = params ?? { release: undefined, releases: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
 /** The errors `@jsprismarine/mapping` throws. */
-export const MappingErrors = Object.freeze({ UnmappedBiome });
+export const MappingErrors = Object.freeze({ UnmappedBiome, NoBlockPropertyTable });
