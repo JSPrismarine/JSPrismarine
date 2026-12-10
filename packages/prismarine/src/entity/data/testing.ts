@@ -522,6 +522,9 @@ export class TestEntityWorld {
     /** A synchronous host-side read a test can make while the host hears a commit. */
     public onCommit: ((commit: DamageCommit) => void) | undefined;
 
+    /** What the host answers when the runtime asks whether an enchantment spares a target a blow. */
+    public damageImmunity: EntityHostFacts['damageImmunity'];
+
     /** The players the host reports, which a test replaces between ticks. */
     public players: readonly ContentEntity[];
     /** The tags of the one biome the world is, which a test changes between ticks; the plains' name alone by default. */
@@ -748,6 +751,7 @@ export class TestEntityWorld {
             lightningStruck: (at, fire) => this.strikes.push({ at, fire }),
             projectileHitBlock: (at, hit) => this.projectileHits.push({ at, hit }),
             itemCooldown: (id, category, ticks) => this.itemCooldowns.push({ id, category, ticks }),
+            damageImmunity: (target, intent) => this.damageImmunity?.(target, intent) === true,
             damageCommitted: (commit) => {
                 this.commits.push(commit);
                 this.onCommit?.(commit);

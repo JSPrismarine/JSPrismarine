@@ -75,4 +75,27 @@ describe("a body standing on a block, Java's Entity.applyEffectsFromBlocks", () 
         expect(walker.instance.attributes.get('health')?.current).toBe(19);
         expect(runtime.hurtByDamageType(-1, 1, 'minecraft:hot_floor')).toBe(false);
     });
+
+    it("spares a body its host calls immune, as Java's isImmuneToDamage spares Frost Walker's wearer", () => {
+        const world = new TestEntityWorld();
+        const { runtime } = entityFixture(
+            world,
+            {},
+            {
+                'jsprismarine:walker': {
+                    components: {
+                        'minecraft:health': { value: 20, max: 20 },
+                        'minecraft:collision_box': { width: 0.6, height: 1.8 }
+                    }
+                }
+            }
+        );
+        world.damageImmunity = (_target, intent) => intent.source.damageType === 'minecraft:hot_floor';
+        const walker = runtime.spawn('jsprismarine:walker', { x: 0.5, y: FLOOR_Y + 1, z: 0.5 });
+        if (walker === undefined) throw new TypeError('the fixture declares no walker');
+
+        expect(runtime.hurtByDamageType(walker.id, 1, 'minecraft:hot_floor')).toBe(false);
+        expect(walker.instance.attributes.get('health')?.current).toBe(20);
+        expect(runtime.hurtByDamageType(walker.id, 1, 'minecraft:in_fire')).toBe(true);
+    });
 });

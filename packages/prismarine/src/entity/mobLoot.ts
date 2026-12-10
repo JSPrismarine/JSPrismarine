@@ -244,10 +244,16 @@ export interface LootKill {
     readonly attacker: LootEntity | null;
     /** What made contact, when that is not the attacker. */
     readonly projectile: LootEntity | null;
+    /** The Java damage type the blow names, such as magma's `minecraft:hot_floor`, when it names one. */
+    readonly damageType?: string | undefined;
 }
 
-/** The damage type for one hit, which for three of the causes depends on who was behind it. */
+/**
+ * The damage type for one hit: the one the blow names, or else its cause's, which for three of
+ * the causes depends on who was behind it.
+ */
 const damageTypeOf = (source: LootKill): string => {
+    if (source.damageType !== undefined) return source.damageType;
     const byPlayer = source.attacker?.getType() === PLAYER;
 
     switch (source.cause) {

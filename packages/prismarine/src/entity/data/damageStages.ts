@@ -6,6 +6,8 @@
  * 1. `present` (pack): the target is in the store, alive, not already dying and has health.
  * 2. `invulnerable` (pack): the record's invulnerable flag, as the respawn sequence's end
  *    crystals carry.
+ * 2a. `enchantment_immunity` (pack): an enchantment on what the target has equipped whose
+ *    `damage_immunity` matches the blow, as Frost Walker's matches a magma block's.
  * 2a. `game_mode` (pack): a player in creative or spectator, whom only the void and `/kill` reach,
  *    and a spectator not even those.
  * 3. `damage_resistant` (pack): a dropped stack whose item's `minecraft:damage_resistant` names
@@ -73,6 +75,12 @@ export interface DamageStageReads {
     grace(id: number): HitGrace | undefined;
     /** What the target wears against this blow. Undefined means nothing. */
     mitigation?(target: DataEntity, intent: DamageIntent): DamageMitigation | undefined;
+    /**
+     * Whether an enchantment on what the target has equipped makes it immune to a blow.
+     *
+     * @javaSee EnchantmentHelper.isImmuneToDamage
+     */
+    immune?(target: DataEntity, intent: DamageIntent): boolean;
     /** Whether an attacker's type rules allow it to hurt the target. */
     canAttack(attacker: DataEntity, target: DataEntity): boolean;
     /** Whether the target turns a cause aside whole, as a dropped nether star does a blast. */
@@ -219,6 +227,16 @@ export const damageGuards = (reads: DamageStageReads, sensing: DamageSensingSlot
         name: 'invulnerable',
         stage: 'pack',
         check: (intent) => (reads.target(intent.target)?.body.invulnerable === true ? VETO : PASS)
+    },
+    {
+        // Java's `LivingEntity.isInvulnerableTo` asks `EnchantmentHelper.isImmuneToDamage` after the
+        // base invulnerability, and `hurtServer` asks it before anything else about the blow.
+        name: 'enchantment_immunity',
+        stage: 'pack',
+        check: (intent) => {
+            const target = reads.target(intent.target);
+            return target !== undefined && reads.immune?.(target, intent) === true ? VETO : PASS;
+        }
     },
     {
         // Java's `LivingEntity.hurtServer` turns every `is_fire` blow aside while the target is

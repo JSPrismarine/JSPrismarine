@@ -14,7 +14,10 @@
  * are no enchantment definitions to run, and a hard-coded Protection curve
  * would be a second source of truth that a datapack could not change.
  */
-import { damageProtectionOf } from './values';
+import type { EquipmentSlotName } from '@jsprismarine/enchantments';
+import type { ItemStack as PredicateItemStack, RandomSource } from '@jsprismarine/predicates';
+
+import { damageProtectionOf, isImmuneToDamage } from './values';
 import type { EnchantedDamageContext } from './values';
 import type { ServerContent } from '../content/ServerContent';
 import type { Item } from '../item/Item';
@@ -60,6 +63,37 @@ export const enchantmentProtection = (input: MitigationInput): number => {
         worn.map((stack) => stack.asPredicateStack()),
         context
     );
+};
+
+/**
+ * Every slot Java visits for an entity's enchantments that an entity here can fill. Java's list
+ * also holds a saddle slot, which no entity here carries.
+ *
+ * @javaSee EnchantmentHelper.runIterationOnEquipment
+ */
+const EQUIPPED_SLOTS = ['mainhand', 'offhand', 'feet', 'legs', 'chest', 'head', 'body'] as const;
+
+/**
+ * Whether an enchantment on anything the victim has equipped makes it immune to one blow, as
+ * `damage_immunity` declares. False when the server built no content.
+ *
+ * @param random - What a `random_chance` requirement draws from.
+ *
+ * @javaSee EnchantmentHelper.isImmuneToDamage
+ */
+export const enchantmentImmunity = (input: MitigationInput, random?: RandomSource): boolean => {
+    const registry = input.content?.enchantments;
+    if (registry === undefined) return false;
+
+    const equipped: (readonly [EquipmentSlotName, PredicateItemStack])[] = [];
+    for (const slot of EQUIPPED_SLOTS) {
+        const stack = input.equipment[slot];
+        if (stack !== undefined && stack.getEnchantments().size > 0) equipped.push([slot, stack.asPredicateStack()]);
+    }
+    if (equipped.length === 0) return false;
+
+    const context = enchantedDamageContext(input);
+    return context !== undefined && isImmuneToDamage(registry, equipped, context, random);
 };
 
 /**

@@ -7,7 +7,7 @@ import { fixtureBlockPalette, fixtureItemDefinitions } from '../content/testing'
 import { DamageCause } from '../entity/DamageCause';
 import { Item } from '../item/Item';
 import { protectionReduced } from '../entity/Damage';
-import { enchantmentProtection } from './mitigation';
+import { enchantmentImmunity, enchantmentProtection } from './mitigation';
 
 /**
  * The Protection family, read out of the enchantment files rather than off a
@@ -84,6 +84,45 @@ const enchantmentDefinitions = () =>
                     ])
                 }
             })
+        ],
+        [
+            // Not vanilla: an immunity that rolls, to show the draw reaches the requirement.
+            'minecraft:chance_ward',
+            definitionOf('enchantments', 'minecraft:chance_ward', {
+                ...ARMOR,
+                max_level: 1,
+                effects: {
+                    'minecraft:damage_immunity': [
+                        { effect: {}, requirements: { type: 'minecraft:random_chance', chance: 0.5 } }
+                    ]
+                }
+            })
+        ],
+        [
+            'minecraft:frost_walker',
+            definitionOf('enchantments', 'minecraft:frost_walker', {
+                anvil_cost: 4,
+                description: { translate: 'enchantment.minecraft.frost_walker' },
+                max_cost: { base: 25, per_level_above_first: 10 },
+                max_level: 2,
+                min_cost: { base: 10, per_level_above_first: 10 },
+                slots: ['feet'],
+                supported_items: '#minecraft:enchantable/foot_armor',
+                weight: 2,
+                effects: {
+                    'minecraft:damage_immunity': [
+                        {
+                            effect: {},
+                            requirements: {
+                                type: 'minecraft:damage_source_properties',
+                                predicate: {
+                                    tags: [{ expected: true, id: '#minecraft:burn_from_stepping' }, NOT_BYPASSING]
+                                }
+                            }
+                        }
+                    ]
+                }
+            })
         ]
     ]);
 
@@ -93,6 +132,12 @@ const damageTypeTags = () =>
             'damage_type/minecraft:is_fire',
             definitionOf('tags', 'damage_type/minecraft:is_fire', {
                 values: ['minecraft:in_fire', 'minecraft:on_fire', 'minecraft:lava']
+            })
+        ],
+        [
+            'damage_type/minecraft:burn_from_stepping',
+            definitionOf('tags', 'damage_type/minecraft:burn_from_stepping', {
+                values: ['minecraft:campfire', 'minecraft:hot_floor', 'minecraft:sulfur_cube_hot']
             })
         ],
         [
@@ -273,5 +318,57 @@ describe('enchantmentProtection', () => {
         // Eight points against the divisor of 25, so a ten point blow lands as 6.8.
         expect(protectionReduced(10, factor)).toBeCloseTo(6.8);
         expect(protectionReduced(10, 0)).toBe(10);
+    });
+});
+
+describe('enchantmentImmunity', () => {
+    /** Magma's blow, which names its Java damage type. */
+    const hotFloor = { ...environmental(DamageCause.Fire), damageType: 'minecraft:hot_floor' };
+    const frostWalker = () => boots({ 'minecraft:frost_walker': 1 });
+
+    it("spares Frost Walker's wearer a magma block's hot_floor, as its damage_immunity says", () => {
+        expect(
+            enchantmentImmunity({ content: content(), victim, equipment: { feet: frostWalker() }, source: hotFloor })
+        ).toBe(true);
+    });
+
+    it('leaves a blow outside #minecraft:burn_from_stepping alone', () => {
+        expect(
+            enchantmentImmunity({
+                content: content(),
+                victim,
+                equipment: { feet: frostWalker() },
+                source: environmental(DamageCause.Fire)
+            })
+        ).toBe(false);
+    });
+
+    it("asks only the slots the enchantment names, as Java's matchingSlot does", () => {
+        expect(
+            enchantmentImmunity({
+                content: content(),
+                victim,
+                equipment: { mainhand: frostWalker() },
+                source: hotFloor
+            })
+        ).toBe(false);
+    });
+
+    it("rolls a random_chance requirement on the draw it is given, as Java's damage context does", () => {
+        const drawing = (value: number) => ({ nextFloat: () => value, nextInt: () => 0 });
+        const input = {
+            content: content(),
+            victim,
+            equipment: { feet: boots({ 'minecraft:chance_ward': 1 }) },
+            source: hotFloor
+        };
+        expect(enchantmentImmunity(input, drawing(0.2))).toBe(true);
+        expect(enchantmentImmunity(input, drawing(0.8))).toBe(false);
+    });
+
+    it('is false for a server with no pack stack', () => {
+        expect(
+            enchantmentImmunity({ content: undefined, victim, equipment: { feet: frostWalker() }, source: hotFloor })
+        ).toBe(false);
     });
 });
