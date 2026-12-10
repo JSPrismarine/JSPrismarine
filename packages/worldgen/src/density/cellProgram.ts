@@ -137,7 +137,7 @@ export class CellProgram {
         this.corners = new Float64Array(this.cells.length * 8);
         // A fallback record runs a TypeScript closure per position, which a native fill cannot.
         this.nativeFill =
-            builder.samplers.length === builder.hookSamplers
+            builder.samplers.length === builder.hookSamplers && !builder.nativeBlocked
                 ? source.nativeFill?.({
                       nodes: this.nodes,
                       constants: this.constants,
@@ -397,6 +397,8 @@ class ProgramBuilder {
     public hookKinds = 0;
     /** How many of {@link samplers} are hooks' rather than fallbacks'. */
     public hookSamplers = 0;
+    /** Whether a record needs arithmetic the native fill lacks, which keeps the program in TypeScript. */
+    public nativeBlocked = false;
     private readonly indices = new Map<DensityFunctionNode, number>();
 
     public constructor(
@@ -456,6 +458,9 @@ class ProgramBuilder {
                     return this.fallback(node);
                 }
                 this.cells.push(cell);
+                // The native fill interpolates a cell's corners itself, as 26.3 did, so a tree
+                // with 26.4's `upscale` arithmetic fills its cells in TypeScript (#4257).
+                if (node.upscale === true) this.nativeBlocked = true;
                 return [CellOp.interpolated, this.cells.length - 1];
             }
             case 'abs':
