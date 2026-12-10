@@ -18,7 +18,8 @@ import PlayerFogPacket from '@jsprismarine/protocol/bedrock/packet/PlayerFogPack
 import { reloadPacks } from '../../addons/reloadPacks';
 import type { MessageKind } from '../../player/presenter/SessionPresenter';
 import { changeRecipes } from './recipes';
-import { carryOut, entityRefOf, playerSessionOf, resolveEntity, sessionsOf } from './support';
+import { carryOut, commandLevelOf, entityRefOf, playerSessionOf, resolveEntity, sessionsOf } from './support';
+import { aimAssistAllowed, aimAssistPresetNamed, setAimAssist } from '../../editions/bedrock/aimAssist';
 import { parseSubject, sameSubject } from '../../identity/Subject';
 import { accountLinksToken, userCacheToken } from '../../modules/tokens';
 import { playingAs } from '../../identity/playingAs';
@@ -244,6 +245,29 @@ export const serverSideCommandHost = (
             }
             return sessions.length;
         },
+
+        aimAssistPreset: (name, dimension) =>
+            aimAssistPresetNamed(commandLevelOf(server, dimension) ?? server.getWorldManager().getEntryLevel(), name),
+
+        setAimAssist: (targets, settings) =>
+            targets.filter((target) => {
+                const session = playerSessionOf(server, target);
+                if (session === undefined) return false;
+                // `set` reaches only a client that reported it allows aim assist, and `clear` every client.
+                if (settings !== undefined && !aimAssistAllowed(session)) return false;
+                const packet = setAimAssist(
+                    session,
+                    settings === undefined
+                        ? undefined
+                        : {
+                              presetId: settings.presetId,
+                              viewAngle: { x: settings.xAngle, y: settings.yAngle },
+                              distance: settings.distance,
+                              targetMode: settings.targetMode
+                          }
+                );
+                return carryOut(session.send(packet), true);
+            }),
 
         setFog: (targets, change) => {
             let changed = 0;
