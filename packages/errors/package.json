@@ -21,6 +21,11 @@
                 "import": "./dist/auth.js",
                 "module": "./dist/auth.js"
             },
+            "./bedrock-data": {
+                "types": "./dist/bedrock-data.d.ts",
+                "import": "./dist/bedrock-data.js",
+                "module": "./dist/bedrock-data.js"
+            },
             "./binaryutils": {
                 "types": "./dist/binaryutils.d.ts",
                 "import": "./dist/binaryutils.js",
@@ -287,6 +292,10 @@
         "./auth": {
             "jsprismarine:dist": "./dist/auth.js",
             "default": "./src/auth.ts"
+        },
+        "./bedrock-data": {
+            "jsprismarine:dist": "./dist/bedrock-data.js",
+            "default": "./src/bedrock-data.ts"
         },
         "./binaryutils": {
             "jsprismarine:dist": "./dist/binaryutils.js",
