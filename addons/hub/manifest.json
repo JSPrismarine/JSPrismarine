@@ -4,7 +4,7 @@
         "name": "Hub",
         "description": "A lobby with a destination selector and /hub, which other addons and the config file add destinations to.",
         "uuid": "6c1f7307-5b22-40b0-838f-1928d57c3716",
-        "version": [1, 0, 0],
+        "version": [1, 0, 1],
         "min_engine_version": [1, 26, 60]
     },
     "modules": [
@@ -12,7 +12,7 @@
             "type": "script",
             "language": "javascript",
             "uuid": "cdb917ee-19a3-4f1d-a627-afad990b36b4",
-            "version": [1, 0, 0],
+            "version": [1, 0, 1],
             "entry": "scripts/main.js"
         }
     ],
