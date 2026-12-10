@@ -164,3 +164,39 @@ export const LightUpdate = defineJavaPacket('Update Light', 'play/clientbound/li
     skyLight: list(byteArray),
     blockLight: list(byteArray)
 });
+
+/**
+ * `Chunk Biomes` (clientbound): the biomes of chunk columns the client holds, after a command
+ * changed them. Each column is its place, z first as `ChunkPos` writes it, then every section's
+ * biome container, bottom first, as {@link encodeSections} writes them.
+ * @javaSource ClientboundChunksBiomesPacket.STREAM_CODEC
+ * @javaSource ClientboundChunksBiomesPacket$ChunkBiomeData.STREAM_CODEC
+ */
+export const ChunksBiomes = defineJavaPacket('Chunk Biomes', 'play/clientbound/chunks_biomes', {
+    chunks: list(record({ z: int, x: int, data: byteArray }))
+});
+
+/**
+ * Every section's biomes as a column of {@link ChunksBiomes} carries them.
+ * @param sections - Each section's biome ids, bottom first.
+ * @param kind - The release's biome container.
+ * @returns The bytes.
+ * @javaSource ClientboundChunksBiomesPacket$ChunkBiomeData.extractChunkData
+ */
+export const encodeSectionBiomes = (sections: readonly ArrayLike<number>[], kind: PalettedContainerKind): Buffer => {
+    const stream = new BinaryStream();
+    for (const biomes of sections) writePalettedContainer(stream, biomes, kind);
+    return stream.getBuffer();
+};
+
+/**
+ * The sections' biomes in a column of {@link ChunksBiomes}.
+ * @param data - The bytes.
+ * @param count - How many sections the dimension has.
+ * @param kind - The release's biome container.
+ * @returns Each section's biome ids, bottom first.
+ */
+export const decodeSectionBiomes = (data: Buffer, count: number, kind: PalettedContainerKind): number[][] => {
+    const stream = new BinaryStream(data);
+    return Array.from({ length: count }, () => readPalettedContainer(stream, kind));
+};

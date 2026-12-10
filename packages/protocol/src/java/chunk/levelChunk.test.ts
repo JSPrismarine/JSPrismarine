@@ -5,7 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { decodeJavaPacket, encodeJavaPacket, readJavaPacketId, javaPacketId } from '../packet/JavaPacket';
 import { TABLES } from '../versions/26.3/tables';
 import { JAVA_RELEASES } from '../versions/javaReleases';
-import { decodeSections, encodeSections, LevelChunkWithLight } from './levelChunk';
+import {
+    ChunksBiomes,
+    decodeSectionBiomes,
+    decodeSections,
+    encodeSectionBiomes,
+    encodeSections,
+    LevelChunkWithLight
+} from './levelChunk';
 import { biomesKind, blockStatesKind, unpackHeightmap } from './palettedContainer';
 
 /**
@@ -74,5 +81,23 @@ describe('LevelChunkWithLight', () => {
         });
 
         expect(written.subarray(1)).toEqual(vanilla);
+    });
+});
+
+describe('ChunksBiomes', () => {
+    it("writes each column's place z first, then the biome containers of its sections", () => {
+        const plains = biomeIds.indexOf('minecraft:plains');
+        const desert = biomeIds.indexOf('minecraft:desert');
+        const sections = [
+            Array.from({ length: 64 }, (_, i) => (i === 5 ? desert : plains)),
+            new Array(64).fill(plains)
+        ];
+        const data = encodeSectionBiomes(sections, kinds.biomes);
+        const frame = encodeJavaPacket(RELEASE, ChunksBiomes, { chunks: [{ z: -1, x: 2, data }] });
+
+        // After the packet id, one column, then z -1 and x 2 as two ints.
+        expect([...frame.subarray(1, 10)]).toEqual([1, 0xff, 0xff, 0xff, 0xff, 0, 0, 0, 2]);
+        const [column] = decodeJavaPacket(RELEASE, ChunksBiomes, readJavaPacketId(frame).body).chunks;
+        expect(decodeSectionBiomes(column!.data, 2, kinds.biomes)).toEqual(sections);
     });
 });
