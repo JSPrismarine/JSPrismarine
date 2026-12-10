@@ -331,7 +331,7 @@ describe('a firework rocket in the store', () => {
                 pitch: 0,
                 onGround: false
             });
-            entity.body.inventory.setEquipment(
+            player.getInventory().setEquipment(
                 'chest',
                 new Item({ name: 'minecraft:elytra' }).withComponents({
                     'minecraft:glider': {},

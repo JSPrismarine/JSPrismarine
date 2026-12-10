@@ -32,7 +32,7 @@ import { canGlide, canStartGliding } from '@jsprismarine/prismarine/entity/glidi
 import { DamageCause } from '@jsprismarine/prismarine/entity/DamageCause';
 import type PlayerSession from '@jsprismarine/prismarine/player/PlayerSession';
 import type { Server } from '@jsprismarine/prismarine';
-import { sessionOnPrototype } from '@jsprismarine/prismarine/testing/storePlayer.test.helper';
+import { enteredStorePlayer, sessionOnPrototype } from '@jsprismarine/prismarine/testing/storePlayer.test.helper';
 import { stub } from '@jsprismarine/prismarine/testing/stub.test.helper';
 import type { Position } from '@jsprismarine/prismarine/world/Position';
 import type { World } from '@jsprismarine/prismarine/world/World';
@@ -307,9 +307,9 @@ const fallDamageScenario: BehaviorScenario<GameplaySubject> = {
 
 const elytraFlightScenario: BehaviorScenario<GameplaySubject> = {
     name: 'elytra-glide',
-    java: 'A player starts gliding only off the ground, out of water and lava, riding nothing, without Levitation and wearing a glider in the slot it equips to that one more use would not break, and stops once it lands, rides, levitates or loses its glider; water and lava stop only the start.',
+    java: 'A player starts gliding only off the ground, out of water and lava, riding nothing, without Levitation and wearing a glider in the slot it equips to that one more use would not break, and stops once it lands, rides, levitates or loses its glider; water and lava stop only the start. Every 20th tick of a glide wears the glider a point, so a glide ends on the tick after its glider is worn to its last point.',
     reference:
-        'Java Player.tryToStartFallFlying, LivingEntity.canGlide, LivingEntity.canGlideUsing and LivingEntity.updateFallFlying',
+        'Java Player.tryToStartFallFlying, LivingEntity.canGlide, LivingEntity.canGlideUsing, LivingEntity.updateFallFlying and ItemStack.hurtAndBreak',
     subjects: () => [subject('mechanic', 'elytra-flight')],
     idOf: (entry) => entry.id,
     aspects: () => ['behavior'],
@@ -349,9 +349,50 @@ const elytraFlightScenario: BehaviorScenario<GameplaySubject> = {
         ];
         const glides = refused.filter(([, body]) => canStartGliding(body)).map(([how]) => how);
         if (glides.length > 0) return `a player glides ${glides.join(', ')}, where Java's falls`;
-        return canGlide({ ...worn(elytra), onGround: true })
-            ? 'a gliding player keeps gliding once it lands'
-            : undefined;
+        if (canGlide({ ...worn(elytra), onGround: true })) return 'a gliding player keeps gliding once it lands';
+
+        if (!callsOf(living, 'updateFallFlying').some((call) => call.endsWith('.hurtAndBreak')))
+            return "Java's glide no longer wears its glider through ItemStack.hurtAndBreak";
+        return elytraWearFailure(content);
+    }
+};
+
+/**
+ * Glides a store player on the server with an elytra of `durability` and reports where the wear
+ * departs from Java's `LivingEntity.updateFallFlying`: a point on every 20th tick of the glide,
+ * and the glide over on the tick after the elytra is down to its last point.
+ */
+const elytraWearFailure = (content: ReturnType<typeof serverContent>): string | undefined => {
+    const stack = realStack();
+    const { player, entity } = enteredStorePlayer(stack);
+    try {
+        stack.runtime.applyClientMovement(entity.id, {
+            position: { x: 52_000.5, y: 200, z: 52_000.5 },
+            yaw: 0,
+            pitch: 0,
+            onGround: false
+        });
+        const inventory = player.getInventory();
+        const elytra = new Item({ name: 'minecraft:elytra', content });
+        const durability = () => inventory.equipment('chest')?.getDurability();
+        inventory.setEquipment('chest', elytra);
+        if (!stack.runtime.setPlayerGliding(player, true))
+            return 'a store player in the air with an elytra in its chest slot cannot glide';
+
+        const full = elytra.getDurability();
+        for (let tick = 1; tick < 20; tick++) stack.runtime.tick(tick);
+        if (durability() !== full) return `the elytra wore before the 20th tick of the glide, to ${durability()}`;
+        stack.runtime.tick(20);
+        if (durability() !== full - 1) return `the elytra is at ${durability()} after 20 ticks of gliding, Java ${full - 1}`;
+
+        inventory.setEquipment('chest', elytra.withDurability(2));
+        for (let tick = 21; tick <= 40; tick++) stack.runtime.tick(tick);
+        if (durability() !== 1) return `an elytra at 2 is at ${durability()} after 20 more ticks of gliding, Java 1`;
+        if (!player.isGliding()) return 'the glide ended before the elytra reached its last point';
+        stack.runtime.tick(41);
+        return player.isGliding() ? 'the glide went on with the elytra at its last point' : undefined;
+    } finally {
+        if (entity.removed === undefined) stack.runtime.remove(entity.id, 'parity elytra wear scenario complete');
     }
 };
 

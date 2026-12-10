@@ -23,6 +23,7 @@ import type { EntityPosition } from '@jsprismarine/entities';
 
 import type { ContentBlock, ContentLevelFacts, ContentPosition } from '../../content/world/adapter';
 import type { ServerContent } from '../../content/ServerContent';
+import type { EntityInventory } from '../../inventory/EntityInventory';
 import type { EntityContainer, SlotValue } from '../../inventory/slotLog';
 import { DROWNING_DAMAGE, FALL_DAMAGE, NATURAL_REGENERATION, ruleIsOn } from '../../content/world/gameRules';
 import type { PlainData } from '../../world/changelog/PlainData';
@@ -159,6 +160,11 @@ export interface PlayerParts {
      */
     restoreSlot(container: string, slot: number, value: PlainData, content: ServerContent): boolean;
     /**
+     * What the player wears and holds. The player's own inventory, which its entity's body leaves
+     * empty. Absent, the body's equipment stands for it.
+     */
+    readonly equipment?: WornEquipment;
+    /**
      * The player's ticks since rest, Java's `Stats.TIME_SINCE_REST`: a statistic the player keeps
      * beside its components, which the systems count without logging. Absent, the systems keep it.
      *
@@ -166,6 +172,9 @@ export interface PlayerParts {
      */
     readonly rest?: RestClock;
 }
+
+/** The equipment slots of an inventory, read and written. */
+export type WornEquipment = Pick<EntityInventory, 'equipment' | 'setEquipment'>;
 
 /** Reads and writes a player's ticks since rest. */
 export interface RestClock {
@@ -204,6 +213,14 @@ export class PlayerSystems {
      */
     public componentsOf(entity: DataEntity): PlayerComponents {
         return this.playerOf(entity).survival.components;
+    }
+
+    /**
+     * What a store player wears and holds: its own inventory, or the body's equipment for an
+     * entity no store player attached to.
+     */
+    public equipmentOf(entity: DataEntity): WornEquipment {
+        return this.players.get(entity)?.parts?.equipment ?? entity.body.inventory;
     }
 
     /**

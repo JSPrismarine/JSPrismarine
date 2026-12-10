@@ -1,3 +1,4 @@
+import { Gametype } from '@jsprismarine/minecraft';
 import { describe, expect, it } from 'vitest';
 
 import { Item } from '../item/Item';
@@ -69,7 +70,7 @@ describe('gliding', () => {
 
         it('starts gliding in the air with an elytra on', () => {
             const { fixture, player, entity } = airborne();
-            entity.body.inventory.setEquipment('chest', elytra());
+            player.getInventory().setEquipment('chest', elytra());
 
             expect(fixture.runtime.setPlayerGliding(player, true)).toBe(true);
             expect(player.isGliding()).toBe(true);
@@ -83,9 +84,16 @@ describe('gliding', () => {
             expect(player.isGliding()).toBe(false);
         });
 
-        it('ends the glide on the tick the player lands', () => {
+        it("reads the player's own inventory, which its entity's body leaves empty", () => {
             const { fixture, player, entity } = airborne();
             entity.body.inventory.setEquipment('chest', elytra());
+
+            expect(fixture.runtime.setPlayerGliding(player, true)).toBe(false);
+        });
+
+        it('ends the glide on the tick the player lands', () => {
+            const { fixture, player, entity } = airborne();
+            player.getInventory().setEquipment('chest', elytra());
             fixture.runtime.setPlayerGliding(player, true);
 
             fixture.runtime.tick(1);
@@ -99,6 +107,42 @@ describe('gliding', () => {
             });
             fixture.runtime.tick(2);
             expect(player.isGliding()).toBe(false);
+        });
+
+        it('wears the elytra a point on every 20th tick of the glide', () => {
+            const { fixture, player } = airborne();
+            const chest = () => player.getInventory().equipment('chest');
+            player.getInventory().setEquipment('chest', elytra().withDurability(432));
+            fixture.runtime.setPlayerGliding(player, true);
+
+            for (let tick = 1; tick < 20; tick++) fixture.runtime.tick(tick);
+            expect(chest()?.getDurability()).toBe(432);
+            fixture.runtime.tick(20);
+            expect(chest()?.getDurability()).toBe(431);
+            for (let tick = 21; tick <= 40; tick++) fixture.runtime.tick(tick);
+            expect(chest()?.getDurability()).toBe(430);
+        });
+
+        it('ends the glide once the elytra is worn to its last point', () => {
+            const { fixture, player } = airborne();
+            player.getInventory().setEquipment('chest', elytra().withDurability(2));
+            fixture.runtime.setPlayerGliding(player, true);
+
+            for (let tick = 1; tick <= 20; tick++) fixture.runtime.tick(tick);
+            expect(player.getInventory().equipment('chest')?.getDurability()).toBe(1);
+            expect(player.isGliding()).toBe(true);
+            fixture.runtime.tick(21);
+            expect(player.isGliding()).toBe(false);
+        });
+
+        it('wears no elytra of a creative player', () => {
+            const { fixture, player } = airborne();
+            player.getInventory().setEquipment('chest', elytra().withDurability(432));
+            fixture.runtime.setPlayerGamemode(player, Gametype.CREATIVE);
+            fixture.runtime.setPlayerGliding(player, true);
+
+            for (let tick = 1; tick <= 20; tick++) fixture.runtime.tick(tick);
+            expect(player.getInventory().equipment('chest')?.getDurability()).toBe(432);
         });
     });
 });

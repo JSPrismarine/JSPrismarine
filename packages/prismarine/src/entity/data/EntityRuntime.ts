@@ -95,6 +95,7 @@ import type {
 } from '@jsprismarine/entity-brains';
 import { blocksAttacks, cooldownCategoryOf, entityData, potionDurationScale, weapon } from '@jsprismarine/items';
 import type { HolderSet, ItemType } from '@jsprismarine/items';
+import { ELYTRA_DURABILITY_INTERVAL, spendDurability } from '@jsprismarine/item-behaviors';
 import { shieldDurabilityCost } from '@jsprismarine/item-behaviors/behaviors/combat';
 import type { RecipeBook } from '@jsprismarine/recipes';
 import { EXPLOSION_ENTITY_REACH } from '@jsprismarine/engine-systems';
@@ -159,7 +160,8 @@ import {
     slotForItem
 } from '../equipment';
 import type { MobEquipmentSlot } from '../equipment';
-import { canGlide, canStartGliding } from '../gliding';
+import { canGlide, canStartGliding, glidesUsing } from '../gliding';
+import { contentStackOf } from '../../item/contentStack';
 import { enchantFromProvider, enchantmentProviderSourceOf } from '../enchantmentProvider';
 import { EntityFactsLookup, javaLootIdOf, PLAYER_BOX } from './facts';
 import { fallsUnderGravity } from './gravity';
@@ -1114,6 +1116,8 @@ export class EntityRuntime implements EntityScene {
      * {@link EntityRuntime.setHitGrace}, so an undone unit puts it back.
      */
     private readonly hitGraces = new Map<number, HitGrace>();
+    /** How many ticks each gliding player has glided, Java's `LivingEntity.fallFlyTicks`. */
+    private readonly glideTicks = new Map<number, number>();
     /** The game tick each player's shield is disabled until, after an axe's blow, by player id. */
     private readonly shieldsDisabled = new Map<number, number>();
     /** The causes each `blocks_attacks` damage type set stands for, by the set written out. */
@@ -4669,28 +4673,82 @@ export class EntityRuntime implements EntityScene {
 
     /** What gliding reads about one entity: the ground, its ride, Levitation, the liquid and what it wears. */
     private glidingBodyOf(entity: DataEntity) {
-        const { conditions, statusEffects, inventory } = entity.body;
+        const { conditions, statusEffects } = entity.body;
+        const equipment = this.playerSystems.equipmentOf(entity);
         return {
             onGround: conditions.has('on_ground'),
             riding: this.rides.vehicleOf(entity.id) !== undefined,
             levitating: statusEffects.has('minecraft:levitation'),
             inLiquid: conditions.has('in_water') || conditions.has('in_lava'),
-            equipment: (slot: MobEquipmentSlot) => inventory.equipment(slot)
+            equipment: (slot: MobEquipmentSlot) => equipment.equipment(slot)
         };
     }
 
     /**
-     * Ends a player's glide once it may glide no longer: on the ground, mounted, levitating, or
-     * with its glider gone or about to break. A Java client never says it stopped, so this is
-     * the end of every Java glide. Java's glide also wears the glider every 20 ticks, which this
-     * leaves out.
+     * Runs a player's glide for one tick. It ends once the player may glide no longer: on the
+     * ground, mounted, levitating, or with its glider gone or about to break. A Java client never
+     * says it stopped, so this is the end of every Java glide. Every 20th tick of a glide wears
+     * one of the gliders that hold it up by a point, so a glider worn down to its last point ends
+     * the glide on the next tick.
      *
-     * @javaSee LivingEntity.updateFallFlying
+     * @javaSource LivingEntity.updateFallFlying
      */
     private tickGliding(entity: DataEntity): void {
         const components = this.playerSystems.componentsOf(entity);
-        if (components.get('movement.gliding') && !canGlide(this.glidingBodyOf(entity)))
+        if (!components.get('movement.gliding')) {
+            this.setGlideTicks(entity.id, undefined);
+            return;
+        }
+        const body = this.glidingBodyOf(entity);
+        if (!canGlide(body)) {
             components.set('movement.gliding', false);
+            this.setGlideTicks(entity.id, undefined);
+            return;
+        }
+        // `fallFlyTicks + 1`: Java counts the tick up after this check, in `LivingEntity.tick`.
+        const ticks = (this.glideTicks.get(entity.id) ?? 0) + 1;
+        if (ticks % ELYTRA_DURABILITY_INTERVAL === 0) {
+            const gliders = MOB_EQUIPMENT_SLOTS.filter((slot) => {
+                const stack = body.equipment(slot);
+                return stack !== null && glidesUsing(stack, slot);
+            });
+            const slot = gliders[this.world.random.nextInt(gliders.length)];
+            if (slot !== undefined) this.wearEquipment(entity, slot, 1);
+        }
+        this.setGlideTicks(entity.id, ticks);
+    }
+
+    /** Writes a player's glide ticks, with an undo as {@link EntityRuntime.setHitGrace} has. */
+    private setGlideTicks(id: number, ticks: number | undefined): void {
+        const before = this.glideTicks.get(id);
+        if (before === ticks) return;
+        if (ticks === undefined) this.glideTicks.delete(id);
+        else this.glideTicks.set(id, ticks);
+        this.store.undoWith(() => {
+            if (before === undefined) this.glideTicks.delete(id);
+            else this.glideTicks.set(id, before);
+        });
+    }
+
+    /**
+     * Spends durability of what a player wears in a slot, as Java's `ItemStack.hurtAndBreak` does:
+     * Unbreaking may save the point, a creative player's stack never wears, and a stack worn
+     * through breaks. A stack the content has no item type for wears the whole amount.
+     */
+    private wearEquipment(entity: DataEntity, slot: MobEquipmentSlot, amount: number): void {
+        if (this.playerSystems.componentsOf(entity).get('abilities.gamemode') === Gametype.CREATIVE) return;
+        const equipment = this.playerSystems.equipmentOf(entity);
+        const worn = equipment.equipment(slot);
+        if (worn === null || worn.getMaxDurability() <= 0) return;
+        const stack = contentStackOf(this.content(), worn);
+        const spent =
+            stack === undefined
+                ? amount
+                : spendDurability(stack, amount, { random: () => this.world.random.nextFloat() }).amount;
+        if (spent <= 0) return;
+        const left = worn.getDurability() - spent;
+        // A copy written into the slot, so the change log hears it; worn through, it breaks.
+        equipment.setEquipment(slot, left <= 0 ? null : worn.withDurability(left));
     }
 
     /** Writes whether a store player is sneaking, as its client reports it. */

@@ -216,6 +216,7 @@ export class StorePlayer implements PlayerRecordSource, PlayerRecordTarget {
             shownForm: () => this.shownForm(),
             restoreField: (field, value) => this.restoreField(field, value),
             restoreSlot: (container, slot, value, content) => this.restoreSlot(container, slot, value, content),
+            equipment: this.inventory,
             rest: {
                 get: () => this.getTimeSinceRest(),
                 set: (ticks) => this.setTimeSinceRest(ticks)
