@@ -1,4 +1,5 @@
 import type { EntityPosition } from '@jsprismarine/entities';
+import { DROWNED_GO_TO_BEACH } from '@jsprismarine/entity-goals/goals/drownedBeach';
 import type { NavigationView } from '@jsprismarine/entity-goals/navigation/view';
 import type { BlockQuery, GoalMob, GoalWorld } from '@jsprismarine/entity-goals/world';
 import { item_tags, java_entity_navigation } from '@jsprismarine/bedrock-data';
@@ -2422,6 +2423,12 @@ const KILLER_BUNNY_GOALS: ReadonlySet<string> = new Set([
  */
 const GOAL_COUNTERPARTS: Readonly<Record<string, readonly string[]>> = {
     MoveToBlockGoal: ['move_to_block'],
+    // The block a `MoveToBlockGoal` walks to, and what the mob does there, is its subclass's.
+    Fox$FoxEatBerriesGoal: ['raid_garden'],
+    Rabbit$RaidGardenGoal: ['raid_garden'],
+    Strider$StriderGoToLavaGoal: ['move_to_liquid'],
+    Turtle$TurtleLayEggGoal: ['lay_egg'],
+    Drowned$DrownedGoToBeachGoal: [DROWNED_GO_TO_BEACH],
     MoveThroughVillageGoal: ['move_through_village'],
     Raider$RaiderMoveThroughVillageGoal: ['move_to_village'],
     Raider$HoldGroundAttackGoal: ['hold_ground'],
@@ -2438,14 +2445,18 @@ const GOAL_COUNTERPARTS: Readonly<Record<string, readonly string[]>> = {
     Bee$BeeEnterHiveGoal: ['go_home']
 };
 
-/** The Bedrock goals a comparison pairs with a Java goal, by the Java classes each one names. */
+/**
+ * The Bedrock goals a comparison pairs with a Java goal, by the Java classes each one names, and
+ * the counterparts of its own class, or else of the vanilla goal it is. A goal the server has no
+ * Bedrock name for carries its full component name.
+ */
 const pairedComponents = (goal: JavaGoal): readonly string[] =>
     [
         ...comparisons
             .filter((comparison) => comparison.javaClasses.length > 0 && isGoal(goal, comparison.javaClasses))
             .flatMap((comparison) => [comparison.aspect, ...(EQUIVALENT_GOALS[comparison.aspect] ?? [])]),
-        ...(GOAL_COUNTERPARTS[goal.goal] ?? [])
-    ].map((aspect) => `${PREFIX}${aspect}`);
+        ...(GOAL_COUNTERPARTS[goal.classes[0] ?? goal.goal] ?? GOAL_COUNTERPARTS[goal.goal] ?? [])
+    ].map((aspect) => (aspect.includes(':') ? aspect : `${PREFIX}${aspect}`));
 
 /** The shared-goal scenarios: one per Bedrock goal this theme compares, and the brain mobs' check. */
 export const goalScenarios: readonly BehaviorScenario<EntitySubject>[] = [

@@ -2123,11 +2123,6 @@
             "reason": "A body in open air falls by its Java gravity: a living one moves by its velocity before gravity and the 0.98 drag apply, a hovering flyer stays put, and a non-living one gains its class's default gravity on the first tick. Observed: no Java class is known for minecraft:ice_ball.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
         },
-        "goal-breed:minecraft:camel": {
-            "kind": "defect",
-            "reason": "An animal in love walks to a partner within 8 blocks at its BreedGoal speed. Observed: Java's minecraft:camel registers no BreedGoal, but the server runs minecraft:behavior.breed. Tracked in #3657.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
-        },
         "goal-controlled_by_player:minecraft:pig": {
             "kind": "intentional",
             "reason": "A ridden pig or strider is a driven vehicle: the Bedrock client simulates the steering and reports the movement, which docs/data-driven/parity.md excludes as client-predicted simulation (category 3), so the server's goal does not move it.",
@@ -2137,81 +2132,6 @@
             "kind": "intentional",
             "reason": "A ridden pig or strider is a driven vehicle: the Bedrock client simulates the steering and reports the movement, which docs/data-driven/parity.md excludes as client-predicted simulation (category 3), so the server's goal does not move it.",
             "reference": "Java Pig.getRiddenInput and Strider.getRiddenInput (ItemSteerable: the rider holds the steering stick); issue #3131 if it differs"
-        },
-        "goal-float:minecraft:camel": {
-            "kind": "defect",
-            "reason": "A mob in deep water jumps on a 0.8 chance every tick. Observed: Java's minecraft:camel registers no FloatGoal, but the server runs minecraft:behavior.float. Tracked in #3657.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
-        },
-        "goal-float:minecraft:camel_husk": {
-            "kind": "defect",
-            "reason": "A mob in deep water jumps on a 0.8 chance every tick. Observed: Java's minecraft:camel_husk registers no FloatGoal, but the server runs minecraft:behavior.float. Tracked in #3657.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
-        },
-        "goal-follow-parent:minecraft:camel": {
-            "kind": "defect",
-            "reason": "A baby walks to an adult of its type that is 3 or more blocks away, at its FollowParentGoal speed. Observed: Java's minecraft:camel registers no FollowParentGoal, but the server runs minecraft:behavior.follow_parent. Tracked in #3657.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
-        },
-        "goal-look-at-player:minecraft:camel": {
-            "kind": "defect",
-            "reason": "A mob looks at a player within its LookAtPlayerGoal distance, starting on its probability per selector tick and holding the look for 40 + nextInt(40) ticks. Observed: Java's minecraft:camel registers no LookAtPlayerGoal, but the server runs minecraft:behavior.look_at_player. Tracked in #3657.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
-        },
-        "goal-look-at-player:minecraft:camel_husk": {
-            "kind": "defect",
-            "reason": "A mob looks at a player within its LookAtPlayerGoal distance, starting on its probability per selector tick and holding the look for 40 + nextInt(40) ticks. Observed: Java's minecraft:camel_husk registers no LookAtPlayerGoal, but the server runs minecraft:behavior.look_at_player. Tracked in #3657.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
-        },
-        "goal-panic:minecraft:camel": {
-            "kind": "defect",
-            "reason": "A mob panics at its PanicGoal speed when a damage type in its panic tag hurts it, the default being Java's panic_causes tag, which a mob's hit is in and a fall is not. Observed: Java's minecraft:camel registers no PanicGoal, but the server runs minecraft:behavior.panic. Tracked in #3657.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
-        },
-        "goal-random-look-around:minecraft:camel": {
-            "kind": "defect",
-            "reason": "A mob glances in a random direction on a 0.02 chance per tick and holds it for 20 + nextInt(20) ticks. Observed: Java's minecraft:camel registers no RandomLookAroundGoal, but the server runs minecraft:behavior.random_look_around. Tracked in #3657.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
-        },
-        "goal-random-look-around:minecraft:camel_husk": {
-            "kind": "defect",
-            "reason": "A mob glances in a random direction on a 0.02 chance per tick and holds it for 20 + nextInt(20) ticks. Observed: Java's minecraft:camel_husk registers no RandomLookAroundGoal, but the server runs minecraft:behavior.random_look_around. Tracked in #3657.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
-        },
-        "goal-random-stroll:minecraft:camel": {
-            "kind": "defect",
-            "reason": "A mob starts a random stroll on one selector tick in reducedTickDelay(interval), interval 120 unless the mob sets one, and walks at its goal speed modifier. Observed: Java's minecraft:camel registers no RandomStrollGoal, but the server runs minecraft:behavior.random_stroll. Tracked in #3657.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
-        },
-        "goal-random-stroll:minecraft:camel_husk": {
-            "kind": "defect",
-            "reason": "A mob starts a random stroll on one selector tick in reducedTickDelay(interval), interval 120 unless the mob sets one, and walks at its goal speed modifier. Observed: Java's minecraft:camel_husk registers no RandomStrollGoal, but the server runs minecraft:behavior.random_stroll. Tracked in #3657.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
-        },
-        "goal-tempt:minecraft:camel": {
-            "kind": "defect",
-            "reason": "A mob follows a player within its tempt_range attribute who holds an item its TemptGoal accepts, at the goal's speed. Observed: Java's minecraft:camel registers no TemptGoal, but the server runs minecraft:behavior.tempt. Tracked in #3657.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
-        },
-        "goal-tempt:minecraft:camel_husk": {
-            "kind": "defect",
-            "reason": "A mob follows a player within its tempt_range attribute who holds an item its TemptGoal accepts, at the goal's speed. Observed: Java's minecraft:camel_husk registers no TemptGoal, but the server runs minecraft:behavior.tempt. Tracked in #3657.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
-        },
-        "java-goal-runs:minecraft:drowned/MoveToBlockGoal": {
-            "kind": "defect",
-            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:drowned runs none of minecraft:behavior.move_to_block for Java's Drowned$DrownedGoToBeachGoal. Tracked in #3518.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
-        },
-        "java-goal-runs:minecraft:fox/MoveToBlockGoal": {
-            "kind": "defect",
-            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:fox runs none of minecraft:behavior.move_to_block for Java's Fox$FoxEatBerriesGoal. Tracked in #3518.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
-        },
-        "java-goal-runs:minecraft:husk/MoveThroughVillageGoal": {
-            "kind": "defect",
-            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:husk runs none of minecraft:behavior.move_through_village for Java's MoveThroughVillageGoal. Tracked in #3518.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
         },
         "java-goal-runs:minecraft:mule/BreedGoal": {
             "kind": "intentional",
@@ -2228,11 +2148,6 @@
             "reason": "Java's Rabbit.setVariant adds this goal only to The Killer Bunny, its EVIL variant, which Bedrock does not have.",
             "reference": "Java Mob.registerGoals, read from the pinned jar"
         },
-        "java-goal-runs:minecraft:rabbit/MoveToBlockGoal": {
-            "kind": "defect",
-            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:rabbit runs none of minecraft:behavior.move_to_block for Java's Rabbit$RaidGardenGoal. Tracked in #3518.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
-        },
         "java-goal-runs:minecraft:rabbit/NearestAttackableTargetGoal": {
             "kind": "intentional",
             "reason": "Java's Rabbit.setVariant adds this goal only to The Killer Bunny, its EVIL variant, which Bedrock does not have.",
@@ -2243,35 +2158,10 @@
             "reason": "Java registers a BreedGoal for this horse, but its canMate is always false, so the goal never runs and leaving it out changes nothing.",
             "reference": "Java Mob.registerGoals, read from the pinned jar"
         },
-        "java-goal-runs:minecraft:strider/MoveToBlockGoal": {
-            "kind": "defect",
-            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:strider runs none of minecraft:behavior.move_to_block for Java's Strider$StriderGoToLavaGoal. Tracked in #3518.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
-        },
-        "java-goal-runs:minecraft:turtle/MoveToBlockGoal": {
-            "kind": "defect",
-            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:turtle runs none of minecraft:behavior.move_to_block for Java's Turtle$TurtleLayEggGoal. Tracked in #3518.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
-        },
-        "java-goal-runs:minecraft:vindicator/Raider$HoldGroundAttackGoal": {
-            "kind": "defect",
-            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:vindicator runs none of minecraft:behavior.hold_ground for Java's Raider$HoldGroundAttackGoal. Tracked in #3518.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
-        },
         "java-goal-runs:minecraft:zombie_horse/BreedGoal": {
             "kind": "intentional",
             "reason": "Java registers a BreedGoal for this horse, but its canMate is always false, so the goal never runs and leaving it out changes nothing.",
             "reference": "Java Mob.registerGoals, read from the pinned jar"
-        },
-        "java-goal-runs:minecraft:zombie_villager/MoveThroughVillageGoal": {
-            "kind": "defect",
-            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:zombie_villager_v2 runs none of minecraft:behavior.move_through_village for Java's MoveThroughVillageGoal. Tracked in #3518.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
-        },
-        "java-goal-runs:minecraft:zombie/MoveThroughVillageGoal": {
-            "kind": "defect",
-            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:zombie runs none of minecraft:behavior.move_through_village for Java's MoveThroughVillageGoal. Tracked in #3518.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
         },
         "jump-apex:minecraft:dolphin": {
             "kind": "intentional",
