@@ -165,6 +165,17 @@ export const javaBedrockPairs = (manifest: PairedSources): JavaBedrockPair[] => 
 export const javaBedrockPair = (release: string = javaServerCacheFolder): JavaBedrockPair | undefined =>
     javaBedrockPairs(sources).find((pair) => pair.java === release);
 
+/**
+ * The pinned Java release whose mapping and item tables are generated for the default Bedrock
+ * protocol, {@link defaultProtocolVersion}, and so the release a package's unqualified table
+ * exports read. It is the default Java release unless that release declares a `bedrockProtocol`
+ * of its own, as one promoted ahead of the Bedrock default does.
+ *
+ * @returns The release, or `undefined` when no pinned release pairs with the default protocol.
+ */
+export const javaReleaseOfDefaultProtocol = (): string | undefined =>
+    pinnedJavaReleases.find((release) => javaBedrockPair(release)?.protocol === defaultProtocolVersion);
+
 /** The file `datagen:java` writes beside a generated datapack's `pack.mcmeta`. */
 export const GENERATED_JAVA_VERSION_FILE = 'version.json';
 

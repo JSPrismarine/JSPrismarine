@@ -208,11 +208,16 @@ hardness, blast resistance, friction, speed and jump factors, bounce restitution
 reduction, light emission and dampening, correct-tool requirement,
 random tick, push reaction, fire odds, and the block's Java `MapColor`, which a map draws it with
 unless the map's fluid rule draws the water it holds instead - keyed by Bedrock block state, the server's identity.
-The table is flattened from the Java 26.3 jar dump golden in `@jsprismarine/bedrock-data` through
-the block mapping; regenerate it with:
+Each pinned Java release has its own table under `src/tables/<release>/`, flattened from that
+release's jar dump golden in `@jsprismarine/bedrock-data` through the block mapping. The
+unqualified exports read the release paired with the Bedrock default.
+`blockPropertiesOfRelease(release)` reads another release's table, as a server whose world runs
+that release does for its map colors: 26.4 draws a spruce wall hanging sign as `podzol` where 26.3
+draws it as `wood`. Regenerate a release's table, and `src/tables/blockPropertyTables.ts`, which
+lists every release's, with:
 
 ```sh
-pnpm --filter @jsprismarine/mapping run generate:block-properties
+pnpm --filter @jsprismarine/mapping run generate:block-properties --java <release>
 ```
 
 It needs only committed inputs, no fetched sources. Bedrock-only blocks with no Java source

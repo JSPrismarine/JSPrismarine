@@ -1,14 +1,17 @@
 import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 
-import { defaultProtocolVersion, javaBedrockPair, pinnedJavaReleases } from '@jsprismarine/bedrock-data/sources';
+import { javaReleaseOfDefaultProtocol, pinnedJavaReleases } from '@jsprismarine/bedrock-data/sources';
+import { MappingErrors } from '@jsprismarine/errors/mapping';
 import { blockPaletteSnapshotPath } from '@jsprismarine/minecraft/datagen/paths';
 
 import {
     BEDROCK_ONLY_BLOCKS,
     BLOCK_PROPERTY_CONFLICTS,
     BLOCK_PROPERTY_VERSIONS,
-    bedrockBlockPropertiesOf
+    bedrockBlockPropertiesOf,
+    blockPropertiesOfRelease
 } from './blockProperties';
 import blockPropertiesJson from './tables/26.4/blockProperties.json';
 
@@ -27,10 +30,7 @@ const table = blockPropertiesJson as unknown as {
 describe('the flattened block property table', () => {
     it('pins the version pair the goldens were dumped from', () => {
         // The package exports the tables of the Java release paired with the Bedrock default.
-        const paired = pinnedJavaReleases.find(
-            (release) => javaBedrockPair(release)?.protocol === defaultProtocolVersion
-        );
-        expect(BLOCK_PROPERTY_VERSIONS.javaVersion).toBe(paired);
+        expect(BLOCK_PROPERTY_VERSIONS.javaVersion).toBe(javaReleaseOfDefaultProtocol());
         expect(BLOCK_PROPERTY_VERSIONS.bedrockVersion).toBe(palette.minecraftVersion);
     });
 
@@ -169,5 +169,55 @@ describe('bedrockBlockPropertiesOf', () => {
         expect(bedrockBlockPropertiesOf('minecraft:sea_pickle', { cluster_count: 3, dead_bit: 1 })?.lightEmission).toBe(
             0
         );
+    });
+});
+
+describe('blockPropertiesOfRelease', () => {
+    /** The release the unqualified lookups read, and the oldest other pinned release, if any. */
+    const defaultRelease = BLOCK_PROPERTY_VERSIONS.javaVersion;
+    const olderRelease = pinnedJavaReleases.find((release) => release !== defaultRelease);
+
+    it("holds a table for every pinned Java release, dumped from that release's jar", () => {
+        for (const release of pinnedJavaReleases) {
+            expect(blockPropertiesOfRelease(release).javaVersion, release).toBe(release);
+        }
+    });
+
+    it('refuses a release with no table rather than reading another release', () => {
+        expect(() => blockPropertiesOfRelease('1.0')).toThrow(MappingErrors.NoBlockPropertyTable);
+    });
+
+    it.skipIf(olderRelease === undefined)("answers a block state with the release's own value", () => {
+        const older = blockPropertiesOfRelease(olderRelease ?? defaultRelease);
+        const current = blockPropertiesOfRelease(defaultRelease);
+        // A state the two releases give different properties, as 26.4 gives a spruce wall hanging
+        // sign podzol's map color where 26.3 gives it wood's. A block's state overrides name every
+        // state its row varies by.
+        const differing = Object.keys(palette.states)
+            .flatMap((name) =>
+                [
+                    ...Object.keys(older.stateOverridesOf(name) ?? {}),
+                    ...Object.keys(current.stateOverridesOf(name) ?? {})
+                ].map((key) => ({
+                    name,
+                    states: Object.fromEntries(key.split(',').map((pair) => pair.split('=', 2)))
+                }))
+            )
+            .find(({ name, states }) => {
+                const before = older.propertiesOf(name, states);
+                return before !== undefined && !isDeepStrictEqual(before, current.propertiesOf(name, states));
+            });
+
+        expect(differing, 'a block state the releases give different properties').toBeDefined();
+        if (differing === undefined) return;
+        const unqualified = bedrockBlockPropertiesOf(differing.name, differing.states);
+        expect(current.propertiesOf(differing.name, differing.states)).toEqual(unqualified);
+        expect(older.propertiesOf(differing.name, differing.states)).not.toEqual(unqualified);
+    });
+
+    it('reads the default release for the unqualified lookups', () => {
+        const table = blockPropertiesOfRelease(defaultRelease);
+        expect(table.propertiesOf('minecraft:blue_ice')).toEqual(bedrockBlockPropertiesOf('minecraft:blue_ice'));
+        expect(table.bedrockOnly).toBe(BEDROCK_ONLY_BLOCKS);
     });
 });

@@ -32,7 +32,9 @@ export {
     BLOCK_PROPERTY_VERSIONS,
     bedrockBlockPropertiesOf,
     bedrockBlockStateOverridesOf,
-    type BedrockBlockProperties
+    blockPropertiesOfRelease,
+    type BedrockBlockProperties,
+    type ReleaseBlockProperties
 } from './blockProperties';
 export {
     BLOCK_SUPPORT_JAVA_VERSION,

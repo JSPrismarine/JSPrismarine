@@ -9,6 +9,7 @@ import type { PairedSources } from './sources';
 import {
     javaBedrockPair,
     javaBedrockPairs,
+    javaReleaseOfDefaultProtocol,
     javaReleaseUnderTest,
     javaServerCacheFolder,
     pinnedJavaReleases,
@@ -137,6 +138,14 @@ describe('javaBedrockPair', () => {
 
     it('has no pair for a release sources.json does not pin', () => {
         expect(javaBedrockPair('1.21')).toBeUndefined();
+    });
+});
+
+describe('javaReleaseOfDefaultProtocol', () => {
+    it('is the pinned release paired with the default Bedrock protocol', () => {
+        const release = javaReleaseOfDefaultProtocol();
+        expect(release).toBeDefined();
+        expect(javaBedrockPair(release)?.protocol).toBe(sources.bds.defaultProtocolVersion);
     });
 });
 

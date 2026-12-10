@@ -204,12 +204,15 @@ any Java identifier has neither a mapping nor a reviewed loss entry, or when any
 state is missing from the pinned palette.
 
 ```sh
-pnpm --filter @jsprismarine/mapping run generate:block-properties
+pnpm --filter @jsprismarine/mapping run generate:block-properties --java <release>
 ```
 
-flattens the Java block property golden through the block mapping into
-`packages/mapping/src/tables/<release>/blockProperties.json`, keyed by Bedrock state. It needs only committed
-inputs, no fetched sources.
+flattens the release's Java block property golden through the block mapping into
+`packages/mapping/src/tables/<release>/blockProperties.json`, keyed by Bedrock state, for the
+default release when `--java` is absent. It then rewrites
+`packages/mapping/src/tables/blockPropertyTables.ts`, which imports every pinned release's table,
+so `blockPropertiesOfRelease` can read the release a world runs. It needs only committed inputs,
+no fetched sources.
 
 ```sh
 pnpm --filter @jsprismarine/mapping run generate:block-support
