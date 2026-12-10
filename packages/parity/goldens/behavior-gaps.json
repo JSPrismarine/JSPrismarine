@@ -4211,11 +4211,6 @@
             "kind": "deferred",
             "reason": "The server does not award this statistic or criterion yet.",
             "reference": "issue #3866"
-        },
-        "villager-profession-trades:minecraft:mason": {
-            "kind": "defect",
-            "reason": "Every Java villager profession that trades has a trade table on the server. Observed: no trade table is named for the minecraft:mason profession.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4266"
         }
     },
     "items.behavior": {

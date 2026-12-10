@@ -59,6 +59,7 @@ import type { BehaviorScenario } from './behaviorScenarios.ts';
 import { measureScenarios, reportCoverage, scenarioGroup } from './behaviorScenarios.ts';
 import { FAMILIES } from './families.ts';
 import { javaClassChain, javaEntityClassName } from './entityScenarios/javaEntityCode.ts';
+import { field, mappedEntity } from './entityScenarios/subjects.ts';
 import { javaEntityClasses } from './javaEntityClasses.ts';
 import { gameplayAspects, gameplayId, javaDatapackEntries, javaGameplayUniverse } from './javaGameplay.ts';
 import { experienceOrbScenarios } from './experienceOrbScenarios.ts';
@@ -118,7 +119,7 @@ interface Mechanic {
 
 const REGISTERED_RULES: ReadonlySet<string> = new Set(Object.values(GameRules).map((name) => name.toLowerCase()));
 
-/** Java's profession ids, which the Bedrock trade table files spell without the underscore Java does. */
+/** Java's profession ids, which name the Bedrock villager's component group for each profession. */
 const JAVA_PROFESSIONS = [
     'armorer',
     'butcher',
@@ -134,8 +135,6 @@ const JAVA_PROFESSIONS = [
     'toolsmith',
     'weaponsmith'
 ] as const;
-
-const normalized = (name: string): string => name.replaceAll('_', '').toLowerCase();
 
 const gameRuleScenario: BehaviorScenario<Mechanic> = {
     name: 'game-rule',
@@ -172,11 +171,18 @@ const professionScenario: BehaviorScenario<Mechanic> = {
     idOf: (profession) => profession.id,
     covers: () => undefined,
     run: (profession) => {
-        const wanted = normalized(profession.id.replace('minecraft:', ''));
-        const tables = [...serverContent().definitions.tradeTables.keys()].map((path) =>
-            normalized(path.replace(/^.*\//, '').replace(/_trades\.json$/, ''))
-        );
-        return tables.includes(wanted) ? undefined : `no trade table is named for the ${profession.id} profession`;
+        // The Bedrock villager names a group for each profession, and that group's trade table
+        // names the file, which is not always the profession's name: the mason's is stone_mason.
+        const content = serverContent();
+        const villager = mappedEntity('minecraft:villager');
+        const group = content.entities.registry
+            .get(villager?.bedrock ?? '')
+            ?.entity.componentGroups.get(profession.id.replace('minecraft:', ''));
+        const table = field(group?.get('minecraft:economy_trade_table'), 'table');
+        if (typeof table !== 'string') return `the villager has no trade table for the ${profession.id} profession`;
+        return content.tradeTables.has(table)
+            ? undefined
+            : `the server loads no ${table} for the ${profession.id} profession`;
     }
 };
 
