@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { brandAssets, brandAssetsDir, icoFile, renderPng, siteIconHead, siteIcons } from './brand-assets.mts';
 import { repoRoot } from './project.mts';
@@ -35,16 +35,20 @@ describe('brand assets', () => {
         expect(file, `Run \`pnpm --filter @jsprismarine/docs run brand:assets\` to rewrite ${name}`).toBe(contents);
     });
 
-    // Read the RGBA buffer directly: a fresh array per pixel and a `Math.min(...columns)` spread
-    // over ~70k entries made this crawl past Vitest's 5s default on a contended host (#4228).
-    it('centers the mark on the tile with half its width clear on every side', { timeout: 30_000 }, () => {
-        const size = 376;
+    const size = 376;
+    let left = 0;
+    let right = 0;
+    let top = 0;
+    let bottom = 0;
+
+    // Rendering and scanning the tile is CPU-bound, so it runs once in a hook with room for a
+    // loaded host, and the test only reads the bounds (#4228). The scan reads the RGBA buffer
+    // directly: a fresh array per pixel made it crawl on a contended host.
+    beforeAll(() => {
         const { width, pixels } = decode(renderPng(prismTileSvg(), size));
         const forest = [...hexRgb(palette.forest.hex), 255];
-        let left = width;
-        let right = 0;
-        let top = size;
-        let bottom = 0;
+        left = width;
+        top = size;
         for (let y = 0; y < size; y++) {
             for (let x = 0; x < size; x++) {
                 const offset = (y * width + x) * 4;
@@ -57,6 +61,9 @@ describe('brand assets', () => {
                 }
             }
         }
+    }, 30_000);
+
+    it('centers the mark on the tile with half its width clear on every side', () => {
         expect(right - left).toBeCloseTo(size / 2, -1);
         expect(left).toBeCloseTo(size - right, -1);
         expect(top).toBeCloseTo(size - bottom, -1);
@@ -64,9 +71,14 @@ describe('brand assets', () => {
 });
 
 describe('icoFile', () => {
+    let images: { size: number; png: Uint8Array }[] = [];
+
     // Rendering three PNGs with Resvg is CPU-bound; allow for a loaded host (#4228).
-    it('lists each PNG in the directory with its size, length and offset', { timeout: 30_000 }, () => {
-        const images = [16, 32, 256].map((size) => ({ size, png: renderPng(prismTileSvg(), size) }));
+    beforeAll(() => {
+        images = [16, 32, 256].map((size) => ({ size, png: renderPng(prismTileSvg(), size) }));
+    }, 30_000);
+
+    it('lists each PNG in the directory with its size, length and offset', () => {
         const ico = icoFile(images);
         expect(ico.readUInt16LE(0)).toBe(0);
         expect(ico.readUInt16LE(2)).toBe(1);
