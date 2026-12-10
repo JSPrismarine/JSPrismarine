@@ -919,6 +919,19 @@ describe('buttonFamily: arrows', () => {
 });
 
 describe('redstoneFamily sculk sensors', () => {
+    it.each([
+        ['minecraft:sculk_sensor', 30],
+        ['minecraft:calibrated_sculk_sensor', 10]
+    ])('keeps %s active for %i ticks, then cools it down for 10, as Java does', (identifier, activeTicks) => {
+        const harness = bindFamily(redstoneFamily, identifier);
+        harness.dimension.set(origin, identifier, { sculk_sensor_phase: 0 });
+
+        harness.standOn(origin);
+        expect(harness.dimension.scheduled.at(-1)).toEqual({ position: origin, delay: activeTicks });
+        harness.tick(origin);
+        expect(harness.dimension.scheduled.at(-1)).toEqual({ position: origin, delay: 10 });
+    });
+
     it.each(['minecraft:sculk_sensor', 'minecraft:calibrated_sculk_sensor'])(
         'sets off %s for what stands on it and walks it back to rest',
         (identifier) => {
