@@ -938,9 +938,17 @@ const soundDefinitionsPath = join(samplesDir, '../../resource_pack/sounds/sound_
 const bedrockSoundDefinitions = readJson(soundDefinitionsPath) as { sound_definitions: Record<string, unknown> };
 const bedrockSoundNames = new Set(Object.keys(bedrockSoundDefinitions.sound_definitions));
 const javaSounds = Object.keys(javaRegistries['minecraft:sound_event']?.entries ?? {}).sort();
+/**
+ * The Bedrock definition a music disc's song plays as when Geyser's tables predate it: Java's
+ * `music_disc.<song>` is Bedrock's `record.<song>`, as every disc Geyser maps is.
+ */
+const discRecord = (javaId: string): string | undefined => {
+    const song = /^minecraft:music_disc\.(.+)$/.exec(javaId)?.[1];
+    return song === undefined ? undefined : `record.${song}`;
+};
 const soundsTable: Record<string, string> = {};
 for (const javaId of javaSounds) {
-    const bedrockName = geyserSounds[javaId.replace(/^minecraft:/, '')]?.playsound_mapping;
+    const bedrockName = geyserSounds[javaId.replace(/^minecraft:/, '')]?.playsound_mapping ?? discRecord(javaId);
     // A Java sound Geyser names no Bedrock definition for, or one the pinned resource pack
     // does not define, has nothing a Bedrock client can play by name, so it is left out.
     if (bedrockName === undefined || !bedrockSoundNames.has(bedrockName)) continue;
@@ -949,7 +957,7 @@ for (const javaId of javaSounds) {
 
 writeTable('sounds.json', {
     $notice: notice(
-        `Java ${javaVersion} sound events to the Bedrock ${bedrockVersion} sound definitions a PlaySound packet names: GeyserMC sounds.json's playsound mappings, kept where the bedrock-samples resource pack defines the sound. A Java sound event missing here has no Bedrock sound by name.`
+        `Java ${javaVersion} sound events to the Bedrock ${bedrockVersion} sound definitions a PlaySound packet names: GeyserMC sounds.json's playsound mappings, and record.<song> for a music disc Geyser predates, kept where the bedrock-samples resource pack defines the sound. A Java sound event missing here has no Bedrock sound by name.`
     ),
     javaVersion,
     bedrockVersion,
