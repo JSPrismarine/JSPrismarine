@@ -2359,6 +2359,8 @@ export const mobGoalScenarios: readonly BehaviorScenario<EntitySubject>[] = [
     }),
     goalScenario({
         goals: ['move_through_village'],
+        // A zombie's `MoveThroughVillageGoal` walks the village only at night, which this does not measure.
+        entities: ['minecraft:iron_golem'],
         java: 'An iron golem strolls around its village at any time of day.',
         reference:
             'Java IronGolem.registerGoals (GolemRandomStrollInVillageGoal(this, 0.6), with no time of day condition)',
