@@ -4852,54 +4852,10 @@
         }
     },
     "scripting.commands": {},
-    "scripting.components": {
-        "bds-record:custom-components": {
-            "kind": "defect",
-            "reason": "A hook that is not a function is refused with the TypeError worded on one line, \"Native type conversion failed. Interface property ['onPlace'] expected type: … (failed parsing interface to Function argument [1]).\", where BDS names the interface and the function across three lines (issue #4258). /setblock of the block already standing there counts no success, as on BDS, and every registration, other error and hook, with its event, parameters and tick, matches BDS.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
-        }
-    },
-    "scripting.debug": {
-        "bds-record:debug-shapes": {
-            "kind": "defect",
-            "reason": "Each debug shape class starts with BDS's defaults and keeps what its setters are given, debugDrawer.addShape, removeShape, removeAll and a shape's remove decide where it is drawn, and a drawn shape's timeLeft counts down by a tick each tick until the drawer drops it. Observed: observation 16 differs: BDS recorded {\"pack\":\"shapes\",\"seq\":16,\"tick\":0,\"event\":\"new DebugBox with a string\",\"error\":\"TypeError: Native variant type conversion failed.\\nFunction argument [0] ('location') in function 'DebugBox' expected type: DimensionLocation | Vector3.\"}, JSPrismarine recorded {\"pack\":\"shapes\",\"seq\":16,\"tick\":0,\"event\":\"new DebugBox with a string\",\"error\":\"TypeError: Native variant type conversion failed. Function argument [0] expected type: DimensionLocation | Vector3\"} (81 observations on BDS, 81 on JSPrismarine).",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
-        },
-        "bds-record:primitive-shapes": {
-            "kind": "defect",
-            "reason": "A TextPrimitive starts with BDS's defaults and keeps what its setters are given, and world.primitiveShapesManager draws, lists, filters and removes texts. Observed: observation 5 differs: BDS recorded {\"pack\":\"text\",\"seq\":5,\"tick\":0,\"event\":\"a new text of a bad location\",\"error\":\"TypeError: Native variant type conversion failed.\\nFunction argument [0] ('location') in function 'TextPrimitive' expected type: DimensionLocation | Vector3.\"}, JSPrismarine recorded {\"pack\":\"text\",\"seq\":5,\"tick\":0,\"event\":\"a new text of a bad location\",\"error\":\"TypeError: Native variant type conversion failed. Function argument [0] expected type: DimensionLocation | Vector3\"} (22 observations on BDS, 22 on JSPrismarine).",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
-        }
-    },
-    "scripting.engine": {
-        "bds-record:argument-errors": {
-            "kind": "defect",
-            "reason": "A member checks its arguments against the metadata before it runs, and throws a fixed TypeError, ArgumentOutOfBoundsError or ReferenceError for a wrong type, a wrong count, a value out of bounds and a class with no constructor. Observed: observation 1 differs: BDS recorded {\"pack\":\"args\",\"seq\":1,\"tick\":0,\"event\":\"system.run with a number\",\"error\":\"TypeError: Native type conversion failed.\\nFunction argument [0] ('callback') in function 'System::run' expected type: Closure: () => void.\"}, JSPrismarine recorded {\"pack\":\"args\",\"seq\":1,\"tick\":0,\"event\":\"system.run with a number\",\"error\":\"TypeError: Native type conversion failed. Function argument [0] expected type: Closure: () => void\"} (21 observations on BDS, 21 on JSPrismarine).",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
-        },
-        "bds-record:globals": {
-            "kind": "defect",
-            "reason": "A script's global object holds the names BDS's QuickJS defines plus the host's console and print, each built-in has only the members that QuickJS release has, and eval, Function from a string, the regular expression v flag and unbounded recursion fail with fixed errors. Observed: observation 16 differs: BDS recorded {\"pack\":\"engine\",\"seq\":16,\"tick\":0,\"event\":\"members Function\",\"value\":{\"own\":[\"length\",\"name\",\"prototype\"],\"prototype\":[\"[Symbol.hasInstance]\",\"apply\",\"arguments\",\"bind\",\"call\",\"caller\",\"columnNumber\",\"constructor\",\"fileName\",\"length\",\"lineNumber\",\"name\",\"toString\"]}}, JSPrismarine recorded {\"pack\":\"engine\",\"seq\":16,\"tick\":0,\"event\":\"members Function\",\"value\":{\"own\":[\"length\",\"name\",\"prototype\"],\"prototype\":[\"[Symbol.hasInstance]\",\"apply\",\"arguments\",\"bind\",\"call\",\"caller\",\"constructor\",\"fileName\",\"length\",\"lineNumber\",\"name\",\"toString\"]}} (85 observations on BDS, 85 on JSPrismarine).",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
-        }
-    },
-    "scripting.entities": {
-        "bds-record:entity-components": {
-            "kind": "defect",
-            "reason": "A player's equippable component reads and writes its worn and held stacks, an entity's health and movement components read and write the attribute, a container's slots read and write the stack in place, and DimensionTypes and EffectTypes list the types the world has. Observed: observation 27 differs: BDS recorded {\"pack\":\"components\",\"seq\":27,\"tick\":0,\"event\":\"getEquipment of a bad slot\",\"error\":\"TypeError: Native type conversion failed.\\nFunction argument [0] ('equipmentSlot') in function 'EntityEquippableComponent::getEquipment' expected type: EquipmentSlot.\"}, JSPrismarine recorded {\"pack\":\"components\",\"seq\":27,\"tick\":0,\"event\":\"getEquipment of a bad slot\",\"error\":\"TypeError: Native type conversion failed. Function argument [0] expected type: EquipmentSlot\"} (64 observations on BDS, 64 on JSPrismarine).",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
-        },
-        "bds-record:entity-effects": {
-            "kind": "defect",
-            "reason": "Entity.addEffect, getEffect, getEffects and removeEffect add, read and take off status effects, with fixed errors for an unknown effect or a duration out of range, and a MolangVariableMap goes with a particle. Observed: observation 23 differs: BDS recorded {\"pack\":\"effects\",\"seq\":23,\"tick\":0,\"event\":\"setColorRGB with a vector\",\"error\":\"TypeError: Native setter cannot be assigned null or undefined.\\nInterface property ['blue'] in interface 'RGB' expected type: number.\\nFailed parsing interface to Function argument [1] ('color') in function 'MolangVariableMap::setColorRGB' expected type: RGB.\"}, JSPrismarine recorded {\"pack\":\"effects\",\"seq\":23,\"tick\":0,\"event\":\"setColorRGB with a vector\",\"error\":\"TypeError: Native setter cannot be assigned null or undefined. Interface property ['blue'] expected type: number (failed parsing interface to Function argument [1]).\"} (29 observations on BDS, 29 on JSPrismarine).",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
-        },
-        "bds-record:player-client-feedback": {
-            "kind": "defect",
-            "reason": "Player's music, client messages and Camera.playAnimation take their calls for the joined client, refuse a negative fade, a spline with too few control points and key frames that do not start at time 0, and read back no spline's control points. Observed: observation 4 differs: BDS recorded {\"pack\":\"client\",\"seq\":4,\"tick\":0,\"event\":\"playMusic louder than 1\",\"value\":{\"id\":\"1\",\"soundEventId\":\"music.game\",\"recipient\":{\"id\":\"-4294967295\",\"typeId\":\"minecraft:player\"}}}, JSPrismarine recorded {\"pack\":\"client\",\"seq\":4,\"tick\":0,\"event\":\"playMusic louder than 1\",\"value\":\"undefined\"} (20 observations on BDS, 20 on JSPrismarine).",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
-        }
-    },
+    "scripting.components": {},
+    "scripting.debug": {},
+    "scripting.engine": {},
+    "scripting.entities": {},
     "scripting.events": {
         "bds-record:entity-events": {
             "kind": "defect",
@@ -4924,36 +4880,21 @@
             "kind": "intentional",
             "reason": "import @jsprismarine/server: JSPrismarine resolves an undeclared @jsprismarine/server, so a pack can detect it and fall back on BDS.",
             "reference": "docs/adr/0020-scripts-run-in-quickjs-on-the-world-thread.md"
-        },
-        "bds-record:system-jobs": {
-            "kind": "defect",
-            "reason": "system.runJob advances each generator in the script flush of every tick until it ends, alongside the system tasks, clearJob stops a job before or while it runs, and a job that throws ends. Observed: observation 5 differs: BDS recorded {\"pack\":\"jobs\",\"seq\":5,\"tick\":0,\"event\":\"runJob with a plain function\",\"error\":\"TypeError: Native type conversion failed.\\nFunction argument [0] ('generator') in function 'System::runJob' expected type: Generator<void, void, void>.\"}, JSPrismarine recorded {\"pack\":\"jobs\",\"seq\":5,\"tick\":0,\"event\":\"runJob with a plain function\",\"error\":\"TypeError: Native type conversion failed. Function argument [0] expected type: Generator<void, void, void>\"} (19 observations on BDS, 19 on JSPrismarine).",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
-        },
-        "bds-record:system-tasks": {
-            "kind": "defect",
-            "reason": "system.run, runTimeout and runInterval callbacks run in the script flush of the tick they are due, in the order they were queued, each followed by the promise jobs it queued; a system.run queued by a running task waits for the next tick while a runTimeout of 0 does not, and a cleared run never runs. Observed: observation 7 differs: BDS recorded {\"pack\":\"tasks\",\"seq\":7,\"tick\":0,\"event\":\"runTimeout with a delay of NaN\",\"error\":\"TypeError: NaN value is not supported.\\nFunction argument [1] ('tickDelay') in function 'System::runTimeout' expected type: number | undefined.\"}, JSPrismarine recorded {\"pack\":\"tasks\",\"seq\":7,\"tick\":0,\"event\":\"runTimeout with a delay of NaN\",\"error\":\"TypeError: NaN value is not supported. Function argument [1] expected type: number | undefined\"} (30 observations on BDS, 30 on JSPrismarine).",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
         }
     },
-    "scripting.net": {},
-    "scripting.ui": {
-        "bds-record:form-json": {
+    "scripting.net": {
+        "bds-record:net-http": {
             "kind": "defect",
-            "reason": "A form is JSON with its keys in order and a newline at the end, its strings escaped only where JSON needs it, its slider numbers written in a fixed float format, and a RawMessage title, label or button written as a rawtext list, whose with list becomes a rawtext of its own. Observed: observation 29 differs: BDS recorded {\"pack\":\"json\",\"seq\":29,\"tick\":0,\"event\":\"raw message: rawtext of strings\",\"value\":{\"error\":\"TypeError: Native variant type conversion failed.\\nFunction argument [0] ('text') in function 'ActionFormData::button' expected type: string | RawMessage.\",\"isFormRejectError\":false,\"reason\":\"<undefined>\",\"thrown\":true}}, JSPrismarine recorded {\"pack\":\"json\",\"seq\":29,\"tick\":0,\"event\":\"raw message: rawtext of strings\",\"value\":{\"error\":\"TypeError: Native variant type conversion failed. Function argument [0] expected type: string | RawMessage\",\"isFormRejectError\":false,\"reason\":\"<undefined>\",\"thrown\":true}} (30 observations on BDS, 30 on JSPrismarine).",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
+            "reason": "The net-http golden still records protocol 2225's pinned server, which words a conversion error on one line without the argument's name or the function, such as \"Native type conversion failed. Function argument [0] expected type: HttpRequestMethod\", where the host now writes protocol 2259's wording. Every request, header, response and refusal matches the golden.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4296"
         }
     },
+    "scripting.ui": {},
     "scripting.world": {
         "bds-record:custom-dimensions": {
             "kind": "intentional",
             "reason": "second dimension id: JSPrismarine drops a dimension the /reload no longer registers, where BDS keeps it until a restart. register a dimension new after the reload: JSPrismarine adds a dimension a /reload registers, where BDS asks the player to rejoin. dimension new after the reload: JSPrismarine adds a dimension a /reload registers, where BDS asks the player to rejoin.",
             "reference": "docs/adr/0030-a-reload-adds-and-drops-script-dimensions.md"
-        },
-        "bds-record:persistence": {
-            "kind": "defect",
-            "reason": "The world, an entity and an unstackable item stack each keep dynamic properties by pack, with fixed errors for a value no property holds or a string too long, and the script scoreboard and /scoreboard share one set of objectives, scores and display slots. Observed: observation 43 differs: BDS recorded {\"pack\":\"persistence\",\"seq\":43,\"tick\":0,\"event\":\"world set NaN\",\"error\":\"TypeError: Native variant type conversion failed.\\nFunction argument [1] ('value') in function 'World::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined.\"}, JSPrismarine recorded {\"pack\":\"persistence\",\"seq\":43,\"tick\":0,\"event\":\"world set NaN\",\"error\":\"TypeError: Native variant type conversion failed.\"} (283 observations on BDS, 283 on JSPrismarine).",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
         },
         "bds-record:script-event-console": {
             "kind": "defect",
@@ -4969,11 +4910,6 @@
             "kind": "defect",
             "reason": "A playing sound's pause, resume, volume, pitch, fade, seek and stop, StructureManager.getPackStructureIds and placeJigsawStructure throw NotImplementedError on JSPrismarine, which sets no sound handle and loads no pack structures or Bedrock jigsaws. Dimension.poiManager's runtime condition error and placeFeature of a pack's feature match BDS.",
             "reference": "issues #3314 and #3315"
-        },
-        "bds-record:world-settings": {
-            "kind": "defect",
-            "reason": "The world's time of day, day and moon phase follow setTimeOfDay and setAbsoluteTime, its default spawn, difficulty and every game rule read back what a script or a command wrote, and system.sendScriptEvent and waitTicks raise and resolve on the ticks BDS uses. Observed: observation 19 differs: BDS recorded {\"pack\":\"settings\",\"seq\":19,\"tick\":0,\"event\":\"setDifficulty of an unknown name\",\"error\":\"TypeError: Native type conversion failed.\\nFunction argument [0] ('difficulty') in function 'World::setDifficulty' expected type: Difficulty.\"}, JSPrismarine recorded {\"pack\":\"settings\",\"seq\":19,\"tick\":0,\"event\":\"setDifficulty of an unknown name\",\"error\":\"TypeError: Native type conversion failed. Function argument [0] expected type: Difficulty\"} (61 observations on BDS, 61 on JSPrismarine).",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
         }
     },
     "worldgen.structure-blocks": {
