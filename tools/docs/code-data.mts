@@ -89,8 +89,13 @@ export async function loadCommands() {
                 .slice(0, USAGE_LINES)
         };
     });
+    const { bedrockCommandTable } = await import('../../packages/commands/src/bedrockTable.ts');
     return {
         implemented: implemented.size,
+        // The commands of Mojang's pinned Bedrock table that the package does not implement.
+        bedrockMissing: bedrockCommandTable.commands
+            .map(({ name }: { name: string }) => name)
+            .filter((name: string) => !implemented.has(name)),
         registered,
         unwired: Object.entries<string>(server.UNWIRED_COMMANDS)
     };

@@ -342,14 +342,14 @@ rules, 8 of which Java has no counterpart for, and it still spells the command l
   without the tail ([#4072](https://github.com/JSPrismarine/JSPrismarine/issues/4072)).
 - `execute if stopwatch` parses and always answers false. `/stopwatch` is a 26.x Java command with
   no timer behind it here yet.
-- 28 of Bedrock's commands are not implemented. `/allowlist`, `/save`, `/setmaxplayers`,
-  `/mobevent`, `/tickingarea`, `/structure`, `/clearspawnpoint` and `/toggledownfall` each need a
-  subsystem no server here has. `/structure` is the closest of the eight:
+- <!-- fact:commands.bedrock.missing -->23<!-- /fact --> of Bedrock's commands are not implemented. `/save`,
+  `/setmaxplayers`, `/mobevent`, `/structure` and `/toggledownfall` each need a subsystem no server
+  here has. `/structure` is the closest:
   `@jsprismarine/structures` reads and writes the NBT template format, and what is still missing
   is somewhere for a player-made template to be saved to and read back from.
   `/camera`, `/hud`, `/music`, `/dialogue`, `/inputpermission`,
-  `/controlscheme`, `/project` and `/sendshowstoreoffer` each need a packet this
+  `/controlscheme` and `/sendshowstoreoffer` each need a packet this
   repository does not write yet; and `/script`, `/scriptevent`, `/gametest`, `/editor-allowlist`,
-  `/wsserver`, `/changesetting`, `/packstack`, `/permission`, `/event`, `/reloadconfig`,
+  `/wsserver`, `/changesetting`, `/packstack`, `/permission`, `/reloadconfig`,
   `/reloadpacketlimitconfig` and `/serveridentity` are editor, telemetry and Script API surfaces
   that are out of scope by [the plan](https://github.com/JSPrismarine/JSPrismarine/blob/master/docs/plans/data-driven-vanilla.md) section 12.

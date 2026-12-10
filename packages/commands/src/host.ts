@@ -301,6 +301,12 @@ export interface WorldCommandHost {
     setWorldSpawn(dimension: string, position: Vector3, angle: number): boolean;
     setSpawnPoint(player: EntityRef, dimension: string, position: Vector3, angle: number): boolean;
     /**
+     * Removes a player's own spawn point, so it comes back at the world spawn. Optional, so a
+     * host written before `/clearspawnpoint` still type-checks; without it the command fails.
+     * @returns False for an entity that is no player.
+     */
+    clearSpawnPoint?(player: EntityRef): boolean;
+    /**
      * The nearest structure, biome or point of interest by name, for `/locate`.
      *
      * @param name - What was typed: an id with or without its namespace, or a `#tag`.

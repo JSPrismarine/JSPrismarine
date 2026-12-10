@@ -77,6 +77,7 @@ const world = (): WorldCommandHost => ({
     setDifficulty: () => false,
     setWorldSpawn: () => false,
     setSpawnPoint: () => false,
+    clearSpawnPoint: () => false,
     locate: () => undefined,
     locateNames: () => [],
     place: () => false,

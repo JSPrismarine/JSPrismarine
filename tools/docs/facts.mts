@@ -355,9 +355,10 @@ async function errorFacts() {
 
 /** Command facts, from the registration the server runs. */
 async function commandFacts() {
-    const { implemented, registered, unwired } = await loadCommands();
+    const { implemented, registered, unwired, bedrockMissing } = await loadCommands();
     return {
         'commands.implemented': String(implemented),
+        'commands.bedrock.missing': String(bedrockMissing.length),
         'commands.registered': String(registered.length),
         'commands.unwired': String(unwired.length),
         'commands.unwired.example': `/${unwired[0]?.[0] ?? ''}`,

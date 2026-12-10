@@ -201,18 +201,18 @@ height, and prints the sampled height and a three-axis distance. `/locate poi` i
 `This server has no point of interest index yet`: Java answers it from a `PoiManager`, an index
 of bed, job site and portal blocks kept per loaded chunk, and this server keeps no such index.
 
-Separately, 26 of Bedrock's own commands are not implemented at all. They group by reason:
+Separately, <!-- fact:commands.bedrock.missing -->23<!-- /fact --> of Bedrock's own commands are not implemented at all. They group by reason:
 
-- Six need a subsystem no server here has, or are still to be written over one it has: `/save`,
-  `/setmaxplayers`, `/mobevent`, `/structure`, `/clearspawnpoint` and `/toggledownfall`. `/structure` is the
+- Some need a subsystem no server here has, or are still to be written over one it has: `/save`,
+  `/setmaxplayers`, `/mobevent`, `/structure` and `/toggledownfall`. `/structure` is the
   closest to arriving, since `@jsprismarine/structures` already reads and writes the NBT template
   format; what is missing is somewhere to save a player-made template and read it back.
-- Eight need a packet this repository does not write yet: `/camera`, `/hud`, `/music`, `/dialogue`,
-  `/inputpermission`, `/controlscheme`, `/project` and `/sendshowstoreoffer`.
-- Twelve are editor, telemetry and Script API surfaces that
+- Some need a packet this repository does not write yet: `/camera`, `/hud`, `/music`, `/dialogue`,
+  `/inputpermission`, `/controlscheme` and `/sendshowstoreoffer`.
+- The rest are editor, telemetry and Script API surfaces that
   [the plan](../plans/data-driven-vanilla.md) puts out of scope in section 12: `/script`,
   `/scriptevent`, `/gametest`, `/editor-allowlist`, `/wsserver`, `/changesetting`, `/packstack`,
-  `/permission`, `/event`, `/reloadconfig`, `/reloadpacketlimitconfig` and `/serveridentity`.
+  `/permission`, `/reloadconfig`, `/reloadpacketlimitconfig` and `/serveridentity`.
 
 ## Naming content a pack defines
 
