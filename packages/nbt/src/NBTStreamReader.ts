@@ -1,4 +1,5 @@
 import type BinaryStream from '@jsprismarine/binaryutils';
+import { Allocation } from './Allocation';
 import { ByteOrder } from './ByteOrder';
 import ByteVal from './types/ByteVal';
 import DoubleVal from './types/DoubleVal';
@@ -8,13 +9,25 @@ import NumberVal from './types/NumberVal';
 import ShortVal from './types/ShortVal';
 import StringVal from './types/StringVal';
 import { NbtErrors } from '@jsprismarine/errors/nbt';
+import { decodeModifiedUtf8 } from './mutf8';
+import { MAX_DEPTH } from './snbt';
 
 export default class NBTStreamReader {
+    /**
+     * The allocation budget for NBT a peer sent, the 2 MiB Java gives a packet's compound. Pass it
+     * to {@link setAllocateLimit} for anything read off the network; data read from disk keeps no
+     * budget.
+     * @javaSee ByteBufCodecs.COMPOUND_TAG
+     */
+    public static readonly PEER_ALLOCATION_LIMIT = 2 * 1024 * 1024;
+
     protected input: BinaryStream;
     protected byteOrder: ByteOrder;
 
     private useVarint = false;
     private allocateLimit = -1;
+    /** How many compounds and lists the read is inside. */
+    private depth = 0;
 
     protected constructor(input: any, byteOrder: ByteOrder) {
         this.input = input;
@@ -39,12 +52,17 @@ export default class NBTStreamReader {
     }
 
     protected readStringValue(): StringVal {
+        // The bytes are charged below; this is the string object, which an empty one costs too.
+        this.alterAllocationLimit(Allocation.STRING);
         const length: number = this.useVarint ? this.input.readUnsignedVarInt() : this.readStringLength();
         this.expectInput(length, NbtErrors.ExpectedString);
 
         const data: Buffer = this.input.read(length);
 
-        return new StringVal(data.toString('utf8'));
+        // Java's NBT strings are modified UTF-8; Bedrock's are standard UTF-8.
+        return new StringVal(
+            this.byteOrder === ByteOrder.BIG_ENDIAN ? decodeModifiedUtf8(data) : data.toString('utf8')
+        );
     }
 
     protected readShortValue(): ShortVal {
@@ -155,6 +173,21 @@ export default class NBTStreamReader {
         if (length < remaining) {
             throw new error();
         }
+    }
+
+    /**
+     * Enters a compound or a list, refusing a {@link MAX_DEPTH}th level below the root as Java
+     * does, which also keeps nested lists from overflowing the stack.
+     * @javaSee NbtAccounter.pushDepth
+     */
+    protected pushDepth(): void {
+        if (this.depth >= MAX_DEPTH) throw new NbtErrors.NestedTooDeep({ maxDepth: MAX_DEPTH });
+        this.depth++;
+    }
+
+    /** Leaves the compound or list {@link pushDepth} entered. */
+    protected popDepth(): void {
+        this.depth--;
     }
 
     public alterAllocationLimit(remaining: number): void {

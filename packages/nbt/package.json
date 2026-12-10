@@ -26,6 +26,11 @@
                 "import": "./dist/path.js",
                 "module": "./dist/path.js"
             },
+            "./mutf8": {
+                "types": "./dist/mutf8.d.ts",
+                "import": "./dist/mutf8.js",
+                "module": "./dist/mutf8.js"
+            },
             "./package.json": "./package.json"
         }
     },
@@ -53,6 +58,10 @@
         "./path": {
             "jsprismarine:dist": "./dist/path.js",
             "default": "./src/path.ts"
+        },
+        "./mutf8": {
+            "jsprismarine:dist": "./dist/mutf8.js",
+            "default": "./src/mutf8.ts"
         },
         "./package.json": "./package.json"
     },

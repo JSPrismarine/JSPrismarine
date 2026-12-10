@@ -1,5 +1,6 @@
 import type BinaryStream from '@jsprismarine/binaryutils';
 import { ByteOrder } from './ByteOrder';
+import { encodeModifiedUtf8 } from './mutf8';
 import ByteVal from './types/ByteVal';
 import DoubleVal from './types/DoubleVal';
 import FloatVal from './types/FloatVal';
@@ -43,14 +44,17 @@ export default class NBTWriter {
 
     private writeStringValue(value: string | null): void {
         if (value !== null) {
-            const byteLength = Buffer.byteLength(value, 'utf8');
+            // Java's NBT strings are modified UTF-8; Bedrock's are standard UTF-8.
+            const modified = this.order === ByteOrder.BIG_ENDIAN ? encodeModifiedUtf8(value) : null;
+            const byteLength = modified?.byteLength ?? Buffer.byteLength(value, 'utf8');
             if (this.useVarint) {
                 this.buf.writeUnsignedVarInt(byteLength);
             } else {
                 this.writeStringLength(byteLength);
             }
 
-            this.buf.writeUTF8String(value);
+            if (modified === null) this.buf.writeUTF8String(value);
+            else this.buf.write(modified);
         } else if (this.useVarint) {
             this.writeByteValue(0);
         } else {

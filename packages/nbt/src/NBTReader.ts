@@ -34,6 +34,7 @@ export default class NBTReader extends NBTStreamReader {
     }
 
     private readTagCompoundValue(): NBTTagCompound {
+        this.pushDepth();
         this.alterAllocationLimit(Allocation.COMPOUND);
         const compound: NBTTagCompound = new NBTTagCompound();
         this.expectInput(1, NbtErrors.ExpectedCompoundTagId, false);
@@ -85,16 +86,21 @@ export default class NBTReader extends NBTStreamReader {
             tagID = this.readByteValue().getValue();
         }
 
+        this.popDepth();
         return compound;
     }
 
     private readTagListValue(): Set<any> {
+        this.pushDepth();
         this.expectInput(this.isUsingVarint() ? 2 : 5, NbtErrors.ExpectedListHeader, false);
         const listType: number = this.readByteValue().getValue();
         let listLength = this.readLength(NbtErrors.NegativeListLength);
 
         this.alterAllocationLimit(Allocation.ARRAY_LIST);
         this.alterAllocationLimit(Allocation.REFERENCE);
+        // Charged before reading any element, so a declared length past the budget fails at
+        // once. An empty element costs a byte of input or less, but an object once read.
+        if (listType !== NBTDefinitions.TAG_END) this.alterAllocationLimit(listLength * Allocation.REFERENCE);
 
         const backingList: Set<any> = new Set();
 
@@ -117,14 +123,17 @@ export default class NBTReader extends NBTStreamReader {
 
                 break;
             case NBTDefinitions.TAG_INT:
-                this.expectInput(4 * listLength, NbtErrors.ExpectedIntList);
+                // Charged at the value's width, but a varint value can be a single byte of input.
+                this.alterAllocationLimit(4 * listLength);
+                this.expectInput((this.isUsingVarint() ? 1 : 4) * listLength, NbtErrors.ExpectedIntList, false);
                 for (let i = 0; i < listLength; i++) {
                     backingList.add(this.readIntValue());
                 }
 
                 break;
             case NBTDefinitions.TAG_LONG:
-                this.expectInput(8 * listLength, NbtErrors.ExpectedLongList);
+                this.alterAllocationLimit(8 * listLength);
+                this.expectInput((this.isUsingVarint() ? 1 : 8) * listLength, NbtErrors.ExpectedLongList, false);
                 for (let i = 0; i < listLength; i++) {
                     backingList.add(this.readLongValue());
                 }
@@ -178,6 +187,7 @@ export default class NBTReader extends NBTStreamReader {
                 throw new NbtErrors.UnknownTag({ tagID: listType });
         }
 
+        this.popDepth();
         return backingList;
     }
 }

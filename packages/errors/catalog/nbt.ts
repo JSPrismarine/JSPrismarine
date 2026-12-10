@@ -57,6 +57,17 @@ export const NbtErrors = defineErrors('nbt', {
     /** The NBT data declares a list with a negative length, so it is malformed. */
     NegativeListLength: 'Invalid NBT Data: Negative list length',
     /**
+     * The NBT data nests compounds and lists deeper than Java reads, which guards against data built
+     * to overflow the stack. The data is malformed or hostile.
+     */
+    NestedTooDeep: 'Invalid NBT Data: Tried to read NBT tag with too high complexity, depth > {maxDepth}',
+    /**
+     * A Java Edition NBT string is not valid modified UTF-8, the encoding Java Edition reads its
+     * NBT strings in: a byte that starts no sequence, or a sequence cut short. The data is damaged or
+     * was written as standard UTF-8 by something other than Java.
+     */
+    MalformedModifiedUtf8: 'Invalid NBT Data: Malformed modified UTF-8 at byte {offset}',
+    /**
      * The NBT data does not start with a compound tag, so it is not NBT or is in the other byte
      * order.
      */

@@ -10,6 +10,18 @@ Reads and writes NBT, the tag format Minecraft stores worlds, items and entities
 `NBTReader`, `NBTWriter` and `NBTTagCompound` read and write the binary format in either byte
 order, with or without the varint lengths Bedrock's network protocol uses.
 
+Strings follow the edition the byte order belongs to. Little-endian NBT is Bedrock's and holds
+standard UTF-8. Big-endian NBT is Java's and holds the modified UTF-8 of Java's
+`DataInput.readUTF`, which writes NUL as `C0 80` and a character such as an emoji as two
+three-byte surrogate halves. `@jsprismarine/nbt/mutf8` exports the encoder and decoder for code
+that writes Java NBT strings by hand.
+
+A reader refuses compounds and lists nested more than 512 levels deep, the root included, as Java
+does. For NBT a peer sent, give the reader an allocation budget so a small payload cannot claim
+gigabytes once read: `reader.setAllocateLimit(NBTStreamReader.PEER_ALLOCATION_LIMIT)`, or the
+same value as the last argument of `NBTTagCompound.readFromStream`. Readers have no budget unless
+one is set, so world saves and other data read from disk load whatever their size.
+
 ## Typed tags, SNBT and paths
 
 Three modules handle NBT that commands edit:

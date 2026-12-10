@@ -33,9 +33,24 @@ export default class NBTTagCompound {
         return NBTTagCompound.readFromStream(new BinaryStream(fs.readFileSync(path)), byteOrder);
     }
 
-    public static readFromStream(input: BinaryStream, byteOrder: ByteOrder, varints = false): NBTTagCompound {
+    /**
+     * Reads one compound.
+     * @param input - The stream, read from its current index.
+     * @param byteOrder - Little endian for Bedrock, big endian for Java.
+     * @param varints - Whether lengths and ints are varints, as Bedrock's network NBT writes them.
+     * @param allocateLimit - The allocation budget, `NBTStreamReader.PEER_ALLOCATION_LIMIT` for NBT
+     * a peer sent; -1, the default, sets none.
+     * @returns The compound.
+     */
+    public static readFromStream(
+        input: BinaryStream,
+        byteOrder: ByteOrder,
+        varints = false,
+        allocateLimit = -1
+    ): NBTTagCompound {
         const reader: NBTReader = new NBTReader(input, byteOrder);
         reader.setUseVarint(varints);
+        reader.setAllocateLimit(allocateLimit);
         return reader.parse();
     }
 

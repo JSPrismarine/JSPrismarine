@@ -711,6 +711,76 @@ class NegativeListLength extends JSPrismarineError {
 }
 
 /**
+ * The NBT data nests compounds and lists deeper than Java reads, which guards against data built
+ * to overflow the stack. The data is malformed or hostile.
+ */
+class NestedTooDeep extends JSPrismarineError {
+    public static get code(): 'NBT_NESTED_TOO_DEEP' {
+        return 'NBT_NESTED_TOO_DEEP';
+    }
+    public static get domain(): 'nbt' {
+        return 'nbt';
+    }
+    public static get template(): 'Invalid NBT Data: Tried to read NBT tag with too high complexity, depth > {maxDepth}' {
+        return 'Invalid NBT Data: Tried to read NBT tag with too high complexity, depth > {maxDepth}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/nbt#nbt-nested-too-deep' {
+        return 'https://jsprismarine.dev/errors/nbt#nbt-nested-too-deep';
+    }
+
+    public override readonly code = 'NBT_NESTED_TOO_DEEP';
+    public override readonly docs = 'https://jsprismarine.dev/errors/nbt#nbt-nested-too-deep';
+    readonly #params: { readonly maxDepth: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly maxDepth: unknown }, options?: ErrorOptions) {
+        super(
+            `Invalid NBT Data: Tried to read NBT tag with too high complexity, depth > ${String(params?.maxDepth)}`,
+            options
+        );
+        this.#params = params ?? { maxDepth: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A Java Edition NBT string is not valid modified UTF-8, the encoding Java Edition reads its
+ * NBT strings in: a byte that starts no sequence, or a sequence cut short. The data is damaged or
+ * was written as standard UTF-8 by something other than Java.
+ */
+class MalformedModifiedUtf8 extends JSPrismarineError {
+    public static get code(): 'NBT_MALFORMED_MODIFIED_UTF8' {
+        return 'NBT_MALFORMED_MODIFIED_UTF8';
+    }
+    public static get domain(): 'nbt' {
+        return 'nbt';
+    }
+    public static get template(): 'Invalid NBT Data: Malformed modified UTF-8 at byte {offset}' {
+        return 'Invalid NBT Data: Malformed modified UTF-8 at byte {offset}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/nbt#nbt-malformed-modified-utf8' {
+        return 'https://jsprismarine.dev/errors/nbt#nbt-malformed-modified-utf8';
+    }
+
+    public override readonly code = 'NBT_MALFORMED_MODIFIED_UTF8';
+    public override readonly docs = 'https://jsprismarine.dev/errors/nbt#nbt-malformed-modified-utf8';
+    readonly #params: { readonly offset: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly offset: unknown }, options?: ErrorOptions) {
+        super(`Invalid NBT Data: Malformed modified UTF-8 at byte ${String(params?.offset)}`, options);
+        this.#params = params ?? { offset: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * The NBT data does not start with a compound tag, so it is not NBT or is in the other byte
  * order.
  */
@@ -1181,6 +1251,8 @@ export const NbtErrors = Object.freeze({
     NegativeByteArrayLength,
     NegativeIntArrayLength,
     NegativeListLength,
+    NestedTooDeep,
+    MalformedModifiedUtf8,
     NoRootTag,
     ExpectedTagHeader,
     NotListTag,
