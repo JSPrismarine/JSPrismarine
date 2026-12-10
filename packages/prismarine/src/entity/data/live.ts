@@ -241,7 +241,7 @@ export interface LiveEntityOptions {
 }
 
 /** The entity a block's `onStepOn` hook hears, standing in its block. */
-const stepActorOf = (entity: DataEntity): HookActor => ({
+const stepActorOf = (entity: DataEntity, sneaking = false): HookActor => ({
     identifier: entity.identifier,
     entityId: String(entity.id),
     position: {
@@ -250,7 +250,8 @@ const stepActorOf = (entity: DataEntity): HookActor => ({
         z: Math.floor(entity.position.z)
     },
     yaw: entity.body.yaw,
-    pitch: entity.body.pitch
+    pitch: entity.body.pitch,
+    ...(sneaking ? { sneaking } : {})
 });
 
 /** One dropped stack of the store as the pickup goals read it, at the height where it lies. */
@@ -753,9 +754,9 @@ const liveHost = (
         const world = options.liveWorld();
         if (world !== undefined) dispatchStepOn(options.content(), world, at, stepActorOf(entity));
     },
-    standOn: (at, entity) => {
+    standOn: (at, entity, sneaking) => {
         const world = options.liveWorld();
-        if (world !== undefined) dispatchStepOn(options.content(), world, at, stepActorOf(entity), true);
+        if (world !== undefined) dispatchStepOn(options.content(), world, at, stepActorOf(entity, sneaking), true);
     },
     showDeath: (id, stage) => options.liveWorld()?.showEntityDeath({ getRuntimeId: () => BigInt(id) }, stage),
     startDeathAnimation: (id) => {

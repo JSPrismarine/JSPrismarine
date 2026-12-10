@@ -308,6 +308,13 @@ export interface ContentEntityAccess {
      * keep no contents, and undefined for any entity that is not such a minecart.
      */
     minecartContents?(id: number): MinecartContents | undefined;
+    /**
+     * Hurts an entity by its runtime id with a blow of a Java damage type that no entity dealt,
+     * such as `minecraft:hot_floor`. Left out where the entities take no damage.
+     *
+     * @returns Whether the blow took health off it.
+     */
+    hurt?(id: number, amount: number, damageType: string): boolean;
 }
 
 /** A sound of a block's own material, which an item or a block family asks for by its event. */

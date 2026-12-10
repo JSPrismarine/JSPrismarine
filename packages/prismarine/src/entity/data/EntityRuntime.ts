@@ -283,6 +283,7 @@ import type { DataEntityRecord } from './persistence';
 import { applyDataEntityRecord, dataEntityRecordFrom, dataEntityRecordOf } from './persistence';
 import { EntityStore } from './EntityStore';
 import { DamagePipeline } from './damagePipeline';
+import { intentOfLegacyBlow } from './legacyDamage';
 import type {
     DamageComputation,
     DamageCommitResult,
@@ -299,6 +300,7 @@ import {
     damageCauseOfType,
     damageCausesInTag,
     damageScalingOf,
+    damageSourceOfType,
     foodExhaustionOf,
     javaDamageTypeOf
 } from '../damageTypes';
@@ -3433,14 +3435,19 @@ export class EntityRuntime implements EntityScene {
      */
     private standOnBlock(entity: DataEntity): void {
         if (this.host.standOn === undefined || !entity.body.conditions.has('on_ground')) return;
-        if (this.host.playerById(entity.id)?.spectator === true) return;
+        const player = this.host.playerById(entity.id);
+        if (player?.spectator === true) return;
+        // Only a sneaking player steps carefully; a mob never does.
+        const sneaking =
+            player !== undefined && this.playerSystems.componentsOf(entity).get('movement.sneaking') === true;
         this.host.standOn(
             {
                 x: Math.floor(entity.position.x),
                 y: Math.floor(entity.position.y - LEGACY_ON_POS_OFFSET),
                 z: Math.floor(entity.position.z)
             },
-            entity
+            entity,
+            sneaking
         );
     }
 
@@ -4206,6 +4213,21 @@ export class EntityRuntime implements EntityScene {
         } = {}
     ): boolean {
         const outcome = this.blow(entity, sourceId, cause, amount, options);
+        return outcome.committed && outcome.taken > 0;
+    }
+
+    /**
+     * Hurts a store entity with a blow of a Java damage type that no entity dealt, as a block does:
+     * magma's `minecraft:hot_floor`. The type's tags decide what the blow bypasses and which
+     * entities it spares, such as a fire-immune mob.
+     *
+     * @returns Whether the blow took health off it.
+     */
+    public hurtByDamageType(id: number, amount: number, damageType: string): boolean {
+        const entity = this.store.get(id);
+        if (entity === undefined || entity.removed !== undefined || amount <= 0) return false;
+        const source = damageSourceOfType(this.content(), damageType);
+        const outcome = this.damage(intentOfLegacyBlow(entity, amount, source, 'component'));
         return outcome.committed && outcome.taken > 0;
     }
 

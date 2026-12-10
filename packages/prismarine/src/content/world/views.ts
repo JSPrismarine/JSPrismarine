@@ -326,6 +326,7 @@ const blockActionsOf = (
         ...(adapter.entities.minecartContents === undefined
             ? {}
             : { minecartContents: (entity: number) => adapter.entities.minecartContents?.(entity) }),
+        hurtEntity: (entity, amount, damageType) => adapter.entities.hurt?.(entity, amount, damageType) ?? false,
         isLivingEntity: (identifier) => isJavaLivingEntity(identifier, content().entities.javaStats),
         hasEntityTag: (identifier, tag) => bedrockEntityTypeTagsFor(content().tags, identifier).includes(tag),
         playSound: (position, sound, options) => adapter.effects.playSound(position, sound, options),

@@ -45,3 +45,34 @@ describe("a body moving into a block, Java's Entity.checkInsideBlocks", () => {
         ]);
     });
 });
+
+describe("a body standing on a block, Java's Entity.applyEffectsFromBlocks", () => {
+    it('stands on the block under its feet, not carefully, and a block hurts it by a damage type', () => {
+        const world = new TestEntityWorld();
+        const { runtime } = entityFixture(
+            world,
+            {},
+            {
+                'jsprismarine:walker': {
+                    components: {
+                        'minecraft:health': { value: 20, max: 20 },
+                        'minecraft:collision_box': { width: 0.6, height: 1.8 },
+                        'minecraft:physics': {}
+                    }
+                }
+            }
+        );
+        const walker = runtime.spawn('jsprismarine:walker', { x: 0.5, y: FLOOR_Y + 1, z: 0.5 });
+        if (walker === undefined) throw new TypeError('the fixture declares no walker');
+        for (let tick = 0; tick < 3; tick += 1) {
+            world.advance(1);
+            runtime.tick(world.world.level.gameTime());
+        }
+
+        expect(world.standOns.at(-1)).toEqual({ at: { x: 0, y: FLOOR_Y, z: 0 }, entity: walker.id, sneaking: false });
+
+        expect(runtime.hurtByDamageType(walker.id, 1, 'minecraft:hot_floor')).toBe(true);
+        expect(walker.instance.attributes.get('health')?.current).toBe(19);
+        expect(runtime.hurtByDamageType(-1, 1, 'minecraft:hot_floor')).toBe(false);
+    });
+});
