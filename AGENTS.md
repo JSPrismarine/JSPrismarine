@@ -185,6 +185,9 @@ commit messages and comments.
   --protocol <n>` for each pinned protocol, and run
   `JSP_EXCHANGE_PROTOCOLS=all pnpm exec vitest run packages/parity/src/protocol.bedrock-exchanges.test.ts`.
   A difference between protocols goes in the wire, as a gate or a per-protocol table entry.
+  BDS parses a script's command in the grammar of its pack's `min_engine_version`, not the
+  console's, so when a scripting record and the console disagree on the same line, check the
+  pack's version before blaming the parser (`CommandSource.engineVersion` carries it).
 - When you find a Java parity gap, fixed or not, add a parity test that exercises it: a scenario
   under the matching family in `packages/parity` whose row fails while the gap exists. Record a gap
   you leave open in `packages/parity/goldens/behavior-gaps.json` (run the family with
