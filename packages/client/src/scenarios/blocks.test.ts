@@ -787,6 +787,35 @@ describe('redstone-dust', { tags: ['real-data'] }, () => {
     });
 });
 
+describe('redstone-ore-stood-on', { tags: ['real-data'] }, () => {
+    const STAND = { x: 236.5, y: -60, z: 240.5 };
+    const ORE = { x: 236, y: -61, z: 240 };
+    /** Ticks a player stands on the ore before it should have lit, with room to spare. */
+    const LIGHT_TICKS = 20;
+
+    it('lights under a player standing on it, as RedStoneOreBlock.stepOn does', async () => {
+        const player = await jsp.join('OreWalker');
+        const shown = showBlocks(player);
+        await jsp.command(`gamemode survival ${player.name}`);
+        await standAt(player, STAND);
+        await place(ORE, 'minecraft:redstone_ore');
+
+        for (let tick = 0; serverBlockName(ORE) === 'minecraft:redstone_ore'; tick++) {
+            if (tick >= LIGHT_TICKS) throw new Error(`the ore was still dark after ${LIGHT_TICKS} ticks`);
+            await player.input({ position: { ...STAND, y: STAND.y + EYE_HEIGHT } });
+            await jsp.tick();
+        }
+
+        expect(serverBlockName(ORE)).toBe('minecraft:lit_redstone_ore');
+        await jsp.tick();
+        expect(shown.at(ORE), 'the client was sent the lit ore').toBe(serverRuntimeId(ORE));
+
+        await jsp.command(`setblock ${ORE.x} ${ORE.y} ${ORE.z} minecraft:grass_block`);
+        player.leave();
+        await jsp.tick();
+    });
+});
+
 describe('bucket-pickup-place', { tags: ['real-data'] }, () => {
     /** A spot on the flat surface, clear of what the other scenarios build. */
     const STAND = { x: 160.5, y: -60, z: 160.5 };

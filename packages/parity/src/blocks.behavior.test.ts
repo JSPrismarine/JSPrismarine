@@ -818,6 +818,85 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'stood-on-blocks-step-on',
+        java: "Entity.applyEffectsFromBlocks calls Block.stepOn every tick on the block under an entity on the ground, and only there: an entity walking into a block's space runs its entityInside. Redstone ore lights from stepOn unless the entity steps carefully, magma hurts a living entity that does not with hot_floor, a sculk shrieker shrieks for a player, and a sculk sensor that is inactive activates for anything but the warden.",
+        reference:
+            'Java RedStoneOreBlock.stepOn, MagmaBlock.stepOn, SculkShriekerBlock.stepOn and SculkSensorBlock.stepOn, read from the pinned jar; issue #4292',
+        subjects: () =>
+            named(
+                'minecraft:redstone_ore',
+                'minecraft:deepslate_redstone_ore',
+                'minecraft:magma_block',
+                'minecraft:sculk_shrieker',
+                'minecraft:sculk_sensor',
+                'minecraft:calibrated_sculk_sensor'
+            ),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            // The nearest class up the chain that declares stepOn, as a calibrated sensor inherits
+            // its sensor's. Block's own does nothing.
+            let stepOn: JavaMethod | undefined;
+            for (let owner = javaBlockClassOf(subject.javaId); owner !== undefined && stepOn === undefined;) {
+                if (owner === 'net/minecraft/world/level/block/Block') break;
+                stepOn = pinnedJavaClass(owner).find((method) => method.name === 'stepOn');
+                owner = pinnedJavaClassFile(owner)?.superName;
+            }
+            if (stepOn === undefined) return 'Java runs nothing from stepOn for it';
+            const calls = new Set(
+                javaOperations(stepOn).flatMap((operation) => (operation.kind === 'call' ? [operation.target] : []))
+            );
+            const careful = calls.has('Entity.isSteppingCarefully');
+
+            const ore = subject.javaId.endsWith('redstone_ore');
+            const magma = subject.javaId === 'minecraft:magma_block';
+            const shrieker = subject.javaId === 'minecraft:sculk_shrieker';
+            const blows: string[] = [];
+            const fresh = () => {
+                const harness = bind(subject);
+                harness.dimension.set(
+                    ORIGIN,
+                    subject.bedrock,
+                    shrieker ? { active: false } : ore || magma ? {} : { sculk_sensor_phase: 0 }
+                );
+                Object.assign(harness.dimension, {
+                    isLivingEntity: () => true,
+                    hurtEntity: (_entity: number, _amount: number, damageType: string) => {
+                        blows.push(damageType);
+                        return true;
+                    }
+                });
+                return harness;
+            };
+            const fired = (harness: FamilyHarness) =>
+                ore
+                    ? harness.dimension.identifierAt(ORIGIN) !== subject.bedrock
+                    : magma
+                      ? blows.length > 0
+                      : shrieker
+                        ? harness.dimension.stateAt(ORIGIN, 'active') === true
+                        : harness.dimension.stateAt(ORIGIN, 'sculk_sensor_phase') === 1;
+            const player = { identifier: 'minecraft:player', entityId: '1', position: ORIGIN };
+
+            const walked = fresh();
+            walked.stepOn(ORIGIN, player);
+            if (fired(walked)) return 'walking into it ran what Java runs from stepOn';
+
+            const stood = fresh();
+            stood.standOn(ORIGIN, player);
+            if (!fired(stood)) return 'standing on it did not run what Java runs from stepOn';
+            if (magma && !calls.has('DamageSources.hotFloor'))
+                return "Java's MagmaBlock.stepOn no longer deals hot_floor";
+            if (magma && blows[0] !== 'minecraft:hot_floor') return `it dealt ${blows[0]}, Java deals hot_floor`;
+
+            blows.length = 0;
+            const sneaking = fresh();
+            sneaking.standOn(ORIGIN, { ...player, sneaking: true });
+            if (careful && fired(sneaking)) return 'a sneaking player set it off, which Java spares';
+            if (!careful && !fired(sneaking)) return 'a sneaking player did not set it off, which Java does not spare';
+            return undefined;
+        }
+    },
+    {
         name: 'brittle-ice-cracks',
         java: 'Brittle ice cracks a stage under an entity standing on it, at most once per 24-tick tick it schedules, with the crack sound, then breaks into air with no drop and cracks the brittle ice around it. A player always cracks it, a living entity in #minecraft:does_not_break_brittle_ice never does, and anything else only while mobGriefing holds. Walking into it is not standing on it.',
         reference:
@@ -3309,6 +3388,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'arrow-holds-button': ['entity-contact'],
     'ravager-tramples-crops': ['entity-contact'],
     'brittle-ice-cracks': ['entity-contact', 'scheduled-tick', 'drops'],
+    'stood-on-blocks-step-on': ['entity-contact'],
     'pressure-plate-sensitivity': ['entity-contact'],
     'pressure-plate-needs-ground': ['support'],
     'detector-rail-trigger': ['entity-contact', 'scheduled-tick'],
