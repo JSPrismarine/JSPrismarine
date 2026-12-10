@@ -1615,7 +1615,8 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
             world.set(ORIGIN, subject.bedrock, { ...subject.states, 'minecraft:vertical_half': 'top' });
             world.setLiquid(ORIGIN, 'minecraft:water');
             spreadLiquid(world, { ...world.block(ORIGIN), identifier: 'minecraft:water', states: {} });
-            if (world.identifierAt(below) !== 'minecraft:water')
+            // Java's falling water is a flowing water state, which Bedrock calls flowing_water.
+            if (world.identifierAt(below) !== 'minecraft:flowing_water')
                 return 'its water did not flow down past the open bottom half';
             return undefined;
         }
