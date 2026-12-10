@@ -77,7 +77,7 @@ import {
 import type { BehaviorAspect, BehaviorScenario } from './behaviorScenarios.ts';
 import { measureScenarios, reportCoverage, scenarioGroup } from './behaviorScenarios.ts';
 import { FAMILIES } from './families.ts';
-import { javaOperations, pinnedJavaClass, pinnedJavaClassFile } from './javaClassFile.ts';
+import { javaOperations, numericConstants, pinnedJavaClass, pinnedJavaClassFile } from './javaClassFile.ts';
 import type { JavaMethod } from './javaClassFile.ts';
 import { createCircuit } from './blockScenarios/circuit.ts';
 import { circuitScenarios } from './blockScenarios/circuitVectors.ts';
@@ -2139,6 +2139,88 @@ const blockScenarios = defineBlockScenarios([
         }
     },
     {
+        name: 'icicle-grows-and-melts',
+        java: "An icicle hanging from packed ice grows down on SpeleothemBlock.randomTick's chance to IcicleBlock.getMaxGrowthLength, never grows a stalagmite and never merges with an opposing tip. A segment that does not start its column melts where block light is above 4, water evaporates, or a #minecraft:melts_icicle_above block is one or two below it: a tip with something under it breaks with its drop, and any other stalactite segment falls. Neither melts nor grows the first segment where it would melt.",
+        reference:
+            'Java IcicleBlock.randomTick, canGrow, wouldMelt, getMaxGrowthLength, getNaturalGrowthDirections and shouldMergeTips, read from the pinned jar; issue #4290',
+        subjects: () => named('minecraft:icicle'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const length = pinnedJavaClass('net/minecraft/world/level/block/IcicleBlock').find(
+                (method) => method.name === 'getMaxGrowthLength'
+            );
+            const maxLength = length === undefined ? undefined : numericConstants(length)[0];
+            if (maxLength === undefined) return "Java's IcicleBlock has no getMaxGrowthLength to read";
+            const packedIce = javaBlockStateToBedrock('minecraft:packed_ice');
+            if (packedIce.kind !== 'mapped') return 'packed ice has no Bedrock spelling';
+            const [melter] = serverContent().tags.members('block', 'minecraft:melts_icicle_above');
+            const melting = melter === undefined ? undefined : javaBlockStateToBedrock(melter);
+            if (melting?.kind !== 'mapped') return 'no block in #minecraft:melts_icicle_above has a Bedrock spelling';
+
+            const ceiling = { ...ORIGIN, y: ORIGIN.y + 12 };
+            const top = { ...ceiling, y: ceiling.y - 1 };
+            const second = { ...top, y: top.y - 1 };
+            const segment = (thickness: string) => ({ hanging: true, dripstone_thickness: thickness });
+            const cave = (twoLong: boolean) => {
+                const harness = bind(subject);
+                // Java's tags name Java blocks, so the world asks about the Java block it maps to.
+                Object.assign(harness.dimension, {
+                    hasBlockTag: (block: HookBlock, tag: string) => {
+                        const java = bedrockBlockStateToJava(block.identifier, block.states);
+                        return java.kind === 'mapped'
+                            ? serverContent().tags.includes('block', tag, java.java.name)
+                            : undefined;
+                    }
+                });
+                harness.dimension.set(ceiling, packedIce.bedrock.name, packedIce.bedrock.states);
+                harness.dimension.set(ORIGIN, 'minecraft:stone');
+                harness.dimension.set(top, subject.bedrock, segment(twoLong ? 'frustum' : 'tip'));
+                if (twoLong) harness.dimension.set(second, subject.bedrock, segment('tip'));
+                return harness;
+            };
+            const lengthOf = (harness: FamilyHarness) => {
+                let grown = 0;
+                while (harness.dimension.identifierAt({ ...top, y: top.y - grown }) === subject.bedrock) grown += 1;
+                return grown;
+            };
+
+            const growing = cave(false);
+            for (let tickCount = 0; tickCount < 10; tickCount += 1) {
+                growing.dimension.queueRandom(0);
+                growing.randomTick(top);
+                for (let step = 0; step < lengthOf(growing); step += 1)
+                    growing.neighborChanged({ ...top, y: top.y - step }, 'down');
+            }
+            // findTip looks for the tip within the growth length less one below the top, as it does
+            // for pointed dripstone, so a column as long as the growth length still grows a block.
+            if (lengthOf(growing) !== maxLength + 1)
+                return `it grew to ${lengthOf(growing)} blocks, Java stops at ${maxLength + 1}`;
+            if (growing.dimension.identifierAt({ ...ORIGIN, y: ORIGIN.y + 1 }) !== 'minecraft:air')
+                return 'it grew a stalagmite';
+
+            const lit = cave(true);
+            lit.dimension.setBlockLight(top, 5);
+            lit.dimension.queueRandom(0);
+            lit.randomTick(top);
+            if (lit.dimension.identifierAt(top) !== subject.bedrock || lengthOf(lit) !== 2)
+                return 'the first segment melted or grew in block light 5';
+
+            lit.dimension.setBlockLight(second, 5);
+            lit.randomTick(second);
+            if (lit.dimension.identifierAt(second) !== 'minecraft:air') return 'a segment in block light 5 stayed';
+            if (!lit.dimension.entities.some((entity) => entity.identifier === 'minecraft:falling_block'))
+                return 'a melted stalactite segment did not fall';
+
+            const heated = cave(true);
+            heated.dimension.set({ ...second, y: second.y - 1 }, melting.bedrock.name, melting.bedrock.states);
+            heated.randomTick(second);
+            if (heated.dimension.identifierAt(second) !== 'minecraft:air') return `a tip over ${melter} stayed`;
+            return heated.dimension.drops.some(({ drop }) => drop.identifier === subject.bedrock)
+                ? undefined
+                : `a tip over ${melter} broke without its drop`;
+        }
+    },
+    {
         name: 'experience-after-break',
         java: "Breaking a block that gives experience releases an orb worth a draw from the block's range, read from the IntProvider its registration or its spawnAfterBreak builds: coal ore 0 to 2, diamond ore 3 to 7, a sculk sensor 5. Silk touch, a creative break and a break that drops nothing give none.",
         reference:
@@ -3433,6 +3515,7 @@ const SCENARIO_ASPECTS: Readonly<Record<(typeof blockScenarios)[number]['name'],
     'creative-break-takes-other-half': ['breaking'],
     'cauldron-takes-a-drip': ['scheduled-tick'],
     'speleothem-grows': ['random-tick'],
+    'icicle-grows-and-melts': ['random-tick'],
     'lamp-follows-power': ['neighbor-update'],
     'brushing-uncovers': ['scheduled-tick'],
     'copper-bulb-latch': ['neighbor-update'],
