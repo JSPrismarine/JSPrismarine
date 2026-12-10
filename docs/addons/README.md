@@ -38,7 +38,7 @@ A lobby with a destination selector and /hub, which other addons and the config 
 
 | Version | Runs on | License |
 | ------- | ------- | ------- |
-| `1.0.0` | JSPrismarine `0.28.1` or newer | (MIT OR MPL-2.0) |
+| `1.0.1` | JSPrismarine `0.28.1` or newer | (MIT OR MPL-2.0) |
 
 ```text
 addon install hub
