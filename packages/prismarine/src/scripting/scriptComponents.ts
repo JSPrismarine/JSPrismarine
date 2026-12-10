@@ -316,6 +316,9 @@ export const registerScriptComponentBehaviors = (
                         event.block.level
                     ),
                 onStepOn: (event) => {
+                    // A script hears an entity step onto its block, not every tick one stands
+                    // there, which the event's `standing` marks.
+                    if (event.standing === true) return;
                     const entity = actorOf(event.entity);
                     bridge.block(
                         {

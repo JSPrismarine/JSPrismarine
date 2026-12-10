@@ -312,6 +312,14 @@ export interface EntityHostFacts {
      */
     stepOn?(at: EntityPosition, entity: DataEntity): void;
     /**
+     * Runs the `onStepOn` hook of the block at `at`, which a body on the ground stands on, with
+     * `standing` set, as Java's `Entity.applyEffectsFromBlocks` calls `Block.stepOn` every tick.
+     * @param at - The block's position, 0.2 under the body's feet.
+     * @param entity - The body standing on it.
+     * @javaSee Entity.applyEffectsFromBlocks(Ljava/util/List;Z)V
+     */
+    standOn?(at: EntityPosition, entity: DataEntity): void;
+    /**
      * Runs the `onExplosionHit` hook of the block at `at`, which a blast that triggers blocks
      * reached, as Java's `ServerExplosion.interactWithBlocks` does for a wind charge's burst.
      * Left out by a host with no live world, where nothing is triggered.

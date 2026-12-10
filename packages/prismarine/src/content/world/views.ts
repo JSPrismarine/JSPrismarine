@@ -43,6 +43,7 @@ import { liquidOf } from '../../world/physics/BlockRules';
 import { overworldSkyDarken } from '../../world/skyDarken';
 
 import type { ServerContent } from '../ServerContent';
+import { bedrockEntityTypeTagsFor } from '../entityTypeTags';
 import type { ContentBlock, ContentPosition, ServerWorldAdapter, ServerWorldSource } from './adapter';
 import { hasBlockTag } from './blockTags';
 import { DEFAULT_FLUID_REPLACEMENT, isJavaLiquidContainer, liquidReactionOf } from './fluidReplacement';
@@ -326,6 +327,7 @@ const blockActionsOf = (
             ? {}
             : { minecartContents: (entity: number) => adapter.entities.minecartContents?.(entity) }),
         isLivingEntity: (identifier) => isJavaLivingEntity(identifier, content().entities.javaStats),
+        hasEntityTag: (identifier, tag) => bedrockEntityTypeTagsFor(content().tags, identifier).includes(tag),
         playSound: (position, sound, options) => adapter.effects.playSound(position, sound, options),
         playBlockSound: (position, sound, source) => adapter.effects.playBlockSound?.(position, sound, source),
         playRecord: (position, record) => adapter.effects.playRecord?.(position, record),
@@ -339,6 +341,8 @@ const blockActionsOf = (
             adapter.ticks.schedule(kind, position, tickTypeAt(position, kind), delay, tickPriority[priority]),
         willTickThisTick: (position) =>
             adapter.ticks.runsThisTick('block', position, adapter.blocks.get(position)?.identifier ?? 'minecraft:air'),
+        hasScheduledTick: (position) =>
+            adapter.ticks.isScheduled('block', position, adapter.blocks.get(position)?.identifier ?? 'minecraft:air'),
         randomInt: (bound) => adapter.random.nextInt(bound),
         randomFloat: () => adapter.random.nextFloat(),
         difficulty: () => adapter.level.difficulty(),
