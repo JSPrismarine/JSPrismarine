@@ -4287,11 +4287,6 @@
             "kind": "deferred",
             "reason": "In Java: An operator's client edits test blocks and test instance blocks, and is shown their results. For a Java client here: play/serverbound/set_test_block is not read; play/serverbound/test_instance_block_action is not read; play/clientbound/test_instance_block_status is never sent; play/clientbound/game_test_highlight_pos is never sent.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3775"
-        },
-        "world:world-border": {
-            "kind": "deferred",
-            "reason": "In Java: A client is shown the world border, its center, size, growth and warnings. For a Java client here: play/clientbound/initialize_border is never sent; play/clientbound/set_border_center is never sent; play/clientbound/set_border_lerp_size is never sent; play/clientbound/set_border_size is never sent; play/clientbound/set_border_warning_delay is never sent; play/clientbound/set_border_warning_distance is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
         }
     },
     "protocol.management": {

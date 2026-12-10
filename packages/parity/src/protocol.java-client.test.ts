@@ -1542,12 +1542,33 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'world',
         java: 'A client is shown the world border, its center, size, growth and warnings.',
         needs: [
-            sent('play/clientbound/initialize_border'),
-            sent('play/clientbound/set_border_center'),
-            sent('play/clientbound/set_border_lerp_size'),
-            sent('play/clientbound/set_border_size'),
-            sent('play/clientbound/set_border_warning_delay'),
-            sent('play/clientbound/set_border_warning_distance')
+            shown('play/clientbound/initialize_border', 'the whole border, shrinking', (presenter) =>
+                presenter.showWorldBorder({
+                    centerX: 0.5,
+                    centerZ: -8,
+                    size: 200,
+                    lerpTarget: 50,
+                    lerpTime: 1200,
+                    absoluteMaxSize: 29_999_984,
+                    warningBlocks: 5,
+                    warningTime: 300
+                })
+            ),
+            shown('play/clientbound/set_border_center', 'a new center', (presenter) =>
+                presenter.showWorldBorderChange({ kind: 'center', x: 16, z: -16 })
+            ),
+            shown('play/clientbound/set_border_lerp_size', 'a size change over time', (presenter) =>
+                presenter.showWorldBorderChange({ kind: 'lerpSize', from: 100, to: 20, ticks: 200 })
+            ),
+            shown('play/clientbound/set_border_size', 'a size at once', (presenter) =>
+                presenter.showWorldBorderChange({ kind: 'size', size: 64 })
+            ),
+            shown('play/clientbound/set_border_warning_delay', 'a warning time', (presenter) =>
+                presenter.showWorldBorderChange({ kind: 'warningTime', ticks: 400 })
+            ),
+            shown('play/clientbound/set_border_warning_distance', 'a warning distance', (presenter) =>
+                presenter.showWorldBorderChange({ kind: 'warningBlocks', blocks: 12 })
+            )
         ]
     },
     {
