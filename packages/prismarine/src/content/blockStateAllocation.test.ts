@@ -50,7 +50,8 @@ describe('resolved block state allocation', { tags: ['real-data'] }, () => {
         // rule for them, and when the tripwire joined the redstone family under its Bedrock name,
         // and when the egg family took a place and a scheduled tick for the sniffer egg and the
         // flora family the same for frogspawn, and when the lightning rods took a family of their
-        // own that weathers them.
-        expect(digest).toBe('76c388cf68da398f27919a83942e963d929e33452c683e3d80a726572aff8923');
+        // own that weathers them, and when the catalog moved to 1.26.70, which added 28 blocks,
+        // dropped the disc press and gave repeaters their lock and scaffolding its bottom.
+        expect(digest).toBe('33ed93b0ae57da525c184ba47e2166c0577544be87e69f15174edf651adaad7a');
     });
 });
