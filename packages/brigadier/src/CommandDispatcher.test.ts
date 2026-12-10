@@ -334,6 +334,26 @@ describe('CommandDispatcherTest', () => {
         assert.equal(command.verify('anything'), 0);
     });
 
+    it('stops at 65,536 contexts, as Java does, before forking any further', () => {
+        let forks = 0;
+        let runs = 0;
+        // Each `as` hands on 200 sources, so four of them would make 1.6 billion contexts.
+        const modifier: RedirectModifier<Object> = {
+            apply: (context) => {
+                forks += 1;
+                return Array.from({ length: 200 }, () => context.getSource());
+            }
+        };
+        subject.register(literal('run').executes(() => ++runs));
+        subject.register(literal('as').fork(subject.getRoot(), modifier));
+
+        expect(() => subject.execute('as as as as run', source)).toThrow('Maximum number of contexts (65536) reached');
+        // One fork at the first level and 200 at the second make 40,200 contexts; the next
+        // level's sources would pass the limit before they are made.
+        expect(forks).toBeLessThanOrEqual(1 + 200 + 200 * 200);
+        expect(runs).toBe(0);
+    });
+
     it('testExecuteOrphanedSubcommand', async () => {
         subject.register(literal('foo').then(argument('bar', integer())).executes(command));
 

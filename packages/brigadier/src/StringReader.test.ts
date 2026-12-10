@@ -284,10 +284,14 @@ describe('StringReader Test', () => {
     });
 
     it('readInt_exponent', () => {
-        const reader = new StringReader('12e3');
-        assert.equal(reader.readInt(), 12000);
-        assert.equal(reader.getRead(), '12e3');
-        assert.equal(reader.getRemaining(), '');
+        // Java's `Integer.parseInt` takes no exponent.
+        try {
+            new StringReader('12e3').readInt();
+            assert.fail();
+        } catch (ex: any) {
+            assert.deepEqual(ex.getType(), CommandSyntaxException.BUILT_IN_EXCEPTIONS.readerInvalidInt());
+            assert.equal(ex.getCursor(), 0);
+        }
     });
 
     it('readFloat', () => {
@@ -412,6 +416,32 @@ describe('StringReader Test', () => {
         } catch (ex: any) {
             assert.equal(ex.getType(), CommandSyntaxException.BUILT_IN_EXCEPTIONS.readerExpectedBool());
             assert.equal(ex.getCursor(), 0);
+        }
+    });
+
+    it('readInt_refusesExponentsInfinityAndValuesBeyondInt32', () => {
+        for (const text of ['1e3', '1e400', 'Infinity', '2147483648', '-2147483649', '+', '-']) {
+            try {
+                new StringReader(text).readInt();
+                assert.fail(`read ${text}`);
+            } catch (ex: any) {
+                assert.isTrue(ex instanceof CommandSyntaxException, text);
+                assert.equal(ex.getCursor(), 0, text);
+            }
+        }
+        assert.equal(new StringReader('2147483647').readInt(), 2147483647);
+        assert.equal(new StringReader('-2147483648').readInt(), -2147483648);
+    });
+
+    it('readFloat_refusesValuesThatAreNotFinite', () => {
+        for (const text of ['1e999', '-1e999']) {
+            try {
+                new StringReader(text).readFloat();
+                assert.fail(`read ${text}`);
+            } catch (ex: any) {
+                assert.deepEqual(ex.getType(), CommandSyntaxException.BUILT_IN_EXCEPTIONS.readerInvalidFloat(), text);
+                assert.equal(ex.getCursor(), 0, text);
+            }
         }
     });
 });

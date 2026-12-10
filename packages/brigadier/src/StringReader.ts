@@ -83,8 +83,10 @@ export default class StringReader implements ImmutableStringReader {
             throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.readerExpectedInt().createWithContext(this);
         }
 
-        const result = parseFloat(number);
-        if (isNaN(result) || result !== Math.round(result)) {
+        // Digits and a sign only, within 32 bits, as Java's `Integer.parseInt` takes them: no
+        // exponent, no fraction and nothing `parseFloat` would read as `Infinity`.
+        const result = /^[-+]?\d+$/.test(number) ? Number(number) : Number.NaN;
+        if (!Number.isInteger(result) || result < -2_147_483_648 || result > 2_147_483_647) {
             this.cursor = start;
             throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.readerInvalidInt().createWithContext(this, number);
         } else return result;
@@ -102,7 +104,8 @@ export default class StringReader implements ImmutableStringReader {
         }
 
         const result = parseFloat(number);
-        if (isNaN(result) || result !== Number(number)) {
+        // `1e999` reads as `Infinity`, which no command can store or compare.
+        if (!Number.isFinite(result) || result !== Number(number)) {
             this.cursor = start;
             throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.readerInvalidFloat().createWithContext(this, number);
         } else return result;

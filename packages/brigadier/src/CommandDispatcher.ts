@@ -6,7 +6,8 @@ import type LiteralArgumentBuilder from './builder/LiteralArgumentBuilder';
 import type CommandContext from './context/CommandContext';
 import CommandContextBuilder from './context/CommandContextBuilder';
 import type SuggestionContext from './context/SuggestionContext';
-import CommandSyntaxException from './exceptions/CommandSyntaxException';
+import CommandSyntaxException, { DynamicCommandExceptionType } from './exceptions/CommandSyntaxException';
+import LiteralMessage from './LiteralMessage';
 import Suggestions from './suggestion/Suggestions';
 import SuggestionsBuilder from './suggestion/SuggestionsBuilder';
 import type CommandNode from './tree/CommandNode';
@@ -21,6 +22,17 @@ const USAGE_REQUIRED_OPEN = '(';
 const USAGE_REQUIRED_CLOSE = ')';
 const USAGE_OR = '|';
 
+/**
+ * The most contexts one level of a command may fork into, Java's default for the
+ * `minecraft:max_command_forks` game rule.
+ */
+export const DEFAULT_FORK_LIMIT = 65_536;
+
+/** Java's `command.forkLimit`, the error a command that forks too far fails with. */
+const FORK_LIMIT_REACHED = new DynamicCommandExceptionType(
+    (limit) => new LiteralMessage(`Maximum number of contexts (${String(limit)}) reached`)
+);
+
 /** How a dispatcher reads a command line where Bedrock and upstream Brigadier disagree. */
 export interface CommandDispatcherOptions {
     /**
@@ -34,6 +46,12 @@ export interface CommandDispatcherOptions {
      * that failed without an exception, wherever it stopped.
      */
     readonly farthestFailure?: boolean;
+    /**
+     * The most contexts one level of `execute` may fork into before the command fails, which
+     * keeps `execute as @e as @e as @e` from building every combination. Defaults to
+     * {@link DEFAULT_FORK_LIMIT}.
+     */
+    readonly forkLimit?: number;
 }
 
 export default class CommandDispatcher<S> {
@@ -117,8 +135,21 @@ export default class CommandDispatcher<S> {
                             if (!next) next = [];
                             next.push(child.copyFor(context.getSource()));
                         } else {
+                            let results: Array<S> | undefined;
                             try {
-                                let results: Array<S> = modifier.apply(context);
+                                results = modifier.apply(context);
+                            } catch (ex: any) {
+                                this.consumer.onCommandComplete(context, false, 0);
+                                if (!forked) throw ex;
+                            }
+                            if (results !== undefined) {
+                                // Checked before the contexts are made, as Java's `BuildContexts`
+                                // does, and thrown outside the fork's catch so the whole command
+                                // stops rather than the next fork carrying on.
+                                const forkLimit = this.options.forkLimit ?? DEFAULT_FORK_LIMIT;
+                                if ((next?.length ?? 0) + results.length >= forkLimit) {
+                                    throw FORK_LIMIT_REACHED.create(forkLimit);
+                                }
                                 if (results.length !== 0) {
                                     if (!next) next = [];
 
@@ -128,9 +159,6 @@ export default class CommandDispatcher<S> {
                                 } else {
                                     foundCommand = true;
                                 }
-                            } catch (ex: any) {
-                                this.consumer.onCommandComplete(context, false, 0);
-                                if (!forked) throw ex;
                             }
                         }
                     }
