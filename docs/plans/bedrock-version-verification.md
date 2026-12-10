@@ -44,7 +44,7 @@ sends a client, and when, is checked against one server at most:
 
 - The scripting goldens under `packages/parity/goldens/scripting/` record the default protocol's
   pinned server, except `data-driven-forms` and `net-http`, which still record 2225's
-  ([#4258](https://github.com/JSPrismarine/JSPrismarine/issues/4258)).
+  ([#4296](https://github.com/JSPrismarine/JSPrismarine/issues/4296)).
 - The LevelDB and persistence suites boot the default pin only.
 - No capture records an exchange after the join: what BDS sends when a player opens a crafting
   table, dies, respawns or changes dimension.
