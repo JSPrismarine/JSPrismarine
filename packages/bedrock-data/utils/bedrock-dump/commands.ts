@@ -53,7 +53,21 @@ export const COMMAND_PROBES = [
     'allowlist list extra',
     'whitelist list',
     'allowlist add "Two Words"',
-    'allowlist remove "Two Words"'
+    'allowlist remove "Two Words"',
+    // No player is in the world, so these show what `/aimassist` checks before it has a target.
+    'aimassist',
+    'aimassist @a',
+    'aimassist @a bogus',
+    'aimassist @a set abc',
+    'aimassist @a set 30 40 10 bogus',
+    'aimassist @a clear extra',
+    'aimassist @a set',
+    'aimassist @a clear',
+    'aimassist @e set',
+    'aimassist @e[type=player] set',
+    'aimassist @a set 5',
+    'aimassist @e set 5',
+    'aimassist @a set 30 40 10 angle jsp:nothing'
 ] as const;
 
 /** One console answer: whether the server ran the line, and what it printed. */
