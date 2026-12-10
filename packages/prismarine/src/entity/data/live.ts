@@ -47,6 +47,7 @@ import { strikeLightning } from '@jsprismarine/block-behaviors/rules/lightning';
 import { dispatchExplosionHit } from '../../world/blockExplosionHit';
 import { dispatchProjectileHit } from '../../world/blockProjectileHit';
 import { dispatchStepOn } from '../../world/blockStepOn';
+import type { HookActor } from '@jsprismarine/blocks';
 import { AttributeIds } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import type { ContentItemDrop, ContentPosition } from '../../content/world/adapter';
 import type { DataEntity } from './DataEntity';
@@ -238,6 +239,19 @@ export interface LiveEntityOptions {
     /** Receives everything the runtime met and could not carry out. */
     report(message: string): void;
 }
+
+/** The entity a block's `onStepOn` hook hears, standing in its block. */
+const stepActorOf = (entity: DataEntity): HookActor => ({
+    identifier: entity.identifier,
+    entityId: String(entity.id),
+    position: {
+        x: Math.floor(entity.position.x),
+        y: Math.floor(entity.position.y),
+        z: Math.floor(entity.position.z)
+    },
+    yaw: entity.body.yaw,
+    pitch: entity.body.pitch
+});
 
 /** One dropped stack of the store as the pickup goals read it, at the height where it lies. */
 const lyingItemOf = (entity: DataEntity, content: ServerContent): ContentItemEntity | undefined => {
@@ -737,18 +751,11 @@ const liveHost = (
     },
     stepOn: (at, entity) => {
         const world = options.liveWorld();
-        if (world === undefined) return;
-        dispatchStepOn(options.content(), world, at, {
-            identifier: entity.identifier,
-            entityId: String(entity.id),
-            position: {
-                x: Math.floor(entity.position.x),
-                y: Math.floor(entity.position.y),
-                z: Math.floor(entity.position.z)
-            },
-            yaw: entity.body.yaw,
-            pitch: entity.body.pitch
-        });
+        if (world !== undefined) dispatchStepOn(options.content(), world, at, stepActorOf(entity));
+    },
+    standOn: (at, entity) => {
+        const world = options.liveWorld();
+        if (world !== undefined) dispatchStepOn(options.content(), world, at, stepActorOf(entity), true);
     },
     showDeath: (id, stage) => options.liveWorld()?.showEntityDeath({ getRuntimeId: () => BigInt(id) }, stage),
     startDeathAnimation: (id) => {

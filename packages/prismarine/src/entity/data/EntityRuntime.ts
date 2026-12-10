@@ -2909,7 +2909,10 @@ export class EntityRuntime implements EntityScene {
             // throws every tick, or the entity would never reach the limit.
             const updated = this.runUpdate(entity, 'update', () => {
                 this.updateEntity(entity, tick);
-                if (entity.removed === undefined) this.stepIntoBlocks(entity);
+                if (entity.removed === undefined) {
+                    this.standOnBlock(entity);
+                    this.stepIntoBlocks(entity);
+                }
             });
             if (updated) this.store.succeeded(entity.id);
         }
@@ -3411,6 +3414,26 @@ export class EntityRuntime implements EntityScene {
         if (blockRevision !== undefined) {
             this.mediumByEntity.set(entity, { position, width: box.width, height: box.height, blockRevision });
         }
+    }
+
+    /**
+     * Runs `onStepOn` with `standing` on the block a body on the ground stands on, 0.2 under its
+     * feet, every tick, as Java's `Entity.applyEffectsFromBlocks` calls `Block.stepOn` before it
+     * checks the blocks the body is in. A spectator touches no block.
+     *
+     * @javaSee Entity.applyEffectsFromBlocks(Ljava/util/List;Z)V
+     */
+    private standOnBlock(entity: DataEntity): void {
+        if (this.host.standOn === undefined || !entity.body.conditions.has('on_ground')) return;
+        if (this.host.playerById(entity.id)?.spectator === true) return;
+        this.host.standOn(
+            {
+                x: Math.floor(entity.position.x),
+                y: Math.floor(entity.position.y - LEGACY_ON_POS_OFFSET),
+                z: Math.floor(entity.position.z)
+            },
+            entity
+        );
     }
 
     /**
