@@ -189,6 +189,16 @@ Thrown as `WorldgenErrors.DimensionTooTall`, which extends `RangeError`.
 A world generation file, from a datapack or the generated Java data, defines a dimension type
 that reaches above the highest block Java allows.
 
+## `WORLDGEN_DOMAIN_WARP_WITHOUT_OFFSET`
+
+`{path}: a domain_warp needs at least one of offset_x, offset_y or offset_z`
+
+Thrown as `WorldgenErrors.DomainWarpWithoutOffset`, which extends `TypeError`.
+
+A 26.4 `domain_warp` density function leaves `offset_x`, `offset_y` and `offset_z` all at
+zero, which Java's codec refuses because the function would sample its input unmoved. Give
+at least one of them a density function or a constant other than zero.
+
 ## `WORLDGEN_DUPLICATE_PRESET_DIMENSION`
 
 `{path}.dimensions: {id} is defined twice`
@@ -673,16 +683,6 @@ Thrown as `WorldgenErrors.NoiseParametersNotObject`, which extends `TypeError`.
 A world generation file, from a datapack or the generated Java data, defines a noise that is
 not a JSON object.
 
-## `WORLDGEN_NON_POSITIVE_UPSCALE_CELL`
-
-`{path}: expected a positive upscale cell size, got {size}`
-
-Thrown as `WorldgenErrors.NonPositiveUpscaleCell`, which extends `RangeError`.
-
-A 26.4 `upscale` density function gives an axis a `cell_size` of zero or less. Interpolation
-divides by the cell size, so give each axis a positive whole number, as every vanilla
-`upscale` does.
-
 ## `WORLDGEN_NUMBER_OUT_OF_RANGE`
 
 `{path} has to be between {min} and {max}, got {value}`
@@ -882,16 +882,6 @@ Thrown as `WorldgenErrors.UncompilableDensityFunction`, which extends `TypeError
 The density function compiler met a node it cannot compile. This is a bug in world
 generation; report it with the stack trace.
 
-## `WORLDGEN_UNEVEN_UPSCALE_CELLS`
-
-`{path}: upscale cell sizes differ across x ({x}) and z ({z}); only equal sizes are implemented`
-
-Thrown as `WorldgenErrors.UnevenUpscaleCells`, which extends `TypeError`.
-
-A 26.4 `upscale` density function gives its x and z axes different cell sizes. The chunk
-sampler fills square horizontal cells, as every vanilla `upscale` uses, so give `x` and `z`
-the same `cell_size`.
-
 ## `WORLDGEN_UNKNOWN_BIOME_PARAMETER_PRESET`
 
 `{path}.preset: no multi_noise_biome_source_parameter_list named {preset}`
@@ -982,15 +972,14 @@ Thrown as `WorldgenErrors.UnknownUnaryDensityFunction`, which extends `TypeError
 The density function compiler met a single-input function it does not know. This is a bug in
 world generation; report it with the stack trace.
 
-## `WORLDGEN_UNSUPPORTED_UPSCALE_MODE`
+## `WORLDGEN_UPSCALE_CELL_SIZE_OUT_OF_RANGE`
 
-`{path}: upscale mode {mode} is not implemented; only "interpolate_linear" is`
+`{path}: expected an upscale cell size from 1 to 64, got {size}`
 
-Thrown as `WorldgenErrors.UnsupportedUpscaleMode`, which extends `TypeError`.
+Thrown as `WorldgenErrors.UpscaleCellSizeOutOfRange`, which extends `RangeError`.
 
-A 26.4 `upscale` density function names a mode other than `interpolate_linear` on one axis.
-Every vanilla `upscale` interpolates linearly, and this server implements only that mode;
-change the axis's `mode` to `interpolate_linear` or leave the function out.
+A 26.4 `upscale` density function gives an axis a `cell_size` outside 1 to 64, the range
+Java's codec accepts. Give each axis a whole number in that range.
 
 ## `WORLDGEN_WORLD_PRESET_HAS_NO_OVERWORLD`
 

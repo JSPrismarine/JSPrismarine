@@ -264,10 +264,10 @@ noise, stay in TypeScript for now.
 
 Java keeps the terrain of a chunk an older generator made, and bends the terrain of each new chunk
 next to it so the two meet without a cliff. `blending/Blender.ts` and `blending/BlendingData.ts`
-port that machinery from <!-- fact:java.version -->26.3<!-- /fact -->.
+port that machinery from <!-- fact:java.version -->26.4<!-- /fact -->.
 
 Which chunks are old is the caller's decision, because only the caller knows how chunks are
-stored. Java decides by the chunk's `DataVersion`: anything saved before <!-- fact:blending.oldBelowDataVersion -->4997<!-- /fact -->, the version <!-- fact:java.version -->26.3<!-- /fact -->
+stored. Java decides by the chunk's `DataVersion`: anything saved before <!-- fact:blending.oldBelowDataVersion -->5122<!-- /fact -->, the version <!-- fact:java.version -->26.4<!-- /fact -->
 registers `BlendingDataFix` at, is old. `blending/generationVersion.ts` exports that boundary, the
 version this package generates and `isOldGenerationDataVersion`.
 
@@ -294,9 +294,9 @@ Two details follow Java exactly even though they look odd:
 - The blender walks its old chunks in the order fastutil's `Long2ObjectOpenHashMap.forEach` does.
   That order decides which of two biomes at the same distance wins and the order weighted sums
   add up in. `blending/longHashOrder.ts` replays the map.
-- In <!-- fact:java.version -->26.3<!-- /fact --> the carving filter answers true within <!-- fact:blending.carvingDistance -->4<!-- /fact --> blocks of old terrain, and
+- In <!-- fact:java.version -->26.4<!-- /fact --> the carving filter answers true within <!-- fact:blending.carvingDistance -->4<!-- /fact --> blocks of old terrain, and
   `applyCarvingMask` opens a marked block only where it answers true. 1.18 used the same test to
-  skip those blocks. The bytecode of both methods confirms the <!-- fact:java.version -->26.3<!-- /fact --> reading, so next to an old
+  skip those blocks. The bytecode of both methods confirms the <!-- fact:java.version -->26.4<!-- /fact --> reading, so next to an old
   chunk, caves open only near the old chunk.
 
 ## Known gaps

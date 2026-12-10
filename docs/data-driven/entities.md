@@ -53,7 +53,7 @@ gated on `format_version`, and using one below its version loads anyway with a r
 event `filters` need 1.19.20, `queue_command` needs 1.20.60, `emit_particle` and `play_sound` need
 1.21.50, and `entity_version` with `upgrades` needs 1.26.20.
 
-The composed vanilla behavior pack of Bedrock Dedicated Server <!-- fact:bds.version -->1.26.60.6<!-- /fact --> holds <!-- fact:bedrock.entities -->129<!-- /fact --> entity
+The composed vanilla behavior pack of Bedrock Dedicated Server <!-- fact:bds.version -->1.26.70.3<!-- /fact --> holds <!-- fact:bedrock.entities -->129<!-- /fact --> entity
 definitions, and all <!-- fact:bedrock.entities -->129<!-- /fact --> parse without an error.
 
 ## A chicken, traced
@@ -738,7 +738,7 @@ a `minecraft:projectile`. Using an eye in the air runs `vanilla:eye_of_ender` in
 target it performs a `signal` action and spends one eye outside creative. The server's actor port
 passes the tag to `World.locateStructure`, which reads its members off the generator as `/locate`
 does, and throws the eye through `EntityRuntime.eyesOfEnder` half a body above the thrower's feet,
-with the bow sound vanilla Bedrock plays. `EyeOfEnderSignals` flies it as Java <!-- fact:java.version -->26.3<!-- /fact -->'s `EyeOfEnder`:
+with the bow sound vanilla Bedrock plays. `EyeOfEnderSignals` flies it as Java <!-- fact:java.version -->26.4<!-- /fact -->'s `EyeOfEnder`:
 far from the structure toward a point part of the way there and above the throw, near it toward the
 structure point itself, easing its speed toward the distance left each tick. At the end of its
 lifetime it plays its break sound and leaves, dropping the eye as a stack or bursting into

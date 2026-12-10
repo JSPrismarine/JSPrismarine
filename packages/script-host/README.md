@@ -150,7 +150,7 @@ The modules a pack imports, such as `@minecraft/server`, are generated rather th
 `packages/bedrock-data/sources.json` pins, and writes one file per module to
 `src/generated/script-modules/`. Each file keeps every version of its module as history, the beta
 the pinned metadata ships included, such as `@minecraft/server`
-<!-- fact:scripting.serverBeta -->2.12.0-beta<!-- /fact -->. A
+<!-- fact:scripting.serverBeta -->2.13.0-beta<!-- /fact -->. A
 class or member is a list of segments, each with the first version it appears in and, once Mojang
 removes or changes it, the last. A regeneration after a version bump therefore shows each added,
 changed or removed member as its own line in the diff.
@@ -168,7 +168,7 @@ A pack gets the newest stable minor version of the major version it declares, as
 Dedicated Server, so a pack that declares 2.0.0 sees every 2.x member the pinned server ships. Beta
 versions do not follow semver. With the world's Beta APIs experiment on, a pack that declares a
 beta gets it only when it is the one beta the pinned server ships, such as `@minecraft/server`
-<!-- fact:scripting.serverBeta -->2.12.0-beta<!-- /fact -->, and the version `beta` names that one.
+<!-- fact:scripting.serverBeta -->2.13.0-beta<!-- /fact -->, and the version `beta` names that one.
 Any other version, beta or stable, is refused, as an older or newer beta is on BDS. `resolveDependency` does that resolution, and returns BDS's own content
 log message when it refuses a module.
 

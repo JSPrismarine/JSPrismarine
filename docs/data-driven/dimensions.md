@@ -183,7 +183,7 @@ A `worlds.<name>` entry is `{ seed, provider, preset?, dimensions?, experiments?
 | `dimensions.<id>.type` | The dimension type id. Defaults to the preset's stem. A type the vanilla three do not cover has to be defined by a datapack in the server's pack stack, such as one listed under `content-datapacks`. One type backs one dimension per level: two stems naming the same type stop the server with an error. |
 | `dimensions.<id>.generator` | The stem's generator object, in the shape a Java `dimension` document writes: `type`, and `settings` and `biome_source` as the kind needs them. Defaults to the preset's stem. A flat generator's `settings` is the object with `layers`, `biome`, `lakes`, `features` and `structure_overrides`, or a `worldgen/flat_level_generator_preset` id such as `minecraft:tunnelers_dream`, which resolves through the pack stack when the world's flat generator is built. |
 | `dimensions.<id>.load` | `lazy`, the default for everything but the Overworld, builds the world on first entry; `eager` builds it at startup. |
-| `experiments` | The Bedrock experiments the world turns on, by the id `level.dat` keeps each under. The server implements <!-- fact:world.experiments -->`gametest`<!-- /fact -->. `gametest` is the experiment Minecraft's world settings call Beta APIs, which a behavior pack script needs to declare a beta Script API version such as `@minecraft/server` <!-- fact:scripting.serverBeta -->2.12.0-beta<!-- /fact -->. The server writes each one into `level.dat` and sends it to joining clients, and one that `level.dat` already has on, as in a world from Bedrock Dedicated Server, stays on without the key. |
+| `experiments` | The Bedrock experiments the world turns on, by the id `level.dat` keeps each under. The server implements <!-- fact:world.experiments -->`gametest`<!-- /fact -->. `gametest` is the experiment Minecraft's world settings call Beta APIs, which a behavior pack script needs to declare a beta Script API version such as `@minecraft/server` <!-- fact:scripting.serverBeta -->2.13.0-beta<!-- /fact -->. The server writes each one into `level.dat` and sends it to joining clients, and one that `level.dat` already has on, as in a world from Bedrock Dedicated Server, stays on without the key. |
 | `script-random-seed` | Where the level's behavior pack scripts start `Math.random`, in place of the server-wide `script-random-seed`: `world` for the level's own `seed`, or a fixed seed written as `seed` is. Left out, the server-wide setting decides, and with that unset too, each load starts somewhere new. |
 
 A config written before `preset` existed spelled a world with `generator` and `layers` keys. The
@@ -304,15 +304,15 @@ settings documents and are not separately measured.
 ## Blending with old chunks
 
 A save can hold chunks that another generator made: a Bedrock world from before 1.18, a world
-BDS generated, or a world this server generated before it matched Java <!-- fact:java.version -->26.3<!-- /fact -->.
+BDS generated, or a world this server generated before it matched Java <!-- fact:java.version -->26.4<!-- /fact -->.
 The server keeps those chunks as they are and bends the terrain of each new chunk generated next to
 them, so the two meet at the old surface instead of at a cliff. This is Java's world blender,
 ported value for value.
 
 Which chunks count as old follows Java's rule. Every chunk the server saves carries a record with
-the Java data version of the server that saved it, as Java's `DataVersion` does, currently <!-- fact:blending.dataVersion -->5023<!-- /fact -->. An Overworld chunk
-with no record, or with a version below <!-- fact:blending.oldBelowDataVersion -->4997<!-- /fact -->, is old; Java draws its line at
-the same version, so a Java world from before <!-- fact:java.version -->26.3<!-- /fact --> blends the same way. Once a chunk is old it
+the Java data version of the server that saved it, as Java's `DataVersion` does, currently <!-- fact:blending.dataVersion -->5136<!-- /fact -->. An Overworld chunk
+with no record, or with a version below <!-- fact:blending.oldBelowDataVersion -->5122<!-- /fact -->, is old; Java draws its line at
+the same version, so a Java world from before <!-- fact:java.version -->26.4<!-- /fact --> blends the same way. Once a chunk is old it
 stays old, because the record keeps the area of old generation when the chunk is saved again. The
 Nether, the End and custom dimensions never blend, as in Java. The server also writes Bedrock's own
 `BlendingData` record, so BDS opening the save treats this server's chunks as current.
@@ -325,7 +325,7 @@ A new chunk within <!-- fact:blending.rangeChunks -->7<!-- /fact --> chunks of a
   not end in a wall.
 - Its biomes near the seam take the old chunk's edge biomes, and the surface and feature passes
   read those biomes.
-- When one of its eight neighbors is old, its carvers follow Java <!-- fact:java.version -->26.3<!-- /fact -->'s filter, which opens a
+- When one of its eight neighbors is old, its carvers follow Java <!-- fact:java.version -->26.4<!-- /fact -->'s filter, which opens a
   carved block only within <!-- fact:blending.carvingDistance -->4<!-- /fact --> blocks of that old terrain, measured from a position shifted by a
   small noise. With no old neighbor, the carvers run as they would anywhere else.
 

@@ -1,6 +1,9 @@
 {
     "names": {
+        "AABB.clip(Ljava/lang/Iterable;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/BlockHitResult;": "net/minecraft/world/phys/AABB.clip(Ljava/lang/Iterable;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/BlockHitResult;",
+        "AABB.clipPoint": "net/minecraft/world/phys/AABB.clipPoint([DLnet/minecraft/core/Direction;DDDDDDDDLnet/minecraft/core/Direction;DDD)Lnet/minecraft/core/Direction;",
         "AABB.distanceToSqr(Lnet/minecraft/world/phys/AABB;)D": "net/minecraft/world/phys/AABB.distanceToSqr(Lnet/minecraft/world/phys/AABB;)D",
+        "AABB.getDirection(Lnet/minecraft/world/phys/AABB;Lnet/minecraft/world/phys/Vec3;[DLnet/minecraft/core/Direction;DDD)Lnet/minecraft/core/Direction;": "net/minecraft/world/phys/AABB.getDirection(Lnet/minecraft/world/phys/AABB;Lnet/minecraft/world/phys/Vec3;[DLnet/minecraft/core/Direction;DDD)Lnet/minecraft/core/Direction;",
         "AABB.intersects(Lnet/minecraft/world/phys/AABB;)Z": "net/minecraft/world/phys/AABB.intersects(Lnet/minecraft/world/phys/AABB;)Z",
         "Abilities.<init>": "net/minecraft/world/entity/player/Abilities.<init>()V",
         "AbstractArrow.doKnockback": "net/minecraft/world/entity/projectile/arrow/AbstractArrow.doKnockback(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;)V",
@@ -259,6 +262,7 @@
         "ChunkGeneratorStructureState.hasStructureChunkInRange": "net/minecraft/world/level/chunk/ChunkGeneratorStructureState.hasStructureChunkInRange(Lnet/minecraft/core/Holder;III)Z",
         "ChunkGeneratorStructureState.lambda$generateRingPositions$0": "net/minecraft/world/level/chunk/ChunkGeneratorStructureState.lambda$generateRingPositions$0(IILnet/minecraft/core/HolderSet;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/ChunkPos;",
         "ChunkMap.getPlayerViewDistance": "net/minecraft/server/level/ChunkMap.getPlayerViewDistance(Lnet/minecraft/server/level/ServerPlayer;)I",
+        "ChunkPyramid.GENERATION_PYRAMID": "net/minecraft/world/level/chunk/status/ChunkPyramid.GENERATION_PYRAMID",
         "ClientboundAddEntityMotionPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundAddEntityMotionPacket.STREAM_CODEC",
         "ClientboundAddEntityPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundAddEntityPacket.STREAM_CODEC",
         "ClientboundAddTransientBlockPacket.write": "net/minecraft/network/protocol/game/ClientboundAddTransientBlockPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
@@ -450,8 +454,10 @@
         "DiodeBlock.shouldTurnOn": "net/minecraft/world/level/block/DiodeBlock.shouldTurnOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "DiodeBlock.tick": "net/minecraft/world/level/block/DiodeBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "DiodeBlock.updateNeighborsInFront": "net/minecraft/world/level/block/DiodeBlock.updateNeighborsInFront(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V",
+        "Direction.axisStepOrder": "net/minecraft/core/Direction.axisStepOrder(Lnet/minecraft/world/phys/Vec3;)Lcom/google/common/collect/ImmutableList;",
         "Direction.from2DDataValue": "net/minecraft/core/Direction.from2DDataValue(I)Lnet/minecraft/core/Direction;",
         "Direction.fromYRot": "net/minecraft/core/Direction.fromYRot(D)Lnet/minecraft/core/Direction;",
+        "Direction.getApproximateNearest(FFF)Lnet/minecraft/core/Direction;": "net/minecraft/core/Direction.getApproximateNearest(FFF)Lnet/minecraft/core/Direction;",
         "Direction.getClockWise()Lnet/minecraft/core/Direction;": "net/minecraft/core/Direction.getClockWise()Lnet/minecraft/core/Direction;",
         "Direction.getCounterClockWise()Lnet/minecraft/core/Direction;": "net/minecraft/core/Direction.getCounterClockWise()Lnet/minecraft/core/Direction;",
         "Direction.getOpposite": "net/minecraft/core/Direction.getOpposite()Lnet/minecraft/core/Direction;",
@@ -481,6 +487,10 @@
         "DismountOrSkipMounting.create": "net/minecraft/world/entity/ai/behavior/DismountOrSkipMounting.create(ILjava/util/function/BiPredicate;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "DispenserBlock.getStateForPlacement": "net/minecraft/world/level/block/DispenserBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "DisplayInfo.serializeToNetwork": "net/minecraft/advancements/DisplayInfo.serializeToNetwork(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
+        "DomainWarpFunction.validate": "net/minecraft/world/level/levelgen/densityfunction/op/DomainWarpFunction.validate(Lnet/minecraft/world/level/levelgen/densityfunction/op/DomainWarpFunction;)Lcom/mojang/serialization/DataResult;",
+        "DomainWarpFunction$ConstOffsetSampler.sampleValue": "net/minecraft/world/level/levelgen/densityfunction/op/DomainWarpFunction$ConstOffsetSampler.sampleValue(Lnet/minecraft/world/level/levelgen/densityfunction/SamplerContext;III)F",
+        "DomainWarpFunction$FlatXzSampler.sampleValue": "net/minecraft/world/level/levelgen/densityfunction/op/DomainWarpFunction$FlatXzSampler.sampleValue(Lnet/minecraft/world/level/levelgen/densityfunction/SamplerContext;III)F",
+        "DomainWarpFunction$Sampler.sampleValue": "net/minecraft/world/level/levelgen/densityfunction/op/DomainWarpFunction$Sampler.sampleValue(Lnet/minecraft/world/level/levelgen/densityfunction/SamplerContext;III)F",
         "DoorBlock.getHinge": "net/minecraft/world/level/block/DoorBlock.getHinge(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/properties/DoorHingeSide;",
         "DoorBlock.onExplosionHit": "net/minecraft/world/level/block/DoorBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V",
         "DoorBlock.playSound": "net/minecraft/world/level/block/DoorBlock.playSound(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Z)V",
@@ -513,6 +523,7 @@
         "DyeColor.$VALUES": "net/minecraft/world/item/DyeColor.$VALUES",
         "DyeColor.BLACK": "net/minecraft/world/item/DyeColor.BLACK",
         "DyeItem.tryApplyToSign": "net/minecraft/world/item/DyeItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z",
+        "Ease.inOutSine": "net/minecraft/util/Ease.inOutSine(F)F",
         "EatBlockGoal.canUse": "net/minecraft/world/entity/ai/goal/EatBlockGoal.canUse()Z",
         "EatBlockGoal.EAT_ANIMATION_TICKS": "net/minecraft/world/entity/ai/goal/EatBlockGoal.EAT_ANIMATION_TICKS",
         "EmptyMapItem.use": "net/minecraft/world/item/EmptyMapItem.use(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;",
@@ -543,6 +554,7 @@
         "EndSpikeFeature.getSpikesForLevel": "net/minecraft/world/level/levelgen/feature/EndSpikeFeature.getSpikesForLevel(Lnet/minecraft/world/level/WorldGenLevel;)Ljava/util/List;",
         "Entity.calculateViewVector": "net/minecraft/world/entity/Entity.calculateViewVector(FF)Lnet/minecraft/world/phys/Vec3;",
         "Entity.checkFallDamage": "net/minecraft/world/entity/Entity.checkFallDamage(ZLnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;)V",
+        "Entity.checkInsideBlocks(Ljava/util/List;Lnet/minecraft/world/entity/InsideBlockEffectApplier$StepBasedCollector;)V": "net/minecraft/world/entity/Entity.checkInsideBlocks(Ljava/util/List;Lnet/minecraft/world/entity/InsideBlockEffectApplier$StepBasedCollector;)V",
         "Entity.checkInsideBlocks(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/InsideBlockEffectApplier$StepBasedCollector;Lit/unimi/dsi/fastutil/longs/LongSet;I)I": "net/minecraft/world/entity/Entity.checkInsideBlocks(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/InsideBlockEffectApplier$StepBasedCollector;Lit/unimi/dsi/fastutil/longs/LongSet;I)I",
         "Entity.collide": "net/minecraft/world/entity/Entity.collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;",
         "Entity.dampensVibrations": "net/minecraft/world/entity/Entity.dampensVibrations()Z",
@@ -563,6 +575,7 @@
         "Entity.mirror": "net/minecraft/world/entity/Entity.mirror(Lnet/minecraft/world/level/block/Mirror;)F",
         "Entity.move": "net/minecraft/world/entity/Entity.move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
         "Entity.moveTowardsClosestSpace": "net/minecraft/world/entity/Entity.moveTowardsClosestSpace(DDD)V",
+        "Entity.onInsideBlock": "net/minecraft/world/entity/Entity.onInsideBlock(Lnet/minecraft/world/level/block/state/BlockState;Ljava/util/function/BooleanSupplier;)V",
         "Entity.playStepSound": "net/minecraft/world/entity/Entity.playStepSound(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V",
         "Entity.push(Lnet/minecraft/world/entity/Entity;)V": "net/minecraft/world/entity/Entity.push(Lnet/minecraft/world/entity/Entity;)V",
         "Entity.saveWithoutId": "net/minecraft/world/entity/Entity.saveWithoutId(Lnet/minecraft/world/level/storage/ValueOutput;)V",
@@ -822,13 +835,16 @@
         "LivingEntity.knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V": "net/minecraft/world/entity/LivingEntity.knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V",
         "LivingEntity.onClimbable": "net/minecraft/world/entity/LivingEntity.onClimbable()Z",
         "LivingEntity.playBlockFallSound": "net/minecraft/world/entity/LivingEntity.playBlockFallSound()V",
+        "LivingEntity.playSecondaryHurtSound": "net/minecraft/world/entity/LivingEntity.playSecondaryHurtSound(Lnet/minecraft/world/damagesource/DamageSource;)V",
         "LivingEntity.pushEntities": "net/minecraft/world/entity/LivingEntity.pushEntities()V",
+        "LivingEntity.SPEED_MODIFIER_POWDER_SNOW_ID": "net/minecraft/world/entity/LivingEntity.SPEED_MODIFIER_POWDER_SNOW_ID",
         "LivingEntity.SPEED_MODIFIER_SPRINTING": "net/minecraft/world/entity/LivingEntity.SPEED_MODIFIER_SPRINTING",
         "LivingEntity.startSleeping": "net/minecraft/world/entity/LivingEntity.startSleeping(Lnet/minecraft/core/BlockPos;)Z",
         "LivingEntity.stopSleeping": "net/minecraft/world/entity/LivingEntity.stopSleeping()V",
         "LivingEntity.tick": "net/minecraft/world/entity/LivingEntity.tick()V",
         "LivingEntity.tickDeath": "net/minecraft/world/entity/LivingEntity.tickDeath()V",
         "LivingEntity.travel": "net/minecraft/world/entity/LivingEntity.travel(Lnet/minecraft/world/phys/Vec3;)V",
+        "LivingEntity.updateFrozenEffectMovementSpeedPenalty": "net/minecraft/world/entity/LivingEntity.updateFrozenEffectMovementSpeedPenalty()V",
         "Llama.getInventoryColumns": "net/minecraft/world/entity/animal/equine/Llama.getInventoryColumns()I",
         "Llama.handleEating": "net/minecraft/world/entity/animal/equine/Llama.handleEating(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)Z",
         "LlamaSpit.tick": "net/minecraft/world/entity/projectile/LlamaSpit.tick()V",
@@ -1008,6 +1024,7 @@
         "PiglinBruteAi.initMemories": "net/minecraft/world/entity/monster/piglin/PiglinBruteAi.initMemories(Lnet/minecraft/world/entity/monster/piglin/PiglinBrute;)V",
         "PiglinBruteAi.setAngerTarget": "net/minecraft/world/entity/monster/piglin/PiglinBruteAi.setAngerTarget(Lnet/minecraft/world/entity/monster/piglin/PiglinBrute;Lnet/minecraft/world/entity/LivingEntity;)V",
         "PiglinBruteAi.wasHurtBy": "net/minecraft/world/entity/monster/piglin/PiglinBruteAi.wasHurtBy(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/monster/piglin/PiglinBrute;Lnet/minecraft/world/entity/LivingEntity;)V",
+        "PistonBaseBlock.getStateForPlacement": "net/minecraft/world/level/block/piston/PistonBaseBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "PistonHeadBlock.canSurvive": "net/minecraft/world/level/block/piston/PistonHeadBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "PistonHeadBlock.isFittingBase": "net/minecraft/world/level/block/piston/PistonHeadBlock.isFittingBase(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "PistonHeadBlock.updateShape": "net/minecraft/world/level/block/piston/PistonHeadBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -1023,6 +1040,7 @@
         "Player.getSoundSource": "net/minecraft/world/entity/player/Player.getSoundSource()Lnet/minecraft/sounds/SoundSource;",
         "Player.hurtServer": "net/minecraft/world/entity/player/Player.hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
         "Player.isMobilityRestricted": "net/minecraft/world/entity/player/Player.isMobilityRestricted()Z",
+        "Player.makeStuckInBlock": "net/minecraft/world/entity/player/Player.makeStuckInBlock(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/Vec3;)V",
         "Player.onEnchantmentPerformed": "net/minecraft/world/entity/player/Player.onEnchantmentPerformed(Lnet/minecraft/world/item/ItemStack;I)V",
         "Player.rideTick": "net/minecraft/world/entity/player/Player.rideTick()V",
         "Player.tryToStartFallFlying": "net/minecraft/world/entity/player/Player.tryToStartFallFlying()Z",
@@ -1046,6 +1064,10 @@
         "PointedDripstoneBlock.getFluidAboveStalactite": "net/minecraft/world/level/block/PointedDripstoneBlock.getFluidAboveStalactite(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Ljava/util/Optional;",
         "PointedDripstoneBlock.maybeTransferFluid": "net/minecraft/world/level/block/PointedDripstoneBlock.maybeTransferFluid(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;F)V",
         "PoiTypes.HOME": "net/minecraft/world/entity/ai/village/poi/PoiTypes.HOME",
+        "PolymorphicUpscaler.fillCell": "net/minecraft/world/level/levelgen/densityfunction/op/upscale/PolymorphicUpscaler.fillCell(Lnet/minecraft/world/level/levelgen/densityfunction/DensityBuffer;Lnet/minecraft/world/level/levelgen/densityfunction/DensityVolume;III[F[F[F)V",
+        "PolymorphicUpscaler.fillCellY": "net/minecraft/world/level/levelgen/densityfunction/op/upscale/PolymorphicUpscaler.fillCellY(Lnet/minecraft/world/level/levelgen/densityfunction/DensityBuffer;[FIII)V",
+        "PolymorphicUpscaler.fillCellZy": "net/minecraft/world/level/levelgen/densityfunction/op/upscale/PolymorphicUpscaler.fillCellZy(Lnet/minecraft/world/level/levelgen/densityfunction/DensityBuffer;[F[FIIIIII)V",
+        "PolymorphicUpscaler.upscaleValue": "net/minecraft/world/level/levelgen/densityfunction/op/upscale/PolymorphicUpscaler.upscaleValue(IIILnet/minecraft/world/level/levelgen/densityfunction/DensityBuffer;)F",
         "PortalForcer.createPortal": "net/minecraft/world/level/portal/PortalForcer.createPortal(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction$Axis;)Ljava/util/Optional;",
         "PortalForcer.findClosestPortalPosition": "net/minecraft/world/level/portal/PortalForcer.findClosestPortalPosition(Lnet/minecraft/core/BlockPos;ZLnet/minecraft/world/level/border/WorldBorder;)Ljava/util/Optional;",
         "PortalShape.findEmptyPortalShape": "net/minecraft/world/level/portal/PortalShape.findEmptyPortalShape(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction$Axis;)Ljava/util/Optional;",
@@ -1057,6 +1079,7 @@
         "PortalShape.MIN_WIDTH": "net/minecraft/world/level/portal/PortalShape.MIN_WIDTH",
         "PotionIngredient.isPotionInput": "net/minecraft/world/item/crafting/PotionIngredient.isPotionInput(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/crafting/RecipeAccess;)Z",
         "Potions.SWIFTNESS": "net/minecraft/world/item/alchemy/Potions.SWIFTNESS",
+        "PowderSnowBlock.entityInside": "net/minecraft/world/level/block/PowderSnowBlock.entityInside(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/InsideBlockEffectApplier;Z)V",
         "PoweredRailBlock.findPoweredRailSignal": "net/minecraft/world/level/block/PoweredRailBlock.findPoweredRailSignal(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;ZI)Z",
         "PoweredRailBlock.isSameRailWithPower": "net/minecraft/world/level/block/PoweredRailBlock.isSameRailWithPower(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;ZILnet/minecraft/world/level/block/state/properties/RailShape;)Z",
         "PoweredRailBlock.updateState": "net/minecraft/world/level/block/PoweredRailBlock.updateState(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;)V",
@@ -1128,6 +1151,7 @@
         "RuinedPortalPiece.postProcess": "net/minecraft/world/level/levelgen/structure/structures/RuinedPortalPiece.postProcess(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/core/BlockPos;)V",
         "SaplingBlock.advanceTree": "net/minecraft/world/level/block/SaplingBlock.advanceTree(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)V",
         "ScaffoldingBlock.getDistance": "net/minecraft/world/level/block/ScaffoldingBlock.getDistance(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)I",
+        "ScaffoldingBlock.isBottom": "net/minecraft/world/level/block/ScaffoldingBlock.isBottom(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;I)Z",
         "ScatteredFeaturePiece.updateAverageGroundHeight": "net/minecraft/world/level/levelgen/structure/ScatteredFeaturePiece.updateAverageGroundHeight(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;I)Z",
         "ScatteredFeaturePiece.updateHeightPositionToLowestGroundHeight": "net/minecraft/world/level/levelgen/structure/ScatteredFeaturePiece.updateHeightPositionToLowestGroundHeight(Lnet/minecraft/world/level/LevelAccessor;I)Z",
         "SecondaryPoiSensor.SCAN_RATE": "net/minecraft/world/entity/ai/sensing/SecondaryPoiSensor.SCAN_RATE",
@@ -1383,6 +1407,7 @@
         "SulfurCube.hurtServer": "net/minecraft/world/entity/monster/cubemob/SulfurCube.hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
         "SulfurCube.knockback": "net/minecraft/world/entity/monster/cubemob/SulfurCube.knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V",
         "SulfurSpikeBlock.getMaxGrowthLength": "net/minecraft/world/level/block/SulfurSpikeBlock.getMaxGrowthLength()I",
+        "SweetBerryBushBlock.entityInside": "net/minecraft/world/level/block/SweetBerryBushBlock.entityInside(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/InsideBlockEffectApplier;Z)V",
         "SwingAnimation.STREAM_CODEC": "net/minecraft/world/item/component/SwingAnimation.STREAM_CODEC",
         "TamableAnimal.setOrderedToSit": "net/minecraft/world/entity/TamableAnimal.setOrderedToSit(Z)V",
         "TargetGoal.<init>(Lnet/minecraft/world/entity/Mob;ZZ)V": "net/minecraft/world/entity/ai/goal/target/TargetGoal.<init>(Lnet/minecraft/world/entity/Mob;ZZ)V",
@@ -1445,6 +1470,17 @@
         "TurtleEggBlock.randomTick": "net/minecraft/world/level/block/TurtleEggBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "TurtleEggBlock.shouldUpdateHatchLevel": "net/minecraft/world/level/block/TurtleEggBlock.shouldUpdateHatchLevel(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z",
         "UniformInt.of": "net/minecraft/util/valueproviders/UniformInt.of(II)Lnet/minecraft/util/valueproviders/UniformInt;",
+        "UpscaleFunction$Axis.CODEC": "net/minecraft/world/level/levelgen/densityfunction/op/upscale/UpscaleFunction$Axis.CODEC",
+        "UpscaleFunction$Mode.CODEC": "net/minecraft/world/level/levelgen/densityfunction/op/upscale/UpscaleFunction$Mode.CODEC",
+        "UpscaleFunction$NearestNeighborSampler.sampleValue": "net/minecraft/world/level/levelgen/densityfunction/op/upscale/UpscaleFunction$NearestNeighborSampler.sampleValue(Lnet/minecraft/world/level/levelgen/densityfunction/SamplerContext;III)F",
+        "UpscaleFunction$Sampler.sampleValue": "net/minecraft/world/level/levelgen/densityfunction/op/upscale/UpscaleFunction$Sampler.sampleValue(Lnet/minecraft/world/level/levelgen/densityfunction/SamplerContext;III)F",
+        "Upscaler$Coefficients.compute": "net/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients.compute(Lnet/minecraft/world/level/levelgen/densityfunction/op/upscale/UpscaleFunction$Mode;F)Lnet/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients;",
+        "Upscaler$Coefficients.computeTable": "net/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients.computeTable(ILnet/minecraft/world/level/levelgen/densityfunction/op/upscale/UpscaleFunction$Mode;)[Lnet/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients;",
+        "Upscaler$Coefficients.cubicBSpline": "net/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients.cubicBSpline(F)Lnet/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients;",
+        "Upscaler$Coefficients.interpolateCubic": "net/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients.interpolateCubic(F)Lnet/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients;",
+        "Upscaler$Coefficients$Cubic.multiply": "net/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients$Cubic.multiply([FII)F",
+        "Upscaler$Coefficients$Linear.multiply": "net/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients$Linear.multiply([FII)F",
+        "Upscaler$Coefficients$Nearest.multiply": "net/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients$Nearest.multiply([FII)F",
         "UseCooldown.STREAM_CODEC": "net/minecraft/world/item/component/UseCooldown.STREAM_CODEC",
         "Util.getRandom([Ljava/lang/Object;Lnet/minecraft/util/RandomSource;)Ljava/lang/Object;": "net/minecraft/util/Util.getRandom([Ljava/lang/Object;Lnet/minecraft/util/RandomSource;)Ljava/lang/Object;",
         "Util.getRandom(Ljava/util/List;Lnet/minecraft/util/RandomSource;)Ljava/lang/Object;": "net/minecraft/util/Util.getRandom(Ljava/util/List;Lnet/minecraft/util/RandomSource;)Ljava/lang/Object;",
@@ -1471,6 +1507,7 @@
         "VineBlock.canSupportAtFace": "net/minecraft/world/level/block/VineBlock.canSupportAtFace(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
         "VineBlock.getStateForPlacement": "net/minecraft/world/level/block/VineBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "VineBlock.isAcceptableNeighbour": "net/minecraft/world/level/block/VineBlock.isAcceptableNeighbour(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
+        "VoxelShape.clip": "net/minecraft/world/phys/shapes/VoxelShape.clip(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/BlockHitResult;",
         "WakeUp.create": "net/minecraft/world/entity/ai/behavior/WakeUp.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "WallBannerBlock.canSurvive": "net/minecraft/world/level/block/WallBannerBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "WallBannerBlock.getStateForPlacement": "net/minecraft/world/level/block/WallBannerBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -1499,6 +1536,7 @@
         "WeightedList.getRandomOrThrow": "net/minecraft/util/random/WeightedList.getRandomOrThrow(Lnet/minecraft/util/RandomSource;)Ljava/lang/Object;",
         "Witch.aiStep": "net/minecraft/world/entity/monster/Witch.aiStep()V",
         "Witch.getDamageAfterMagicAbsorb": "net/minecraft/world/entity/monster/Witch.getDamageAfterMagicAbsorb(Lnet/minecraft/world/damagesource/DamageSource;F)F",
+        "WitherBoss.makeStuckInBlock": "net/minecraft/world/entity/boss/wither/WitherBoss.makeStuckInBlock(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/Vec3;)V",
         "WorkAtComposter.useWorkstation": "net/minecraft/world/entity/ai/behavior/WorkAtComposter.useWorkstation(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;)V",
         "WorldBorder.clampVec3ToBound(DDD)Lnet/minecraft/world/phys/Vec3;": "net/minecraft/world/level/border/WorldBorder.clampVec3ToBound(DDD)Lnet/minecraft/world/phys/Vec3;",
         "WorldBorder.isWithinBounds(DDD)Z": "net/minecraft/world/level/border/WorldBorder.isWithinBounds(DDD)Z",
@@ -1603,6 +1641,9 @@
             "26.3": "sha256:46f4219108fc909bdc4a64798e3251984ad64a269ffe84bf6de6d3cd2c001b44",
             "26.4": "sha256:46f4219108fc909bdc4a64798e3251984ad64a269ffe84bf6de6d3cd2c001b44"
         },
+        "net/minecraft/core/Direction.axisStepOrder(Lnet/minecraft/world/phys/Vec3;)Lcom/google/common/collect/ImmutableList;": {
+            "26.4": "sha256:a60f40f7e45d9a93d3a09138558bcb079422ca3335a2e6b60bb28d8762d2546e"
+        },
         "net/minecraft/core/Direction.from2DDataValue(I)Lnet/minecraft/core/Direction;": {
             "26.3": "sha256:c35da5245b64b6ee3d06d4f501d2bccd5aa09f29ec7b28f5c59bb8a6f76f52c7",
             "26.4": "sha256:c35da5245b64b6ee3d06d4f501d2bccd5aa09f29ec7b28f5c59bb8a6f76f52c7"
@@ -1610,6 +1651,9 @@
         "net/minecraft/core/Direction.fromYRot(D)Lnet/minecraft/core/Direction;": {
             "26.3": "sha256:c4f30c7c768abf97158d280b9d35ac9bf96885ce02c604a7f0bd8b099a985884",
             "26.4": "sha256:c4f30c7c768abf97158d280b9d35ac9bf96885ce02c604a7f0bd8b099a985884"
+        },
+        "net/minecraft/core/Direction.getApproximateNearest(FFF)Lnet/minecraft/core/Direction;": {
+            "26.4": "sha256:f9655b959eabfdb226c698be0cdf8e266dfc8ac021cbedf6e4fee259af8d6b3a"
         },
         "net/minecraft/core/Direction.getClockWise()Lnet/minecraft/core/Direction;": {
             "26.3": "sha256:3472c1dc37d8c889b738f291e859e283dcbe0b8b89eff560544c489d98919ce6",
@@ -2846,6 +2890,9 @@
         "net/minecraft/util/crypto/StreamCryptoUtils$IVGenerator.generatePair()Lnet/minecraft/util/crypto/StreamCryptoUtils$IVPair;": {
             "26.4": "sha256:32dbc3e85c0a3576b053749fdf94387151a1ab195533aefa014ed36e66352a80"
         },
+        "net/minecraft/util/Ease.inOutSine(F)F": {
+            "26.4": "sha256:b545af9927ad79c38b08852963a503ccfd0ffe6c5034b4ffd6f461a4d1bd7151"
+        },
         "net/minecraft/util/Mth.atan2(DD)D": {
             "26.3": "sha256:f6506e0b0a4e18900028a2df3dd1c2a22f154a48c71a2e01f37c47eebd2b6321",
             "26.4": "sha256:f6506e0b0a4e18900028a2df3dd1c2a22f154a48c71a2e01f37c47eebd2b6321"
@@ -3990,6 +4037,9 @@
             "26.3": "sha256:e9e53f6a3be88c39fac666c62497f385c8531c2d85831324a4d21f02fe8510f4",
             "26.4": "sha256:e9e53f6a3be88c39fac666c62497f385c8531c2d85831324a4d21f02fe8510f4"
         },
+        "net/minecraft/world/entity/boss/wither/WitherBoss.makeStuckInBlock(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/Vec3;)V": {
+            "26.4": "sha256:9208d422ece45b6fbe1b6ce4f27a6c47327fb4e83bf3a7e81bea08e56fc7b161"
+        },
         "net/minecraft/world/entity/decoration/LeashFenceKnotEntity.getPickResult()Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:82a88cf22e2a5ab21208ef673d8b8afa1973589007dd697bb3e190ba57d11b0c",
             "26.4": "sha256:82a88cf22e2a5ab21208ef673d8b8afa1973589007dd697bb3e190ba57d11b0c"
@@ -4015,6 +4065,9 @@
         },
         "net/minecraft/world/entity/Entity.checkFallDamage(ZLnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;)V": {
             "26.4": "sha256:6168f9bd19230a86c859d92bebcb6928421d0e4e6960be5cd1ef89fd209c8f81"
+        },
+        "net/minecraft/world/entity/Entity.checkInsideBlocks(Ljava/util/List;Lnet/minecraft/world/entity/InsideBlockEffectApplier$StepBasedCollector;)V": {
+            "26.4": "sha256:b2cec4af69796d9015e31608a572232d2b0510e84c512b6c9ff698dd4327506a"
         },
         "net/minecraft/world/entity/Entity.checkInsideBlocks(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/InsideBlockEffectApplier$StepBasedCollector;Lit/unimi/dsi/fastutil/longs/LongSet;I)I": {
             "26.3": "sha256:6d222abbc527c9629ce1abbf4da5fe4f6020ae51854327640ea8c6ec84a5170f",
@@ -4095,6 +4148,9 @@
         "net/minecraft/world/entity/Entity.moveTowardsClosestSpace(DDD)V": {
             "26.3": "sha256:f6c78d4f04aac364f2eead1fa4d99c8bf5c37499014ae0babf52b56efbc8c6b5",
             "26.4": "sha256:f6c78d4f04aac364f2eead1fa4d99c8bf5c37499014ae0babf52b56efbc8c6b5"
+        },
+        "net/minecraft/world/entity/Entity.onInsideBlock(Lnet/minecraft/world/level/block/state/BlockState;Ljava/util/function/BooleanSupplier;)V": {
+            "26.4": "sha256:c457367fc0a5ea8a31b7532df8a09c4cef540865c779ab9e37ae90b8805bb5a8"
         },
         "net/minecraft/world/entity/Entity.playStepSound(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V": {
             "26.3": "sha256:a3336b5054af066cfd7fe1001793a695e43ffe2ce5b018682b3a989430ae48cf",
@@ -4292,9 +4348,15 @@
             "26.3": "sha256:60f27d4f70cce83f8b9a5f79160c8954d20c304ebf9f4e74d22627ede9981ab1",
             "26.4": "sha256:005ff564c494a92d878534d15b990f17cb3b64fb3aef066a952a4982b31f3ed5"
         },
+        "net/minecraft/world/entity/LivingEntity.playSecondaryHurtSound(Lnet/minecraft/world/damagesource/DamageSource;)V": {
+            "26.4": "sha256:04f521a58376c05878b768fc6c6c2953fbad9fb015e65e6ab9f5461bb0b8cd47"
+        },
         "net/minecraft/world/entity/LivingEntity.pushEntities()V": {
             "26.3": "sha256:56a72606c8b317f94313c33ea741030925865b92ef4f55d6acd6ab05e086b761",
             "26.4": "sha256:56a72606c8b317f94313c33ea741030925865b92ef4f55d6acd6ab05e086b761"
+        },
+        "net/minecraft/world/entity/LivingEntity.SPEED_MODIFIER_POWDER_SNOW_ID": {
+            "26.4": "sha256:44a5b8b0562bb65e31fbe2d8cfaf4ffb61f8c8c9f4604e14613477303f976860"
         },
         "net/minecraft/world/entity/LivingEntity.SPEED_MODIFIER_SPRINTING": {
             "26.3": "sha256:d06b3c170a6112bc32d263a1b8639515c5f1cda60cc0e76e7740dc1f0ec22f11",
@@ -4319,6 +4381,9 @@
         "net/minecraft/world/entity/LivingEntity.travel(Lnet/minecraft/world/phys/Vec3;)V": {
             "26.3": "sha256:ed919895c811ffcf8d4f1442aef55301b2c1fd4c90593501c36b00d39620d500",
             "26.4": "sha256:6fcf85b6e008b19a761adcda67730ffb56559ac771853660195770e8a23c1234"
+        },
+        "net/minecraft/world/entity/LivingEntity.updateFrozenEffectMovementSpeedPenalty()V": {
+            "26.4": "sha256:c3573f089e1aac925a830ff065c69294f5202fadf779975871b0cf9fa8f89f5e"
         },
         "net/minecraft/world/entity/Mob.aiStep()V": {
             "26.3": "sha256:70f04a46c79a6639910fdcfbf8dcd4c528745023022845c06312390294dc6b61",
@@ -4763,6 +4828,9 @@
         "net/minecraft/world/entity/player/Player.isMobilityRestricted()Z": {
             "26.3": "sha256:9a8ffc194c9aada5c2311de4755d16a0cd5e1c185942ee25021051aca1e3155b",
             "26.4": "sha256:9a8ffc194c9aada5c2311de4755d16a0cd5e1c185942ee25021051aca1e3155b"
+        },
+        "net/minecraft/world/entity/player/Player.makeStuckInBlock(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/Vec3;)V": {
+            "26.4": "sha256:6f073c001c868f4a60e1c29331f44263186c660d81d5abc6868ea2a2ba7e7b51"
         },
         "net/minecraft/world/entity/player/Player.onEnchantmentPerformed(Lnet/minecraft/world/item/ItemStack;I)V": {
             "26.3": "sha256:c9a28cb8e38355e4cfec50958bed5caefd527908c21e9d7d4d7605cd9d102084",
@@ -6383,6 +6451,9 @@
             "26.3": "sha256:72a6eb52bd4c74243d21256a6081e1500b10b8e452cae20ff223776f7a03a706",
             "26.4": "sha256:72a6eb52bd4c74243d21256a6081e1500b10b8e452cae20ff223776f7a03a706"
         },
+        "net/minecraft/world/level/block/piston/PistonBaseBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.4": "sha256:b17a8797ceeea1a0382cda9d7b3d29708236765f7a1d208931d544be911d6778"
+        },
         "net/minecraft/world/level/block/piston/PistonHeadBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:8a4b9a9ef5367b8ee269a7b5faae93ed31f2eabfd681d55d6f3294cb4ee41fa4",
             "26.4": "sha256:8a4b9a9ef5367b8ee269a7b5faae93ed31f2eabfd681d55d6f3294cb4ee41fa4"
@@ -6438,6 +6509,9 @@
         "net/minecraft/world/level/block/PointedDripstoneBlock.maybeTransferFluid(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;F)V": {
             "26.3": "sha256:5a0b822a5a3a1003615d7866a50ee51e9ffb206ef056a4c3c0c02f365f64ceab",
             "26.4": "sha256:01abe84fa4a6c6079df27f8883b801f20441f16dfa4af33ced6f74a100663723"
+        },
+        "net/minecraft/world/level/block/PowderSnowBlock.entityInside(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/InsideBlockEffectApplier;Z)V": {
+            "26.4": "sha256:04c1bf3827af2253991a36790ba02d8c4bd61e542798d5ff797abe808678da4a"
         },
         "net/minecraft/world/level/block/PoweredRailBlock.findPoweredRailSignal(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;ZI)Z": {
             "26.3": "sha256:6b0e76cb3c4a3ce253774afdaf369c1bf5f909482ffc9d3c3403ad8585593eaf",
@@ -6566,6 +6640,9 @@
         "net/minecraft/world/level/block/ScaffoldingBlock.getDistance(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)I": {
             "26.3": "sha256:b12d42eae6c8efe3d696faf365505de8003d2ddfcf6c5fd6c9d6e78154573c05",
             "26.4": "sha256:b12d42eae6c8efe3d696faf365505de8003d2ddfcf6c5fd6c9d6e78154573c05"
+        },
+        "net/minecraft/world/level/block/ScaffoldingBlock.isBottom(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;I)Z": {
+            "26.4": "sha256:836c4f7e50ac9e924ed2a785fb30ae01e4a0280d780a97b64f877a0ee97737c3"
         },
         "net/minecraft/world/level/block/SculkShriekerBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V": {
             "26.3": "sha256:5a5fa0146e93205bc865b013ae803bfab00b1380132b1a6165d2ba07e260972f"
@@ -6757,6 +6834,9 @@
         "net/minecraft/world/level/block/SulfurSpikeBlock.getMaxGrowthLength()I": {
             "26.3": "sha256:a75dee2eb3a90cbee7bcd79bcf9ac4dd7aa11bca033779d87b983be11f6e75e3",
             "26.4": "sha256:a75dee2eb3a90cbee7bcd79bcf9ac4dd7aa11bca033779d87b983be11f6e75e3"
+        },
+        "net/minecraft/world/level/block/SweetBerryBushBlock.entityInside(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/InsideBlockEffectApplier;Z)V": {
+            "26.4": "sha256:cbc1be84e51f9eb0924f3b35e2631a0666f6e86dc0a96bb200e889c62f690c23"
         },
         "net/minecraft/world/level/block/TntBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V": {
             "26.3": "sha256:7e51cf1bb8fdeb566a5d6f470d8e0fe7ad9ef58f91d43179f57959c8f215a305",
@@ -6961,6 +7041,9 @@
             "26.3": "sha256:61002d79ff61dbd0180481c3b6085f80894e48ca8d2dfa4d80d19e80774c4f10",
             "26.4": "sha256:61002d79ff61dbd0180481c3b6085f80894e48ca8d2dfa4d80d19e80774c4f10"
         },
+        "net/minecraft/world/level/chunk/status/ChunkPyramid.GENERATION_PYRAMID": {
+            "26.4": "sha256:158d70d2dace5b0d19cbf20ce104aace45c034a11fb57334ed168fd7a7fca7b0"
+        },
         "net/minecraft/world/level/dimension/DimensionType.getTeleportationScale(Lnet/minecraft/world/level/dimension/DimensionType;Lnet/minecraft/world/level/dimension/DimensionType;)D": {
             "26.3": "sha256:7d0dca5bf09715230458e04ccd2e3a9cef3d65c09f034effaed648bec4365c46",
             "26.4": "sha256:7d0dca5bf09715230458e04ccd2e3a9cef3d65c09f034effaed648bec4365c46"
@@ -7008,6 +7091,63 @@
         "net/minecraft/world/level/levelgen/DebugLevelSource.HEIGHT": {
             "26.3": "sha256:afc2ff87df0ede661abaa3dfd49ecb09216ba9e10ee01dafaa84fa9b7e1e97c4",
             "26.4": "sha256:afc2ff87df0ede661abaa3dfd49ecb09216ba9e10ee01dafaa84fa9b7e1e97c4"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/DomainWarpFunction.validate(Lnet/minecraft/world/level/levelgen/densityfunction/op/DomainWarpFunction;)Lcom/mojang/serialization/DataResult;": {
+            "26.4": "sha256:2d9331bc703e0a0f0179a212a0a9836e1edda71a841f51bf5e1e267b6774d28c"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/DomainWarpFunction$ConstOffsetSampler.sampleValue(Lnet/minecraft/world/level/levelgen/densityfunction/SamplerContext;III)F": {
+            "26.4": "sha256:5bf3c94e14ff3b89dd5978a0949e8026b94831d0e853091556c5a603f1cd61fb"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/DomainWarpFunction$FlatXzSampler.sampleValue(Lnet/minecraft/world/level/levelgen/densityfunction/SamplerContext;III)F": {
+            "26.4": "sha256:c0edde8767635e94736cd2a4f3dc60a5b08a9a85e7d41c82316362369bffbda1"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/DomainWarpFunction$Sampler.sampleValue(Lnet/minecraft/world/level/levelgen/densityfunction/SamplerContext;III)F": {
+            "26.4": "sha256:ac388a75aeb0864b4611d118fc4c1efe1d4d0f989a050eca5c14cb9ecc4b52fd"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/upscale/PolymorphicUpscaler.fillCell(Lnet/minecraft/world/level/levelgen/densityfunction/DensityBuffer;Lnet/minecraft/world/level/levelgen/densityfunction/DensityVolume;III[F[F[F)V": {
+            "26.4": "sha256:3c5a7972b50fb68a14da3f3fdc3c46f5f04db0dbbbf12887cb956928c95635c3"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/upscale/PolymorphicUpscaler.fillCellY(Lnet/minecraft/world/level/levelgen/densityfunction/DensityBuffer;[FIII)V": {
+            "26.4": "sha256:199349142390fcb12fdee4b5bf3836f3081ae1641e0ec903b9c3367516972bf1"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/upscale/PolymorphicUpscaler.fillCellZy(Lnet/minecraft/world/level/levelgen/densityfunction/DensityBuffer;[F[FIIIIII)V": {
+            "26.4": "sha256:09f9eed1313fd01fe96a8ffeac65c2c2243d44034fa2d854cab5b5c37567cbee"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/upscale/PolymorphicUpscaler.upscaleValue(IIILnet/minecraft/world/level/levelgen/densityfunction/DensityBuffer;)F": {
+            "26.4": "sha256:b5bfdd002114ac83dd9ff3750986910b276cc8e008c5cf380c59daf7ea8095c0"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/upscale/UpscaleFunction$Axis.CODEC": {
+            "26.4": "sha256:cb335d3c89374b4886b9c7033eb53d9b620a855243d7093444adb4c4ea4f0be7"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/upscale/UpscaleFunction$Mode.CODEC": {
+            "26.4": "sha256:0820fd623a27a308de9382c2b5f946e3cd96fe2d249b84110891e9009f5227d3"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/upscale/UpscaleFunction$NearestNeighborSampler.sampleValue(Lnet/minecraft/world/level/levelgen/densityfunction/SamplerContext;III)F": {
+            "26.4": "sha256:1a93a5a23e67ef13951a1436bccf84bb1bda6c73a1553b8049ed99c47b839dee"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/upscale/UpscaleFunction$Sampler.sampleValue(Lnet/minecraft/world/level/levelgen/densityfunction/SamplerContext;III)F": {
+            "26.4": "sha256:f643838256ea260d8aee6cb632df7db284898a118a8a70e0b14fa49efea6f66d"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients.compute(Lnet/minecraft/world/level/levelgen/densityfunction/op/upscale/UpscaleFunction$Mode;F)Lnet/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients;": {
+            "26.4": "sha256:baa3ef7a8f3b5d188f45491e085eef57c40529279b1a203a5086a195cecca2e0"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients.computeTable(ILnet/minecraft/world/level/levelgen/densityfunction/op/upscale/UpscaleFunction$Mode;)[Lnet/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients;": {
+            "26.4": "sha256:d6b7dd87a159cbae95bf58e1c3e887ae1b104b8619b317ad31e66453d9389fcd"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients.cubicBSpline(F)Lnet/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients;": {
+            "26.4": "sha256:b9baf3e9a0739efdbc9d19aa9bf0bb837df8502c65da07b560c67864ce4826bd"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients.interpolateCubic(F)Lnet/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients;": {
+            "26.4": "sha256:6543bd4f01e9c40aa3f55b92a8716c4540473e4e9e67e5e0bc895cc932b32168"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients$Cubic.multiply([FII)F": {
+            "26.4": "sha256:50879e51e78788148ec7c107870533e70d6a9f5e7e68a04edb7b266e2dd9e0e2"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients$Linear.multiply([FII)F": {
+            "26.4": "sha256:197062e55f4ff10564564ac4f6fd42f5d6c5daef51d41a6083db882ac628962d"
+        },
+        "net/minecraft/world/level/levelgen/densityfunction/op/upscale/Upscaler$Coefficients$Nearest.multiply([FII)F": {
+            "26.4": "sha256:fefbd9632970c35b791c690d68bebf2b1c304308bb3a8c3f8958f49daec22841"
         },
         "net/minecraft/world/level/levelgen/feature/EndPlatformFeature.createEndPlatform(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/core/BlockPos;Z)V": {
             "26.3": "sha256:ec7f4f154990d1d410e31a97a75941a840a6af22b3af1c4fb60e1dcb86ea26f1",
@@ -7540,13 +7680,25 @@
             "26.3": "sha256:789a59932c41c2c4a3b92d6dd90da85870f669e28c01c8a040080d7f17921a91",
             "26.4": "sha256:b0c7a23cb2a109fb0acd52da07b224a595392a40b46892b30c8047422791259f"
         },
+        "net/minecraft/world/phys/AABB.clip(Ljava/lang/Iterable;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/BlockHitResult;": {
+            "26.4": "sha256:0daa003ccf4d9a4d1f9e07da3831aac4b4e96321fb2c60c210334c38549ea05b"
+        },
+        "net/minecraft/world/phys/AABB.clipPoint([DLnet/minecraft/core/Direction;DDDDDDDDLnet/minecraft/core/Direction;DDD)Lnet/minecraft/core/Direction;": {
+            "26.4": "sha256:cce37274afd266ac324071a3936fa16ae341de6b577f5e55f651b3c3d442f371"
+        },
         "net/minecraft/world/phys/AABB.distanceToSqr(Lnet/minecraft/world/phys/AABB;)D": {
             "26.3": "sha256:4ecb0ff98e35318423f03d182ef2918509073760c58a7c4cdc8717c239689eea",
             "26.4": "sha256:4ecb0ff98e35318423f03d182ef2918509073760c58a7c4cdc8717c239689eea"
         },
+        "net/minecraft/world/phys/AABB.getDirection(Lnet/minecraft/world/phys/AABB;Lnet/minecraft/world/phys/Vec3;[DLnet/minecraft/core/Direction;DDD)Lnet/minecraft/core/Direction;": {
+            "26.4": "sha256:c114abf2d9dc5f4ee38f285bc05798f32b9b8985b2ad4e9d26734d2b63e77356"
+        },
         "net/minecraft/world/phys/AABB.intersects(Lnet/minecraft/world/phys/AABB;)Z": {
             "26.3": "sha256:6f8a3a85cb528b00b18870badc7570a43852eae44c2e2d40b36833208d3f0906",
             "26.4": "sha256:6f8a3a85cb528b00b18870badc7570a43852eae44c2e2d40b36833208d3f0906"
+        },
+        "net/minecraft/world/phys/shapes/VoxelShape.clip(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/BlockHitResult;": {
+            "26.4": "sha256:97d99b47b02a18e251c7c67aead47542814e7626e73f2ec6445a01ea3ff68cd3"
         },
         "net/minecraft/world/phys/Vec3.atBottomCenterOf(Lnet/minecraft/core/Vec3i;)Lnet/minecraft/world/phys/Vec3;": {
             "26.3": "sha256:829a91c5a1692cad484676cecce7b51099910cf657e53615ecaa63e4ee7fa9a6",

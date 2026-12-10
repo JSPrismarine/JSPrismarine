@@ -46,18 +46,18 @@ them once per matched entity.
 
 Bedrock 1.26.50 publishes its whole command set as data rather than as code. The file is
 `metadata/command_modules/mojang-commands.json` in `Mojang/bedrock-samples`, pinned by
-`packages/bedrock-data/sources.json` to tag <!-- fact:samples.tag -->`v1.26.60.5`<!-- /fact -->, and
+`packages/bedrock-data/sources.json` to tag <!-- fact:samples.tag -->`v1.26.70.3`<!-- /fact -->, and
 `packages/commands/src/tables/bedrockCommands.json` is generated from it. Nothing in that table is
 hand-written, and the generator records every count below in it:
 
 <!-- fact:commands.bedrockTable -->
 | In Mojang's Bedrock table | Count |
 | ------------------------- | ----- |
-| Commands                  | 84    |
-| Overloads                 | 281   |
-| Parameters                | 1189  |
-| Command enums             | 232   |
-| Enum values               | 14353 |
+| Commands                  | 83    |
+| Overloads                 | 280   |
+| Parameters                | 1185  |
+| Command enums             | 229   |
+| Enum values               | 14529 |
 | Basic parameter types     | 26    |
 | Soft enums                | 4     |
 <!-- /fact -->
@@ -330,7 +330,7 @@ loot replace entity @s hotbar.0 3 loot minecraft:chests/simple_dungeon
 Both spellings work. Bedrock's `/replaceitem` names a group and an index, `slot.hotbar 3`, and
 refuses an index outside the group with Bedrock's own sentence, such as `Could not replace slot 9,
 must be a value between 0 and 8.`. Java's commands name one string per slot, from the list Java
-<!-- fact:java.version -->26.3<!-- /fact -->'s `SlotRanges` keeps: <!-- fact:slots.java.names -->`contents`, `container.N`, `hotbar.N`, `inventory.N`, `enderchest.N`, `mob.inventory.N`, `horse.N`, `weapon`, `weapon.mainhand`, `weapon.offhand`, `armor.head`, `armor.chest`, `armor.legs`, `armor.feet`, `armor.body`, `saddle`, `horse.chest`, `player.cursor` and `player.crafting.N`<!-- /fact -->, and the wildcards
+<!-- fact:java.version -->26.4<!-- /fact -->'s `SlotRanges` keeps: <!-- fact:slots.java.names -->`contents`, `container.N`, `hotbar.N`, `inventory.N`, `enderchest.N`, `mob.inventory.N`, `horse.N`, `weapon`, `weapon.mainhand`, `weapon.offhand`, `armor.head`, `armor.chest`, `armor.legs`, `armor.feet`, `armor.body`, `saddle`, `horse.chest`, `player.cursor` and `player.crafting.N`<!-- /fact -->, and the wildcards
 <!-- fact:slots.java.wildcards -->`container.*`, `hotbar.*`, `inventory.*`, `enderchest.*`, `mob.inventory.*`, `horse.*`, `weapon.*`, `armor.*` and `player.crafting.*`<!-- /fact --> for a whole group. Spellings older releases had
 still read: <!-- fact:slots.java.legacy -->`villager.N` as `mob.inventory.N` and `horse.saddle` as `saddle`<!-- /fact -->.
 
@@ -382,7 +382,7 @@ runner here is the vanilla dispatcher, joined to it in
 Know one thing before you invest in it. Vanilla ships zero functions in either edition, so running
 them buys no parity with either Minecraft. The Java 26.3 server jar has 9884 files under `data/minecraft/` and
 none of them is an `.mcfunction`; it has <!-- fact:java.datapack.tags -->883<!-- /fact --> tag files and none tags the function registry.
-`Mojang/bedrock-samples` at <!-- fact:samples.tag -->v1.26.60.5<!-- /fact --> has <!-- fact:samples.files -->22327<!-- /fact --> files, no `.mcfunction` and no `tick.json`. Both
+`Mojang/bedrock-samples` at <!-- fact:samples.tag -->v1.26.70.3<!-- /fact --> has <!-- fact:samples.files -->22327<!-- /fact --> files, no `.mcfunction` and no `tick.json`. Both
 editions have a function runtime and neither uses it for vanilla gameplay. This one exists because
 datapack authors expect it, and because it is a place to write server behavior as data rather than
 as TypeScript.
@@ -543,7 +543,7 @@ worlds/world/datapacks/greeter/
 ```
 
 `pack.mcmeta` declares the format range. The loader targets the format of the Java release the server runs,
-<!-- fact:java.dataPackFormat -->121.0<!-- /fact --> for the default release, <!-- fact:java.version -->26.3<!-- /fact -->:
+<!-- fact:java.dataPackFormat -->121.0<!-- /fact --> for the default release, <!-- fact:java.version -->26.4<!-- /fact -->:
 
 ```json
 { "pack": { "description": "greeter", "min_format": 121, "max_format": 121 } }

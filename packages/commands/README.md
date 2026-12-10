@@ -20,11 +20,11 @@ The generator measures what it emits and records the counts in the table:
 <!-- fact:commands.bedrockTable -->
 | In Mojang's Bedrock table | Count |
 | ------------------------- | ----- |
-| Commands                  | 84    |
-| Overloads                 | 281   |
-| Parameters                | 1189  |
-| Command enums             | 232   |
-| Enum values               | 14353 |
+| Commands                  | 83    |
+| Overloads                 | 280   |
+| Parameters                | 1185  |
+| Command enums             | 229   |
+| Enum values               | 14529 |
 | Basic parameter types     | 26    |
 | Soft enums                | 4     |
 <!-- /fact -->

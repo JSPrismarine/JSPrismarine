@@ -60,7 +60,7 @@ about an unrecognized app; choose **More info**, then **Run anyway**.
 The first start needs a network connection and takes a minute. The server unpacks the data it
 carries (Mojang's Java Edition world generation data and this project's packs) into
 `node_modules/.cache/jsprismarine/` in the folder it starts in. It then downloads the vanilla
-behavior pack from Mojang's Bedrock Dedicated Server (about <!-- fact:bds.size -->98 MB<!-- /fact -->), checking its digest, because
+behavior pack from Mojang's Bedrock Dedicated Server (about <!-- fact:bds.size -->102 MB<!-- /fact -->), checking its digest, because
 Mojang's license does not allow shipping that pack inside the executable. The pack goes to your
 user cache directory: <!-- fact:cache.windows -->`%LOCALAPPDATA%\JSPrismarine\Cache`<!-- /fact --> on Windows,
 <!-- fact:cache.macos -->`~/Library/Caches/JSPrismarine`<!-- /fact --> on macOS and <!-- fact:cache.xdg -->`$XDG_CACHE_HOME/jsprismarine`<!-- /fact --> (or
@@ -109,7 +109,7 @@ Edition world generation data. That data is not shipped with this server; it com
 pinned Java Edition server jar that `pnpm run dev` fetches and runs Mojang's data generator
 against, caching the result under `node_modules/.cache/jsprismarine/`.
 
-This happens automatically the first time you run `pnpm run dev`, and takes a <!-- fact:java.size -->62 MB<!-- /fact --> download and
+This happens automatically the first time you run `pnpm run dev`, and takes a <!-- fact:java.size -->64 MB<!-- /fact --> download and
 a couple of minutes. Afterwards the step compares a few file names and exits, so later runs are
 instant and need no network.
 

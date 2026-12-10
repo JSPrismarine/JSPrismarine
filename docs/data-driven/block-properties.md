@@ -24,7 +24,7 @@ small dumper in this repository reads the properties out of it:
    `packages/bedrock-data/utils/java-dump/DumpJavaData.java` against it, and runs the dumper. The
    result is a committed golden, `packages/bedrock-data/src/jsp/java/<release>/block_properties.json`, with
    one row per Java block state. This is a capture-time task, run on a Java version bump rather
-   than on every build, and it needs a JDK matching the jar (Java <!-- fact:java.jdk -->25<!-- /fact --> for <!-- fact:java.version -->26.3<!-- /fact -->).
+   than on every build, and it needs a JDK matching the jar (Java <!-- fact:java.jdk -->25<!-- /fact --> for <!-- fact:java.version -->26.4<!-- /fact -->).
 2. **The flattening.** `pnpm --filter @jsprismarine/mapping run generate:block-properties` runs
    `packages/mapping/utils/generate/generate-block-properties.ts`, which pushes every Java state's
    property row through the Java-to-Bedrock block mapping and files it under the Bedrock state it

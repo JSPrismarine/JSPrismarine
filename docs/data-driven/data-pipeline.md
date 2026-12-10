@@ -18,13 +18,13 @@ generators in `packages/mapping/`. This page documents the stages as they exist 
 `packages/bedrock-data/sources.json` is the manifest. Every entry is a version, a URL and a hash,
 so a build is reproducible and an edition bump is an edit to this one file. The pins:
 
-- `bds`: the Linux Bedrock Dedicated Server <!-- fact:bds.version -->1.26.60.6<!-- /fact --> zip, the only publication with features,
+- `bds`: the Linux Bedrock Dedicated Server <!-- fact:bds.version -->1.26.70.3<!-- /fact --> zip, the only publication with features,
   feature rules, structures and worldgen data, with its measured sha256.
-- `bedrockSamples`: Mojang/bedrock-samples at tag <!-- fact:samples.tag -->v1.26.60.5<!-- /fact -->, the plain-JSON publication of the
+- `bedrockSamples`: Mojang/bedrock-samples at tag <!-- fact:samples.tag -->v1.26.70.3<!-- /fact -->, the plain-JSON publication of the
   vanilla packs, read for data the BDS zip stores as undocumented binary.
 - `javaServer`: the Java Edition server jars, one per release id under `versions`, each with
   Mojang's own sha1 from piston-meta plus a measured sha256. `defaultVersion` is the release the
-  server runs, <!-- fact:java.version -->26.3<!-- /fact -->. One entry may carry `"preview": true` for a snapshot or pre-release
+  server runs, <!-- fact:java.version -->26.4<!-- /fact -->. One entry may carry `"preview": true` for a snapshot or pre-release
   tracked ahead of the default; loading the manifest fails when two entries do, or when the
   preview is not newer than the default. The jar's data generator emits the vanilla datapack and
   the reports.
@@ -74,13 +74,13 @@ run writes both halves of the Java data, into the same cache the fetch stage use
   `biome_parameters` from them, the <!-- fact:java.reports.climateBoxes -->7594<!-- /fact --> climate boxes that exist nowhere else.
 
 The generator writes no `pack.mcmeta`, so the step writes one from the `pack_version` the jar
-declares in its `version.json` (<!-- fact:java.dataPackFormat -->121.0<!-- /fact --> for <!-- fact:java.version -->26.3<!-- /fact -->). That file is what marks the directory as a
+declares in its `version.json` (<!-- fact:java.dataPackFormat -->121.0<!-- /fact --> for <!-- fact:java.version -->26.4<!-- /fact -->). That file is what marks the directory as a
 loadable datapack for every reader above. Beside it, the step writes its own `version.json` with
 the release id, the JDK, the data pack format and the data version the jar declares, which
 `readGeneratedJavaVersion` in `@jsprismarine/bedrock-data/sources` reads. `ensure:worldgen` writes
 that file into a cache generated before it existed, without running the generator again. The
 jar's `version.json` also names the JDK it needs
-(Java <!-- fact:java.jdk -->25<!-- /fact --> for <!-- fact:java.version -->26.3<!-- /fact -->), found through `JSP_JAVA_HOME`, `JAVA_HOME` or, on macOS,
+(Java <!-- fact:java.jdk -->25<!-- /fact --> for <!-- fact:java.version -->26.4<!-- /fact -->), found through `JSP_JAVA_HOME`, `JAVA_HOME` or, on macOS,
 `/usr/libexec/java_home`.
 
 A second run is a no-op once both directories hold the files the step checks for; `-- --force`
@@ -120,13 +120,13 @@ unless `--java <release>` names another:
   solid flag in bit 0, then one bit per face for each support type in turn. The survival rules
   of signs, ladders, bells, lanterns and the other attached blocks read these facts, as do the
   fluid source and portal floor rules.
-- `entity_attributes.json`: the default attribute values, dimensions and category for the <!-- fact:java.entityAttributes -->93<!-- /fact --> entity
+- `entity_attributes.json`: the default attribute values, dimensions and category for the <!-- fact:java.entityAttributes -->94<!-- /fact --> entity
   types with an attribute supplier.
 - `entity_navigation.json`: the path navigation class and flags each mob type starts with.
 - `entity_tracking.json`: how far and how often each entity type is synced to the players tracking it (`clientTrackingRange`, `updateInterval`, `trackDeltas`).
 - `sounds.json`: the events each block sound type plays, each block's sound type, and each living entity's sound source, volume and ambient, hurt and death sounds.
 
-The dumper needs a JDK matching the jar's class file version (Java <!-- fact:java.jdk -->25<!-- /fact --> for <!-- fact:java.version -->26.3<!-- /fact -->). It shares the
+The dumper needs a JDK matching the jar's class file version (Java <!-- fact:java.jdk -->25<!-- /fact --> for <!-- fact:java.version -->26.4<!-- /fact -->). It shares the
 search in `utils/java/jdk.ts` with the compose stage, which looks at `JSP_JAVA_HOME`, `JAVA_HOME`
 and, on macOS, `/usr/libexec/java_home`. `src/javaGoldens.test.ts` checks the shape and counts of
 the files.
@@ -137,7 +137,7 @@ pnpm --filter @jsprismarine/bedrock-data run dump:java-goals
 
 `entity_goals.json` comes from a second capture that needs no JDK. `utils/java-goals/run.ts` reads
 the pinned jar's class files and runs each mob's `registerGoals` symbolically. It writes the goals
-of the <!-- fact:java.entityGoals -->68<!-- /fact --> Java entity types that register any, with the
+of the <!-- fact:java.entityGoals -->69<!-- /fact --> Java entity types that register any, with the
 arguments each goal ends up holding. A class literal is written with every entity type it covers,
 and an item predicate with the item tags and items its code reads. The server writes those
 arguments into the vanilla goal bodies

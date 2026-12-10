@@ -20,7 +20,7 @@ pack formats at once, read [architecture.md](architecture.md) first;
 
 Mojang publishes Java Edition's gameplay rules as data a server reads at load time. Bedrock keeps
 much of the same material in the engine. The vanilla behavior pack that Bedrock Dedicated Server
-<!-- fact:bds.version -->1.26.60.6<!-- /fact --> ships, composed the way the server loads it, carries <!-- fact:bedrock.lootTables.entities -->122<!-- /fact --> entity loot tables and
+<!-- fact:bds.version -->1.26.70.3<!-- /fact --> ships, composed the way the server loads it, carries <!-- fact:bedrock.lootTables.entities -->122<!-- /fact --> entity loot tables and
 <!-- fact:bedrock.lootTables.chests -->61<!-- /fact --> chest tables, but only <!-- fact:bedrock.lootTables.blocks -->99<!-- /fact --> block tables, and 96 of those are the colored concrete and wool slabs and stairs. Every other block's drops are
 compiled in, and nothing in those packs is an advancement or an enchantment definition. Java
 publishes all of it as data.
@@ -448,7 +448,7 @@ To add a datapack, point `content-datapacks` at its directory:
 ```
 
 Its `pack.mcmeta` has to cover the data pack format of the Java release the server runs, <!-- fact:java.dataPackFormat -->121.0<!-- /fact --> for
-the default release, <!-- fact:java.version -->26.3<!-- /fact -->. [Java versions](../guide/java-versions.md) explains how to pick another. Both the
+the default release, <!-- fact:java.version -->26.4<!-- /fact -->. [Java versions](../guide/java-versions.md) explains how to pick another. Both the
 current and the legacy spellings parse:
 
 ```json

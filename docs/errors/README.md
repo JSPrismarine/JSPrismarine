@@ -49,7 +49,7 @@ There are <!-- fact:errors.count -->1451<!-- /fact --> errors, one page per pack
 | [`@jsprismarine/lighting`](lighting.md)                       | 6      |
 | [`@jsprismarine/loot`](loot.md)                               | 6      |
 | [`@jsprismarine/management-protocol`](management-protocol.md) | 4      |
-| [`@jsprismarine/mapping`](mapping.md)                         | 1      |
+| [`@jsprismarine/mapping`](mapping.md)                         | 2      |
 | [`@jsprismarine/minecraft`](minecraft.md)                     | 1      |
 | [`@jsprismarine/molang`](molang.md)                           | 11     |
 | [`@jsprismarine/native-library`](native-library.md)           | 10     |
@@ -65,7 +65,7 @@ There are <!-- fact:errors.count -->1451<!-- /fact --> errors, one page per pack
 | [`@jsprismarine/script-host`](script-host.md)                 | 100    |
 | [`@jsprismarine/server`](server.md)                           | 23     |
 | [`@jsprismarine/structures`](structures.md)                   | 43     |
-| [`@jsprismarine/worldgen`](worldgen.md)                       | 110    |
+| [`@jsprismarine/worldgen`](worldgen.md)                       | 109    |
 <!-- /fact -->
 
 ## Reading an entry

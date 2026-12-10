@@ -9,7 +9,7 @@ Minecraft Bedrock game data exported in a nodejs friendly way.
 ## Where the data comes from
 
 - `src/jsp/v<protocol>/` is captured from the Bedrock Dedicated Server pinned for that protocol
-  by `pnpm run dump:bedrock`. The default capture is <!-- fact:bds.version -->1.26.60.6<!-- /fact -->,
+  by `pnpm run dump:bedrock`. The default capture is <!-- fact:bds.version -->1.26.70.3<!-- /fact -->,
   which need not be the newest release; the unversioned exports carry its data, and each `v<protocol>` module carries
   one version's own. The item table and the three payloads a client refuses to join without live
   at the top of each version's directory, the Script API registries under `bedrock/`, the raw
@@ -49,7 +49,7 @@ needs no JDK, because it reads the class files and never runs them.
 
 The script reads the release, its sha1 and the JDK it needs from `sources.json` and the jar's
 `version.json`, through `utils/java/release.ts`. The dumper needs a JDK matching the jar's class
-file version (Java <!-- fact:java.jdk -->25<!-- /fact --> for <!-- fact:java.version -->26.3<!-- /fact -->); the script finds one through `JSP_JAVA_HOME`, `JAVA_HOME` or, on macOS,
+file version (Java <!-- fact:java.jdk -->25<!-- /fact --> for <!-- fact:java.version -->26.4<!-- /fact -->); the script finds one through `JSP_JAVA_HOME`, `JAVA_HOME` or, on macOS,
 `/usr/libexec/java_home`. `src/javaGoldens.test.ts` checks the shape of the goldens and the
 counts measured in `docs/research/java-code-only-behavior.md`; a version bump updates those
 counts with the goldens.
@@ -199,7 +199,7 @@ places, inside chunk generation. The extracted directory is read one file at a t
 The generator writes no `pack.mcmeta`, so this step writes one from the `pack_version` the jar
 declares in its `version.json`; that file is what marks the directory as a loadable datapack. The
 same `version.json` names the JDK the jar needs, found through `JSP_JAVA_HOME`, `JAVA_HOME`, the
-`java` on `PATH` or, on macOS, `/usr/libexec/java_home`. The default Java Edition release, <!-- fact:java.version -->26.3<!-- /fact -->, asks for
+`java` on `PATH` or, on macOS, `/usr/libexec/java_home`. The default Java Edition release, <!-- fact:java.version -->26.4<!-- /fact -->, asks for
 JDK <!-- fact:java.jdk -->25<!-- /fact --> or newer; an older `java` earlier on `PATH` is skipped rather than used.
 
 A second run is a no-op once all three directories hold the files the step checks for. Pass

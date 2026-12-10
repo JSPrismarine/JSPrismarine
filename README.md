@@ -18,7 +18,7 @@
 
 **A Minecraft server for Bedrock and Java players, built from Mojang's own game data to play like vanilla.**
 
-Bedrock players on Minecraft <!-- fact:minecraft.newestRelease -->1.26.60 through 1.26.62<!-- /fact --> and Java Edition <!-- fact:java.version -->26.3<!-- /fact --> players join the same world with the normal game.
+Bedrock players on Minecraft <!-- fact:minecraft.newestRelease -->1.26.70<!-- /fact --> and Java Edition <!-- fact:java.version -->26.4<!-- /fact --> players join the same world with the normal game.
 
 ![A village from vanilla world generation, at dusk](https://raw.githubusercontent.com/JSPrismarine/JSPrismarine/readme-media/village-walk.gif)
 
@@ -70,7 +70,7 @@ chmod +x prismarine-linux-x64
 
 macOS and Windows warn about the download the first time. [Running JSPrismarine](https://jsprismarine.dev/guide/running#run-the-prebuilt-server) shows how to allow it, and covers the console and every setting.
 
-The first start downloads Mojang's Bedrock Dedicated Server (about <!-- fact:bds.size -->98 MB<!-- /fact -->) once for its vanilla behavior pack, since Mojang's license doesn't let us ship the pack inside the file. The server then writes `config.json` and `worlds/` in the folder you started it from, and listens on UDP port <!-- fact:server.port -->19132<!-- /fact --> for Bedrock and TCP port <!-- fact:server.javaPort -->25565<!-- /fact --> for Java. Friends add it under **Servers → Add Server** with your address. For players outside your network, forward both ports on your router. Playing on the same Windows PC as the server takes [one command](docs/guide/joining.md#when-you-cannot-connect).
+The first start downloads Mojang's Bedrock Dedicated Server (about <!-- fact:bds.size -->102 MB<!-- /fact -->) once for its vanilla behavior pack, since Mojang's license doesn't let us ship the pack inside the file. The server then writes `config.json` and `worlds/` in the folder you started it from, and listens on UDP port <!-- fact:server.port -->19132<!-- /fact --> for Bedrock and TCP port <!-- fact:server.javaPort -->25565<!-- /fact --> for Java. Friends add it under **Servers → Add Server** with your address. For players outside your network, forward both ports on your router. Playing on the same Windows PC as the server takes [one command](docs/guide/joining.md#when-you-cannot-connect).
 
 ## Write addons
 
@@ -92,7 +92,7 @@ pnpm install
 pnpm run dev
 ```
 
-The first `pnpm run dev` downloads Java Edition's server jar (<!-- fact:java.size -->62 MB<!-- /fact -->) and the Bedrock Dedicated Server (about <!-- fact:bds.size -->98 MB<!-- /fact -->), then runs Mojang's data generator. That takes a few minutes. Later runs start from the cache and restart the server whenever you change a file. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you send a change.
+The first `pnpm run dev` downloads Java Edition's server jar (<!-- fact:java.size -->64 MB<!-- /fact -->) and the Bedrock Dedicated Server (about <!-- fact:bds.size -->102 MB<!-- /fact -->), then runs Mojang's data generator. That takes a few minutes. Later runs start from the cache and restart the server whenever you change a file. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you send a change.
 
 ## Get involved
 

@@ -6,7 +6,7 @@ category: Guides
 
 # Structures in the data-driven overworld
 
-Java Edition <!-- fact:java.version -->26.3<!-- /fact --> ships <!-- fact:java.datapack.structures -->52<!-- /fact --> structures over <!-- fact:java.datapack.structures.types -->16<!-- /fact --> types, placed by <!-- fact:java.datapack.structureSets -->21<!-- /fact --> structure sets and grown out
+Java Edition <!-- fact:java.version -->26.4<!-- /fact --> ships <!-- fact:java.datapack.structures -->52<!-- /fact --> structures over <!-- fact:java.datapack.structures.types -->16<!-- /fact --> types, placed by <!-- fact:java.datapack.structureSets -->21<!-- /fact --> structure sets and grown out
 of <!-- fact:java.datapack.templatePools -->245<!-- /fact --> template pools. This page says which of them the server generates, how the generation is
 split, and where it differs from Java.
 

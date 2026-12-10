@@ -190,10 +190,10 @@ against the full generated tables on every test run:
 3. The mapping composed with the reverse index is identity, except for the reviewed loss list.
    Biomes round-trip through the generated inverse both ways rather than through an index the
    test builds.
-4. Every output identifier exists in the real Bedrock <!-- fact:bds.minecraft -->1.26.60<!-- /fact --> data: the block palette, the item
+4. Every output identifier exists in the real Bedrock <!-- fact:bds.minecraft -->1.26.70<!-- /fact --> data: the block palette, the item
    table, the actor identifier list, and the pinned name sets. The inverse names only Java <!-- fact:java.version -->26.4<!-- /fact -->
    biomes, and numbers every Bedrock biome exactly once.
-5. Every output state value is inside that state's real domain in the <!-- fact:bds.minecraft -->1.26.60<!-- /fact --> palette.
+5. Every output state value is inside that state's real domain in the <!-- fact:bds.minecraft -->1.26.70<!-- /fact --> palette.
 
 The tests fail in both directions: when an unlisted loss appears, and when a listed loss stops
 occurring. That keeps the loss list exact rather than a growing pile of stale exemptions.
