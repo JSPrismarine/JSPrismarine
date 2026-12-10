@@ -6644,6 +6644,12 @@
         "net/minecraft/world/level/block/ScaffoldingBlock.isBottom(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;I)Z": {
             "26.4": "sha256:836c4f7e50ac9e924ed2a785fb30ae01e4a0280d780a97b64f877a0ee97737c3"
         },
+        "net/minecraft/world/level/block/SculkCatalystBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V": {
+            "26.3": "sha256:cbee3ec1ccf95533424818d3ca8b20a61e055c52550eafc1afe3101d9657282e"
+        },
+        "net/minecraft/world/level/block/SculkSensorBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V": {
+            "26.3": "sha256:7186b95bebb9e1d9df2247ddd349c4e58b63cad2748f8ec18bede1142a20c71b"
+        },
         "net/minecraft/world/level/block/SculkShriekerBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V": {
             "26.3": "sha256:5a5fa0146e93205bc865b013ae803bfab00b1380132b1a6165d2ba07e260972f"
         },
@@ -7723,7 +7729,11 @@
             "BiomeManager.getBiome": "net/minecraft/world/level/biome/BiomeManager.getBiome(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/Holder;",
             "BlocksAttacks.resolveBlockedDamage": "net/minecraft/world/item/component/BlocksAttacks.resolveBlockedDamage(Lnet/minecraft/world/damagesource/DamageSource;FD)F",
             "ClientboundCommandsPacket.readNode": "net/minecraft/network/protocol/game/ClientboundCommandsPacket.readNode(Lnet/minecraft/network/FriendlyByteBuf;)Lnet/minecraft/network/protocol/game/ClientboundCommandsPacket$Entry;",
-            "DropExperienceEntityBlock.spawnAfterBreak": "net/minecraft/world/level/block/SculkShriekerBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V",
+            "DropExperienceEntityBlock.spawnAfterBreak": [
+                "net/minecraft/world/level/block/SculkCatalystBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V",
+                "net/minecraft/world/level/block/SculkSensorBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V",
+                "net/minecraft/world/level/block/SculkShriekerBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V"
+            ],
             "EnchantmentMenu.getEnchantmentList": "net/minecraft/world/inventory/EnchantmentMenu.getEnchantmentList(Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/world/item/ItemStack;II)Ljava/util/List;",
             "Entity.checkFallDamage": "net/minecraft/world/entity/Entity.checkFallDamage(DZLnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;)V",
             "InfestedBlock.spawnAfterBreak": "net/minecraft/world/level/block/InfestedBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V",

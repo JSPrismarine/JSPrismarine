@@ -270,7 +270,8 @@ Then run
 variable lets the command past the commit gate, which leaves plain stamps to master; the parity
 family needs this one in the change. With R the default, the command turns R's moves into its
 names and rewrites each `@javaSource` and `@javaSee` tag whose spelling R no longer resolves to the
-moved member, merging two tags of one comment that become the same. Review the retagged lines it
+moved member, merging two tags of one comment that become the same. The old release's move then
+lists every member the merged tags named. Review the retagged lines it
 prints, and fix by hand each tag it reports as a move R does not resolve.
 
 Done when: `pnpm run test` passes with the old release's directories gone, and a search for the

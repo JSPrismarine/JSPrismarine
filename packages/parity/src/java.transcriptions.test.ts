@@ -9,7 +9,8 @@ import {
 } from '@jsprismarine/java-classfile/fingerprint';
 import type { JavaClassIndex, JavaReference, JavaSourceTag } from '@jsprismarine/java-classfile/sources';
 import {
-    javaSourceKeyIn,
+    javaSourceKeysIn,
+    javaSourceMoveKeys,
     javaSourceKindCounts,
     needsReview,
     readJavaSourceGolden,
@@ -85,21 +86,26 @@ const previewIndex = (): JavaClassIndex => ({
  */
 const previewDifference = (spelling: string, release: string, index: JavaClassIndex): string | undefined => {
     // A move a reviewer recorded names the member the preview holds the copied code in, by its key,
-    // which is itself a spelling the jar resolves.
+    // which is itself a spelling the jar resolves. Where a promotion merged spellings, the move lists
+    // each member, and each has to match.
     const moved = golden.moves?.[release]?.[spelling];
-    let member: JavaSourceMember;
-    try {
-        member = resolveJavaSource(moved ?? spelling, index);
-    } catch (error) {
-        // A member the preview removed or renamed is a difference to read, not a broken row.
-        if (error instanceof JavaSourceError) return `does not resolve: ${error.message}`;
-        throw error;
+    const expected = javaSourceKeysIn(golden, spelling, release);
+    for (const target of moved === undefined ? [spelling] : javaSourceMoveKeys(moved)) {
+        let member: JavaSourceMember;
+        try {
+            member = resolveJavaSource(target, index);
+        } catch (error) {
+            // A member the preview removed or renamed is a difference to read, not a broken row.
+            if (error instanceof JavaSourceError) return `does not resolve: ${error.message}`;
+            throw error;
+        }
+        const key = javaSourceKey(member);
+        if (!expected.includes(key))
+            return `resolves to ${key}, the golden says ${expected.length === 0 ? 'nothing' : expected.join(' or ')}`;
+        const fingerprint = javaSourceFingerprint(javaSourceListing(index.load, member));
+        if (needsReview(golden.sources[key], fingerprint)) return 'changed its bytecode';
     }
-    const key = javaSourceKey(member);
-    const expected = javaSourceKeyIn(golden, spelling, release);
-    if (expected !== key) return `resolves to ${key}, the golden says ${expected ?? 'nothing'}`;
-    const fingerprint = javaSourceFingerprint(javaSourceListing(index.load, member));
-    return needsReview(golden.sources[key], fingerprint) ? 'changed its bytecode' : undefined;
+    return undefined;
 };
 
 describeFamily(FAMILIES.javaTranscriptions, [REFERENCES.javaServerJar], () => {

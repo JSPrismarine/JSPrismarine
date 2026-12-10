@@ -52,13 +52,15 @@ import type {
     JavaClassIndex,
     JavaReference,
     JavaSourceGolden,
+    JavaSourceMove,
     JavaSourceTag
 } from '@jsprismarine/java-classfile/sources';
 import {
     formatJavaSourceGolden,
     JAVA_SEE_TAG,
     JAVA_SOURCE_TAG,
-    javaSourceKeyIn,
+    javaSourceKeysIn,
+    javaSourceMoveKeys,
     needsReview,
     promoteJavaSourceMoves,
     readJavaSourceGolden,
@@ -215,36 +217,44 @@ const update = async (
     }
 
     const names: Record<string, string> = {};
-    const moves: Record<string, string> = {};
+    const moves: Record<string, JavaSourceMove> = {};
     const sources: Record<string, Record<string, string>> = {};
     const seen = new Set<string>();
+    const refused = new Set<string>();
     for (const tag of tags) {
         if (seen.has(tag.spelling)) continue;
         seen.add(tag.spelling);
+        // A move named on the command line, or the members recorded for this release, which a
+        // re-pin carries over from the preview it replaces, or a promotion from the old default.
+        const named = moved.get(tag.spelling);
+        const recordedMove = golden.moves?.[version]?.[tag.spelling];
+        const targets =
+            named !== undefined
+                ? [named]
+                : recordedMove !== undefined
+                  ? javaSourceMoveKeys(recordedMove)
+                  : [tag.spelling];
+        const recorded = javaSourceKeysIn(golden, tag.spelling, version);
+        const stamped: Record<string, Record<string, string>> = {};
         try {
-            // A move named on the command line, or one recorded for this release, which a re-pin
-            // carries over from the preview it replaces.
-            const target = moved.get(tag.spelling) ?? golden.moves?.[version]?.[tag.spelling];
-            const member = resolveJavaSource(target ?? tag.spelling, index);
-            const key = javaSourceKey(member);
-            const fingerprint = javaSourceFingerprint(javaSourceListing(index.load, member));
-            const recorded = javaSourceKeyIn(golden, tag.spelling, version);
-            if (recorded !== undefined && recorded !== key && !reviewed.has(tag.spelling)) {
-                problems.push(
-                    `${tag.file}:${tag.line}: ${tag.spelling} resolves to ${key} in ${version}, not ${recorded}; read it against the code, then pass --reviewed ${tag.spelling}`
-                );
-                continue;
+            for (const target of targets) {
+                const member = resolveJavaSource(target, index);
+                const key = javaSourceKey(member);
+                const fingerprint = javaSourceFingerprint(javaSourceListing(index.load, member));
+                if (recorded.length > 0 && !recorded.includes(key) && !reviewed.has(tag.spelling)) {
+                    problems.push(
+                        `${tag.file}:${tag.line}: ${tag.spelling} resolves to ${key} in ${version}, not ${recorded.join(' or ')}; read it against the code, then pass --reviewed ${tag.spelling}`
+                    );
+                    break;
+                }
+                if (needsReview(golden.sources[key], fingerprint) && !reviewed.has(tag.spelling)) {
+                    problems.push(
+                        `${tag.file}:${tag.line}: ${tag.spelling} changed in ${version}; read the new bytecode against the code, then pass --reviewed ${tag.spelling}`
+                    );
+                    break;
+                }
+                stamped[key] = { ...golden.sources[key], ...sources[key], [version]: fingerprint };
             }
-            if (needsReview(golden.sources[key], fingerprint) && !reviewed.has(tag.spelling)) {
-                problems.push(
-                    `${tag.file}:${tag.line}: ${tag.spelling} changed in ${version}; read the new bytecode against the code, then pass --reviewed ${tag.spelling}`
-                );
-                continue;
-            }
-            const name = golden.names[tag.spelling];
-            if (isDefault || name === undefined || name === key) names[tag.spelling] = key;
-            else moves[tag.spelling] = key;
-            sources[key] = { ...golden.sources[key], ...sources[key], [version]: fingerprint };
         } catch (error) {
             const hint =
                 error instanceof JavaSourceError && !isDefault
@@ -252,9 +262,30 @@ const update = async (
                     : '';
             problems.push(`${tag.file}:${tag.line}: ${error instanceof Error ? error.message : String(error)}${hint}`);
         }
+        // A spelling stamps only when every member it names in this release does.
+        const keys = Object.keys(stamped);
+        if (keys.length !== targets.length) {
+            refused.add(tag.spelling);
+            continue;
+        }
+        Object.assign(sources, stamped);
+        const name = golden.names[tag.spelling];
+        const [key] = keys;
+        if (keys.length === 1 && key !== undefined && (isDefault || name === undefined || name === key))
+            names[tag.spelling] = key;
+        else moves[tag.spelling] = keys.length === 1 && key !== undefined ? key : keys.sort();
     }
     // A spelling whose restamp was refused, or that this release only moved, keeps its default
     // name and every member it names keeps its fingerprints, so the check still fails on a refusal.
+    for (const spelling of refused) {
+        const recordedMove = golden.moves?.[version]?.[spelling];
+        if (recordedMove === undefined) continue;
+        moves[spelling] = recordedMove;
+        for (const key of javaSourceMoveKeys(recordedMove)) {
+            const releases = golden.sources[key];
+            if (releases !== undefined) sources[key] = { ...releases, ...sources[key] };
+        }
+    }
     for (const tag of tags) {
         const key = golden.names[tag.spelling];
         if (key === undefined) continue;
@@ -264,7 +295,7 @@ const update = async (
     }
     for (const [release, recorded] of Object.entries(golden.moves ?? {})) {
         if (release === version) continue;
-        for (const key of Object.values(recorded)) {
+        for (const key of Object.values(recorded).flatMap(javaSourceMoveKeys)) {
             const releases = golden.sources[key];
             if (releases !== undefined) sources[key] = { ...releases, ...sources[key] };
         }
