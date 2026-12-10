@@ -24,14 +24,16 @@ import type { ScriptValue } from '@jsprismarine/script-host/values';
 
 import Server from '@jsprismarine/prismarine';
 import { Config } from '@jsprismarine/prismarine/config/Config';
-import { PropertyScreens } from '@jsprismarine/prismarine/scripting/DataDrivenScreens';
+import { dataDrivenScreensFor } from '@jsprismarine/prismarine/scripting/DataDrivenScreens';
 import { NO_LEVEL_ACCESS } from '@jsprismarine/prismarine/scripting/LevelScriptWorld';
 import ClientboundDataDrivenUICloseScreenPacket from '@jsprismarine/protocol/bedrock/packet/ClientboundDataDrivenUICloseScreenPacket';
 import ClientboundDataDrivenUIShowScreenPacket from '@jsprismarine/protocol/bedrock/packet/ClientboundDataDrivenUIShowScreenPacket';
 import ClientboundDataStorePacket from '@jsprismarine/protocol/bedrock/packet/ClientboundDataStorePacket';
 import DataStoreUpdate, { DataStoreValueType } from '@jsprismarine/protocol/bedrock/structure/DataStoreUpdate';
 import type { DataStoreValue } from '@jsprismarine/protocol/bedrock/structure/DataStoreUpdate';
+import type { ServerboundDataStore } from '@jsprismarine/protocol/bedrock/packet/ServerboundDataStorePacket';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
+import { UNTIL_2259 } from '@jsprismarine/protocol/bedrock/wire/wireGates';
 import { LevelScripts } from '@jsprismarine/prismarine/scripting/LevelScripts';
 import type { ScriptHttpTransport } from '@jsprismarine/prismarine/scripting/ScriptHttpInputs';
 import { networkTransport, ScriptHttpInputs } from '@jsprismarine/prismarine/scripting/ScriptHttpInputs';
@@ -40,10 +42,11 @@ import { Dimensions } from '@jsprismarine/prismarine/world/DimensionType';
 import { packDimensionOf } from '@jsprismarine/prismarine/world/packDimensions';
 import { load } from '@jsprismarine/packs';
 
+import { bedrockCaptureProtocol } from '../goldens.ts';
 import { isRecord } from '../isRecord.ts';
 import type { FormAnswer, ScreenCloseReason, ScreenStep } from './formClient.ts';
 import { scenarioHttpBase, startScenarioHttpServer } from './httpServer.ts';
-import { cancelByte, FormClientScript } from './formClient.ts';
+import { cancelByte, FormClientScript, SCREEN_DATA_STORE } from './formClient.ts';
 import type { ScenarioRecord } from './record.ts';
 import { END_TABLE, readScenarioRecord } from './record.ts';
 import type { ScriptScenario } from './scenarios.ts';
@@ -135,9 +138,10 @@ const CLIENT_PLAYER = '1';
  * step. An answer that is not JSON makes the player leave, as the server disconnects a client
  * that sends one (`ModalFormResponseHandler`).
  *
- * Its data-driven screens go through the server's own `PropertyScreens`, which turns them into
- * the packets a 2225 client gets; the player reads those as BDS's client does, and its writes and
- * closes go back through it as the server's handlers send them.
+ * Its data-driven screens go through the server's own screens for the protocol the goldens were
+ * captured at, which turn them into the packets a client at that protocol gets; the player reads
+ * those as BDS's client does, and its writes and closes go back through them as the server's
+ * handlers send them.
  */
 class ScenarioClientPlayer {
     public readonly script: FormClientScript;
@@ -145,7 +149,8 @@ class ScenarioClientPlayer {
     private queued: { readonly formId: number; readonly answer: FormAnswer }[] = [];
     /** The screen actions and close reports the last tick's packets asked for, in order. */
     private screenSteps: (ScreenStep | { readonly formId: number; readonly reason: ScreenCloseReason })[] = [];
-    private readonly screens = new PropertyScreens((packet) => this.received(packet));
+    private readonly protocolVersion = bedrockCaptureProtocol();
+    private readonly screens = dataDrivenScreensFor(this.protocolVersion, (packet) => this.received(packet));
 
     public constructor(scenario: ScriptScenario) {
         this.script = new FormClientScript(scenario.client ?? { answers: [] });
@@ -155,6 +160,7 @@ class ScenarioClientPlayer {
     private received(packet: NetworkPacket<unknown>): void {
         if (packet instanceof ClientboundDataStorePacket) {
             this.script.dataStore(packet.getPacketData()?.updates ?? []);
+            this.script.variables(packet.getPacketData()?.variableUpdates ?? []);
         } else if (packet instanceof ClientboundDataDrivenUIShowScreenPacket) {
             const data = packet.getPacketData();
             if (data !== null)
@@ -181,7 +187,6 @@ class ScenarioClientPlayer {
                     this.closeScreen(scripts, step.formId, action.close);
                     continue;
                 }
-                const { propertyUpdateCount, pathUpdateCount } = this.script.written(step.property, action.write);
                 const value = action.value;
                 const data: DataStoreValue =
                     typeof value === 'number'
@@ -189,20 +194,22 @@ class ScenarioClientPlayer {
                         : typeof value === 'boolean'
                           ? { type: DataStoreValueType.BOOLEAN, value }
                           : { type: DataStoreValueType.STRING, value };
-                const write = this.screens.written({
-                    update: new DataStoreUpdate(
-                        'minecraft',
-                        step.property,
-                        action.write,
-                        data,
-                        propertyUpdateCount,
-                        pathUpdateCount
-                    ),
-                    variableUpdate: null
-                });
+                const write = this.screens.written(this.storeWrite(step.property, action.write, data));
                 if (write !== undefined) scripts.answerDataDriven({ player: CLIENT_PLAYER, ...write });
             }
         }
+    }
+
+    /** The client's write of `data` to one path of a property, in its protocol's data store layout. */
+    private storeWrite(property: string, path: string, data: DataStoreValue): ServerboundDataStore {
+        if (!UNTIL_2259.includedAt(this.protocolVersion)) {
+            return { update: null, variableUpdate: { ...this.script.writtenVariable(property, path), data } };
+        }
+        const { propertyUpdateCount, pathUpdateCount } = this.script.written(property, path);
+        return {
+            update: new DataStoreUpdate(SCREEN_DATA_STORE, property, path, data, propertyUpdateCount, pathUpdateCount),
+            variableUpdate: null
+        };
     }
 
     private closeScreen(scripts: LevelScripts, formId: number, reason: ScreenCloseReason): void {

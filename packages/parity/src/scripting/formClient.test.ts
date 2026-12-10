@@ -107,6 +107,98 @@ describe("a scenario's form client", () => {
         expect(script.observations.every(isClientObservation)).toBe(true);
     });
 
+    it("records protocol 2259's variables and counts a write past the variable's last count", () => {
+        const script = new FormClientScript({ answers: [] });
+        script.variables([
+            {
+                type: 1,
+                change: {
+                    variableName: 'minecraft.custom_form_data_1.title',
+                    updateCount: 1,
+                    value: { type: 2, value: 'x' }
+                }
+            },
+            {
+                type: 0,
+                update: {
+                    variableName: 'minecraft.custom_form_data_1.title',
+                    data: { type: 2, value: 'y' },
+                    updateCount: 2
+                }
+            }
+        ]);
+        expect(script.writtenVariable('custom_form_data_1', 'title')).toEqual({
+            variableName: 'minecraft.custom_form_data_1.title',
+            updateCount: 3
+        });
+        expect(script.writtenVariable('custom_form_data_1', 'layout[0].value').updateCount).toBe(1);
+        script.variables([{ type: 2, removal: { variableName: 'minecraft.custom_form_data_1.title' } }]);
+        expect(script.writtenVariable('custom_form_data_1', 'title').updateCount).toBe(1);
+        expect(script.observations).toEqual([
+            {
+                packet: 'DataStoreVariableChange',
+                variableName: 'minecraft.custom_form_data_1.title',
+                value: 'x',
+                updateCount: 1
+            },
+            {
+                packet: 'DataStoreVariableUpdate',
+                variableName: 'minecraft.custom_form_data_1.title',
+                value: 'y',
+                updateCount: 2
+            },
+            { packet: 'DataStoreVariableRemoval', variableName: 'minecraft.custom_form_data_1.title' }
+        ]);
+        expect(script.observations.every(isClientObservation)).toBe(true);
+    });
+
+    it('compares a run of variable removals by name, whatever order the server sent them in', () => {
+        const removal = (variableName: string) => ({ packet: 'DataStoreVariableRemoval', variableName }) as const;
+        const names = normalizeFormIds([
+            removal('minecraft.custom_form_data_7.visible'),
+            removal('minecraft.custom_form_data_7.title'),
+            { packet: 'CloseScreen', formId: 3 },
+            removal('minecraft.custom_form_data_7.b'),
+            removal('minecraft.custom_form_data_7.a')
+        ]).map((each) => ('variableName' in each ? each.variableName : each.packet));
+        expect(names).toEqual([
+            'minecraft.custom_form_data_0.title',
+            'minecraft.custom_form_data_0.visible',
+            'CloseScreen',
+            'minecraft.custom_form_data_0.a',
+            'minecraft.custom_form_data_0.b'
+        ]);
+    });
+
+    it("reads a marked variable's JSON text with its keys sorted, and leaves any other string alone", () => {
+        const change = (variableName: string, value: string | boolean) =>
+            ({ packet: 'DataStoreVariableChange', variableName, value, updateCount: 1 }) as const;
+        const values = normalizeFormIds([
+            change('minecraft.custom_form_data_7.layout[8].items.__is_array', true),
+            change('minecraft.custom_form_data_7.layout[8].items', '[{"value":0.0,"label":"a"}]'),
+            change('minecraft.custom_form_data_7.title', '{"b":2,"a":1}')
+        ]).map((each) => ('value' in each ? each.value : undefined));
+        expect(values).toEqual([true, '[{"label":"a","value":0}]', '{"b":2,"a":1}']);
+    });
+
+    it('renumbers the data instance id a variable is named after', () => {
+        const normalized = normalizeFormIds([
+            {
+                packet: 'DataStoreVariableChange',
+                variableName: 'minecraft.custom_form_data_93.title',
+                value: 'a',
+                updateCount: 1
+            },
+            { packet: 'ShowScreen', screenId: 'minecraft:custom_form', formId: 12, instance: 93 },
+            { packet: 'DataStoreVariableRemoval', variableName: 'minecraft.custom_form_data_93.layout[0].value' }
+        ]);
+        expect(normalized.map((each) => ('variableName' in each ? each.variableName : each.packet))).toEqual([
+            'minecraft.custom_form_data_0.title',
+            'ShowScreen',
+            'minecraft.custom_form_data_0.layout[0].value'
+        ]);
+    });
+
     it('renumbers data instance ids and the properties named after them by first appearance', () => {
         const normalized = normalizeFormIds([
             {
