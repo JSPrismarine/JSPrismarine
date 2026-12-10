@@ -1530,6 +1530,24 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         })
     },
     {
+        name: 'top-slab-lets-water-down',
+        java: "A waterlogged top slab's open bottom half lets its water flow down into the air below.",
+        reference: 'Java FlowingFluid.canPassThroughWall over the block shapes; issue #4269',
+        subjects: () => tagMembers('minecraft:slabs'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const world = fluidWorld();
+            const below = { ...ORIGIN, y: ORIGIN.y - 1 };
+            world.set(below, 'minecraft:air');
+            world.set(ORIGIN, subject.bedrock, { ...subject.states, 'minecraft:vertical_half': 'top' });
+            world.setLiquid(ORIGIN, 'minecraft:water');
+            spreadLiquid(world, { ...world.block(ORIGIN), identifier: 'minecraft:water', states: {} });
+            if (world.identifierAt(below) !== 'minecraft:water')
+                return 'its water did not flow down past the open bottom half';
+            return undefined;
+        }
+    },
+    {
         name: 'grass-spread',
         java: 'A grass or mycelium block in light 9 or more makes four attempts at a random block within one across, three below and one above, and spreads onto dirt there.',
         reference: 'Java SpreadingSnowyBlock randomTick and canPropagate; issue #3092',
