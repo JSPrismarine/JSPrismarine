@@ -1116,7 +1116,11 @@ export class EntityRuntime implements EntityScene {
      * {@link EntityRuntime.setHitGrace}, so an undone unit puts it back.
      */
     private readonly hitGraces = new Map<number, HitGrace>();
-    /** How many ticks each gliding player has glided, Java's `LivingEntity.fallFlyTicks`. */
+    /**
+     * How many ticks each gliding player has glided, Java's `LivingEntity.fallFlyTicks`.
+     *
+     * @javaSee LivingEntity.fallFlyTicks
+     */
     private readonly glideTicks = new Map<number, number>();
     /** The game tick each player's shield is disabled until, after an axe's blow, by player id. */
     private readonly shieldsDisabled = new Map<number, number>();
@@ -4757,6 +4761,8 @@ export class EntityRuntime implements EntityScene {
      * Spends durability of what a player wears in a slot, as Java's `ItemStack.hurtAndBreak` does:
      * Unbreaking may save the point, a creative player's stack never wears, and a stack worn
      * through breaks. A stack the content has no item type for wears the whole amount.
+     *
+     * @javaSee ItemStack.hurtAndBreak(ILnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/EquipmentSlot;)V
      */
     private wearEquipment(entity: DataEntity, slot: MobEquipmentSlot, amount: number): void {
         if (this.playerSystems.componentsOf(entity).get('abilities.gamemode') === Gametype.CREATIVE) return;
