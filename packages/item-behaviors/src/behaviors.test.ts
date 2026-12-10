@@ -564,6 +564,15 @@ describe('launchers and throwables', () => {
         expect(result?.stack?.count).toBe(15);
     });
 
+    it("throws an ice ball at Java's snowball speed and takes one off the stack", () => {
+        const recording = withWorld();
+        const result = use(stackOf('minecraft:ice_ball', 16));
+        const thrown = recording.performed('launch-projectile')[0];
+        expect(thrown?.identifier).toBe('minecraft:ice_ball');
+        expect(thrown?.power).toBe(1.5);
+        expect(result?.stack?.count).toBe(15);
+    });
+
     it('carries the potion contents onto a thrown splash potion', () => {
         const recording = withWorld();
         const splash = stackOf('minecraft:splash_potion');
