@@ -212,7 +212,15 @@ export const sculkFamily = defineFamily(
         onNeighborChanged: (event, world) => {
             if (hasState(event.block, MULTI_FACE_STATE)) popUnsupportedMultiface(world, event.block, event.face);
         },
-        onStepOn: (event, world) => {
+        /**
+         * A player standing on a shrieker sets it off, and anything but the warden standing on an
+         * inactive sensor sets it off. Java runs both from `stepOn`, so walking into the block's
+         * space does neither.
+         *
+         * @javaSource SculkShriekerBlock.stepOn
+         * @javaSource SculkSensorBlock.stepOn
+         */
+        onStandOn: (event, world) => {
             const name = bareName(event.block.identifier);
             if (name !== 'sculk_shrieker' && name !== 'sculk_sensor' && name !== 'calibrated_sculk_sensor') return;
 

@@ -349,9 +349,11 @@ The entity runtime runs `onStepOn` on each block a body's box moves into, as Jav
 `Entity.checkInsideBlocks` calls `entityInside`, so pressure plates, detector rails and portals
 learn what is in them. It also runs `onStepOn` with `standing` set, every tick, on the block 0.2
 under the feet of a body on the ground, as Java's `Entity.applyEffectsFromBlocks` calls
-`Block.stepOn`. A family hears those through its `onStandOn` handler rather than `onStepOn`. Only
-`brittle_ice` has one so far, so magma, redstone ore and the sculk sensor still hear nothing from
-an entity standing on them.
+`Block.stepOn`. A family hears those through its `onStandOn` handler rather than `onStepOn`. The
+behavior a Java block runs from `stepOn` lives in `onStandOn`: brittle ice cracks, magma hurts a
+living entity with `minecraft:hot_floor`, redstone ore lights, and the sculk shrieker and sensor
+go off. Magma and redstone ore spare a sneaking player, whose actor carries `sneaking`. The rest,
+such as a pressure plate, tripwire or crop, run from Java's `entityInside` and stay in `onStepOn`.
 
 Every family also places: a block with a `pillar_axis` state lies along the axis of the face it was
 placed against before its family's own `onPlace` runs, as Java's `RotatedPillarBlock` does, so

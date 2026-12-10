@@ -238,7 +238,10 @@ describe('sculkFamily', () => {
         const harness = bindFamily(sculkFamily, 'minecraft:sculk_sensor');
         harness.dimension.set(origin, 'minecraft:sculk_sensor', { sculk_sensor_phase: 0 });
 
+        // Java's `SculkSensorBlock.stepOn` hears what stands on it, not what walks into it.
         harness.stepOn(origin);
+        expect(harness.dimension.stateAt(origin, 'sculk_sensor_phase')).toBe(0);
+        harness.standOn(origin);
 
         expect(harness.dimension.stateAt(origin, 'sculk_sensor_phase')).toBe(1);
 
@@ -256,6 +259,8 @@ describe('sculkFamily', () => {
         harness.dimension.set(origin, 'minecraft:sculk_shrieker', { active: false, can_summon: true });
 
         harness.stepOn(origin);
+        expect(harness.dimension.stateAt(origin, 'active')).toBe(false);
+        harness.standOn(origin);
 
         expect(harness.dimension.stateAt(origin, 'active')).toBe(true);
 
@@ -267,12 +272,12 @@ describe('sculkFamily', () => {
     it('shrieks for a player alone, and a sensor takes no step from the warden, as Java does', () => {
         const shrieker = bindFamily(sculkFamily, 'minecraft:sculk_shrieker');
         shrieker.dimension.set(origin, 'minecraft:sculk_shrieker', { active: false, can_summon: true });
-        shrieker.stepOn(origin, { identifier: 'minecraft:zombie', position: origin });
+        shrieker.standOn(origin, { identifier: 'minecraft:zombie', position: origin });
         expect(shrieker.dimension.stateAt(origin, 'active')).toBe(false);
 
         const sensor = bindFamily(sculkFamily, 'minecraft:sculk_sensor');
         sensor.dimension.set(origin, 'minecraft:sculk_sensor', { sculk_sensor_phase: 0 });
-        sensor.stepOn(origin, { identifier: 'minecraft:warden', position: origin });
+        sensor.standOn(origin, { identifier: 'minecraft:warden', position: origin });
         expect(sensor.dimension.stateAt(origin, 'sculk_sensor_phase')).toBe(0);
     });
 

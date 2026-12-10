@@ -13,6 +13,8 @@ import {
     containerFamily,
     flowerPotFamily,
     furnaceFamily,
+    HOT_FLOOR,
+    MAGMA_DAMAGE,
     pairedPosition,
     utilityFamily
 } from './containers';
@@ -673,5 +675,43 @@ describe('furnaceFamily: a projectile', () => {
 
         harness.projectileHit(origin, { onFire: true });
         expect(harness.dimension.stateAt(origin, 'extinguished')).toBe(false);
+    });
+});
+
+describe('utilityFamily: magma', () => {
+    /** A magma block whose world records each blow it deals, with an arrow as the one entity that is not living. */
+    const magma = () => {
+        const harness = bindFamily(utilityFamily, 'minecraft:magma');
+        harness.dimension.set(origin, 'minecraft:magma');
+        const blows: { entity: number; amount: number; damageType: string }[] = [];
+        Object.assign(harness.dimension, {
+            isLivingEntity: (identifier: string) => identifier !== 'minecraft:arrow',
+            hurtEntity: (entity: number, amount: number, damageType: string) => {
+                blows.push({ entity, amount, damageType });
+                return true;
+            }
+        });
+        return { harness, blows };
+    };
+
+    it('hurts a living entity standing on it, as MagmaBlock.stepOn does', () => {
+        const { harness, blows } = magma();
+
+        harness.stepOn(origin, { identifier: 'minecraft:zombie', entityId: '7', position: origin });
+        expect(blows, 'walking into it').toEqual([]);
+
+        harness.standOn(origin, { identifier: 'minecraft:zombie', entityId: '7', position: origin });
+        expect(blows).toEqual([{ entity: 7, amount: MAGMA_DAMAGE, damageType: HOT_FLOOR }]);
+    });
+
+    it('spares a sneaking player and an entity that is not living', () => {
+        const { harness, blows } = magma();
+
+        harness.standOn(origin, { identifier: 'minecraft:player', entityId: '1', position: origin, sneaking: true });
+        harness.standOn(origin, { identifier: 'minecraft:arrow', entityId: '2', position: origin });
+        expect(blows).toEqual([]);
+
+        harness.standOn(origin, { identifier: 'minecraft:player', entityId: '1', position: origin });
+        expect(blows).toEqual([{ entity: 1, amount: MAGMA_DAMAGE, damageType: HOT_FLOOR }]);
     });
 });

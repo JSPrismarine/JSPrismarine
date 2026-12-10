@@ -213,4 +213,22 @@ describe('oreFamily', () => {
 
         expect(harness.dimension.drops.map((entry) => entry.drop.identifier)).toEqual(['minecraft:ancient_debris']);
     });
+
+    it('lights a redstone ore stood on, as RedStoneOreBlock.stepOn does, but not for a sneaking player', () => {
+        for (const [ore, lit] of [
+            ['minecraft:redstone_ore', 'minecraft:lit_redstone_ore'],
+            ['minecraft:deepslate_redstone_ore', 'minecraft:lit_deepslate_redstone_ore']
+        ] as const) {
+            const harness = bindFamily(oreFamily, ore);
+            harness.dimension.set(position, ore);
+
+            harness.stepOn(position);
+            expect(harness.dimension.identifierAt(position), 'walking into it').toBe(ore);
+            harness.standOn(position, { identifier: 'minecraft:player', position, sneaking: true });
+            expect(harness.dimension.identifierAt(position), 'a sneaking player').toBe(ore);
+
+            harness.standOn(position, { identifier: 'minecraft:zombie', position });
+            expect(harness.dimension.identifierAt(position)).toBe(lit);
+        }
+    });
 });
