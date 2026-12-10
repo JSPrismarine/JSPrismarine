@@ -1519,6 +1519,12 @@ export class BedrockPresenter implements SessionPresenter {
     /** Not shown: a Bedrock client follows the server's ticks and has no tick rate of its own. */
     public async showTickStep(): Promise<void> {}
 
+    /** Not shown: Bedrock has no world border to draw. The server still enforces it. */
+    public async showWorldBorder(): Promise<void> {}
+
+    /** Not shown: Bedrock has no world border to draw. */
+    public async showWorldBorderChange(): Promise<void> {}
+
     /**
      * Sends `UnlockedRecipes` with the book entries of the recipes. A delta that names no entry
      * is not sent; the whole book is, so a player with none still gets an empty book.

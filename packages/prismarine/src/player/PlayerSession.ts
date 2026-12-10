@@ -2491,6 +2491,8 @@ export default class PlayerSession {
             replacesWorld: left.id === target.id
         });
         sends.push(change.sent);
+        // Each dimension has its own border, which Java's `sendLevelInfo` sends on every change.
+        sends.push(this.presenter.showWorldBorder(world.getWorldBorder().shown()));
 
         // A client with no loading screen to close is in the new world already, and the change
         // is complete at once.
@@ -3774,6 +3776,9 @@ export default class PlayerSession {
                         replacesWorld: false
                     })
                 );
+                // It starts with the default border too, so the border goes again, as Java's
+                // respawn sends it with the rest of the level's state.
+                this.released(this.presenter.showWorldBorder(this.world.getWorldBorder().shown()));
                 // A client spawned again holds no chunks, so the view around it is sent afresh.
                 this.clearChunks();
             }

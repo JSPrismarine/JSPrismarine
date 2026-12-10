@@ -120,6 +120,25 @@ describe('a dimension a script registers', () => {
         }
     });
 
+    it('keeps the border of a dimension a reload drops, for its rebuild and the save', async () => {
+        const level = await openLevel();
+        try {
+            level.registerScriptDimension('jsp:void');
+            level.settleScriptDimensions(['jsp:void']);
+            (await level.world('jsp:void')).getWorldBorder().setSize(100);
+
+            level.settleScriptDimensions([]);
+            level.registerScriptDimension('jsp:void');
+            level.settleScriptDimensions(['jsp:void']);
+            const rebuilt = await level.world('jsp:void');
+
+            expect(level.storedWorldBorder('jsp:void')?.size).toBe(100);
+            expect(rebuilt.getWorldBorder().getSize()).toBe(100);
+        } finally {
+            await level.disable();
+        }
+    });
+
     it('keeps its id from one start to the next, whatever order the scripts register in', async () => {
         const first = await openLevel();
         try {

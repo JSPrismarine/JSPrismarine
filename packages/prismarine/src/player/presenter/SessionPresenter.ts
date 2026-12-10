@@ -34,6 +34,7 @@ import type { DimensionType } from '../../world/DimensionType';
 import type Chunk from '../../world/chunk/Chunk';
 import type { MapUpdate } from '../../world/mapCarriers';
 import type { SavedMap } from '../../world/savedMap';
+import type { ShownWorldBorder, WorldBorderChange } from '../../world/WorldBorder';
 import type { Attribute } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import type { GameRule } from '@jsprismarine/protocol/bedrock/wire/structures/GameRule';
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
@@ -1523,6 +1524,21 @@ export interface SessionPresenter {
      * @param ticks - How many ticks it runs, or 0 when a step ends.
      */
     showTickStep(ticks: number): Promise<void>;
+
+    /**
+     * Shows the client the whole world border of the dimension it is in, at join and on a change
+     * of world.
+     *
+     * @param border - The border.
+     */
+    showWorldBorder(border: ShownWorldBorder): Promise<void>;
+
+    /**
+     * Shows the client a change to the world border of the dimension it is in.
+     *
+     * @param change - What changed.
+     */
+    showWorldBorderChange(change: WorldBorderChange): Promise<void>;
 
     /**
      * Shows the client a change to the player's recipe book.

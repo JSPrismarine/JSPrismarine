@@ -56,6 +56,12 @@ import {
     ShowDialog,
     ClearDialog,
     TickingStep,
+    InitializeBorder,
+    SetBorderCenter,
+    SetBorderLerpSize,
+    SetBorderSize,
+    SetBorderWarningDelay,
+    SetBorderWarningDistance,
     ChunkBatchFinished,
     Commands,
     CommandSuggestions as CommandSuggestionsResponse,
@@ -228,6 +234,7 @@ import type {
     ShownVehiclePose
 } from '../../player/presenter/SessionPresenter';
 import type { ShownEntity, ShownProfile } from '../../world/ShownActor';
+import type { ShownWorldBorder, WorldBorderChange } from '../../world/WorldBorder';
 import type { ChunkWire } from '../../player/ChunkView';
 import type { AbilityTarget } from '../../network/replica/firstSight';
 import { HOTBAR_SIZE } from '../../inventory/EntityInventory';
@@ -2786,6 +2793,52 @@ export class JavaPresenter implements SessionPresenter {
     /** Sends `Step Tick`. */
     public async showTickStep(ticks: number): Promise<void> {
         this.send(TickingStep, { steps: ticks });
+    }
+
+    /**
+     * Sends `Initialize World Border`.
+     * @javaSee PlayerList.sendLevelInfo
+     */
+    public async showWorldBorder(border: ShownWorldBorder): Promise<void> {
+        this.send(InitializeBorder, {
+            newCenterX: border.centerX,
+            newCenterZ: border.centerZ,
+            oldSize: border.size,
+            newSize: border.lerpTarget,
+            lerpTime: BigInt(border.lerpTime),
+            newAbsoluteMaxSize: border.absoluteMaxSize,
+            warningBlocks: border.warningBlocks,
+            warningTime: border.warningTime
+        });
+    }
+
+    /**
+     * Sends the packet for one change: `Set Border Center`, `Set Border Lerp Size`,
+     * `Set Border Size`, `Set Border Warning Delay` or `Set Border Warning Distance`.
+     * @javaSee PlayerList.addWorldborderListener
+     */
+    public async showWorldBorderChange(change: WorldBorderChange): Promise<void> {
+        switch (change.kind) {
+            case 'center':
+                this.send(SetBorderCenter, { newCenterX: change.x, newCenterZ: change.z });
+                return;
+            case 'lerpSize':
+                this.send(SetBorderLerpSize, {
+                    oldSize: change.from,
+                    newSize: change.to,
+                    lerpTime: BigInt(change.ticks)
+                });
+                return;
+            case 'size':
+                this.send(SetBorderSize, { size: change.size });
+                return;
+            case 'warningTime':
+                this.send(SetBorderWarningDelay, { warningDelay: change.ticks });
+                return;
+            case 'warningBlocks':
+                this.send(SetBorderWarningDistance, { warningBlocks: change.blocks });
+                return;
+        }
     }
 
     /**
