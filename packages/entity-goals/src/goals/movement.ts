@@ -2052,27 +2052,26 @@ export const followCaravan = goal<FollowParams & { readonly entityCount: number 
 });
 
 /**
- * `minecraft:behavior.follow_target_captain`, which the pillager and the
- * ravager carry. The captain is the raid leader, which the
- * `minecraft:is_illager_captain` component marks.
+ * `minecraft:behavior.follow_target_leader`, which the pillager and the
+ * vindicator carry while they patrol. Its `leader_filters` pick the leader,
+ * which vanilla sets to a mob with the `minecraft:is_illager_captain`
+ * component; the goal follows the nearest mob in `within_radius` that passes.
  */
-export const followTargetCaptain = goal<FollowParams & { readonly followDistance: number }>({
-    name: 'minecraft:behavior.follow_target_captain',
+export const followTargetLeader = goal<FollowParams & { readonly followDistance: number }>({
+    name: 'minecraft:behavior.follow_target_leader',
     controlFlags: ['move'],
     schema: bodySchema((body) => ({
         speedMultiplier: numberAt(body, 'speed_multiplier', 1),
-        searchRange: numberAt(body, 'within_radius', 16),
-        stopDistance: numberAt(body, 'follow_distance', 5),
-        startDistance: numberAt(body, 'follow_distance', 5),
-        filters: undefined,
+        searchRange: numberAt(body, 'within_radius', 0),
+        stopDistance: numberAt(body, 'follow_distance', 0),
+        startDistance: numberAt(body, 'follow_distance', 0),
+        filters: filterAt(body, 'leader_filters'),
         preferredActorType: undefined,
-        followDistance: numberAt(body, 'follow_distance', 5)
+        followDistance: numberAt(body, 'follow_distance', 0)
     })),
     create: (params, support) =>
         followLoop(support, params, () =>
-            support
-                .mobs(params.searchRange)
-                .find((mob) => mob.view().hasComponent?.('minecraft:is_illager_captain') === true)
+            support.mobs(params.searchRange).find((mob) => support.matches(params.filters, mob))
         )
 });
 
@@ -2428,7 +2427,7 @@ export const movementGoals: readonly RegisterableGoal[] = [
     swimWithEntity,
     followMob,
     followCaravan,
-    followTargetCaptain,
+    followTargetLeader,
     mountPathing,
     runAroundLikeCrazy,
     scared,
