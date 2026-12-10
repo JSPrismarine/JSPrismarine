@@ -252,6 +252,22 @@ export const positionArgument = (): BedrockDescribedType<CoordinateTriple> => ba
 /** One signed decimal that may be written relative, the `RVAL` type. */
 export const relativeValueArgument = (): BedrockDescribedType<Coordinate> => basic('RVAL', readCoordinate);
 
+/**
+ * A column, two decimal-or-relative coordinates: Java's `minecraft:vec2`, which no Bedrock
+ * parameter type expresses.
+ */
+export const columnArgument = (): BedrockDescribedType<readonly [Coordinate, Coordinate]> => ({
+    parse: (reader) => {
+        const x = readCoordinate(reader);
+        reader.skipWhitespace();
+        const z = readCoordinate(reader);
+        return [x, z] as const;
+    },
+    describeBedrock: () => undefined,
+    bedrockGap: 'Java two-dimensional positions are not a Bedrock parameter type',
+    words: 2
+});
+
 /** A decimal, the `VAL` type. */
 export const floatArgument = (bounds: { min?: number; max?: number } = {}): BedrockDescribedType<number> =>
     basic('VAL', (reader) => {

@@ -20,6 +20,7 @@ import { CommandSyntaxException, LiteralCommandNode, ArgumentCommandNode } from 
 import type { ArgumentWords, BedrockDescribedType, Coordinate, CoordinateTriple, IntegerRange } from '../argumentTypes';
 import {
     blockPositionArgument,
+    columnArgument,
     entityArgument,
     enumArgument,
     filePathArgument,
@@ -277,16 +278,7 @@ const javaArgumentType = (
         case 'minecraft:block_pos':
             return blockPositionArgument();
         case 'minecraft:vec2':
-            return customType(
-                'Java two-dimensional positions are not a Bedrock parameter type',
-                (reader) => {
-                    const x = relativeValueArgument().parse(reader, EMPTY_PARSE_CONTEXT);
-                    reader.skipWhitespace();
-                    const z = relativeValueArgument().parse(reader, EMPTY_PARSE_CONTEXT);
-                    return [x, z] as const;
-                },
-                2
-            );
+            return columnArgument();
         case 'minecraft:rotation':
             return customType(
                 'Java rotations are not a Bedrock parameter type',
