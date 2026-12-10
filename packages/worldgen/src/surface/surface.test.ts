@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { reportProgress } from '../../../../.test/reportProgress';
-import biomeVectors from '../../vectors/26.3/biome-points.json' with { type: 'json' };
+import type biomeVectorsFile from '../../vectors/26.4/biome-points.json';
 import { loadVanillaWorldgenData } from '../../vectors/javaWorldgenData';
-import columnVectors from '../../vectors/26.3/surface-columns.json' with { type: 'json' };
-import registryVectors from '../../vectors/26.3/surface-registries.json' with { type: 'json' };
+import type columnVectorsFile from '../../vectors/26.4/surface-columns.json';
+import type registryVectorsFile from '../../vectors/26.4/surface-registries.json';
+import { readVectors, VECTOR_RELEASE } from '../../vectors/vectors';
 import type { BiomeClimate, BiomeClimateLookup } from '../biome/BiomeClimate';
 import { parseBiomeClimate } from '../biome/BiomeClimate';
 import { BiomeManager } from '../biome/BiomeManager';
@@ -17,13 +18,19 @@ import { ChunkSampler } from '../chunk/ChunkSampler';
 import { compileOreVeinRule, ORE_VEIN_SEED } from '../chunk/oreVein';
 import type { DensitySampler } from '../density/compile';
 import { SampleContext } from '../density/SampleContext';
+import { reachesUpscaleArithmetic } from '../density/upscaleNodes.test-utils';
 import { nativeWorldgen } from '../noise/nativeNoise';
 import { RandomState } from '../RandomState';
 import { WorldgenData } from '../WorldgenData';
+import type { MaterialRuleNode } from './MaterialRule';
 import { MATERIAL_CONDITION_TYPES, MATERIAL_RULE_TYPES, MaterialRuleData } from './MaterialRule';
 import { BlockArraySurfaceChunk } from './SurfaceChunk';
 import type { SurfaceChunk } from './SurfaceChunk';
 import { SurfaceSystem } from './SurfaceSystem';
+
+const biomeVectors = readVectors<typeof biomeVectorsFile>('biome-points.json');
+const columnVectors = readVectors<typeof columnVectorsFile>('surface-columns.json');
+const registryVectors = readVectors<typeof registryVectorsFile>('surface-registries.json');
 
 const SEED = BigInt(columnVectors.seed);
 
@@ -35,7 +42,8 @@ const parseDocuments = (source: Record<string, string>): Map<string, unknown> =>
 const worldgenData = new WorldgenData({
     densityFunctions: parseDocuments(registryVectors.densityFunctions),
     noises: parseDocuments(registryVectors.noises),
-    noiseSettings: parseDocuments(registryVectors.noiseSettings)
+    noiseSettings: parseDocuments(registryVectors.noiseSettings),
+    format: registryVectors.dataPackFormat
 });
 
 const materialRuleData = new MaterialRuleData(
@@ -285,6 +293,20 @@ describe('the material rule registry', () => {
     });
 });
 
+/** Whether a rule tree holds an ore vein whose density functions reach 26.4's `upscale` arithmetic. */
+const reachesUpscaleVein = (rule: MaterialRuleNode): boolean => {
+    switch (rule.type) {
+        case 'sequence':
+            return rule.sequence.some(reachesUpscaleVein);
+        case 'condition':
+            return reachesUpscaleVein(rule.thenRun);
+        case 'ore_vein':
+            return [rule.rule.density, rule.rule.richness, rule.rule.fillerGap].some(reachesUpscaleArithmetic);
+        default:
+            return false;
+    }
+};
+
 describe('the surface pass over whole columns', () => {
     for (const dimension of columnVectors.dimensions) {
         describe(`${dimension.settings}`, () => {
@@ -347,8 +369,12 @@ describe('the surface pass over whole columns', () => {
                     expect(runsOf(native.chunk, column.x, column.z)).toEqual(column.runs);
                 }
                 // The pass ran in the C wherever the library loads, handing back only the blocks that
-                // reach a condition it does not answer.
-                expect(native.pass.handedBack !== undefined).toBe(nativeWorldgen() !== undefined);
+                // reach a condition it does not answer. An ore vein whose density reads 26.4's
+                // `upscale` arithmetic has no native program, which keeps the pass in TypeScript.
+                const nativeRuns =
+                    nativeWorldgen() !== undefined &&
+                    !reachesUpscaleVein(materialRuleData.rule(dimension.materialRule));
+                expect(native.pass.handedBack !== undefined).toBe(nativeRuns);
                 expect(native.pass.handedBack ?? 0).toBeLessThan(16 * 16 * 16);
             });
 
@@ -378,6 +404,15 @@ describe('the surface pass over whole columns', () => {
     }
 });
 
+/**
+ * The synthetic cases this package does not follow on a release yet, by release and case, with
+ * the issue that records why: 26.4 no longer counts the world's floor as the opening under a
+ * ceiling (#4256). Such a case expects the difference, so the fix fails it until its entry goes.
+ */
+const KNOWN_CONDITION_GAPS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+    '26.4': { stone_depth_ceiling: '#4256' }
+};
+
 describe('one synthetic rule per material condition type', () => {
     let overworld: ReturnType<typeof buildChunk>;
     beforeAll(() => {
@@ -385,28 +420,20 @@ describe('one synthetic rule per material condition type', () => {
     }, 120_000);
 
     for (const testCase of columnVectors.conditions) {
-        it(`places the same blocks as Java for ${testCase.name}`, () => {
-            const rule = materialRuleData.parseRule(testCase.rule, testCase.name);
-            const chunk = runRule(overworld, rule);
-            for (const column of testCase.columns.entries) {
-                expect({ x: column.x, z: column.z, runs: runsOf(chunk, column.x, column.z) }).toEqual({
-                    x: column.x,
-                    z: column.z,
-                    runs: column.runs
-                });
-            }
+        const gap = KNOWN_CONDITION_GAPS[VECTOR_RELEASE]?.[testCase.name];
+        const expectJava = (chunk: BlockArraySurfaceChunk): void => {
+            const placed = testCase.columns.entries.map((column) => runsOf(chunk, column.x, column.z));
+            const java = testCase.columns.entries.map((column) => column.runs);
+            if (gap === undefined) expect(placed).toEqual(java);
+            else expect(placed, `matches Java; remove ${testCase.name} from KNOWN_CONDITION_GAPS`).not.toEqual(java);
+        };
+
+        it(`places the same blocks as Java for ${testCase.name}${gap === undefined ? '' : `, but for ${gap}`}`, () => {
+            expectJava(runRule(overworld, materialRuleData.parseRule(testCase.rule, testCase.name)));
         }, 120_000);
 
-        it(`places the same blocks as Java for ${testCase.name} through the native pass where the library loads`, () => {
-            const rule = materialRuleData.parseRule(testCase.rule, testCase.name);
-            const chunk = runRule(overworld, rule, true);
-            for (const column of testCase.columns.entries) {
-                expect({ x: column.x, z: column.z, runs: runsOf(chunk, column.x, column.z) }).toEqual({
-                    x: column.x,
-                    z: column.z,
-                    runs: column.runs
-                });
-            }
+        it(`places the same blocks as Java for ${testCase.name} through the native pass where the library loads${gap === undefined ? '' : `, but for ${gap}`}`, () => {
+            expectJava(runRule(overworld, materialRuleData.parseRule(testCase.rule, testCase.name), true));
         });
     }
 });
@@ -456,7 +483,11 @@ describe('a 26.4 material rule that places no block', () => {
 
     it('keeps the filler block before 26.4, where the settings name it', () => {
         const overworld = buildChunk('minecraft:overworld', 'overworld');
-        const chunk = runRule(overworld, materialRuleData.parseRule(dirtAboveSurface, 'dirt_above_surface'));
+        // The settings of whichever release the vectors come from, as a release before 26.4
+        // reads them: stone is their filler and the rule only replaces it.
+        const { materialRulePlacesSolid: _placesSolid, ...settings } = overworld.settings;
+        const before = { ...overworld, settings, randomState: new RandomState(worldgenData, SEED, settings) };
+        const chunk = runRule(before, materialRuleData.parseRule(dirtAboveSurface, 'dirt_above_surface'));
         expect(countBlocks(chunk).get('minecraft:stone')).toBeGreaterThan(0);
     });
 });

@@ -379,6 +379,10 @@ export const loadJavaSpawnPositions = (): JavaSpawnVectors =>
 
 /** The worldgen registry documents the oracle copied out of the jar, each one a JSON string. */
 export interface JavaWorldgenRegistries {
+    /** The data pack format major of the release the documents come from, which they parse at. */
+    dataPackFormat: number;
+    /** The release's data version, which gates its code, such as its carvers' `Mth.sin`. */
+    dataVersion: number;
     densityFunctions: Record<string, string>;
     noises: Record<string, string>;
     noiseSettings: Record<string, string>;

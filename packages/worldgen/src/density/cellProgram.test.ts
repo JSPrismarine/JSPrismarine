@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import registryVectors from '../../vectors/26.3/surface-registries.json' with { type: 'json' };
+import type registryVectorsFile from '../../vectors/26.4/surface-registries.json';
+import { readVectors } from '../../vectors/vectors';
 import { ChunkSampler } from '../chunk/ChunkSampler';
 import { f32 } from '../math';
 import type { Noise } from '../noise/GradientNoise';
@@ -13,6 +14,9 @@ import { DensityFunctionCompiler } from './compile';
 import type { InterpolationCellSize } from './compile';
 import { parseDensityFunction } from './parse';
 import { SampleContext } from './SampleContext';
+import { reachesUpscaleArithmetic } from './upscaleNodes.test-utils';
+
+const registryVectors = readVectors<typeof registryVectorsFile>('surface-registries.json');
 
 const parseDocuments = (source: Record<string, string>): Map<string, unknown> =>
     new Map(Object.entries(source).map(([id, document]) => [id, JSON.parse(document) as unknown]));
@@ -20,7 +24,8 @@ const parseDocuments = (source: Record<string, string>): Map<string, unknown> =>
 const vanillaData = new WorldgenData({
     densityFunctions: parseDocuments(registryVectors.densityFunctions),
     noises: parseDocuments(registryVectors.noises),
-    noiseSettings: parseDocuments(registryVectors.noiseSettings)
+    noiseSettings: parseDocuments(registryVectors.noiseSettings),
+    format: registryVectors.dataPackFormat
 });
 
 const floatBits = new Float32Array(1);
@@ -285,7 +290,8 @@ describe.runIf(process.env.JSP_NATIVE_WORLDGEN_REQUIRE === '1' || nativeWorldgen
                 );
 
                 expect(mismatches.slice(0, 5)).toEqual([]);
-                expect(nativeProgram.nativeFills).toBe(origins.length);
+                // The native fill lerps as 26.3 did, so 26.4's `upscale` cells fill in TypeScript.
+                expect(nativeProgram.nativeFills).toBe(reachesUpscaleArithmetic(node) ? 0 : origins.length);
                 expect(typescriptProgram.nativeFills).toBe(0);
             });
         }

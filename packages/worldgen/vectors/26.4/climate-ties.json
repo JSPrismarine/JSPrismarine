@@ -1,0 +1,47 @@
+{
+    "seed": "1234",
+    "cells": [
+        {
+            "quart": [65, 0, -186],
+            "target": [2000, -2593, -6130, 2835, 2740, 66],
+            "distance": 7513081,
+            "tied": ["minecraft:deep_lukewarm_ocean"],
+            "fresh": "minecraft:deep_lukewarm_ocean",
+            "primed": [
+                {
+                    "primedWith": "minecraft:deep_lukewarm_ocean",
+                    "primer": [2000, -10000, -10500, -10000, 0, -10000],
+                    "answer": "minecraft:deep_lukewarm_ocean"
+                }
+            ]
+        },
+        {
+            "quart": [65, 16, -186],
+            "target": [2000, -2593, -6130, 2835, -2259, 66],
+            "distance": 5103081,
+            "tied": ["minecraft:deep_lukewarm_ocean"],
+            "fresh": "minecraft:deep_lukewarm_ocean",
+            "primed": [
+                {
+                    "primedWith": "minecraft:deep_lukewarm_ocean",
+                    "primer": [2000, -10000, -10500, -10000, 0, -10000],
+                    "answer": "minecraft:deep_lukewarm_ocean"
+                }
+            ]
+        },
+        {
+            "quart": [65, 40, -186],
+            "target": [2000, -2593, -6130, 2835, -9759, 66],
+            "distance": 95238081,
+            "tied": ["minecraft:deep_lukewarm_ocean"],
+            "fresh": "minecraft:deep_lukewarm_ocean",
+            "primed": [
+                {
+                    "primedWith": "minecraft:deep_lukewarm_ocean",
+                    "primer": [2000, -10000, -10500, -10000, 0, -10000],
+                    "answer": "minecraft:deep_lukewarm_ocean"
+                }
+            ]
+        }
+    ]
+}

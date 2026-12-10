@@ -1,18 +1,35 @@
-import chunkVectors from './26.3/chunk.json' with { type: 'json' };
-import densityVectors from './26.3/density.json' with { type: 'json' };
-import noiseVectors from './26.3/noise.json' with { type: 'json' };
-import randomVectors from './26.3/random.json' with { type: 'json' };
-import spawnVectors from './26.3/spawn.json' with { type: 'json' };
+import { readJavaVectors, VECTOR_RELEASE as RELEASE } from '@jsprismarine/bedrock-data/testing/javaVectors';
+
+import type chunkFile from './26.4/chunk.json';
+import type densityFile from './26.4/density.json';
+import type noiseFile from './26.4/noise.json';
+import type randomFile from './26.4/random.json';
+import type spawnFile from './26.4/spawn.json';
 
 /**
- * The Java release the vectors below come from, which names their directory. The terrain oracle
- * does not build against 26.4 yet (#3284), so they stay 26.3's after 26.4 became the default, and
- * a test that checks them against a jar reads this release's.
+ * The Java release whose vectors a test run reads, which names their directory:
+ * `utils/oracle/run.mjs` writes each pinned release's to `vectors/<release>/`, and a run reads
+ * the release it plays, the one `JSP_JAVA_RELEASE` names or the default. A test that checks them
+ * against a jar reads this release's jar.
  */
-export const VECTOR_RELEASE = '26.3';
+export const VECTOR_RELEASE: string = RELEASE;
 
 /**
- * The golden vectors `utils/oracle/DumpWorldgenVectors.java` captures from Java Edition 26.3.
+ * Reads one vectors file of {@link VECTOR_RELEASE} from this package's `vectors/`.
+ *
+ * @param file - The file name, such as `chunk.json`.
+ */
+export const readVectors = <T>(file: string): T => readJavaVectors<T>(import.meta.dirname, file);
+
+const chunkVectors = readVectors<typeof chunkFile>('chunk.json');
+const densityVectors = readVectors<typeof densityFile>('density.json');
+const noiseVectors = readVectors<typeof noiseFile>('noise.json');
+const randomVectors = readVectors<typeof randomFile>('random.json');
+const spawnVectors = readVectors<typeof spawnFile>('spawn.json');
+
+/**
+ * The golden vectors `utils/oracle/DumpWorldgenVectors.java` captures from the Java release a
+ * run plays.
  *
  * Every expected number in this package's parity tests comes from here rather than from a
  * second implementation of the same formula, so a test can disagree with the code.

@@ -1,10 +1,11 @@
 import { SINCE_ROUNDED_MTH_TRIG } from '@jsprismarine/math/javaMth';
 import { describe, expect, it } from 'vitest';
 
-import biomeVectors from '../../vectors/26.3/biome-points.json' with { type: 'json' };
-import carverBiomeVectors from '../../vectors/26.3/carver-biomes.json' with { type: 'json' };
-import carverVectors from '../../vectors/26.3/surface-carver.json' with { type: 'json' };
-import registryVectors from '../../vectors/26.3/surface-registries.json' with { type: 'json' };
+import type biomeVectorsFile from '../../vectors/26.4/biome-points.json';
+import type carverBiomeVectorsFile from '../../vectors/26.4/carver-biomes.json';
+import type carverVectorsFile from '../../vectors/26.4/surface-carver.json';
+import type registryVectorsFile from '../../vectors/26.4/surface-registries.json';
+import { readVectors } from '../../vectors/vectors';
 import { BiomeManager } from '../biome/BiomeManager';
 import type { BiomeResolver } from '../biome/BiomeSource';
 import { MultiNoiseBiomeSource } from '../biome/BiomeSource';
@@ -24,6 +25,11 @@ import {
 } from './Carver';
 import { CarvingMask } from './CarvingMask';
 
+const biomeVectors = readVectors<typeof biomeVectorsFile>('biome-points.json');
+const carverBiomeVectors = readVectors<typeof carverBiomeVectorsFile>('carver-biomes.json');
+const carverVectors = readVectors<typeof carverVectorsFile>('surface-carver.json');
+const registryVectors = readVectors<typeof registryVectorsFile>('surface-registries.json');
+
 const SEED = BigInt(carverVectors.seed);
 
 const context: WorldGenerationContext = {
@@ -36,7 +42,7 @@ const carvers = new Map<string, CarverConfig>(
     Object.entries(registryVectors.carvers).map(([id, document]) => [
         id,
         // Each value is a `worldgen/carver` document the dumper re-serialized onto one line.
-        parseCarver(JSON.parse(document) as unknown, id)
+        parseCarver(JSON.parse(document) as unknown, id, registryVectors.dataVersion)
     ])
 );
 
@@ -337,7 +343,8 @@ describe('carver selection against the overworld Java generates', () => {
     const data = new WorldgenData({
         densityFunctions: parseDocuments(registryVectors.densityFunctions),
         noises: parseDocuments(registryVectors.noises),
-        noiseSettings: parseDocuments(registryVectors.noiseSettings)
+        noiseSettings: parseDocuments(registryVectors.noiseSettings),
+        format: registryVectors.dataPackFormat
     });
     const overworld = biomeVectors.parameterLists.find((list) => list.name === 'minecraft:overworld');
     if (!overworld) throw new Error('the vector file has no overworld parameter list');

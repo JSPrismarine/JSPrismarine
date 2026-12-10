@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import registryVectors from '../../vectors/26.3/surface-registries.json' with { type: 'json' };
+import type registryVectorsFile from '../../vectors/26.4/surface-registries.json';
+import { readVectors } from '../../vectors/vectors';
 import { DensityFunctionCompiler } from '../density/compile';
 import type { DensityFunctionNode } from '../density/DensityFunction';
 import { densityInputsOf } from '../density/DensityFunction';
@@ -9,13 +10,16 @@ import type { NoiseRouter } from '../settings/NoiseGeneratorSettings';
 import { WorldgenData } from '../WorldgenData';
 import { ChunkSampler } from './ChunkSampler';
 
+const registryVectors = readVectors<typeof registryVectorsFile>('surface-registries.json');
+
 const parseDocuments = (source: Record<string, string>): Map<string, unknown> =>
     new Map(Object.entries(source).map(([id, document]) => [id, JSON.parse(document) as unknown]));
 
 const data = new WorldgenData({
     densityFunctions: parseDocuments(registryVectors.densityFunctions),
     noises: parseDocuments(registryVectors.noises),
-    noiseSettings: parseDocuments(registryVectors.noiseSettings)
+    noiseSettings: parseDocuments(registryVectors.noiseSettings),
+    format: registryVectors.dataPackFormat
 });
 
 const SEED = 1234n;

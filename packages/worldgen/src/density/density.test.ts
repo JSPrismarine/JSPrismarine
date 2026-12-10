@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { reportProgress } from '../../../../.test/reportProgress';
-import registryVectors from '../../vectors/26.3/surface-registries.json' with { type: 'json' };
-import { expectedFloat, vectors } from '../../vectors/vectors';
+import type registryVectorsFile from '../../vectors/26.4/surface-registries.json';
+import { expectedFloat, readVectors, vectors } from '../../vectors/vectors';
 import { f32, lerp3F } from '../math';
 import type { Noise } from '../noise/GradientNoise';
 import { LegacyRandomSource } from '../random/LegacyRandomSource';
@@ -14,6 +14,8 @@ import { DENSITY_FUNCTION_TYPES } from './DensityFunction';
 import type { DensityFunctionNode } from './DensityFunction';
 import { parseDensityFunction } from './parse';
 import { SampleContext } from './SampleContext';
+
+const registryVectors = readVectors<typeof registryVectorsFile>('surface-registries.json');
 
 /** A noise whose value is a plain function of position, so expectations stay hand-computable. */
 const linearNoise: Noise = {
@@ -76,7 +78,8 @@ const parseDocuments = (source: Record<string, string>): Map<string, unknown> =>
 const vanillaData = new WorldgenData({
     densityFunctions: parseDocuments(registryVectors.densityFunctions),
     noises: parseDocuments(registryVectors.noises),
-    noiseSettings: parseDocuments(registryVectors.noiseSettings)
+    noiseSettings: parseDocuments(registryVectors.noiseSettings),
+    format: registryVectors.dataPackFormat
 });
 
 const at = (json: unknown, x = 0, y = 0, z = 0): number => harness(json).sample(x, y, z);

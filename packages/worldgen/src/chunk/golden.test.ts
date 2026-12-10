@@ -2,11 +2,15 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import chunkVectors from '../../vectors/26.3/chunk.json' with { type: 'json' };
-import registryVectors from '../../vectors/26.3/surface-registries.json' with { type: 'json' };
+import type chunkVectorsFile from '../../vectors/26.4/chunk.json';
+import type registryVectorsFile from '../../vectors/26.4/surface-registries.json';
+import { readVectors } from '../../vectors/vectors';
 import { RandomState } from '../RandomState';
 import { WorldgenData } from '../WorldgenData';
 import { CHUNK_SIZE, ChunkSampler } from './ChunkSampler';
+
+const chunkVectors = readVectors<typeof chunkVectorsFile>('chunk.json');
+const registryVectors = readVectors<typeof registryVectorsFile>('surface-registries.json');
 
 /**
  * Golden-output regression coverage for performance work.
@@ -28,7 +32,8 @@ const parseDocuments = (source: Record<string, string>): Map<string, unknown> =>
 const data = new WorldgenData({
     densityFunctions: parseDocuments(registryVectors.densityFunctions),
     noises: parseDocuments(registryVectors.noises),
-    noiseSettings: parseDocuments(registryVectors.noiseSettings)
+    noiseSettings: parseDocuments(registryVectors.noiseSettings),
+    format: registryVectors.dataPackFormat
 });
 
 const SEED = 1234n;

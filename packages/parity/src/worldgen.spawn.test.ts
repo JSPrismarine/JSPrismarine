@@ -25,7 +25,8 @@ describeFamily(FAMILIES.worldgenSpawn, [REFERENCES.javaWorldgenData, REFERENCES.
     const worldgen = new WorldgenData({
         densityFunctions: environment!.registries.densityFunctions,
         noises: environment!.registries.noises,
-        noiseSettings: environment!.registries.noiseSettings
+        noiseSettings: environment!.registries.noiseSettings,
+        ...(environment!.registries.format === undefined ? {} : { format: environment!.registries.format })
     });
     const settings = worldgen.settings(vectors.settings);
     const actual = vectors.positions.map(({ seed }) => {

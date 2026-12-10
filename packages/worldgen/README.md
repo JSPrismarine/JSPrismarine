@@ -24,9 +24,10 @@ Block states come out as Java identifiers. Translating them to Bedrock is
 
 ## Parity
 
-Every expected value in the test suite comes from Mojang's own classes. `utils/oracle/` compiles a
-small Java program against the pinned 26.3 server jar and writes `vectors/<release>/*.json`, one
-directory per Java release; the tests read the default release's and compare exactly, not within a tolerance. What matches today:
+Every expected value in the test suite comes from Mojang's own classes. `utils/oracle/` compiles
+small Java programs against a pinned server jar and writes `vectors/<release>/*.json`, one
+directory per Java release. The tests read the release a run plays, the one `JSP_JAVA_RELEASE`
+names or the default, and compare exactly, not within a tolerance. What matches today:
 
 | Stage | Vectors | Result |
 | --- | --- | --- |
@@ -40,11 +41,19 @@ directory per Java release; the tests read the default release's and compare exa
 Refresh the vectors with `pnpm --filter @jsprismarine/worldgen run vectors`, adding `-- --java <release>`
 for a pinned release other than the default. The command prepares the pinned jar automatically and
 needs the JDK the jar's `version.json` declares to compile and run the Java oracle.
-The terrain oracle does not compile against 26.4 yet, because 26.4 changed `RandomState.create`,
-the `NoiseChunk` constructor and `NoiseGeneratorSettings.defaultBlock`. So 26.4 has no terrain
-vectors, the suites read 26.3's, which stays pinned, and the refresh fails for 26.4 until
-[#3284](https://github.com/JSPrismarine/JSPrismarine/issues/3284) lands. The blender's vectors are
-the exception: its dumper builds against both releases, and the suite reads the default's.
+Every dumper builds against each pinned release: `utils/oracle/WorldgenCompat.java` reaches the
+members whose shape changed between them by reflection, such as `RandomState.create`, the
+`NoiseChunk` constructor and 26.4's terrain pass, which replaced the separate surface pass.
+`surface-registries.json` records the release's data pack format and data version, and the tests
+parse the documents and gate the release's code on them.
+
+A few 26.4 differences stay open, and the tests that meet them expect the difference until the fix
+lands: the climate search's exclusive parameter maximum
+([#4255](https://github.com/JSPrismarine/JSPrismarine/issues/4255)) and a `stone_depth` ceiling at
+the world's floor ([#4256](https://github.com/JSPrismarine/JSPrismarine/issues/4256)). The native
+library computes 26.3's `interpolated` arithmetic only, so 26.4's `upscale` cells, and the ore veins
+and surface pass that read them, run in TypeScript until
+[#4257](https://github.com/JSPrismarine/JSPrismarine/issues/4257) ports it.
 
 26.3 computes the whole density and noise stack in single precision. This package rounds through
 `Math.fround` at every point Java narrows a value, which is why the comparisons above are exact
@@ -383,36 +392,23 @@ names say so. Everything above compares against Java Edition, where exact equali
 
 ### Refreshing these vectors
 
-`utils/oracle/run.mjs` builds the terrain core's vectors. The surface dumper is a second program
-beside it, run the same way:
+`utils/oracle/run.mjs` compiles every dumper beside it and runs each against the release's jar,
+from inside `node_modules/.cache/jsprismarine/`, since Mojang's logger writes a `logs/` directory
+into the working directory. `-- --only <name>` runs one of them, named by its entry's `name` in
+`run.mjs`'s `DUMPERS` list. The surface dumper,
+`utils/oracle/DumpSurfaceVectors.java`, writes the surface, biome, carver and registry files.
 
-```sh
-pnpm --filter @jsprismarine/bedrock-data run ensure:java-server
-JAR=node_modules/.cache/jsprismarine/java/26.3/extracted/META-INF/versions/26.3/server-26.3.jar
-javac -cp "$JAR:node_modules/.cache/jsprismarine/java/26.3/libraries/*" \
-  -d /tmp/surface-dumper packages/worldgen/utils/oracle/DumpSurfaceVectors.java
-java -cp "/tmp/surface-dumper:$JAR:node_modules/.cache/jsprismarine/java/26.3/libraries/*" \
-  DumpSurfaceVectors "$JAR" packages/worldgen/vectors/26.3
-pnpm prettier --write packages/worldgen/vectors/26.3/surface-*.json packages/worldgen/vectors/26.3/biome-*.json
-```
+`utils/oracle/DumpClimateTies.java` writes `vectors/<release>/climate-ties.json`. It runs every
+lookup on a new thread, because Java keeps the previous result in a thread-local. Its cells are the
+ones that tie under 26.3's arithmetic.
 
-Run it from inside `node_modules/.cache/jsprismarine/`: Mojang's logger writes a `logs/` directory
-into the working directory.
+`utils/oracle/DumpCarverBiomes.java` writes `vectors/<release>/carver-biomes.json`.
 
-`utils/oracle/DumpClimateTies.java` writes `vectors/<release>/climate-ties.json` the same way. It runs every
-lookup on a new thread, because Java keeps the previous result in a thread-local.
-
-`utils/oracle/DumpCarverBiomes.java` writes `vectors/<release>/carver-biomes.json` and takes one argument,
-the output directory. Compile and run it the same way as the surface dumper.
-
-`utils/oracle/DumpBlendingVectors.java` writes `vectors/<release>/blending.json` and also takes only the
-output directory. It builds old chunks as `ProtoChunk`s filled with a synthetic terrain that
+`utils/oracle/DumpBlendingVectors.java` writes `vectors/<release>/blending.json`. It builds old chunks as `ProtoChunk`s filled with a synthetic terrain that
 `blending.test.ts` rebuilds block for block, and reaches the blender's private constructor and
 carving filter by reflection, because `Blender.of` needs a running server. It also records the
 jar's data version and the lowest one `IOWorker.isOldChunk` does not treat as old, which the test
-compares with `blending/generationVersion.ts`. It reaches the chunk container record, the quart
-biome resolver and the biome fill by reflection, since 26.4 changed all three, so it builds against
-every pinned release. `blending.test.ts` reads the default release's file.
+compares with `blending/generationVersion.ts` on the default release.
 
 `surface-registries.json` carries the `material_rule`, `material_condition`, `carver`,
 `density_function`, `noise`, `noise_settings` and biome climate documents straight out of the jar,
