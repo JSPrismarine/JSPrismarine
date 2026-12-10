@@ -729,6 +729,50 @@ describe('brittle-ice-cracks', { tags: ['real-data'] }, () => {
     });
 });
 
+describe('icicle-melts', { tags: ['real-data'] }, () => {
+    const STAND = { x: 250.5, y: -60, z: 248.5 };
+    const CEILING = { x: 248, y: -55, z: 248 };
+    const TOP = { x: 248, y: -56, z: 248 };
+    const TIP = { x: 248, y: -57, z: 248 };
+    const MAGMA = { x: 248, y: -58, z: 248 };
+
+    it('breaks an icicle tip over magma on a random tick, and keeps the segment it hangs from', async () => {
+        const player = await jsp.join('IcicleWatcher');
+        const shown = showBlocks(player);
+        await jsp.command(`gamemode creative ${player.name}`);
+        await standAt(player, STAND);
+        await clearItems(player);
+        await place(CEILING, 'minecraft:packed_ice');
+        await place(MAGMA, 'minecraft:magma');
+        for (const [at, thickness] of [
+            [TOP, 'frustum'],
+            [TIP, 'tip']
+        ] as const) {
+            await jsp.command(
+                `setblock ${at.x} ${at.y} ${at.z} icicle ["hanging"=true,"dripstone_thickness"="${thickness}"]`,
+                'bedrock'
+            );
+            expect(serverBlockName(at)).toBe('minecraft:icicle');
+        }
+
+        expect((await jsp.command('gamerule randomTickSpeed 4096')).ran).toBe(true);
+        try {
+            await jsp.until(() => serverBlockName(TIP) === 'minecraft:air', 'the tip over magma never melted');
+        } finally {
+            await jsp.command('gamerule randomTickSpeed 3');
+        }
+
+        expect(serverBlockName(TOP), 'the segment that starts the column stays').toBe('minecraft:icicle');
+        await jsp.tick();
+        expect(shown.at(TIP), 'the client was sent the air').toBe(serverRuntimeId(TIP));
+        expect(player.world.actorsOfType('minecraft:item'), 'the tip dropped itself').not.toHaveLength(0);
+
+        for (const at of [TOP, CEILING, MAGMA]) await jsp.command(`setblock ${at.x} ${at.y} ${at.z} minecraft:air`);
+        player.leave();
+        await jsp.tick();
+    });
+});
+
 describe('redstone-dust', { tags: ['real-data'] }, () => {
     const FIXTURE_X = 96;
     const ROW_Z = 2;
