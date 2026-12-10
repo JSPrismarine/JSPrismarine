@@ -10,7 +10,6 @@ import { WorldgenData } from '../WorldgenData';
 import type { DensityFunctionNode } from './DensityFunction';
 import { densityInputsOf } from './DensityFunction';
 import { parseDensityFunction } from './parse';
-import { reachesUpscaleArithmetic } from './upscaleNodes.test-utils';
 
 const registryVectors = readVectors<typeof registryVectorsFile>('surface-registries.json');
 
@@ -43,15 +42,15 @@ const TYPESCRIPT_ONLY = new Set(['end_outer_islands', 'pow', 'log']);
 const LEGACY_NOISES = new Set(['minecraft:nether/temperature', 'minecraft:nether/vegetation']);
 
 /**
- * Whether a tree reaches a node the native interpreter has no operation for, a legacy noise, an
- * `interpolated` node under another, or one in 26.4's `upscale` arithmetic.
+ * Whether a tree reaches a node the native interpreter has no operation for, a legacy noise or an
+ * `interpolated` node under another.
  */
 const reachesTypeScriptOnly = (root: DensityFunctionNode): boolean => {
     const walk = (node: DensityFunctionNode, underInterpolated: boolean): boolean => {
         if (TYPESCRIPT_ONLY.has(node.type)) return true;
         if (node.type === 'noise' && LEGACY_NOISES.has(node.noise)) return true;
         if (node.type === 'interpolated') {
-            if (underInterpolated || reachesUpscaleArithmetic(node)) return true;
+            if (underInterpolated) return true;
             return walk(node.input, true);
         }
         return densityInputsOf(node).some((input) => walk(input, underInterpolated));

@@ -2,7 +2,7 @@
  * A density function tree evaluated one node at a time over a whole interpolation cell: the
  * interpreter of packages/worldgen/src/density/cellProgram.ts (CellProgram.run) over the same
  * records, with each `interpolated` node filled from its eight corners the way compile.ts's
- * fillCell fills it. Buffers are laid out x-major, then z, then y, as the TypeScript lays them out.
+ * fillCell fills it, in 26.3's lerps or 26.4's `upscale` weights as the record's flag says. Buffers are laid out x-major, then z, then y, as the TypeScript lays them out.
  */
 #include <stdint.h>
 #include <stdlib.h>
@@ -47,6 +47,8 @@ typedef struct {
     int32_t fill_number;
     double *alpha_xz;
     double inverse_y;
+    /* 26.4's `upscale` weights, Upscaler.Coefficients.computeTable's (float) i / size and 1 - it. */
+    double *upscale_alpha_xz, *upscale_rest_xz;
     /* The corners of the fill in progress, eight per interpolated cell. */
     const double *corners;
 } CellProgram;
@@ -77,6 +79,30 @@ static void fill_interpolated(const CellProgram *p, const double *c, double *out
                 column[local_y] = value;
                 value = F(value + step);
             }
+        }
+    }
+}
+
+/*
+ * compile.ts's fillCell for 26.4's `upscale`, PolymorphicUpscaler.fillCell: x first, then z, each
+ * weighed as (1 - a) * s0 + a * s1, then y as low + step * y from the cell's bottom.
+ */
+static void fill_upscale(const CellProgram *p, const double *c, double *out) {
+    const double c000 = c[0], c100 = c[1], c010 = c[2], c110 = c[3];
+    const double c001 = c[4], c101 = c[5], c011 = c[6], c111 = c[7];
+    for (int32_t local_x = 0; local_x < p->xz; local_x++) {
+        const double ax = p->upscale_alpha_xz[local_x], bx = p->upscale_rest_xz[local_x];
+        const double y0z0 = weigh_f(bx, ax, c000, c100);
+        const double y1z0 = weigh_f(bx, ax, c010, c110);
+        const double y0z1 = weigh_f(bx, ax, c001, c101);
+        const double y1z1 = weigh_f(bx, ax, c011, c111);
+        for (int32_t local_z = 0; local_z < p->xz; local_z++) {
+            const double az = p->upscale_alpha_xz[local_z], bz = p->upscale_rest_xz[local_z];
+            const double low = weigh_f(bz, az, y0z0, y0z1);
+            const double high = weigh_f(bz, az, y1z0, y1z1);
+            const double step = F(F(high - low) * p->inverse_y);
+            double *column = out + (size_t)(local_x * p->xz + local_z) * p->y;
+            for (int32_t local_y = 0; local_y < p->y; local_y++) column[local_y] = F(low + F(step * local_y));
         }
     }
 }
@@ -127,7 +153,8 @@ static void run(CellProgram *p, int32_t index) {
             memmove(out, p->buffers + (size_t)r[1] * size, (size_t)size * sizeof(double));
             return;
         case CELL_INTERPOLATED:
-            fill_interpolated(p, p->corners + (size_t)r[1] * 8, out);
+            if (r[2]) fill_upscale(p, p->corners + (size_t)r[1] * 8, out);
+            else fill_interpolated(p, p->corners + (size_t)r[1] * 8, out);
             return;
         case CELL_RANGE_CHOICE:
             range_choice(p, r, out);
@@ -211,7 +238,7 @@ static int validate(const CellProgram *p) {
         switch (r[0]) {
             case CELL_CONSTANT: ok = constant_ok(p, r[1]); break;
             case CELL_HOOK: ok = constant_ok(p, r[2]); break;
-            case CELL_INTERPOLATED: ok = r[1] >= 0 && r[1] < p->cell_count; break;
+            case CELL_INTERPOLATED: ok = r[1] >= 0 && r[1] < p->cell_count && (r[2] == 0 || r[2] == 1); break;
             case CELL_COPY:
             case CELL_ABS:
             case CELL_SQUARE:
@@ -245,6 +272,8 @@ static void cell_free(CellProgram *p) {
     free(p->buffers);
     free(p->filled_in);
     free(p->alpha_xz);
+    free(p->upscale_alpha_xz);
+    free(p->upscale_rest_xz);
     free(p);
 }
 
@@ -272,8 +301,10 @@ double jwg_cell_create(
     p->buffers = malloc((size_t)node_count * p->size * sizeof(double));
     p->filled_in = malloc((size_t)node_count * sizeof(int32_t));
     p->alpha_xz = malloc((size_t)xz * sizeof(double));
+    p->upscale_alpha_xz = malloc((size_t)xz * sizeof(double));
+    p->upscale_rest_xz = malloc((size_t)xz * sizeof(double));
     if (p->nodes == NULL || p->constants == NULL || p->buffers == NULL || p->filled_in == NULL ||
-        p->alpha_xz == NULL) {
+        p->alpha_xz == NULL || p->upscale_alpha_xz == NULL || p->upscale_rest_xz == NULL) {
         cell_free(p);
         return 0;
     }
@@ -282,7 +313,11 @@ double jwg_cell_create(
     for (int32_t i = 0; i < node_count; i++) p->filled_in[i] = -1;
     /* Java's volume path weights by i * (1f / size), which compile.ts keeps. */
     const double inverse_xz = F(1.0 / xz);
-    for (int32_t step = 0; step < xz; step++) p->alpha_xz[step] = F(step * inverse_xz);
+    for (int32_t step = 0; step < xz; step++) {
+        p->alpha_xz[step] = F(step * inverse_xz);
+        p->upscale_alpha_xz[step] = F((double)step / xz);
+        p->upscale_rest_xz[step] = F(1 - p->upscale_alpha_xz[step]);
+    }
     p->inverse_y = F(1.0 / y);
     if (!validate(p) || (double)(uintptr_t)p >= 9007199254740992.0) {
         cell_free(p);

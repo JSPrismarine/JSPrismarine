@@ -18,11 +18,9 @@ import { ChunkSampler } from '../chunk/ChunkSampler';
 import { compileOreVeinRule, ORE_VEIN_SEED } from '../chunk/oreVein';
 import type { DensitySampler } from '../density/compile';
 import { SampleContext } from '../density/SampleContext';
-import { reachesUpscaleArithmetic } from '../density/upscaleNodes.test-utils';
 import { nativeWorldgen } from '../noise/nativeNoise';
 import { RandomState } from '../RandomState';
 import { WorldgenData } from '../WorldgenData';
-import type { MaterialRuleNode } from './MaterialRule';
 import { MATERIAL_CONDITION_TYPES, MATERIAL_RULE_TYPES, MaterialRuleData } from './MaterialRule';
 import { BlockArraySurfaceChunk } from './SurfaceChunk';
 import type { SurfaceChunk } from './SurfaceChunk';
@@ -296,20 +294,6 @@ describe('the material rule registry', () => {
     });
 });
 
-/** Whether a rule tree holds an ore vein whose density functions reach 26.4's `upscale` arithmetic. */
-const reachesUpscaleVein = (rule: MaterialRuleNode): boolean => {
-    switch (rule.type) {
-        case 'sequence':
-            return rule.sequence.some(reachesUpscaleVein);
-        case 'condition':
-            return reachesUpscaleVein(rule.thenRun);
-        case 'ore_vein':
-            return [rule.rule.density, rule.rule.richness, rule.rule.fillerGap].some(reachesUpscaleArithmetic);
-        default:
-            return false;
-    }
-};
-
 describe('the surface pass over whole columns', () => {
     for (const dimension of columnVectors.dimensions) {
         describe(`${dimension.settings}`, () => {
@@ -372,12 +356,8 @@ describe('the surface pass over whole columns', () => {
                     expect(runsOf(native.chunk, column.x, column.z)).toEqual(column.runs);
                 }
                 // The pass ran in the C wherever the library loads, handing back only the blocks that
-                // reach a condition it does not answer. An ore vein whose density reads 26.4's
-                // `upscale` arithmetic has no native program, which keeps the pass in TypeScript.
-                const nativeRuns =
-                    nativeWorldgen() !== undefined &&
-                    !reachesUpscaleVein(materialRuleData.rule(dimension.materialRule));
-                expect(native.pass.handedBack !== undefined).toBe(nativeRuns);
+                // reach a condition it does not answer.
+                expect(native.pass.handedBack !== undefined).toBe(nativeWorldgen() !== undefined);
                 expect(native.pass.handedBack ?? 0).toBeLessThan(16 * 16 * 16);
             });
 

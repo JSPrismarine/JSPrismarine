@@ -14,7 +14,6 @@ import { DensityFunctionCompiler } from './compile';
 import type { InterpolationCellSize } from './compile';
 import { parseDensityFunction } from './parse';
 import { SampleContext } from './SampleContext';
-import { reachesUpscaleArithmetic } from './upscaleNodes.test-utils';
 
 const registryVectors = readVectors<typeof registryVectorsFile>('surface-registries.json');
 
@@ -290,8 +289,7 @@ describe.runIf(process.env.JSP_NATIVE_WORLDGEN_REQUIRE === '1' || nativeWorldgen
                 );
 
                 expect(mismatches.slice(0, 5)).toEqual([]);
-                // The native fill lerps as 26.3 did, so 26.4's `upscale` cells fill in TypeScript.
-                expect(nativeProgram.nativeFills).toBe(reachesUpscaleArithmetic(node) ? 0 : origins.length);
+                expect(nativeProgram.nativeFills).toBe(origins.length);
                 expect(typescriptProgram.nativeFills).toBe(0);
             });
         }

@@ -50,9 +50,8 @@ parse the documents and gate the release's code on them.
 The climate search reads the release from its data version: from 26.4 on, a target above a
 parameter's range is measured from `max - 1`, so the maximum is exclusive. A `stone_depth` ceiling
 under 26.4's material rules stops at the world's lowest block, where 26.3 counted the floor as an
-opening. The native library computes 26.3's `interpolated` arithmetic only, so 26.4's `upscale`
-cells, and the ore veins and surface pass that read them, run in TypeScript until
-[#4257](https://github.com/JSPrismarine/JSPrismarine/issues/4257) ports it.
+opening. The native library computes both 26.3's `interpolated` lerps and 26.4's `upscale`
+weights, so 26.4's cells, ore veins and surface pass run there as 26.3's do.
 
 26.3 computes the whole density and noise stack in single precision. This package rounds through
 `Math.fround` at every point Java narrows a value, which is why the comparisons above are exact

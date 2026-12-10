@@ -57,7 +57,8 @@ export const PointOp = {
     blendDensity: 21,
     /**
      * `a`: the input; `b`: two constants (the cell's size across x and z, then up y); `c`: the memo
-     * slot. Interpolates the input's values at the cell's corners, as a per-block sample does.
+     * slot; `d`: 1 for 26.4's `upscale` weights, 0 for 26.3's lerps. Interpolates the input's values
+     * at the cell's corners, as a per-block sample does.
      */
     interpolated: 22
 } as const;
@@ -372,9 +373,7 @@ class Encoder {
                 ];
             case 'interpolated': {
                 // A nested one would interpolate the corners of corners, which no vanilla tree does.
-                // The native library lerps as 26.3 did, so 26.4's `upscale` arithmetic stays in
-                // TypeScript (#4257).
-                if (this.underInterpolated || node.upscale === true) throw new NotNative();
+                if (this.underInterpolated) throw new NotNative();
                 this.hooks.interpolated = true;
                 this.underInterpolated = true;
                 let input: number;
@@ -387,7 +386,9 @@ class Encoder {
                     PointOp.interpolated,
                     input,
                     this.constants(node.cellSizeXz, node.cellSizeY),
-                    this.cacheSlots++
+                    this.cacheSlots++,
+                    // 26.4's `upscale` weights rather than 26.3's lerps.
+                    node.upscale === true ? 1 : 0
                 ];
             }
             case 'pow':
