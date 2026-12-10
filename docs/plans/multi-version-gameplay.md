@@ -30,7 +30,7 @@ Branch `docs/multi-version-gameplay-plan`, 2026-12-02.
 | 4. Parity on the preview | Done ([#4091](https://github.com/JSPrismarine/JSPrismarine/issues/4091)): the merge group and the nightly run play the behavior and world generation families on the preview; see section 3. |
 | 5. The preview's Java client protocol | Done against 26.4 Release Candidate 1 ([#4092](https://github.com/JSPrismarine/JSPrismarine/issues/4092)); see section 5. Since the flip the 26.4 login and command classes carry tags, and 26.3's are named in prose. |
 | 6. A flip with nothing typed by hand | Done in this branch ([#4093](https://github.com/JSPrismarine/JSPrismarine/issues/4093)). |
-| 7. Retiring the previous default | Open. |
+| 7. Retiring the previous default | Done ([#4094](https://github.com/JSPrismarine/JSPrismarine/issues/4094)): `java:retire <release>` removes a release and lists its dead gates. 26.3 stays pinned until a maintainer retires it. |
 | 8. Snapshots by format | Done ([#4095](https://github.com/JSPrismarine/JSPrismarine/issues/4095)): `java:track --formats` reads the jars and re-pins on a new major. |
 | 9. The Bedrock pair at the flip | Done ([#4096](https://github.com/JSPrismarine/JSPrismarine/issues/4096)): a promotion carries the preview's Bedrock pair. |
 
@@ -290,7 +290,9 @@ Each slice merges on its own with CI green.
 7. **Retiring the previous default.** A `java:retire <release>` command that removes a release's
    entry, directories, fingerprints and gap rows, and lists the gates whose constant is at or below
    the oldest pinned release's data version or format, so their old branch can go. The promotion's
-   checklist runs it.
+   checklist runs it. Done: `--dry-run` prints the removal first, the command refuses the default
+   and a release a pinned Bedrock protocol pairs with unless `--drop-pair` is passed, and it keeps
+   a Java protocol directory that a package export or another module still names.
 8. **Snapshots by format.** The skill re-pins a snapshot only when its data pack format major
    moved, which needs the jar. The workflow fetches the newest snapshot, reads its `version.json`,
    and re-pins when the major moved; otherwise it comments the minor change on the tracking issue.

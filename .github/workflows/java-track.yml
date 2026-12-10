@@ -183,7 +183,7 @@ jobs:
                           echo '```'
                       fi
                       if [ "$ACTION" = promote ]; then
-                          echo "- [ ] Retire \`$FROM\`, the previous default, which stays pinned with \`bedrockProtocol\` (skill step 9)."
+                          echo "- [ ] Retire \`$FROM\`, the previous default, which stays pinned with \`bedrockProtocol\`: \`pnpm --filter @jsprismarine/bedrock-data run java:retire $FROM --dry-run\`, then without \`--dry-run\` (skill step 9)."
                       fi
                       echo
                       echo "\`bringup:java --java $TO --quick\` exited with status $BRINGUP_STATUS:"

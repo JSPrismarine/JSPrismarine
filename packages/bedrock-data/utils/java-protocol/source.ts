@@ -1,4 +1,8 @@
 /** The TypeScript `dump:java-protocol` writes, kept apart from the run so it can be tested. */
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
 import { isRecord } from '../isRecord.ts';
 
 /** Packet ids by phase, then direction, then Mojang's packet name. */
@@ -365,6 +369,43 @@ export interface DumpedRelease {
     readonly version: string;
     readonly protocolVersion: number;
 }
+
+/**
+ * Every release written under `versions/`, read from each directory's `release.ts`.
+ *
+ * @param versionsDir - `packages/protocol/src/java/versions`, or a tree laid out like it.
+ */
+export const readDumpedReleases = async (versionsDir: string): Promise<DumpedRelease[]> => {
+    const dumped: DumpedRelease[] = [];
+    for (const entry of readdirSync(versionsDir, { withFileTypes: true })) {
+        const releaseModule = join(versionsDir, entry.name, 'release.ts');
+        if (!entry.isDirectory() || !existsSync(releaseModule)) continue;
+        // A module `dump:java-protocol` wrote, loaded by path because the releases are found at run time.
+        const { RELEASE } = await import(pathToFileURL(releaseModule).href);
+        dumped.push({ version: RELEASE.minecraftVersion, protocolVersion: RELEASE.protocolVersion });
+    }
+    return dumped;
+};
+
+/**
+ * Writes `javaReleases.ts` and `newest.ts` for the releases under `versions/`, so they import only
+ * directories that exist.
+ *
+ * @param versionsDir - `packages/protocol/src/java/versions`, or a tree laid out like it.
+ * @param preview - The release id `sources.json` pins as the preview, if any.
+ * @returns The releases it found, and the two files it wrote, for the caller to format.
+ */
+export const writeReleaseIndex = async (
+    versionsDir: string,
+    preview?: string
+): Promise<{ readonly dumped: DumpedRelease[]; readonly written: string[] }> => {
+    const dumped = await readDumpedReleases(versionsDir);
+    const releases = join(versionsDir, 'javaReleases.ts');
+    const newest = join(versionsDir, 'newest.ts');
+    writeFileSync(releases, javaReleasesSource(dumped, preview));
+    writeFileSync(newest, newestSource(dumped));
+    return { dumped, written: [releases, newest] };
+};
 
 /** Whether a protocol number is a snapshot's or a pre-release's, which has bit 30 set. */
 export const isSnapshotProtocol = (protocolVersion: number): boolean => (protocolVersion & 0x4000_0000) !== 0;

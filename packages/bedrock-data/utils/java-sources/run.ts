@@ -71,10 +71,11 @@ import {
 
 import { loadJavaServerData } from '../fetch/manifest.ts';
 import { pinnedServerJar, readServerClasses } from '../java-goals/run.ts';
+import { JAVA_SOURCES_GOLDEN } from '../java/tracking.ts';
 import { packageDir } from '../java/worldgen-cache.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
-const goldenPath = join(repoRoot, 'packages', 'parity', 'goldens', 'java-sources.json');
+const goldenPath = join(repoRoot, JAVA_SOURCES_GOLDEN);
 
 /** The value after each `--flag` on the command line. */
 const flagValues = (argv: readonly string[], flag: string): string[] =>
