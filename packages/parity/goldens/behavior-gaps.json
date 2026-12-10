@@ -2403,11 +2403,6 @@
             "reason": "The Java dump cannot tell a declared speed from the inherited 0.7 default, which 17 of the 93 types carry, and the client predicts the speed of a mob the player rides.",
             "reference": "Java minecraft:movement_speed in each type's createAttributes (packages/bedrock-data/src/jsp/java/26.3/entity_attributes.json); docs/adr/0001-entity-stat-authority.md"
         },
-        "spawns-in-biome:minecraft:ice_caves/minecraft:skeleton": {
-            "kind": "defect",
-            "reason": "A mob in a biome's natural spawn list can spawn there. Observed: no spawn rule places minecraft:skeleton in minecraft:ice_caves.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
-        },
         "spawns-on-a-clock:minecraft:ocelot": {
             "kind": "intentional",
             "reason": "Bedrock spawns an ocelot with two kittens one time in seven, where Java's ocelot spawns alone. The litter is part of how Bedrock composes a natural spawn, and docs/data-driven/parity.md category 7 keeps Bedrock's spawn model.",
