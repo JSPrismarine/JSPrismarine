@@ -175,6 +175,11 @@ const server = (): ServerCommandHost => ({
     sendMessage: () => {},
     sendTitle: () => {},
     shakeCamera: () => 0,
+    aimAssistPreset: (name) =>
+        name === 'aim_assist_default' || name === 'minecraft:aim_assist_default'
+            ? 'minecraft:aim_assist_default'
+            : undefined,
+    setAimAssist: () => [],
     setFog: () => 0,
     playAnimation: () => 0,
     usage: () => []
