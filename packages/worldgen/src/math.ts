@@ -43,6 +43,8 @@ export const lerpF = (alpha: number, from: number, to: number): number => f32(fr
  * Single-precision linear interpolation as 26.4's `Upscaler.Coefficients.Linear.multiply` weighs
  * two samples: `weightFrom * from + weightTo * to`, each product rounded, where `weightFrom` is
  * `1 - alpha` and `weightTo` is `alpha`. It can differ from {@link lerpF} in the last bit.
+ *
+ * @javaSource Upscaler$Coefficients$Linear.multiply
  */
 export const weighF = (weightFrom: number, weightTo: number, from: number, to: number): number =>
     f32(f32(weightFrom * from) + f32(weightTo * to));

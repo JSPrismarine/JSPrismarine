@@ -185,6 +185,7 @@ export const LOGIN_HANDLERS: readonly JavaPacketHandler[] = [
         if (logsInWithKeys(connection)) {
             // A fresh key pair each login, where 26.4's `ServerLoginPacketListenerImpl.handleHello`
             // keeps one for a while and salts each.
+            // @javaSee ServerLoginPacketListenerImpl.handleHello
             const keyPair = javaSessionKeyPair();
             const salt = randomBytes(8).readBigInt64BE();
             connection.pending = { kind: 'key', name, salt, keyPair };
@@ -251,6 +252,7 @@ export const LOGIN_HANDLERS: readonly JavaPacketHandler[] = [
         }
         // The acknowledgment came uncompressed; everything after it is compressed both ways, as
         // 26.4's `ServerLoginPacketListenerImpl.handleLoginAcknowledgement` turns it on.
+        // @javaSee ServerLoginPacketListenerImpl.handleLoginAcknowledgement
         if (connection.pendingCompression !== undefined) {
             connection.compression = connection.pendingCompression;
             connection.pendingCompression = undefined;
