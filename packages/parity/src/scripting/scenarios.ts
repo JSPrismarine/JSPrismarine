@@ -1037,7 +1037,9 @@ export const SCRIPT_SCENARIOS: readonly ScriptScenario[] = [
         description:
             "A player's onScreenDisplay shows titles and an action bar, playSound plays to them, isSneaking can be " +
             'set, and world.beforeEvents.itemUse and playerBreakBlock can cancel a use and a break that their ' +
-            'after-events then do not report.',
+            "after-events then do not report. /aimassist and PlayerAimAssist share the player's settings: a " +
+            'player whose client reported nothing keeps none from the command, and the command clears what a ' +
+            'script set.',
         reference: 'docs/plans/script-api-host.md slice 10',
         packs: ['feedback'],
         experiments: ['gametest'],
