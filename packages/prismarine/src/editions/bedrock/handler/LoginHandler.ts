@@ -18,6 +18,21 @@ import type { PlayerIdentity } from '../../../playerIdentity';
 import type PlayerSession from '../../../player/PlayerSession';
 import { replaceOtherLogins } from '../../../player/replaceOtherLogins';
 import { packIdVersionOf } from '../../../resourcePacks/ServedResourcePacks';
+import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
+
+/**
+ * Whether an identity reads as a uuid the way {@link accountOf} reads it, with or without hyphens.
+ * @param identity - The identity a login names.
+ */
+const readsAsUuid = (identity: string): boolean => {
+    if (!identity) return false;
+    try {
+        UUID.fromString(identity);
+        return true;
+    } catch {
+        return false;
+    }
+};
 
 export default class LoginHandler implements ConnectionHandler<LoginPacket> {
     public static PacketName = 'LoginPacket';
@@ -157,9 +172,16 @@ export default class LoginHandler implements ConnectionHandler<LoginPacket> {
 
         // Rejected rather than replaced. A login carrying no identity used to be handed a
         // freshly generated uuid, which the client had never heard of - so the player went
-        // into the player list under an id nothing on the other side could match.
-        if (!identity.identity) {
-            LoginHandler.reportRefusal(login.protocolVersion, identity, log, 'no identity');
+        // into the player list under an id nothing on the other side could match. An identity
+        // that is not a uuid, which an offline login's `SelfSignedId` can be, is refused the same
+        // way rather than failing to parse once the account is built.
+        if (!readsAsUuid(identity.identity)) {
+            LoginHandler.reportRefusal(
+                login.protocolVersion,
+                identity,
+                log,
+                identity.identity ? 'an identity that is not a uuid' : 'no identity'
+            );
             await connection.disconnect('Invalid identity!', false, DisconnectReason.INVALID_PLAYER);
             return undefined;
         }

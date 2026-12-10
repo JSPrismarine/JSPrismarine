@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Logger } from '@jsprismarine/logger';
 import { InetAddress } from '@jsprismarine/raknet';
 import { PacketCompressionAlgorithm } from '@jsprismarine/minecraft';
-import { BatchCodec } from '@jsprismarine/protocol';
+import { BatchCodec, MAX_PACKETS_PER_BATCH } from '@jsprismarine/protocol';
 import type { ServerEventBus } from '../events/ServerEvents';
 import type Server from '../Server';
 import SessionManager from '../SessionManager';
@@ -34,6 +34,7 @@ import type { TickerServer, TickerWorld } from '../modules/ticker';
 import { ChunkCompletionQueue } from '../world/ChunkCompletionQueue';
 import type { Transport, TransportCapabilities, TransportConnection } from './transport/Transport';
 import { TextPacketType } from '@jsprismarine/protocol';
+import ClientToServerHandshakePacket from '@jsprismarine/protocol/bedrock/packet/ClientToServerHandshakePacket';
 
 /** Where every fake client connects from. */
 const address = new InetAddress('127.0.0.1', 19132);
@@ -123,7 +124,7 @@ const message = (text: string) => {
 };
 
 /** One batch holding the packets, in order, as bytes off the wire. */
-const batchOf = (packets: readonly (TextPacket | ClientCacheStatusPacket)[]) =>
+const batchOf = (packets: readonly (TextPacket | ClientCacheStatusPacket | ClientToServerHandshakePacket)[]) =>
     BatchCodec.uncompressed().encode(
         packets.map((packet) => {
             packet.encode();
@@ -131,8 +132,17 @@ const batchOf = (packets: readonly (TextPacket | ClientCacheStatusPacket)[]) =>
         })
     );
 
+/**
+ * The packets as bytes off the wire, in as many batches as the decoder's packet limit needs, so a
+ * flood reaches the dispatcher the way a client has to send it.
+ */
+const batchesOf = (packets: readonly (TextPacket | ClientCacheStatusPacket | ClientToServerHandshakePacket)[]) =>
+    Array.from({ length: Math.ceil(packets.length / MAX_PACKETS_PER_BATCH) }, (_unused, index) =>
+        batchOf(packets.slice(index * MAX_PACKETS_PER_BATCH, (index + 1) * MAX_PACKETS_PER_BATCH))
+    );
+
 /** One batch holding the packet, as bytes off the wire. */
-const frameOf = (packet: TextPacket | ClientCacheStatusPacket, compressed = false) => {
+const frameOf = (packet: TextPacket | ClientCacheStatusPacket | ClientToServerHandshakePacket, compressed = false) => {
     packet.encode();
     const payloads = [packet.getBuffer()];
     return compressed
@@ -245,6 +255,7 @@ const makeDispatcher = (options?: {
                 codec: options?.codec ?? Codec2193,
                 phase: options?.session?.phase ?? 'handshake',
                 decryptFrame: (frame) => frame,
+                isEncrypted: false,
                 getPlayerSession: () => options?.session?.session ?? null,
                 hasSpawned: () => {
                     const session = options?.session?.session;
@@ -352,6 +363,46 @@ describe('network', () => {
                 true
             );
             expect(lines.some(({ message: m }) => m.includes("isn't implemented"))).toBe(false);
+        });
+
+        /**
+         * A dispatcher whose `TextPacket` handler turns encryption on, as `LoginHandler` does, and
+         * that records each packet it hands to a handler.
+         */
+        const encryptingLogin = () => {
+            const handled: string[] = [];
+            const setup = makeDispatcher({
+                handler: {
+                    phases: ['handshake'],
+                    handle: async (packet, context) => {
+                        if (!(packet instanceof TextPacket || packet instanceof ClientToServerHandshakePacket)) return;
+                        handled.push(packet.getName());
+                        if (packet instanceof TextPacket) {
+                            Object.defineProperty(context.connection!, 'isEncrypted', { value: true });
+                        }
+                    }
+                }
+            });
+            return { ...setup, handled };
+        };
+
+        it('drops a handshake batched in the clear behind the packet that turned encryption on', async () => {
+            const { transport, handled } = encryptingLogin();
+            await transport.emitConnect(fakeConnection(1).connection);
+
+            await transport.emitFrame(batchOf([message('login'), new ClientToServerHandshakePacket({})]), 1);
+
+            expect(handled).toStrictEqual(['TextPacket']);
+        });
+
+        it('takes a handshake that arrives in a frame of its own once encryption is on', async () => {
+            const { transport, handled } = encryptingLogin();
+            await transport.emitConnect(fakeConnection(1).connection);
+
+            await transport.emitFrame(frameOf(message('login')), 1);
+            await transport.emitFrame(frameOf(new ClientToServerHandshakePacket({})), 1);
+
+            expect(handled).toStrictEqual(['TextPacket', 'ClientToServerHandshakePacket']);
         });
 
         it('tells a connection about each frame it sends, even one that fails to decode', async () => {
@@ -1345,7 +1396,7 @@ describe('network', () => {
             const flood = Array.from({ length: INPUT_ADMISSION_BUDGET_PER_TICK }, (_unused, index) =>
                 message(`flood:${index}`)
             );
-            await transport.emitFrame(batchOf(flood), 1);
+            for (const batch of batchesOf(flood)) await transport.emitFrame(batch, 1);
             await transport.emitFrame(frameOf(message('player')), 2);
             expect(dispatcher.pendingInputs).toBe(INPUT_ADMISSION_BUDGET_PER_TICK + 1);
 
@@ -1375,7 +1426,7 @@ describe('network', () => {
             const flood = Array.from({ length: MAX_HELD_INPUTS_PER_CONNECTION + over }, (_unused, index) =>
                 message(`${index}`)
             );
-            await transport.emitFrame(batchOf(flood), 1);
+            for (const batch of batchesOf(flood)) await transport.emitFrame(batch, 1);
             expect(dispatcher.pendingInputs).toBe(MAX_HELD_INPUTS_PER_CONNECTION);
             const warnings = () => lines.filter((line) => line.level === 'warn');
             expect(warnings()).toHaveLength(1);
@@ -1415,7 +1466,7 @@ describe('network', () => {
             // sends `MovePlayer` after `PlayerAuthInput` does.
             const over = 5;
             const flood = Array.from({ length: MAX_HELD_INPUTS_PER_CONNECTION + over }, () => cacheStatus());
-            await transport.emitFrame(batchOf([message('held'), ...flood]), 1);
+            for (const batch of batchesOf([message('held'), ...flood])) await transport.emitFrame(batch, 1);
             const warnings = () => lines.filter((line) => line.level === 'warn');
             expect(warnings()).toHaveLength(1);
 

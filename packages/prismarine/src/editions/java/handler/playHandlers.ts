@@ -60,6 +60,7 @@ import {
     JavaAbilityFlag,
     PlayerInputFlag,
     PlayClientInformation,
+    PlayDisconnect,
     PlayerLoaded,
     PlayPingRequest,
     PlayPongResponse,
@@ -84,6 +85,8 @@ import {
     UseItemOn
 } from '@jsprismarine/protocol/java/packet/play';
 
+import { isAllowedChatCharacter } from '../../../chat/chatCharacters';
+import type { TranslationKey } from '../../../chat/ConsoleText';
 import { EYE_HEIGHT } from '../../../entity/playerEyes';
 import type { CommandBlockModeName, Intent, IntentKind, RecipeBook } from '../../../input/Intent';
 import type PlayerSession from '../../../player/PlayerSession';
@@ -157,6 +160,35 @@ const acknowledge = (
 ): Uint8Array[] | undefined =>
     connection.chat?.lastSeen.applyUpdate({ offset: lastSeenOffset, acknowledged, checksum });
 
+/**
+ * Tells a client in play why it is disconnected, in vanilla's words, and hangs up.
+ * @param connection - The connection.
+ * @param key - The reason's translation key.
+ */
+const hangUpWith = (connection: JavaConnection, key: TranslationKey): void => {
+    connection.send(PlayDisconnect, { reason: { translate: key } });
+    void connection.close();
+};
+
+/**
+ * Hangs up on a client whose chat line or command holds a character no chat box types, as
+ * vanilla does.
+ * @javaSee ServerGamePacketListenerImpl.isChatMessageIllegal
+ * @returns Whether it hung up.
+ */
+const refusesIllegalChat = (connection: JavaConnection, text: string): boolean => {
+    if (Array.from(text).every(isAllowedChatCharacter)) return false;
+    hangUpWith(connection, 'multiplayer.disconnect.illegal_characters');
+    return true;
+};
+
+/**
+ * Whether every coordinate and angle of a move is a finite number. A NaN or an infinity would go
+ * into the player's position and from there into every client that sees it.
+ * @javaSee ServerGamePacketListenerImpl.containsInvalidValues
+ */
+const isFiniteMove = (...values: readonly number[]): boolean => values.every(Number.isFinite);
+
 /** The player's session and world, which every packet of a player in the world needs. */
 const inWorld = (
     { connection, services }: JavaContext,
@@ -223,7 +255,9 @@ const acknowledgedHandler = <D extends JavaPacketDefinition>(
 /**
  * One move packet, as the movement a Bedrock input reports; the session brings the chunks it moves
  * the player toward into view, as it does a Bedrock player's.
- * Each move packet carries part of the pose, and the rest is the last move's.
+ * Each move packet carries part of the pose, and the rest is the last move's. A coordinate or an
+ * angle that is not a finite number ends the connection before the pose takes it, as vanilla's
+ * `handleMovePlayer` does.
  */
 const moveHandler = <D extends JavaPacketDefinition>(
     packet: D,
@@ -238,6 +272,18 @@ const moveHandler = <D extends JavaPacketDefinition>(
         const { connection } = context;
         const pose = connection.pose!;
         const { position, rotation, flags } = read(payload);
+        if (
+            !isFiniteMove(
+                position?.x ?? 0,
+                position?.y ?? 0,
+                position?.z ?? 0,
+                rotation?.yaw ?? 0,
+                rotation?.pitch ?? 0
+            )
+        ) {
+            hangUpWith(connection, 'multiplayer.disconnect.invalid_player_movement');
+            return;
+        }
         const wasOnGround = pose.onGround;
         const fromY = pose.y;
         if (position !== undefined) {
@@ -334,6 +380,7 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
     // it was sent; a report that does not is no signature to relay, and the line goes unsigned.
     // @javaSee ServerGamePacketListenerImpl.handleChat
     intentHandler(ChatMessage, (chat, { connection }) => {
+        if (refusesIllegalChat(connection, chat.message)) return undefined;
         const seen = acknowledge(connection, chat);
         const link = chat.signature !== null && seen !== undefined ? connection.chat?.nextLink() : undefined;
         return chat.signature === null || seen === undefined || link === undefined
@@ -351,11 +398,14 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
                   }
               };
     }),
-    intentHandler(ChatCommand, ({ command }) => ({ kind: 'runCommand', command })),
+    intentHandler(ChatCommand, ({ command }, { connection }) =>
+        refusesIllegalChat(connection, command) ? undefined : { kind: 'runCommand', command }
+    ),
     // A command with message arguments, which the client signed. The command runs as any other;
     // only the messages it saw are kept, so its later lines stay in step.
     // @javaSee ServerGamePacketListenerImpl.handleSignedChatCommand
     intentHandler(ChatCommandSigned, (command, { connection }) => {
+        if (refusesIllegalChat(connection, command.command)) return undefined;
         acknowledge(connection, command);
         return { kind: 'runCommand', command: command.command };
     }),
@@ -512,13 +562,15 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
         );
     }),
     // Where the client moved the vehicle its player steers; the handler checks that it steers it.
-    intentHandler(MoveVehicleServerbound, ({ x, y, z, yaw, pitch, onGround }) => ({
-        kind: 'moveVehicle',
-        position: { x, y, z },
-        yaw,
-        pitch,
-        onGround
-    })),
+    // A coordinate or an angle that is not a finite number ends the connection, as vanilla's
+    // `handleMoveVehicle` does.
+    intentHandler(MoveVehicleServerbound, ({ x, y, z, yaw, pitch, onGround }, { connection }) => {
+        if (!isFiniteMove(x, y, z, yaw, pitch)) {
+            hangUpWith(connection, 'multiplayer.disconnect.invalid_vehicle_movement');
+            return undefined;
+        }
+        return { kind: 'moveVehicle', position: { x, y, z }, yaw, pitch, onGround };
+    }),
     // The paddles the player rows its boat with.
     intentHandler(PaddleBoat, ({ left, right }) => ({ kind: 'paddleBoat', left, right })),
     // A double tap of jump that starts or stops flying, which the handler allows only for a

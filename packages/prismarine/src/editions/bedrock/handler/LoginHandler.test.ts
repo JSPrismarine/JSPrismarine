@@ -923,6 +923,16 @@ describe('network', () => {
                 expect(disconnect).toHaveBeenCalledWith('Invalid identity!', false, DisconnectReason.INVALID_PLAYER);
             });
 
+            it('refuses an offline login whose identity is not a uuid, rather than failing to parse it', async () => {
+                const pk = loginPacket('runner', 'not-a-uuid');
+
+                const disconnect = vi.fn();
+                const rejected = stub<ClientConnection>({ codec: Codec2193, disconnect });
+                await new LoginHandler().handle(pk, contextOf(server, rejected));
+
+                expect(disconnect).toHaveBeenCalledWith('Invalid identity!', false, DisconnectReason.INVALID_PLAYER);
+            });
+
             /**
              * The status the client renders as "outdated client". Nothing else is read from the
              * packet. The docs end a failed status by terminating the connection, so a disconnect

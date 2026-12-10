@@ -86,7 +86,11 @@ import {
     RAIN_LEVEL_CHANGE,
     START_RAINING,
     STOP_RAINING,
-    THUNDER_LEVEL_CHANGE
+    THUNDER_LEVEL_CHANGE,
+    ChatCommand,
+    ChatMessage,
+    MOVE_ON_GROUND,
+    MovePlayerPos
 } from '@jsprismarine/protocol/java/packet/play';
 import * as statusPackets from '@jsprismarine/protocol/java/packet/status';
 import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
@@ -174,6 +178,19 @@ type Need =
           readonly answers?: JavaPacketPath;
           readonly handle: () => Promise<Handled | undefined>;
       }
+    | {
+          /**
+           * A case Java's server answers by hanging up, which queues no intent and sends the
+           * client `Disconnect` with vanilla's reason.
+           */
+          readonly kind: 'refused';
+          readonly path: string;
+          readonly variant: string;
+          readonly payloadKey: string;
+          /** The translation key of the reason the client is shown. */
+          readonly reason: string;
+          readonly handle: () => Promise<Handled | undefined>;
+      }
     | { readonly kind: 'sent'; readonly path: JavaPacketPath }
     | {
           readonly kind: 'shown';
@@ -258,6 +275,8 @@ const handlerOf = (path: string): Handler | undefined => {
 interface Handled {
     readonly intents: readonly Readonly<Record<string, unknown>>[];
     readonly answers: readonly string[];
+    /** The payloads of the answers, in the same order. */
+    readonly answered: readonly unknown[];
 }
 
 /**
@@ -276,6 +295,7 @@ const handledOf = async <D extends JavaPacketDefinition>(
     if (handler === undefined) return undefined;
     const intents: Record<string, unknown>[] = [];
     const answers: string[] = [];
+    const answered: unknown[] = [];
     const queued: Promise<void>[] = [];
     const session = stub<PlayerSession>({
         getPlayer: () => stub<ReturnType<PlayerSession['getPlayer']>>({ gamemode: Gametype.SURVIVAL }),
@@ -295,7 +315,11 @@ const handledOf = async <D extends JavaPacketDefinition>(
             protocol: RELEASE,
             pose: { x: 0, y: 64, z: 0, yaw: 0, pitch: 0, onGround: true },
             queue: (applied) => void queued.push(applied),
-            send: (answer) => void answers.push(pathOf(answer))
+            send: (answer, value) => {
+                answers.push(pathOf(answer));
+                answered.push(value);
+            },
+            close: async () => {}
         }),
         services: stub<Context['services']>({
             options: stub<Context['services']['options']>({
@@ -311,7 +335,7 @@ const handledOf = async <D extends JavaPacketDefinition>(
     };
     await handler.handle(payload, context);
     await Promise.all(queued);
-    return { intents, answers };
+    return { intents, answers, answered };
 };
 
 /** The server's `/give`, as the session offers it. */
@@ -325,6 +349,17 @@ const SPEED_EFFECT = {
     ambient: false,
     showParticles: true,
     showIcon: true
+};
+
+/** An unsigned line of chat, which a client sends with an empty report of the messages it saw. */
+const CHAT_LINE = {
+    message: 'hello',
+    timestamp: 0n,
+    salt: 0n,
+    signature: null,
+    lastSeenOffset: 0,
+    acknowledged: Buffer.alloc(3),
+    checksum: 0
 };
 
 const read = (path: JavaPacketPath): Need => ({ kind: 'read', path });
@@ -361,6 +396,21 @@ const decoded = <D extends JavaPacketDefinition>(
     expected,
     ...(answers === undefined ? {} : { answers }),
     handle: () => handledOf(definition, payload, rollingCredits)
+});
+
+/** A case of a packet Java's server hangs up on with the translated `reason`. */
+const refused = <D extends JavaPacketDefinition>(
+    definition: D,
+    variant: string,
+    payload: JavaPayload<D>,
+    reason: string
+): Need => ({
+    kind: 'refused',
+    path: pathOf(definition),
+    variant,
+    payloadKey: JSON.stringify(payload, (_, value) => (typeof value === 'bigint' ? `${value}n` : value)),
+    reason,
+    handle: () => handledOf(definition, payload)
 });
 
 /** A packet that names the window it acts in, decoded while the player has `open` open. */
@@ -968,7 +1018,14 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'movement',
         java: 'A client moves itself and confirms the teleports the server sends it.',
         needs: [
-            read('play/serverbound/move_player_pos'),
+            decoded(MovePlayerPos, 'a step', { x: 1, y: 64, z: 0, flags: MOVE_ON_GROUND }, { kind: 'move' }),
+            // @javaSee ServerGamePacketListenerImpl.containsInvalidValues
+            refused(
+                MovePlayerPos,
+                'a coordinate that is not a number',
+                { x: Number.NaN, y: 64, z: 0, flags: MOVE_ON_GROUND },
+                'multiplayer.disconnect.invalid_player_movement'
+            ),
             read('play/serverbound/move_player_pos_rot'),
             read('play/serverbound/move_player_rot'),
             read('play/serverbound/move_player_status_only'),
@@ -1049,8 +1106,21 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'chat',
         java: 'A client chats and runs commands, and is shown system messages.',
         needs: [
-            read('play/serverbound/chat'),
-            read('play/serverbound/chat_command'),
+            decoded(ChatMessage, 'a line', CHAT_LINE, { kind: 'chat', message: 'hello' }),
+            // @javaSee ServerGamePacketListenerImpl.isChatMessageIllegal
+            refused(
+                ChatMessage,
+                'a line with a newline',
+                { ...CHAT_LINE, message: 'hello\n<Steve> hi' },
+                'multiplayer.disconnect.illegal_characters'
+            ),
+            decoded(ChatCommand, 'a command', { command: 'list' }, { kind: 'runCommand', command: 'list' }),
+            refused(
+                ChatCommand,
+                'a command with a formatting code',
+                { command: 'say §chi' },
+                'multiplayer.disconnect.illegal_characters'
+            ),
             sent('play/clientbound/system_chat')
         ]
     },
@@ -2534,6 +2604,20 @@ const unmet = (need: Need): string | undefined => {
             }
             return undefined;
         }
+        case 'refused': {
+            const handled = handlerResults.get(need);
+            if (handled === undefined) return `${need.path} is not read`;
+            if (handled.intents.length > 0) {
+                return `${need.path} (${need.variant}) decodes into ${JSON.stringify(handled.intents)} rather than hanging up`;
+            }
+            const hungUp = handled.answers.some(
+                (path, index) =>
+                    path === 'play/clientbound/disconnect' &&
+                    isRecord(handled.answered[index]) &&
+                    isDeepStrictEqual(handled.answered[index]['reason'], { translate: need.reason })
+            );
+            return hungUp ? undefined : `${need.path} (${need.variant}) is not answered with ${need.reason}`;
+        }
         case 'sent':
             return DEFINED.has(need.path) ? undefined : `${need.path} has no layout`;
         case 'shown': {
@@ -2594,7 +2678,7 @@ describeFamily(FAMILIES.protocolJavaClient, [], () => {
         // its payload and a shown case by what it shows.
         const claims = BEHAVIORS.flatMap(({ id, needs, equivalents = [] }) => {
             const caseOf = (need: Need): string | undefined =>
-                need.kind === 'decoded'
+                need.kind === 'decoded' || need.kind === 'refused'
                     ? need.payloadKey
                     : need.kind === 'shown' || need.kind === 'withheld'
                       ? need.variant
@@ -2653,7 +2737,7 @@ describeFamily(FAMILIES.protocolJavaClient, [], () => {
                 ) {
                     presenterSends.set(need.call, await record(need.call));
                 }
-                if (need.kind === 'decoded') handlerResults.set(need, await need.handle());
+                if (need.kind === 'decoded' || need.kind === 'refused') handlerResults.set(need, await need.handle());
             }
         }
         const rows = measureScenarios(FAMILIES.protocolJavaClient, import.meta.filename, scenarioGroup(scenarios));

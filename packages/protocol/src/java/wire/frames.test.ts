@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { framed, MAX_JAVA_FRAME, JavaFrameReader } from './frames';
 
@@ -49,5 +49,32 @@ describe('JavaFrameReader', () => {
         const result = reader.push(framed(frame));
 
         expect('frames' in result && result.frames[0]?.byteLength).toBe(MAX_JAVA_FRAME);
+    });
+
+    describe('copies', () => {
+        afterEach(() => vi.restoreAllMocks());
+
+        it('joins the chunks of a long frame once its last chunk arrives, not on every read', () => {
+            const reader = new JavaFrameReader();
+            const frame = Buffer.alloc(256 * 1024, 1);
+            const stream = framed(frame);
+            const chunk = 1024;
+            const concat = vi.spyOn(Buffer, 'concat');
+
+            const read: Buffer[] = [];
+            for (let offset = 0; offset < stream.byteLength; offset += chunk) {
+                const result = reader.push(stream.subarray(offset, offset + chunk));
+                if ('malformed' in result) throw new Error(result.malformed);
+                read.push(...result.frames);
+            }
+
+            expect(read).toEqual([frame]);
+            // Every byte of the stream is copied once, rather than once for every chunk after it.
+            const copied = concat.mock.results.reduce(
+                (total, { value }) => total + (Buffer.isBuffer(value) ? value.byteLength : 0),
+                0
+            );
+            expect(copied).toBeLessThanOrEqual(stream.byteLength);
+        });
     });
 });

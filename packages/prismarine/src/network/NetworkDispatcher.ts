@@ -305,10 +305,24 @@ export default class NetworkDispatcher<C extends TransportConnection> {
      * Nothing is decoded before the gate, so a packet nothing handles, such as a clientbound one
      * a peer sends back, or one its connection's phase does not accept is dropped without its
      * body being parsed.
+     *
+     * A packet after one whose handler turned encryption on is dropped with the rest of its frame.
+     * It arrived in the clear, so it proves nothing about the session key: a
+     * `ClientToServerHandshake` batched behind a recorded `Login` would otherwise finish that login
+     * for whoever replayed it.
      */
     private readonly inbound: Pipeline<Buffer, never, ClientConnection> = Pipeline.start<Buffer, ClientConnection>()
-        .pipe((frame, connection) => this.splitBatch(frame, connection))
-        .pipe((buffer, connection) => this.buildPacket(buffer, connection))
+        .pipe(async (frame, connection) => {
+            const encrypted = connection.isEncrypted;
+            return (await this.splitBatch(frame, connection)).map((buffer) => ({ buffer, encrypted }));
+        })
+        .pipe(({ buffer, encrypted }, connection) => {
+            if (connection.isEncrypted === encrypted) return this.buildPacket(buffer, connection);
+            this.logger.debug(
+                `Dropped a packet that connection ${connection.getConnectionId()} sent in the clear behind the packet that turned encryption on`
+            );
+            return [];
+        })
         .pipe((packet) => this.resolveHandler(packet))
         .pipe((gated, connection) => this.dispatch(gated, connection));
 

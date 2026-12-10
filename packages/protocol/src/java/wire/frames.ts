@@ -32,9 +32,19 @@ export const framed = (frame: Buffer): Buffer => {
 /** What {@link JavaFrameReader.push} found: the whole frames, or why the stream is unreadable. */
 export type JavaFrames = { readonly frames: readonly Buffer[] } | { readonly malformed: string };
 
-/** Splits one connection's stream into frames, keeping a partial frame until the rest arrives. */
+/**
+ * Splits one connection's stream into frames, keeping a partial frame until the rest arrives.
+ *
+ * The chunks of a partial frame are kept as they arrived and joined once the frame's length is
+ * there, so each byte is copied once. Joining them on every read copied the whole partial frame
+ * again for each chunk, which for a frame of the largest size in small chunks is gigabytes.
+ */
 export class JavaFrameReader {
-    private pending: Buffer = Buffer.alloc(0);
+    private chunks: Buffer[] = [];
+    /** The bytes the kept chunks hold. */
+    private buffered = 0;
+    /** How many bytes the partial frame takes with its length, once its length has arrived. */
+    private needed: number | undefined;
 
     /**
      * Adds bytes that arrived and returns every frame they complete.
@@ -42,15 +52,20 @@ export class JavaFrameReader {
      * @returns The completed frames, or why the stream cannot be read past here.
      */
     public push(chunk: Buffer): JavaFrames {
-        this.pending = this.pending.byteLength === 0 ? chunk : Buffer.concat([this.pending, chunk]);
+        this.chunks.push(chunk);
+        this.buffered += chunk.byteLength;
+        if (this.needed !== undefined && this.buffered < this.needed) return { frames: [] };
+
+        const pending = this.chunks.length === 1 ? this.chunks[0]! : Buffer.concat(this.chunks, this.buffered);
         const frames: Buffer[] = [];
         let offset = 0;
+        this.needed = undefined;
         for (;;) {
             let length = 0;
             let read = 0;
             let complete = false;
-            while (read < MAX_LENGTH_BYTES && offset + read < this.pending.byteLength) {
-                const byte = this.pending[offset + read]!;
+            while (read < MAX_LENGTH_BYTES && offset + read < pending.byteLength) {
+                const byte = pending[offset + read]!;
                 length |= (byte & 0x7f) << (7 * read);
                 read += 1;
                 if ((byte & 0x80) === 0) {
@@ -62,11 +77,16 @@ export class JavaFrameReader {
                 if (read === MAX_LENGTH_BYTES) return { malformed: `a frame length longer than ${read} bytes` };
                 break;
             }
-            if (offset + read + length > this.pending.byteLength) break;
-            frames.push(this.pending.subarray(offset + read, offset + read + length));
+            if (offset + read + length > pending.byteLength) {
+                this.needed = read + length;
+                break;
+            }
+            frames.push(pending.subarray(offset + read, offset + read + length));
             offset += read + length;
         }
-        this.pending = this.pending.subarray(offset);
+        const rest = pending.subarray(offset);
+        this.chunks = rest.byteLength === 0 ? [] : [rest];
+        this.buffered = rest.byteLength;
         return { frames };
     }
 }

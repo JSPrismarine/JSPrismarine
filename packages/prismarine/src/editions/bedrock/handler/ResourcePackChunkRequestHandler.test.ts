@@ -13,6 +13,7 @@ import { stub } from '../../../testing/stub.test.helper';
 import type PlayerSession from '../../../player/PlayerSession';
 import ResourcePackChunkRequestPacket from '@jsprismarine/protocol/bedrock/packet/ResourcePackChunkRequestPacket';
 import ResourcePackChunkRequestHandler from './ResourcePackChunkRequestHandler';
+import { allowPackDownloads } from '../resourcePackDownloads';
 
 describe('ResourcePackChunkRequestHandler', () => {
     const harness = () => {
@@ -60,6 +61,7 @@ describe('ResourcePackChunkRequestHandler', () => {
             services: { resourcePacks: { offered: () => [pack], find: () => pack, chosenSubpack: () => '' } }
         });
         const packet = Object.assign(new ResourcePackChunkRequestPacket(), { resourceName: 'pack_1.0.0', chunk: 1 });
+        allowPackDownloads(session, [pack]);
 
         new ResourcePackChunkRequestHandler().handle(packet, context);
         await settled();
@@ -99,5 +101,55 @@ describe('ResourcePackChunkRequestHandler', () => {
         await settled();
 
         expect(kick).toHaveBeenCalledOnce();
+    });
+
+    /** A session offered one two-chunk pack, with what it is sent and why it is kicked. */
+    const downloading = () => {
+        const sent: NetworkPacket[] = [];
+        const kicks: string[] = [];
+        const session = stub<PlayerSession>({
+            identity: identityNamed('Steve'),
+            kick: async (reason: string) => void kicks.push(reason),
+            getConnection: () =>
+                stub<ClientConnection>({ sendDataPacket: async (packet: NetworkPacket) => void sent.push(packet) })
+        });
+        const pack = stub<ServedResourcePack>({
+            bytes: new Uint8Array(RESOURCE_PACK_CHUNK_SIZE + 5),
+            chunkCount: 2,
+            resourceName: 'pack_1.0.0'
+        });
+        const { context, settled } = inputContext(session, {
+            log: stub<Logger>({ debug: () => {} }),
+            services: { resourcePacks: { offered: () => [pack], find: () => pack, chosenSubpack: () => '' } }
+        });
+        const request = async (chunk: number) => {
+            const packet = Object.assign(new ResourcePackChunkRequestPacket(), { resourceName: 'pack_1.0.0', chunk });
+            new ResourcePackChunkRequestHandler().handle(packet, context);
+            await settled();
+        };
+        return { session, pack, sent, kicks, request };
+    };
+
+    it('kicks for a chunk of a pack the client did not ask to download', async () => {
+        const { sent, kicks, request } = downloading();
+
+        await request(0);
+
+        expect(sent).toEqual([]);
+        expect(kicks).toEqual(['Asked for a resource pack chunk out of turn']);
+    });
+
+    it('sends each chunk once, and kicks for a chunk asked for again', async () => {
+        const { session, pack, sent, kicks, request } = downloading();
+        allowPackDownloads(session, [pack]);
+
+        await request(0);
+        await request(1);
+        expect(sent).toHaveLength(2);
+        expect(kicks).toEqual([]);
+
+        await request(0);
+        expect(sent).toHaveLength(2);
+        expect(kicks).toEqual(['Asked for a resource pack chunk out of turn']);
     });
 });

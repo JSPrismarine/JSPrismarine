@@ -18,6 +18,7 @@ import type ResourcePackClientResponsePacket from '@jsprismarine/protocol/bedroc
 import ResourcePackDataInfoPacket, { PackType } from '@jsprismarine/protocol/bedrock/packet/ResourcePackDataInfoPacket';
 import ResourcePackStackPacket from '@jsprismarine/protocol/bedrock/packet/ResourcePackStackPacket';
 import { RESOURCE_PACK_CHUNK_SIZE } from '../../../resourcePacks/ServedResourcePacks';
+import { allowPackDownloads } from '../resourcePackDownloads';
 import { EditorPackType, ResourcePackStatus } from '@jsprismarine/protocol';
 import { joinContentPayloads } from '../contentPayloads';
 import { customDimensionData } from '../customDimensionData';
@@ -154,6 +155,10 @@ export default class ResourcePackClientResponseHandler implements InputLaneHandl
                     );
                     return;
                 }
+                allowPackDownloads(
+                    session,
+                    packs.filter((pack) => pack !== undefined)
+                );
                 const sends = packs.flatMap((pack, index) => {
                     if (pack === undefined) return [];
                     const info = new ResourcePackDataInfoPacket();

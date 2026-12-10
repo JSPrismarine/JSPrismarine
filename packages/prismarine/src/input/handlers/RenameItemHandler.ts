@@ -1,5 +1,6 @@
 import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 
+import { isAllowedChatCharacter } from '../../chat/chatCharacters';
 import { showAnvilResult } from '../../enchantment/anvil';
 import type { InputContext } from '../../player/context/HandlerContext';
 import type { Intent } from '../Intent';
@@ -12,12 +13,8 @@ const MAX_NAME_LENGTH = 50;
  * The name with every character a chat line may not hold taken out: the section sign, the
  * delete character and the control characters.
  * @javaSee StringUtil.filterText(Ljava/lang/String;)Ljava/lang/String;
- * @javaSource StringUtil.isAllowedChatCharacter
  */
-const filteredName = (name: string): string =>
-    Array.from(name)
-        .filter((char) => char !== '§' && char >= ' ' && char !== '\u007f')
-        .join('');
+const filteredName = (name: string): string => Array.from(name).filter(isAllowedChatCharacter).join('');
 
 /**
  * The player typed a name into an open anvil's field.

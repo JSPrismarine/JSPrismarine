@@ -1,6 +1,7 @@
 import { TextPacketType } from '@jsprismarine/protocol';
 import type TextPacket from '@jsprismarine/protocol/bedrock/packet/TextPacket';
 
+import { isAllowedChatCharacter } from '../../../chat/chatCharacters';
 import type { Intent } from '../../../input/Intent';
 import type { DecodeView } from './DecodeView';
 import type { PacketDecoder } from './PacketDecoder';
@@ -10,25 +11,6 @@ const MAX_MESSAGE_LENGTH = 512;
 
 /** A client-side formatting code: the section sign and the character it colors. */
 const FORMATTING_CODE = /§./gu;
-
-/** The delete character, which is a control character outside the C0 block. */
-const DELETE = 0x7f;
-
-/** The first character a keyboard can produce; everything below it is a C0 control. */
-const FIRST_PRINTABLE = 0x20;
-
-/**
- * Whether a character is one a chat box could have produced.
- *
- * The message is relayed under the sender's name, so a newline or a lone section sign lets a
- * player draw a second line that looks like somebody else said it. The rest of the C0
- * controls and the delete character go with them: nothing typed into a chat box produces one.
- */
-const isTypeable = (character: string): boolean => {
-    const code = character.codePointAt(0) ?? 0;
-
-    return code >= FIRST_PRINTABLE && code !== DELETE && character !== '§';
-};
 
 /**
  * What a player typed into chat.
@@ -62,7 +44,7 @@ export default class TextDecoder implements PacketDecoder<TextPacket, 'chat'> {
         }
 
         const message = [...text.message.replace(FORMATTING_CODE, '')]
-            .filter(isTypeable)
+            .filter(isAllowedChatCharacter)
             .join('')
             .trim()
             .slice(0, MAX_MESSAGE_LENGTH);

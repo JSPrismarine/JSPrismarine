@@ -28,13 +28,13 @@ import { javaItemTranslation } from './editionTranslation';
 import { CONFIGURATION_HANDLERS } from './handler/configurationHandlers';
 import type { JavaServices } from './handler/JavaPacketHandler';
 import { JavaPacketHandlers } from './handler/JavaPacketHandler';
-import { LOGIN_HANDLERS } from './handler/loginHandlers';
+import { LOGIN_HANDLERS, refuseLogin } from './handler/loginHandlers';
 import { PLAY_HANDLERS } from './handler/playHandlers';
 import { STATUS_HANDLERS } from './handler/statusHandlers';
 import type { JavaResourcePackOffer } from './javaResourcePack';
 import { RESOURCE_PACK_HANDLERS, updateResourcePack } from './javaResourcePack';
 import { hasJoined } from './javaAuth';
-import { JavaConnection } from './JavaConnection';
+import { JavaConnection, translated } from './JavaConnection';
 import type { JavaPlayers } from './javaPlayers';
 
 /** What a server list ping shows, read when the ping arrives: the RakNet pong's server name. */
@@ -66,6 +66,11 @@ export interface JavaLoginOptions {
     keepAliveTimeoutMs?(): number;
     /** Runs the keep-alives' pings; the real clock unless a test gives its own. */
     readonly keepAliveTimer?: KeepAliveTimer;
+    /**
+     * Runs `run` once after `ms` milliseconds and returns what cancels it, for the time a client has
+     * to log in; the real clock unless a test gives its own.
+     */
+    readonly loginTimer?: LoginTimer;
     /**
      * Whether chat must be signed, which a client is told before it joins: a client without a
      * profile key cannot chat, and one that requires secure chat sees the server provides it.
@@ -132,9 +137,32 @@ const READ_PAST: ReadonlySet<JavaConnection['phase']> = new Set(['configuration'
 /** The phases a client that hangs up in is still joining, unless it loaded the world. */
 const JOINING: ReadonlySet<JavaConnection['phase']> = new Set(['configuration', 'play']);
 
+/** Runs `run` once after `ms` milliseconds, and returns what cancels it. */
+export type LoginTimer = (run: () => void, ms: number) => () => void;
+
+const realLoginTimer: LoginTimer = (run, ms) => {
+    const timer = setTimeout(run, ms);
+    // A login's deadline alone never holds the process open.
+    timer.unref();
+    return () => clearTimeout(timer);
+};
+
+/**
+ * How long a client has from connecting to reach its configuration, in milliseconds: vanilla's
+ * 600 ticks. A connection that idles in its handshake, status or login phase holds a socket and
+ * its partial frame until then, and no longer.
+ * @javaSee ServerLoginPacketListenerImpl.MAX_TICKS_BEFORE_LOGIN
+ */
+export const JAVA_LOGIN_TIMEOUT_MS = 30_000;
+
+/** The phases a connection must leave before {@link JAVA_LOGIN_TIMEOUT_MS} runs out. */
+const BEFORE_CONFIGURATION: ReadonlySet<JavaConnection['phase']> = new Set(['handshake', 'status', 'login']);
+
 /** Drives each Java Edition connection from its handshake to the play phase. */
 export class JavaConnections {
     private readonly connections = new Map<ConnectionId, JavaConnection>();
+    /** What cancels each connection's login deadline, until it closes. */
+    private readonly loginDeadlines = new Map<ConnectionId, () => void>();
     private readonly services: JavaServices;
 
     /**
@@ -160,10 +188,18 @@ export class JavaConnections {
                 return translation;
             }
         };
-        transport.onConnect(
-            (connection) => void this.connections.set(connection.id, new JavaConnection(connection, options.log))
-        );
+        const loginTimer = options.loginTimer ?? realLoginTimer;
+        transport.onConnect((transportConnection) => {
+            const connection = new JavaConnection(transportConnection, options.log);
+            this.connections.set(transportConnection.id, connection);
+            this.loginDeadlines.set(
+                transportConnection.id,
+                loginTimer(() => void this.loginTimedOut(connection), JAVA_LOGIN_TIMEOUT_MS)
+            );
+        });
         transport.onDisconnect(async (id) => {
+            this.loginDeadlines.get(id)?.();
+            this.loginDeadlines.delete(id);
             const connection = this.connections.get(id);
             if (connection !== undefined) connection.closed = true;
             // A Java client that cannot read a packet shows a protocol error and hangs up without
@@ -193,6 +229,24 @@ export class JavaConnections {
         for (const connection of this.connections.values()) {
             if (connection.phase === 'play' && !connection.closed) await updateResourcePack(connection, offer);
         }
+    }
+
+    /**
+     * Closes a connection that is still short of its configuration when its login deadline runs
+     * out. One in its login phase is told why, as vanilla tells it.
+     * @javaSee ServerLoginPacketListenerImpl.tick()V
+     */
+    private async loginTimedOut(connection: JavaConnection): Promise<void> {
+        this.loginDeadlines.delete(connection.transport.id);
+        if (connection.closed || !BEFORE_CONFIGURATION.has(connection.phase)) return;
+        this.options.log.debug(
+            `Java connection ${connection.transport.id} did not log in within ${JAVA_LOGIN_TIMEOUT_MS} ms; closing it`
+        );
+        if (connection.phase === 'login') {
+            await refuseLogin(connection, translated('multiplayer.disconnect.slow_login'));
+            return;
+        }
+        await connection.close();
     }
 
     private async receive(frame: Buffer, id: ConnectionId): Promise<void> {

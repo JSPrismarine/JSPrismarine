@@ -108,7 +108,8 @@ import { javaResourcePackOffer } from '../../resourcePacks/javaResourcePackOffer
 import type { JavaResourcePackOffer } from './javaResourcePack';
 import type { JavaProfile } from './javaAuth';
 import { offlineUuid, serverHash } from '@jsprismarine/protocol/java/javaIdentity';
-import { JavaConnections } from './JavaConnections';
+import { JAVA_LOGIN_TIMEOUT_MS, JavaConnections } from './JavaConnections';
+import type { LoginTimer } from './JavaConnections';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 
 /**
@@ -196,12 +197,14 @@ describe('JavaConnections', () => {
         onlineMode = false,
         mojang,
         keepAliveTimer,
-        resourcePacks
+        resourcePacks,
+        loginTimer
     }: {
         onlineMode?: boolean;
         mojang?: JavaProfile;
         keepAliveTimer?: KeepAliveTimer;
         resourcePacks?: JavaResourcePackOffer;
+        loginTimer?: LoginTimer;
     } = {}) => {
         warned.length = 0;
         warning = Promise.withResolvers<string>();
@@ -215,6 +218,7 @@ describe('JavaConnections', () => {
             keepAliveIntervalMs: () => 15_000,
             ...(keepAliveTimer === undefined ? {} : { keepAliveTimer }),
             ...(resourcePacks === undefined ? {} : { resourcePacks }),
+            ...(loginTimer === undefined ? {} : { loginTimer }),
             enforcesSecureChat: () => false,
             secureChat: () => false,
             hasJoined: async (name, hash) => {
@@ -1108,6 +1112,80 @@ describe('JavaConnections', () => {
         expect(warned).toEqual([
             expect.stringContaining('The server could not handle what the client sent in its configuration phase.')
         ]);
+    });
+
+    /**
+     * A login timer the test runs by hand, with each deadline it was asked for, and promises that
+     * settle once the first deadline is set and once one is canceled.
+     */
+    const manualLoginTimer = () => {
+        const deadlines: { readonly run: () => void; readonly ms: number }[] = [];
+        const started = Promise.withResolvers<void>();
+        const canceled = Promise.withResolvers<void>();
+        const timer: LoginTimer = (run, ms) => {
+            deadlines.push({ run, ms });
+            started.resolve();
+            return () => canceled.resolve();
+        };
+        return { deadlines, timer, started: started.promise, canceled: canceled.promise };
+    };
+
+    it('tells a client that has not logged in by its deadline it took too long, and hangs up', async () => {
+        const { deadlines, timer } = manualLoginTimer();
+        const port = await listen({ loginTimer: timer });
+        const java = await javaClient(port);
+        java.send(Intention, handshake(ClientIntent.Login, port));
+        java.send(LoginStart, { name: 'Steve', profileId: offlineUuid('Steve') });
+        // Logged in, but never acknowledged.
+        const { threshold } = await java.receive(COMPRESSION);
+        if (COMPRESSION === SetCompression) java.compress(threshold);
+        await java.receive(LoginSuccess);
+        expect(deadlines.map(({ ms }) => ms)).toEqual([JAVA_LOGIN_TIMEOUT_MS]);
+
+        deadlines[0]?.run();
+
+        expect(JSON.parse((await java.receive(LoginDisconnect)).reason)).toEqual({
+            translate: 'multiplayer.disconnect.slow_login'
+        });
+        await java.closed;
+    });
+
+    it('closes a connection that sends nothing by its login deadline', async () => {
+        const { deadlines, timer, started } = manualLoginTimer();
+        const port = await listen({ loginTimer: timer });
+        const java = await javaClient(port);
+        await started;
+
+        deadlines[0]?.run();
+
+        await java.closed;
+    });
+
+    it('leaves a client that reached its configuration open when its login deadline runs out', async () => {
+        const { deadlines, timer } = manualLoginTimer();
+        const port = await listen({ loginTimer: timer });
+        const java = await configuring(port);
+        await java.receive(ClientboundPluginMessage);
+        await java.receive(FeatureFlags);
+        const known = await java.receive(ClientboundKnownPacks);
+
+        deadlines[0]?.run();
+        java.send(ServerboundKnownPacks, known);
+
+        // Answered after the deadline ran out, so the connection is still open.
+        await java.receive(RegistryData);
+        java.destroy();
+    });
+
+    it('cancels the login deadline of a connection that closes', async () => {
+        const { timer, started, canceled } = manualLoginTimer();
+        const port = await listen({ loginTimer: timer });
+        const java = await javaClient(port);
+        await started;
+
+        java.destroy();
+
+        await canceled;
     });
 
     it('hangs up on a packet its phase has no place for', async () => {
