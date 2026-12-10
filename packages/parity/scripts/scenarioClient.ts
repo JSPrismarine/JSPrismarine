@@ -15,7 +15,7 @@ import { tsImport } from 'tsx/esm/api';
 import type NetworkPacket from '../../protocol/src/NetworkPacket.ts';
 import type { DataStoreValue } from '../../protocol/src/bedrock/structure/DataStoreUpdate.ts';
 import type { ClientObservation, ScenarioClient, ScreenCloseReason, ScreenStep } from '../src/scripting/formClient.ts';
-import { cancelByte, FormClientScript } from '../src/scripting/formClient.ts';
+import { cancelByte, FormClientScript, SCREEN_DATA_STORE } from '../src/scripting/formClient.ts';
 
 const PACKAGES = join(import.meta.dirname, '..', '..');
 
@@ -81,6 +81,9 @@ export const joinScenarioClient = async (
         DataStoreValueType
     }: typeof import('../../protocol/src/bedrock/structure/DataStoreUpdate.ts') =
         await load('structure/DataStoreUpdate');
+    const { UNTIL_2259 }: typeof import('../../protocol/src/bedrock/wire/wireGates.ts') = await load('wire/wireGates');
+    // From protocol 2259 the data store holds one variable per value, which a write names.
+    const variables = !UNTIL_2259.includedAt(target.protocolVersion);
     /** The protocol's member for a close reason, which spells each the way the scenario does. */
     const closeReasonOf = (reason: ScreenCloseReason) => {
         const member = Object.values(DataDrivenScreenClosedReason).find((each) => each === reason);
@@ -128,15 +131,25 @@ export const joinScenarioClient = async (
                 closed(formId, action.close);
                 continue;
             }
-            const { propertyUpdateCount, pathUpdateCount } = script.written(property, action.write);
             const data: DataStoreValue =
                 typeof action.value === 'number'
                     ? { type: DataStoreValueType.DOUBLE, value: action.value }
                     : typeof action.value === 'boolean'
                       ? { type: DataStoreValueType.BOOLEAN, value: action.value }
                       : { type: DataStoreValueType.STRING, value: action.value };
+            if (variables) {
+                const { variableName, updateCount } = script.writtenVariable(property, action.write);
+                void session.send(
+                    new ServerboundDataStorePacket({
+                        update: null,
+                        variableUpdate: { variableName, data, updateCount }
+                    })
+                );
+                continue;
+            }
+            const { propertyUpdateCount, pathUpdateCount } = script.written(property, action.write);
             const update = new DataStoreUpdate(
-                'minecraft',
+                SCREEN_DATA_STORE,
                 property,
                 action.write,
                 data,
@@ -149,7 +162,9 @@ export const joinScenarioClient = async (
 
     session.on('raw', ({ id, buffer }: { id: number; buffer: Buffer }) => {
         if (id === PacketIdentifier.CLIENTBOUND_DATA_STORE) {
-            script.dataStore(decode(ClientboundDataStorePacket, buffer).updates);
+            const { updates, variableUpdates } = decode(ClientboundDataStorePacket, buffer);
+            script.dataStore(updates);
+            script.variables(variableUpdates);
         } else if (id === PacketIdentifier.CLIENTBOUND_DATA_DRIVEN_UI_SHOW_SCREEN) {
             const { screenId, formId, dataInstanceId } = decode(ClientboundDataDrivenUIShowScreenPacket, buffer);
             play(script.screenShown(screenId, formId, dataInstanceId ?? 0));

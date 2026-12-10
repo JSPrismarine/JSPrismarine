@@ -117,6 +117,32 @@ export type WireStoreEntry =
       }
     | { readonly type: 2; readonly removal: { readonly dataStoreName: string } };
 
+/**
+ * One `ClientboundDataStorePacket` entry from protocol 2259, by the same selectors: each value of a
+ * screen is a variable of its own, named `<data store>.<property>.<path>`.
+ */
+export type WireVariableEntry =
+    | {
+          readonly type: 0;
+          readonly update: {
+              readonly variableName: string;
+              readonly data: WireUpdateValue;
+              readonly updateCount: number;
+          };
+      }
+    | {
+          readonly type: 1;
+          readonly change: {
+              readonly variableName: string;
+              readonly updateCount: number;
+              readonly value: WireUpdateValue;
+          };
+      }
+    | { readonly type: 2; readonly removal: { readonly variableName: string } };
+
+/** The data store a data-driven screen's property lives in. */
+export const SCREEN_DATA_STORE = 'minecraft';
+
 /** A property value in the form a golden holds it. */
 export const screenValueOf = (value: WireStoreValue): ScreenValue => {
     switch (value.type) {
@@ -166,6 +192,15 @@ export type ClientObservation =
           readonly pathUpdateCount: number;
       }
     | { readonly packet: 'DataStoreRemoval'; readonly dataStore: string }
+    /** One variable from protocol 2259, as a `Data Store Change` or `Data Store Update` sets it. */
+    | {
+          readonly packet: 'DataStoreVariableChange' | 'DataStoreVariableUpdate';
+          readonly variableName: string;
+          readonly value: number | boolean | string;
+          readonly updateCount: number;
+      }
+    /** A variable from protocol 2259 that is gone. */
+    | { readonly packet: 'DataStoreVariableRemoval'; readonly variableName: string }
     /** A data-driven screen to open, with the number its data store property name ends in. */
     | { readonly packet: 'ShowScreen'; readonly screenId: string; readonly formId: number; readonly instance: number }
     /** The server closing one data-driven screen, or every one when `formId` is null. */
@@ -208,6 +243,16 @@ export const isClientObservation = (value: unknown): value is ClientObservation 
             );
         case 'DataStoreRemoval':
             return typeof value.dataStore === 'string' && keys === 2;
+        case 'DataStoreVariableChange':
+        case 'DataStoreVariableUpdate':
+            return (
+                typeof value.variableName === 'string' &&
+                ['number', 'boolean', 'string'].includes(typeof value.value) &&
+                Number.isInteger(value.updateCount) &&
+                keys === 4
+            );
+        case 'DataStoreVariableRemoval':
+            return typeof value.variableName === 'string' && keys === 2;
         case 'ShowScreen':
             return (
                 typeof value.screenId === 'string' &&
@@ -241,6 +286,8 @@ export class FormClientScript {
     private readonly open = new Map<number, ScreenAnswer>();
     /** Each data store property's update count, and each of its paths', as the client last saw or sent them. */
     private readonly counts = new Map<string, { property: number; readonly paths: Map<string, number> }>();
+    /** Each protocol 2259 variable's update count, as the client last saw or sent it. */
+    private readonly variableCounts = new Map<string, number>();
 
     public constructor(client: ScenarioClient) {
         this.answers = client.answers;
@@ -303,6 +350,48 @@ export class FormClientScript {
         }
     }
 
+    /** Records the entries of a protocol 2259 `ClientboundDataStorePacket`, which name variables. */
+    public variables(entries: readonly WireVariableEntry[]): void {
+        for (const entry of entries) {
+            switch (entry.type) {
+                case 0:
+                case 1: {
+                    const { variableName, updateCount } = entry.type === 0 ? entry.update : entry.change;
+                    const { value } = entry.type === 0 ? entry.update.data : entry.change.value;
+                    this.variableCounts.set(variableName, updateCount);
+                    this.received.push({
+                        packet: entry.type === 0 ? 'DataStoreVariableUpdate' : 'DataStoreVariableChange',
+                        variableName,
+                        value,
+                        updateCount
+                    });
+                    break;
+                }
+                case 2:
+                    this.variableCounts.delete(entry.removal.variableName);
+                    this.received.push({
+                        packet: 'DataStoreVariableRemoval',
+                        variableName: entry.removal.variableName
+                    });
+                    break;
+            }
+        }
+    }
+
+    /**
+     * The variable a protocol 2259 write to one path of a property names, and the count it
+     * carries: one more than the variable's, since a server takes only a write counted past it.
+     */
+    public writtenVariable(
+        property: string,
+        path: string
+    ): { readonly variableName: string; readonly updateCount: number } {
+        const variableName = `${SCREEN_DATA_STORE}.${property}.${path}`;
+        const updateCount = (this.variableCounts.get(variableName) ?? 0) + 1;
+        this.variableCounts.set(variableName, updateCount);
+        return { variableName, updateCount };
+    }
+
     /**
      * The update counts a write to one path carries: the property's count as the client last saw
      * it, and one more than the path's.
@@ -356,12 +445,42 @@ export class FormClientScript {
     }
 }
 
+/** A value with its object keys sorted, which is the order a comparison reads them in. */
+const sortedKeys = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(sortedKeys);
+    if (!isRecord(value)) return value;
+    return Object.fromEntries(
+        Object.keys(value)
+            .sort()
+            .map((key) => [key, sortedKeys(value[key])])
+    );
+};
+
+/**
+ * A variable's JSON text, such as a dropdown's `items`, as a comparison reads it: BDS writes the
+ * keys in hash order and a double as `0.0`, neither of which means anything to the client, so
+ * the text is parsed and written again with sorted keys. Any other value is left as it is.
+ */
+const canonicalJsonText = (value: number | boolean | string): number | boolean | string => {
+    if (typeof value !== 'string') return value;
+    try {
+        return `${JSON.stringify(sortedKeys(JSON.parse(value)))}${value.endsWith('\n') ? '\n' : ''}`;
+    } catch {
+        return value;
+    }
+};
+
+/** The variable a removal names, empty for any other observation. */
+const removedName = (observation: ClientObservation): string =>
+    observation.packet === 'DataStoreVariableRemoval' ? observation.variableName : '';
+
 /**
  * The client records with each form id, and each data-driven screen's data instance id, replaced
  * by the order it first appeared in, from 0. The ids are the server's own choice and no script
  * sees them, so two servers agree when the same forms share an id. BDS picks a data instance id
  * at random and names the screen's data store property after it, so the number at the end of a
- * property name is renumbered with the instance ids.
+ * property name is renumbered with the instance ids. A run of variable removals is sorted by name,
+ * and a variable's JSON text is read with its keys sorted.
  */
 export const normalizeFormIds = (observations: readonly ClientObservation[]): ClientObservation[] => {
     const forms = new Map<number, number>();
@@ -376,17 +495,37 @@ export const normalizeFormIds = (observations: readonly ClientObservation[]): Cl
         instances.set(id, known);
         return known;
     };
-    const property = (name: string): string => {
-        const match = /^(.*_data_)(\d+)$/.exec(name);
-        return match === null ? name : `${match[1]}${instance(match[2] ?? '')}`;
-    };
-    return observations.map((observation) => {
+    // A property, such as `custom_form_data_93`, or a variable named after one, such as
+    // `minecraft.custom_form_data_93.title`.
+    const property = (name: string): string =>
+        name.replace(/_data_(\d+)(?=\.|$)/, (_match, id: string) => `_data_${instance(id)}`);
+    // The variables the server marks as JSON text with a `.__is_object` or `.__is_array` beside
+    // them; any other string, such as a title that reads like JSON, compares as it is.
+    const jsonText = new Set<string>();
+    for (const observation of observations) {
+        if (observation.packet !== 'DataStoreVariableChange' && observation.packet !== 'DataStoreVariableUpdate')
+            continue;
+        const marked = /^(.*)\.__is_(?:object|array)$/.exec(observation.variableName)?.[1];
+        if (marked !== undefined) jsonText.add(marked);
+    }
+    const renumbered = observations.map((observation): ClientObservation => {
         switch (observation.packet) {
             case 'ModalFormRequest':
                 return { ...observation, formId: formId(observation.formId) };
             case 'DataStoreChange':
             case 'DataStoreUpdate':
                 return { ...observation, property: property(observation.property) };
+            case 'DataStoreVariableChange':
+            case 'DataStoreVariableUpdate':
+                return {
+                    ...observation,
+                    variableName: property(observation.variableName),
+                    value: jsonText.has(observation.variableName)
+                        ? canonicalJsonText(observation.value)
+                        : observation.value
+                };
+            case 'DataStoreVariableRemoval':
+                return { ...observation, variableName: property(observation.variableName) };
             case 'ShowScreen':
                 return {
                     ...observation,
@@ -399,4 +538,20 @@ export const normalizeFormIds = (observations: readonly ClientObservation[]): Cl
                 return observation;
         }
     });
+    // A screen's variables are removed in the order of the server's own hash table, which carries
+    // no meaning, so each run of removals compares by name.
+    const sorted: ClientObservation[] = [];
+    for (let start = 0; start < renumbered.length;) {
+        let end = start;
+        while (renumbered[end]?.packet === 'DataStoreVariableRemoval') end++;
+        if (end === start) {
+            const observation = renumbered[start];
+            if (observation !== undefined) sorted.push(observation);
+            start++;
+            continue;
+        }
+        sorted.push(...renumbered.slice(start, end).sort((x, y) => removedName(x).localeCompare(removedName(y))));
+        start = end;
+    }
+    return sorted;
 };
