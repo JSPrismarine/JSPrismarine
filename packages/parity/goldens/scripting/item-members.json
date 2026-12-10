@@ -8,8 +8,8 @@
     "family": "scripting.items",
     "scenario": "item-members",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -205,12 +205,10 @@
             "event": "getComponents",
             "value": [
                 [
-                    "minecraft:block_actor_dynamic_properties",
                     "minecraft:durability",
                     "minecraft:enchantable"
                 ],
                 [
-                    "minecraft:block_actor_dynamic_properties",
                     "minecraft:compostable",
                     "minecraft:food"
                 ]
@@ -934,18 +932,7 @@
             "seq": 81,
             "tick": 0,
             "event": "block dynamic properties",
-            "value": [
-                [
-                    0,
-                    28,
-                    69,
-                    97,
-                    125,
-                    97
-                ],
-                "text",
-                null
-            ]
+            "value": null
         },
         {
             "pack": "members",

@@ -8,8 +8,8 @@
     "family": "scripting.entities",
     "scenario": "entity-components",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -259,7 +259,7 @@
             "seq": 27,
             "tick": 0,
             "event": "getEquipment of a bad slot",
-            "error": "TypeError: Native type conversion failed. Function argument [0] expected type: EquipmentSlot"
+            "error": "TypeError: Native type conversion failed.\nFunction argument [0] ('equipmentSlot') in function 'EntityEquippableComponent::getEquipment' expected type: EquipmentSlot."
         },
         {
             "pack": "components",

@@ -387,6 +387,9 @@ export const SCRIPT_SCENARIOS: readonly ScriptScenario[] = [
         reference: 'docs/research/bedrock-script-api.md section 6',
         packs: ['widened', 'narrowed', 'unconfigured', 'control'],
         refused: ['narrowed', 'unconfigured'],
+        // `@minecraft/server-net` is the module the packs ask for, since 1.26.70's default list allows
+        // every stable module; it ships only as a beta, so the world turns on Beta APIs.
+        experiments: ['gametest'],
         needs: 'world'
     },
     {

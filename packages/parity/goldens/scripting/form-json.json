@@ -8,8 +8,8 @@
     "family": "scripting.ui",
     "scenario": "form-json",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -342,7 +342,7 @@
             "tick": 0,
             "event": "raw message: rawtext of strings",
             "value": {
-                "error": "TypeError: Native variant type conversion failed. Function argument [0] expected type: string | RawMessage",
+                "error": "TypeError: Native variant type conversion failed.\nFunction argument [0] ('text') in function 'ActionFormData::button' expected type: string | RawMessage.",
                 "isFormRejectError": false,
                 "reason": "<undefined>",
                 "thrown": true

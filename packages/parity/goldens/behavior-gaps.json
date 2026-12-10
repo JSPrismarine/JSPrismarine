@@ -2136,7 +2136,7 @@
         "goal-breed:minecraft:camel": {
             "kind": "defect",
             "reason": "An animal in love walks to a partner within 8 blocks at its BreedGoal speed. Observed: Java's minecraft:camel registers no BreedGoal, but the server runs minecraft:behavior.breed. Tracked in #3657.",
-            "reference": "Java BreedGoal.canUse and tick, and each mob's speed read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
         },
         "goal-controlled_by_player:minecraft:pig": {
             "kind": "intentional",
@@ -2151,77 +2151,77 @@
         "goal-float:minecraft:camel": {
             "kind": "defect",
             "reason": "A mob in deep water jumps on a 0.8 chance every tick. Observed: Java's minecraft:camel registers no FloatGoal, but the server runs minecraft:behavior.float. Tracked in #3657.",
-            "reference": "Java FloatGoal.canUse and tick, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
         },
         "goal-float:minecraft:camel_husk": {
             "kind": "defect",
             "reason": "A mob in deep water jumps on a 0.8 chance every tick. Observed: Java's minecraft:camel_husk registers no FloatGoal, but the server runs minecraft:behavior.float. Tracked in #3657.",
-            "reference": "Java FloatGoal.canUse and tick, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
         },
         "goal-follow-parent:minecraft:camel": {
             "kind": "defect",
             "reason": "A baby walks to an adult of its type that is 3 or more blocks away, at its FollowParentGoal speed. Observed: Java's minecraft:camel registers no FollowParentGoal, but the server runs minecraft:behavior.follow_parent. Tracked in #3657.",
-            "reference": "Java FollowParentGoal.canUse and tick, and each mob's speed read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
         },
         "goal-look-at-player:minecraft:camel": {
             "kind": "defect",
             "reason": "A mob looks at a player within its LookAtPlayerGoal distance, starting on its probability per selector tick and holding the look for 40 + nextInt(40) ticks. Observed: Java's minecraft:camel registers no LookAtPlayerGoal, but the server runs minecraft:behavior.look_at_player. Tracked in #3657.",
-            "reference": "Java LookAtPlayerGoal (canUse, start's adjustedTickDelay(40 + nextInt(40))) and each mob's registerGoals arguments, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
         },
         "goal-look-at-player:minecraft:camel_husk": {
             "kind": "defect",
             "reason": "A mob looks at a player within its LookAtPlayerGoal distance, starting on its probability per selector tick and holding the look for 40 + nextInt(40) ticks. Observed: Java's minecraft:camel_husk registers no LookAtPlayerGoal, but the server runs minecraft:behavior.look_at_player. Tracked in #3657.",
-            "reference": "Java LookAtPlayerGoal (canUse, start's adjustedTickDelay(40 + nextInt(40))) and each mob's registerGoals arguments, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
         },
         "goal-panic:minecraft:camel": {
             "kind": "defect",
             "reason": "A mob panics at its PanicGoal speed when a damage type in its panic tag hurts it, the default being Java's panic_causes tag, which a mob's hit is in and a fall is not. Observed: Java's minecraft:camel registers no PanicGoal, but the server runs minecraft:behavior.panic. Tracked in #3657.",
-            "reference": "Java PanicGoal.shouldPanic and canUse, the damage_type tag panic_causes, and each mob's speed read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
         },
         "goal-random-look-around:minecraft:camel": {
             "kind": "defect",
             "reason": "A mob glances in a random direction on a 0.02 chance per tick and holds it for 20 + nextInt(20) ticks. Observed: Java's minecraft:camel registers no RandomLookAroundGoal, but the server runs minecraft:behavior.random_look_around. Tracked in #3657.",
-            "reference": "Java RandomLookAroundGoal.canUse and start, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
         },
         "goal-random-look-around:minecraft:camel_husk": {
             "kind": "defect",
             "reason": "A mob glances in a random direction on a 0.02 chance per tick and holds it for 20 + nextInt(20) ticks. Observed: Java's minecraft:camel_husk registers no RandomLookAroundGoal, but the server runs minecraft:behavior.random_look_around. Tracked in #3657.",
-            "reference": "Java RandomLookAroundGoal.canUse and start, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
         },
         "goal-random-stroll:minecraft:camel": {
             "kind": "defect",
             "reason": "A mob starts a random stroll on one selector tick in reducedTickDelay(interval), interval 120 unless the mob sets one, and walks at its goal speed modifier. Observed: Java's minecraft:camel registers no RandomStrollGoal, but the server runs minecraft:behavior.random_stroll. Tracked in #3657.",
-            "reference": "Java RandomStrollGoal.canUse and each mob's registerGoals arguments, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
         },
         "goal-random-stroll:minecraft:camel_husk": {
             "kind": "defect",
             "reason": "A mob starts a random stroll on one selector tick in reducedTickDelay(interval), interval 120 unless the mob sets one, and walks at its goal speed modifier. Observed: Java's minecraft:camel_husk registers no RandomStrollGoal, but the server runs minecraft:behavior.random_stroll. Tracked in #3657.",
-            "reference": "Java RandomStrollGoal.canUse and each mob's registerGoals arguments, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
         },
         "goal-tempt:minecraft:camel": {
             "kind": "defect",
             "reason": "A mob follows a player within its tempt_range attribute who holds an item its TemptGoal accepts, at the goal's speed. Observed: Java's minecraft:camel registers no TemptGoal, but the server runs minecraft:behavior.tempt. Tracked in #3657.",
-            "reference": "Java TemptGoal.canUse and each mob's tempt item predicate, read from the pinned jar, with the tempt_range attribute from the Java attribute dump"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
         },
         "goal-tempt:minecraft:camel_husk": {
             "kind": "defect",
             "reason": "A mob follows a player within its tempt_range attribute who holds an item its TemptGoal accepts, at the goal's speed. Observed: Java's minecraft:camel_husk registers no TemptGoal, but the server runs minecraft:behavior.tempt. Tracked in #3657.",
-            "reference": "Java TemptGoal.canUse and each mob's tempt item predicate, read from the pinned jar, with the tempt_range attribute from the Java attribute dump"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3657"
         },
         "java-goal-runs:minecraft:drowned/MoveToBlockGoal": {
             "kind": "defect",
             "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:drowned runs none of minecraft:behavior.move_to_block for Java's Drowned$DrownedGoToBeachGoal. Tracked in #3518.",
-            "reference": "Java Mob.registerGoals, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
         },
         "java-goal-runs:minecraft:fox/MoveToBlockGoal": {
             "kind": "defect",
             "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:fox runs none of minecraft:behavior.move_to_block for Java's Fox$FoxEatBerriesGoal. Tracked in #3518.",
-            "reference": "Java Mob.registerGoals, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
         },
         "java-goal-runs:minecraft:husk/MoveThroughVillageGoal": {
             "kind": "defect",
             "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:husk runs none of minecraft:behavior.move_through_village for Java's MoveThroughVillageGoal. Tracked in #3518.",
-            "reference": "Java Mob.registerGoals, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
         },
         "java-goal-runs:minecraft:mule/BreedGoal": {
             "kind": "intentional",
@@ -2241,7 +2241,7 @@
         "java-goal-runs:minecraft:rabbit/MoveToBlockGoal": {
             "kind": "defect",
             "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:rabbit runs none of minecraft:behavior.move_to_block for Java's Rabbit$RaidGardenGoal. Tracked in #3518.",
-            "reference": "Java Mob.registerGoals, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
         },
         "java-goal-runs:minecraft:rabbit/NearestAttackableTargetGoal": {
             "kind": "intentional",
@@ -2256,17 +2256,17 @@
         "java-goal-runs:minecraft:strider/MoveToBlockGoal": {
             "kind": "defect",
             "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:strider runs none of minecraft:behavior.move_to_block for Java's Strider$StriderGoToLavaGoal. Tracked in #3518.",
-            "reference": "Java Mob.registerGoals, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
         },
         "java-goal-runs:minecraft:turtle/MoveToBlockGoal": {
             "kind": "defect",
             "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:turtle runs none of minecraft:behavior.move_to_block for Java's Turtle$TurtleLayEggGoal. Tracked in #3518.",
-            "reference": "Java Mob.registerGoals, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
         },
         "java-goal-runs:minecraft:vindicator/Raider$HoldGroundAttackGoal": {
             "kind": "defect",
             "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:vindicator runs none of minecraft:behavior.hold_ground for Java's Raider$HoldGroundAttackGoal. Tracked in #3518.",
-            "reference": "Java Mob.registerGoals, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
         },
         "java-goal-runs:minecraft:zombie_horse/BreedGoal": {
             "kind": "intentional",
@@ -2276,12 +2276,12 @@
         "java-goal-runs:minecraft:zombie_villager/MoveThroughVillageGoal": {
             "kind": "defect",
             "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:zombie_villager_v2 runs none of minecraft:behavior.move_through_village for Java's MoveThroughVillageGoal. Tracked in #3518.",
-            "reference": "Java Mob.registerGoals, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
         },
         "java-goal-runs:minecraft:zombie/MoveThroughVillageGoal": {
             "kind": "defect",
             "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:zombie runs none of minecraft:behavior.move_through_village for Java's MoveThroughVillageGoal. Tracked in #3518.",
-            "reference": "Java Mob.registerGoals, read from the pinned jar"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4265"
         },
         "jump-apex:minecraft:dolphin": {
             "kind": "intentional",
@@ -4220,7 +4220,7 @@
         "villager-profession-trades:minecraft:mason": {
             "kind": "defect",
             "reason": "Every Java villager profession that trades has a trade table on the server. Observed: no trade table is named for the minecraft:mason profession.",
-            "reference": "Java 26.3 minecraft:villager_profession registry; Bedrock trading/*_trades.json"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4266"
         }
     },
     "items.behavior": {
@@ -4865,14 +4865,55 @@
         "bds-record:custom-command-errors": {
             "kind": "defect",
             "reason": "A custom command's argument that does not parse, and a command name the tree does not hold, fail with Brigadier's message on JSPrismarine, such as \"Expected integer at position 10\" and \"Unknown command at position 0\", where BDS words them \"Syntax error: Unexpected \\\"seven\\\": at \\\"jsp:count >>seven<<\\\"\". Every command that parses runs as on BDS, as the custom-commands scenario records.",
-            "reference": "docs/plans/script-api-host.md slice 11"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4267"
         }
     },
     "scripting.components": {
         "bds-record:custom-components": {
             "kind": "defect",
             "reason": "/setblock of the block already standing there counts one success on JSPrismarine, where BDS counts none. Every registration, error and hook, with its event, parameters and tick, matches BDS.",
-            "reference": "docs/plans/script-api-host.md slice 11"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4268"
+        }
+    },
+    "scripting.debug": {
+        "bds-record:debug-shapes": {
+            "kind": "defect",
+            "reason": "Each debug shape class starts with BDS's defaults and keeps what its setters are given, debugDrawer.addShape, removeShape, removeAll and a shape's remove decide where it is drawn, and a drawn shape's timeLeft counts down by a tick each tick until the drawer drops it. Observed: observation 16 differs: BDS recorded {\"pack\":\"shapes\",\"seq\":16,\"tick\":0,\"event\":\"new DebugBox with a string\",\"error\":\"TypeError: Native variant type conversion failed.\\nFunction argument [0] ('location') in function 'DebugBox' expected type: DimensionLocation | Vector3.\"}, JSPrismarine recorded {\"pack\":\"shapes\",\"seq\":16,\"tick\":0,\"event\":\"new DebugBox with a string\",\"error\":\"TypeError: Native variant type conversion failed. Function argument [0] expected type: DimensionLocation | Vector3\"} (81 observations on BDS, 81 on JSPrismarine).",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
+        },
+        "bds-record:primitive-shapes": {
+            "kind": "defect",
+            "reason": "A TextPrimitive starts with BDS's defaults and keeps what its setters are given, and world.primitiveShapesManager draws, lists, filters and removes texts. Observed: observation 5 differs: BDS recorded {\"pack\":\"text\",\"seq\":5,\"tick\":0,\"event\":\"a new text of a bad location\",\"error\":\"TypeError: Native variant type conversion failed.\\nFunction argument [0] ('location') in function 'TextPrimitive' expected type: DimensionLocation | Vector3.\"}, JSPrismarine recorded {\"pack\":\"text\",\"seq\":5,\"tick\":0,\"event\":\"a new text of a bad location\",\"error\":\"TypeError: Native variant type conversion failed. Function argument [0] expected type: DimensionLocation | Vector3\"} (22 observations on BDS, 22 on JSPrismarine).",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
+        }
+    },
+    "scripting.engine": {
+        "bds-record:argument-errors": {
+            "kind": "defect",
+            "reason": "A member checks its arguments against the metadata before it runs, and throws a fixed TypeError, ArgumentOutOfBoundsError or ReferenceError for a wrong type, a wrong count, a value out of bounds and a class with no constructor. Observed: observation 1 differs: BDS recorded {\"pack\":\"args\",\"seq\":1,\"tick\":0,\"event\":\"system.run with a number\",\"error\":\"TypeError: Native type conversion failed.\\nFunction argument [0] ('callback') in function 'System::run' expected type: Closure: () => void.\"}, JSPrismarine recorded {\"pack\":\"args\",\"seq\":1,\"tick\":0,\"event\":\"system.run with a number\",\"error\":\"TypeError: Native type conversion failed. Function argument [0] expected type: Closure: () => void\"} (21 observations on BDS, 21 on JSPrismarine).",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
+        },
+        "bds-record:globals": {
+            "kind": "defect",
+            "reason": "A script's global object holds the names BDS's QuickJS defines plus the host's console and print, each built-in has only the members that QuickJS release has, and eval, Function from a string, the regular expression v flag and unbounded recursion fail with fixed errors. Observed: observation 16 differs: BDS recorded {\"pack\":\"engine\",\"seq\":16,\"tick\":0,\"event\":\"members Function\",\"value\":{\"own\":[\"length\",\"name\",\"prototype\"],\"prototype\":[\"[Symbol.hasInstance]\",\"apply\",\"arguments\",\"bind\",\"call\",\"caller\",\"columnNumber\",\"constructor\",\"fileName\",\"length\",\"lineNumber\",\"name\",\"toString\"]}}, JSPrismarine recorded {\"pack\":\"engine\",\"seq\":16,\"tick\":0,\"event\":\"members Function\",\"value\":{\"own\":[\"length\",\"name\",\"prototype\"],\"prototype\":[\"[Symbol.hasInstance]\",\"apply\",\"arguments\",\"bind\",\"call\",\"caller\",\"constructor\",\"fileName\",\"length\",\"lineNumber\",\"name\",\"toString\"]}} (85 observations on BDS, 85 on JSPrismarine).",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
+        }
+    },
+    "scripting.entities": {
+        "bds-record:entity-components": {
+            "kind": "defect",
+            "reason": "A player's equippable component reads and writes its worn and held stacks, an entity's health and movement components read and write the attribute, a container's slots read and write the stack in place, and DimensionTypes and EffectTypes list the types the world has. Observed: observation 27 differs: BDS recorded {\"pack\":\"components\",\"seq\":27,\"tick\":0,\"event\":\"getEquipment of a bad slot\",\"error\":\"TypeError: Native type conversion failed.\\nFunction argument [0] ('equipmentSlot') in function 'EntityEquippableComponent::getEquipment' expected type: EquipmentSlot.\"}, JSPrismarine recorded {\"pack\":\"components\",\"seq\":27,\"tick\":0,\"event\":\"getEquipment of a bad slot\",\"error\":\"TypeError: Native type conversion failed. Function argument [0] expected type: EquipmentSlot\"} (64 observations on BDS, 64 on JSPrismarine).",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
+        },
+        "bds-record:entity-effects": {
+            "kind": "defect",
+            "reason": "Entity.addEffect, getEffect, getEffects and removeEffect add, read and take off status effects, with fixed errors for an unknown effect or a duration out of range, and a MolangVariableMap goes with a particle. Observed: observation 23 differs: BDS recorded {\"pack\":\"effects\",\"seq\":23,\"tick\":0,\"event\":\"setColorRGB with a vector\",\"error\":\"TypeError: Native setter cannot be assigned null or undefined.\\nInterface property ['blue'] in interface 'RGB' expected type: number.\\nFailed parsing interface to Function argument [1] ('color') in function 'MolangVariableMap::setColorRGB' expected type: RGB.\"}, JSPrismarine recorded {\"pack\":\"effects\",\"seq\":23,\"tick\":0,\"event\":\"setColorRGB with a vector\",\"error\":\"TypeError: Native setter cannot be assigned null or undefined. Interface property ['blue'] expected type: number (failed parsing interface to Function argument [1]).\"} (29 observations on BDS, 29 on JSPrismarine).",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
+        },
+        "bds-record:player-client-feedback": {
+            "kind": "defect",
+            "reason": "Player's music, client messages and Camera.playAnimation take their calls for the joined client, refuse a negative fade, a spline with too few control points and key frames that do not start at time 0, and read back no spline's control points. Observed: observation 4 differs: BDS recorded {\"pack\":\"client\",\"seq\":4,\"tick\":0,\"event\":\"playMusic louder than 1\",\"value\":{\"id\":\"1\",\"soundEventId\":\"music.game\",\"recipient\":{\"id\":\"-4294967295\",\"typeId\":\"minecraft:player\"}}}, JSPrismarine recorded {\"pack\":\"client\",\"seq\":4,\"tick\":0,\"event\":\"playMusic louder than 1\",\"value\":\"undefined\"} (20 observations on BDS, 20 on JSPrismarine).",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
         }
     },
     "scripting.events": {
@@ -4887,6 +4928,8 @@
             "reference": "#3290, #3292, #3293, #3294, #3296"
         }
     },
+    "scripting.gametest": {},
+    "scripting.items": {},
     "scripting.lifecycle": {
         "bds-record:jsp-detect": {
             "kind": "intentional",
@@ -4897,6 +4940,24 @@
             "kind": "intentional",
             "reason": "import @jsprismarine/server: JSPrismarine resolves an undeclared @jsprismarine/server, so a pack can detect it and fall back on BDS.",
             "reference": "docs/adr/0020-scripts-run-in-quickjs-on-the-world-thread.md"
+        },
+        "bds-record:system-jobs": {
+            "kind": "defect",
+            "reason": "system.runJob advances each generator in the script flush of every tick until it ends, alongside the system tasks, clearJob stops a job before or while it runs, and a job that throws ends. Observed: observation 5 differs: BDS recorded {\"pack\":\"jobs\",\"seq\":5,\"tick\":0,\"event\":\"runJob with a plain function\",\"error\":\"TypeError: Native type conversion failed.\\nFunction argument [0] ('generator') in function 'System::runJob' expected type: Generator<void, void, void>.\"}, JSPrismarine recorded {\"pack\":\"jobs\",\"seq\":5,\"tick\":0,\"event\":\"runJob with a plain function\",\"error\":\"TypeError: Native type conversion failed. Function argument [0] expected type: Generator<void, void, void>\"} (19 observations on BDS, 19 on JSPrismarine).",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
+        },
+        "bds-record:system-tasks": {
+            "kind": "defect",
+            "reason": "system.run, runTimeout and runInterval callbacks run in the script flush of the tick they are due, in the order they were queued, each followed by the promise jobs it queued; a system.run queued by a running task waits for the next tick while a runTimeout of 0 does not, and a cleared run never runs. Observed: observation 7 differs: BDS recorded {\"pack\":\"tasks\",\"seq\":7,\"tick\":0,\"event\":\"runTimeout with a delay of NaN\",\"error\":\"TypeError: NaN value is not supported.\\nFunction argument [1] ('tickDelay') in function 'System::runTimeout' expected type: number | undefined.\"}, JSPrismarine recorded {\"pack\":\"tasks\",\"seq\":7,\"tick\":0,\"event\":\"runTimeout with a delay of NaN\",\"error\":\"TypeError: NaN value is not supported. Function argument [1] expected type: number | undefined\"} (30 observations on BDS, 30 on JSPrismarine).",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
+        }
+    },
+    "scripting.net": {},
+    "scripting.ui": {
+        "bds-record:form-json": {
+            "kind": "defect",
+            "reason": "A form is JSON with its keys in order and a newline at the end, its strings escaped only where JSON needs it, its slider numbers written in a fixed float format, and a RawMessage title, label or button written as a rawtext list, whose with list becomes a rawtext of its own. Observed: observation 29 differs: BDS recorded {\"pack\":\"json\",\"seq\":29,\"tick\":0,\"event\":\"raw message: rawtext of strings\",\"value\":{\"error\":\"TypeError: Native variant type conversion failed.\\nFunction argument [0] ('text') in function 'ActionFormData::button' expected type: string | RawMessage.\",\"isFormRejectError\":false,\"reason\":\"<undefined>\",\"thrown\":true}}, JSPrismarine recorded {\"pack\":\"json\",\"seq\":29,\"tick\":0,\"event\":\"raw message: rawtext of strings\",\"value\":{\"error\":\"TypeError: Native variant type conversion failed. Function argument [0] expected type: string | RawMessage\",\"isFormRejectError\":false,\"reason\":\"<undefined>\",\"thrown\":true}} (30 observations on BDS, 30 on JSPrismarine).",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
         }
     },
     "scripting.world": {
@@ -4904,6 +4965,11 @@
             "kind": "intentional",
             "reason": "second dimension id: JSPrismarine drops a dimension the /reload no longer registers, where BDS keeps it until a restart. register a dimension new after the reload: JSPrismarine adds a dimension a /reload registers, where BDS asks the player to rejoin. dimension new after the reload: JSPrismarine adds a dimension a /reload registers, where BDS asks the player to rejoin.",
             "reference": "docs/adr/0030-a-reload-adds-and-drops-script-dimensions.md"
+        },
+        "bds-record:persistence": {
+            "kind": "defect",
+            "reason": "The world, an entity and an unstackable item stack each keep dynamic properties by pack, with fixed errors for a value no property holds or a string too long, and the script scoreboard and /scoreboard share one set of objectives, scores and display slots. Observed: observation 43 differs: BDS recorded {\"pack\":\"persistence\",\"seq\":43,\"tick\":0,\"event\":\"world set NaN\",\"error\":\"TypeError: Native variant type conversion failed.\\nFunction argument [1] ('value') in function 'World::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined.\"}, JSPrismarine recorded {\"pack\":\"persistence\",\"seq\":43,\"tick\":0,\"event\":\"world set NaN\",\"error\":\"TypeError: Native variant type conversion failed.\"} (283 observations on BDS, 283 on JSPrismarine).",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
         },
         "bds-record:script-event-console": {
             "kind": "defect",
@@ -4913,7 +4979,7 @@
         "bds-record:world-basics": {
             "kind": "defect",
             "reason": "A command a script runs fails with Brigadier's message on JSPrismarine, such as \"Unknown command at position 0: <--[HERE]\", where BDS words it \"Syntax error: Unexpected \\\"jspnosuchcommand\\\": at \\\">>jspnosuchcommand<<\\\"\", and JSPrismarine's /time set takes \"nonsense\" where BDS refuses it. The players, dimensions, success counts and the scriptEventReceive event match BDS.",
-            "reference": "docs/plans/script-api-host.md slice 10"
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4267"
         },
         "bds-record:world-pending": {
             "kind": "defect",
@@ -4921,9 +4987,9 @@
             "reference": "issues #3314 and #3315"
         },
         "bds-record:world-settings": {
-            "kind": "intentional",
-            "reason": "game rule defaults: A world starts spawnRadius at 10 and tntExplosionDropDecay off, the values the pinned BDS writes to level.dat and sends clients in GameRulesChangedPacket, and a script reads the rule the world holds. BDS's Script API reads 0 and true for the two. server defaults: JSPrismarine's random ticks follow Java's random_tick_speed, whose 3 draws per section a world starts with, since Bedrock's 1 names only a relative speed, and a level shows coordinates. set every game rule: The script raises each number by 3 and flips each boolean from what it read, so the two rules start from the world defaults, 10 and off, where BDS starts from 0 and true. game rules after the commands: A gamerule command writes back the value the script set, so tntExplosionDropDecay keeps the flipped world default.",
-            "reference": "packages/prismarine/src/world/GameRuleManager.ts, packages/engine-systems/src/randomTick.ts and packages/prismarine/src/world/Level.ts"
+            "kind": "defect",
+            "reason": "The world's time of day, day and moon phase follow setTimeOfDay and setAbsoluteTime, its default spawn, difficulty and every game rule read back what a script or a command wrote, and system.sendScriptEvent and waitTicks raise and resolve on the ticks BDS uses. Observed: observation 19 differs: BDS recorded {\"pack\":\"settings\",\"seq\":19,\"tick\":0,\"event\":\"setDifficulty of an unknown name\",\"error\":\"TypeError: Native type conversion failed.\\nFunction argument [0] ('difficulty') in function 'World::setDifficulty' expected type: Difficulty.\"}, JSPrismarine recorded {\"pack\":\"settings\",\"seq\":19,\"tick\":0,\"event\":\"setDifficulty of an unknown name\",\"error\":\"TypeError: Native type conversion failed. Function argument [0] expected type: Difficulty\"} (61 observations on BDS, 61 on JSPrismarine).",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
         }
     },
     "worldgen.structure-blocks": {

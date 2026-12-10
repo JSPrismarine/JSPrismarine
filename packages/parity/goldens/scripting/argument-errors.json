@@ -8,8 +8,8 @@
     "family": "scripting.engine",
     "scenario": "argument-errors",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -17,7 +17,7 @@
             "seq": 1,
             "tick": 0,
             "event": "system.run with a number",
-            "error": "TypeError: Native type conversion failed. Function argument [0] expected type: Closure: () => void"
+            "error": "TypeError: Native type conversion failed.\nFunction argument [0] ('callback') in function 'System::run' expected type: Closure: () => void."
         },
         {
             "pack": "args",
@@ -31,7 +31,7 @@
             "seq": 3,
             "tick": 0,
             "event": "system.runTimeout with a string delay",
-            "error": "TypeError: Native type conversion failed. Function argument [1] expected type: number | undefined"
+            "error": "TypeError: Native type conversion failed.\nFunction argument [1] ('tickDelay') in function 'System::runTimeout' expected type: number | undefined."
         },
         {
             "pack": "args",
@@ -59,14 +59,14 @@
             "seq": 7,
             "tick": 0,
             "event": "system.clearRun with a string",
-            "error": "TypeError: Native type conversion failed. Function argument [0] expected type: number"
+            "error": "TypeError: Native type conversion failed.\nFunction argument [0] ('runId') in function 'System::clearRun' expected type: number."
         },
         {
             "pack": "args",
             "seq": 8,
             "tick": 0,
             "event": "world.getDimension with a number",
-            "error": "TypeError: Native type conversion failed. Function argument [0] expected type: string"
+            "error": "TypeError: Native type conversion failed.\nFunction argument [0] ('dimensionId') in function 'World::getDimension' expected type: string."
         },
         {
             "pack": "args",
@@ -87,7 +87,7 @@
             "seq": 11,
             "tick": 0,
             "event": "world.sendMessage with a number",
-            "error": "TypeError: Native variant type conversion failed. Function argument [0] expected type: string | RawMessage | (string | RawMessage)[]"
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [0] ('message') in function 'World::sendMessage' expected type: string | RawMessage | (string | RawMessage)[]."
         },
         {
             "pack": "args",
@@ -101,7 +101,7 @@
             "seq": 13,
             "tick": 0,
             "event": "world.sendMessage with an array holding a number",
-            "error": "TypeError: Native variant type conversion failed. Function argument [0] expected type: string | RawMessage | (string | RawMessage)[]"
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [0] ('message') in function 'World::sendMessage' expected type: string | RawMessage | (string | RawMessage)[]."
         },
         {
             "pack": "args",
@@ -122,7 +122,7 @@
             "seq": 16,
             "tick": 0,
             "event": "setWeather with a type outside the enum",
-            "error": "TypeError: Native type conversion failed. Function argument [0] expected type: WeatherType"
+            "error": "TypeError: Native type conversion failed.\nFunction argument [0] ('weatherType') in function 'Dimension::setWeather' expected type: WeatherType."
         },
         {
             "pack": "args",

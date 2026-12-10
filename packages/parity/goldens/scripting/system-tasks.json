@@ -8,8 +8,8 @@
     "family": "scripting.lifecycle",
     "scenario": "system-tasks",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -56,28 +56,28 @@
             "seq": 7,
             "tick": 0,
             "event": "runTimeout with a delay of NaN",
-            "error": "TypeError: NaN value is not supported. Function argument [1] expected type: number | undefined"
+            "error": "TypeError: NaN value is not supported.\nFunction argument [1] ('tickDelay') in function 'System::runTimeout' expected type: number | undefined."
         },
         {
             "pack": "tasks",
             "seq": 8,
             "tick": 0,
             "event": "runInterval with an interval of NaN",
-            "error": "TypeError: NaN value is not supported. Function argument [1] expected type: number | undefined"
+            "error": "TypeError: NaN value is not supported.\nFunction argument [1] ('tickInterval') in function 'System::runInterval' expected type: number | undefined."
         },
         {
             "pack": "tasks",
             "seq": 9,
             "tick": 0,
             "event": "runTimeout with a delay of Infinity",
-            "error": "TypeError: Infinity value is not supported. Function argument [1] expected type: number | undefined"
+            "error": "TypeError: Infinity value is not supported.\nFunction argument [1] ('tickDelay') in function 'System::runTimeout' expected type: number | undefined."
         },
         {
             "pack": "tasks",
             "seq": 10,
             "tick": 0,
             "event": "runInterval with an interval of Infinity",
-            "error": "TypeError: Infinity value is not supported. Function argument [1] expected type: number | undefined"
+            "error": "TypeError: Infinity value is not supported.\nFunction argument [1] ('tickInterval') in function 'System::runInterval' expected type: number | undefined."
         },
         {
             "pack": "tasks",

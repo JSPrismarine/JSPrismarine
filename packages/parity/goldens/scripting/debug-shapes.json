@@ -8,8 +8,8 @@
     "family": "scripting.debug",
     "scenario": "debug-shapes",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -436,7 +436,7 @@
             "seq": 16,
             "tick": 0,
             "event": "new DebugBox with a string",
-            "error": "TypeError: Native variant type conversion failed. Function argument [0] expected type: DimensionLocation | Vector3"
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [0] ('location') in function 'DebugBox' expected type: DimensionLocation | Vector3."
         },
         {
             "pack": "shapes",
@@ -450,7 +450,7 @@
             "seq": 18,
             "tick": 0,
             "event": "new DebugText with a number",
-            "error": "TypeError: Native variant type conversion failed. Function argument [1] expected type: string | RawMessage"
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('text') in function 'DebugText' expected type: string | RawMessage."
         },
         {
             "pack": "shapes",
@@ -777,7 +777,7 @@
             "seq": 34,
             "tick": 0,
             "event": "DebugText setText with a number",
-            "error": "TypeError: Native variant type conversion failed. Function argument [0] expected type: string | RawMessage"
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [0] ('text') in function 'DebugText::setText' expected type: string | RawMessage."
         },
         {
             "pack": "shapes",
@@ -974,63 +974,63 @@
             "seq": 40,
             "tick": 0,
             "event": "color without alpha",
-            "error": "TypeError: Native setter cannot be assigned null or undefined. Interface property ['alpha'] expected type: number (failed parsing interface to Function return value)."
+            "error": "TypeError: Native setter cannot be assigned null or undefined.\nInterface property ['alpha'] in interface 'RGBA' expected type: number.\nFailed parsing interface to Variable assignment ('color') for 'DebugShape::color' expected type: RGBA."
         },
         {
             "pack": "shapes",
             "seq": 41,
             "tick": 0,
             "event": "bound without y",
-            "error": "TypeError: Native setter cannot be assigned null or undefined. Interface property ['y'] expected type: number (failed parsing interface to Function return value)."
+            "error": "TypeError: Native setter cannot be assigned null or undefined.\nInterface property ['y'] in interface 'Vector3' expected type: number.\nFailed parsing interface to Variable assignment ('bound') for 'DebugBox::bound' expected type: Vector3."
         },
         {
             "pack": "shapes",
             "seq": 42,
             "tick": 0,
             "event": "bound with an x of NaN",
-            "error": "TypeError: NaN value is not supported. Interface property ['x'] expected type: number (failed parsing interface to Function return value)."
+            "error": "TypeError: NaN value is not supported.\nInterface property ['x'] in interface 'Vector3' expected type: number.\nFailed parsing interface to Variable assignment ('bound') for 'DebugBox::bound' expected type: Vector3."
         },
         {
             "pack": "shapes",
             "seq": 43,
             "tick": 0,
             "event": "bound set to a string",
-            "error": "TypeError: Native type conversion failed. Function return value expected type: Vector3"
+            "error": "TypeError: Native type conversion failed.\nVariable assignment ('bound') for 'DebugBox::bound' expected type: Vector3."
         },
         {
             "pack": "shapes",
             "seq": 44,
             "tick": 0,
             "event": "scale set to a string",
-            "error": "TypeError: Native type conversion failed. Function return value expected type: number"
+            "error": "TypeError: Native type conversion failed.\nVariable assignment ('scale') for 'DebugShape::scale' expected type: number."
         },
         {
             "pack": "shapes",
             "seq": 45,
             "tick": 0,
             "event": "scale set to NaN",
-            "error": "TypeError: NaN value is not supported. Function return value expected type: number"
+            "error": "TypeError: NaN value is not supported.\nVariable assignment ('scale') for 'DebugShape::scale' expected type: number."
         },
         {
             "pack": "shapes",
             "seq": 46,
             "tick": 0,
             "event": "scale set to Infinity",
-            "error": "TypeError: Infinity value is not supported. Function return value expected type: number"
+            "error": "TypeError: Infinity value is not supported.\nVariable assignment ('scale') for 'DebugShape::scale' expected type: number."
         },
         {
             "pack": "shapes",
             "seq": 47,
             "tick": 0,
             "event": "timeLeft set to NaN",
-            "error": "TypeError: NaN value is not supported. Function return value expected type: number | undefined"
+            "error": "TypeError: NaN value is not supported.\nVariable assignment ('timeLeft') for 'DebugShape::timeLeft' expected type: number | undefined."
         },
         {
             "pack": "shapes",
             "seq": 48,
             "tick": 0,
             "event": "attachedTo a non-entity",
-            "error": "TypeError: Object did not have a native handle. Function return value expected type: Entity | undefined"
+            "error": "TypeError: Object did not have a native handle.\nVariable assignment ('attachedTo') for 'DebugShape::attachedTo' expected type: Entity | undefined."
         },
         {
             "pack": "shapes",
@@ -1137,7 +1137,7 @@
             "seq": 55,
             "tick": 0,
             "event": "addShape of a non-shape",
-            "error": "TypeError: Object did not have a native handle. Function argument [0] expected type: DebugShape"
+            "error": "TypeError: Object did not have a native handle.\nFunction argument [0] ('shape') in function 'DebugDrawer::addShape' expected type: DebugShape."
         },
         {
             "pack": "shapes",
@@ -1151,14 +1151,14 @@
             "seq": 57,
             "tick": 0,
             "event": "addShape with a dimension that is a string",
-            "error": "TypeError: Native type conversion failed. Function argument [1] expected type: Dimension | undefined"
+            "error": "TypeError: Native type conversion failed.\nFunction argument [1] ('dimension') in function 'DebugDrawer::addShape' expected type: Dimension | undefined."
         },
         {
             "pack": "shapes",
             "seq": 58,
             "tick": 0,
             "event": "removeShape of a non-shape",
-            "error": "TypeError: Object did not have a native handle. Function argument [0] expected type: DebugShape"
+            "error": "TypeError: Object did not have a native handle.\nFunction argument [0] ('shape') in function 'DebugDrawer::removeShape' expected type: DebugShape."
         },
         {
             "pack": "shapes",
