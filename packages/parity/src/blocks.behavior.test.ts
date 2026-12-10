@@ -702,7 +702,15 @@ const placementDifference = (
     return undefined;
 };
 
-const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
+/**
+ * Keeps each scenario's name as a literal, so {@link SCENARIO_ASPECTS} can require an entry for
+ * every name at typecheck time instead of when the real-data suite loads.
+ */
+const defineBlockScenarios = <const Name extends string>(
+    scenarios: readonly (BehaviorScenario<BlockSubject> & { readonly name: Name })[]
+) => scenarios;
+
+const blockScenarios = defineBlockScenarios([
     {
         name: 'family-matches-java-group',
         java: 'Every block in a Java behavior tag (doors, crops, saplings, small flowers, and so on) runs the matching server behavior family.',
@@ -3268,7 +3276,7 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
                 : `a run of three draws ${run.join(' / ')}, Java draws each along the run`;
         }
     }
-];
+]);
 /**
  * The aspects each block scenario compares, by the Java behavior kind it exercises: the hooks of
  * the Java class it names in its reference, or the property it reads.
@@ -3296,7 +3304,8 @@ const WIND_TRIGGERED = [
     'AbstractCandleBlock'
 ] as const;
 
-const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
+/** The aspects each block scenario measures. Its type needs an entry for every scenario's name. */
+const SCENARIO_ASPECTS: Readonly<Record<(typeof blockScenarios)[number]['name'], readonly string[]>> = {
     'family-matches-java-group': [],
     'wind-burst-triggers': ['breaking'],
     'egg-hatches': ['scheduled-tick', 'random-tick'],
@@ -3390,7 +3399,6 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
 
 const scenarios: readonly BehaviorScenario<BlockSubject>[] = blockScenarios.map((scenario) => {
     const aspects = SCENARIO_ASPECTS[scenario.name];
-    if (aspects === undefined) throw new Error(`block scenario ${scenario.name} names no aspect in SCENARIO_ASPECTS`);
     return { ...scenario, aspects: scenario.aspects ?? (() => aspects) };
 });
 
