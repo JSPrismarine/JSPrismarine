@@ -3425,7 +3425,7 @@
         "typescript": "7.0.2",
         "vite": "8.4.2",
         "vitest": "5.1.2",
-        "ws": "8.23.1"
+        "ws": "8.23.2"
     },
     "dependencies": {
         "@jsprismarine/addon-tools": "workspace:*",
