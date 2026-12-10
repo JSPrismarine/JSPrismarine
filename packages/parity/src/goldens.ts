@@ -682,3 +682,34 @@ export const loadJavaFurnaceRecipes = (): JavaFurnaceRecipe[] => {
 /** The `CraftingData` the pinned Bedrock Dedicated Server sent a joining client. */
 export const loadCraftingDataCapture = (): CraftingData =>
     readCraftingData(new NetworkBinaryStream(readFileSync(bedrockCapture('wire/0x34.bin'))));
+
+/** One vanilla enchantment file from the pinned datapack, parsed. */
+export const loadJavaEnchantment = (id: string): unknown =>
+    JSON.parse(
+        readFileSync(
+            join(unpackVanillaDatapack(), 'data', 'minecraft', 'enchantment', `${id.replace(/^minecraft:/, '')}.json`),
+            'utf-8'
+        )
+    );
+
+/** The damage types one vanilla `damage_type` tag holds, with its nested tags followed. */
+export const loadJavaDamageTypeTag = (tag: string): ReadonlySet<string> => {
+    const file = join(
+        unpackVanillaDatapack(),
+        'data',
+        'minecraft',
+        'tags',
+        'damage_type',
+        `${tag.replace(/^#?minecraft:/, '')}.json`
+    );
+    // Parsed JSON boundary: a vanilla tag file, whose `values` is read below.
+    const parsed: unknown = JSON.parse(readFileSync(file, 'utf-8'));
+    const values = isRecord(parsed) && Array.isArray(parsed.values) ? parsed.values : [];
+    const members = new Set<string>();
+    for (const value of values) {
+        if (typeof value !== 'string') continue;
+        if (value.startsWith('#')) for (const nested of loadJavaDamageTypeTag(value)) members.add(nested);
+        else members.add(value);
+    }
+    return members;
+};
