@@ -212,7 +212,7 @@ system.runTimeout(() => log('cooldown later', () => player.getItemCooldown('jsp:
             'hideAllExcept 12',
             'movement off false',
             'cooldown 40',
-            'aim assist {"distance":8,"presetId":"minecraft:aim_assist_default","targetMode":"Angle","viewAngle":{"x":50,"y":50}}',
+            'aim assist {"presetId":"minecraft:aim_assist_default","targetMode":"Angle","viewAngle":{"x":50,"y":50},"distance":8.5}',
             "unknown aim assist ! InvalidArgumentError: Invalid value passed to argument [0]. Invalid provided value to argument 'jsp:nothing'.",
             'chat name "[a] Steve"',
             'input [{"x":0,"y":1},"Pressed","KeyboardAndMouse"]',

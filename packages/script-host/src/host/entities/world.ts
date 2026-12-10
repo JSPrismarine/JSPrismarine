@@ -185,6 +185,14 @@ export type ScriptClientMessage =
     /** A message to the client's data-driven UI, as `Player.postClientMessage` posts it. */
     | { readonly kind: 'scriptMessage'; readonly id: string; readonly value: string };
 
+/** A player's aim assist, as `PlayerAimAssist.settings` reads it. */
+export interface ScriptPlayerAimAssist {
+    readonly presetId: string;
+    readonly targetMode: 'Angle' | 'Distance';
+    readonly viewAngle: { readonly x: number; readonly y: number };
+    readonly distance: number;
+}
+
 /** One aim assist category: the priorities a player's aim assist gives what it targets. */
 export interface ScriptAimAssistCategory {
     readonly identifier: string;
@@ -298,6 +306,11 @@ export interface ScriptEntitySystems {
     ): void;
     /** Applies a food's effect on a player, as eating it does. */
     eat(id: string, typeId: string): void;
+    /**
+     * The aim assist a player has now, whoever set it: a script, `/aimassist` or neither.
+     * Undefined for a player with none, and for one who is gone.
+     */
+    aimAssistSettings(id: string): ScriptPlayerAimAssist | undefined;
     /** The vanilla aim assist registry the world's clients are sent when they join. */
     aimAssist(): ScriptAimAssistRegistry;
     /** Adds categories and presets a script registered, for the clients now in the world and those who join later. */
