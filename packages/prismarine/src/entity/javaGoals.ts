@@ -1,14 +1,13 @@
 /**
- * Java's goal parameters, written into the vanilla entity files as they load.
+ * Java's rulings over single goals of the vanilla entity files, written into them as they load.
  *
  * Mob AI is the server's alone: the client runs none of it and only draws where the mob ends up.
- * So where a vanilla Bedrock goal is tuned differently from the Java goal that does the same job,
- * Java's number decides, the way a stat Java decides does
- * ([ADR 0001](../../../../docs/adr/0001-entity-stat-authority.md)). A goal Java's class does not
- * register at all comes off the file, and a goal Java runs under another rule is swapped for the
- * Bedrock goal that runs Java's rule. The goals themselves stay Bedrock's, so a behavior pack that
- * declares one gets the Bedrock behavior its file asks for. A ruling may also reach a component
- * that only exists to drive a goal, such as the sensor that lights a creeper's fuse.
+ * `javaGoalArguments.ts` derives each mob's goal list and arguments from Java's goal capture
+ * ([ADR 0034](../../../../docs/adr/0034-java-decides-which-goals-a-mob-runs.md)). These rulings
+ * cover what that capture cannot carry: a number a Java goal's code holds rather than its
+ * arguments, a goal Java runs under another rule, which is swapped for the goal that runs Java's
+ * rule, and a goal whose job a Java class does outside any goal. A ruling may also reach a
+ * component that only exists to drive a goal, such as the sensor that lights a creeper's fuse.
  */
 import { TICKS_PER_SECOND } from '@jsprismarine/entities/hooks';
 import {
@@ -63,21 +62,13 @@ const tuned =
     });
 
 /**
- * Adds goals Java's class registers and the file leaves out, beside a component the file declares
- * in its base components, so they run whichever component groups are active.
+ * Adds components beside one the file declares in its base components, so they run whichever
+ * component groups are active.
  */
 const beside =
     (anchor: string, goals: Readonly<Record<string, Record<string, unknown>>>) =>
     (body: Record<string, unknown>, group?: string): Readonly<Record<string, Record<string, unknown>>> =>
         group === undefined ? { [anchor]: body, ...goals } : { [anchor]: body };
-
-/** The component every vanilla mob file declares in its base components, which added goals sit beside. */
-const PHYSICS = 'minecraft:physics';
-
-/** Java `AbstractFish.registerGoals`: `PanicGoal(this, 1.25)` at priority 1, which the files leave out. */
-const FISH_PANIC = beside(PHYSICS, {
-    'minecraft:behavior.panic': { priority: 1, speed_multiplier: 1.25 }
-});
 
 /** The wither's flight toward its target, which its file declares in its base components. */
 const WITHER_ATTACK_POS = 'minecraft:behavior.wither_random_attack_pos_goal';
@@ -243,12 +234,6 @@ const JAVA_GOAL_RULINGS: readonly JavaGoalRuling[] = [
         java: tuned('minecraft:behavior.rise_to_liquid_level', { rise_delta: 0.05 })
     },
     {
-        // Java `IronGolem.registerGoals` adds `GolemRandomStrollInVillageGoal`, which has no time of day.
-        entity: 'minecraft:iron_golem',
-        component: 'minecraft:behavior.move_through_village',
-        java: tuned('minecraft:behavior.move_through_village', { only_at_night: false })
-    },
-    {
         // Java `Bee.BeeWanderGoal` draws `HoverRandomPos.getPos(bee, 8, 7, ..., 3, 1)`: a spot 1 to 3
         // blocks above the solid block it lands on.
         entity: 'minecraft:bee',
@@ -262,19 +247,18 @@ const JAVA_GOAL_RULINGS: readonly JavaGoalRuling[] = [
         java: absent
     },
     {
-        // Java's `Bat` registers no goals, so `java_entity_goals` has no entry for it, and
-        // `Bat.customServerAiStep` flies it out of water rather than a `FloatGoal` jumping it.
-        entity: 'minecraft:bat',
-        component: 'minecraft:behavior.float',
-        java: absent
-    },
-    {
         // Java `Parrot.registerGoals` adds `LandOnOwnersShoulderGoal`, which seats a tamed parrot on
         // the owner it touches; Bedrock's `find_mount` walks it to any mount within 16 blocks.
         entity: 'minecraft:parrot',
         component: 'minecraft:behavior.find_mount',
         java: ({ priority }) => ({ [LAND_ON_OWNERS_SHOULDER]: priority === undefined ? {} : { priority } })
     },
+    ...['minecraft:camel', 'minecraft:camel_husk'].map((entity) => ({
+        // Java's camel registers no goals: `CamelAi.RandomSitting` sits it down and stands it up.
+        entity,
+        component: 'minecraft:behavior.random_look_around_and_sit',
+        java: absent
+    })),
     {
         // Java `Cat.registerGoals` has no goal that walks a cat to a village.
         entity: 'minecraft:cat',
@@ -340,72 +324,6 @@ const JAVA_GOAL_RULINGS: readonly JavaGoalRuling[] = [
             }
         })
     },
-    {
-        // Java `Blaze.registerGoals` adds `LookAtPlayerGoal(this, Player.class, 8.0F)` at 8.
-        entity: 'minecraft:blaze',
-        component: PHYSICS,
-        java: beside(PHYSICS, {
-            'minecraft:behavior.look_at_player': { priority: 8, look_distance: 8, probability: 0.02 }
-        })
-    },
-    {
-        // Java `Endermite.registerGoals` looks at players at 7, looks around at 8 and, with
-        // `HurtByTargetGoal(this).setAlertOthers()`, turns on what hurt it and calls its kind.
-        entity: 'minecraft:endermite',
-        component: PHYSICS,
-        java: beside(PHYSICS, {
-            'minecraft:behavior.look_at_player': { priority: 7, look_distance: 8, probability: 0.02 },
-            'minecraft:behavior.random_look_around': { priority: 8 },
-            'minecraft:behavior.hurt_by_target': { priority: 1, alert_same_type: true }
-        })
-    },
-    {
-        // Java `Blaze.registerGoals` adds `MoveTowardsRestrictionGoal(this, 1.0)` at 5, which walks
-        // a blaze that a fortress spawner placed back toward it.
-        entity: 'minecraft:blaze',
-        component: 'minecraft:behavior.random_look_around',
-        java: beside('minecraft:behavior.random_look_around', {
-            'minecraft:behavior.move_towards_home_restriction': { priority: 5, speed_multiplier: 1 }
-        })
-    },
-    {
-        // Java `AbstractHorse.registerGoals` adds `RunAroundLikeCrazyGoal(this, 1.2)` at 1, which
-        // bucks an untamed rider off a skeleton horse too.
-        entity: 'minecraft:skeleton_horse',
-        component: PHYSICS,
-        java: beside(PHYSICS, { 'minecraft:behavior.run_around_like_crazy': { priority: 1, speed_multiplier: 1.2 } })
-    },
-    {
-        // Java `AbstractSkeleton.registerGoals` flees wolves with `AvoidEntityGoal(this, Wolf.class,
-        // 6.0F, 1.0, 1.2)` and the sun with `FleeSunGoal(this, 1.0)`, both at 3, for a wither
-        // skeleton too.
-        entity: 'minecraft:wither_skeleton',
-        component: PHYSICS,
-        java: beside(PHYSICS, {
-            'minecraft:behavior.avoid_mob_type': {
-                priority: 3,
-                entity_types: [
-                    {
-                        filters: { test: 'is_family', subject: 'other', value: 'wolf' },
-                        max_dist: 6,
-                        walk_speed_multiplier: 1,
-                        sprint_speed_multiplier: 1.2
-                    }
-                ]
-            },
-            'minecraft:behavior.flee_sun': { priority: 3, speed_multiplier: 1 }
-        })
-    },
-    {
-        // Java `Wolf.registerGoals` adds `RandomLookAroundGoal` at 10.
-        entity: 'minecraft:wolf',
-        component: PHYSICS,
-        java: beside(PHYSICS, { 'minecraft:behavior.random_look_around': { priority: 10 } })
-    },
-    { entity: 'minecraft:cod', component: PHYSICS, java: FISH_PANIC },
-    { entity: 'minecraft:salmon', component: PHYSICS, java: FISH_PANIC },
-    { entity: 'minecraft:pufferfish', component: PHYSICS, java: FISH_PANIC },
-    { entity: 'minecraft:tropical_fish', component: PHYSICS, java: FISH_PANIC },
     {
         // Java `WitherBoss.registerGoals` adds `RangedAttackGoal(this, 1.0, 40, 20.0F)`: a skull from
         // the middle head every 40 ticks at a target within 20 blocks. The vanilla file leaves the

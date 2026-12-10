@@ -134,3 +134,61 @@ export const withoutComponents = (data: unknown, remove: (component: string) => 
  */
 export const withoutComponent = (data: unknown, component: string): unknown =>
     withoutComponents(data, (name) => name === component);
+
+/**
+ * Every component an entity file declares, in its base components and in each component group.
+ *
+ * @param data - The parsed JSON of an entity file.
+ */
+export const declaredAnywhere = (data: unknown): ReadonlySet<string> => {
+    const entity = isRecord(data) ? data['minecraft:entity'] : undefined;
+    if (!isRecord(entity)) return new Set();
+    const groups = isRecord(entity['component_groups']) ? Object.values(entity['component_groups']) : [];
+    return new Set([entity['components'], ...groups].flatMap((map) => (isRecord(map) ? Object.keys(map) : [])));
+};
+
+/**
+ * Adds a component to an entity file: to its base components, or, given anchors, to each
+ * component group that declares one of them, so it comes and goes with them. An anchor the base
+ * components declare puts it there too.
+ *
+ * @param data - The parsed JSON of an entity file.
+ * @param component - The component to add, which the file does not declare.
+ * @param body - Its body.
+ * @param anchors - The components it goes beside; empty for the base components.
+ * @returns The same object when an anchor is given and the file declares none of them;
+ *   otherwise a copy with the component added.
+ */
+export const withComponentAdded = (
+    data: unknown,
+    component: string,
+    body: Record<string, unknown>,
+    anchors: readonly string[] = []
+): unknown => {
+    if (!isRecord(data)) return data;
+    const entity = data['minecraft:entity'];
+    if (!isRecord(entity)) return data;
+    const components = isRecord(entity['components']) ? entity['components'] : {};
+    const groups = isRecord(entity['component_groups']) ? entity['component_groups'] : {};
+    const anchored = (map: unknown): boolean => isRecord(map) && anchors.some((anchor) => isRecord(map[anchor]));
+    const inBase = anchors.length === 0 || anchored(components);
+    const inGroups = Object.keys(groups).filter((name) => anchored(groups[name]));
+    if (!inBase && inGroups.length === 0) return data;
+    return {
+        ...data,
+        'minecraft:entity': {
+            ...entity,
+            components: inBase ? { ...components, [component]: body } : components,
+            ...(inGroups.length === 0
+                ? {}
+                : {
+                      component_groups: Object.fromEntries(
+                          Object.entries(groups).map(([name, group]) => [
+                              name,
+                              inGroups.includes(name) && isRecord(group) ? { ...group, [component]: body } : group
+                          ])
+                      )
+                  })
+        }
+    };
+};

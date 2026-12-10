@@ -1,9 +1,11 @@
 /**
  * The camel's brain. Transcribed from `CamelAi` in the 26.3 server jar.
  *
- * The camel is one of the three mobs that carry both AI systems: `Camel` has a `registerGoals` and a
- * `brainProvider`. Its brain runs the idling, sitting and temptation; its goals run riding,
- * leashing and breeding interaction. {@link CAMEL_BRAIN} reports that through `alsoRunsGoals`.
+ * The camel is one of the mobs that carry both AI systems: `Camel` has a `registerGoals` and a
+ * `brainProvider`. Its `registerGoals` is empty, so its brain runs all of its idling, sitting,
+ * temptation, following and breeding. {@link CAMEL_BRAIN} still reports `alsoRunsGoals`, because
+ * the Bedrock file's riding goals, which Java runs outside its goal selector, stay on the goal
+ * system; the server takes every goal Java's class does not register off the file.
  */
 
 import { Activities } from '../activity.js';
@@ -138,7 +140,7 @@ export function camelActivities(): readonly ActivityData[] {
     return [coreActivity(), idleActivity()];
 }
 
-/** The camel's registry entry. `alsoRunsGoals` is true, so riding, leashing and breeding stay on the goal system. */
+/** The camel's registry entry. `alsoRunsGoals` is true, so the Bedrock file's riding goals stay on the goal system. */
 export const CAMEL_BRAIN: BrainMobDefinition = {
     id: 'minecraft:camel',
     memories: [],

@@ -439,8 +439,16 @@ Where Java and Bedrock describe the same goal, the constants come from Java. Thi
 class names match a Bedrock name after snake-casing, so for those the numbers are read out of the
 unobfuscated 26.3 server jar and the JSDoc names the class: the 0.02 chance per tick in
 `look_at_player`, the 20-tick swing cadence in the melee goals, the 300-tick revenge memory in
-`hurt_by_target`. Where the two editions disagree, the Bedrock parameter wins, because these are
-Bedrock definitions.
+`hurt_by_target`.
+
+For the vanilla mobs, Java also decides the goal list and the numbers each goal takes. The server
+reads the goals each Java mob's class registers, and the arguments it passes them, from a capture of
+the pinned server jar, and rewrites each vanilla file as it loads. A goal Java's class never
+registers comes off, a goal it registers that the file runs nothing for is added at Java's priority,
+and every goal takes Java's look distances, speeds, target types and ranges. A Java goal with no
+Bedrock goal runs as one of the server's own, such as `jsprismarine:behavior.drowned_go_to_beach`.
+[ADR 0024](../adr/0024-java-decides-server-decided-goal-parameters.md) covers the numbers and [ADR
+0034](../adr/0034-java-decides-which-goals-a-mob-runs.md) the goal list.
 
 Movement goes through an A\* path finder over whole blocks. The profile comes from the entity's
 active `minecraft:navigation.*` component plus its collision height and step height, and the flags
@@ -498,8 +506,11 @@ Two consequences are worth knowing before you build around a brain mob.
 
 A brain mob does not run its Bedrock goals. The host hands a `GoalWorld` only to entities that are
 not brain mobs, so the `minecraft:behavior.*` components in a frog's vanilla file never start; its
-Java brain drives it instead. The camel and the happy ghast are the exceptions, because Java gives
-both a `registerGoals` and a `brainProvider`, and the runtime ticks both systems for them.
+Java brain drives it instead. The camel, the happy ghast and the tadpole are the exceptions, because
+Java gives each a `registerGoals` and a `brainProvider`, and the runtime ticks both systems for them.
+Their files keep only the goals Java's class registers: the camel's `registerGoals` is empty, so
+its brain does all its idling, and its goal system runs only the riding goals Java has outside its
+goal selector.
 
 The villager needs a translation step. The brain registry is written against Java, so it names the
 villager `minecraft:villager`, and that is also the identifier of Bedrock's legacy villager file;
