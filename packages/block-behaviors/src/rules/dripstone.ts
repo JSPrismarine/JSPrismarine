@@ -62,7 +62,11 @@ export const canDripstoneSurvive = (world: WorldActions, block: HookBlock, tip: 
     return isSolidSupport(world, behind) || isSameSegmentPointing(world.getBlock(behind), block.identifier, tip);
 };
 
-/** The state Bedrock keeps an icicle's `attached` in, Java's `IcicleBlock.ATTACHED`. */
+/**
+ * The state Bedrock keeps an icicle's `attached` in, Java's `IcicleBlock.ATTACHED`.
+ *
+ * @javaSee IcicleBlock.ATTACHED
+ */
 export const ATTACHED_BIT = 'attached_bit';
 
 /**
