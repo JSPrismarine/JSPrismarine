@@ -4,9 +4,11 @@ import { planPush } from '@jsprismarine/block-behaviors/rules/piston';
 import { blockProperties } from '@jsprismarine/blocks/components';
 import { explosionResistanceOf, hasSturdyTopFace } from '@jsprismarine/engine-systems';
 import { itemTypesTable } from '@jsprismarine/items/tables';
-import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
+import { bedrockBlockEntityDyeIndexOf, javaBlockStateToBedrock } from '@jsprismarine/mapping';
+import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 import { blockFromContent } from '@jsprismarine/prismarine/block/Block';
 import { BlockRuntimeIds } from '@jsprismarine/prismarine/block/state/BlockRuntimeIds';
+import { Bed } from '@jsprismarine/prismarine/blockentity/BlockEntities';
 import { isJavaLiquidContainer } from '@jsprismarine/prismarine/content/world/fluidReplacement';
 import { flammabilityOf } from '@jsprismarine/prismarine/content/world/views';
 import { Item } from '@jsprismarine/prismarine/item/Item';
@@ -325,6 +327,17 @@ const drawnMapColor = (subject: BlockStateSubject, waterlogged: boolean): number
     chunk.setBlockRuntimeId(0, 61, 0, runtimeId);
     // A Bedrock world keeps a waterlogged block's water in the second storage layer.
     if (waterlogged) chunk.setBlockRuntimeId(0, 61, 0, BlockRuntimeIds.getByName('minecraft:water'), 1);
+    // Bedrock keeps a bed's color in its block entity, as the index of the Java bed it stands for.
+    const dyeIndex = bedrockBlockEntityDyeIndexOf(subject.javaId, subject.bedrock);
+    if (dyeIndex !== undefined && javaBlockIsA(subject.javaId, 'BedBlock')) {
+        const nbt = new NBTTagCompound('');
+        nbt.addValue('id', new Types.StringVal(Bed.ID));
+        nbt.addValue('x', new Types.NumberVal(0));
+        nbt.addValue('y', new Types.NumberVal(61));
+        nbt.addValue('z', new Types.NumberVal(0));
+        nbt.addValue('color', new Types.ByteVal(dyeIndex));
+        chunk.setBlockEntity(Bed.fromNBT(nbt));
+    }
     const world = { getLoadedChunk: () => chunk, getDimension: () => Dimensions.Overworld };
     // A map draws the colors of the release its world runs, as a server does.
     return mapTerrainOf(world, PARITY_JAVA_RELEASE).column(0, 0).colorId;
@@ -337,14 +350,6 @@ export const blockPropertyScenarios: readonly BehaviorScenario<BlockStateSubject
         java: 'A held map draws a block, seen from above, in its Java map color in each state, and looks through a state with none to the block under it.',
         reference: "Java 26.3 MapItem.update and each block's mapColor property",
         aspects: () => ['map-color'],
-        classify: (subject) =>
-            subject.bedrock === 'minecraft:bed'
-                ? {
-                      kind: 'deferred',
-                      reason: "A Bedrock bed keeps its color in its block entity, which the map's terrain reader does not read, so every bed's foot is drawn in one color.",
-                      reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/3699'
-                  }
-                : undefined,
         subjects: () =>
             subjectsVarying(['mapColor'], (row, javaId) => !javaBlockIsA(javaId, 'AirBlock') && hasMapColor(row)),
         idOf: titleOf,
