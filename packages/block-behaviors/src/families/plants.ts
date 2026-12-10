@@ -1126,18 +1126,24 @@ export const climbingFamily = defineFamily(
  * The stability distance scaffolding takes: the distance of scaffolding under it, 0 on a sturdy
  * top face, or one more than the nearest scaffolding beside it, at most 7.
  *
- * `stability_check` is always set, as every Java state maps to it: Java's `bottom` property,
- * which only changes how the block looks, has no Bedrock state, and a Bedrock client draws the
- * bottom of scaffolding itself.
+ * `stability_check` is always set, as every Java state maps to it. Java's `bottom` property is
+ * written only where the palette has it: protocol 2259 added a `bottom` state, and earlier
+ * protocols have none, their clients drawing the bottom of scaffolding themselves.
  *
  * @javaSource ScaffoldingBlock.getDistance
+ * @javaSource ScaffoldingBlock.isBottom
  */
 export const scaffoldingStates = (world: WorldActions, block: HookBlock): Record<string, number | boolean> => {
     const belowAt = offset(block.position, 'down');
     const below = world.getBlock(belowAt);
+    const onScaffolding = below?.identifier === block.identifier;
+    const withBottom = (stability: number): Record<string, number | boolean> =>
+        hasState(block, 'bottom')
+            ? { stability, stability_check: true, bottom: stability > 0 && !onScaffolding }
+            : { stability, stability_check: true };
     let best = 7;
-    if (below?.identifier === block.identifier) best = stateNumber(below, 'stability');
-    else if (isFaceSturdyAt(world, belowAt, 'up')) return { stability: 0, stability_check: true };
+    if (onScaffolding) best = stateNumber(below, 'stability');
+    else if (isFaceSturdyAt(world, belowAt, 'up')) return withBottom(0);
 
     for (const face of ['north', 'south', 'west', 'east'] as const) {
         const neighbor = world.getBlock(offset(block.position, face));
@@ -1145,7 +1151,7 @@ export const scaffoldingStates = (world: WorldActions, block: HookBlock): Record
         best = Math.min(best, stateNumber(neighbor, 'stability') + 1);
         if (best === 1) break;
     }
-    return { stability: best, stability_check: true };
+    return withBottom(best);
 };
 
 /** The big and small dripleaf, which tilt under a standing entity. */
