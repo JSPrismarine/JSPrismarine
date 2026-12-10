@@ -1951,11 +1951,11 @@ export const mobGoalScenarios: readonly BehaviorScenario<EntitySubject>[] = [
             })
     }),
     goalScenario({
-        goals: ['follow_target_captain'],
+        goals: ['follow_target_leader'],
         java: 'A patrolling raider follows its patrol leader.',
         reference: 'Java PatrollingMonster.LongDistancePatrolGoal (followers move to the leader and the patrol target)',
         run: (subject) =>
-            probeGoals(subject, ['follow_target_captain'], { groups: ['minecraft:patrol_follower'] }, (probe) => {
+            probeGoals(subject, ['follow_target_leader'], { groups: ['minecraft:patrol_follower'] }, (probe) => {
                 const captain = still(probe.spawn(subject.bedrock, 20, 0, 0));
                 captain.instance.restoreComponentGroups([
                     ...captain.instance.activeComponentGroups(),

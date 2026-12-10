@@ -1,6 +1,6 @@
 {
-    "source": "Bedrock Dedicated Server 1.26.60.6",
-    "entityCount": 129,
+    "source": "Bedrock Dedicated Server 1.26.70.3",
+    "entityCount": 131,
     "goalCount": 170,
     "entities": [
         "minecraft:agent",
@@ -49,6 +49,7 @@
         "minecraft:fishing_hook",
         "minecraft:fox",
         "minecraft:frog",
+        "minecraft:frostbite",
         "minecraft:ghast",
         "minecraft:glow_squid",
         "minecraft:goat",
@@ -58,6 +59,7 @@
         "minecraft:hopper_minecart",
         "minecraft:horse",
         "minecraft:husk",
+        "minecraft:ice_ball",
         "minecraft:iron_golem",
         "minecraft:lightning_bolt",
         "minecraft:lingering_potion",
@@ -136,21 +138,21 @@
     "goals": [
         {
             "name": "minecraft:behavior.look_at_player",
-            "entities": 69,
-            "instances": 69,
-            "inBaseComponents": 65,
+            "entities": 70,
+            "instances": 70,
+            "inBaseComponents": 66,
             "inComponentGroups": 4,
             "parameters": [
                 {
                     "key": "priority",
-                    "instances": 68,
+                    "instances": 69,
                     "types": [
                         "integer"
                     ]
                 },
                 {
                     "key": "look_distance",
-                    "instances": 52,
+                    "instances": 53,
                     "types": [
                         "integer"
                     ]
@@ -200,6 +202,7 @@
                 "minecraft:evocation_illager",
                 "minecraft:fox",
                 "minecraft:frog",
+                "minecraft:frostbite",
                 "minecraft:goat",
                 "minecraft:guardian",
                 "minecraft:hoglin",
@@ -252,21 +255,21 @@
         },
         {
             "name": "minecraft:behavior.random_stroll",
-            "entities": 64,
-            "instances": 65,
-            "inBaseComponents": 59,
+            "entities": 65,
+            "instances": 66,
+            "inBaseComponents": 60,
             "inComponentGroups": 6,
             "parameters": [
                 {
                     "key": "priority",
-                    "instances": 65,
+                    "instances": 66,
                     "types": [
                         "integer"
                     ]
                 },
                 {
                     "key": "speed_multiplier",
-                    "instances": 60,
+                    "instances": 61,
                     "types": [
                         "integer",
                         "number"
@@ -316,6 +319,7 @@
                 "minecraft:evocation_illager",
                 "minecraft:fox",
                 "minecraft:frog",
+                "minecraft:frostbite",
                 "minecraft:goat",
                 "minecraft:hoglin",
                 "minecraft:horse",
@@ -363,14 +367,14 @@
         },
         {
             "name": "minecraft:behavior.random_look_around",
-            "entities": 55,
-            "instances": 55,
-            "inBaseComponents": 54,
+            "entities": 56,
+            "instances": 56,
+            "inBaseComponents": 55,
             "inComponentGroups": 1,
             "parameters": [
                 {
                     "key": "priority",
-                    "instances": 55,
+                    "instances": 56,
                     "types": [
                         "integer"
                     ]
@@ -402,6 +406,7 @@
                 "minecraft:elder_guardian",
                 "minecraft:enderman",
                 "minecraft:fox",
+                "minecraft:frostbite",
                 "minecraft:goat",
                 "minecraft:guardian",
                 "minecraft:hoglin",
@@ -437,6 +442,153 @@
                 "minecraft:zombie",
                 "minecraft:zombie_horse",
                 "minecraft:zombie_pigman",
+                "minecraft:zombie_villager",
+                "minecraft:zombie_villager_v2"
+            ]
+        },
+        {
+            "name": "minecraft:behavior.nearest_attackable_target",
+            "entities": 50,
+            "instances": 56,
+            "inBaseComponents": 38,
+            "inComponentGroups": 18,
+            "parameters": [
+                {
+                    "key": "entity_types",
+                    "instances": 56,
+                    "types": [
+                        "array"
+                    ]
+                },
+                {
+                    "key": "priority",
+                    "instances": 56,
+                    "types": [
+                        "integer"
+                    ]
+                },
+                {
+                    "key": "must_see",
+                    "instances": 47,
+                    "types": [
+                        "boolean"
+                    ]
+                },
+                {
+                    "key": "within_radius",
+                    "instances": 20,
+                    "types": [
+                        "integer"
+                    ]
+                },
+                {
+                    "key": "reselect_targets",
+                    "instances": 19,
+                    "types": [
+                        "boolean"
+                    ]
+                },
+                {
+                    "key": "attack_interval",
+                    "instances": 12,
+                    "types": [
+                        "object"
+                    ]
+                },
+                {
+                    "key": "must_see_forget_duration",
+                    "instances": 9,
+                    "types": [
+                        "integer",
+                        "number"
+                    ]
+                },
+                {
+                    "key": "must_reach",
+                    "instances": 3,
+                    "types": [
+                        "boolean"
+                    ]
+                },
+                {
+                    "key": "persist_time",
+                    "instances": 2,
+                    "types": [
+                        "integer",
+                        "number"
+                    ]
+                },
+                {
+                    "key": "target_acquisition_probability",
+                    "instances": 2,
+                    "types": [
+                        "number"
+                    ]
+                },
+                {
+                    "key": "scan_interval",
+                    "instances": 1,
+                    "types": [
+                        "integer"
+                    ]
+                },
+                {
+                    "key": "target_search_height",
+                    "instances": 1,
+                    "types": [
+                        "integer"
+                    ]
+                }
+            ],
+            "usedBy": [
+                "minecraft:axolotl",
+                "minecraft:bee",
+                "minecraft:blaze",
+                "minecraft:bogged",
+                "minecraft:breeze",
+                "minecraft:cat",
+                "minecraft:cave_spider",
+                "minecraft:creeper",
+                "minecraft:drowned",
+                "minecraft:elder_guardian",
+                "minecraft:enderman",
+                "minecraft:endermite",
+                "minecraft:evocation_illager",
+                "minecraft:frog",
+                "minecraft:frostbite",
+                "minecraft:ghast",
+                "minecraft:goat",
+                "minecraft:guardian",
+                "minecraft:hoglin",
+                "minecraft:husk",
+                "minecraft:iron_golem",
+                "minecraft:llama",
+                "minecraft:magma_cube",
+                "minecraft:nautilus",
+                "minecraft:ocelot",
+                "minecraft:parched",
+                "minecraft:phantom",
+                "minecraft:piglin",
+                "minecraft:piglin_brute",
+                "minecraft:pillager",
+                "minecraft:polar_bear",
+                "minecraft:ravager",
+                "minecraft:shulker",
+                "minecraft:silverfish",
+                "minecraft:skeleton",
+                "minecraft:slime",
+                "minecraft:snow_golem",
+                "minecraft:spider",
+                "minecraft:stray",
+                "minecraft:trader_llama",
+                "minecraft:vex",
+                "minecraft:vindicator",
+                "minecraft:wither",
+                "minecraft:wither_skeleton",
+                "minecraft:wolf",
+                "minecraft:zoglin",
+                "minecraft:zombie",
+                "minecraft:zombie_nautilus",
                 "minecraft:zombie_villager",
                 "minecraft:zombie_villager_v2"
             ]
@@ -523,168 +675,22 @@
             ]
         },
         {
-            "name": "minecraft:behavior.nearest_attackable_target",
-            "entities": 49,
-            "instances": 55,
-            "inBaseComponents": 37,
-            "inComponentGroups": 18,
-            "parameters": [
-                {
-                    "key": "entity_types",
-                    "instances": 55,
-                    "types": [
-                        "array"
-                    ]
-                },
-                {
-                    "key": "priority",
-                    "instances": 55,
-                    "types": [
-                        "integer"
-                    ]
-                },
-                {
-                    "key": "must_see",
-                    "instances": 46,
-                    "types": [
-                        "boolean"
-                    ]
-                },
-                {
-                    "key": "within_radius",
-                    "instances": 19,
-                    "types": [
-                        "integer"
-                    ]
-                },
-                {
-                    "key": "reselect_targets",
-                    "instances": 18,
-                    "types": [
-                        "boolean"
-                    ]
-                },
-                {
-                    "key": "attack_interval",
-                    "instances": 12,
-                    "types": [
-                        "object"
-                    ]
-                },
-                {
-                    "key": "must_see_forget_duration",
-                    "instances": 8,
-                    "types": [
-                        "integer",
-                        "number"
-                    ]
-                },
-                {
-                    "key": "must_reach",
-                    "instances": 3,
-                    "types": [
-                        "boolean"
-                    ]
-                },
-                {
-                    "key": "persist_time",
-                    "instances": 2,
-                    "types": [
-                        "integer",
-                        "number"
-                    ]
-                },
-                {
-                    "key": "target_acquisition_probability",
-                    "instances": 2,
-                    "types": [
-                        "number"
-                    ]
-                },
-                {
-                    "key": "scan_interval",
-                    "instances": 1,
-                    "types": [
-                        "integer"
-                    ]
-                },
-                {
-                    "key": "target_search_height",
-                    "instances": 1,
-                    "types": [
-                        "integer"
-                    ]
-                }
-            ],
-            "usedBy": [
-                "minecraft:axolotl",
-                "minecraft:bee",
-                "minecraft:blaze",
-                "minecraft:bogged",
-                "minecraft:breeze",
-                "minecraft:cat",
-                "minecraft:cave_spider",
-                "minecraft:creeper",
-                "minecraft:drowned",
-                "minecraft:elder_guardian",
-                "minecraft:enderman",
-                "minecraft:endermite",
-                "minecraft:evocation_illager",
-                "minecraft:frog",
-                "minecraft:ghast",
-                "minecraft:goat",
-                "minecraft:guardian",
-                "minecraft:hoglin",
-                "minecraft:husk",
-                "minecraft:iron_golem",
-                "minecraft:llama",
-                "minecraft:magma_cube",
-                "minecraft:nautilus",
-                "minecraft:ocelot",
-                "minecraft:parched",
-                "minecraft:phantom",
-                "minecraft:piglin",
-                "minecraft:piglin_brute",
-                "minecraft:pillager",
-                "minecraft:polar_bear",
-                "minecraft:ravager",
-                "minecraft:shulker",
-                "minecraft:silverfish",
-                "minecraft:skeleton",
-                "minecraft:slime",
-                "minecraft:snow_golem",
-                "minecraft:spider",
-                "minecraft:stray",
-                "minecraft:trader_llama",
-                "minecraft:vex",
-                "minecraft:vindicator",
-                "minecraft:wither",
-                "minecraft:wither_skeleton",
-                "minecraft:wolf",
-                "minecraft:zoglin",
-                "minecraft:zombie",
-                "minecraft:zombie_nautilus",
-                "minecraft:zombie_villager",
-                "minecraft:zombie_villager_v2"
-            ]
-        },
-        {
             "name": "minecraft:behavior.hurt_by_target",
-            "entities": 42,
-            "instances": 43,
-            "inBaseComponents": 38,
+            "entities": 43,
+            "instances": 44,
+            "inBaseComponents": 39,
             "inComponentGroups": 5,
             "parameters": [
                 {
                     "key": "priority",
-                    "instances": 43,
+                    "instances": 44,
                     "types": [
                         "integer"
                     ]
                 },
                 {
                     "key": "entity_types",
-                    "instances": 17,
+                    "instances": 18,
                     "types": [
                         "array",
                         "object"
@@ -709,6 +715,7 @@
                 "minecraft:drowned",
                 "minecraft:enderman",
                 "minecraft:evocation_illager",
+                "minecraft:frostbite",
                 "minecraft:ghast",
                 "minecraft:hoglin",
                 "minecraft:husk",
@@ -836,14 +843,14 @@
         },
         {
             "name": "minecraft:behavior.melee_box_attack",
-            "entities": 32,
-            "instances": 36,
+            "entities": 33,
+            "instances": 37,
             "inBaseComponents": 13,
-            "inComponentGroups": 23,
+            "inComponentGroups": 24,
             "parameters": [
                 {
                     "key": "priority",
-                    "instances": 36,
+                    "instances": 37,
                     "types": [
                         "integer"
                     ]
@@ -865,14 +872,14 @@
                 },
                 {
                     "key": "can_spread_on_fire",
-                    "instances": 5,
+                    "instances": 6,
                     "types": [
                         "boolean"
                     ]
                 },
                 {
                     "key": "cooldown_time",
-                    "instances": 3,
+                    "instances": 4,
                     "types": [
                         "integer",
                         "number"
@@ -880,7 +887,7 @@
                 },
                 {
                     "key": "require_complete_path",
-                    "instances": 3,
+                    "instances": 4,
                     "types": [
                         "boolean"
                     ]
@@ -926,6 +933,7 @@
                 "minecraft:enderman",
                 "minecraft:endermite",
                 "minecraft:fox",
+                "minecraft:frostbite",
                 "minecraft:hoglin",
                 "minecraft:husk",
                 "minecraft:iron_golem",
@@ -1179,6 +1187,73 @@
             ]
         },
         {
+            "name": "minecraft:behavior.mount_pathing",
+            "entities": 27,
+            "instances": 28,
+            "inBaseComponents": 16,
+            "inComponentGroups": 12,
+            "parameters": [
+                {
+                    "key": "priority",
+                    "instances": 28,
+                    "types": [
+                        "integer"
+                    ]
+                },
+                {
+                    "key": "speed_multiplier",
+                    "instances": 28,
+                    "types": [
+                        "integer",
+                        "number"
+                    ]
+                },
+                {
+                    "key": "target_dist",
+                    "instances": 28,
+                    "types": [
+                        "integer"
+                    ]
+                },
+                {
+                    "key": "track_target",
+                    "instances": 28,
+                    "types": [
+                        "boolean"
+                    ]
+                }
+            ],
+            "usedBy": [
+                "minecraft:camel_husk",
+                "minecraft:cat",
+                "minecraft:cave_spider",
+                "minecraft:chicken",
+                "minecraft:cow",
+                "minecraft:donkey",
+                "minecraft:frostbite",
+                "minecraft:horse",
+                "minecraft:husk",
+                "minecraft:llama",
+                "minecraft:mooshroom",
+                "minecraft:mule",
+                "minecraft:ocelot",
+                "minecraft:panda",
+                "minecraft:pig",
+                "minecraft:ravager",
+                "minecraft:sheep",
+                "minecraft:skeleton_horse",
+                "minecraft:spider",
+                "minecraft:trader_llama",
+                "minecraft:wolf",
+                "minecraft:zombie",
+                "minecraft:zombie_horse",
+                "minecraft:zombie_nautilus",
+                "minecraft:zombie_pigman",
+                "minecraft:zombie_villager",
+                "minecraft:zombie_villager_v2"
+            ]
+        },
+        {
             "name": "minecraft:behavior.breed",
             "entities": 26,
             "instances": 29,
@@ -1228,72 +1303,6 @@
                 "minecraft:trader_llama",
                 "minecraft:turtle",
                 "minecraft:wolf"
-            ]
-        },
-        {
-            "name": "minecraft:behavior.mount_pathing",
-            "entities": 26,
-            "instances": 27,
-            "inBaseComponents": 16,
-            "inComponentGroups": 11,
-            "parameters": [
-                {
-                    "key": "priority",
-                    "instances": 27,
-                    "types": [
-                        "integer"
-                    ]
-                },
-                {
-                    "key": "speed_multiplier",
-                    "instances": 27,
-                    "types": [
-                        "integer",
-                        "number"
-                    ]
-                },
-                {
-                    "key": "target_dist",
-                    "instances": 27,
-                    "types": [
-                        "integer"
-                    ]
-                },
-                {
-                    "key": "track_target",
-                    "instances": 27,
-                    "types": [
-                        "boolean"
-                    ]
-                }
-            ],
-            "usedBy": [
-                "minecraft:camel_husk",
-                "minecraft:cat",
-                "minecraft:cave_spider",
-                "minecraft:chicken",
-                "minecraft:cow",
-                "minecraft:donkey",
-                "minecraft:horse",
-                "minecraft:husk",
-                "minecraft:llama",
-                "minecraft:mooshroom",
-                "minecraft:mule",
-                "minecraft:ocelot",
-                "minecraft:panda",
-                "minecraft:pig",
-                "minecraft:ravager",
-                "minecraft:sheep",
-                "minecraft:skeleton_horse",
-                "minecraft:spider",
-                "minecraft:trader_llama",
-                "minecraft:wolf",
-                "minecraft:zombie",
-                "minecraft:zombie_horse",
-                "minecraft:zombie_nautilus",
-                "minecraft:zombie_pigman",
-                "minecraft:zombie_villager",
-                "minecraft:zombie_villager_v2"
             ]
         },
         {
@@ -1348,14 +1357,14 @@
         },
         {
             "name": "minecraft:behavior.pickup_items",
-            "entities": 20,
-            "instances": 20,
-            "inBaseComponents": 18,
+            "entities": 21,
+            "instances": 21,
+            "inBaseComponents": 19,
             "inComponentGroups": 2,
             "parameters": [
                 {
                     "key": "goal_radius",
-                    "instances": 20,
+                    "instances": 21,
                     "types": [
                         "integer",
                         "number"
@@ -1363,21 +1372,21 @@
                 },
                 {
                     "key": "max_dist",
-                    "instances": 20,
+                    "instances": 21,
                     "types": [
                         "integer"
                     ]
                 },
                 {
                     "key": "priority",
-                    "instances": 20,
+                    "instances": 21,
                     "types": [
                         "integer"
                     ]
                 },
                 {
                     "key": "speed_multiplier",
-                    "instances": 19,
+                    "instances": 20,
                     "types": [
                         "integer",
                         "number"
@@ -1385,21 +1394,21 @@
                 },
                 {
                     "key": "pickup_based_on_chance",
-                    "instances": 13,
+                    "instances": 14,
                     "types": [
                         "boolean"
                     ]
                 },
                 {
                     "key": "can_pickup_any_item",
-                    "instances": 12,
+                    "instances": 13,
                     "types": [
                         "boolean"
                     ]
                 },
                 {
                     "key": "excluded_items",
-                    "instances": 9,
+                    "instances": 10,
                     "types": [
                         "array"
                     ]
@@ -1460,6 +1469,7 @@
                 "minecraft:drowned",
                 "minecraft:evocation_illager",
                 "minecraft:fox",
+                "minecraft:frostbite",
                 "minecraft:husk",
                 "minecraft:parched",
                 "minecraft:piglin",
@@ -1479,14 +1489,14 @@
         },
         {
             "name": "minecraft:behavior.equip_item",
-            "entities": 17,
-            "instances": 17,
-            "inBaseComponents": 16,
+            "entities": 18,
+            "instances": 18,
+            "inBaseComponents": 17,
             "inComponentGroups": 1,
             "parameters": [
                 {
                     "key": "priority",
-                    "instances": 17,
+                    "instances": 18,
                     "types": [
                         "integer"
                     ]
@@ -1497,6 +1507,7 @@
                 "minecraft:drowned",
                 "minecraft:evocation_illager",
                 "minecraft:fox",
+                "minecraft:frostbite",
                 "minecraft:husk",
                 "minecraft:parched",
                 "minecraft:piglin",
@@ -1514,38 +1525,30 @@
         },
         {
             "name": "minecraft:behavior.ranged_attack",
-            "entities": 14,
-            "instances": 23,
+            "entities": 15,
+            "instances": 26,
             "inBaseComponents": 6,
-            "inComponentGroups": 17,
+            "inComponentGroups": 20,
             "parameters": [
                 {
                     "key": "priority",
-                    "instances": 22,
+                    "instances": 25,
                     "types": [
                         "integer"
                     ]
                 },
                 {
                     "key": "attack_range",
-                    "instances": 15,
+                    "instances": 24,
                     "types": [
                         "object"
                     ]
                 },
                 {
                     "key": "attack_interval",
-                    "instances": 14,
+                    "instances": 19,
                     "types": [
-                        "number",
                         "object"
-                    ]
-                },
-                {
-                    "key": "attack_radius",
-                    "instances": 8,
-                    "types": [
-                        "integer"
                     ]
                 },
                 {
@@ -1563,17 +1566,24 @@
                     ]
                 },
                 {
-                    "key": "attack_interval_max",
-                    "instances": 3,
+                    "key": "swing",
+                    "instances": 4,
                     "types": [
-                        "integer"
+                        "boolean"
                     ]
                 },
                 {
-                    "key": "attack_interval_min",
+                    "key": "target_in_sight_time",
+                    "instances": 4,
+                    "types": [
+                        "number"
+                    ]
+                },
+                {
+                    "key": "in_range_movement_mode",
                     "instances": 3,
                     "types": [
-                        "integer"
+                        "string"
                     ]
                 },
                 {
@@ -1585,7 +1595,21 @@
                     ]
                 },
                 {
-                    "key": "attack_radius_min",
+                    "key": "attack_radius",
+                    "instances": 2,
+                    "types": [
+                        "integer"
+                    ]
+                },
+                {
+                    "key": "attack_interval_max",
+                    "instances": 1,
+                    "types": [
+                        "integer"
+                    ]
+                },
+                {
+                    "key": "attack_interval_min",
                     "instances": 1,
                     "types": [
                         "integer"
@@ -1611,26 +1635,13 @@
                     "types": [
                         "boolean"
                     ]
-                },
-                {
-                    "key": "swing",
-                    "instances": 1,
-                    "types": [
-                        "boolean"
-                    ]
-                },
-                {
-                    "key": "target_in_sight_time",
-                    "instances": 1,
-                    "types": [
-                        "number"
-                    ]
                 }
             ],
             "usedBy": [
                 "minecraft:blaze",
                 "minecraft:bogged",
                 "minecraft:drowned",
+                "minecraft:frostbite",
                 "minecraft:ghast",
                 "minecraft:llama",
                 "minecraft:parched",
@@ -1740,35 +1751,35 @@
         },
         {
             "name": "minecraft:behavior.find_mount",
-            "entities": 8,
-            "instances": 8,
+            "entities": 9,
+            "instances": 9,
             "inBaseComponents": 0,
-            "inComponentGroups": 8,
+            "inComponentGroups": 9,
             "parameters": [
                 {
                     "key": "priority",
-                    "instances": 8,
+                    "instances": 9,
                     "types": [
                         "integer"
                     ]
                 },
                 {
                     "key": "within_radius",
-                    "instances": 8,
+                    "instances": 9,
                     "types": [
                         "integer"
                     ]
                 },
                 {
                     "key": "start_delay",
-                    "instances": 5,
+                    "instances": 6,
                     "types": [
                         "integer"
                     ]
                 },
                 {
                     "key": "max_failed_attempts",
-                    "instances": 4,
+                    "instances": 5,
                     "types": [
                         "integer"
                     ]
@@ -1797,6 +1808,7 @@
             ],
             "usedBy": [
                 "minecraft:drowned",
+                "minecraft:frostbite",
                 "minecraft:husk",
                 "minecraft:parrot",
                 "minecraft:piglin",
@@ -1839,6 +1851,66 @@
             ]
         },
         {
+            "name": "minecraft:behavior.stomp_turtle_egg",
+            "entities": 7,
+            "instances": 7,
+            "inBaseComponents": 7,
+            "inComponentGroups": 0,
+            "parameters": [
+                {
+                    "key": "goal_radius",
+                    "instances": 7,
+                    "types": [
+                        "number"
+                    ]
+                },
+                {
+                    "key": "interval",
+                    "instances": 7,
+                    "types": [
+                        "integer"
+                    ]
+                },
+                {
+                    "key": "priority",
+                    "instances": 7,
+                    "types": [
+                        "integer"
+                    ]
+                },
+                {
+                    "key": "search_height",
+                    "instances": 7,
+                    "types": [
+                        "integer"
+                    ]
+                },
+                {
+                    "key": "search_range",
+                    "instances": 7,
+                    "types": [
+                        "integer"
+                    ]
+                },
+                {
+                    "key": "speed_multiplier",
+                    "instances": 7,
+                    "types": [
+                        "integer"
+                    ]
+                }
+            ],
+            "usedBy": [
+                "minecraft:drowned",
+                "minecraft:frostbite",
+                "minecraft:husk",
+                "minecraft:zombie",
+                "minecraft:zombie_pigman",
+                "minecraft:zombie_villager",
+                "minecraft:zombie_villager_v2"
+            ]
+        },
+        {
             "name": "minecraft:behavior.run_around_like_crazy",
             "entities": 6,
             "instances": 6,
@@ -1867,65 +1939,6 @@
                 "minecraft:mule",
                 "minecraft:trader_llama",
                 "minecraft:zombie_horse"
-            ]
-        },
-        {
-            "name": "minecraft:behavior.stomp_turtle_egg",
-            "entities": 6,
-            "instances": 6,
-            "inBaseComponents": 6,
-            "inComponentGroups": 0,
-            "parameters": [
-                {
-                    "key": "goal_radius",
-                    "instances": 6,
-                    "types": [
-                        "number"
-                    ]
-                },
-                {
-                    "key": "interval",
-                    "instances": 6,
-                    "types": [
-                        "integer"
-                    ]
-                },
-                {
-                    "key": "priority",
-                    "instances": 6,
-                    "types": [
-                        "integer"
-                    ]
-                },
-                {
-                    "key": "search_height",
-                    "instances": 6,
-                    "types": [
-                        "integer"
-                    ]
-                },
-                {
-                    "key": "search_range",
-                    "instances": 6,
-                    "types": [
-                        "integer"
-                    ]
-                },
-                {
-                    "key": "speed_multiplier",
-                    "instances": 6,
-                    "types": [
-                        "integer"
-                    ]
-                }
-            ],
-            "usedBy": [
-                "minecraft:drowned",
-                "minecraft:husk",
-                "minecraft:zombie",
-                "minecraft:zombie_pigman",
-                "minecraft:zombie_villager",
-                "minecraft:zombie_villager_v2"
             ]
         },
         {
@@ -3570,7 +3583,7 @@
             ]
         },
         {
-            "name": "minecraft:behavior.follow_target_captain",
+            "name": "minecraft:behavior.follow_target_leader",
             "entities": 2,
             "instances": 2,
             "inBaseComponents": 0,
@@ -3584,7 +3597,21 @@
                     ]
                 },
                 {
+                    "key": "leader_filters",
+                    "instances": 2,
+                    "types": [
+                        "object"
+                    ]
+                },
+                {
                     "key": "priority",
+                    "instances": 2,
+                    "types": [
+                        "integer"
+                    ]
+                },
+                {
+                    "key": "search_cooldown",
                     "instances": 2,
                     "types": [
                         "integer"
