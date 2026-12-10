@@ -173,7 +173,8 @@ describe('the command set', () => {
         // Each command's permission level then came from the table, which puts `/kick` and
         // `/reload` at 1, `/op` and `/place` at 2 and `/transfer` at 4.
         // `/aimassist` then joined the Bedrock-only commands.
-        expect(digest).toBe('1e4b8a1f7562a9e37a229cc8440a62834d10d6a6');
+        // `/clearspawnpoint [player]` then joined the Bedrock-only commands.
+        expect(digest).toBe('1a1688afaa1efdccf6c614333946ba45d3aa046c');
     });
 
     it("keeps the Java command graph and usage strings at Java 26.3's baseline", () => {

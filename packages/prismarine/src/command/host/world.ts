@@ -542,6 +542,16 @@ export const worldCommandHost = (
 
             return carryOut(session.send(packet), true);
         },
+
+        // Bedrock Dedicated Server sends the client no `SetSpawnPosition` for it, so the
+        // compass keeps the old point until the next join.
+        // @bdsSee bed-by-day
+        clearSpawnPoint: (target) => {
+            const resolved = resolveTarget(server, target);
+            if (resolved === undefined) return false;
+            resolved.player.setSpawnPoint(undefined);
+            return true;
+        },
         // Structures and biomes come from the generator's own search, which lays placements
         // and the climate sampler out against the bare noise without building a chunk. A point
         // of interest is a thing this server does not keep: Java answers from its `PoiManager`,

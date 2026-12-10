@@ -23,6 +23,9 @@
  * allows it. Its checks, their order and its messages are the ones Bedrock
  * Dedicated Server answers with.
  *
+ * `/clearspawnpoint` takes away a player's own spawn point, so the next death
+ * goes to the world spawn. Bedrock Dedicated Server tells the client nothing.
+ *
  * `/allowlist` manages the server's allow list. Java's `/whitelist` does the
  * same job under another name and syntax, so it is Bedrock's command here,
  * with `whitelist` as its alias, as Bedrock Dedicated Server has it.
@@ -58,6 +61,24 @@ const CHEATS = {
     permissionLevel: CommandPermissionLevel.GAME_DIRECTORS,
     requiresCheats: true
 } as const;
+
+/** Clears each player's own spawn point, and names the one it cleared. */
+const clearSpawnPoints = (current: CommandSource, players: readonly EntityRef[]): number => {
+    const clear = current.host.world.clearSpawnPoint?.bind(current.host.world);
+    if (clear === undefined) fail('This server keeps no spawn points to clear');
+    // The console names no player of its own.
+    if (players.length === 0) fail('No targets matched selector');
+    const cleared = players.filter((entity) => clear(entity));
+    if (cleared.length === 0) fail('No player had a spawn point to clear');
+    const [only] = cleared;
+    return report(
+        current,
+        cleared.length,
+        cleared.length === 1 && only !== undefined
+            ? `Removed ${only.name}'s spawn point`
+            : `Removed the spawn points of ${cleared.length} players`
+    );
+};
 
 /** The gamerule `/daylock` is a shorthand for, resolved once rather than spelled twice. */
 const DAYLIGHT_CYCLE = gameRule('doDaylightCycle')?.name ?? 'minecraft:advance_time';
@@ -164,6 +185,26 @@ export const registerBedrockCommands = (registry: CommandRegistry<CommandSource>
                 )
             ),
         { description: 'Locks and unlocks the day-night cycle.', ...CHEATS }
+    );
+
+    registry.register(
+        lit('clearspawnpoint')
+            // Without a player, the one running it, as the pinned table's optional `player` has it.
+            .executes(
+                command((context) => {
+                    const current = source(context);
+                    return clearSpawnPoints(current, current.entity === undefined ? [] : [current.entity]);
+                })
+            )
+            .then(
+                arg('player', entityArgument()).executes(
+                    command((context) => {
+                        const current = source(context);
+                        return clearSpawnPoints(current, select(current, value(context, 'player')));
+                    })
+                )
+            ),
+        { description: 'Removes the spawn point for a player.', ...CHEATS }
     );
 
     registerTitleRaw(registry);

@@ -146,6 +146,62 @@ describe('the Bedrock-only commands', () => {
         });
     });
 
+    describe('/clearspawnpoint', () => {
+        it("clears each player's spawn point and names the one it cleared", () => {
+            const cleared: string[] = [];
+            const feedback: string[] = [];
+            const result = run(
+                'clearspawnpoint @a',
+                {
+                    entities: { select: () => [steve] },
+                    world: {
+                        clearSpawnPoint: (player) => {
+                            cleared.push(player.id);
+                            return true;
+                        }
+                    }
+                },
+                { feedback }
+            );
+            expect(result).toEqual([1]);
+            expect(cleared).toEqual(['steve']);
+            expect(feedback).toEqual(["Removed Steve's spawn point"]);
+        });
+
+        it('clears the spawn point of the player running it when no player is named', () => {
+            const cleared: string[] = [];
+            const result = run(
+                'clearspawnpoint',
+                {
+                    world: {
+                        clearSpawnPoint: (player) => {
+                            cleared.push(player.id);
+                            return true;
+                        }
+                    }
+                },
+                { entity: steve }
+            );
+            expect(result).toEqual([1]);
+            expect(cleared).toEqual(['steve']);
+        });
+
+        it('says why when nothing was cleared', () => {
+            const clears = { world: { clearSpawnPoint: (player: EntityRef) => player.isPlayer } };
+            const errors: string[] = [];
+            expect(run('clearspawnpoint @e', { ...clears, entities: { select: () => [pig] } }, { errors })).toEqual([]);
+            expect(run('clearspawnpoint', clears, { errors })).toEqual([]);
+            expect(
+                run('clearspawnpoint', { world: { clearSpawnPoint: undefined } }, { entity: steve, errors })
+            ).toEqual([]);
+            expect(errors).toEqual([
+                'No player had a spawn point to clear',
+                'No targets matched selector',
+                'This server keeps no spawn points to clear'
+            ]);
+        });
+    });
+
     describe('/daylock', () => {
         /** The rule name and value one `/daylock` line wrote. */
         const writes = (line: string) => {
