@@ -1,12 +1,27 @@
 import { describe, expect, it } from 'vitest';
 
+import { pinnedJavaReleases } from '@jsprismarine/bedrock-data/sources';
+import { MappingErrors } from '@jsprismarine/errors/mapping';
+import { BLOCK_PROPERTY_VERSIONS, blockPropertiesOfRelease } from '@jsprismarine/mapping';
+import type { ReleaseBlockProperties } from '@jsprismarine/mapping';
+
+import type { BlockState } from '../block/state/BlockState';
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
+import { BlockStateSchemas } from '../block/state/BlockStateSchema';
 import Chunk from './chunk/Chunk';
 import { Dimensions } from './DimensionType';
-import { MapColors } from './mapColors';
+import { MapColors, mapColorIdOf } from './mapColors';
 import { mapTerrainOf } from './mapTerrain';
 
 const id = (name: string): number => BlockRuntimeIds.getByName(name);
+
+/** The release a map draws with when none is named, and the oldest other pinned release, if any. */
+const defaultRelease = BLOCK_PROPERTY_VERSIONS.javaVersion;
+const olderRelease = pinnedJavaReleases.find((release) => release !== defaultRelease);
+
+/** Every block state the server knows. */
+const everyState = (): BlockState[] =>
+    BlockStateSchemas.names().flatMap((name) => BlockStateSchemas.get(name)?.getAllStates() ?? []);
 
 /** A world of one loaded chunk at the origin, in a dimension like the Overworld. */
 const worldOf = (chunk: Chunk) => ({
@@ -107,6 +122,57 @@ describe('a column as a map reads it', () => {
         expect(terrain.column(-3, -5)).toMatchObject({ colorId: MapColors.snow.id, y: 70 });
         expect(terrain.isLoaded(-3, -5)).toBe(true);
         expect(terrain.isLoaded(-17, -5)).toBe(false);
+    });
+
+    describe.skipIf(olderRelease === undefined)('in a world that runs an older pinned release', () => {
+        const older = blockPropertiesOfRelease(olderRelease ?? defaultRelease);
+        const current = blockPropertiesOfRelease(defaultRelease);
+
+        it('draws a block in the map color of the release the world runs', () => {
+            // A state the releases color differently, as 26.4 gives a spruce wall hanging sign
+            // podzol's color where 26.3 gives it wood's.
+            const state = everyState().find(({ name, properties }) => {
+                const before = older.propertiesOf(name, properties)?.mapColor;
+                return before !== undefined && before !== current.propertiesOf(name, properties)?.mapColor;
+            });
+            expect(state, 'a block state the releases color differently').toBeDefined();
+            if (state === undefined) return;
+            const chunk = new Chunk(0, 0);
+            column(chunk, 1, 1, [id('minecraft:stone'), BlockRuntimeIds.get(state)]);
+
+            const colorIn = (table: ReleaseBlockProperties) =>
+                mapColorIdOf(table.propertiesOf(state.name, state.properties)?.mapColor ?? 'none');
+            expect(mapTerrainOf(worldOf(chunk), older.javaVersion).column(1, 1)).toMatchObject({
+                colorId: colorIn(older),
+                y: 61
+            });
+            expect(mapTerrainOf(worldOf(chunk), current.javaVersion).column(1, 1)).toMatchObject({
+                colorId: colorIn(current),
+                y: 61
+            });
+        });
+
+        it("draws a block the release's table lacks in the default release's color", () => {
+            // A block a newer Bedrock version added, such as snow bricks in a 26.3 world.
+            const state = everyState().find(
+                ({ name, properties }) =>
+                    older.propertiesOf(name, properties) === undefined &&
+                    (current.propertiesOf(name, properties)?.mapColor ?? 'none') !== 'none'
+            );
+            expect(state, 'a block only the default release has a row for').toBeDefined();
+            if (state === undefined) return;
+            const chunk = new Chunk(0, 0);
+            column(chunk, 1, 1, [id('minecraft:stone'), BlockRuntimeIds.get(state)]);
+
+            expect(mapTerrainOf(worldOf(chunk), older.javaVersion).column(1, 1)).toMatchObject({
+                colorId: mapColorIdOf(current.propertiesOf(state.name, state.properties)?.mapColor ?? 'none'),
+                y: 61
+            });
+        });
+    });
+
+    it('refuses a release with no block property table', () => {
+        expect(() => mapTerrainOf(worldOf(new Chunk(0, 0)), '1.0')).toThrow(MappingErrors.NoBlockPropertyTable);
     });
 
     it('is drawn as bedrock at the floor when nothing is in it', () => {

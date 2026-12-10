@@ -263,8 +263,9 @@ Each slice merges on its own with CI green.
    server running the Bedrock content the preview pairs with
    ([#4230](https://github.com/JSPrismarine/JSPrismarine/issues/4230)), the frostbite and the
    ice caves on a Bedrock protocol that has them
-   ([#4231](https://github.com/JSPrismarine/JSPrismarine/issues/4231)), and map colors on
-   per-release block tables ([#4232](https://github.com/JSPrismarine/JSPrismarine/issues/4232)). A reference recorded from the default alone, such as the generation corpus
+   ([#4231](https://github.com/JSPrismarine/JSPrismarine/issues/4231)). A held map draws the map
+   colors of the release its world runs, from that release's block property table
+   ([#4232](https://github.com/JSPrismarine/JSPrismarine/issues/4232)). A reference recorded from the default alone, such as the generation corpus
    and the structure goldens, reports its rows not measured on the preview.
 5. **The preview's Java client protocol.** Done against 26.4 Release Candidate 1.
    `dump:java-protocol` exports the pinned preview as `JAVA_PREVIEW_RELEASE` beside the releases,

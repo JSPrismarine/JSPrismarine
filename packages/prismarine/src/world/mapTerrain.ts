@@ -9,7 +9,13 @@
  * storage layer, which is read for the fluid.
  */
 import { hasSturdyTopFace } from '@jsprismarine/engine-systems';
-import { bedrockBlockPropertiesOf, bedrockBlockStateToJava, javaBlockFluidKindOf } from '@jsprismarine/mapping';
+import {
+    BLOCK_PROPERTY_VERSIONS,
+    bedrockBlockPropertiesOf,
+    bedrockBlockStateToJava,
+    blockPropertiesOfRelease,
+    javaBlockFluidKindOf
+} from '@jsprismarine/mapping';
 import type { JavaBlockFluidKind } from '@jsprismarine/mapping';
 
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
@@ -44,34 +50,58 @@ const NOTHING: MapBlockFacts = {
 };
 
 let factsRevision = -1;
-const factsByRuntimeId = new Map<number, MapBlockFacts>();
+/** Each Java release's map facts by runtime id, since a release can color a block state another way. */
+const factsByRelease = new Map<string, Map<number, MapBlockFacts>>();
 
-/** The map facts of a runtime id, kept until a plugin registers a block schema. */
-const factsOf = (runtimeId: number): MapBlockFacts => {
+/**
+ * The map facts of one Java release, by runtime id, kept until a plugin registers a block schema.
+ *
+ * A block the release's table has no row for is read from the default release's table. The
+ * server speaks one Bedrock palette whatever release it runs, so an older release's table lacks
+ * the blocks newer Bedrock versions added, such as snow bricks in a 26.3 world, and they would
+ * otherwise draw as see-through.
+ *
+ * @throws {MappingErrors.NoBlockPropertyTable} When the release has no block property table.
+ */
+const factsOfRelease = (release: string): ((runtimeId: number) => MapBlockFacts) => {
     const revision = BlockStateSchemas.getRevision();
     if (revision !== factsRevision) {
-        factsByRuntimeId.clear();
+        factsByRelease.clear();
         factsRevision = revision;
     }
-    const cached = factsByRuntimeId.get(runtimeId);
-    if (cached !== undefined) return cached;
-
-    const state = BlockRuntimeIds.getState(runtimeId);
-    let facts = NOTHING;
-    if (state !== null) {
-        const mapped = bedrockBlockStateToJava(state.name, state.properties);
-        const properties = bedrockBlockPropertiesOf(state.name, state.properties);
-        const colorId = mapColorIdOf(properties?.mapColor ?? 'none');
-        facts = {
-            colorId,
-            waterloggedColorId:
-                properties?.waterloggedMapColor === undefined ? colorId : mapColorIdOf(properties.waterloggedMapColor),
-            fluid: mapped.kind === 'mapped' ? javaBlockFluidKindOf(mapped.java) : 'empty',
-            sturdyTop: hasSturdyTopFace({ name: state.name, states: state.properties })
-        };
+    const table = blockPropertiesOfRelease(release);
+    let factsByRuntimeId = factsByRelease.get(release);
+    if (factsByRuntimeId === undefined) {
+        factsByRuntimeId = new Map();
+        factsByRelease.set(release, factsByRuntimeId);
     }
-    factsByRuntimeId.set(runtimeId, facts);
-    return facts;
+    const facts = factsByRuntimeId;
+
+    return (runtimeId) => {
+        const cached = facts.get(runtimeId);
+        if (cached !== undefined) return cached;
+
+        const state = BlockRuntimeIds.getState(runtimeId);
+        let found = NOTHING;
+        if (state !== null) {
+            const mapped = bedrockBlockStateToJava(state.name, state.properties);
+            const properties =
+                table.propertiesOf(state.name, state.properties) ??
+                bedrockBlockPropertiesOf(state.name, state.properties);
+            const colorId = mapColorIdOf(properties?.mapColor ?? 'none');
+            found = {
+                colorId,
+                waterloggedColorId:
+                    properties?.waterloggedMapColor === undefined
+                        ? colorId
+                        : mapColorIdOf(properties.waterloggedMapColor),
+                fluid: mapped.kind === 'mapped' ? javaBlockFluidKindOf(mapped.java) : 'empty',
+                sturdyTop: hasSturdyTopFace({ name: state.name, states: state.properties })
+            };
+        }
+        facts.set(runtimeId, found);
+        return found;
+    };
 };
 
 /** The world a map is drawn from. */
@@ -80,8 +110,17 @@ export interface MapWorld {
     getDimension(): { readonly minY: number; readonly java: { readonly hasCeiling: boolean } };
 }
 
-/** A world's loaded chunks as a map reads them. */
-export const mapTerrainOf = (world: MapWorld): MapTerrain => {
+/**
+ * A world's loaded chunks as a map reads them.
+ *
+ * @param world - The world the map is drawn from.
+ * @param release - The Java release the world runs, whose map colors the map draws, such as the
+ *   level's `getJavaTarget().release`. Left out, the default release's. The terrain reads the block
+ *   schemas registered when it is made.
+ * @throws {MappingErrors.NoBlockPropertyTable} When the release has no block property table.
+ */
+export const mapTerrainOf = (world: MapWorld, release: string = BLOCK_PROPERTY_VERSIONS.javaVersion): MapTerrain => {
+    const factsOf = factsOfRelease(release);
     const dimension = world.getDimension();
     const minY = dimension.minY;
     const chunkOf = (x: number, z: number): Chunk | null => world.getLoadedChunk(x >> 4, z >> 4);
