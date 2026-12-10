@@ -115,7 +115,10 @@ export const BLOCK_FAMILIES: readonly BlockFamilyRule[] = [
             'stripped_bamboo_block',
             'bamboo_mosaic',
             'bamboo_planks',
-            'dried_kelp_block'
+            'dried_kelp_block',
+            // Packed ice blocks the ice family below would melt: Java makes each a plain `Block`.
+            'packed_ice_bricks',
+            'chiseled_packed_ice'
         ]
     },
     // The bamboo shelf is a shelf like the others, not a stalk.
@@ -243,6 +246,13 @@ export const BLOCK_FAMILIES: readonly BlockFamilyRule[] = [
             'resin_clump'
         ]
     },
+    // Ahead of ice: Java's ice crystal is an `AbstractCrystalClusterBlock` like the amethyst
+    // cluster, so it grows from a face and pops without it, and never melts.
+    { behavior: 'jsprismarine:dripstone', exact: ['ice_crystal'] },
+    // Also ahead of ice, which only `IceBlock`'s melting fits. Java's packed and blue ice never
+    // melt, and 26.4's brittle ice melts into air and has no random tick. Each drops itself only
+    // to silk touch and leaves nothing otherwise, as glass does.
+    { behavior: 'jsprismarine:glass', exact: ['packed_ice', 'blue_ice', 'brittle_ice'] },
     { behavior: 'jsprismarine:ice', contains: ['ice'] },
     { behavior: 'jsprismarine:snow', contains: ['snow'] },
     {

@@ -332,14 +332,13 @@ export const soilFamily = defineFamily(
     }
 );
 
-/** Ice, packed ice and frosted ice, which melt in the light. */
+/** Ice and frosted ice, Java's `IceBlock`s that melt to water in the light. */
 export const iceFamily = defineFamily(
     'jsprismarine:ice',
     'Melts to water on a random tick above light 12, frosted ice ages through its four stages first, and a silk touch tool takes the block itself instead of leaving water.',
     {
         onRandomTick: (event, world) => {
             const name = bareName(event.block.identifier);
-            if (name === 'packed_ice' || name === 'blue_ice') return;
             if (world.lightLevel(offset(event.block.position, 'up')) < MELT_LIGHT) return;
 
             if (name === 'frosted_ice') {

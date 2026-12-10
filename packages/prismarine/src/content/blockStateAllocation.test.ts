@@ -51,7 +51,10 @@ describe('resolved block state allocation', { tags: ['real-data'] }, () => {
         // and when the egg family took a place and a scheduled tick for the sniffer egg and the
         // flora family the same for frogspawn, and when the lightning rods took a family of their
         // own that weathers them, and when the catalog moved to 1.26.70, which added 28 blocks,
-        // dropped the disc press and gave repeaters their lock and scaffolding its bottom.
-        expect(digest).toBe('33ed93b0ae57da525c184ba47e2166c0577544be87e69f15174edf651adaad7a');
+        // dropped the disc press and gave repeaters their lock and scaffolding its bottom, and
+        // when the ice crystal joined the dripstone family and the packed ice bricks and chiseled
+        // packed ice left the ice family for the plain block, and packed, blue and brittle ice
+        // for the glass family.
+        expect(digest).toBe('9e78961c331ca8b5568521470fa84e77a65bc3d1e801355bb80196f35cc36b68');
     });
 });

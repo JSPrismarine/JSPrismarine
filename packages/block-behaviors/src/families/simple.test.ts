@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { familyHooks } from '../family';
 import type { PlaceOptions } from '../harness';
 import { bindFamily, heldItem, silkTouchTool } from '../harness';
+import { AIR } from '../identifiers';
 import {
     chemistryFamily,
     glassFamily,
@@ -102,6 +103,35 @@ describe('glassFamily', () => {
         expect(harness.dimension.drops.map((entry) => entry.drop)).toEqual([
             { identifier: 'minecraft:glass', count: 1 }
         ]);
+    });
+
+    // Java's packed and blue ice are plain blocks, and 26.4's brittle ice melts into air, so
+    // none of them leaves water where it broke.
+    it.each(['minecraft:packed_ice', 'minecraft:blue_ice', 'minecraft:brittle_ice'])(
+        'leaves %s as air, and to silk touch as the block itself',
+        (identifier) => {
+            const harness = bindFamily(glassFamily, identifier);
+            harness.dimension.set(position, identifier);
+            harness.breakBlock(position, { itemStack: heldItem('minecraft:diamond_pickaxe') });
+
+            expect(harness.dimension.identifierAt(position)).toBe(AIR);
+            expect(harness.dimension.drops).toEqual([]);
+
+            harness.dimension.set(position, identifier);
+            harness.breakBlock(position, { itemStack: silkTouchTool() });
+
+            expect(harness.dimension.identifierAt(position)).toBe(AIR);
+            expect(harness.dimension.drops.map((entry) => entry.drop)).toEqual([{ identifier, count: 1 }]);
+        }
+    );
+
+    it('does not melt packed ice in the light', () => {
+        const harness = bindFamily(glassFamily, 'minecraft:packed_ice');
+        harness.dimension.set(position, 'minecraft:packed_ice');
+
+        harness.randomTick(position);
+
+        expect(harness.dimension.identifierAt(position)).toBe('minecraft:packed_ice');
     });
 });
 
