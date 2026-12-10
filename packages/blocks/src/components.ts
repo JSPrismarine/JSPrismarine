@@ -173,24 +173,32 @@ const rangeAndSteps = shape({
 
 const noOffset = { range: { min: 0, max: 0 }, steps: 0 } as const;
 
-/** `minecraft:destructible_by_mining`, `Detailed Mining Speed.json`. */
+/** Each item that mines a block at its own speed, which both spellings of the time share. */
+const itemSpecificSpeeds = field(
+    'item_specific_speeds',
+    list(
+        shape({
+            item: requiredField('item', passThrough),
+            destroySpeed: requiredField('destroy_speed', decimal())
+        })
+    ),
+    []
+);
+
+/**
+ * `minecraft:destructible_by_mining`, `Detailed Mining Speed.json`. 1.26.70's vanilla blocks name
+ * the time `base_time_to_destroy`, and older files `seconds_to_destroy`; both read as the same time.
+ * A body that writes both takes `base_time_to_destroy`, as the block's network definition in
+ * `@jsprismarine/protocol` does, so the server and the client time a dig alike.
+ */
 export const destructibleByMining = define(
     'minecraft:destructible_by_mining',
     either(
         boolean,
-        shape({
-            secondsToDestroy: requiredField('seconds_to_destroy', decimal()),
-            itemSpecificSpeeds: field(
-                'item_specific_speeds',
-                list(
-                    shape({
-                        item: requiredField('item', passThrough),
-                        destroySpeed: requiredField('destroy_speed', decimal())
-                    })
-                ),
-                []
-            )
-        })
+        either(
+            shape({ secondsToDestroy: requiredField('base_time_to_destroy', decimal()), itemSpecificSpeeds }),
+            shape({ secondsToDestroy: requiredField('seconds_to_destroy', decimal()), itemSpecificSpeeds })
+        )
     )
 );
 

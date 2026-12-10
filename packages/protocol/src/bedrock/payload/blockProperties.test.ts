@@ -235,6 +235,17 @@ describe('buildBlockProperties', () => {
             expect(definition.components).toEqual({ 'minecraft:destructible_by_mining': { value: 'float:0.5' } });
         });
 
+        it('takes base_time_to_destroy over seconds_to_destroy, as the server times a dig', () => {
+            const definition = definitionOf({
+                ...minimal,
+                components: {
+                    'minecraft:destructible_by_mining': { seconds_to_destroy: 1.5, base_time_to_destroy: 0.5 }
+                }
+            });
+
+            expect(definition.components).toEqual({ 'minecraft:destructible_by_mining': { value: 'float:0.5' } });
+        });
+
         it('writes light emission as an emission byte and light dampening as a lightLevel byte', () => {
             const definition = definitionOf({
                 ...minimal,

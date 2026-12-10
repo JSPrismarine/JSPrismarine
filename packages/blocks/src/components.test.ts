@@ -68,12 +68,24 @@ describe('the block component registry', () => {
 });
 
 describe('component parameter parsing', () => {
-    it('reads destructible_by_mining in both of its forms', () => {
+    it('reads destructible_by_mining in each of its forms', () => {
         expect(destructibleByMining.schema({ seconds_to_destroy: 1.8 })).toEqual({
             ok: true,
             value: { secondsToDestroy: 1.8, itemSpecificSpeeds: [] }
         });
+        // 1.26.70's vanilla blocks write the time this way.
+        expect(destructibleByMining.schema({ base_time_to_destroy: 0.75 })).toEqual({
+            ok: true,
+            value: { secondsToDestroy: 0.75, itemSpecificSpeeds: [] }
+        });
         expect(destructibleByMining.schema(false)).toEqual({ ok: true, value: false });
+    });
+
+    it('takes base_time_to_destroy over seconds_to_destroy, as the network definition does', () => {
+        expect(destructibleByMining.schema({ seconds_to_destroy: 1.8, base_time_to_destroy: 0.75 })).toEqual({
+            ok: true,
+            value: { secondsToDestroy: 0.75, itemSpecificSpeeds: [] }
+        });
     });
 
     it('fills an absent field with the default Mojang documents', () => {
