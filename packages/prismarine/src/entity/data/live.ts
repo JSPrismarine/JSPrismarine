@@ -475,7 +475,7 @@ const liveHost = (
                 ? 0
                 : enchantmentProtection({
                       content,
-                      victim: viewableDataEntity(target),
+                      victim: viewableDataEntity(target, players.of(target.id)),
                       equipment,
                       source: legacySourceOfIntent(world, intent)
                   });
@@ -490,7 +490,7 @@ const liveHost = (
         return enchantmentImmunity(
             {
                 content: world.getServer().getContent(),
-                victim: viewableDataEntity(target),
+                victim: viewableDataEntity(target, players.of(target.id)),
                 equipment: equipmentOf(players, target),
                 source: legacySourceOfIntent(world, intent)
             },

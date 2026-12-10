@@ -33,11 +33,13 @@ import type {
 } from '@jsprismarine/predicates';
 
 import type { ContentItemDrop } from '../content/world/adapter';
-import { bedrockEntityTypeTagsFor, javaEntityTypeTagsFor } from '../content/entityTypeTags';
+import { javaEntityTypeTagsFor } from '../content/entityTypeTags';
 import { bedrockItemDrops } from '../item/bedrockDrops';
 import { dropOfRolledStack } from '../item/lootStack';
 import type { ServerContent } from '../content/ServerContent';
 import { DamageCause } from './DamageCause';
+import { entityPredicateView } from './predicateView';
+import type { ViewableEntity } from './predicateView';
 
 /** The prefix every Java entity loot table id carries. */
 const ENTITY_TABLE_PREFIX = 'minecraft:entities/';
@@ -219,10 +221,11 @@ const PROJECTILE_TYPES: Readonly<Record<string, string>> = {
     'minecraft:small_fireball': 'minecraft:fireball'
 };
 
-/** The little of an entity the loot predicates read, so an actor satisfies it as it is. */
-export interface LootEntity {
-    getType(): string;
-    getPosition(): { getX(): number; getY(): number; getZ(): number };
+/**
+ * The little of an entity the loot predicates read, so an actor satisfies it as it is. What a
+ * {@link ViewableEntity} adds on top, such as a player's bars, reaches the view too.
+ */
+export interface LootEntity extends ViewableEntity {
     /**
      * The inventory, which only something humanlike has. The optional
      * member is what lets an actor
@@ -291,17 +294,19 @@ export const damageTagsOf = (content: ServerContent, type: string): readonly str
     return tags;
 };
 
-/** One entity as the loot predicates read it: what it is, where it is, and what it holds. */
+/**
+ * One entity as the loot predicates read it: what it is, where it is, what it holds, and, for a
+ * player, its flags, which an `enchanted_damage` requirement on the attacker reads.
+ *
+ * @javaSee Enchantment.damageContext
+ */
 const lootEntityView = (entity: LootEntity | null | undefined, tags: ServerContent['tags']): EntityView | undefined => {
     if (!entity) return undefined;
 
-    const at = entity.getPosition();
     const held = entity.n?.().getItemInHand();
 
     return {
-        type: entity.getType(),
-        typeTags: bedrockEntityTypeTagsFor(tags, entity.getType()),
-        position: { x: at.getX(), y: at.getY(), z: at.getZ() },
+        ...entityPredicateView(entity, { tags }),
         // The looting bonus is read off the killer's main hand, so an empty
         // hand has to be an empty `equipment` rather than an absent one: an
         // absent one reads as "this host cannot say" and reports.

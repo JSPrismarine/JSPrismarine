@@ -102,6 +102,11 @@ export const enchantmentImmunity = (input: MitigationInput, random?: RandomSourc
  * Undefined when the damage source has nothing on record, because the key set
  * requires `damage_source` and a condition that reads a missing required
  * parameter reports rather than quietly matching.
+ *
+ * A player victim's view carries its flags and bars, which the view reads off the entity's own
+ * `getPlayerState`, as Java passes the entity itself.
+ *
+ * @javaSee Enchantment.damageContext
  */
 export const enchantedDamageContext = (input: MitigationInput): EnchantedDamageContext | undefined => {
     if (input.content === undefined) return undefined;

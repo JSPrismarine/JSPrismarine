@@ -99,6 +99,46 @@ const enchantmentDefinitions = () =>
             })
         ],
         [
+            // Not vanilla: protection only while the wearer sneaks, which reads a player flag.
+            'minecraft:sneak_ward',
+            definitionOf('enchantments', 'minecraft:sneak_ward', {
+                ...ARMOR,
+                max_level: 1,
+                effects: {
+                    'minecraft:damage_protection': [
+                        {
+                            effect: { type: 'minecraft:add', value: 5 },
+                            requirements: {
+                                type: 'minecraft:entity_properties',
+                                entity: 'this',
+                                predicate: { 'minecraft:flags': { is_sneaking: true } }
+                            }
+                        }
+                    ]
+                }
+            })
+        ],
+        [
+            // Not vanilla: protection only against an attacker that sneaks.
+            'minecraft:stalker_ward',
+            definitionOf('enchantments', 'minecraft:stalker_ward', {
+                ...ARMOR,
+                max_level: 1,
+                effects: {
+                    'minecraft:damage_protection': [
+                        {
+                            effect: { type: 'minecraft:add', value: 3 },
+                            requirements: {
+                                type: 'minecraft:entity_properties',
+                                entity: 'attacker',
+                                predicate: { 'minecraft:flags': { is_sneaking: true } }
+                            }
+                        }
+                    ]
+                }
+            })
+        ],
+        [
             'minecraft:frost_walker',
             definitionOf('enchantments', 'minecraft:frost_walker', {
                 anvil_cost: 4,
@@ -318,6 +358,40 @@ describe('enchantmentProtection', () => {
         // Eight points against the divisor of 25, so a ten point blow lands as 6.8.
         expect(protectionReduced(10, factor)).toBeCloseTo(6.8);
         expect(protectionReduced(10, 0)).toBe(10);
+    });
+});
+
+describe('the enchanted_damage context', () => {
+    /** A player at the origin, sneaking or standing, as a store player actor presents one. */
+    const player = (sneaking: boolean) => ({
+        ...victim,
+        getPlayerState: () => ({ sneaking, sprinting: false, flying: false })
+    });
+
+    it("lets a requirement on this_entity read a player's minecraft:flags, as Java's damageContext does", () => {
+        const protection = (sneaking: boolean) =>
+            enchantmentProtection({
+                content: content(),
+                victim: player(sneaking),
+                equipment: { chest: chestplate({ 'minecraft:sneak_ward': 1 }) },
+                source: environmental(DamageCause.Generic)
+            });
+
+        expect(protection(true)).toBe(5);
+        expect(protection(false)).toBe(0);
+    });
+
+    it("lets a requirement on the attacker read the attacker's minecraft:flags", () => {
+        const protection = (sneaking: boolean) =>
+            enchantmentProtection({
+                content: content(),
+                victim,
+                equipment: { chest: chestplate({ 'minecraft:stalker_ward': 1 }) },
+                source: { cause: DamageCause.Attack, attacker: player(sneaking), projectile: null }
+            });
+
+        expect(protection(true)).toBe(3);
+        expect(protection(false)).toBe(0);
     });
 });
 

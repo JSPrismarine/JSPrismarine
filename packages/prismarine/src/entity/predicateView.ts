@@ -23,6 +23,8 @@ import type {
     Vec3
 } from '@jsprismarine/predicates';
 
+import { getGametypeName } from '@jsprismarine/minecraft';
+import { AttributeIds } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import type { ContentTags } from '../content/tags';
 import { bedrockEntityTypeTagsFor } from '../content/entityTypeTags';
 import type { Item } from '../item/Item';
@@ -40,6 +42,12 @@ export interface ViewableEntity {
         readonly ambient: boolean;
         readonly showParticles: boolean;
     }[];
+    /**
+     * The player bars, which only a player has. A view reads them when the caller passes no
+     * `player` option, so a player that reaches a view as a plain entity, such as the victim of a
+     * blow, still answers `minecraft:flags` and the player sub-predicate.
+     */
+    getPlayerState?(): ViewablePlayerState;
 }
 
 /** What a human adds: the four worn slots, the hand and the off hand. */
@@ -62,6 +70,27 @@ export interface ViewablePlayerState {
     readonly sprinting?: boolean;
     readonly flying?: boolean;
 }
+
+/** The little of a player its {@link ViewablePlayerState} is read from. */
+export interface ViewablePlayer {
+    readonly attributes: { getValue(id: string): number };
+    readonly gamemode: number;
+    getFood(): number;
+    getSaturation(): number;
+    isSneaking(): boolean;
+    isSprinting(): boolean;
+    isFlying(): boolean;
+}
+
+/** The player bars as a view reads them, taken at the moment of the call. */
+export const viewablePlayerState = (player: ViewablePlayer): ViewablePlayerState => ({
+    experienceLevel: player.attributes.getValue(AttributeIds.PlayerLevel),
+    gameMode: getGametypeName(player.gamemode),
+    food: { level: player.getFood(), saturation: player.getSaturation() },
+    sneaking: player.isSneaking(),
+    sprinting: player.isSprinting(),
+    flying: player.isFlying()
+});
 
 /** Anything the caller knows about the entity that the entity itself does not expose. */
 export interface EntityViewOptions {
@@ -115,10 +144,12 @@ const equipmentOf = (
  *
  * @param entity - The live entity.
  * @param options - What the caller knows that the entity does not expose:
- *   its equipment, Java tags, and the player bars when it is a player.
+ *   its equipment, Java tags, and the player bars when it is a player. Without
+ *   `player`, the bars come from the entity's own `getPlayerState`, when it has one.
  */
 export const entityPredicateView = (entity: ViewableEntity, options: EntityViewOptions = {}): EntityView => {
-    const { player, tags } = options;
+    const { tags } = options;
+    const player = options.player ?? entity.getPlayerState?.();
     const typeTags = tags === undefined ? undefined : bedrockEntityTypeTagsFor(tags, entity.getType());
     const activeEffects = entity.getStatusEffects?.();
     const effects: ReadonlyMap<string, EffectInstance> | undefined =
