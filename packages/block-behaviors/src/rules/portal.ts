@@ -442,7 +442,7 @@ export interface PortalCreationBounds {
      * height: 128 in the Nether and 320 in the Overworld.
      */
     readonly maxY: number;
-    /** The world border, or undefined for a world without one, which is every Bedrock world. */
+    /** The world border, or undefined to search with no border. */
     readonly border?: PortalWorldBorder;
 }
 
