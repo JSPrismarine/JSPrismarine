@@ -58,6 +58,27 @@ describe('network/codec/ProtocolPolicy', () => {
         expect(policy.clampedFrom).toBe(5);
     });
 
+    it('holds the content to the older release the content Java release pairs with', () => {
+        const policy = resolveProtocolPolicy(DEFAULT_PROTOCOL_SETTINGS, codecs, 2225);
+
+        expect(policy.content).toBe(Codec2225);
+        // The window is the network's: a 1.26.70 client still joins a world of 1.26.60 content.
+        expect(policy.releases).toEqual([Codec2259]);
+        expect(policy.codecFor(2225)).toBeUndefined();
+    });
+
+    it('keeps the older of the window content and the paired release', () => {
+        const settings = { window: 3, content: 'oldest' } as const;
+
+        expect(resolveProtocolPolicy(settings, codecs, 2225).content).toBe(Codec2193);
+        expect(resolveProtocolPolicy({ window: 2, content: 'oldest' }, codecs, 2193).content).toBe(Codec2193);
+    });
+
+    it('leaves the content to the window for a newer pair or one the build has no codec for', () => {
+        expect(resolveProtocolPolicy(DEFAULT_PROTOCOL_SETTINGS, [preview, ...codecs], 2300).content).toBe(Codec2259);
+        expect(resolveProtocolPolicy(DEFAULT_PROTOCOL_SETTINGS, codecs, 2000).content).toBe(Codec2259);
+    });
+
     it('treats a window below one as the newest release only', () => {
         expect(resolveProtocolPolicy({ window: 0, content: 'newest' }, codecs).releases).toEqual([Codec2259]);
     });

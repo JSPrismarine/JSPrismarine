@@ -2,7 +2,7 @@ import { randomInt as cryptoRandomInt } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { defaultProtocolVersion } from '@jsprismarine/bedrock-data/sources';
+import { defaultProtocolVersion, javaBedrockPair, javaServerCacheFolder } from '@jsprismarine/bedrock-data/sources';
 import type { EventListener } from '@jsprismarine/kernel';
 import { Kernel } from '@jsprismarine/kernel';
 import { DisconnectReason } from '@jsprismarine/minecraft';
@@ -601,7 +601,10 @@ export default class Server {
      */
     private enableContent(): void {
         const settings = readContentSettings();
-        this.protocolPolicy = resolveProtocolPolicy(settings.protocols);
+        // The release the pack stack loads, so the blocks and items follow the same Bedrock drop as
+        // its vanilla behavior pack.
+        const paired = javaBedrockPair(settings.javaVersion ?? javaServerCacheFolder);
+        this.protocolPolicy = resolveProtocolPolicy(settings.protocols, undefined, paired?.protocol);
         const newest = this.protocolPolicy.releases[0]!;
         this.withheld =
             this.protocolPolicy.content === newest ? NOTHING_WITHHELD : contentMissingAt(this.protocolPolicy.content);
@@ -705,7 +708,10 @@ export default class Server {
         }
         // Content newer than the oldest accepted release reaches its players as placeholders.
         const oldest = policy.releases.at(-1)!;
-        const substituted = oldest === policy.content ? [] : withheldNames(contentMissingAt(oldest));
+        const substituted =
+            oldest.protocolVersion >= policy.content.protocolVersion
+                ? []
+                : withheldNames(contentMissingAt(oldest)).filter((name) => !withheld.includes(name));
         if (substituted.length > 0) {
             this.logger.warn(
                 `Players on ${named(oldest)} see a placeholder for ${substituted.join(', ')}; set protocol-content to oldest to leave them out`

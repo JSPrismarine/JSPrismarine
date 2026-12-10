@@ -26,7 +26,7 @@ const COMMENTS = {
     'content-world-packs': 'Extra behavior pack directories this world loads, after the vanilla ones.',
     'content-datapacks': 'Java datapack directories this world loads, after the vanilla one.',
     'content-java-version':
-        'The pinned Java release whose datapack, world generation and data version the server runs. Empty runs the default release.'
+        'The pinned Java release whose datapack, world generation and data version the server runs, with the blocks, items and mobs of the Bedrock release it pairs with. Empty runs the default release.'
 } as const satisfies Record<ContentConfigKey, string>;
 
 /** What the content settings say. */
