@@ -213,7 +213,7 @@ does the same thing.
 | `/data`                    | Reads and writes NBT.                                                                                     | `minecraft.command.data`          | 1     | Operators   |
 | `/daylock`                 | Locks and unlocks the day-night cycle.                                                                    | `minecraft.command.daylock`       | 1     | Operators   |
 | `/debug`                   | Debug output.                                                                                             | `jsprismarine.command.debug`      | 4     | Operators   |
-| `/deop`                    | Revokes operator status.                                                                                  | `minecraft.command.deop`          | 4     | Operators   |
+| `/deop`                    | Revokes operator status.                                                                                  | `minecraft.command.deop`          | 2     | Operators   |
 | `/difficulty`              | Changes the difficulty.                                                                                   | `minecraft.command.difficulty`    | 1     | Operators   |
 | `/effect`                  | Adds or removes status effects.                                                                           | `minecraft.command.effect`        | 1     | Operators   |
 | `/enchant`                 | Enchants a held item.                                                                                     | `minecraft.command.enchant`       | 1     | Operators   |
@@ -235,7 +235,7 @@ does the same thing.
 | `/locate`                  | Finds the nearest structure, biome or point of interest.                                                  | `minecraft.command.locate`        | 1     | Operators   |
 | `/loot`                    | Runs a loot table.                                                                                        | `minecraft.command.loot`          | 1     | Operators   |
 | `/me`                      | Sends an action message.                                                                                  | `minecraft.command.me`            | 0     | Everyone    |
-| `/op`                      | Grants operator status.                                                                                   | `minecraft.command.op`            | 4     | Operators   |
+| `/op`                      | Grants operator status.                                                                                   | `minecraft.command.op`            | 2     | Operators   |
 | `/pardon`                  | Pardon a player.                                                                                          | `minecraft.command.pardon`        | 2     | Operators   |
 | `/particle`                | Spawns particles.                                                                                         | `minecraft.command.particle`      | 1     | Operators   |
 | `/perms`                   | Manages the groups and users of permissions.json.                                                         | `jsprismarine.command.perms`      | 0     | Operators   |
@@ -244,7 +244,7 @@ does the same thing.
 | `/plugins`, `/pl`          | Lists the plugins and addons running on the server.                                                       | `jsprismarine.command.plugins`    | 0     | Everyone    |
 | `/random`                  | Draws from a reproducible random sequence.                                                                | `minecraft.command.random`        | 0     | Operators   |
 | `/recipe`                  | Unlocks or locks recipes.                                                                                 | `minecraft.command.recipe`        | 1     | Operators   |
-| `/reload`                  | Reloads the server data.                                                                                  | `minecraft.command.reload`        | 2     | Operators   |
+| `/reload`                  | Reloads the server data.                                                                                  | `minecraft.command.reload`        | 1     | Operators   |
 | `/replaceitem`             | Replaces items in inventories.                                                                            | `minecraft.command.replaceitem`   | 1     | Operators   |
 | `/restart`                 | Stops the server and starts it again in a new process. Only the console runs it by default.               | `jsprismarine.command.restart`    | 0     | The console |
 | `/return`                  | Ends the running function and sets what it returns.                                                       | `minecraft.command.return`        | 1     | Operators   |

@@ -467,6 +467,16 @@ A client's map info request lists more pixels than the protocol allows. The conn
 dropped; a modified client, or one that writes the protocol differently than this server
 reads it, is the usual cause.
 
+## `PROTOCOL_TOO_MANY_SUB_CHUNK_OFFSETS`
+
+`SubChunkRequest claims {count} offsets; a request allows {maxOffsets}`
+
+Thrown as `ProtocolWireErrors.TooManySubChunkOffsets`, which extends `RangeError`.
+
+A client's sub chunk request lists more offsets than a client at the largest render distance
+can see sub chunks. The server answers each offset, so it refuses the request. The connection
+is dropped; a modified client is the usual cause.
+
 ## `PROTOCOL_TOO_MANY_TRANSACTION_ACTIONS`
 
 `An inventory transaction carried {actionsCount} actions; the docs allow {maxInventoryActions}`

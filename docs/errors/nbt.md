@@ -179,6 +179,16 @@ Thrown as `NbtErrors.ExpectedTagHeader`, which extends `Error`.
 
 The NBT data ended where the next tag's header should be, so it is truncated.
 
+## `NBT_MALFORMED_MODIFIED_UTF8`
+
+`Invalid NBT Data: Malformed modified UTF-8 at byte {offset}`
+
+Thrown as `NbtErrors.MalformedModifiedUtf8`, which extends `Error`.
+
+A Java Edition NBT string is not valid modified UTF-8, the encoding Java Edition reads its
+NBT strings in: a byte that starts no sequence, or a sequence cut short. The data is damaged or
+was written as standard UTF-8 by something other than Java.
+
 ## `NBT_NBT_PATH_EXPECTED_LIST`
 
 `Expected list, got: {got}`
@@ -272,6 +282,15 @@ The NBT data declares an int array with a negative length, so it is malformed.
 Thrown as `NbtErrors.NegativeListLength`, which extends `Error`.
 
 The NBT data declares a list with a negative length, so it is malformed.
+
+## `NBT_NESTED_TOO_DEEP`
+
+`Invalid NBT Data: Tried to read NBT tag with too high complexity, depth > {maxDepth}`
+
+Thrown as `NbtErrors.NestedTooDeep`, which extends `Error`.
+
+The NBT data nests compounds and lists deeper than Java reads, which guards against data built
+to overflow the stack. The data is malformed or hostile.
 
 ## `NBT_NO_ROOT_TAG`
 

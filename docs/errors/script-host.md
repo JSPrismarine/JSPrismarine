@@ -591,6 +591,16 @@ Thrown as `ScriptHostErrors.PackFileNotAnObject`, which extends `Error`.
 A pack's `manifest.json`, or another JSON file the script host reads from a pack, holds JSON
 that is not an object. Fix the file.
 
+## `SCRIPT_HOST_PACK_QUEUE_FULL`
+
+`A pack may have at most {limit} {what} at once`
+
+Thrown as `ScriptHostErrors.PackQueueFull`, which extends `RangeError`.
+
+A pack queued more `system.run` tasks, `system.runJob` jobs or event subscriptions than the
+host keeps for one pack at once. The script sees a `RangeError`. Clear tasks and jobs it no
+longer needs, and unsubscribe callbacks it subscribed again, instead of queuing more.
+
 ## `SCRIPT_HOST_PLACEHOLDER_NAME`
 
 `{what} {name} is not a placeholder name: use lowercase letters, digits and underscores, starting with a letter`

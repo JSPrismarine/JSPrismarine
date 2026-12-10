@@ -62,7 +62,7 @@ Creates worlds, each a level of its own, and moves players between them, with pe
 
 | Version | Runs on | License |
 | ------- | ------- | ------- |
-| `1.0.0` | JSPrismarine `0.25.0` or newer | (MIT OR MPL-2.0) |
+| `1.0.1` | JSPrismarine `0.25.0` or newer | (MIT OR MPL-2.0) |
 
 ```text
 addon install multiverse

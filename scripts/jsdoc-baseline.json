@@ -439,7 +439,6 @@
     "packages/nbt/src/NBTTagCompound.ts public method `NBTTagCompound.getString`",
     "packages/nbt/src/NBTTagCompound.ts public method `NBTTagCompound.has`",
     "packages/nbt/src/NBTTagCompound.ts public method `NBTTagCompound.readFromFile`",
-    "packages/nbt/src/NBTTagCompound.ts public method `NBTTagCompound.readFromStream`",
     "packages/nbt/src/NBTTagCompound.ts public method `NBTTagCompound.remove`",
     "packages/nbt/src/NBTTagCompound.ts public method `NBTTagCompound.setName`",
     "packages/nbt/src/NBTTagCompound.ts public method `NBTTagCompound.size`",

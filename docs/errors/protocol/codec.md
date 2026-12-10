@@ -78,6 +78,17 @@ A packet in a batch declares more bytes than the batch has left, so the batch is
 The connection is dropped; a modified client, or one that writes the protocol differently
 than this server reads it, is the usual cause.
 
+## `PROTOCOL_BATCH_TOO_MANY_PACKETS`
+
+`Malformed batch: more than {maxPackets} packets, the next at offset {start}`
+
+Thrown as `ProtocolCodecErrors.BatchTooManyPackets`, which extends `Error`.
+
+A batch holds more packets than the server takes from one, which guards against batches
+built to exhaust memory with millions of tiny packets. The connection is dropped; a modified
+client is the usual cause. A client reading a server's batches lifts the limit with the
+`maxPacketsPerBatch` option.
+
 ## `PROTOCOL_BIOME_CHUNK_GENERATION_DATA_UNSUPPORTED`
 
 `Biome definition {index} carries chunk generation data, which cannot be read to add pack biomes`
@@ -485,6 +496,16 @@ Thrown as `ProtocolCodecErrors.SnappyLengthOverflow`, which extends `Error`.
 A Snappy-compressed batch declares a length too large to be one. The connection is dropped; a
 modified client, or one that writes the protocol differently than this server reads it, is
 the usual cause.
+
+## `PROTOCOL_SNAPPY_LENGTH_PAST_INPUT`
+
+`Malformed Snappy block: declares {length} bytes, more than {inputLength} bytes can expand to`
+
+Thrown as `ProtocolCodecErrors.SnappyLengthPastInput`, which extends `Error`.
+
+A Snappy-compressed batch declares more bytes than its input could decompress to, since no
+Snappy element expands more than about 21 times. The server refuses it before allocating
+the output. The connection is dropped; a modified client is the usual cause.
 
 ## `PROTOCOL_SNAPPY_LENGTH_PREFIX_UNTERMINATED`
 
