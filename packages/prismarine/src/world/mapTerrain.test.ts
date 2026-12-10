@@ -2,12 +2,20 @@ import { describe, expect, it } from 'vitest';
 
 import { pinnedJavaReleases } from '@jsprismarine/bedrock-data/sources';
 import { MappingErrors } from '@jsprismarine/errors/mapping';
-import { BLOCK_PROPERTY_VERSIONS, blockPropertiesOfRelease } from '@jsprismarine/mapping';
+import {
+    BLOCK_PROPERTY_CONFLICTS,
+    BLOCK_PROPERTY_VERSIONS,
+    bedrockBlockEntityDyeIndexOf,
+    blockPropertiesOfRelease
+} from '@jsprismarine/mapping';
 import type { ReleaseBlockProperties } from '@jsprismarine/mapping';
+import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 
 import type { BlockState } from '../block/state/BlockState';
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
 import { BlockStateSchemas } from '../block/state/BlockStateSchema';
+import { bedrockBlockEntityIdOf } from '../blockentity/bedrockBlockEntityIds';
+import { BlockEntityRegistry } from '../blockentity/BlockEntityRegistry';
 import Chunk from './chunk/Chunk';
 import { Dimensions } from './DimensionType';
 import { MapColors, mapColorIdOf } from './mapColors';
@@ -32,6 +40,32 @@ const worldOf = (chunk: Chunk) => ({
 /** Stacks blocks upward from y 60 in one column. */
 const column = (chunk: Chunk, x: number, z: number, blocks: readonly number[]): void => {
     blocks.forEach((runtimeId, index) => chunk.setBlockRuntimeId(x, 60 + index, z, runtimeId));
+};
+
+/** A Bedrock state as a conflict names it, such as `minecraft:bed[direction=2,head_piece_bit=0]`. */
+const parseBedrockState = (key: string): { name: string; states: Record<string, string | number> } => {
+    const open = key.indexOf('[');
+    if (open < 0) return { name: key, states: {} };
+    const states: Record<string, string | number> = {};
+    for (const pair of key.slice(open + 1, -1).split(',')) {
+        const [property = '', value = ''] = pair.split('=');
+        states[property] = /^-?\d+$/.test(value) ? Number(value) : value;
+    }
+    return { name: key.slice(0, open), states };
+};
+
+/** Places a block on stone at x, with the block entity holding its dye index as Bedrock does. */
+const placeWithDye = (chunk: Chunk, x: number, name: string, runtimeId: number, dyeIndex: number): void => {
+    column(chunk, x, 1, [id('minecraft:stone'), runtimeId]);
+    const nbt = new NBTTagCompound('');
+    nbt.addValue('id', new Types.StringVal(bedrockBlockEntityIdOf(name) ?? ''));
+    nbt.addValue('x', new Types.NumberVal(x));
+    nbt.addValue('y', new Types.NumberVal(61));
+    nbt.addValue('z', new Types.NumberVal(1));
+    // A bed holds its dye as `color`, a banner as `Base`.
+    nbt.addValue('color', new Types.ByteVal(dyeIndex));
+    nbt.addValue('Base', new Types.NumberVal(dyeIndex));
+    chunk.setBlockEntity(BlockEntityRegistry.fromNBT(nbt));
 };
 
 describe('a column as a map reads it', () => {
@@ -101,6 +135,57 @@ describe('a column as a map reads it', () => {
         chunk.setBlockRuntimeId(1, 61, 1, id('minecraft:water'), 1);
 
         expect(mapTerrainOf(worldOf(chunk)).column(1, 1)).toMatchObject({ colorId: MapColors.stone.id, y: 60 });
+    });
+
+    it("draws a bed's foot in the color of its dye, which its block entity holds, and its head as wool", () => {
+        const chunk = new Chunk(0, 0);
+        const bed = (x: number, color: number, head: boolean): void => {
+            const runtimeId = BlockRuntimeIds.tryGetByState('minecraft:bed', {
+                direction: 0,
+                head_piece_bit: head ? 1 : 0,
+                occupied_bit: 0
+            });
+            expect(runtimeId).not.toBeNull();
+            placeWithDye(chunk, x, 'minecraft:bed', runtimeId ?? 0, color);
+        };
+        // Bedrock files a bed's color as Java's dye ordinal: 0 is white, 14 red.
+        bed(1, 0, false);
+        bed(2, 14, false);
+        bed(3, 14, true);
+
+        const terrain = mapTerrainOf(worldOf(chunk));
+        expect(terrain.column(1, 1).colorId).toBe(MapColors.snow.id);
+        expect(terrain.column(2, 1).colorId).toBe(MapColors.color_red.id);
+        expect(terrain.column(3, 1).colorId).toBe(MapColors.wool.id);
+    });
+
+    it('draws every Java block a Bedrock state with a dye in its block entity stands for in its own color', () => {
+        // The property table keeps one map color where Java blocks that differ only by the dye a
+        // Bedrock block entity holds collapse onto one state. Each must still be drawn as Java
+        // draws it, so every such disagreement is drawn from both of its sources.
+        const conflicts = BLOCK_PROPERTY_CONFLICTS.filter((conflict) => conflict.field === 'mapColor').flatMap(
+            (conflict) => {
+                const { name, states } = parseBedrockState(conflict.bedrock);
+                return [
+                    { name, states, java: conflict.keptSource, color: conflict.kept },
+                    { name, states, java: conflict.otherSource, color: conflict.other }
+                ].flatMap((source) => {
+                    const dyeIndex = bedrockBlockEntityDyeIndexOf(source.java.split('[')[0] ?? '', name);
+                    return dyeIndex === undefined ? [] : [{ ...source, dyeIndex }];
+                });
+            }
+        );
+        expect(conflicts.length).toBeGreaterThan(0);
+
+        for (const conflict of conflicts) {
+            const runtimeId = BlockRuntimeIds.tryGetByState(conflict.name, conflict.states);
+            expect(runtimeId, conflict.java).not.toBeNull();
+            const chunk = new Chunk(0, 0);
+            placeWithDye(chunk, 1, conflict.name, runtimeId ?? 0, conflict.dyeIndex);
+            expect(mapTerrainOf(worldOf(chunk)).column(1, 1).colorId, conflict.java).toBe(
+                mapColorIdOf(String(conflict.color))
+            );
+        }
     });
 
     it('reads a column from the chunk that holds it, west and north of the origin too', () => {

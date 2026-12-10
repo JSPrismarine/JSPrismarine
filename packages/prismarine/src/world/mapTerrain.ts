@@ -7,19 +7,27 @@
  * `getCorrectStateForFluidBlock` decides: seagrass and a waterlogged stair are drawn as water, a
  * waterlogged full block as itself. Bedrock keeps a waterlogged block's water in the second
  * storage layer, which is read for the fluid.
+ *
+ * Bedrock has one bed where Java has sixteen and keeps its color in the bed's block entity, so a
+ * bed's foot, which Java draws in its dye's color, is colored from the block entity.
  */
 import { hasSturdyTopFace } from '@jsprismarine/engine-systems';
 import {
     BLOCK_PROPERTY_VERSIONS,
     bedrockBlockPropertiesOf,
+    bedrockBlockEntityDyeIndexOf,
     bedrockBlockStateToJava,
     blockPropertiesOfRelease,
-    javaBlockFluidKindOf
+    javaBlockFluidKindOf,
+    javaBlockOfBedrockDyeIndex,
+    javaBlockStateToBedrock,
+    javaDyeColorAt
 } from '@jsprismarine/mapping';
-import type { JavaBlockFluidKind } from '@jsprismarine/mapping';
+import type { BedrockBlockProperties, JavaBlockFluidKind, ReleaseBlockProperties } from '@jsprismarine/mapping';
 
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
 import { BlockStateSchemas } from '../block/state/BlockStateSchema';
+import { Bed } from '../blockentity/BlockEntities';
 import type Chunk from './chunk/Chunk';
 import { MapColors, mapColorIdOf } from './mapColors';
 import type { MapColumn, MapTerrain } from './mapRender';
@@ -31,6 +39,11 @@ interface MapBlockFacts {
     readonly waterloggedColorId: number;
     readonly fluid: JavaBlockFluidKind;
     readonly sturdyTop: boolean;
+    /**
+     * The color for each index a bed's block entity can hold, when the state is drawn in its
+     * dye's color: a bed's foot. Bedrock's one bed stands for Java's sixteen.
+     */
+    readonly dyeColorIds?: readonly number[];
 }
 
 /** The color a fluid is drawn with, its legacy block's: water's, and lava's, which is fire. */
@@ -47,6 +60,47 @@ const NOTHING: MapBlockFacts = {
     waterloggedColorId: MapColors.none.id,
     fluid: 'empty',
     sturdyTop: false
+};
+
+/** The dye words longest first, so `light_blue_bed` reads as light blue rather than blue. */
+const DYE_WORDS = Array.from({ length: 16 }, (_, index) => javaDyeColorAt(index))
+    .filter((dye) => dye !== undefined)
+    .sort((a, b) => b.length - a.length);
+
+/** The dye a Java block is named for, such as `red` for `minecraft:red_bed`. */
+const dyeOf = (javaBlock: string): string | undefined =>
+    DYE_WORDS.find((dye) => javaBlock.startsWith(`minecraft:${dye}_`));
+
+/** The map color of a dye in a release: its concrete's, which Java registers with the dye's own map color. */
+const dyeColorOf = (table: ReleaseBlockProperties, dye: string): string | undefined => {
+    const mapped = javaBlockStateToBedrock(`minecraft:${dye}_concrete`);
+    if (mapped.kind !== 'mapped') return undefined;
+    const { name, states } = mapped.bedrock;
+    return (table.propertiesOf(name, states) ?? bedrockBlockPropertiesOf(name, states))?.mapColor;
+};
+
+/**
+ * The colors a block state takes by the dye index its block entity holds, or undefined when the
+ * state's color does not come from its dye.
+ *
+ * Bedrock's `bed` stands for Java's sixteen beds, and the table holds the color of the one the
+ * state maps onto. A state whose color is that bed's dye color, its foot, is drawn in the dye the
+ * block entity names; its head is wool whatever the dye.
+ */
+const dyeColorIdsOf = (
+    table: ReleaseBlockProperties,
+    name: string,
+    javaBlock: string,
+    properties: BedrockBlockProperties | undefined
+): readonly number[] | undefined => {
+    if (properties === undefined || bedrockBlockEntityDyeIndexOf(javaBlock, name) === undefined) return undefined;
+    const dye = dyeOf(javaBlock);
+    if (dye === undefined || dyeColorOf(table, dye) !== properties.mapColor) return undefined;
+
+    return Array.from({ length: 16 }, (_, index) => {
+        const indexDye = dyeOf(javaBlockOfBedrockDyeIndex(name, index) ?? '');
+        return mapColorIdOf((indexDye === undefined ? undefined : dyeColorOf(table, indexDye)) ?? properties.mapColor);
+    });
 };
 
 let factsRevision = -1;
@@ -89,6 +143,8 @@ const factsOfRelease = (release: string): ((runtimeId: number) => MapBlockFacts)
                 table.propertiesOf(state.name, state.properties) ??
                 bedrockBlockPropertiesOf(state.name, state.properties);
             const colorId = mapColorIdOf(properties?.mapColor ?? 'none');
+            const dyeColorIds =
+                mapped.kind === 'mapped' ? dyeColorIdsOf(table, state.name, mapped.java.name, properties) : undefined;
             found = {
                 colorId,
                 waterloggedColorId:
@@ -96,7 +152,8 @@ const factsOfRelease = (release: string): ((runtimeId: number) => MapBlockFacts)
                         ? colorId
                         : mapColorIdOf(properties.waterloggedMapColor),
                 fluid: mapped.kind === 'mapped' ? javaBlockFluidKindOf(mapped.java) : 'empty',
-                sturdyTop: hasSturdyTopFace({ name: state.name, states: state.properties })
+                sturdyTop: hasSturdyTopFace({ name: state.name, states: state.properties }),
+                ...(dyeColorIds === undefined ? {} : { dyeColorIds })
             };
         }
         facts.set(runtimeId, found);
@@ -150,6 +207,10 @@ export const mapTerrainOf = (world: MapWorld, release: string = BLOCK_PROPERTY_V
 
         let waterDepth = 0;
         let colorId = block.colorId;
+        if (block.dyeColorIds !== undefined) {
+            const entity = chunk.getBlockEntity(x, columnY, z);
+            if (entity instanceof Bed) colorId = block.dyeColorIds[entity.getColor()] ?? colorId;
+        }
         if (columnY > minY && block.fluid !== 'empty') {
             let solidY = columnY - 1;
             let below: MapBlockFacts;
