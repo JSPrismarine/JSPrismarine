@@ -8,7 +8,8 @@
  * and the advancement triggers still take. It stays until they read the intent.
  */
 import type { World } from '../../world/World';
-import type { ViewableEntity } from '../predicateView';
+import { viewablePlayerState } from '../predicateView';
+import type { ViewableEntity, ViewablePlayer } from '../predicateView';
 import { DamageCause, damageCauseOf } from '../DamageCause';
 import { DamageSource } from '../DamageSource';
 import { clientOwnsMovement } from '../playerOverlay';
@@ -143,8 +144,13 @@ export const legacySourceOfIntent = (world: World, intent: DamageIntent): Damage
     });
 };
 
-/** A data-driven entity as the enchantment and predicate rules read a victim. */
-export const viewableDataEntity = (entity: DataEntity): ViewableEntity => ({
+/**
+ * A data-driven entity as the enchantment and predicate rules read a victim.
+ *
+ * @param player - The store player the entity belongs to, when it is one, whose bars the view
+ *   reads.
+ */
+export const viewableDataEntity = (entity: DataEntity, player?: ViewablePlayer): ViewableEntity => ({
     getType: () => entity.identifier,
     getPosition: () => ({
         getX: () => entity.position.x,
@@ -153,5 +159,6 @@ export const viewableDataEntity = (entity: DataEntity): ViewableEntity => ({
     }),
     isOnFire: () => entity.body.conditions.has('on_fire'),
     isOnGround: () => entity.body.conditions.has('on_ground'),
-    getStatusEffects: () => [...entity.body.statusEffects.values()]
+    getStatusEffects: () => [...entity.body.statusEffects.values()],
+    ...(player === undefined ? {} : { getPlayerState: () => viewablePlayerState(player) })
 });

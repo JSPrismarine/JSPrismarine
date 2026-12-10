@@ -15,28 +15,19 @@
  */
 import type { EntityView } from '@jsprismarine/predicates';
 
-import { getGametypeName } from '@jsprismarine/minecraft';
 import type Server from '../Server';
-import { AttributeIds } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import type { ExperienceHolder } from '../entity/Experience';
-import { entityPredicateView } from '../entity/predicateView';
-import type { ViewableEntity, ViewableEquipment } from '../entity/predicateView';
+import { entityPredicateView, viewablePlayerState } from '../entity/predicateView';
+import type { ViewableEntity, ViewableEquipment, ViewablePlayer } from '../entity/predicateView';
 import type { RaisingPlayer } from './raise';
 
 /**
  * What a trigger condition reads of the player an event is about, and what a reward pays into.
  * A recipe reward raises `recipe_unlocked` for the same player, so the player can be raised for.
  */
-export interface AdvancementSubjectPlayer extends ViewableEntity, RaisingPlayer {
+export interface AdvancementSubjectPlayer extends ViewableEntity, ViewablePlayer, RaisingPlayer {
     getEquipment(): ViewableEquipment;
     getServer(): Server;
-    readonly attributes: { getValue(id: string): number };
-    readonly gamemode: number;
-    isSprinting(): boolean;
-    getFood(): number;
-    getSaturation(): number;
-    isSneaking(): boolean;
-    isFlying(): boolean;
     /** Where an experience reward goes. */
     getExperience(): ExperienceHolder;
 }
@@ -54,14 +45,7 @@ export const advancementSubject = (player: AdvancementSubjectPlayer): EntityView
     const view = entityPredicateView(player, {
         equipment: player.getEquipment(),
         tags: player.getServer().getContent().tags,
-        player: {
-            experienceLevel: player.attributes.getValue(AttributeIds.PlayerLevel),
-            gameMode: getGametypeName(player.gamemode),
-            food: { level: player.getFood(), saturation: player.getSaturation() },
-            sneaking: player.isSneaking(),
-            sprinting: player.isSprinting(),
-            flying: player.isFlying()
-        }
+        player: viewablePlayerState(player)
     });
 
     players.set(view, player);

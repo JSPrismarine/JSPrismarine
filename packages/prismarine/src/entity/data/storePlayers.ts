@@ -43,7 +43,8 @@ import { cancelMeal } from '../playerMeal';
 import { clientOwnsMovement, PLAYER_IDENTIFIER } from '../playerOverlay';
 import { PORTAL_COOLDOWN_TICKS, PORTAL_TRANSITION_TICKS } from '../PortalContact';
 import type { StatusEffect } from '../StatusEffect';
-import type { ViewableEquipment } from '../predicateView';
+import { viewablePlayerState } from '../predicateView';
+import type { ViewableEquipment, ViewablePlayerState } from '../predicateView';
 import type { EntityBox } from './facts';
 import { StorePlayer } from '../storePlayer';
 import type { StorePlayerIdentity } from '../storePlayer';
@@ -317,6 +318,11 @@ export class StorePlayerActor extends StoreActor implements ShownPlayer {
     /** What the player holds and wears, from its inventory. */
     public override getEquipment(): ViewableEquipment {
         return this.player.getInventory().getEquipment();
+    }
+
+    /** The player's bars, which a predicate view reads its `minecraft:flags` and player fields from. */
+    public getPlayerState(): ViewablePlayerState {
+        return viewablePlayerState(this.player);
     }
 
     /** @inheritdoc */
