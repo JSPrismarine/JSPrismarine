@@ -61,13 +61,20 @@ export interface ExchangeDriver {
      * afterwards, and recording carries on across the restart.
      */
     restart(): Promise<void>;
+    /**
+     * Disconnects the player and joins it back on the same server, so what follows meets a player
+     * entity that has just joined: a server keeps per-entity state a scenario cannot undo with
+     * commands, such as the seat values it sends a rider only when they change. `client` and
+     * `world` name the new connection afterwards, and recording carries on across it.
+     */
+    rejoin(): Promise<void>;
 }
 
 /**
  * A server's side of an exchange, which {@link runExchange} drives a scenario through. Its `wait`
  * reports the watcher's input each tick too, while one is joined.
  */
-export interface ExchangeHost extends Omit<ExchangeDriver, 'record' | 'watcher' | 'restart'> {
+export interface ExchangeHost extends Omit<ExchangeDriver, 'record' | 'watcher' | 'restart' | 'rejoin'> {
     /** Joins a second player and waits until it has spawned. */
     joinWatcher(): Promise<ExchangeWatcher>;
     /** Takes the watcher out of the world again. */
@@ -78,6 +85,12 @@ export interface ExchangeHost extends Omit<ExchangeDriver, 'record' | 'watcher' 
      * has already left; {@link runExchange} joins it back.
      */
     restart(): Promise<void>;
+    /**
+     * Disconnects the player and joins it back on the same server, after which `client` and
+     * `world` name the new connection. The watcher has already left; {@link runExchange} joins it
+     * back.
+     */
+    rejoin(): Promise<void>;
 }
 
 /** What a scenario's watcher records: the packets it is about, as {@link ExchangeScenario.subjects} names them for the player. */
@@ -117,6 +130,37 @@ export interface ExchangeScenario {
      * settle ticks, so the scenarios after it run with the one player again.
      */
     readonly watcher?: ExchangeWatching;
+    /**
+     * Whether the player joins again before the steps, for a scenario that has to start from a
+     * player entity that never did anything, such as a ride: see {@link ExchangeLeftover}.
+     */
+    readonly rejoins?: boolean;
+}
+
+/**
+ * A kind of state a server keeps for a connected player and sends only changes of, which no
+ * scenario may start recording from: what one scenario left would change what the next is sent.
+ * {@link runExchange} follows each from the packets the player is sent, and a rejoin starts it
+ * over, since the player's new entity carries none.
+ */
+export interface ExchangeLeftover {
+    /** What it is, as the error names it, such as `a seat from an earlier ride`. */
+    readonly what: string;
+    /**
+     * Whether the server saves it with the player, so a rejoin or a restart keeps it: a spawn
+     * point does, and the new connection is told it before it is followed, so it carries over
+     * until a packet clears it. A ride's seat is the entity's, and a new connection has none.
+     */
+    readonly persists?: boolean;
+    /** The packet that leaves or clears it, and the fields read from it, as a scenario names them. */
+    readonly packet: string;
+    readonly fields: readonly string[];
+    /**
+     * Whether a packet leaves the state behind, true, or clears it, false; undefined for one
+     * about something else.
+     * @param ownRuntimeId - The player's own runtime id.
+     */
+    leaves(fields: Readonly<Record<string, unknown>>, payload: unknown, ownRuntimeId: bigint): boolean | undefined;
 }
 
 /** One packet a server sent, as an exchange compares it. */
@@ -271,14 +315,83 @@ const recordInto = (
     };
 };
 
+/** What one client was left with, as {@link followLeftovers} keeps it. */
+interface LeftoverLedger {
+    /** The leftovers followed on the client, each once, whichever call asked for it. */
+    readonly followed: Set<ExchangeLeftover>;
+    /** What the client holds now, by {@link ExchangeLeftover.what}. */
+    readonly left: Set<string>;
+    /** What a packet cleared since the scenario now running started, by what. */
+    readonly cleared: Set<string>;
+}
+
+/** Each client's ledger, since it joined or since it was first watched. */
+const ledgers = new WeakMap<Client, LeftoverLedger>();
+
+/**
+ * Follows `leftovers` on `client` for as long as it is connected, from now on, and returns its
+ * ledger. A client already followed keeps its ledger, and a leftover it does not follow yet joins
+ * it. A new client takes over what `carried`, the ledger of the connection it replaces, held of a
+ * leftover that persists.
+ */
+const followLeftovers = (
+    client: Client,
+    leftovers: readonly ExchangeLeftover[],
+    carried?: LeftoverLedger
+): LeftoverLedger => {
+    let ledger = ledgers.get(client);
+    if (ledger === undefined) {
+        const persisting = new Set(leftovers.filter(({ persists }) => persists === true).map(({ what }) => what));
+        const kept = [...(carried?.left ?? [])].filter((what) => persisting.has(what));
+        ledger = { followed: new Set(), left: new Set(kept), cleared: new Set() };
+        ledgers.set(client, ledger);
+    }
+    const { followed, left, cleared } = ledger;
+    for (const leftover of leftovers) {
+        if (followed.has(leftover)) continue;
+        followed.add(leftover);
+        const subjects = { [leftover.packet]: leftover.fields };
+        client.on('packet', ({ packet }: DecodedPacket) => {
+            const own = client.getStartGame()?.runtimeEntityId;
+            if (own === undefined) return;
+            const exchanged = exchangedPacketOf({ subjects }, packet);
+            const leaves = exchanged && leftover.leaves(exchanged.fields, payloadOf(packet), own);
+            if (leaves === true) left.add(leftover.what);
+            else if (leaves === false) {
+                left.delete(leftover.what);
+                cleared.add(leftover.what);
+            }
+        });
+    }
+    return ledger;
+};
+
+/** What {@link runExchange} checks beyond the scenario's own steps. */
+export interface ExchangeChecks {
+    /** The state no scenario may start recording from; none is checked without it. */
+    readonly leftovers?: readonly ExchangeLeftover[];
+}
+
 /**
  * Runs a scenario and returns the packets it is about, from the step it records on to the end of
  * its settle ticks: the player's, and the watcher's for a scenario with one.
  * @param scenario - The scenario.
  * @param host - The server's side of the steps.
+ * @param checks - The leftovers the scenario may not start recording with.
+ * @throws ExchangeLeftover when the player still holds one as the scenario starts recording.
  */
-export const runExchange = async (scenario: ExchangeScenario, host: ExchangeHost): Promise<ExchangeRecording> => {
+export const runExchange = async (
+    scenario: ExchangeScenario,
+    host: ExchangeHost,
+    checks: ExchangeChecks = {}
+): Promise<ExchangeRecording> => {
     checkDecoded(scenario.id, host.client, scenario.subjects);
+    const leftovers = checks.leftovers ?? [];
+    for (const leftover of leftovers) checkDecoded(scenario.id, host.client, { [leftover.packet]: leftover.fields });
+    // The player's connection now, which a restart or a rejoin replaces with a fresh record.
+    const checked = new Set(leftovers.map(({ what }) => what));
+    let ledger = followLeftovers(host.client, leftovers);
+    let inherited: string[] = [];
     const packets: ExchangedPacket[] = [];
     let recording = false;
     let stops: (() => void)[] = [];
@@ -286,6 +399,7 @@ export const runExchange = async (scenario: ExchangeScenario, host: ExchangeHost
     let watched: ExchangedPacket[] | undefined;
     // Listens on the connections the host has now, which a restart replaces.
     const listen = (): void => {
+        ledger = followLeftovers(host.client, leftovers, ledger);
         stops.push(recordInto(host.client, scenario, () => recording, packets));
         if (watcher !== undefined && scenario.watcher !== undefined && watched !== undefined) {
             stops.push(recordInto(watcher.client, scenario.watcher, () => recording, watched));
@@ -299,7 +413,28 @@ export const runExchange = async (scenario: ExchangeScenario, host: ExchangeHost
         watcher = await host.joinWatcher();
         checkDecoded(scenario.id, watcher.client, watching.subjects);
     };
+    // Replaces the connections: the watcher leaves, `replace` makes the player's new one, and the
+    // watcher joins back.
+    const reconnect = async (replace: () => Promise<void>): Promise<void> => {
+        stopListening();
+        if (watcher !== undefined) {
+            await host.leaveWatcher();
+            watcher = undefined;
+        }
+        await replace();
+        if (scenario.watcher !== undefined) await joinWatcher(scenario.watcher);
+        listen();
+    };
     try {
+        if (scenario.rejoins === true) {
+            await host.rejoin();
+            ledger = followLeftovers(host.client, leftovers, ledger);
+        }
+        // What the scenarios before this one left, of this call's checks, which the steps may
+        // clear before they record but not record on top of. Once a packet clears it, what the
+        // scenario then sets up itself is its own business.
+        inherited = [...ledger.left].filter((what) => checked.has(what));
+        ledger.cleared.clear();
         if (scenario.watcher !== undefined) {
             await joinWatcher(scenario.watcher);
             watched = [];
@@ -325,18 +460,12 @@ export const runExchange = async (scenario: ExchangeScenario, host: ExchangeHost
             hold: (inputs) => host.hold(inputs),
             until: (condition, what) => host.until(condition, what),
             record: () => {
+                const what = inherited.find((each) => ledger.left.has(each) && !ledger.cleared.has(each));
+                if (what !== undefined) throw new ClientErrors.ExchangeLeftover({ scenario: scenario.id, what });
                 recording = true;
             },
-            restart: async () => {
-                stopListening();
-                if (watcher !== undefined) {
-                    await host.leaveWatcher();
-                    watcher = undefined;
-                }
-                await host.restart();
-                if (scenario.watcher !== undefined) await joinWatcher(scenario.watcher);
-                listen();
-            }
+            restart: () => reconnect(() => host.restart()),
+            rejoin: () => reconnect(() => host.rejoin())
         });
         await host.wait(scenario.settleTicks);
     } finally {

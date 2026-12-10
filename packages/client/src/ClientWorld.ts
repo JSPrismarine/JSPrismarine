@@ -31,6 +31,7 @@ import {
 
 import UpdateSubChunkBlocksPacket from '@jsprismarine/protocol/bedrock/packet/UpdateSubChunkBlocksPacket';
 import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDataPacket';
+import SetSpawnPositionPacket from '@jsprismarine/protocol/bedrock/packet/SetSpawnPositionPacket';
 import UpdateTradePacket from '@jsprismarine/protocol/bedrock/packet/UpdateTradePacket';
 import type { Attribute, ItemStackDescriptorData, NetworkPacket, Text } from '@jsprismarine/protocol';
 import type Client from './Client';
@@ -122,6 +123,7 @@ export default class ClientWorld {
         SetActorDataPacket,
         SetHealthPacket,
         SetPlayerGameTypePacket,
+        SetSpawnPositionPacket,
         SetTitlePacket,
         TextPacket,
         UpdateAttributesPacket,

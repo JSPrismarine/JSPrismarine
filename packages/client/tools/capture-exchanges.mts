@@ -22,7 +22,7 @@ import Client from '../src/Client.ts';
 import ClientWorld from '../src/ClientWorld.ts';
 import type { ExchangeCapture, ExchangeHost } from '../src/exchanges/exchange.ts';
 import { runExchange } from '../src/exchanges/exchange.ts';
-import { EXCHANGE_SCENARIOS, EXCHANGE_SETUP } from '../src/exchanges/scenarios.ts';
+import { EXCHANGE_LEFTOVERS, EXCHANGE_SCENARIOS, EXCHANGE_SETUP } from '../src/exchanges/scenarios.ts';
 import { waitForSignaling } from '../src/exchanges/waitForSignaling.ts';
 import { playerAuthInput } from '../src/playerAuthInput.ts';
 
@@ -207,6 +207,11 @@ const driver: ExchangeHost = {
         for (const line of EXCHANGE_SETUP) await command(line);
         player = joined(NAME);
         await connect(player, 'the client was never placed after the restart');
+    },
+    rejoin: async () => {
+        player.client.disconnect('the player joins again');
+        player = joined(NAME);
+        await connect(player, 'the client was never placed after it joined again');
     }
 };
 
@@ -236,7 +241,7 @@ await mkdir(out, { recursive: true });
 for (const scenario of EXCHANGE_SCENARIOS) {
     if (only.size > 0 && !only.has(scenario.id)) continue;
     console.log(`  exchange ${scenario.id}`);
-    const { packets, watched } = await runExchange(scenario, driver);
+    const { packets, watched } = await runExchange(scenario, driver, { leftovers: EXCHANGE_LEFTOVERS });
     const capture: ExchangeCapture = {
         scenario: scenario.id,
         protocolVersion,

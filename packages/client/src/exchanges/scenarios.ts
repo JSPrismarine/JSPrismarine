@@ -37,6 +37,7 @@ import InteractPacket, { InteractAction } from '@jsprismarine/protocol/bedrock/p
 import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
 import SetActorLinkPacket from '@jsprismarine/protocol/bedrock/packet/SetActorLinkPacket';
+import { SpawnPositionType } from '@jsprismarine/protocol/bedrock/packet/SetSpawnPositionPacket';
 import PurchaseReceiptPacket from '@jsprismarine/protocol/bedrock/packet/PurchaseReceiptPacket';
 import PlayerToggleCrafterSlotRequestPacket from '@jsprismarine/protocol/bedrock/packet/PlayerToggleCrafterSlotRequestPacket';
 import ItemStackRequestPacket from '@jsprismarine/protocol/bedrock/packet/ItemStackRequestPacket';
@@ -46,7 +47,7 @@ import type { ItemStackDescriptorData, ItemStackRequest } from '@jsprismarine/pr
 
 import type Client from '../Client';
 import type { DecodedPacket } from '../net/ClientPacketRegistry';
-import type { ExchangeDriver, ExchangedPacket, ExchangeScenario } from './exchange';
+import type { ExchangeDriver, ExchangedPacket, ExchangeLeftover, ExchangeScenario } from './exchange';
 
 /** How far a player's eyes are above its feet. */
 const EYE_HEIGHT = 1.62;
@@ -57,6 +58,9 @@ const FEET_ROUNDING = 1e-3;
 /** The Overworld's and the Nether's `Dimension ID`. */
 const OVERWORLD = 0;
 const NETHER = 1;
+
+/** The world spawn every run sets, at the flat world's surface. */
+const WORLD_SPAWN = { x: 0, y: -60, z: 0 } as const;
 
 /** The block position a packet carries for an action that concerns no block. */
 const NO_BLOCK = { x: 0, y: 0, z: 0 };
@@ -1167,44 +1171,53 @@ const death: ExchangeScenario = {
     }
 };
 
+/** What a respawn exchange compares: the server's `Respawn` states and what brings the player back. */
+const RESPAWN_SUBJECTS = {
+    RespawnPacket: ['state', 'runtimeEntityId'],
+    SetHealthPacket: ['health'],
+    PlayStatusPacket: ['status'],
+    ChangeDimensionPacket: ['dimension']
+} as const;
+
+/**
+ * The client's two halves of a respawn from the death screen, recorded from the first: it says it
+ * is ready, waits to be told where it comes back, presses the button and waits to be alive.
+ */
+const respawnFromDeathScreen = async (driver: ExchangeDriver): Promise<void> => {
+    // The retail death screen ignores clicks for a moment after it opens.
+    await driver.wait(30);
+    const runtimeEntityId = driver.client.getStartGame()?.runtimeEntityId ?? 0n;
+    driver.record();
+    await driver.client.getSession().send(
+        new RespawnPacket({
+            position: NO_BLOCK,
+            state: PlayerRespawnState.CLIENT_READY_TO_SPAWN,
+            runtimeEntityId
+        })
+    );
+    await driver.until(
+        () => driver.world.getRespawnState() === PlayerRespawnState.READY_TO_SPAWN,
+        'the server never said where the player respawns'
+    );
+    await driver.client.getSession().send(
+        new PlayerActionPacket({
+            runtimeEntityId,
+            action: PlayerActionType.Respawn,
+            blockPosition: NO_BLOCK,
+            resultPosition: NO_BLOCK,
+            blockFace: 0
+        })
+    );
+    await driver.until(() => (driver.world.health() ?? 0) > 0, 'the player never came back to life');
+};
+
 /** The respawn that ends a death: the client's two halves and the server's answers. */
 const respawn: ExchangeScenario = {
     id: 'respawn',
     description: 'A dead player readies its respawn and presses the button.',
-    subjects: {
-        RespawnPacket: ['state', 'runtimeEntityId'],
-        SetHealthPacket: ['health'],
-        PlayStatusPacket: ['status'],
-        ChangeDimensionPacket: ['dimension']
-    },
+    subjects: RESPAWN_SUBJECTS,
     settleTicks: 20,
-    run: async (driver) => {
-        // The retail death screen ignores clicks for a moment after it opens.
-        await driver.wait(30);
-        const runtimeEntityId = driver.client.getStartGame()?.runtimeEntityId ?? 0n;
-        driver.record();
-        await driver.client.getSession().send(
-            new RespawnPacket({
-                position: NO_BLOCK,
-                state: PlayerRespawnState.CLIENT_READY_TO_SPAWN,
-                runtimeEntityId
-            })
-        );
-        await driver.until(
-            () => driver.world.getRespawnState() === PlayerRespawnState.READY_TO_SPAWN,
-            'the server never said where the player respawns'
-        );
-        await driver.client.getSession().send(
-            new PlayerActionPacket({
-                runtimeEntityId,
-                action: PlayerActionType.Respawn,
-                blockPosition: NO_BLOCK,
-                resultPosition: NO_BLOCK,
-                blockFace: 0
-            })
-        );
-        await driver.until(() => (driver.world.health() ?? 0) > 0, 'the player never came back to life');
-    }
+    run: respawnFromDeathScreen
 };
 
 /**
@@ -1282,26 +1295,41 @@ const sleepThroughNight: ExchangeScenario = {
     },
     settleTicks: 20,
     run: async (driver) => {
-        const { foot, head } = await placeBed(driver);
-        await driver.command('gamerule doDaylightCycle true');
-        await driver.command('time set 18000');
-        await driver.wait(20);
-        // Awake, as the player is before the click.
-        sleeperState = { [SLEEPER_DATA[0]]: false, [SLEEPER_DATA[1]]: 0 };
-        driver.record();
-        await clickBlock(driver, foot);
-        // A retail client draws its player in the bed and reports it there, rather than where it
-        // stood. Its input from where it stood reads to a server as getting up: Bedrock
-        // Dedicated Server wakes it on the next tick.
-        const standing = driver.world.getPosition();
-        await driver.wait(2);
-        driver.world.setPosition({ x: head.x + 0.5, y: head.y + BED_HEIGHT + EYE_HEIGHT, z: head.z + 0.5 });
-        await driver.wait(NIGHT_SKIP_TICKS);
-        if (standing !== undefined) driver.world.setPosition(standing);
-        await driver.wait(20);
-        await driver.command('gamerule doDaylightCycle false');
-        await removeBed(driver, { foot, head });
+        const bed = await placeBed(driver);
+        await sleepUntilMorning(driver, bed, () => {
+            // Awake, as the player is before the click.
+            sleeperState = { [SLEEPER_DATA[0]]: false, [SLEEPER_DATA[1]]: 0 };
+            driver.record();
+        });
+        await removeBed(driver, bed);
+        await clearSpawnPoint(driver);
     }
+};
+
+/**
+ * Lies the player down in `bed` at midnight with the daylight cycle running, as a night's skip
+ * needs, and lets it sleep until the skip wakes it. `beforeClick` runs just before the click.
+ */
+const sleepUntilMorning = async (
+    driver: ExchangeDriver,
+    { foot, head }: PlacedBed,
+    beforeClick: () => void = () => {}
+): Promise<void> => {
+    await driver.command('gamerule doDaylightCycle true');
+    await driver.command('time set 18000');
+    await driver.wait(20);
+    beforeClick();
+    await clickBlock(driver, foot);
+    // A retail client draws its player in the bed and reports it there, rather than where it
+    // stood. Its input from where it stood reads to a server as getting up: Bedrock
+    // Dedicated Server wakes it on the next tick.
+    const standing = driver.world.getPosition();
+    await driver.wait(2);
+    driver.world.setPosition({ x: head.x + 0.5, y: head.y + BED_HEIGHT + EYE_HEIGHT, z: head.z + 0.5 });
+    await driver.wait(NIGHT_SKIP_TICKS);
+    if (standing !== undefined) driver.world.setPosition(standing);
+    await driver.wait(20);
+    await driver.command('gamerule doDaylightCycle false');
 };
 
 /** A player right-clicks a bed by day, which no server lets it sleep in. */
@@ -1324,6 +1352,54 @@ const bedByDay: ExchangeScenario = {
         await clickBlock(driver, bed.foot);
         await driver.wait(20);
         await removeBed(driver, bed);
+        await clearSpawnPoint(driver);
+    }
+};
+
+/**
+ * A respawn after the player's bed is gone. The player sleeps through a night in a bed raised a
+ * block off the ground, which sets its spawn there; the bed is taken away and another put in its place, which the player
+ * clicks by day, and that records where it stands beside the bed. That bed is taken away too,
+ * and the player dies and respawns. Every pinned server tries the recorded spot first and then
+ * falls back to the world spawn, and says so with a `Respawn(SearchingForSpawn)` for each. Without
+ * the sleep, or without the click, no spot is recorded, and the loss sends the world spawn alone,
+ * as `respawn` does.
+ * @bdsSee respawn-at-lost-bed
+ */
+/**
+ * The height the lost bed stands at: a block above the ground, on a stone of its own, so the spot
+ * beside it has no floor. The pinned servers record that spot as the scenario needs on a bed at
+ * this height; with the bed on the ground, the same steps record none, which is where the player
+ * stands after a respawn has put it on the ground
+ * ([#4328](https://github.com/JSPrismarine/JSPrismarine/issues/4328)).
+ */
+const RAISED_BED_Y = WORLD_SPAWN.y + 1;
+
+const respawnAtLostBed: ExchangeScenario = {
+    id: 'respawn-at-lost-bed',
+    description:
+        'A player sleeps in a bed, clicks another in its place by day, that bed is taken away, and the player dies and respawns.',
+    subjects: RESPAWN_SUBJECTS,
+    settleTicks: 20,
+    run: async (driver) => {
+        const slept = await placeBed(driver, RAISED_BED_Y);
+        await sleepUntilMorning(driver, slept);
+        await removeBed(driver, slept);
+        await driver.wait(20);
+        // Another bed in its place, clicked by day.
+        const bed = await placeBed(driver, RAISED_BED_Y);
+        await driver.command('time set noon');
+        await driver.wait(20);
+        await clickBlock(driver, bed.foot);
+        await driver.wait(20);
+        await removeBed(driver, bed);
+        await driver.command(`kill ${driver.name}`);
+        await driver.until(
+            () => driver.world.getRespawnState() === PlayerRespawnState.SEARCHING_FOR_SPAWN,
+            'the death screen never opened'
+        );
+        await respawnFromDeathScreen(driver);
+        await clearSpawnPoint(driver);
     }
 };
 
@@ -1337,11 +1413,15 @@ interface PlacedBed {
  * Puts a bed right in front of the player, its foot a block away and facing south, so its head
  * lies a block further on, on stone.
  */
-const placeBed = async (driver: ExchangeDriver): Promise<PlacedBed> => {
-    const foot = inFront(driver, 1);
+const placeBed = async (driver: ExchangeDriver, y?: number): Promise<PlacedBed> => {
+    const front = inFront(driver, 1);
+    const foot = y === undefined ? front : { ...front, y };
     const head = { ...foot, z: foot.z + 1 };
     ownRuntimeId = driver.client.getStartGame()?.runtimeEntityId;
     await driver.command(`fill ${foot.x} ${foot.y - 1} ${foot.z} ${head.x} ${head.y - 1} ${head.z} minecraft:stone`);
+    // Room for both halves: an earlier scenario's support may stand where the bed goes, such as
+    // a bed's stone after a respawn has stood the player a block lower.
+    await driver.command(`fill ${foot.x} ${foot.y} ${foot.z} ${head.x} ${head.y} ${head.z} minecraft:air`);
     // Placed from the hand, the way a player does, since that is what builds both halves:
     // Bedrock Dedicated Server's `setblock` and `fill` place one half and refuse the other.
     await driver.command(`replaceitem entity ${driver.name} slot.hotbar 0 minecraft:bed 1`);
@@ -1361,6 +1441,16 @@ const placeBed = async (driver: ExchangeDriver): Promise<PlacedBed> => {
 const removeBed = async (driver: ExchangeDriver, { foot, head }: PlacedBed): Promise<void> => {
     await driver.command(`fill ${foot.x} ${foot.y} ${foot.z} ${head.x} ${head.y} ${head.z} minecraft:air`);
     await driver.command(`replaceitem entity ${driver.name} slot.hotbar 0 minecraft:air`);
+};
+
+/**
+ * Clears the spawn point a bed gave the player, which a death would otherwise try first.
+ * `clearspawnpoint` tells the client nothing, so the point is first moved to the world spawn,
+ * which the client is told, and then cleared.
+ */
+const clearSpawnPoint = async (driver: ExchangeDriver): Promise<void> => {
+    await driver.command(`spawnpoint ${driver.name} ${WORLD_SPAWN.x} ${WORLD_SPAWN.y} ${WORLD_SPAWN.z}`);
+    await driver.command(`clearspawnpoint ${driver.name}`);
 };
 
 /** The player's own runtime id while a bed scenario runs, which its `keeps` reads. */
@@ -1406,7 +1496,7 @@ export const EXCHANGE_SETUP: readonly string[] = [
     'gamerule doWeatherCycle false',
     'gamerule domobspawning false',
     'gamerule spawnradius 0',
-    'setworldspawn 0 -60 0'
+    `setworldspawn ${WORLD_SPAWN.x} ${WORLD_SPAWN.y} ${WORLD_SPAWN.z}`
 ];
 
 /** The attribute Speed and Slowness change. */
@@ -1673,6 +1763,7 @@ const rideBoat: ExchangeScenario = {
     description: 'A player gets into an oak boat on the ground, sits a second and gets out.',
     subjects: RIDE_SUBJECTS,
     keeps: keepsRide,
+    rejoins: true,
     settleTicks: 10,
     run: async (driver) => {
         const at = inFront(driver);
@@ -1765,6 +1856,7 @@ const rowBoat: ExchangeScenario = {
     description: 'A player in an oak boat rows with the left paddle, then both, then lets go.',
     subjects: { SetActorDataPacket: ROW_FIELDS, AnimatePacket: ['action', 'data'] },
     keeps: keepsRow,
+    rejoins: true,
     settleTicks: 10,
     run: async (driver) => {
         const at = inFront(driver);
@@ -1799,6 +1891,7 @@ const rowBoatWatched: ExchangeScenario = {
         },
         keeps: (exchanged, payload) => keepsRowIn(watchedRowState, exchanged, payload)
     },
+    rejoins: true,
     settleTicks: 10,
     run: async (driver) => {
         const { watcher } = driver;
@@ -1826,6 +1919,7 @@ const rideMinecart: ExchangeScenario = {
     description: 'A player gets into a minecart on a rail, sits a second and gets out.',
     subjects: RIDE_SUBJECTS,
     keeps: keepsRide,
+    rejoins: true,
     settleTicks: 10,
     run: async (driver) => {
         const at = inFront(driver);
@@ -1848,6 +1942,7 @@ const ridePig: ExchangeScenario = {
     description: 'A player saddles a pig, climbs on, sits a second and gets off.',
     subjects: RIDE_SUBJECTS,
     keeps: keepsRide,
+    rejoins: true,
     settleTicks: 10,
     run: async (driver) => {
         const at = inFront(driver);
@@ -2043,6 +2138,7 @@ const rideHorse: ExchangeScenario = {
         ...MOVE_ANSWER
     },
     keeps: keepsHorse,
+    rejoins: true,
     settleTicks: 10,
     run: async (driver) => {
         const at = inFront(driver);
@@ -2213,6 +2309,7 @@ const chestDonkey: ExchangeScenario = {
     description: "A player gives a tamed donkey a chest, rides it and puts dirt in its screen's slots.",
     subjects: { ...CHESTED_SUBJECTS, InventoryContentPacket: ['items.length'] },
     keeps: keepsHorse,
+    rejoins: true,
     settleTicks: 10,
     run: chestedMount('donkey', [1, 15, 0, 16])
 };
@@ -2229,6 +2326,7 @@ const chestLlama: ExchangeScenario = {
     description: "A player gives a tamed llama a chest, rides it and puts dirt in its screen's slots.",
     subjects: CHESTED_SUBJECTS,
     keeps: keepsHorse,
+    rejoins: true,
     settleTicks: 10,
     run: chestedMount('llama', [1, 0])
 };
@@ -2271,6 +2369,7 @@ const rearHorse: ExchangeScenario = {
         subjects: { SetActorDataPacket: [`metadata.flag${ActorFlags.STANDING}`] },
         keeps: keepsMountFlag('watcher', ActorFlags.STANDING)
     },
+    rejoins: true,
     settleTicks: 10,
     run: async (driver) => {
         const rider = driver.client.getStartGame()?.runtimeEntityId ?? 0n;
@@ -2314,6 +2413,7 @@ const dashCamel: ExchangeScenario = {
         subjects: { SetActorDataPacket: [`metadata.flag${ActorFlags.HAS_DASH_COOLDOWN}`] },
         keeps: keepsMountFlag('watcher', ActorFlags.HAS_DASH_COOLDOWN)
     },
+    rejoins: true,
     settleTicks: 10,
     run: async (driver) => {
         const rider = driver.client.getStartGame()?.runtimeEntityId ?? 0n;
@@ -2423,7 +2523,12 @@ const subClientJoin: ExchangeScenario = {
     async run(driver) {
         // The split screen player spawns at the world's spawn, and the primary has to be near it to
         // be shown it: the scenarios before this one may have left it elsewhere, even in the Nether.
-        await driver.command(`execute in overworld run tp ${driver.name} 0 -60 0`);
+        // Selected from every dimension, then teleported in the Overworld: Bedrock Dedicated
+        // Server's `execute in overworld run tp <name>` found no player in about half the full runs
+        // while it stood in the Nether.
+        await driver.command(
+            `execute as @a[name=${driver.name}] in overworld run tp @s ${WORLD_SPAWN.x} ${WORLD_SPAWN.y} ${WORLD_SPAWN.z}`
+        );
         await driver.until(
             () => driver.world.getDimension() === OVERWORLD && driver.client.getDimensionChange().getPending() === null,
             'the primary never got back to the spawn'
@@ -2476,6 +2581,8 @@ const emoteLists: ExchangeScenario = {
     description: 'A player and a watcher equip emotes, some new, some seen before, some refused.',
     subjects: EMOTE_LIST_SUBJECTS,
     watcher: { subjects: EMOTE_LIST_SUBJECTS },
+    // After the rides, whose seat the player still carries.
+    rejoins: true,
     settleTicks: 10,
     run: async (driver) => {
         const { watcher } = driver;
@@ -2624,6 +2731,79 @@ const aimAssist: ExchangeScenario = {
     }
 };
 
+/** The seat values a ride leaves on its rider: the seat's offset and its hold on the rider's rotation. */
+const SEAT_DATA = [
+    `metadata.${SEAT_OFFSET}`,
+    `metadata.${ActorDataID.SEAT_LOCK_PASSENGER_ROTATION}`,
+    `metadata.${ActorDataID.SEAT_LOCK_PASSENGER_ROTATION_DEGREES}`,
+    `metadata.${ActorDataID.SEAT_ROTATION_OFFSET}`,
+    `metadata.${ActorDataID.SEAT_ROTATION_OFFSET_DEGREES}`
+] as const;
+
+/** Whether a value is what a player that never rode holds: zero, or a vector of zeros. */
+const unset = (value: unknown): boolean =>
+    value === 0 || (typeof value === 'object' && value !== null && Object.values(value).every((each) => each === 0));
+
+/** What a `SetSpawnPosition` says of where the player comes back and the block that holds it. */
+const SPAWN_FIELDS = [
+    'type',
+    'position.x',
+    'position.y',
+    'position.z',
+    'blockPosition.x',
+    'blockPosition.y',
+    'blockPosition.z'
+] as const;
+
+/** The block position a `SetSpawnPosition` names when no block holds the point. */
+const NO_SPAWN_BLOCK = -(2 ** 31);
+
+/** Whether a `SetSpawnPosition`'s position at `key` is the world spawn. */
+const atWorldSpawn = (fields: Readonly<Record<string, unknown>>, key: string): boolean =>
+    fields[`${key}.x`] === WORLD_SPAWN.x &&
+    fields[`${key}.y`] === WORLD_SPAWN.y &&
+    fields[`${key}.z`] === WORLD_SPAWN.z;
+
+/** Whether a `SetSpawnPosition`'s block position at `key` names no block. */
+const heldByNoBlock = (fields: Readonly<Record<string, unknown>>, key: string): boolean =>
+    [`${key}.x`, `${key}.y`, `${key}.z`].every((field) => fields[field] === NO_SPAWN_BLOCK);
+
+/**
+ * The state no scenario may start recording from, since a server keeps it for the player and an
+ * earlier scenario's would change what a later one is sent. A scenario that leaves one resets it:
+ * a ride's seat by joining the player again, a bed's spawn point by moving it to the world spawn,
+ * which the client is told, and clearing it.
+ */
+export const EXCHANGE_LEFTOVERS: readonly ExchangeLeftover[] = [
+    {
+        // Bedrock Dedicated Server sends a rider only the seat values that changed since its last
+        // ride and leaves them on the dismount, so a ride after another is sent fewer.
+        // @bdsSee ride-horse
+        what: 'a seat from an earlier ride',
+        packet: 'SetActorDataPacket',
+        fields: SEAT_DATA,
+        leaves: (fields, payload, own) => {
+            if (Reflect.get(Object(payload), 'runtimeEntityId') !== own) return undefined;
+            const sent = SEAT_DATA.map((field) => fields[field]).filter((value) => value !== undefined);
+            return sent.length === 0 ? undefined : !sent.every(unset);
+        }
+    },
+    {
+        // A death with a bed spawn behind it is answered differently: see `respawn-at-lost-bed`.
+        what: 'a spawn point of its own',
+        persists: true,
+        packet: 'SetSpawnPositionPacket',
+        fields: SPAWN_FIELDS,
+        // A point at the world spawn that no block holds is the world spawn again: what
+        // `spawnpoint` at the world spawn sends, as a block position of the lowest int32s.
+        leaves: (fields) =>
+            fields['type'] !== SpawnPositionType.PlayerRespawn
+                ? undefined
+                : !atWorldSpawn(fields, 'position') ||
+                  !(atWorldSpawn(fields, 'blockPosition') || heldByNoBlock(fields, 'blockPosition'))
+    }
+];
+
 /** Every exchange, in the order a capture and a replay run them. */
 export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     openChest,
@@ -2659,6 +2839,7 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     respawn,
     speedAndSlowness,
     launchFirework,
+    placeBoatOnWater,
     rideBoat,
     rowBoat,
     rowBoatWatched,
@@ -2669,11 +2850,11 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     dashCamel,
     chestDonkey,
     chestLlama,
-    placeBoatOnWater,
     emoteLists,
     emoteListsRestart,
     purchaseReceipts,
     aimAssist,
     toTheNether,
-    subClientJoin
+    subClientJoin,
+    respawnAtLostBed
 ];

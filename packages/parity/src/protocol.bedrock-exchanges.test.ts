@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import type { ExchangeCapture, ExchangeHost, ExchangeRecording } from '@jsprismarine/client/exchanges/exchange';
 import { recordingDifferences, runExchange } from '@jsprismarine/client/exchanges/exchange';
 import type { LoopbackPlayer } from '@jsprismarine/client/testing/loopbackServer';
-import { EXCHANGE_SCENARIOS, EXCHANGE_SETUP } from '@jsprismarine/client/exchanges/scenarios';
+import { EXCHANGE_LEFTOVERS, EXCHANGE_SCENARIOS, EXCHANGE_SETUP } from '@jsprismarine/client/exchanges/scenarios';
 import { startLoopbackServer } from '@jsprismarine/client/testing/loopbackServer';
 import { resolveProtocolPolicy } from '@jsprismarine/prismarine/network/codec/ProtocolPolicy';
 import type { PlayerAuthInputData } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
@@ -128,14 +128,21 @@ const replayAt = async (protocol: number): Promise<Replayed[]> => {
                 for (const line of EXCHANGE_SETUP) await jsp.command(line, 'bedrock');
                 player = await jsp.join('ExchangeCapture', protocol);
                 await wait(40);
+            },
+            rejoin: async () => {
+                player.leave();
+                // Long enough for the server to take the player out, as a watcher's leave waits.
+                for (let tick = 0; tick < 20; tick++) await jsp.tick();
+                player = await jsp.join('ExchangeCapture', protocol);
+                await wait(40);
             }
         };
         await wait(40);
         for (const scenario of EXCHANGE_SCENARIOS) {
             const capture = captureOf(protocol, scenario.id);
             // A scenario that threw leaves the world where it stopped, so the ones after it run on.
-            const replay = await runExchange(scenario, driver).catch((error: unknown) =>
-                error instanceof Error ? error : new Error(String(error))
+            const replay = await runExchange(scenario, driver, { leftovers: EXCHANGE_LEFTOVERS }).catch(
+                (error: unknown) => (error instanceof Error ? error : new Error(String(error)))
             );
             results.push({ protocol, scenario, capture, replay });
         }
@@ -178,8 +185,12 @@ const DEFERRED: readonly { readonly scenario: string; readonly shows: string; re
 
 /** Every way a replay differs from its capture, or the one reason it could not be compared. */
 const differencesOf = ({ capture, replay, protocol, scenario }: Replayed): string[] => {
-    if (capture === undefined) return [`no capture at protocol ${protocol}; run dump:bedrock --pass exchanges`];
-    if (replay instanceof Error) return [`the replay stopped: ${replay.message}`];
+    // A replay that stopped says so even without a capture, since what stopped it leaves the
+    // world where it was for every scenario after it.
+    const stopped = replay instanceof Error ? [`the replay stopped: ${replay.message}`] : [];
+    if (capture === undefined)
+        return [`no capture at protocol ${protocol}; run dump:bedrock --pass exchanges`, ...stopped];
+    if (replay instanceof Error) return stopped;
     return recordingDifferences(scenario, capture, replay);
 };
 
