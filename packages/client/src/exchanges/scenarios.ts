@@ -28,6 +28,9 @@ import {
 import { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
 import { PlayerAuthInputData } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
+import ClientCameraAimAssistPacket, {
+    ClientCameraAimAssistAction
+} from '@jsprismarine/protocol/bedrock/packet/ClientCameraAimAssistPacket';
 import ContainerClosePacket from '@jsprismarine/protocol/bedrock/packet/ContainerClosePacket';
 import EmoteListPacket from '@jsprismarine/protocol/bedrock/packet/EmoteListPacket';
 import InteractPacket, { InteractAction } from '@jsprismarine/protocol/bedrock/packet/InteractPacket';
@@ -2556,6 +2559,71 @@ const purchaseReceipts: ExchangeScenario = {
     }
 };
 
+/** What the aim assist scenario compares: every field of the packet that sets or clears it. */
+const AIM_ASSIST_SUBJECTS = {
+    CameraAimAssistPacket: [
+        'presetId',
+        'viewAngle.x',
+        'viewAngle.y',
+        'distance',
+        'targetMode',
+        'action',
+        'showDebugRender'
+    ]
+};
+
+/**
+ * Camera aim assist between `/aimassist` and the client's reports. A client reports whether its
+ * camera allows aim assist, and with which action. Bedrock Dedicated Server sends `/aimassist set`
+ * only to a client whose last report allowed it, and otherwise keeps nothing of the command. It
+ * sends `/aimassist clear` to any client. It answers a report with the clear action, and no other:
+ * with the player's settings when the report allows aim assist and the player has some, and with
+ * a clear otherwise. Settings outlive a report that disallows aim assist.
+ * @bdsSee aim-assist
+ */
+const aimAssist: ExchangeScenario = {
+    id: 'aim-assist',
+    description:
+        'A player gets aim assist by command while its client reports that it allows it, then that it does not.',
+    subjects: AIM_ASSIST_SUBJECTS,
+    settleTicks: 10,
+    run: async (driver) => {
+        const command = async (tail: string): Promise<void> => {
+            await driver.command(`aimassist ${driver.name} ${tail}`);
+            await driver.wait(5);
+        };
+        const report = async (action: ClientCameraAimAssistAction, allowAimAssist: boolean): Promise<void> => {
+            await driver.client.getSession().send(
+                new ClientCameraAimAssistPacket({
+                    cameraPresetId: 'minecraft:third_person',
+                    action,
+                    allowAimAssist
+                })
+            );
+            await driver.wait(10);
+        };
+        const { SET_FROM_CAMERA_PRESET, CLEAR } = ClientCameraAimAssistAction;
+        driver.record();
+        // The client has reported nothing yet, so the command reaches nobody and leaves nothing
+        // for the report after it to be answered with.
+        await command('set 20 20 2');
+        await report(CLEAR, true);
+        await command('set 21 21 3');
+        // The settings stay while the client disallows aim assist, and come back with the next report.
+        await report(SET_FROM_CAMERA_PRESET, false);
+        await report(CLEAR, true);
+        await command('set 22 22 4 distance aim_assist_default');
+        await report(CLEAR, false);
+        await command('set 23 23 5');
+        await report(CLEAR, true);
+        await command('set');
+        await command('clear');
+        await report(CLEAR, true);
+        // The client's flag is the connection's, so it is put back for the scenarios after this one.
+        await report(SET_FROM_CAMERA_PRESET, false);
+    }
+};
+
 /** Every exchange, in the order a capture and a replay run them. */
 export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     openChest,
@@ -2605,6 +2673,7 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     emoteLists,
     emoteListsRestart,
     purchaseReceipts,
+    aimAssist,
     toTheNether,
     subClientJoin
 ];
