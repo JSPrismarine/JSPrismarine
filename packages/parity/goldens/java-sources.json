@@ -597,6 +597,7 @@
         "EntityDimensions.eyeHeight()F": "net/minecraft/world/entity/EntityDimensions.eyeHeight()F",
         "EntityDimensions.makeBoundingBox(DDD)Lnet/minecraft/world/phys/AABB;": "net/minecraft/world/entity/EntityDimensions.makeBoundingBox(DDD)Lnet/minecraft/world/phys/AABB;",
         "EntityDimensions.scalable": "net/minecraft/world/entity/EntityDimensions.scalable(FF)Lnet/minecraft/world/entity/EntityDimensions;",
+        "EntityGetter.isUnobstructed(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/shapes/VoxelShape;)Z": "net/minecraft/world/level/EntityGetter.isUnobstructed(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/shapes/VoxelShape;)Z",
         "EquipmentSlot.$values": "net/minecraft/world/entity/EquipmentSlot.$values()[Lnet/minecraft/world/entity/EquipmentSlot;",
         "EquipmentSlot.SADDLE": "net/minecraft/world/entity/EquipmentSlot.SADDLE",
         "EquipmentSlot.STREAM_CODEC": "net/minecraft/world/entity/EquipmentSlot.STREAM_CODEC",
@@ -7221,6 +7222,9 @@
         "net/minecraft/world/level/dimension/end/DragonRespawnStage$3.tick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/dimension/end/EnderDragonFight;Ljava/util/List;I)V": {
             "26.3": "sha256:40708edb0b4a31d55c58b1b2ca3b982abb084b604d83f56e124b4f4caeb0d980",
             "26.4": "sha256:40708edb0b4a31d55c58b1b2ca3b982abb084b604d83f56e124b4f4caeb0d980"
+        },
+        "net/minecraft/world/level/EntityGetter.isUnobstructed(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/shapes/VoxelShape;)Z": {
+            "26.4": "sha256:5a8851b9aa81bf2b655a163fb85418dd7db957472816bc4b9d8ab1ea672f26b2"
         },
         "net/minecraft/world/level/Level.isBrightOutside()Z": {
             "26.3": "sha256:0cffcc6fe02b4ca07b1d0e63fe383760f4609a20830699d6fff991845109c15f",
