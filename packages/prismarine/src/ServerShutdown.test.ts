@@ -6,14 +6,16 @@ import Server from './Server';
 import type SessionManager from './SessionManager';
 import type { Networking } from './modules/network';
 import type { ServerTicker } from './modules/ticker';
-import { ShutdownLifecycle } from './ShutdownLifecycle';
+import { CRASH_SHUTDOWN_DEADLINE_MS, ShutdownLifecycle } from './ShutdownLifecycle';
 import type PlayerSession from './player/PlayerSession';
 import type { ScriptHttpInputs } from './scripting/ScriptHttpInputs';
 import type { World } from './world/World';
 import { WorldMessages } from './world/WorldMessages';
 import { stub } from './testing/stub.test.helper';
+import { managementHandlers } from './management/managementHandlers';
+import type { ManagementServerSlice } from './management/managementHandlers';
 
-/** A lifecycle in the state a running shutdown leaves it: the next request is a force exit. */
+/** A lifecycle in the state a running shutdown leaves it: only a forced request exits now. */
 const alreadyStopping = (): ShutdownLifecycle => {
     const lifecycle = new ShutdownLifecycle();
     lifecycle.beginShutdown();
@@ -73,10 +75,10 @@ describe('Server shutdown', () => {
         vi.restoreAllMocks();
     });
 
-    it('forces an exit when a shutdown is asked for while one is running', () => {
+    it('forces an exit when a forced shutdown is asked for while one is running', () => {
         const server = shutdownServer({ lifecycle: alreadyStopping() });
 
-        void server.shutdown();
+        void server.shutdown({ force: true });
 
         expect(exit).toHaveBeenCalledWith(1);
     });
@@ -84,9 +86,95 @@ describe('Server shutdown', () => {
     it('says the exit is being forced, on stderr rather than through the logger', () => {
         const server = shutdownServer({ lifecycle: alreadyStopping() });
 
-        void server.shutdown();
+        void server.shutdown({ force: true });
 
         expect(written.join('')).toContain('Forcing exit');
+    });
+
+    it('returns the running shutdown to a repeat request that does not force', async () => {
+        const save = Promise.withResolvers<void>();
+        const server = shutdownServer({ disable: () => save.promise });
+
+        const first = server.shutdown();
+        // A script watchdog, the admin server or a crash asking while the worlds save.
+        const repeat = server.shutdown();
+
+        expect(repeat).toBe(first);
+        expect(exit).not.toHaveBeenCalled();
+        save.resolve();
+        await first;
+        expect(exit.mock.calls).toEqual([[0]]);
+    });
+
+    it('reports a crash during the save in the exit code, and lets the save finish', async () => {
+        const save = Promise.withResolvers<void>();
+        const server = shutdownServer({ disable: () => save.promise });
+
+        const first = server.shutdown();
+        // An uncaught exception while the worlds save.
+        void server.shutdown({ crash: true });
+
+        expect(exit).not.toHaveBeenCalled();
+        save.resolve();
+        await first;
+        expect(exit.mock.calls).toEqual([[1]]);
+    });
+
+    it('forces an exit when a save that crashed has not finished by the deadline', () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            const server = shutdownServer({ disable: () => new Promise<void>(() => {}) });
+
+            void server.shutdown();
+            void server.shutdown({ crash: true });
+            expect(vi.getTimerCount()).toBe(1);
+
+            vi.advanceTimersByTime(CRASH_SHUTDOWN_DEADLINE_MS - 1);
+            expect(exit).not.toHaveBeenCalled();
+            vi.advanceTimersByTime(1);
+            expect(exit.mock.calls).toEqual([[1]]);
+            expect(written.join('')).toContain('Forcing exit');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('clears the crash deadline once the shutdown has finished', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            const save = Promise.withResolvers<void>();
+            const server = shutdownServer({ disable: () => save.promise });
+
+            const first = server.shutdown();
+            void server.shutdown({ crash: true });
+            expect(vi.getTimerCount()).toBe(1);
+            save.resolve();
+            await first;
+
+            expect(vi.getTimerCount()).toBe(0);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('lets a management stop overlap a shutdown without cutting the world save short', async () => {
+        const save = Promise.withResolvers<void>();
+        const server = shutdownServer({ disable: () => save.promise });
+        const handlers = managementHandlers(
+            stub<ManagementServerSlice>({ shutdown: (o) => server.shutdown(o) }),
+            () => {}
+        );
+        const stop = handlers['minecraft:server/stop'];
+
+        const running = server.shutdown();
+        // Sent twice, as a management client that retries does.
+        await stop?.({});
+        await stop?.({});
+
+        expect(exit).not.toHaveBeenCalled();
+        save.resolve();
+        await running;
+        expect(exit.mock.calls).toEqual([[0]]);
     });
 
     it('leaves a `stayAlive` caller alone, so a second /stop does not kill the process', () => {

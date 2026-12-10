@@ -128,6 +128,27 @@ describe('config', () => {
             expect(heard).toEqual([]);
         });
 
+        it('names a value of the wrong JSON type, and keeps it in the file, rather than reading the default silently', async () => {
+            const file = path.join(configDirectory, 'config.json');
+            writeFileSync(
+                file,
+                `{ "schemaVersion": ${CONFIG_SCHEMA_VERSION}, "allow-list": "true", "max-players": [20], "query-port": "25565" }\n`
+            );
+
+            const reread = new Config();
+            await reread.enable();
+
+            // The default still applies, so the server starts.
+            expect(reread.getAllowList()).toBe(false);
+            expect(reread.getProblems()).toEqual([
+                'max-players in config.json is a list, not a number, so the server uses the default. Change it to a number, or remove it.',
+                'allow-list in config.json is a string, not true or false, so the server uses the default. Change it to true or false, or remove it.',
+                'query-port in config.json is a string, not a number, so the server uses the default. Change it to a number, or remove it.'
+            ]);
+            expect(parseConfigDocument(readFileSync(file, 'utf8')).get(['allow-list'])).toBe('true');
+            expect(config.getProblems()).toEqual([]);
+        });
+
         it('should have the default server IP', () => {
             expect(config.getServerIp()).toBe('0.0.0.0');
         });

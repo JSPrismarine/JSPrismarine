@@ -196,6 +196,9 @@ const runInProcess = async (args: ServerArgs, { remote }: { remote: boolean }): 
     process.on('SIGSEGV', () => stop({ crash: true }));
     process.on('uncaughtException', (error: Error) => {
         logger.error(error);
+        // During a shutdown this returns the one already running, so an error thrown while the
+        // worlds save is logged and the save goes on. The exit code still reports the crash,
+        // and a save that has not finished by the crash deadline ends in a forced exit.
         stop({ crash: true });
     });
 

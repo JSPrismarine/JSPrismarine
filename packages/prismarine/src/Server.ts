@@ -575,6 +575,7 @@ export default class Server {
         // Output needs only stdout, so attach it before anything logs.
         this.logger.setConsole(this.console);
         await this.logger.enable();
+        for (const problem of this.config.getProblems()) this.logger.warn(problem);
         // Everything between the config and the console is a kernel module; see `buildKernel`.
         try {
             await this.kernel.start();
@@ -834,18 +835,25 @@ export default class Server {
     /**
      * Kills the server asynchronously.
      *
-     * Asking twice forces the exit rather than returning - see `ShutdownLifecycle.forceExit`.
-     * With `stayAlive`, asking twice returns the outcome of the shutdown already running.
+     * Asking again while a shutdown runs returns that shutdown's outcome. Only a repeat request
+     * with `force` exits at once - see `ShutdownLifecycle.forceExit`. The other callers that can
+     * ask twice, such as a management client, a script watchdog or a crash during the save,
+     * would otherwise kill the process in the middle of the world save. A repeat request with
+     * `crash` makes the exit code 1 and forces the exit if the shutdown has not finished by
+     * `CRASH_SHUTDOWN_DEADLINE_MS` - see `ShutdownLifecycle.recordCrash`.
      * @param {object} [options] - The options.
      * @param {boolean} [options.crash] - If the server should crash.
      * @param {boolean} [options.stayAlive] - If we should let the process stay alive.
+     * @param {boolean} [options.force] - If a request made while a shutdown runs should exit the
+     *   process at once. Pass it only for an operator interrupting a shutdown.
      * @returns {Promise<boolean>} Settles when the server is killed: true when every step of the
      *   shutdown finished, false when one failed. Without `stayAlive` the process exits first,
      *   with code 1 on a failure.
      */
-    public shutdown(options?: { crash?: boolean; stayAlive?: boolean }): Promise<boolean> {
+    public shutdown(options?: { crash?: boolean; stayAlive?: boolean; force?: boolean }): Promise<boolean> {
         if (!this.lifecycle.beginShutdown()) {
-            this.lifecycle.forceExit(options);
+            if (options?.force) this.lifecycle.forceExit(options);
+            else if (options?.crash) this.lifecycle.recordCrash(options);
             return this.stopping ?? Promise.resolve(false);
         }
         this.stopping = this.stop(options);
@@ -920,7 +928,8 @@ export default class Server {
             // Logger is no longer available.
             console.debug('Server stopped, Goodbye!\n');
 
-            if (!options?.stayAlive) process.exit(options?.crash ? 1 : 0);
+            this.lifecycle.finishShutdown();
+            if (!options?.stayAlive) process.exit(options?.crash || this.lifecycle.hasCrashed() ? 1 : 0);
             return true;
         } catch (error: unknown) {
             console.error(error);
@@ -929,6 +938,7 @@ export default class Server {
             } catch (closing: unknown) {
                 console.error(closing);
             }
+            this.lifecycle.finishShutdown();
             if (!options?.stayAlive) process.exit(1);
             return false;
         }

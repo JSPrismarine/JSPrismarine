@@ -1,8 +1,8 @@
 import type { ServerMessage } from '@jsprismarine/console-protocol';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
-import type { ServerChild } from './ServerChild';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ServerChild, ServerChildOptions } from './ServerChild';
 import { spawnServerChild } from './ServerChild';
 
 const fixture = resolve(dirname(fileURLToPath(import.meta.url)), '__fixtures__/server.ts');
@@ -10,7 +10,7 @@ const children: ServerChild[] = [];
 
 const spawnFixture = async (
     userArgs: readonly string[] = [],
-    stop: { shutdownGraceMs?: number; killGraceMs?: number; platform?: NodeJS.Platform } = {}
+    stop: Pick<ServerChildOptions, 'shutdownGraceMs' | 'killGraceMs' | 'savingGraceMs' | 'platform'> = {}
 ) => {
     const child = await spawnServerChild({
         userArgs,
@@ -44,6 +44,7 @@ const collectOutput = (child: ServerChild, count: number) =>
     });
 
 afterEach(() => {
+    vi.useRealTimers();
     for (const child of children.splice(0)) child.kill();
 });
 
@@ -114,6 +115,38 @@ describe('spawnServerChild', () => {
 
         await expect(exited(child)).resolves.toEqual({ code: 0, signal: null });
     });
+
+    it.each(['darwin', 'win32'] as const)(
+        'gives a child on %s that has reported stopping the saving grace period before SIGKILL',
+        async (platform) => {
+            const savingGraceMs = 120_000;
+            const child = await spawnFixture(['--saving'], {
+                shutdownGraceMs: 50,
+                killGraceMs: 200,
+                savingGraceMs,
+                platform
+            });
+            await nextMessage(child);
+            // Only the escalation timers: the IPC channel runs on libuv, not on these.
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            const stopping = nextMessage(child);
+
+            child.stop();
+            await expect(stopping).resolves.toMatchObject({ type: 'lifecycle', state: 'stopping' });
+            // Well past the shutdown grace period and the kill grace period both.
+            vi.advanceTimersByTime(60_000);
+
+            // Still saving, so still answering.
+            const answer = nextMessage(child);
+            expect(child.link.send({ type: 'command', v: 1, id: 'alive', line: 'version' })).toBe(true);
+            await expect(answer).resolves.toMatchObject({ type: 'command.result', id: 'alive' });
+
+            // A save that never ends is killed once the saving grace period runs out.
+            const exit = exited(child);
+            vi.advanceTimersByTime(savingGraceMs);
+            await expect(exit).resolves.toEqual({ code: null, signal: 'SIGKILL' });
+        }
+    );
 
     it('skips SIGTERM on Windows and gives the shutdown message the kill grace period', async () => {
         const child = await spawnFixture(['--ignore-shutdown'], {

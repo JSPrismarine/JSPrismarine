@@ -1,13 +1,25 @@
 /**
+ * How long a shutdown may still run after a crash was reported during it before
+ * {@link ShutdownLifecycle.forceExit} ends the process. Long enough for a large world save.
+ */
+export const CRASH_SHUTDOWN_DEADLINE_MS = 5 * 60_000;
+
+/**
  * The shutdown and interrupt machinery `Server.shutdown` runs on: the stopping
  * flag, the interrupt holds given back when a shutdown begins, and the force
- * exit a second request means. Extracted verbatim from `Server`; the ordering
+ * exit a second forced request means. Extracted verbatim from `Server`; the ordering
  * of the teardown itself — console, ticker, player kicks, managers, listener —
  * stays in `Server.shutdown`, which owns those collaborators.
  */
 export class ShutdownLifecycle {
     /** If the server is stopping. */
     private stopping = false;
+
+    /** Whether a crash was reported while the shutdown ran. */
+    private crashed = false;
+
+    /** The timer {@link ShutdownLifecycle.recordCrash} arms. */
+    private crashDeadline: ReturnType<typeof setTimeout> | undefined;
 
     /**
      * What this process has to give back once a shutdown has begun, so that the next
@@ -46,12 +58,37 @@ export class ShutdownLifecycle {
 
     /**
      * Marks the shutdown begun.
-     * @returns False when one had already begun, which is the force-exit case.
+     * @returns False when one had already begun.
      */
     public beginShutdown(): boolean {
         if (this.stopping) return false;
         this.stopping = true;
         return true;
+    }
+
+    /**
+     * Records a crash reported while a shutdown runs, such as an uncaught exception during the
+     * world save. The save goes on and the exit code reports the crash. A save that has not
+     * finished {@link CRASH_SHUTDOWN_DEADLINE_MS} after the first crash ends in
+     * {@link ShutdownLifecycle.forceExit}, since a process whose state is already broken may
+     * never finish it.
+     * @param {object} [options] - The options the crash request carried.
+     * @param {boolean} [options.stayAlive] - If the process should outlive the shutdown.
+     */
+    public recordCrash(options?: { stayAlive?: boolean }): void {
+        this.crashed = true;
+        this.crashDeadline ??= setTimeout(() => this.forceExit(options), CRASH_SHUTDOWN_DEADLINE_MS);
+    }
+
+    /** Whether {@link ShutdownLifecycle.recordCrash} was called. */
+    public hasCrashed(): boolean {
+        return this.crashed;
+    }
+
+    /** Disarms the crash deadline once the shutdown has finished. */
+    public finishShutdown(): void {
+        clearTimeout(this.crashDeadline);
+        this.crashDeadline = undefined;
     }
 
     /**
@@ -78,6 +115,9 @@ export class ShutdownLifecycle {
      * has anyway. Durability is what the *first* interrupt buys, by running the whole ordered
      * teardown; this is the way out of it, not a replacement for it.
      *
+     * `Server.shutdown` calls it at once only for a repeat request that passes `force`, so a
+     * second stop from a script, a management client or a crash waits for the save instead. A
+     * crash waits only until the deadline {@link ShutdownLifecycle.recordCrash} arms.
      * `stayAlive` callers are the exception. `/stop` tears the server down and keeps the
      * process, so a second `/stop` has no process to force out of anything.
      * @param {object} [options] - The options the repeat request carried.

@@ -44,8 +44,18 @@ export interface ServerChildOptions {
      * the child has reported that it is stopping by then; defaults to 1000.
      */
     shutdownGraceMs?: number;
-    /** How long {@link ServerChild.stop} waits after the SIGTERM step, sent or skipped, before SIGKILL; defaults to 10000. */
+    /**
+     * How long {@link ServerChild.stop} waits after SIGTERM, or on Windows after the `shutdown`
+     * message, before SIGKILL, unless the child has reported that it is stopping by then;
+     * defaults to 10000.
+     */
     killGraceMs?: number;
+    /**
+     * How long {@link ServerChild.stop} lets a child that has reported that it is stopping save
+     * its world before SIGKILL, counted from the timer that found it stopping; defaults to
+     * 300000, five minutes.
+     */
+    savingGraceMs?: number;
     /** Defaults to the global timers. */
     timers?: Timers;
     /** Defaults to `process.platform`; tests pass `win32` to exercise the Windows stop path. */
@@ -65,11 +75,12 @@ export interface ServerChild {
     /**
      * Asks the child to stop: first the `shutdown` message, then SIGTERM after the shutdown
      * grace period, then SIGKILL after the kill grace period. A child that has reported
-     * `lifecycle stopping` by then gets no SIGTERM, only the kill grace period, because a server
-     * hands its termination signals back to the kernel once its shutdown starts and SIGTERM
-     * would end its world save. On Windows `kill('SIGTERM')` terminates the process outright, so
-     * there the message alone gets the whole kill grace period before SIGKILL. Calling it again
-     * has no effect.
+     * `lifecycle stopping` when a timer fires gets neither signal, because a server hands its
+     * termination signals back to the kernel once its shutdown starts and either signal would
+     * end its world save. It gets the saving grace period to finish instead, and SIGKILL after
+     * that; {@link ServerChild.kill} ends it sooner. On Windows `kill('SIGTERM')` terminates the process outright, so there
+     * the message alone gets the whole kill grace period before SIGKILL. Calling it again has no
+     * effect.
      */
     stop(): void;
     /** Kills the child outright with SIGKILL. */
@@ -123,6 +134,7 @@ export const spawnServerChild = async (options: ServerChildOptions): Promise<Ser
     const timers = options.timers ?? globalThis;
     const shutdownGraceMs = options.shutdownGraceMs ?? 1000;
     const killGraceMs = options.killGraceMs ?? 10_000;
+    const savingGraceMs = options.savingGraceMs ?? 5 * 60_000;
     const platform = options.platform ?? process.platform;
 
     const child: ChildProcess = spawn(
@@ -193,12 +205,23 @@ export const spawnServerChild = async (options: ServerChildOptions): Promise<Ser
             if (!alive || stopping) return;
             stopping = true;
             const asked = link.send({ type: 'shutdown', v: 1 });
+            // A child that has reported `stopping` is saving its world: it gets the saving grace
+            // period instead of either signal, and a second interrupt, which calls `kill`, ends
+            // it sooner.
+            const spareSaving = (): void => {
+                killTimer = timers.setTimeout(kill, savingGraceMs);
+            };
+            const killUnlessSaving = (): void => {
+                if (childStopping) spareSaving();
+                else kill();
+            };
             const term = (): void => {
-                if (alive && !childStopping) child.kill('SIGTERM');
-                killTimer = timers.setTimeout(kill, killGraceMs);
+                if (childStopping) return spareSaving();
+                if (alive) child.kill('SIGTERM');
+                killTimer = timers.setTimeout(killUnlessSaving, killGraceMs);
             };
             if (!asked) term();
-            else if (platform === 'win32') killTimer = timers.setTimeout(kill, killGraceMs);
+            else if (platform === 'win32') killTimer = timers.setTimeout(killUnlessSaving, killGraceMs);
             else termTimer = timers.setTimeout(term, shutdownGraceMs);
         },
         kill

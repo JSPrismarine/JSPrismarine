@@ -407,6 +407,11 @@ was. So does a file whose `schemaVersion` is not a whole number, or is newer
 than the server knows, which means a newer server wrote it: update the server,
 or restore a backup.
 
+A setting whose value has the wrong JSON type, such as `"allow-list": "true"`
+where `true` belongs, does not stop the server. The server uses that setting's
+default, leaves the value in the file, and logs a warning as it starts that
+names the setting, the type it found and the type it expected.
+
 Older servers kept their settings in `config.yml` or `config.yaml`. The server
 does not read those files and ignores them if they exist. Move any settings you
 still need into `config.json` (where `//` comments are allowed).
@@ -726,7 +731,8 @@ is told it logged in from another location, as vanilla tells a second login of o
 `/link` on one edition to get a short code, then, within five minutes, `/link <code>` on the other.
 The account that asked for the code leads: from its next login, the other account plays as it, by
 its name. The other account's own record stays saved, and `/unlink` on either side brings it back
-from the next login.
+from the next login. A ban of either account keeps the linked account out, and an allow list entry
+for either account lets it in.
 
 Only accounts a sign-in vouched for can link, so linking needs `online-mode` on. The links are kept
 in `account-links.json` beside the ban list. With `account-linking` off, `/link` and `/unlink` say

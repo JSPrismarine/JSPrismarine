@@ -463,6 +463,9 @@ export const CONFIG_MIGRATIONS: FileMigrations = {
     ]
 };
 
+/** A value of each kind an optional setting holds, for naming that kind in a config problem. */
+const KIND_SAMPLES = { number: 0, string: '', boolean: false } as const;
+
 /**
  * Opens `config.json` for reading and writing one key at a time, creating it at the current
  * version when there is none, so a fresh file is not taken for one written before versions.
@@ -733,7 +736,9 @@ export class Config {
         ): T => {
             const stored = config.get(key);
             // The stored value is the file's; a value of another kind is ignored, as `read` does.
-            return typeof stored === kind ? (stored as T) : defaults;
+            if (typeof stored === kind) return stored as T;
+            if (stored !== undefined) config.reportWrongKind(key, stored, KIND_SAMPLES[kind]);
+            return defaults;
         };
 
         this.logLevel = read('log-level', DEFAULTS['log-level']);
@@ -1068,6 +1073,15 @@ export class Config {
     /** The groups of levels whose players share parts of their record, from `player-data-groups`. */
     public getPlayerDataGroups(): readonly PlayerDataGroup[] {
         return this.playerDataGroups;
+    }
+
+    /**
+     * The settings in `config.json` whose value has the wrong JSON type, such as a string where
+     * true or false belongs, one sentence each. The server uses each one's default instead and
+     * logs these as it starts.
+     */
+    public getProblems(): readonly string[] {
+        return this.configBuilder.getProblems();
     }
 
     /** What `player-data-groups` held that the server left out, each a sentence without its full stop. */

@@ -42,6 +42,20 @@ const sameKindAs = <T>(value: unknown, defaults: T): value is T =>
     Array.isArray(value) === Array.isArray(defaults) &&
     (value === null) === (defaults === null);
 
+/** How a problem names the JSON type of a value: `a string`, `a list`, `true or false` and so on. */
+const kindOf = (value: unknown): string => {
+    if (value === null) return 'null';
+    if (Array.isArray(value)) return 'a list';
+    switch (typeof value) {
+        case 'boolean':
+            return 'true or false';
+        case 'object':
+            return 'a section';
+        default:
+            return `a ${typeof value}`;
+    }
+};
+
 /**
  * A JSON config file on disk, read and written one key at a time.
  *
@@ -52,6 +66,8 @@ const sameKindAs = <T>(value: unknown, defaults: T): value is T =>
 export class ConfigBuilder {
     private readonly path: string;
     private readonly keyOrder: readonly string[] | undefined;
+    /** What {@link ConfigBuilder.getProblems} reports, by key, so a key read twice is named once. */
+    private readonly problems = new Map<string, string>();
 
     /**
      * Opens the file, creating it and its directory when they do not exist yet.
@@ -118,7 +134,8 @@ export class ConfigBuilder {
      * Get a config value from a key, writing the default to the file when the key is absent.
      *
      * A stored value of a different kind than the default (a string where a number is
-     * expected, say) is ignored in favor of the default, and the file is left alone.
+     * expected, say) is ignored in favor of the default, and the file is left alone;
+     * {@link ConfigBuilder.getProblems} names it.
      *
      * @param key - the config key
      * @param defaults - the value to use, and persist, when the key is missing
@@ -146,7 +163,34 @@ export class ConfigBuilder {
             return defaults;
         }
 
-        return sameKindAs(stored, defaults) ? stored : defaults;
+        if (sameKindAs(stored, defaults)) return stored;
+        this.reportWrongKind(key, stored, defaults);
+        return defaults;
+    }
+
+    /**
+     * Records that a stored value is not of the kind the server reads, for
+     * {@link ConfigBuilder.getProblems}. {@link ConfigBuilder.get} calls it for a value it
+     * replaces with the default; a caller that checks a value's kind itself calls it the same way.
+     *
+     * @param key - the config key
+     * @param stored - the value the file holds
+     * @param expected - a value of the kind the server reads, such as the default
+     */
+    public reportWrongKind(key: string, stored: unknown, expected: unknown): void {
+        const wanted = kindOf(expected);
+        this.problems.set(
+            key,
+            `${key} in ${path.basename(this.path)} is ${kindOf(stored)}, not ${wanted}, so the server uses the default. Change it to ${wanted}, or remove it.`
+        );
+    }
+
+    /**
+     * The values this builder has read that it could not use, one sentence each, in the order
+     * it first read them. The file keeps them; the server reads the default instead.
+     */
+    public getProblems(): readonly string[] {
+        return [...this.problems.values()];
     }
 
     /**
