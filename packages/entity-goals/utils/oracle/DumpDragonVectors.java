@@ -196,7 +196,9 @@ public final class DumpDragonVectors {
         int nextId;
 
         private OracleLevel() {
-            super(null, null, null, null, null, null, false, 0L, null, false);
+            // run.mjs fills the arguments in from this release's constructor; see
+            // packages/bedrock-data/utils/java/superArguments.ts.
+            super(JSP_SUPER_ARGUMENTS_SERVER_LEVEL);
         }
 
         @Override
@@ -368,6 +370,10 @@ public final class DumpDragonVectors {
         void hurt(final LivingEntity entity, final DamageSource source, final float damage, final boolean took) {
             this.blows.add("[" + this.tick + ", " + this.indexOf(entity) + ", \"" + source.typeHolder().getRegisteredName() + "\", "
                 + num(damage) + ", " + took + ", " + mark(entity) + "]");
+            // Health is not recorded, and the dragon's choices never read it, so each blow is healed
+            // back. In 26.4 a player under the dragon takes more than STANDING_HEALTH in one fight,
+            // and a dead player drops its loot through a server this oracle never built.
+            entity.setHealth((float) STANDING_HEALTH);
         }
     }
 
@@ -449,7 +455,10 @@ public final class DumpDragonVectors {
         }
     }
 
-    /** How much health the standing entities get, the most `max_health` allows, so no fight kills one. */
+    /**
+     * How much health the standing entities get, the most `max_health` allows. {@link OracleLevel#hurt}
+     * heals each blow back, so no fight kills one.
+     */
     private static final double STANDING_HEALTH = 1024;
 
     private static void toughen(final LivingEntity entity) {
@@ -576,6 +585,8 @@ public final class DumpDragonVectors {
     private static String nodes() throws Exception {
         OracleLevel level = level();
         StringBuilder json = new StringBuilder("{\n");
+        // The release's data version, which picks the port's `Mth.sin` and `Mth.cos`.
+        json.append("\"dataVersion\": ").append(SharedConstants.getCurrentVersion().dataVersion().version()).append(",\n");
         json.append("\"surface\": \"56 + floorMod(7x + 13z, 23)\",\n");
 
         EnderDragon withCrystals = dragon(level, 10, BlockPos.ZERO);

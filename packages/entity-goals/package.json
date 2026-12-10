@@ -182,6 +182,7 @@
         "@jsprismarine/packs": "workspace:*"
     },
     "devDependencies": {
+        "@jsprismarine/bedrock-data": "workspace:*",
         "@jsprismarine/packs": "workspace:*",
         "@types/node": "26.6.11",
         "glob": "15.0.3",
