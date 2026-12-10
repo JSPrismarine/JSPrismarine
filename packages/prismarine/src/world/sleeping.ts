@@ -158,6 +158,7 @@ export const PLAYER_REST_PREVENTERS: ReadonlySet<string> = new Set([
     'minecraft:enderman',
     'minecraft:endermite',
     'minecraft:evoker',
+    'minecraft:frostbite',
     'minecraft:giant',
     'minecraft:guardian',
     'minecraft:husk',

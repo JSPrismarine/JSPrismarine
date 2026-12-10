@@ -191,7 +191,7 @@ const BEDROCK_DECIDED_DISAGREEMENTS = [
     ],
     [
         'height',
-        'bogged chicken cow creeper donkey drowned elder_guardian ender_dragon evocation_illager frog ' +
+        'bogged chicken cow creeper donkey drowned elder_guardian ender_dragon evocation_illager frog frostbite ' +
             'husk iron_golem mooshroom parched parrot piglin piglin_brute pillager pufferfish rabbit salmon ' +
             'skeleton snow_golem stray tadpole villager_v2 vindicator wandering_trader witch wither ' +
             'wither_skeleton wolf zombie zombie_pigman zombie_villager_v2'
@@ -292,44 +292,16 @@ const engineActorEntries = (): readonly AllowListEntry[] =>
     }));
 
 /**
- * Advertised actor types whose only definition is in an experimental pack of the pinned server,
- * which a world without that experiment does not load.
- */
-const experimentalActorEntries = (): readonly AllowListEntry[] =>
-    (
-        [
-            [
-                'minecraft:ice_ball',
-                "The frostbite's projectile, defined only in the experimental_y_2026_drop_4 pack of the pinned BDS of protocol 2225."
-            ]
-        ] as const
-    ).map(([id, reason]) => ({
-        family: 'entities.addactor' as const,
-        id: `no-definition:${id}`,
-        kind: 'intentional' as const,
-        reason,
-        reference:
-            'behavior_packs of the pinned BDS of protocol 2225; the advertised list names it whether or not the experiment is on'
-    }));
-
-/**
  * Items whose number in bedrock-samples' `mojang-items.json` differs from the number the pinned
- * server sends, and the one item only that file lists.
+ * server sends.
  *
- * The samples file at v1.26.60.5 numbers the items of the 1.26.60 experimental drop among the
- * others - `minecraft:ice_ball` 853, `minecraft:ice_crystal` 854, `minecraft:icicle` 855 - so
- * every item numbered after them sits one to three higher than in the server's registry, which
- * leaves the experiment's items to negative block-item ids. The server's capture is what a
- * client is sent, so the table follows it.
+ * The samples file numbers the items of the 1.26.60 drop among the others -
+ * `minecraft:ice_ball` 853, `minecraft:ice_crystal` 854, `minecraft:icicle` 855 - so every item
+ * numbered after them sits one to three higher than in the server's registry, which gives those
+ * items negative block-item ids. The server's capture is what a client is sent, so the table
+ * follows it.
  */
-const experimentalItemNumberingEntries = (): readonly AllowListEntry[] => [
-    {
-        family: 'registry.items',
-        id: 'samples-only:minecraft:ice_ball',
-        kind: 'intentional',
-        reason: 'An experimental-drop item the pinned server does not register without the experiment.',
-        reference: 'bedrock-samples v1.26.60.5 metadata/vanilladata_modules/mojang-items.json'
-    },
+const samplesItemNumberingEntries = (): readonly AllowListEntry[] => [
     ...[
         'apple',
         'black_bundle',
@@ -344,6 +316,7 @@ const experimentalItemNumberingEntries = (): readonly AllowListEntry[] => [
         'golden_spear',
         'gray_bundle',
         'green_bundle',
+        'ice_ball',
         'ice_crystal',
         'icicle',
         'iron_spear',
@@ -369,9 +342,9 @@ const experimentalItemNumberingEntries = (): readonly AllowListEntry[] => [
         family: 'registry.items' as const,
         id: `sources-disagree:minecraft:${name}`,
         kind: 'intentional' as const,
-        reason: "bedrock-samples numbers the experimental drop's items among the others; the server's own registry does not.",
+        reason: "bedrock-samples numbers the 1.26.60 drop's items among the others; the server's own registry does not.",
         reference:
-            'bedrock-samples v1.26.60.5 mojang-items.json against packages/bedrock-data/src/jsp/v2225/required_item_list.json'
+            'bedrock-samples v1.26.70.3 mojang-items.json against packages/bedrock-data/src/jsp/v2259/required_item_list.json'
     }))
 ];
 
@@ -517,8 +490,7 @@ export const allowList: readonly AllowListEntry[] = [
         reference: 'docs/research/portals-and-dimension-travel.md section 1, "Bedrock differs in two places"'
     },
     ...engineActorEntries(),
-    ...experimentalActorEntries(),
-    ...experimentalItemNumberingEntries(),
+    ...samplesItemNumberingEntries(),
     ...bodilessActorEntries(),
     ...entityStatEntries(),
     ...entityStatLossEntries(),
