@@ -205,6 +205,24 @@ const SCULK_EXPERIENCE: Readonly<Record<string, number>> = {
 };
 
 /**
+ * How long a sculk sensor stays active, by bare name: Java's calibrated sensor overrides it.
+ *
+ * @javaSource SculkSensorBlock.getActiveTicks
+ * @javaSource CalibratedSculkSensorBlock.getActiveTicks
+ */
+const SCULK_SENSOR_ACTIVE_TICKS: Readonly<Record<string, number>> = {
+    sculk_sensor: 30,
+    calibrated_sculk_sensor: 10
+};
+
+/**
+ * How long a sculk sensor cools down before it can hear again.
+ *
+ * @javaSource SculkSensorBlock.COOLDOWN_TICKS
+ */
+const SCULK_SENSOR_COOLDOWN_TICKS = 10;
+
+/**
  * Sets off an inactive sculk sensor that something other than the warden stands on. The sensors
  * take the redstone family, which runs this as the sculk family does for its own blocks.
  *
@@ -216,7 +234,7 @@ export const standOnSculkSensor = (world: WorldActions, block: HookBlock, entity
     if (stateNumber(block, 'sculk_sensor_phase') !== 0) return;
     setStates(world, block, { sculk_sensor_phase: 1 });
     world.notifyNeighbors(block.position);
-    world.scheduleTick(block.position, 40);
+    world.scheduleTick(block.position, SCULK_SENSOR_ACTIVE_TICKS[bareName(block.identifier)] ?? 30);
 };
 
 /** Moves a sculk sensor on from its active phase to its cooldown, and from its cooldown to rest. */
@@ -226,7 +244,7 @@ export const tickSculkSensor = (world: WorldActions, block: HookBlock): void => 
     if (phase === 1) {
         setStates(world, block, { sculk_sensor_phase: 2 });
         world.notifyNeighbors(block.position);
-        world.scheduleTick(block.position, 10);
+        world.scheduleTick(block.position, SCULK_SENSOR_COOLDOWN_TICKS);
         return;
     }
     if (phase === 2) {
