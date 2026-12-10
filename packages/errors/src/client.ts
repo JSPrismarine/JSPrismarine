@@ -847,6 +847,45 @@ class ExchangeNeverHappened extends JSPrismarineError {
     }
 }
 
+/**
+ * An exchange scenario started recording while the player still carried state an earlier
+ * scenario left, such as a ride's seat or a spawn point of its own. A server keeps that state
+ * and sends only what changes, so the capture would depend on the scenarios before it. Reset
+ * it in the scenario's setup or in the teardown of the one that left it: a rejoin gives the
+ * player a fresh entity, and `clearspawnpoint` clears a spawn point.
+ */
+class ExchangeLeftover extends JSPrismarineError {
+    public static get code(): 'CLIENT_EXCHANGE_LEFTOVER' {
+        return 'CLIENT_EXCHANGE_LEFTOVER';
+    }
+    public static get domain(): 'client' {
+        return 'client';
+    }
+    public static get template(): '{scenario} started recording with {what} left by an earlier scenario' {
+        return '{scenario} started recording with {what} left by an earlier scenario';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/client#client-exchange-leftover' {
+        return 'https://jsprismarine.dev/errors/client#client-exchange-leftover';
+    }
+
+    public override readonly code = 'CLIENT_EXCHANGE_LEFTOVER';
+    public override readonly docs = 'https://jsprismarine.dev/errors/client#client-exchange-leftover';
+    readonly #params: { readonly scenario: unknown; readonly what: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly scenario: unknown; readonly what: unknown }, options?: ErrorOptions) {
+        super(
+            `${String(params?.scenario)} started recording with ${String(params?.what)} left by an earlier scenario`,
+            options
+        );
+        this.#params = params ?? { scenario: undefined, what: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
 /** The server has no room for another player. */
 class ServerFull extends JSPrismarineError {
     public static get code(): 'CLIENT_SERVER_FULL' {
@@ -1441,6 +1480,7 @@ export const ClientErrors = Object.freeze({
     ExchangeWithoutPosition,
     ExchangeSubjectNotDecoded,
     ExchangeNeverHappened,
+    ExchangeLeftover,
     ServerFull,
     ServerOutdated,
     ClientOutdated,

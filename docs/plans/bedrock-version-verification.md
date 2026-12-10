@@ -26,6 +26,12 @@ Progress:
   its tag, and the ones measured against a server no pin holds call it unpinned.
 - The merge group replays at every protocol with `JSP_EXCHANGE_PROTOCOLS=all`, and the protocol
   bring-up skill captures and replays the exchanges.
+- No scenario records on top of state an earlier one left. A server keeps a ride's seat values
+  and a player's spawn point and sends only what changes, so `runExchange` follows both from the
+  player's packets and fails a scenario that starts recording with either left over
+  (`EXCHANGE_LEFTOVERS`). A ride starts from a player that joined again, and a bed scenario
+  clears the spawn point it set. `respawn-at-lost-bed` captures on purpose the death a lost bed
+  changes ([#4249](https://github.com/JSPrismarine/JSPrismarine/issues/4249)).
 
 ## Problem
 
