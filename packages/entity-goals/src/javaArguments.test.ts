@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { JavaGoalContext, JavaGoalEntry } from './javaArguments';
-import { JAVA_TRANSLATED_GOALS, javaGoalBody, matchingJavaGoals } from './javaArguments';
+import { JAVA_TRANSLATED_GOALS, javaGoalBody, matchingJavaGoals, missingJavaGoals } from './javaArguments';
 
 const goal = (name: string, params: JavaGoalEntry['params'], extra: Partial<JavaGoalEntry> = {}): JavaGoalEntry => ({
     goal: name,
@@ -26,7 +26,7 @@ const context: JavaGoalContext = {
 describe('javaGoalBody', () => {
     it('lists every goal it translates by component name', () => {
         expect(JAVA_TRANSLATED_GOALS).toContain('minecraft:behavior.look_at_player');
-        expect(JAVA_TRANSLATED_GOALS.every((name) => name.startsWith('minecraft:behavior.'))).toBe(true);
+        expect(JAVA_TRANSLATED_GOALS.every((name) => /^(minecraft|jsprismarine):behavior\./.test(name))).toBe(true);
     });
 
     it('finds the Java goals that stand for a Bedrock goal, and none for one it does not translate', () => {
@@ -284,5 +284,54 @@ describe('javaGoalBody', () => {
             context
         );
         expect(body).toEqual({ interval: 2, look_ahead: 2, speed_multiplier: 1 });
+    });
+});
+
+describe('missingJavaGoals', () => {
+    const look = goal('LookAtPlayerGoal', {
+        lookAtType: classOf('minecraft:player'),
+        lookDistance: 8,
+        probability: 0.02
+    });
+    const village = goal('MoveThroughVillageGoal', { speedModifier: 1, onlyAtNight: 1 }, { priority: 6 });
+
+    it("adds a goal for each Java goal the file runs nothing for, at Java's priority with Java's arguments", () => {
+        expect(missingJavaGoals(new Set(), [look, village], context)).toEqual([
+            {
+                component: 'minecraft:behavior.look_at_player',
+                body: { priority: 1, look_distance: 8, probability: 0.02 },
+                beside: []
+            },
+            {
+                component: 'minecraft:behavior.move_through_village',
+                body: { priority: 6, speed_multiplier: 1, only_at_night: true },
+                beside: []
+            }
+        ]);
+    });
+
+    it('adds nothing for a Java goal the file declares, or runs under another name', () => {
+        expect(missingJavaGoals(new Set(['minecraft:behavior.look_at_player']), [look], context)).toEqual([]);
+        const around = goal('RandomLookAroundGoal', {});
+        expect(missingJavaGoals(new Set(['minecraft:behavior.random_look_around_and_sit']), [around], context)).toEqual(
+            []
+        );
+    });
+
+    it('adds no second goal for a Java goal another declared goal already runs', () => {
+        // A fish's `RandomSwimmingGoal` stands for both swim goals; a file with one needs no other.
+        const swim = goal('RandomSwimmingGoal', { speedModifier: 1, interval: 40 });
+        expect(missingJavaGoals(new Set(['minecraft:behavior.swim_wander']), [swim], context)).toEqual([]);
+        // A parrot's flight is its stroll, so its `RandomStrollGoal` needs no swim goal either.
+        const stroll = goal('RandomStrollGoal', { speedModifier: 1, interval: 120 });
+        expect(missingJavaGoals(new Set(['minecraft:behavior.random_fly']), [stroll], context)).toEqual([]);
+    });
+
+    it("puts a raider's hold-ground goal beside its patrol goals, where Java holds only while patrolling", () => {
+        const hold = goal('Raider$HoldGroundAttackGoal', { hostileRadius: 10 }, { priority: 4 });
+        const [added] = missingJavaGoals(new Set(), [hold], context);
+        expect(added?.component).toBe('minecraft:behavior.hold_ground');
+        expect(added?.body).toEqual({ priority: 4, min_radius: 10 });
+        expect(added?.beside).toContain('minecraft:behavior.follow_target_leader');
     });
 });

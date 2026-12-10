@@ -5,6 +5,7 @@ import { registerEntityComponents } from '@jsprismarine/entities';
 import type { RegisterableGoal, SupportSource } from './goal';
 import { supportSource } from './goal';
 import { attackingGoals } from './goals/attacking';
+import { drownedGoals } from './goals/drownedBeach';
 import { environmentGoals } from './goals/environment';
 import { lookingGoals } from './goals/looking';
 import { movementGoals } from './goals/movement';
@@ -82,7 +83,7 @@ export const registerVanillaGoals = (
 ): readonly string[] => {
     const source = options.support ?? supportSource((entity) => options.world?.(entity));
     const skipped: string[] = [];
-    for (const entry of [...vanillaGoals, ...componentGoals, ...javaOnlyGoals, ...mobAttackGoals]) {
+    for (const entry of [...vanillaGoals, ...componentGoals, ...javaOnlyGoals, ...mobAttackGoals, ...drownedGoals]) {
         if (registry.has(entry.name)) {
             skipped.push(entry.name);
             continue;
