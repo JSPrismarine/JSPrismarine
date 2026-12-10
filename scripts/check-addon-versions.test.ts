@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ADDON_SOURCE_ENTRIES } from '../packages/addon-tools/src/compile.ts';
 
-import { BUILD_ONLY, headerVersion, packedAddon } from './check-addon-versions.mts';
+import { BUILD_ONLY, headerVersion, packedAddon, raisePatchVersion } from './check-addon-versions.mts';
 
 describe('packedAddon', () => {
     it("leaves out the addon tools' source entries except src, which compiles into the pack", () => {
@@ -37,5 +37,19 @@ describe('headerVersion', () => {
     it('reads a manifest without a header version as none', () => {
         expect(headerVersion('{}')).toBeUndefined();
         expect(headerVersion('not json')).toBeUndefined();
+    });
+});
+
+describe('raisePatchVersion', () => {
+    it('raises the header and matching module versions and keeps the layout', () => {
+        const manifest =
+            '{\n    "header": { "version": [1, 2, 9] },\n    "modules": [{ "version": [1, 2, 9] }],\n' +
+            '    "dependencies": [{ "uuid": "x", "version": [1, 0, 0] }, { "module_name": "m", "version": "1.2.9" }]\n}\n';
+        expect(raisePatchVersion(manifest)).toBe(manifest.replaceAll('[1, 2, 9]', '[1, 2, 10]'));
+    });
+
+    it('leaves a manifest without an array header version unraised', () => {
+        expect(raisePatchVersion('{"header": {"version": "1.0.0"}}')).toBeUndefined();
+        expect(raisePatchVersion('{}')).toBeUndefined();
     });
 });
