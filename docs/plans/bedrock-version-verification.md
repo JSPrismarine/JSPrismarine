@@ -42,8 +42,9 @@ The data each protocol needs is captured from its own pin, under `src/jsp/v<n>/`
 packets, the block palette, the items and the command answers. Behavior is not. What the server
 sends a client, and when, is checked against one server at most:
 
-- The 67 scripting goldens under `packages/parity/goldens/scripting/` all record protocol 2225
-  and BDS 1.26.60.6.
+- The scripting goldens under `packages/parity/goldens/scripting/` record the default protocol's
+  pinned server, except `data-driven-forms` and `net-http`, which still record 2225's
+  ([#4258](https://github.com/JSPrismarine/JSPrismarine/issues/4258)).
 - The LevelDB and persistence suites boot the default pin only.
 - No capture records an exchange after the join: what BDS sends when a player opens a crafting
   table, dies, respawns or changes dimension.

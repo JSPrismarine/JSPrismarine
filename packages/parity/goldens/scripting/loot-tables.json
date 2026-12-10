@@ -8,8 +8,8 @@
     "family": "scripting.items",
     "scenario": "loot-tables",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -3136,6 +3136,15 @@
                                     }
                                 ],
                                 "weight": 7,
+                                "quality": 0,
+                                "subTable": "undefined"
+                            },
+                            {
+                                "class": "LootItem",
+                                "name": "ItemType minecraft:chiseled_soulshale",
+                                "conditions": [],
+                                "functions": [],
+                                "weight": 3,
                                 "quality": 0,
                                 "subTable": "undefined"
                             }

@@ -8,8 +8,8 @@
     "family": "scripting.blocks",
     "scenario": "block-members",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -563,6 +563,7 @@
             "tick": 40,
             "event": "getComponents of grass",
             "value": [
+                "minecraft:climbable",
                 "minecraft:instrument_sound",
                 "minecraft:map_color",
                 "minecraft:movable",
@@ -576,8 +577,10 @@
             "tick": 40,
             "event": "getComponents of a chest",
             "value": [
+                "minecraft:climbable",
                 "minecraft:instrument_sound",
                 "minecraft:inventory",
+                "minecraft:map_color",
                 "minecraft:movable",
                 "minecraft:precipitation_interactions",
                 "minecraft:vibration_properties"

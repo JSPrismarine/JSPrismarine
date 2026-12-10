@@ -2,7 +2,7 @@
     "format_version": 2,
     "header": {
         "name": "JSPrismarine scenario config-permissions unconfigured",
-        "description": "Declares @minecraft/server-graphics with no config folder of its own. Written for packages/parity.",
+        "description": "Declares @minecraft/server-net with no config folder of its own. Written for packages/parity.",
         "uuid": "861526a4-f966-4d44-afe9-f9f29ec808f1",
         "version": [1, 0, 0],
         "min_engine_version": [1, 21, 0]
@@ -22,8 +22,8 @@
             "version": "2.0.0"
         },
         {
-            "module_name": "@minecraft/server-graphics",
-            "version": "1.0.0"
+            "module_name": "@minecraft/server-net",
+            "version": "1.0.0-beta"
         }
     ]
 }

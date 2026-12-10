@@ -8,8 +8,8 @@
     "family": "scripting.debug",
     "scenario": "primitive-shapes",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -119,14 +119,14 @@
             "seq": 5,
             "tick": 0,
             "event": "a new text of a bad location",
-            "error": "TypeError: Native variant type conversion failed. Function argument [0] expected type: DimensionLocation | Vector3"
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [0] ('location') in function 'TextPrimitive' expected type: DimensionLocation | Vector3."
         },
         {
             "pack": "text",
             "seq": 6,
             "tick": 0,
             "event": "a new text of a number",
-            "error": "TypeError: Native variant type conversion failed. Function argument [1] expected type: string | RawMessage"
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('text') in function 'TextPrimitive' expected type: string | RawMessage."
         },
         {
             "pack": "text",

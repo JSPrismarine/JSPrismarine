@@ -8,8 +8,8 @@
     "family": "scripting.entities",
     "scenario": "player-client-feedback",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -36,7 +36,14 @@
             "seq": 4,
             "tick": 0,
             "event": "playMusic louder than 1",
-            "value": "undefined"
+            "value": {
+                "id": "1",
+                "soundEventId": "music.game",
+                "recipient": {
+                    "id": "-4294967295",
+                    "typeId": "minecraft:player"
+                }
+            }
         },
         {
             "pack": "client",

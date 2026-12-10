@@ -8,8 +8,8 @@
     "family": "scripting.world",
     "scenario": "world-settings",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -227,7 +227,7 @@
             "seq": 19,
             "tick": 0,
             "event": "setDifficulty of an unknown name",
-            "error": "TypeError: Native type conversion failed. Function argument [0] expected type: Difficulty"
+            "error": "TypeError: Native type conversion failed.\nFunction argument [0] ('difficulty') in function 'World::setDifficulty' expected type: Difficulty."
         },
         {
             "pack": "settings",
@@ -290,7 +290,10 @@
             "seq": 28,
             "tick": 0,
             "event": "playMusic too loud",
-            "value": "undefined"
+            "value": {
+                "id": "1",
+                "soundEventId": "record.cat"
+            }
         },
         {
             "pack": "settings",
@@ -376,14 +379,14 @@
             "seq": 35,
             "tick": 0,
             "event": "playerWaypoints of an unknown mode",
-            "error": "TypeError: Native type conversion failed. Function return value expected type: PlayerWaypointsMode"
+            "error": "TypeError: Native type conversion failed.\nVariable assignment ('playerWaypoints') for 'GameRules::playerWaypoints' expected type: PlayerWaypointsMode."
         },
         {
             "pack": "settings",
             "seq": 36,
             "tick": 0,
             "event": "showCoordinates a number",
-            "error": "TypeError: Native type conversion failed. Function return value expected type: boolean"
+            "error": "TypeError: Native type conversion failed.\nVariable assignment ('showCoordinates') for 'GameRules::showCoordinates' expected type: boolean."
         },
         {
             "pack": "settings",

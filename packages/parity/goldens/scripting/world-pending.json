@@ -8,8 +8,8 @@
     "family": "scripting.world",
     "scenario": "world-pending",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -17,14 +17,14 @@
             "seq": 1,
             "tick": 0,
             "event": "poiManager blocks in range",
-            "error": "RuntimeConditionError: Dimension::poiManager is missing these runtime conditions: Poi"
+            "error": "TypeError: Incorrect number of arguments to function. Expected 3-4, received 2"
         },
         {
             "pack": "pending",
             "seq": 2,
             "tick": 0,
             "event": "poiManager block at",
-            "error": "RuntimeConditionError: Dimension::poiManager is missing these runtime conditions: Poi"
+            "value": null
         },
         {
             "pack": "pending",

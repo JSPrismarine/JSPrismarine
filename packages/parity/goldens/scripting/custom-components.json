@@ -8,8 +8,8 @@
     "family": "scripting.components",
     "scenario": "custom-components",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -52,7 +52,7 @@
             "seq": 6,
             "tick": 0,
             "event": "register a hook that is not a function",
-            "error": "TypeError: Native type conversion failed. Interface property ['onPlace'] expected type: Closure: (BlockComponentOnPlaceEvent, CustomComponentParameters) => void | undefined (failed parsing interface to Function argument [1])."
+            "error": "TypeError: Native type conversion failed.\nInterface property ['onPlace'] in interface 'BlockCustomComponent' expected type: Closure: (BlockComponentOnPlaceEvent, CustomComponentParameters) => void | undefined.\nFailed parsing interface to Function argument [1] ('customComponent') in function 'BlockComponentRegistry::registerCustomComponent' expected type: BlockCustomComponent."
         },
         {
             "pack": "components",

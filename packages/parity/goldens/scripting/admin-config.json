@@ -8,8 +8,8 @@
     "family": "scripting.admin",
     "scenario": "admin-config",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -254,14 +254,14 @@
             "seq": 28,
             "tick": 0,
             "event": "transferPlayer with no target",
-            "error": "TypeError: Native variant type conversion failed. Function argument [1] expected type: TransferPlayerIpPortOptions | TransferPlayerNetherNetOptions"
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('options') in function 'transferPlayer' expected type: TransferPlayerIpPortOptions | TransferPlayerNetherNetOptions."
         },
         {
             "pack": "admin",
             "seq": 29,
             "tick": 0,
             "event": "transferPlayer with a port out of range",
-            "error": "TypeError: Native variant type conversion failed. Function argument [1] expected type: TransferPlayerIpPortOptions | TransferPlayerNetherNetOptions"
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('options') in function 'transferPlayer' expected type: TransferPlayerIpPortOptions | TransferPlayerNetherNetOptions."
         },
         {
             "pack": "admin",

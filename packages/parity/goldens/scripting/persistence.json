@@ -8,8 +8,8 @@
     "family": "scripting.world",
     "scenario": "persistence",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -319,14 +319,14 @@
             "seq": 43,
             "tick": 0,
             "event": "world set NaN",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('value') in function 'World::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
             "seq": 44,
             "tick": 0,
             "event": "world set Infinity",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('value') in function 'World::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
@@ -347,21 +347,21 @@
             "seq": 47,
             "tick": 0,
             "event": "world set a bigint",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('value') in function 'World::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
             "seq": 48,
             "tick": 0,
             "event": "world set an object",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('value') in function 'World::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
             "seq": 49,
             "tick": 0,
             "event": "world set an array",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('value') in function 'World::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
@@ -375,7 +375,7 @@
             "seq": 51,
             "tick": 0,
             "event": "world set a number id",
-            "error": "TypeError: Native type conversion failed. Function argument [0] expected type: string"
+            "error": "TypeError: Native type conversion failed.\nFunction argument [0] ('identifier') in function 'World::setDynamicProperty' expected type: string."
         },
         {
             "pack": "persistence",
@@ -509,7 +509,7 @@
             "seq": 67,
             "tick": 0,
             "event": "world setDynamicProperties with a bad value",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nDictionary key ['jsp:m5'] ('values') expected type: number | number | boolean | string | Vector3 | undefined.\nFailed parsing dictionary to Function argument [0] ('values') in function 'World::setDynamicProperties' expected type: [key: string]: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
@@ -846,14 +846,14 @@
             "seq": 114,
             "tick": 0,
             "event": "entity set NaN",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('value') in function 'Entity::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
             "seq": 115,
             "tick": 0,
             "event": "entity set Infinity",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('value') in function 'Entity::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
@@ -874,21 +874,21 @@
             "seq": 118,
             "tick": 0,
             "event": "entity set a bigint",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('value') in function 'Entity::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
             "seq": 119,
             "tick": 0,
             "event": "entity set an object",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('value') in function 'Entity::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
             "seq": 120,
             "tick": 0,
             "event": "entity set an array",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('value') in function 'Entity::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
@@ -902,7 +902,7 @@
             "seq": 122,
             "tick": 0,
             "event": "entity set a number id",
-            "error": "TypeError: Native type conversion failed. Function argument [0] expected type: string"
+            "error": "TypeError: Native type conversion failed.\nFunction argument [0] ('identifier') in function 'Entity::setDynamicProperty' expected type: string."
         },
         {
             "pack": "persistence",
@@ -1036,7 +1036,7 @@
             "seq": 138,
             "tick": 0,
             "event": "entity setDynamicProperties with a bad value",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nDictionary key ['jsp:m5'] ('values') expected type: number | number | boolean | string | Vector3 | undefined.\nFailed parsing dictionary to Function argument [0] ('values') in function 'Entity::setDynamicProperties' expected type: [key: string]: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
@@ -1373,14 +1373,14 @@
             "seq": 185,
             "tick": 0,
             "event": "item set NaN",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('value') in function 'ItemStack::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
             "seq": 186,
             "tick": 0,
             "event": "item set Infinity",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('value') in function 'ItemStack::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
@@ -1401,21 +1401,21 @@
             "seq": 189,
             "tick": 0,
             "event": "item set a bigint",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('value') in function 'ItemStack::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
             "seq": 190,
             "tick": 0,
             "event": "item set an object",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('value') in function 'ItemStack::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
             "seq": 191,
             "tick": 0,
             "event": "item set an array",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [1] ('value') in function 'ItemStack::setDynamicProperty' expected type: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",
@@ -1429,7 +1429,7 @@
             "seq": 193,
             "tick": 0,
             "event": "item set a number id",
-            "error": "TypeError: Native type conversion failed. Function argument [0] expected type: string"
+            "error": "TypeError: Native type conversion failed.\nFunction argument [0] ('identifier') in function 'ItemStack::setDynamicProperty' expected type: string."
         },
         {
             "pack": "persistence",
@@ -1563,7 +1563,7 @@
             "seq": 209,
             "tick": 0,
             "event": "item setDynamicProperties with a bad value",
-            "error": "TypeError: Native variant type conversion failed."
+            "error": "TypeError: Native variant type conversion failed.\nDictionary key ['jsp:m5'] ('values') expected type: number | number | boolean | string | Vector3 | undefined.\nFailed parsing dictionary to Function argument [0] ('values') in function 'ItemStack::setDynamicProperties' expected type: [key: string]: number | number | boolean | string | Vector3 | undefined."
         },
         {
             "pack": "persistence",

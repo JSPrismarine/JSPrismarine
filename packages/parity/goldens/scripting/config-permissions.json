@@ -8,8 +8,8 @@
     "family": "scripting.lifecycle",
     "scenario": "config-permissions",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -27,6 +27,6 @@
     ],
     "refusals": [
         "Plugin [JSPrismarine scenario config-permissions narrowed - 1.0.0] - requesting dependency on module [@minecraft/server-ui] but it is not configured to use it.",
-        "Plugin [JSPrismarine scenario config-permissions unconfigured - 1.0.0] - requesting dependency on module [@minecraft/server-graphics] but it is not configured to use it."
+        "Plugin [JSPrismarine scenario config-permissions unconfigured - 1.0.0] - requesting dependency on module [@minecraft/server-net] but it is not configured to use it."
     ]
 }

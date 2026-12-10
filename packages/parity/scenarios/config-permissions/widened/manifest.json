@@ -2,7 +2,7 @@
     "format_version": 2,
     "header": {
         "name": "JSPrismarine scenario config-permissions widened",
-        "description": "Declares @minecraft/server-graphics, which its config folder allows and the default does not. Written for packages/parity.",
+        "description": "Declares @minecraft/server-net, which its config folder allows and the default does not. Written for packages/parity.",
         "uuid": "8bd94f57-7b6b-4021-adc4-17a2ce5cce84",
         "version": [1, 0, 0],
         "min_engine_version": [1, 21, 0]
@@ -22,8 +22,8 @@
             "version": "2.0.0"
         },
         {
-            "module_name": "@minecraft/server-graphics",
-            "version": "1.0.0"
+            "module_name": "@minecraft/server-net",
+            "version": "1.0.0-beta"
         }
     ]
 }

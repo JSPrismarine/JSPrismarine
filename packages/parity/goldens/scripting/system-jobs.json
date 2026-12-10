@@ -8,8 +8,8 @@
     "family": "scripting.lifecycle",
     "scenario": "system-jobs",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -42,7 +42,7 @@
             "seq": 5,
             "tick": 0,
             "event": "runJob with a plain function",
-            "error": "TypeError: Native type conversion failed. Function argument [0] expected type: Generator<void, void, void>"
+            "error": "TypeError: Native type conversion failed.\nFunction argument [0] ('generator') in function 'System::runJob' expected type: Generator<void, void, void>."
         },
         {
             "pack": "jobs",
