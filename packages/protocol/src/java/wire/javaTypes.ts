@@ -7,7 +7,8 @@
  */
 import BinaryStream from '@jsprismarine/binaryutils';
 import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
-import { ByteOrder, NBTTagCompound } from '@jsprismarine/nbt';
+import { ByteOrder, NBTStreamReader, NBTTagCompound } from '@jsprismarine/nbt';
+import { decodeModifiedUtf8, encodeModifiedUtf8, modifiedUtf8ByteLength } from '@jsprismarine/nbt/mutf8';
 
 import type { WireType } from '../../wire/fieldTypes';
 import { custom, string } from '../../wire/fieldTypes';
@@ -248,14 +249,19 @@ const NBT_END = 0;
 const NBT_LIST = 9;
 const NBT_COMPOUND = 10;
 
-/** NBT's string payload: an unsigned short byte length, then the bytes. */
+/**
+ * NBT's string payload: an unsigned short byte length, then the string as Java's modified UTF-8,
+ * which writes an emoji as two three-byte surrogate halves and NUL as `C0 80`.
+ * @javaSee StringTag.write
+ */
 const writeNbtString = (s: BinaryStream, value: string): void => {
-    const bytes = Buffer.from(value, 'utf8');
+    const bytes = encodeModifiedUtf8(value);
     s.writeUnsignedShort(bytes.byteLength);
     s.write(bytes);
 };
 
-const readNbtString = (s: BinaryStream): string => s.read(s.readUnsignedShort()).toString('utf8');
+/** Reads what {@link writeNbtString} writes. */
+const readNbtString = (s: BinaryStream): string => decodeModifiedUtf8(s.read(s.readUnsignedShort()));
 
 /** One text component's payload, after its tag id. */
 const writeTextPayload = (s: BinaryStream, text: JavaText): void => {
@@ -343,7 +349,7 @@ export const networkCompound: WireType<NBTTagCompound> = custom<NBTTagCompound>(
         const named = new BinaryStream();
         compound.writeToStream(named, ByteOrder.BIG_ENDIAN);
         const bytes = named.getBuffer();
-        const nameLength = Buffer.byteLength(compound.getName() ?? '', 'utf8');
+        const nameLength = modifiedUtf8ByteLength(compound.getName() ?? '');
         s.writeByte(bytes[0]!);
         s.write(bytes.subarray(3 + nameLength));
     },
@@ -351,7 +357,12 @@ export const networkCompound: WireType<NBTTagCompound> = custom<NBTTagCompound>(
         const start = s.getReadIndex();
         const rest = s.readRemaining();
         const named = new BinaryStream(Buffer.concat([rest.subarray(0, 1), Buffer.alloc(2), rest.subarray(1)]));
-        const compound = NBTTagCompound.readFromStream(named, ByteOrder.BIG_ENDIAN);
+        const compound = NBTTagCompound.readFromStream(
+            named,
+            ByteOrder.BIG_ENDIAN,
+            false,
+            NBTStreamReader.PEER_ALLOCATION_LIMIT
+        );
         // The two name bytes put back were never on the wire.
         s.setReadIndex(start + named.getReadIndex() - 2);
         return compound;

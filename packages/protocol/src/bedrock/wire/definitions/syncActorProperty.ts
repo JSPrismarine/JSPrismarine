@@ -3,7 +3,7 @@
  * carries the actor identifier and its property schema.
  * {@link https://mojang.github.io/bedrock-protocol-docs/1.26.60/packets/sync-actor-property-packet/}
  */
-import { ByteOrder, NBTTagCompound } from '@jsprismarine/nbt';
+import { ByteOrder, NBTStreamReader, NBTTagCompound } from '@jsprismarine/nbt';
 
 import { definePacket } from '../../../wire/define';
 import * as t from '../../../wire/fieldTypes';
@@ -15,7 +15,7 @@ import * as t from '../../../wire/fieldTypes';
 const networkNbtCompound = t.custom<NBTTagCompound>(
     'NetworkNbtCompound',
     (s, v) => v.writeToStream(s, ByteOrder.LITTLE_ENDIAN, true),
-    (s) => NBTTagCompound.readFromStream(s, ByteOrder.LITTLE_ENDIAN, true)
+    (s) => NBTTagCompound.readFromStream(s, ByteOrder.LITTLE_ENDIAN, true, NBTStreamReader.PEER_ALLOCATION_LIMIT)
 );
 
 /**

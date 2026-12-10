@@ -164,6 +164,15 @@ export const ProtocolWireErrors = defineErrors('protocol/wire', {
         base: RangeError
     },
     /**
+     * A client's sub chunk request lists more offsets than a client at the largest render distance
+     * can see sub chunks. The server answers each offset, so it refuses the request. The connection
+     * is dropped; a modified client is the usual cause.
+     */
+    TooManySubChunkOffsets: {
+        message: 'SubChunkRequest claims {count} offsets; a request allows {maxOffsets}',
+        base: RangeError
+    },
+    /**
      * A client's input packet claims more input flags than the protocol defines. The connection is
      * dropped; a modified client, or one that writes the protocol differently than this server
      * reads it, is the usual cause.

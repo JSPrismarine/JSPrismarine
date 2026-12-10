@@ -1,4 +1,4 @@
-import { ByteOrder, NBTTagCompound } from '@jsprismarine/nbt';
+import { ByteOrder, NBTStreamReader, NBTTagCompound } from '@jsprismarine/nbt';
 import type { NetworkBinaryStream } from '../..';
 import NetworkStructure from '../../NetworkStructure';
 
@@ -63,7 +63,12 @@ export default class ItemData extends NetworkStructure {
         this.itemId = stream.readShortLE();
         this.componentBased = stream.readBoolean();
         this.version = stream.readVarInt();
-        this.componentData = NBTTagCompound.readFromStream(stream, ByteOrder.LITTLE_ENDIAN, true);
+        this.componentData = NBTTagCompound.readFromStream(
+            stream,
+            ByteOrder.LITTLE_ENDIAN,
+            true,
+            NBTStreamReader.PEER_ALLOCATION_LIMIT
+        );
         this.componentDataBuffer = undefined;
     }
 }

@@ -35,6 +35,15 @@ describe('network', () => {
                 expect(stream.feof()).toBe(true);
             });
 
+            it.each(['constructor', '__proto__', 'Constructor'])(
+                'reads the inherited object member name %j as an unknown origin, Player',
+                (name) => {
+                    expect(CommandOriginData.networkDeserialize(new BinaryStream(origin(name))).type).toBe(
+                        CommandOriginType.Player
+                    );
+                }
+            );
+
             it('matches the origin name regardless of case', () => {
                 expect(CommandOriginData.networkDeserialize(new BinaryStream(origin('DevConsole'))).type).toBe(
                     CommandOriginType.DevConsole

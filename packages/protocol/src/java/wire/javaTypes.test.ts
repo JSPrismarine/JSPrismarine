@@ -1,4 +1,5 @@
 import BinaryStream from '@jsprismarine/binaryutils';
+import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -6,6 +7,7 @@ import {
     javaString,
     long,
     lpVec3,
+    networkCompound,
     sectionPosition,
     textComponent,
     unsignedShort,
@@ -105,6 +107,27 @@ describe('Java wire types', () => {
         const text = { translate: 'example.greeting', with: ['Steve'], fallback: 'Hello, %s' };
 
         expect(textComponent.read(new BinaryStream(Buffer.from(bytesOf(textComponent, text))))).toEqual(text);
+    });
+
+    it("writes text as Java's modified UTF-8, an emoji as two surrogate halves and NUL as C0 80", () => {
+        // Standard UTF-8 writes the emoji as f0 9f 98 80, which a Java client fails to decode.
+        expect(bytesOf(textComponent, '😀\u0000')).toEqual([
+            0x08, 0x00, 0x08, 0xed, 0xa0, 0xbd, 0xed, 0xb8, 0x80, 0xc0, 0x80
+        ]);
+
+        const text = { translate: 'chat.type.text', with: ['Steve 😀', 'a\u0000b'], fallback: '🎉 %s' };
+        expect(textComponent.read(new BinaryStream(Buffer.from(bytesOf(textComponent, text))))).toEqual(text);
+    });
+
+    it('cuts out a root name of modified UTF-8 length from network NBT, and reads the compound back', () => {
+        const compound = new NBTTagCompound('😀');
+        compound.addValue('chat', new Types.StringVal('hi 😀\u0000'));
+        const bytes = bytesOf(networkCompound, compound);
+
+        // The tag id, then the payload straight away: no name, so no length either.
+        expect(bytes.slice(0, 4)).toEqual([0x0a, 0x08, 0x00, 0x04]);
+        const read = networkCompound.read(new BinaryStream(Buffer.from(bytes)));
+        expect(read.getString('chat', '')).toBe('hi 😀\u0000');
     });
 
     describe('LpVec3', () => {

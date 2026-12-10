@@ -1,4 +1,6 @@
+import BinaryStream from '@jsprismarine/binaryutils';
 import { describe, expect, it } from 'vitest';
+import { MAX_SUB_CHUNK_OFFSETS } from '../wire/definitions/subChunkRequest';
 import SubChunkRequestPacket from './SubChunkRequestPacket';
 
 describe('SubChunkRequestPacket', () => {
@@ -56,5 +58,35 @@ describe('SubChunkRequestPacket', () => {
         expect(decoded.offsets).toEqual([{ x: -128, y: 127, z: 0 }]);
         expect(decoded.centerPos).toEqual({ x: -1, y: 4, z: 70000 });
         expect(decoded.feof()).toBe(true);
+    });
+
+    /** A request for `count` offsets of (0, 0, 0), as the client writes it. */
+    const requestFor = (count: number): Buffer => {
+        const stream = new BinaryStream();
+        stream.write(Buffer.from([0xaf, 0x01, 0x00]));
+        stream.writeUnsignedVarInt(count);
+        stream.write(Buffer.alloc(count * 3));
+        stream.write(Buffer.alloc(12));
+        return stream.getBuffer();
+    };
+
+    it('reads and writes the most offsets a request may hold', () => {
+        const packet = new SubChunkRequestPacket(requestFor(MAX_SUB_CHUNK_OFFSETS));
+        packet.decode();
+        expect(packet.offsets).toHaveLength(MAX_SUB_CHUNK_OFFSETS);
+        expect(packet.feof()).toBe(true);
+
+        const again = new SubChunkRequestPacket();
+        again.dimensionType = packet.dimensionType;
+        again.offsets = packet.offsets;
+        again.centerPos = packet.centerPos;
+        again.encode();
+        expect(again.getBuffer()).toEqual(requestFor(MAX_SUB_CHUNK_OFFSETS));
+    });
+
+    it('refuses a request with more offsets than a client can see sub chunks', () => {
+        const packet = new SubChunkRequestPacket(requestFor(MAX_SUB_CHUNK_OFFSETS + 1));
+
+        expect(() => packet.decode()).toThrow(new RegExp(`allows ${MAX_SUB_CHUNK_OFFSETS}`));
     });
 });

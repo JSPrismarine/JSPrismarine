@@ -13,6 +13,23 @@ const FINAL_DEFLATE_BLOCK = Buffer.from([0x03, 0x00]);
 const SYNC_INFLATE_BODY_LIMIT = 8 * 1024;
 
 /**
+ * The most packets one batch may hold, gophertunnel's figure for what a client sends. The
+ * inflate ceiling caps a batch's bytes only, and at two bytes a packet about 16 KB of zlib
+ * would split into 8 million packets before the peer has logged in.
+ */
+export const MAX_PACKETS_PER_BATCH = 812;
+
+/** What a {@link BatchCodec} accepts beyond its compression. */
+export interface BatchCodecOptions {
+    /**
+     * The most packets {@link BatchCodec.decode} takes from one batch, {@link MAX_PACKETS_PER_BATCH}
+     * by default. A client lifts it with `Number.POSITIVE_INFINITY`, as gophertunnel's dialer
+     * does: a server coalesces a tick's small packets, so its batches can hold more.
+     */
+    readonly maxPacketsPerBatch?: number;
+}
+
+/**
  * A batch: the outermost Minecraft layer, sitting directly inside a RakNet frame.
  *
  * ```
@@ -32,19 +49,28 @@ const SYNC_INFLATE_BODY_LIMIT = 8 * 1024;
  * sides of a connection.
  */
 export class BatchCodec {
-    private constructor(private readonly compression: CompressionCodec | null) {}
+    private constructor(
+        private readonly compression: CompressionCodec | null,
+        private readonly maxPacketsPerBatch: number
+    ) {}
 
     /**
      * The pre-negotiation form, carrying no algorithm byte. Only `RequestNetworkSettings`
      * and `NetworkSettings` itself travel this way.
      */
-    public static uncompressed(): BatchCodec {
-        return new BatchCodec(null);
+    public static uncompressed({ maxPacketsPerBatch = MAX_PACKETS_PER_BATCH }: BatchCodecOptions = {}): BatchCodec {
+        return new BatchCodec(null, maxPacketsPerBatch);
     }
 
     /** The post-negotiation form: every batch carries an algorithm byte. */
-    public static compressed(settings: CompressionSettings | CompressionCodec): BatchCodec {
-        return new BatchCodec(settings instanceof CompressionCodec ? settings : new CompressionCodec(settings));
+    public static compressed(
+        settings: CompressionSettings | CompressionCodec,
+        { maxPacketsPerBatch = MAX_PACKETS_PER_BATCH }: BatchCodecOptions = {}
+    ): BatchCodec {
+        return new BatchCodec(
+            settings instanceof CompressionCodec ? settings : new CompressionCodec(settings),
+            maxPacketsPerBatch
+        );
     }
 
     /** Whether compression has been negotiated, i.e. whether batches carry a prefix byte. */
@@ -123,7 +149,10 @@ export class BatchCodec {
     public decode(batch: Buffer): Buffer[] {
         const { algorithm, body } = this.split(batch);
 
-        return BatchCodec.splitPackets(this.compression === null ? body : this.compression.decompress(algorithm, body));
+        return BatchCodec.splitPackets(
+            this.compression === null ? body : this.compression.decompress(algorithm, body),
+            this.maxPacketsPerBatch
+        );
     }
 
     /** The async entry point; small compressed bodies inflate inline, and larger ones use zlib's async API. */
@@ -140,7 +169,7 @@ export class BatchCodec {
                     : this.compression.decompress(algorithm, body);
         }
 
-        return BatchCodec.splitPackets(payload);
+        return BatchCodec.splitPackets(payload, this.maxPacketsPerBatch);
     }
 
     private static frame(algorithm: PacketCompressionAlgorithm, body: Buffer): Buffer {
@@ -214,12 +243,15 @@ export class BatchCodec {
      * no packets rather than throwing - the `do/while` this replaced always ran once and
      * tried to read a varint out of nothing.
      */
-    private static splitPackets(payload: Buffer): Buffer[] {
+    private static splitPackets(payload: Buffer, maxPackets: number): Buffer[] {
         const packets: Buffer[] = [];
         let cursor = 0;
 
         while (cursor < payload.byteLength) {
             const start = cursor;
+            if (packets.length >= maxPackets) {
+                throw new ProtocolCodecErrors.BatchTooManyPackets({ maxPackets, start });
+            }
             const { value: length, next } = BatchCodec.readUnsignedVarInt(payload, cursor);
             cursor = next;
 

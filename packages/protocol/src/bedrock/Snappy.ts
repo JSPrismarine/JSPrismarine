@@ -106,6 +106,12 @@ export const snappyCompress = (input: Buffer): Buffer => {
     return output.subarray(0, outputCursor);
 };
 
+/**
+ * How many output bytes one input byte can stand for, rounded up. The furthest-reaching element is
+ * a copy with a 2-byte offset: three bytes that copy 64, about 21.3 a byte.
+ */
+const MAX_EXPANSION = 22;
+
 /** Reads a Snappy block length while rejecting truncated and overflowing prefixes. */
 const readLength = (input: Buffer): { length: number; cursor: number } => {
     let length = 0;
@@ -132,6 +138,10 @@ const readLength = (input: Buffer): { length: number; cursor: number } => {
 export const snappyDecompress = (input: Buffer, maxOutputLength: number): Buffer => {
     const { length, cursor: firstTag } = readLength(input);
     if (length > maxOutputLength) throw new ProtocolCodecErrors.SnappyBlockTooLarge({ length, maxOutputLength });
+    // Checked before the output is allocated, so a six-byte block cannot claim 16 MiB.
+    if (length > input.byteLength * MAX_EXPANSION) {
+        throw new ProtocolCodecErrors.SnappyLengthPastInput({ length, inputLength: input.byteLength });
+    }
 
     const output = Buffer.allocUnsafe(length);
     let inputCursor = firstTag;

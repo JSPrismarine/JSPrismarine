@@ -76,4 +76,19 @@ describe('BlockActorDataPacket', () => {
         expect(decoded.position).toEqual({ x: 1, y: 2, z: 3 });
         expect(decoded.actorDataTags.getString('id', '')).toBe('Sign');
     });
+
+    it('refuses a client compound that would allocate past the peer budget', () => {
+        // A list named `l` of a million empty compounds: a byte each on the wire, an object
+        // each once read.
+        const hostile = new BinaryStream();
+        hostile.writeByte(0x38);
+        hostile.write(Buffer.from([0x02, 0x04, 0x06, 0x0a, 0x00, 0x09, 0x01, 0x6c, 0x0a]));
+        hostile.writeVarInt(1_000_000);
+        hostile.write(Buffer.alloc(1_000_000));
+        hostile.writeByte(0x00);
+
+        expect(() => new BlockActorDataPacket().deserialize(new NetworkBinaryStream(hostile.getBuffer()))).toThrow(
+            /reaching the set limit/
+        );
+    });
 });

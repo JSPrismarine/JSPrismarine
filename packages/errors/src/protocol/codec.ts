@@ -1450,6 +1450,47 @@ class EmptyBatchPacket extends JSPrismarineError {
 }
 
 /**
+ * A batch holds more packets than the server takes from one, which guards against batches
+ * built to exhaust memory with millions of tiny packets. The connection is dropped; a modified
+ * client is the usual cause. A client reading a server's batches lifts the limit with the
+ * `maxPacketsPerBatch` option.
+ */
+class BatchTooManyPackets extends JSPrismarineError {
+    public static get code(): 'PROTOCOL_BATCH_TOO_MANY_PACKETS' {
+        return 'PROTOCOL_BATCH_TOO_MANY_PACKETS';
+    }
+    public static get domain(): 'protocol' {
+        return 'protocol';
+    }
+    public static get module(): 'codec' {
+        return 'codec';
+    }
+    public static get template(): 'Malformed batch: more than {maxPackets} packets, the next at offset {start}' {
+        return 'Malformed batch: more than {maxPackets} packets, the next at offset {start}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/protocol/codec#protocol-batch-too-many-packets' {
+        return 'https://jsprismarine.dev/errors/protocol/codec#protocol-batch-too-many-packets';
+    }
+
+    public override readonly code = 'PROTOCOL_BATCH_TOO_MANY_PACKETS';
+    public override readonly docs = 'https://jsprismarine.dev/errors/protocol/codec#protocol-batch-too-many-packets';
+    readonly #params: { readonly maxPackets: unknown; readonly start: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly maxPackets: unknown; readonly start: unknown }, options?: ErrorOptions) {
+        super(
+            `Malformed batch: more than ${String(params?.maxPackets)} packets, the next at offset ${String(params?.start)}`,
+            options
+        );
+        this.#params = params ?? { maxPackets: undefined, start: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * A Snappy-compressed batch copies from outside its own output, so it is damaged. The
  * connection is dropped; a modified client, or one that writes the protocol differently than
  * this server reads it, is the usual cause.
@@ -2354,6 +2395,46 @@ class SnappyBlockTooLarge extends JSPrismarineError {
 }
 
 /**
+ * A Snappy-compressed batch declares more bytes than its input could decompress to, since no
+ * Snappy element expands more than about 21 times. The server refuses it before allocating
+ * the output. The connection is dropped; a modified client is the usual cause.
+ */
+class SnappyLengthPastInput extends JSPrismarineError {
+    public static get code(): 'PROTOCOL_SNAPPY_LENGTH_PAST_INPUT' {
+        return 'PROTOCOL_SNAPPY_LENGTH_PAST_INPUT';
+    }
+    public static get domain(): 'protocol' {
+        return 'protocol';
+    }
+    public static get module(): 'codec' {
+        return 'codec';
+    }
+    public static get template(): 'Malformed Snappy block: declares {length} bytes, more than {inputLength} bytes can expand to' {
+        return 'Malformed Snappy block: declares {length} bytes, more than {inputLength} bytes can expand to';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/protocol/codec#protocol-snappy-length-past-input' {
+        return 'https://jsprismarine.dev/errors/protocol/codec#protocol-snappy-length-past-input';
+    }
+
+    public override readonly code = 'PROTOCOL_SNAPPY_LENGTH_PAST_INPUT';
+    public override readonly docs = 'https://jsprismarine.dev/errors/protocol/codec#protocol-snappy-length-past-input';
+    readonly #params: { readonly length: unknown; readonly inputLength: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly length: unknown; readonly inputLength: unknown }, options?: ErrorOptions) {
+        super(
+            `Malformed Snappy block: declares ${String(params?.length)} bytes, more than ${String(params?.inputLength)} bytes can expand to`,
+            options
+        );
+        this.#params = params ?? { length: undefined, inputLength: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * A text attribute was sent to a client whose protocol has no text attributes. This is a bug in
  * the protocol codecs; report it with the stack trace.
  */
@@ -2847,6 +2928,7 @@ export const ProtocolCodecErrors = Object.freeze({
     BatchLengthOverflow,
     BatchLengthTruncated,
     EmptyBatchPacket,
+    BatchTooManyPackets,
     SnappyCopyOutOfRange,
     SnappyLengthMismatch,
     SnappyLengthOverflow,
@@ -2871,6 +2953,7 @@ export const ProtocolCodecErrors = Object.freeze({
     StalePreviewCodec,
     MissingItemData,
     SnappyBlockTooLarge,
+    SnappyLengthPastInput,
     StringAttributeUnsupported,
     MissingSubcommandValue,
     BatchMissingCompressionByte,

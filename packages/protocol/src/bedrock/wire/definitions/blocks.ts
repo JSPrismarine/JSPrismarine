@@ -3,7 +3,7 @@
  *
  * {@link https://mojang.github.io/bedrock-protocol-docs/1.26.51/#packets}
  */
-import { ByteOrder, NBTReader, NBTTagCompound, NBTWriter } from '@jsprismarine/nbt';
+import { ByteOrder, NBTReader, NBTStreamReader, NBTTagCompound, NBTWriter } from '@jsprismarine/nbt';
 
 import { definePacket } from '../../../wire/define';
 import * as t from '../../../wire/fieldTypes';
@@ -36,6 +36,7 @@ export const networkNbtCompound: WireType<NBTTagCompound> = t.custom(
     (stream) => {
         const reader = new NBTReader(stream, ByteOrder.LITTLE_ENDIAN);
         reader.setUseVarint(true);
+        reader.setAllocateLimit(NBTStreamReader.PEER_ALLOCATION_LIMIT);
         return reader.parse();
     }
 );

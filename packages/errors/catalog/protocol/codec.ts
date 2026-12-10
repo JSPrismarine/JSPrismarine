@@ -196,6 +196,13 @@ export const ProtocolCodecErrors = defineErrors('protocol/codec', {
      */
     EmptyBatchPacket: 'Malformed batch: zero length packet at offset {start}',
     /**
+     * A batch holds more packets than the server takes from one, which guards against batches
+     * built to exhaust memory with millions of tiny packets. The connection is dropped; a modified
+     * client is the usual cause. A client reading a server's batches lifts the limit with the
+     * `maxPacketsPerBatch` option.
+     */
+    BatchTooManyPackets: 'Malformed batch: more than {maxPackets} packets, the next at offset {start}',
+    /**
      * A Snappy-compressed batch copies from outside its own output, so it is damaged. The
      * connection is dropped; a modified client, or one that writes the protocol differently than
      * this server reads it, is the usual cause.
@@ -327,6 +334,13 @@ export const ProtocolCodecErrors = defineErrors('protocol/codec', {
      * that writes the protocol differently than this server reads it, is the usual cause.
      */
     SnappyBlockTooLarge: 'Snappy block expands to {length} bytes, limit is {maxOutputLength}',
+    /**
+     * A Snappy-compressed batch declares more bytes than its input could decompress to, since no
+     * Snappy element expands more than about 21 times. The server refuses it before allocating
+     * the output. The connection is dropped; a modified client is the usual cause.
+     */
+    SnappyLengthPastInput:
+        'Malformed Snappy block: declares {length} bytes, more than {inputLength} bytes can expand to',
     /**
      * A text attribute was sent to a client whose protocol has no text attributes. This is a bug in
      * the protocol codecs; report it with the stack trace.

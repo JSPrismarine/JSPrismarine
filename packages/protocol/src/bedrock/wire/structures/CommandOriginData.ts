@@ -71,7 +71,10 @@ export default class CommandOriginData {
      */
     public static networkDeserialize(stream: BinaryStream): CommandOriginData {
         const origin = NetworkUtil.readString(stream);
-        const type = ORIGIN_NAMES[origin.toLowerCase()] ?? CommandOriginType.Player;
+        // An own-property check: a plain object would resolve `constructor` or `__proto__` to a
+        // member every object inherits.
+        const name = origin.toLowerCase();
+        const type = Object.hasOwn(ORIGIN_NAMES, name) ? ORIGIN_NAMES[name]! : CommandOriginType.Player;
         const uuid = UUID.networkDeserialize(stream);
         const requestId = NetworkUtil.readString(stream);
         const uniqueEntityId = stream.readLongLE();

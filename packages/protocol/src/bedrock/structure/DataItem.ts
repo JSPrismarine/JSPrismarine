@@ -1,5 +1,5 @@
 import { DataItemType } from '@jsprismarine/minecraft';
-import { ByteOrder, NBTTagCompound } from '@jsprismarine/nbt';
+import { ByteOrder, NBTStreamReader, NBTTagCompound } from '@jsprismarine/nbt';
 import type { NetworkBinaryStream } from '../..';
 import NetworkStructure from '../../NetworkStructure';
 import BlockPos from './BlockPos';
@@ -131,7 +131,15 @@ export class DataItem extends NetworkStructure {
                 this.entry = { type, value: stream.readString() };
                 break;
             case DataItemType.COMPOUND_TAG:
-                this.entry = { type, value: NBTTagCompound.readFromStream(stream, ByteOrder.LITTLE_ENDIAN, true) };
+                this.entry = {
+                    type,
+                    value: NBTTagCompound.readFromStream(
+                        stream,
+                        ByteOrder.LITTLE_ENDIAN,
+                        true,
+                        NBTStreamReader.PEER_ALLOCATION_LIMIT
+                    )
+                };
                 break;
             case DataItemType.POS:
                 this.entry = { type, value: BlockPos.deserialize(stream) };

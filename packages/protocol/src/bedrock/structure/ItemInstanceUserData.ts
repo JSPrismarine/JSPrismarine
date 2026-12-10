@@ -1,4 +1,4 @@
-import { ByteOrder, NBTTagCompound } from '@jsprismarine/nbt';
+import { ByteOrder, NBTStreamReader, NBTTagCompound } from '@jsprismarine/nbt';
 import type { NetworkBinaryStream } from '../..';
 import NetworkStructure from '../../NetworkStructure';
 import { ProtocolCodecErrors } from '@jsprismarine/errors/protocol/codec';
@@ -91,7 +91,12 @@ export default class ItemInstanceUserData extends NetworkStructure {
                     userDataVersion: USER_DATA_VERSION
                 });
             }
-            this.userDataTag = NBTTagCompound.readFromStream(stream, ByteOrder.LITTLE_ENDIAN, false);
+            this.userDataTag = NBTTagCompound.readFromStream(
+                stream,
+                ByteOrder.LITTLE_ENDIAN,
+                false,
+                NBTStreamReader.PEER_ALLOCATION_LIMIT
+            );
         } else if (marker === NO_TAG) {
             this.userDataTag = null;
         } else {

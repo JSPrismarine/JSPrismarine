@@ -21,7 +21,7 @@
  * The client alone interprets it, so modeling it here would be work that only creates ways
  * to disagree with the server that produced it.
  */
-import { ByteOrder, NBTReader } from '@jsprismarine/nbt';
+import { ByteOrder, NBTReader, NBTStreamReader } from '@jsprismarine/nbt';
 
 import { GameRuleType } from '../../packet/GameRuleType';
 import { definePacket, gated, versioned } from '../../../wire/define';
@@ -120,6 +120,7 @@ const networkNbt = t.custom<Buffer>(
 
         const reader = new NBTReader(stream, ByteOrder.LITTLE_ENDIAN);
         reader.setUseVarint(true);
+        reader.setAllocateLimit(NBTStreamReader.PEER_ALLOCATION_LIMIT);
         reader.parse();
 
         return Buffer.from(stream.getReadBuffer()!.subarray(start, stream.getReadIndex()));

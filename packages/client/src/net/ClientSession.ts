@@ -9,6 +9,12 @@ import type { ClientContext, ClientPacketHandler, ClientPhase } from './ClientHa
 import type { ITransport } from './ITransport';
 
 /**
+ * A server coalesces a tick's small packets, so its batches may hold more than the
+ * `MAX_PACKETS_PER_BATCH` a server takes from a client.
+ */
+const SERVER_BATCHES = { maxPacketsPerBatch: Number.POSITIVE_INFINITY } as const;
+
+/**
  * The Minecraft layer on top of a transport: batching, compression, and turning bytes into
  * decoded packets.
  *
@@ -21,7 +27,7 @@ import type { ITransport } from './ITransport';
  * points at the wrong packet entirely.
  */
 export default class ClientSession extends EventEmitter {
-    private codec = BatchCodec.uncompressed();
+    private codec = BatchCodec.uncompressed(SERVER_BATCHES);
 
     /**
      * The encryption layer, or null before the handshake.
@@ -86,7 +92,7 @@ export default class ClientSession extends EventEmitter {
      * @param settings - what `NetworkSettings` agreed to.
      */
     public enableCompression(settings: CompressionSettings): void {
-        this.codec = BatchCodec.compressed(settings);
+        this.codec = BatchCodec.compressed(settings, SERVER_BATCHES);
     }
 
     /**

@@ -9,7 +9,7 @@
  */
 import { definePacket } from '../../../wire/define';
 import * as t from '../../../wire/fieldTypes';
-import { networkNbtCompound } from '../structureTypes';
+import { structureTemplateNbtCompound } from '../structureTypes';
 
 import type { PayloadOf } from '../../../wire/define';
 
@@ -25,7 +25,7 @@ export const structureTemplateDataResponsePacket = definePacket('StructureTempla
     /** `Structure Name`: the structure name from the request. */
     structureName: t.string,
     /** `Structure's NBT`: a success bool, then the network NBT compound; `null` when no template was found. */
-    structureTemplate: t.optional(networkNbtCompound),
+    structureTemplate: t.optional(structureTemplateNbtCompound),
     /** `Response Type`: the kind of request this response answers, as one byte. */
     responseType: t.enumOf<StructureTemplateResponseType>(t.uint8)
 });

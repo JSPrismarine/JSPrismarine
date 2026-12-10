@@ -8,7 +8,7 @@
  * @see `docs/adr/0003-declarative-wire-layouts.md`
  */
 import { Vector3 } from '@jsprismarine/math';
-import { ByteOrder, NBTTagCompound } from '@jsprismarine/nbt';
+import { ByteOrder, NBTStreamReader, NBTTagCompound } from '@jsprismarine/nbt';
 
 import BlockPos from '../structure/BlockPos';
 import Vec2 from '../structure/Vec2';
@@ -186,5 +186,28 @@ export const blockPosStructure: WireType<BlockPos> = custom(
 export const networkNbtCompound: WireType<NBTTagCompound> = custom(
     'NetworkNbtCompound',
     (stream, value) => value.writeToStream(stream, ByteOrder.LITTLE_ENDIAN, true),
-    (stream) => NBTTagCompound.readFromStream(stream, ByteOrder.LITTLE_ENDIAN, true)
+    (stream) =>
+        NBTTagCompound.readFromStream(stream, ByteOrder.LITTLE_ENDIAN, true, NBTStreamReader.PEER_ALLOCATION_LIMIT)
+);
+
+/** The blocks in the largest structure a structure block or `/structure save` takes: 64 × 384 × 64. */
+export const STRUCTURE_MAX_BLOCKS = 64 * 384 * 64;
+
+/**
+ * The allocation budget for a structure template. A structure holds two `block_indices` layers
+ * of one int per block, and the NBT reader charges 8 bytes per list int (4 for the element
+ * reference, 4 for the value), so the layers of the largest structure cost
+ * 2 × 1,572,864 × 8 = 25,165,824 bytes. The palette, entities and block entity data get the
+ * budget any other peer compound gets on top.
+ */
+const STRUCTURE_ALLOCATION_LIMIT = 2 * STRUCTURE_MAX_BLOCKS * 8 + NBTStreamReader.PEER_ALLOCATION_LIMIT;
+
+/**
+ * A network NBT compound holding a structure template, read against a budget sized for the
+ * largest structure rather than the general peer limit, which a full-size template exceeds.
+ */
+export const structureTemplateNbtCompound: WireType<NBTTagCompound> = custom(
+    'StructureTemplateNbtCompound',
+    (stream, value) => value.writeToStream(stream, ByteOrder.LITTLE_ENDIAN, true),
+    (stream) => NBTTagCompound.readFromStream(stream, ByteOrder.LITTLE_ENDIAN, true, STRUCTURE_ALLOCATION_LIMIT)
 );

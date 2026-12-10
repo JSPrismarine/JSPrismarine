@@ -966,6 +966,46 @@ class TooManyBlockActions extends JSPrismarineRangeError {
 }
 
 /**
+ * A client's sub chunk request lists more offsets than a client at the largest render distance
+ * can see sub chunks. The server answers each offset, so it refuses the request. The connection
+ * is dropped; a modified client is the usual cause.
+ */
+class TooManySubChunkOffsets extends JSPrismarineRangeError {
+    public static get code(): 'PROTOCOL_TOO_MANY_SUB_CHUNK_OFFSETS' {
+        return 'PROTOCOL_TOO_MANY_SUB_CHUNK_OFFSETS';
+    }
+    public static get domain(): 'protocol' {
+        return 'protocol';
+    }
+    public static get module(): 'wire' {
+        return 'wire';
+    }
+    public static get template(): 'SubChunkRequest claims {count} offsets; a request allows {maxOffsets}' {
+        return 'SubChunkRequest claims {count} offsets; a request allows {maxOffsets}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/protocol/wire#protocol-too-many-sub-chunk-offsets' {
+        return 'https://jsprismarine.dev/errors/protocol/wire#protocol-too-many-sub-chunk-offsets';
+    }
+
+    public override readonly code = 'PROTOCOL_TOO_MANY_SUB_CHUNK_OFFSETS';
+    public override readonly docs = 'https://jsprismarine.dev/errors/protocol/wire#protocol-too-many-sub-chunk-offsets';
+    readonly #params: { readonly count: unknown; readonly maxOffsets: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly count: unknown; readonly maxOffsets: unknown }, options?: ErrorOptions) {
+        super(
+            `SubChunkRequest claims ${String(params?.count)} offsets; a request allows ${String(params?.maxOffsets)}`,
+            options
+        );
+        this.#params = params ?? { count: undefined, maxOffsets: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * A client's input packet claims more input flags than the protocol defines. The connection is
  * dropped; a modified client, or one that writes the protocol differently than this server
  * reads it, is the usual cause.
@@ -3199,6 +3239,7 @@ export const ProtocolWireErrors = Object.freeze({
     PlayerListEntryHasNoSkin,
     PlayerLocationTypeMismatch,
     TooManyBlockActions,
+    TooManySubChunkOffsets,
     TooManyInputFlags,
     TooManyItemUseActions,
     InvalidRecipeUuid,

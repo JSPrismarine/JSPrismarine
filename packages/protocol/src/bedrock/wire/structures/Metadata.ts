@@ -1,6 +1,6 @@
 import { Vector3 } from '@jsprismarine/math';
 import type BinaryStream from '@jsprismarine/binaryutils';
-import { ByteOrder, NBTTagCompound } from '@jsprismarine/nbt';
+import { ByteOrder, NBTStreamReader, NBTTagCompound } from '@jsprismarine/nbt';
 import { NetworkUtil } from '../../../wire/networkUtil';
 import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
 
@@ -401,7 +401,12 @@ export class MetadataWriter {
                     this.setPropertyValue(
                         id,
                         FlagType.ITEM,
-                        NBTTagCompound.readFromStream(stream, ByteOrder.LITTLE_ENDIAN, true)
+                        NBTTagCompound.readFromStream(
+                            stream,
+                            ByteOrder.LITTLE_ENDIAN,
+                            true,
+                            NBTStreamReader.PEER_ALLOCATION_LIMIT
+                        )
                     );
                     break;
                 default:

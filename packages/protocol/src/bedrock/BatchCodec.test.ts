@@ -3,7 +3,7 @@ import { PacketCompressionAlgorithm } from '@jsprismarine/minecraft';
 import { createHash } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
-import { BATCH_PACKET_ID, BatchCodec } from './BatchCodec';
+import { BATCH_PACKET_ID, BatchCodec, MAX_PACKETS_PER_BATCH } from './BatchCodec';
 import { CompressionCodec, UNCOMPRESSED_BATCH } from './CompressionCodec';
 
 const zlib = () => BatchCodec.compressed({ algorithm: PacketCompressionAlgorithm.ZLIB });
@@ -214,6 +214,32 @@ describe('BatchCodec, malformed input', () => {
         expect(() => codec.decode(wire(Buffer.from([0x00])))).toThrow(/zero length packet at offset 0/);
     });
 
+    it('rejects a batch holding more packets than the limit', () => {
+        // Two bytes a packet, so about 16 KB of zlib would otherwise split into 8 million of them.
+        const packets = (count: number) => Array.from({ length: count }, () => Buffer.from([0x01]));
+
+        expect(codec.decode(wire(handBuilt(packets(MAX_PACKETS_PER_BATCH))))).toHaveLength(MAX_PACKETS_PER_BATCH);
+        expect(() => codec.decode(wire(handBuilt(packets(MAX_PACKETS_PER_BATCH + 1))))).toThrow(
+            new RegExp(`more than ${MAX_PACKETS_PER_BATCH} packets`)
+        );
+        expect(() =>
+            BatchCodec.uncompressed().decode(
+                Buffer.concat([Buffer.from([BATCH_PACKET_ID]), handBuilt(packets(MAX_PACKETS_PER_BATCH + 1))])
+            )
+        ).toThrow(new RegExp(`more than ${MAX_PACKETS_PER_BATCH} packets`));
+    });
+
+    it('takes any number of packets when the limit is lifted', async () => {
+        const unlimited = BatchCodec.compressed(
+            { algorithm: PacketCompressionAlgorithm.ZLIB },
+            { maxPacketsPerBatch: Number.POSITIVE_INFINITY }
+        );
+        const packets = Array.from({ length: MAX_PACKETS_PER_BATCH * 2 }, () => Buffer.from([0x01]));
+
+        expect(unlimited.decode(wire(handBuilt(packets)))).toHaveLength(packets.length);
+        expect(await unlimited.decodeAsync(wire(handBuilt(packets)))).toHaveLength(packets.length);
+    });
+
     it('rejects a varint that runs off the end', () => {
         expect(() => codec.decode(wire(Buffer.from([0xff, 0xff])))).toThrow(/runs past the end/);
     });
@@ -294,5 +320,33 @@ describe('CompressionCodec prefix widths', () => {
         expect(() => CompressionCodec.decompress(PacketCompressionAlgorithm.SNAPPY, Buffer.from([100, 0]), 64)).toThrow(
             /limit is 64/
         );
+    });
+
+    it('rejects a Snappy block declaring more than its input could expand to, before allocating it', () => {
+        // Six bytes: a length prefix of 16 MiB, then one empty-literal tag. A tag expands at
+        // most about 21 times, so these could never produce it.
+        const block = Buffer.from([0x80, 0x80, 0x80, 0x08, 0x00, 0x00]);
+        const allocate = vi.spyOn(Buffer, 'allocUnsafe');
+        try {
+            expect(() => CompressionCodec.decompress(PacketCompressionAlgorithm.SNAPPY, block)).toThrow(
+                /declares 16777216 bytes, more than 6 bytes can expand to/
+            );
+            expect(allocate).not.toHaveBeenCalled();
+        } finally {
+            vi.restoreAllMocks();
+        }
+    });
+
+    it('takes a Snappy block that expands as far as a copy can', () => {
+        // A one-byte literal, then 2-byte-offset copies of 64 bytes each: 3 bytes for 64.
+        const copies = 1000;
+        const parts = [Buffer.from([0x00, 0x61])];
+        for (let index = 0; index < copies; index++) parts.push(Buffer.from([(63 << 2) | 0x02, 0x01, 0x00]));
+        const length = 1 + copies * 64;
+        const prefix = Buffer.from([0x80 | (length & 0x7f), 0x80 | ((length >> 7) & 0x7f), length >> 14]);
+
+        expect(
+            CompressionCodec.decompress(PacketCompressionAlgorithm.SNAPPY, Buffer.concat([prefix, ...parts]))
+        ).toEqual(Buffer.alloc(length, 'a'));
     });
 });
