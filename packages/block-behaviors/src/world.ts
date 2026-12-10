@@ -599,6 +599,19 @@ export interface WorldActions {
     /** The light level at a position, 0 to 15, as the growth and melt rules read it. */
     lightLevel(position: BlockPosition): number;
     /**
+     * The block light at a position, 0 to 15, without the sky's: Java's
+     * `getBrightness(LightLayer.BLOCK, pos)`. Absent where the host cannot separate the two, which
+     * a rule reads as {@link WorldActions.lightLevel}.
+     */
+    blockLight?(position: BlockPosition): number;
+    /**
+     * Whether water evaporates in this dimension, its `minecraft:gameplay/water_evaporates`
+     * attribute. Absent where the host cannot say, which a rule reads as true in the Nether only.
+     *
+     * @javaSee EnvironmentAttributes.WATER_EVAPORATES
+     */
+    waterEvaporates?(): boolean;
+    /**
      * A number in [0, 1).
      *
      * Chance lives on the interface rather than in the families so a test can

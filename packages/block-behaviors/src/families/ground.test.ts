@@ -851,6 +851,108 @@ describe('dripstoneFamily', () => {
             harness.projectileHit(origin, { projectile: 'minecraft:thrown_trident', speed: 2 });
             expect(harness.dimension.identifierAt(origin)).toBe(AIR);
         });
+
+        describe('on a random tick, as IcicleBlock.randomTick', () => {
+            const hangingTip = { dripstone_thickness: 'tip', hanging: true, attached_bit: true };
+            const ceiling = { x: 0, y: 6, z: 0 };
+
+            /** An icicle hanging from packed ice at `above`, with a tip at `origin` under it. */
+            const twoLong = () => {
+                const harness = bindFamily(dripstoneFamily, icicle);
+                harness.dimension.set(ceiling, 'minecraft:packed_ice');
+                harness.dimension.set(above, icicle, { ...hangingTip, dripstone_thickness: 'frustum' });
+                harness.dimension.set(origin, icicle, { ...hangingTip, attached_bit: false });
+                return harness;
+            };
+
+            it('grows its tip down from packed ice, drawing no coin for a stalagmite', () => {
+                const harness = twoLong();
+                harness.dimension.queueRandom(0, 0.9);
+
+                harness.randomTick(above);
+
+                expect(harness.dimension.identifierAt(below)).toBe(icicle);
+                expect(harness.block(below).states).toMatchObject({ hanging: true, dripstone_thickness: 'tip' });
+                expect(harness.dimension.identifierAt({ x: 0, y: 0, z: 0 })).toBe(AIR);
+            });
+
+            it('grows from nothing but packed ice, and not where it would melt', () => {
+                const stone = twoLong();
+                stone.dimension.set(ceiling, 'minecraft:stone');
+                stone.dimension.queueRandom(0);
+                stone.randomTick(above);
+                expect(stone.dimension.identifierAt(below)).toBe(AIR);
+
+                const lit = twoLong();
+                lit.dimension.setBlockLight(above, 5);
+                lit.dimension.queueRandom(0);
+                lit.randomTick(above);
+                expect(lit.dimension.identifierAt(below)).toBe(AIR);
+                expect(lit.dimension.identifierAt(above)).toBe(icicle);
+            });
+
+            it('stops at its longest and does not merge with a tip pointing back at it', () => {
+                const long = bindFamily(dripstoneFamily, icicle);
+                long.dimension.set({ x: 0, y: 10, z: 0 }, 'minecraft:packed_ice');
+                for (let y = 9; y >= 5; y -= 1) {
+                    long.dimension.set({ x: 0, y, z: 0 }, icicle, { ...hangingTip, dripstone_thickness: 'middle' });
+                }
+                long.dimension.set({ x: 0, y: 5, z: 0 }, icicle, hangingTip);
+                long.dimension.queueRandom(0);
+                long.randomTick({ x: 0, y: 9, z: 0 });
+                expect(long.dimension.identifierAt(origin)).toBe(AIR);
+
+                const meeting = twoLong();
+                meeting.dimension.set({ x: 0, y: 2, z: 0 }, 'minecraft:stone');
+                meeting.dimension.set(below, icicle, {
+                    dripstone_thickness: 'tip',
+                    hanging: false,
+                    attached_bit: true
+                });
+                meeting.dimension.queueRandom(0);
+                meeting.randomTick(above);
+                expect(meeting.block(origin).states).toMatchObject({ dripstone_thickness: 'tip', hanging: true });
+                expect(meeting.block(below).states).toMatchObject({ dripstone_thickness: 'tip', hanging: false });
+            });
+
+            it('brings a lit segment below its first down as falling blocks, leaving the first', () => {
+                const harness = twoLong();
+                harness.dimension.setBlockLight(origin, 5);
+
+                harness.randomTick(origin);
+
+                expect(harness.dimension.identifierAt(origin)).toBe(AIR);
+                expect(harness.dimension.identifierAt(above)).toBe(icicle);
+                expect(harness.dimension.entities.map((entity) => entity.identifier)).toEqual([
+                    'minecraft:falling_block'
+                ]);
+
+                const first = twoLong();
+                first.dimension.setBlockLight(above, 15);
+                first.randomTick(above);
+                expect(first.dimension.identifierAt(above)).toBe(icicle);
+                expect(first.dimension.entities).toEqual([]);
+            });
+
+            it('breaks a tip over magma with its drop, and melts a stalagmite where water evaporates', () => {
+                const tip = twoLong();
+                tip.dimension.set(below, 'minecraft:magma');
+                tip.randomTick(origin);
+                expect(tip.dimension.identifierAt(origin)).toBe(AIR);
+                expect(tip.dimension.entities).toEqual([]);
+                expect(tip.dimension.drops.map(({ drop }) => drop.identifier)).toEqual([icicle]);
+
+                const stalagmite = bindFamily(dripstoneFamily, icicle);
+                stalagmite.dimension.evaporatesWater = true;
+                stalagmite.dimension.set(below, 'minecraft:stone');
+                stalagmite.dimension.set(origin, icicle, { dripstone_thickness: 'frustum', hanging: false });
+                stalagmite.dimension.set(above, icicle, { dripstone_thickness: 'tip', hanging: false });
+                stalagmite.randomTick(origin);
+                expect(stalagmite.dimension.identifierAt(origin)).toBe(icicle);
+                stalagmite.randomTick(above);
+                expect(stalagmite.dimension.identifierAt(above)).toBe(AIR);
+            });
+        });
     });
 
     it('grows a bud on a free face of a budding block', () => {

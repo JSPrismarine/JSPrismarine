@@ -128,6 +128,7 @@ export class VoxelDimension implements WorldActions {
     private readonly directSignals = new Map<string, number>();
     private readonly redstoneConductors = new Set<string>();
     private readonly light = new Map<string, number>();
+    private readonly blockLights = new Map<string, number>();
     private readonly lightDampening = new Map<string, number>();
     private readonly properties = new Map<string, BlockProperties>();
     /** Undefined until a test names a tag; see {@link VoxelDimension.tag}. */
@@ -495,6 +496,24 @@ export class VoxelDimension implements WorldActions {
     /** The light a test set at a position, or full daylight. */
     public lightLevel(position: BlockPosition): number {
         return this.light.get(keyOf(position)) ?? 15;
+    }
+
+    /** Sets the block light {@link WorldActions.blockLight} reports; unset positions read 0. */
+    public setBlockLight(position: BlockPosition, level: number): void {
+        this.blockLights.set(keyOf(position), level);
+    }
+
+    /** The block light a test set at a position, or none. */
+    public blockLight(position: BlockPosition): number {
+        return this.blockLights.get(keyOf(position)) ?? 0;
+    }
+
+    /** Whether water evaporates here, which {@link WorldActions.waterEvaporates} reports. */
+    public evaporatesWater = false;
+
+    /** Reports {@link VoxelDimension.evaporatesWater}. */
+    public waterEvaporates(): boolean {
+        return this.evaporatesWater;
     }
 
     /** The next queued chance value, then a repeatable sequence. */
