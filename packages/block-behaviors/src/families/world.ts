@@ -204,6 +204,37 @@ const SCULK_EXPERIENCE: Readonly<Record<string, number>> = {
     sculk_catalyst: 5
 };
 
+/**
+ * Sets off an inactive sculk sensor that something other than the warden stands on. The sensors
+ * take the redstone family, which runs this as the sculk family does for its own blocks.
+ *
+ * @javaSource SculkSensorBlock.stepOn
+ */
+export const standOnSculkSensor = (world: WorldActions, block: HookBlock, entity: string): void => {
+    // `SculkSensorBlock.stepOn` takes no step from the warden, which it would hunt.
+    if (entity === 'minecraft:warden') return;
+    if (stateNumber(block, 'sculk_sensor_phase') !== 0) return;
+    setStates(world, block, { sculk_sensor_phase: 1 });
+    world.notifyNeighbors(block.position);
+    world.scheduleTick(block.position, 40);
+};
+
+/** Moves a sculk sensor on from its active phase to its cooldown, and from its cooldown to rest. */
+export const tickSculkSensor = (world: WorldActions, block: HookBlock): void => {
+    if (!hasState(block, 'sculk_sensor_phase')) return;
+    const phase = stateNumber(block, 'sculk_sensor_phase');
+    if (phase === 1) {
+        setStates(world, block, { sculk_sensor_phase: 2 });
+        world.notifyNeighbors(block.position);
+        world.scheduleTick(block.position, 10);
+        return;
+    }
+    if (phase === 2) {
+        setStates(world, block, { sculk_sensor_phase: 0 });
+        world.notifyNeighbors(block.position);
+    }
+};
+
 /** The sculk blocks: the catalyst, the shrieker, the sensor and the veins. */
 export const sculkFamily = defineFamily(
     'jsprismarine:sculk',
@@ -218,7 +249,6 @@ export const sculkFamily = defineFamily(
          * space does neither.
          *
          * @javaSource SculkShriekerBlock.stepOn
-         * @javaSource SculkSensorBlock.stepOn
          */
         onStandOn: (event, world) => {
             const name = bareName(event.block.identifier);
@@ -233,12 +263,7 @@ export const sculkFamily = defineFamily(
                 world.scheduleTick(event.block.position, 90);
                 return;
             }
-            // `SculkSensorBlock.stepOn` takes no step from the warden, which it would hunt.
-            if (event.entity.identifier === 'minecraft:warden') return;
-            if (stateNumber(event.block, 'sculk_sensor_phase') !== 0) return;
-            setStates(world, event.block, { sculk_sensor_phase: 1 });
-            world.notifyNeighbors(event.block.position);
-            world.scheduleTick(event.block.position, 40);
+            standOnSculkSensor(world, event.block, event.entity.identifier);
         },
         onTick: (event, world) => {
             const name = bareName(event.block.identifier);
@@ -246,19 +271,7 @@ export const sculkFamily = defineFamily(
                 setStates(world, event.block, { active: false });
                 return;
             }
-            if (!hasState(event.block, 'sculk_sensor_phase')) return;
-
-            const phase = stateNumber(event.block, 'sculk_sensor_phase');
-            if (phase === 1) {
-                setStates(world, event.block, { sculk_sensor_phase: 2 });
-                world.notifyNeighbors(event.block.position);
-                world.scheduleTick(event.block.position, 10);
-                return;
-            }
-            if (phase === 2) {
-                setStates(world, event.block, { sculk_sensor_phase: 0 });
-                world.notifyNeighbors(event.block.position);
-            }
+            tickSculkSensor(world, event.block);
         },
         /**
          * Sculk gives 1 experience, and a shrieker and a catalyst 5 each, beside what their loot

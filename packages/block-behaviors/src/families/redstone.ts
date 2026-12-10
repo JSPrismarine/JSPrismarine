@@ -74,6 +74,7 @@ import {
 import { bareName, hasState, javaStateOf, setStates, sibling, stateBoolean, stateNumber, stateString } from '../state';
 import type { BlockEntityData, BlockWorld, WorldActions } from '../world';
 import { dropSelf, waxOrScrapeHandler, weatherOnRandomTick } from './shared';
+import { standOnSculkSensor, tickSculkSensor } from './world';
 
 /**
  * How long a dispenser or dropper waits after power reaches it before it acts.
@@ -676,6 +677,10 @@ export const redstoneFamily = defineFamily(
                 case 'lit_redstone_lamp':
                     if (world.redstonePower(block.position) === 0) swapPair(world, block, LAMP_PAIR, false);
                     return;
+                case 'sculk_sensor':
+                case 'calibrated_sculk_sensor':
+                    tickSculkSensor(world, block);
+                    return;
                 case 'observer': {
                     const powered = stateBoolean(block, 'powered_bit');
                     setStates(world, block, { powered_bit: !powered });
@@ -725,6 +730,16 @@ export const redstoneFamily = defineFamily(
          *
          * @javaSource TripWireBlock.entityInside
          */
+        /**
+         * A sculk sensor hears what stands on it, as Java's `SculkSensorBlock.stepOn` does.
+         *
+         * @javaSee SculkSensorBlock.stepOn
+         */
+        onStandOn: (event, world) => {
+            const name = bareName(event.block.identifier);
+            if (name === 'sculk_sensor' || name === 'calibrated_sculk_sensor')
+                standOnSculkSensor(world, event.block, event.entity.identifier);
+        },
         onStepOn: (event, world) => {
             if (bareName(event.block.identifier) !== 'trip_wire') return;
             if (javaStateOf(event.block)?.properties['powered'] !== 'true') checkTripwirePressed(world, event.block);

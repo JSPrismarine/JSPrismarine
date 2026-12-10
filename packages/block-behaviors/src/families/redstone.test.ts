@@ -917,3 +917,20 @@ describe('buttonFamily: arrows', () => {
         expect(harness.dimension.stateAt(at, 'button_pressed_bit')).toBe(false);
     });
 });
+
+describe('redstoneFamily sculk sensors', () => {
+    it.each(['minecraft:sculk_sensor', 'minecraft:calibrated_sculk_sensor'])(
+        'sets off %s for what stands on it and walks it back to rest',
+        (identifier) => {
+            const harness = bindFamily(redstoneFamily, identifier);
+            harness.dimension.set(origin, identifier, { sculk_sensor_phase: 0 });
+
+            harness.standOn(origin);
+            expect(harness.dimension.stateAt(origin, 'sculk_sensor_phase')).toBe(1);
+            harness.tick(origin);
+            expect(harness.dimension.stateAt(origin, 'sculk_sensor_phase')).toBe(2);
+            harness.tick(origin);
+            expect(harness.dimension.stateAt(origin, 'sculk_sensor_phase')).toBe(0);
+        }
+    );
+});
