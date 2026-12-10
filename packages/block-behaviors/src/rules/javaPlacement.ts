@@ -913,6 +913,7 @@ const EXACT: Readonly<Record<string, PlacementRuleName>> = {
     ladder: 'LadderBlock',
     lectern: 'LecternBlock',
     amethyst_cluster: 'AmethystClusterBlock',
+    ice_crystal: 'AmethystClusterBlock',
     loom: 'LoomBlock',
     observer: 'ObserverBlock',
     pink_petals: 'FlowerBedBlock',
