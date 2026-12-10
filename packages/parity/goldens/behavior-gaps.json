@@ -2408,11 +2408,6 @@
             "reason": "Bedrock spawns an ocelot with two kittens one time in seven, where Java's ocelot spawns alone. The litter is part of how Bedrock composes a natural spawn, and docs/data-driven/parity.md category 7 keeps Bedrock's spawn model.",
             "reference": "Java Chicken.aiStep and gameplay/chicken_lay, Armadillo.pickNextScuteDropTime and gameplay/armadillo_shed, CopperGolem.shear, Drowned.finalizeSpawn, Sniffer.spawnChildFromBreeding and WanderingTraderSpawner.spawn"
         },
-        "sulfur-cube-archetype:minecraft:sulfur_cube/cold": {
-            "kind": "defect",
-            "reason": "A sulfur cube that absorbs a block takes that archetype's bounciness, friction and air drag, floats when the archetype is buoyant, drags uniformly while it holds the block, and bounces off the floor by Java's restitution. Observed: it bounced off the floor at 0 where Java bounces it at 0.0239.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
-        },
         "summoned-baby:minecraft:wandering_trader": {
             "kind": "deferred",
             "reason": "Java's minecraft:wandering_trader can be a baby, but Bedrock's minecraft:wandering_trader has no minecraft:entity_born event and no baby group to give it.",
