@@ -14,12 +14,14 @@ import type { Weather } from '@jsprismarine/engine-systems';
 
 import type { ContentPosition } from '../content/world/adapter';
 import { isBed, isDarkOutside, sleepingVillagerIn, suffocatesIn } from '../entity/data/bedSleep';
+import type { BodyBlocks } from '../entity/data/collision';
 import type { DataEntity } from '../entity/data/DataEntity';
 import type { EntityRuntime } from '../entity/data/EntityRuntime';
 import type PlayerSession from '../player/PlayerSession';
 import type { SessionPresenter } from '../player/presenter/SessionPresenter';
 import type { BedRule } from './bedRule';
 import { bedRuleAllows, bedRuleOf } from './bedRule';
+import { resolveRespawn } from './RespawnPoint';
 import { GameRules } from './GameRuleManager';
 import type { SleepCount } from './sleeping';
 import {
@@ -183,11 +185,12 @@ export class WorldSleep {
         const blocks = runtime.navigation();
         if (suffocatesIn(blocks, above(bed.head)) || suffocatesIn(blocks, above(bed.foot))) return 'obstructed';
 
-        if (bedRuleAllows(rule.canSetSpawn, dark)) this.setSpawn(session, bed.head);
+        if (bedRuleAllows(rule.canSetSpawn, dark)) this.setSpawn(session, bed.head, blocks);
         if (!bedRuleAllows(rule.canSleep, dark)) return 'not_possible_now';
         if (player.gamemode !== Gametype.CREATIVE && this.monsterNear(runtime, entity, bed.head)) return 'not_safe';
 
         if (!runtime.startSleeping(entity, bed.head)) return 'other';
+        this.markSleptIn(session, bed.head);
         player.getComponents().set('movement.sleepTimer', 0);
         if (!canSleepThroughNights(this.percentage())) void session.presenter.showBedNotice('sleep.not_possible');
         this.update();
@@ -195,20 +198,61 @@ export class WorldSleep {
     }
 
     /**
-     * Moves the player's spawn to the bed, told once when it moved.
+     * Moves the player's spawn to the bed, told once when it moved. A bed that already held the
+     * spawn, and that the player has slept in since, records where the player stands beside it,
+     * as a Bedrock Dedicated Server does, which a death after the bed is gone shows first.
      * @javaSource ServerPlayer.setRespawnPosition
+     * @bdsSee respawn-at-lost-bed
      */
-    private setSpawn(session: Sleeper, head: ContentPosition): void {
+    private setSpawn(session: Sleeper, head: ContentPosition, blocks: Pick<BodyBlocks, 'collisionAt'>): void {
         const dimension = this.host.dimension();
         const already = session.getSpawnPoint();
-        session.setSpawnPoint({ x: head.x, y: head.y, z: head.z, dimension });
+        const point = { x: head.x, y: head.y, z: head.z, dimension };
         const moved =
             already === undefined ||
             already.x !== head.x ||
             already.y !== head.y ||
             already.z !== head.z ||
             already.dimension !== dimension;
+        // Still slept in, and still standing where it was, while the bed stays the same.
+        const kept =
+            moved || already === undefined
+                ? {}
+                : {
+                      ...(already.slept === undefined ? {} : { slept: already.slept }),
+                      ...(already.standing === undefined ? {} : { standing: already.standing })
+                  };
+        const resolved =
+            !moved && already?.slept === true
+                ? resolveRespawn(point, {
+                      minY: Number.NEGATIVE_INFINITY,
+                      maxY: Number.POSITIVE_INFINITY,
+                      isObstructed: (x, y, z) => suffocatesIn(blocks, { x, y, z }),
+                      getBlockName: (x, y, z) => this.host.blockAt({ x, y, z }) ?? 'minecraft:air'
+                  })
+                : undefined;
+        const standing = resolved?.kind === 'honored' ? resolved.position : undefined;
+        session.setSpawnPoint({
+            ...point,
+            ...kept,
+            ...(standing === undefined
+                ? {}
+                : { standing: { x: standing.getX(), y: standing.getY(), z: standing.getZ() } })
+        });
         if (moved) void session.presenter.showSpawnSet();
+    }
+
+    /**
+     * Records that the player slept in the bed that holds its spawn, which a Bedrock Dedicated
+     * Server needs before a later click on the bed records where the player stands beside it.
+     * @bdsSee respawn-at-lost-bed
+     */
+    private markSleptIn(session: Sleeper, head: ContentPosition): void {
+        const spawn = session.getSpawnPoint();
+        if (spawn === undefined || spawn.slept === true) return;
+        if (spawn.x !== head.x || spawn.y !== head.y || spawn.z !== head.z) return;
+        if (spawn.dimension !== this.host.dimension()) return;
+        session.setSpawnPoint({ ...spawn, slept: true });
     }
 
     /**

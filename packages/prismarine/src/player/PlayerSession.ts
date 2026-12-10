@@ -332,7 +332,14 @@ export interface OpenTrade {
  * Where a player comes back after a death: the world, and the three positions the respawn
  * exchange needs in it. See {@link respawnPoint} for what each position is.
  */
-export type RespawnDestination = ReturnType<typeof respawnPoint> & { readonly world: World };
+export type RespawnDestination = ReturnType<typeof respawnPoint> & {
+    readonly world: World;
+    /**
+     * Where the player's own spawn point last stood it, when that point stopped holding and had
+     * a standing spot recorded (`StoredSpawnPoint.standing`); undefined otherwise.
+     */
+    readonly lost?: Vector3;
+};
 
 /** How often the two per-player triggers are checked, which is Java's one second. */
 const ADVANCEMENT_CHECK_TICKS = 20;
@@ -348,6 +355,12 @@ export type SessionMessage = Pick<ShownMessage, 'message'> & Partial<Omit<ShownM
 
 export default class PlayerSession {
     private connection: ClientConnection;
+    /**
+     * Where a spawn point that stopped holding stood the player, kept from the search that found
+     * it lost until the respawn is done, since the first search of a death clears the point and
+     * the client's ready answer comes after it. See `StoredSpawnPoint.standing`.
+     */
+    private lostStanding: Vector3 | undefined;
     private readonly server: Server;
 
     /** The player's entity id, as the wire carries it. */
@@ -3672,8 +3685,10 @@ export default class PlayerSession {
         const own = answer.spawn === 'own' ? level.readyWorld(answer.dimension) : undefined;
         if (answer.spawn === 'own' && own === undefined)
             throw new PrismarineNetworkErrors.RespawnDimensionNotReady({ dimension: answer.dimension });
+        const lost = this.lostStanding;
         return {
             world: own ?? this.server.getWorldManager().getEntryWorld(),
+            ...(lost === undefined ? {} : { lost }),
             announced: Vector3.fromObject(answer.announced),
             block: Vector3.fromObject(answer.block),
             eyes: Vector3.fromObject(answer.eyes)
@@ -3691,6 +3706,9 @@ export default class PlayerSession {
         // The search may have waited for chunks, and a point set meanwhile is not the lost one.
         if (!answer.spawnPointLost || !sameSpawnPoint(this.getPlayer().getSpawnPoint(), answer.spawnPoint)) return;
 
+        // Only a death's respawn shows it; a living player's trip out of the End keeps nothing.
+        const standing = this.getPlayer().getHealth() <= 0 ? answer.spawnPoint?.standing : undefined;
+        this.lostStanding = standing === undefined ? undefined : Vector3.fromObject(standing);
         this.getPlayer().setSpawnPoint(undefined);
         this.released(this.presenter.showPlayerEvent('spawn-point-lost'));
     }
@@ -3732,6 +3750,8 @@ export default class PlayerSession {
         // second until it gets one, and silence is what leaves it on the death screen.
         if (player.getHealth() <= 0) {
             const destination = this.destinationOf(answer);
+            // The respawn the lost point's standing spot was kept for is done.
+            this.lostStanding = undefined;
             const { eyes } = destination;
             const placed = this.presenter.placesItselfOnRespawn;
             // A client that does not place itself is spawned again before it is moved, into the

@@ -58,9 +58,10 @@ export default class RespawnHandler implements IntentHandler<'respawn'> {
                         })
                     );
                 }
-                const { block, eyes } = point;
+                const { block, eyes, lost } = point;
                 session.released(
                     session.presenter.showRespawnPoint({
+                        ...(lost === undefined ? {} : { lost: { x: lost.getX(), y: lost.getY(), z: lost.getZ() } }),
                         block: { x: block.getX(), y: block.getY(), z: block.getZ() },
                         eyes: { x: eyes.getX(), y: eyes.getY(), z: eyes.getZ() }
                     })

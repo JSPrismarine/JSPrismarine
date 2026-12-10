@@ -37,6 +37,22 @@ export interface StoredSpawnPoint {
      * anchor, which only holds a spawn while the block itself does.
      */
     readonly forced?: boolean;
+    /**
+     * Whether the player has slept in the bed since it set the spawn, which a Bedrock Dedicated
+     * Server needs before it records {@link standing}.
+     * @bdsSee respawn-at-lost-bed
+     */
+    readonly slept?: boolean;
+    /**
+     * Where the player stands beside the block, once it has been recorded: when a bed the player
+     * slept in sets the spawn again, as a Bedrock Dedicated Server records it. A death whose bed
+     * is gone by then shows the death screen this spot before the world spawn it falls back to.
+     * Absent until then, and for a point `/spawnpoint` or an anchor set. The pinned servers record
+     * it in fewer of those cases, which depend on whether the bed slept in was replaced and on the
+     * floor beside it ([#4328](https://github.com/JSPrismarine/JSPrismarine/issues/4328)).
+     * @bdsSee respawn-at-lost-bed
+     */
+    readonly standing?: { readonly x: number; readonly y: number; readonly z: number };
 }
 
 /**

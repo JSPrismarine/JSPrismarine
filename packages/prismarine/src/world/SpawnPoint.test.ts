@@ -304,6 +304,26 @@ describe('a player with a spawn point of their own', () => {
         await scene.level.disable();
     }, 120_000);
 
+    it("keeps no lost bed's standing spot from a living player's trip out of the End", async () => {
+        const scene = await buildScene('standing');
+        const player = buildPlayer(scene.world, scene.server, UUID.fromRandom());
+        await scene.world.addPlayer(player);
+        const standing = { x: BED.x, y: BED.y, z: BED.z + 1 };
+        const lostBed = () => {
+            placeBed(scene);
+            player.getPlayer().setSpawnPoint({ ...BED, dimension: 'minecraft:overworld', slept: true, standing });
+            scene.blocks.setBlock(BED, 'minecraft:stone');
+        };
+
+        // A living player leaving the End finds the bed gone and keeps nothing of it, for this
+        // search or a later one, which has no spawn point left to try.
+        lostBed();
+        expect((await respawnPointOf(player)).lost).toBeUndefined();
+        expect((await respawnPointOf(player)).lost).toBeUndefined();
+
+        await scene.level.disable();
+    });
+
     it('keeps a point set while the search for a lost one waited', async () => {
         const scene = await buildScene('reset');
         const player = buildPlayer(scene.world, scene.server, UUID.fromRandom());

@@ -21,6 +21,7 @@ import type { Attributes } from '@jsprismarine/protocol/bedrock/wire/structures/
 import { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 
 import { isGametype } from '../isGametype';
+import { isPosition } from '../utils/isPosition';
 import type { ExperienceHolder } from './Experience';
 import type { StoredSpawnPoint } from '../world/RespawnPoint';
 import type { PlainData, PlainRecord } from '../world/changelog/PlainData';
@@ -219,10 +220,22 @@ const spawnPointIn = (value: PlainData): StoredSpawnPoint | null => {
         typeof value['y'] === 'number' &&
         typeof value['z'] === 'number' &&
         typeof value['dimension'] === 'string' &&
-        (value['forced'] === undefined || typeof value['forced'] === 'boolean')
+        (value['forced'] === undefined || typeof value['forced'] === 'boolean') &&
+        (value['slept'] === undefined || typeof value['slept'] === 'boolean')
     ) {
-        const { x, y, z, dimension, forced } = value;
-        return forced === undefined ? { x, y, z, dimension } : { x, y, z, dimension, forced };
+        const { x, y, z, dimension, forced, slept, standing } = value;
+        if (standing !== undefined && !isPosition(standing)) {
+            throw new PrismarineEntityErrors.InvalidSavedSpawnPoint({ value: JSON.stringify(value) });
+        }
+        return {
+            x,
+            y,
+            z,
+            dimension,
+            ...(forced === undefined ? {} : { forced }),
+            ...(slept === undefined ? {} : { slept }),
+            ...(standing === undefined ? {} : { standing: { x: standing.x, y: standing.y, z: standing.z } })
+        };
     }
     throw new PrismarineEntityErrors.InvalidSavedSpawnPoint({ value: JSON.stringify(value) });
 };

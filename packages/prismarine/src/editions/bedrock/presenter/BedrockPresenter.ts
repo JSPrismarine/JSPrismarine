@@ -1088,15 +1088,22 @@ export class BedrockPresenter implements SessionPresenter {
      * Sends the server's half of Bedrock's respawn exchange: `Respawn(SearchingForSpawn)` at the
      * block, then `Respawn(ReadyToSpawn)` at the eyes, or the second alone without a block.
      *
+     * A player whose bed is gone, with a standing spot recorded beside it, is first sent
+     * `SearchingForSpawn` at that spot: every pinned server tries the bed's spot first and
+     * sends the world spawn it falls back to after it. A bed set once records no spot, and its
+     * loss sends the world spawn alone.
+     * @bdsSee respawn-at-lost-bed
+     *
      * Sending only `ReadyToSpawn` to a dead player leaves the client on "Respawning" for ever: it
      * waits to be told where it comes back before it offers the button. `Player Runtime Id` is
      * always 0, as in every `Respawn` the pinned servers send, at every protocol.
      * @bdsSee respawn
      */
-    public async showRespawnPoint({ block, eyes }: ShownRespawnPoint): Promise<void> {
+    public async showRespawnPoint({ lost, block, eyes }: ShownRespawnPoint): Promise<void> {
         const respawn = (position: ShownRespawnPoint['eyes'], state: PlayerRespawnState) =>
             this.connection.sendDataPacket(new RespawnPacket({ position, state, runtimeEntityId: 0n }));
         await Promise.all([
+            ...(lost === undefined ? [] : [respawn(lost, PlayerRespawnState.SEARCHING_FOR_SPAWN)]),
             ...(block === undefined ? [] : [respawn(block, PlayerRespawnState.SEARCHING_FOR_SPAWN)]),
             respawn(eyes, PlayerRespawnState.READY_TO_SPAWN)
         ]);
