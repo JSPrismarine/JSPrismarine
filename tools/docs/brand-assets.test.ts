@@ -22,8 +22,9 @@ function decode(png: Uint8Array) {
     const href = `data:image/png;base64,${Buffer.from(png).toString('base64')}`;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><image href="${href}" width="${width}" height="${height}"/></svg>`;
     const pixels = new Resvg(svg).render().pixels;
+    // Spread just one pixel: callers that scan whole images index `pixels` directly instead.
     const at = (x: number, y: number) => [...pixels.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)];
-    return { width, height, at };
+    return { width, height, pixels, at };
 }
 
 const hexRgb = (hex: string) => [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16));
@@ -34,24 +35,28 @@ describe('brand assets', () => {
         expect(file, `Run \`pnpm --filter @jsprismarine/docs run brand:assets\` to rewrite ${name}`).toBe(contents);
     });
 
-    it('centers the mark on the tile with half its width clear on every side', () => {
+    // Read the RGBA buffer directly: a fresh array per pixel and a `Math.min(...columns)` spread
+    // over ~70k entries made this crawl past Vitest's 5s default on a contended host (#4228).
+    it('centers the mark on the tile with half its width clear on every side', { timeout: 30_000 }, () => {
         const size = 376;
-        const { at } = decode(renderPng(prismTileSvg(), size));
+        const { width, pixels } = decode(renderPng(prismTileSvg(), size));
         const forest = [...hexRgb(palette.forest.hex), 255];
-        const columns: number[] = [];
-        const rows: number[] = [];
+        let left = width;
+        let right = 0;
+        let top = size;
+        let bottom = 0;
         for (let y = 0; y < size; y++) {
             for (let x = 0; x < size; x++) {
-                if (at(x, y).some((channel, index) => Math.abs(channel - (forest[index] ?? 0)) > 8)) {
-                    columns.push(x);
-                    rows.push(y);
+                const offset = (y * width + x) * 4;
+                const differs = forest.some((channel, index) => Math.abs(pixels[offset + index] - channel) > 8);
+                if (differs) {
+                    if (x < left) left = x;
+                    if (x + 1 > right) right = x + 1;
+                    if (y < top) top = y;
+                    if (y + 1 > bottom) bottom = y + 1;
                 }
             }
         }
-        const left = Math.min(...columns);
-        const right = Math.max(...columns) + 1;
-        const top = Math.min(...rows);
-        const bottom = Math.max(...rows) + 1;
         expect(right - left).toBeCloseTo(size / 2, -1);
         expect(left).toBeCloseTo(size - right, -1);
         expect(top).toBeCloseTo(size - bottom, -1);
@@ -59,7 +64,8 @@ describe('brand assets', () => {
 });
 
 describe('icoFile', () => {
-    it('lists each PNG in the directory with its size, length and offset', () => {
+    // Rendering three PNGs with Resvg is CPU-bound; allow for a loaded host (#4228).
+    it('lists each PNG in the directory with its size, length and offset', { timeout: 30_000 }, () => {
         const images = [16, 32, 256].map((size) => ({ size, png: renderPng(prismTileSvg(), size) }));
         const ico = icoFile(images);
         expect(ico.readUInt16LE(0)).toBe(0);
