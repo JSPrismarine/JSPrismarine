@@ -4677,12 +4677,5 @@
             "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         }
-    },
-    "worldgen.structures": {
-        "java-start:minecraft:stronghold@-100,-125": {
-            "kind": "intentional",
-            "reason": "Java's stronghold biome search reads an exactly tied climate cell through a thread-local last result, which depends on the order its background threads ran the 128 searches; the server breaks the tie by climate tree order.",
-            "reference": "ChunkGeneratorStructureState.generateRingPositions; Climate$RTree.lastResult"
-        }
     }
 }
