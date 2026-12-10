@@ -127,10 +127,6 @@ const EXCEPTION_REASONS: readonly { readonly reason: string; readonly matches: (
     {
         reason: 'an engine-internal block the player never places',
         matches: (name) => ['client_request_placeholder_block', 'invisible_bedrock'].includes(name)
-    },
-    {
-        reason: 'added by Bedrock 1.26.60, after the pinned Java release',
-        matches: (name) => ['disc_press', 'ice_crystal', 'icicle'].includes(name)
     }
 ];
 

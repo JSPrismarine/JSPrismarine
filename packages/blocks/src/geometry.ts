@@ -133,13 +133,42 @@ export const bedrockHasCollisionOf = (identifier: string): boolean | undefined =
  * and nothing can refresh it (issue #3106), so a block a later release added has no row. The
  * overlay declares each one here a full cube, the safe direction {@link FULL_BLOCK} describes,
  * and refuses any other block without a row. `geometry.test.ts` fails once one of these gains a
- * row, so a measured shape is never shadowed by this list.
+ * row, so a measured shape is never shadowed by this list. The slabs, stairs and walls among them
+ * collide as full cubes until they have a shape of their own (issue #4269).
  */
 export const BLOCKS_WITHOUT_CAPTURED_GEOMETRY: ReadonlySet<string> = new Set([
     // 1.26.60.
-    'minecraft:disc_press',
     'minecraft:ice_crystal',
-    'minecraft:icicle'
+    'minecraft:icicle',
+    // 1.26.70.
+    'minecraft:brittle_ice',
+    'minecraft:calcite_double_slab',
+    'minecraft:calcite_pillar',
+    'minecraft:calcite_slab',
+    'minecraft:calcite_stairs',
+    'minecraft:calcite_wall',
+    'minecraft:chiseled_packed_ice',
+    'minecraft:chiseled_soulshale',
+    'minecraft:packed_ice_brick_double_slab',
+    'minecraft:packed_ice_brick_slab',
+    'minecraft:packed_ice_brick_stairs',
+    'minecraft:packed_ice_brick_wall',
+    'minecraft:packed_ice_bricks',
+    'minecraft:polished_calcite',
+    'minecraft:polished_calcite_brick_double_slab',
+    'minecraft:polished_calcite_brick_slab',
+    'minecraft:polished_calcite_brick_stairs',
+    'minecraft:polished_calcite_brick_wall',
+    'minecraft:polished_calcite_bricks',
+    'minecraft:polished_calcite_double_slab',
+    'minecraft:polished_calcite_slab',
+    'minecraft:polished_calcite_stairs',
+    'minecraft:polished_calcite_wall',
+    'minecraft:snow_brick_double_slab',
+    'minecraft:snow_brick_slab',
+    'minecraft:snow_brick_stairs',
+    'minecraft:snow_brick_wall',
+    'minecraft:snow_bricks'
 ]);
 
 /**

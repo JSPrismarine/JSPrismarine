@@ -6,16 +6,16 @@
         },
         "components": {
             "minecraft:destructible_by_mining": {
-                "seconds_to_destroy": 0
+                "seconds_to_destroy": 1.5
             },
             "minecraft:destructible_by_explosion": {
-                "explosion_resistance": 0
+                "explosion_resistance": 1.5
             },
             "minecraft:friction": 0.6,
-            "minecraft:light_emission": 0,
-            "minecraft:light_dampening": 15,
+            "minecraft:light_emission": 4,
+            "minecraft:light_dampening": 0,
             "minecraft:movable": {
-                "movement_type": "push_pull"
+                "movement_type": "popped"
             },
             "minecraft:display_name": "tile.ice_crystal.name",
             "jsprismarine:behavior": "jsprismarine:ice",
@@ -23,8 +23,8 @@
                 "friction": 0.6,
                 "random_tick": false,
                 "requires_correct_tool": false,
-                "push_reaction": "push_pull",
-                "source": "fallback"
+                "push_reaction": "popped",
+                "source": "java"
             }
         }
     }

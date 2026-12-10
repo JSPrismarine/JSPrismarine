@@ -58,11 +58,12 @@ describe('the jsprismarine_vanilla overlay generator', () => {
         expect(read('stone')['minecraft:block'].components['jsprismarine:block_properties'].source).toBe('java');
     });
 
-    it('clamps the four icy frictions Mojang component cannot hold and keeps the Java value beside it', () => {
+    it('clamps the icy frictions Mojang component cannot hold and keeps the Java value beside it', () => {
         const pack = generated();
 
         expect(pack.frictionClamps.map((clamp) => clamp.identifier)).toEqual([
             'minecraft:blue_ice',
+            'minecraft:brittle_ice',
             'minecraft:frosted_ice',
             'minecraft:ice',
             'minecraft:packed_ice'

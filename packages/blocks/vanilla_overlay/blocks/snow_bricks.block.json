@@ -2,14 +2,14 @@
     "format_version": "1.26.20",
     "minecraft:block": {
         "description": {
-            "identifier": "minecraft:disc_press"
+            "identifier": "minecraft:snow_bricks"
         },
         "components": {
             "minecraft:destructible_by_mining": {
-                "seconds_to_destroy": 0
+                "seconds_to_destroy": 0.6
             },
             "minecraft:destructible_by_explosion": {
-                "explosion_resistance": 0
+                "explosion_resistance": 0.6
             },
             "minecraft:friction": 0.6,
             "minecraft:light_emission": 0,
@@ -17,14 +17,14 @@
             "minecraft:movable": {
                 "movement_type": "push_pull"
             },
-            "minecraft:display_name": "tile.disc_press.name",
-            "jsprismarine:behavior": "jsprismarine:plain_block",
+            "minecraft:display_name": "tile.snow_bricks.name",
+            "jsprismarine:behavior": "jsprismarine:snow",
             "jsprismarine:block_properties": {
                 "friction": 0.6,
                 "random_tick": false,
-                "requires_correct_tool": false,
+                "requires_correct_tool": true,
                 "push_reaction": "push_pull",
-                "source": "fallback"
+                "source": "java"
             }
         }
     }
