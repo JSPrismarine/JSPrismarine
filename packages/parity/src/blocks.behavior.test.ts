@@ -2825,8 +2825,9 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
     },
     {
         name: 'speleothem-placement',
-        java: "Pointed dripstone points away from where its placer looks, or the other way when only that way has support, and takes the column's thickness: base, middle, frustum and tip, or a merged tip where two tips meet.",
-        reference: 'Java SpeleothemBlock.getStateForPlacement, calculateTipDirection and calculateSpeleothemThickness',
+        java: "Pointed dripstone points away from where its placer looks, or the other way when only that way has support, and takes the column's thickness: base, middle, frustum and tip, or a merged tip where two tips meet. An icicle is also attached when it starts its column.",
+        reference:
+            'Java SpeleothemBlock.getStateForPlacement, calculateTipDirection and calculateSpeleothemThickness, and IcicleBlock.getStateForPlacement',
         subjects: () => tagMembers('minecraft:speleothems'),
         idOf: (subject) => subject.javaId,
         run: (subject) => {
@@ -2835,7 +2836,8 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
             const mapped = (properties: Readonly<Record<string, string>>) =>
                 javaBlockStateToBedrock(subject.javaId, { ...properties, waterlogged: 'false' });
             // Each case is the column's blocks from the top down, the placer's pitch, and the
-            // Java state the new segment at y 5 takes.
+            // Java state the new segment at y 5 takes. Every segment but the last case's, which
+            // hangs from another, starts its column, so an icicle there is attached.
             const cases: readonly (readonly [
                 name: string,
                 build: (harness: FamilyHarness) => void,
@@ -2901,11 +2903,14 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
                         if (tip.kind === 'mapped') harness.dimension.set(at(4), tip.bedrock.name, tip.bedrock.states);
                     },
                     -45,
-                    { vertical_direction: 'down', thickness: 'frustum' }
+                    { vertical_direction: 'down', thickness: 'frustum', attached: 'false' }
                 ]
             ];
+            // Java's icicle alone has `attached`, which `IcicleBlock.getStateForPlacement` sets.
+            const icicle = subject.javaId === 'minecraft:icicle';
             for (const [name, build, pitch, java, sneaking] of cases) {
-                const expected = mapped(java);
+                const { attached = 'true', ...rest } = java;
+                const expected = mapped(icicle ? { ...rest, attached } : rest);
                 if (expected.kind !== 'mapped') return `Java's ${JSON.stringify(java)} maps to no Bedrock state`;
                 const harness = bind(subject);
                 build(harness);
