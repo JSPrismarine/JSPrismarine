@@ -20,6 +20,9 @@
                 "captureException": [
                     {"from":"1.0.0-beta","kind":"method","privilege":["early_execution","restricted_execution"],"arguments":[{"name":"exception","type":"error"},{"name":"captureContext","type":{"kind":"optional","type":"SentryCaptureContext"},"default":null}],"throws":["SentryUninitializedError"],"returns":"undefined"}
                 ],
+                "getContexts": [
+                    {"from":"1.0.0-beta","kind":"method","privilege":["early_execution","restricted_execution"],"arguments":[],"throws":["SentryUninitializedError"],"returns":{"kind":"map","key":"string","value":{"kind":"map","key":"string","value":{"kind":"variant","types":["boolean","float","string"]}}}}
+                ],
                 "getTags": [
                     {"from":"1.0.0-beta","kind":"method","privilege":["early_execution","restricted_execution"],"arguments":[],"throws":["SentryUninitializedError"],"returns":{"kind":"map","key":"string","value":"string"}}
                 ],
@@ -28,6 +31,9 @@
                 ],
                 "removeTag": [
                     {"from":"1.0.0-beta","kind":"method","privilege":["early_execution","restricted_execution"],"arguments":[{"name":"name","type":"string"}],"throws":["SentryUninitializedError"],"returns":"undefined"}
+                ],
+                "setContext": [
+                    {"from":"1.0.0-beta","kind":"method","privilege":["early_execution","restricted_execution"],"arguments":[{"name":"name","type":"string"},{"name":"context","type":{"kind":"optional","type":{"kind":"map","key":"string","value":{"kind":"variant","types":["boolean","float","string"]}}},"default":null}],"throws":["SentryUninitializedError"],"returns":"undefined"}
                 ]
             }
         },

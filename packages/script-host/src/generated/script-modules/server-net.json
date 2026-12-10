@@ -446,9 +446,6 @@
                 "AddPlayerPacket": [
                     {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"AddPlayerPacket"}
                 ],
-                "AddVolumeEntityPacket": [
-                    {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"AddVolumeEntityPacket"}
-                ],
                 "AgentActionEventPacket": [
                     {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"AgentActionEventPacket"}
                 ],
@@ -524,6 +521,9 @@
                 "ChangeMobPropertyPacket": [
                     {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"ChangeMobPropertyPacket"}
                 ],
+                "ChatPacket": [
+                    {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"ChatPacket"}
+                ],
                 "ChunkRadiusUpdatedPacket": [
                     {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"ChunkRadiusUpdatedPacket"}
                 ],
@@ -574,6 +574,12 @@
                 ],
                 "ClientboundMatchmakingStatePacket": [
                     {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"ClientboundMatchmakingStatePacket"}
+                ],
+                "ClientboundMusicPlaybackFailurePacket": [
+                    {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"ClientboundMusicPlaybackFailurePacket"}
+                ],
+                "ClientboundOnlineMusicPlaybackResponsePacket": [
+                    {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"ClientboundOnlineMusicPlaybackResponsePacket"}
                 ],
                 "ClientboundPlayAudioContentPacket": [
                     {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"ClientboundPlayAudioContentPacket"}
@@ -842,6 +848,9 @@
                 "PlayerStartItemCooldownPacket": [
                     {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"PlayerStartItemCooldownPacket"}
                 ],
+                "PlayerToggleArmorVisibilityRequestPacket": [
+                    {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"PlayerToggleArmorVisibilityRequestPacket"}
+                ],
                 "PlayerToggleCrafterSlotRequestPacket": [
                     {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"PlayerToggleCrafterSlotRequestPacket"}
                 ],
@@ -871,9 +880,6 @@
                 ],
                 "RemoveObjectivePacket": [
                     {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"RemoveObjectivePacket"}
-                ],
-                "RemoveVolumeEntityPacket": [
-                    {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"RemoveVolumeEntityPacket"}
                 ],
                 "RequestAbilityPacket": [
                     {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"RequestAbilityPacket"}
@@ -961,6 +967,9 @@
                 ],
                 "ServerboundRegisterAudioContentPacket": [
                     {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"ServerboundRegisterAudioContentPacket"}
+                ],
+                "ServerboundRequestOnlineMusicPlaybackPacket": [
+                    {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"ServerboundRequestOnlineMusicPlaybackPacket"}
                 ],
                 "ServerboundStonecutterSetRecipePacket": [
                     {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"ServerboundStonecutterSetRecipePacket"}
@@ -1135,6 +1144,12 @@
                 ],
                 "UpdateTradePacket": [
                     {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"UpdateTradePacket"}
+                ],
+                "VirtualContainerClosePacket": [
+                    {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"VirtualContainerClosePacket"}
+                ],
+                "VirtualContainerOpenPacket": [
+                    {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"VirtualContainerOpenPacket"}
                 ],
                 "VoxelShapesPacket": [
                     {"from":"1.0.0-beta","kind":"constant","static":true,"type":"string","value":"VoxelShapesPacket"}

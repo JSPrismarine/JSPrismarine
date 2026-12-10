@@ -9,6 +9,7 @@ import { loadLibrary, scriptHostAvailable, TEST_SERVER } from '../testing/librar
 import { MemoryWorld } from '../testing/memoryWorld.test-utils';
 import { readScriptConfig, readScriptPack } from './pack';
 import { WorldScripts } from './WorldScripts';
+import { SERVER_BETA } from '../testing/serverBeta.test-utils';
 
 const directories: string[] = [];
 afterAll(() => {
@@ -25,7 +26,7 @@ const writePack = (source: string) => {
         JSON.stringify({
             header: { name: 'events', uuid: '0d5b8a8e-1c55-4f0e-a3f3-5ad2c7e4a101', version: [1, 0, 0] },
             modules: [{ type: 'script', uuid: '0d5b8a8e-1c55-4f0e-a3f3-5ad2c7e4a102', entry: 'scripts/main.js' }],
-            dependencies: [{ module_name: '@minecraft/server', version: '2.12.0-beta' }]
+            dependencies: [{ module_name: '@minecraft/server', version: SERVER_BETA }]
         })
     );
     writeFileSync(join(directory, 'scripts', 'main.js'), source);

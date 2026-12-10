@@ -267,6 +267,34 @@
                 ]
             }
         },
+        "TransferPlayerUIOptions": {
+            "segments": [
+                {"from":"1.0.0-beta","kind":"interface"}
+            ],
+            "members": {
+                "bodyText": [
+                    {"from":"1.0.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"variant","types":[{"kind":"external","module":"@minecraft/server","name":"RawMessage"},"string"]}},"readOnly":false}
+                ],
+                "bodyVisible": [
+                    {"from":"1.0.0-beta","kind":"property","type":{"kind":"optional","type":"boolean"},"readOnly":false}
+                ],
+                "cancelButtonDelaySeconds": [
+                    {"from":"1.0.0-beta","kind":"property","type":{"kind":"optional","type":"float"},"readOnly":false}
+                ],
+                "cancelButtonText": [
+                    {"from":"1.0.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"variant","types":[{"kind":"external","module":"@minecraft/server","name":"RawMessage"},"string"]}},"readOnly":false}
+                ],
+                "cancelButtonVisible": [
+                    {"from":"1.0.0-beta","kind":"property","type":{"kind":"optional","type":"boolean"},"readOnly":false}
+                ],
+                "titleText": [
+                    {"from":"1.0.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"variant","types":[{"kind":"external","module":"@minecraft/server","name":"RawMessage"},"string"]}},"readOnly":false}
+                ],
+                "titleVisible": [
+                    {"from":"1.0.0-beta","kind":"property","type":{"kind":"optional","type":"boolean"},"readOnly":false}
+                ]
+            }
+        },
         "beforeEvents": {
             "segments": [
                 {"from":"1.0.0-beta","kind":"object","type":"AdminBeforeEvents"}
@@ -299,7 +327,7 @@
         },
         "transferPlayer": {
             "segments": [
-                {"from":"1.0.0-beta","kind":"function","privilege":["default"],"arguments":[{"name":"player","type":{"kind":"external","module":"@minecraft/server","name":"Player"}},{"name":"options","type":{"kind":"variant","types":["TransferPlayerIpPortOptions","TransferPlayerNetherNetOptions"]}}],"returns":"undefined"}
+                {"from":"1.0.0-beta","kind":"function","privilege":["default"],"arguments":[{"name":"player","type":{"kind":"external","module":"@minecraft/server","name":"Player"}},{"name":"options","type":{"kind":"variant","types":["TransferPlayerIpPortOptions","TransferPlayerNetherNetOptions"]}},{"name":"UIOptions","type":{"kind":"optional","type":"TransferPlayerUIOptions"},"default":null}],"throws":[{"kind":"external","module":"@minecraft/common","name":"ArgumentOutOfBoundsError"},{"kind":"external","module":"@minecraft/common","name":"EngineError"},{"kind":"external","module":"@minecraft/common","name":"InvalidArgumentError"},{"kind":"external","module":"@minecraft/server","name":"RawMessageError"}],"returns":"undefined"}
             ]
         },
         "variables": {

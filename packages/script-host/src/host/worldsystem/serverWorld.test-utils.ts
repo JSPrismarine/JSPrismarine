@@ -1,6 +1,6 @@
 /**
- * A harness for the world and system members' tests: a pack declaring `@minecraft/server`
- * 2.12.0-beta whose script is a test's source, run in {@link WorldScripts} over a memory world
+ * A harness for the world and system members' tests: a pack declaring `@minecraft/server`'s
+ * current beta whose script is a test's source, run in {@link WorldScripts} over a memory world
  * with a world system the test reads back.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,6 +14,7 @@ import { readScriptConfig, readScriptPack } from '../pack';
 import { WorldScripts } from '../WorldScripts';
 import type { MemoryWorldSystem } from './memoryWorldSystem';
 import { memoryWorldSystem } from './memoryWorldSystem';
+import { SERVER_BETA } from '../../testing/serverBeta.test-utils';
 
 /** The imports and helpers every test script starts with: `log` prints what a call returned or threw. */
 const PRELUDE = `
@@ -61,7 +62,7 @@ export class SystemScripts {
             JSON.stringify({
                 header: { name: 'settings', uuid: '0e9f5d0a-61a8-4d0f-9a43-8a7c45c1d101', version: [1, 0, 0] },
                 modules: [{ type: 'script', uuid: '0e9f5d0a-61a8-4d0f-9a43-8a7c45c1d102', entry: 'scripts/main.js' }],
-                dependencies: [{ module_name: '@minecraft/server', version: '2.12.0-beta' }]
+                dependencies: [{ module_name: '@minecraft/server', version: SERVER_BETA }]
             })
         );
         writeFileSync(join(directory, 'scripts', 'main.js'), `${PRELUDE}\n${source}`);

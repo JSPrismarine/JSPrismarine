@@ -4,8 +4,7 @@ import { Event } from '../Event';
 
 /**
  * Fired when a player swings at an entity with what they hold, before the reach is measured and
- * before any damage. Cancellable: a canceled swing does nothing. Script
- * `world.beforeEvents.playerItemAttackEntity` subscribers see it here.
+ * before any damage. Cancellable: a canceled swing does nothing.
  */
 export default class PlayerAttackEntityEvent extends Event {
     private readonly player: StoreActor;

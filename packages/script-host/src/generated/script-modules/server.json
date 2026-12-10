@@ -34,9 +34,10 @@
         {"version":"2.9.0","stability":"stable","bindings":"@minecraft/server-bindings","wrapper":"@minecraft/server-bindings-v2-wrapper","dependencies":{"@minecraft/common":"1.2.0"}},
         {"version":"2.10.0","stability":"stable","bindings":"@minecraft/server-bindings","wrapper":"@minecraft/server-bindings-v2-wrapper","dependencies":{"@minecraft/common":"1.2.0"}},
         {"version":"2.11.0","stability":"stable","bindings":"@minecraft/server-bindings","wrapper":"@minecraft/server-bindings-v2-wrapper","dependencies":{"@minecraft/common":"1.2.0"}},
-        {"version":"2.12.0-beta","stability":"beta","bindings":"@minecraft/server-bindings","wrapper":"@minecraft/server-bindings-wrapper","dependencies":{"@minecraft/common":"1.2.0"}}
+        {"version":"2.12.0","stability":"stable","bindings":"@minecraft/server-bindings","wrapper":"@minecraft/server-bindings-v2-wrapper","dependencies":{"@minecraft/common":"1.2.0"}},
+        {"version":"2.13.0-beta","stability":"beta","bindings":"@minecraft/server-bindings","wrapper":"@minecraft/server-bindings-wrapper","dependencies":{"@minecraft/common":"1.2.0"}}
     ],
-    "resolves": {"1":"1.19.0","2":"2.11.0"},
+    "resolves": {"1":"1.19.0","2":"2.12.0"},
     "declarations": {
         "AABB": {
             "segments": [
@@ -109,20 +110,20 @@
                     {"from":"2.6.0","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "setBlockPriorities": [
-                    {"from":"2.6.0","to":"2.11.0","kind":"method","privilege":["default"],"arguments":[{"name":"blockPriorities","type":{"kind":"map","key":"string","value":"int32"}}],"returns":"undefined"},
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"blockPriorities","type":{"kind":"script","text":"Record<keyof typeof minecraftvanilladata.MinecraftBlockTypes | string, number>"}}],"script":"setBlockPriorities(blockPriorities: Record<keyof typeof minecraftvanilladata.MinecraftBlockTypes | string, number>): void;","returns":"void"}
+                    {"from":"2.6.0","to":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"blockPriorities","type":{"kind":"map","key":"string","value":"int32"}}],"returns":"undefined"},
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"blockPriorities","type":{"kind":"script","text":"Record<keyof typeof minecraftvanilladata.MinecraftBlockTypes | string, number>"}}],"script":"setBlockPriorities(blockPriorities: Record<keyof typeof minecraftvanilladata.MinecraftBlockTypes | string, number>): void;","returns":"void"}
                 ],
                 "setBlockTagPriorities": [
-                    {"from":"2.6.0","to":"2.11.0","kind":"method","privilege":["default"],"arguments":[{"name":"blockTagPriorities","type":{"kind":"map","key":"string","value":"int32"}}],"returns":"undefined"},
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"blockTagPriorities","type":{"kind":"script","text":"Record<string, number>"}}],"script":"setBlockTagPriorities(blockTagPriorities: Record<string, number>): void;","returns":"void"}
+                    {"from":"2.6.0","to":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"blockTagPriorities","type":{"kind":"map","key":"string","value":"int32"}}],"returns":"undefined"},
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"blockTagPriorities","type":{"kind":"script","text":"Record<string, number>"}}],"script":"setBlockTagPriorities(blockTagPriorities: Record<string, number>): void;","returns":"void"}
                 ],
                 "setEntityPriorities": [
-                    {"from":"2.6.0","to":"2.11.0","kind":"method","privilege":["default"],"arguments":[{"name":"entityPriorities","type":{"kind":"map","key":"string","value":"int32"}}],"returns":"undefined"},
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"entityPriorities","type":{"kind":"script","text":"Record<keyof typeof minecraftvanilladata.MinecraftEntityTypes | string, number>"}}],"script":"setEntityPriorities(entityPriorities: Record<keyof typeof minecraftvanilladata.MinecraftEntityTypes | string, number>): void;","returns":"void"}
+                    {"from":"2.6.0","to":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"entityPriorities","type":{"kind":"map","key":"string","value":"int32"}}],"returns":"undefined"},
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"entityPriorities","type":{"kind":"script","text":"Record<keyof typeof minecraftvanilladata.MinecraftEntityTypes | string, number>"}}],"script":"setEntityPriorities(entityPriorities: Record<keyof typeof minecraftvanilladata.MinecraftEntityTypes | string, number>): void;","returns":"void"}
                 ],
                 "setEntityTypeFamilyPriorities": [
-                    {"from":"2.6.0","to":"2.11.0","kind":"method","privilege":["default"],"arguments":[{"name":"entityTypeFamilyPriorities","type":{"kind":"map","key":"string","value":"int32"}}],"returns":"undefined"},
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"entityTypeFamilyPriorities","type":{"kind":"script","text":"Record<string, number>"}}],"script":"setEntityTypeFamilyPriorities(entityTypeFamilyPriorities: Record<string, number>): void;","returns":"void"}
+                    {"from":"2.6.0","to":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"entityTypeFamilyPriorities","type":{"kind":"map","key":"string","value":"int32"}}],"returns":"undefined"},
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"entityTypeFamilyPriorities","type":{"kind":"script","text":"Record<string, number>"}}],"script":"setEntityTypeFamilyPriorities(entityTypeFamilyPriorities: Record<string, number>): void;","returns":"void"}
                 ]
             }
         },
@@ -196,28 +197,28 @@
                     {"from":"2.6.0","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "setExcludedBlockTagTargets": [
-                    {"from":"2.6.0","to":"2.11.0","kind":"method","privilege":["default"],"arguments":[{"name":"blockTagTargets","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"default":null}],"returns":"undefined"},
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"targets","type":{"kind":"optional","type":{"kind":"array","element":"string"}}}],"script":"setExcludedBlockTagTargets(targets?: (string)[]): void;","returns":"void"}
+                    {"from":"2.6.0","to":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"blockTagTargets","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"default":null}],"returns":"undefined"},
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"targets","type":{"kind":"optional","type":{"kind":"array","element":"string"}}}],"script":"setExcludedBlockTagTargets(targets?: (string)[]): void;","returns":"void"}
                 ],
                 "setExcludedBlockTargets": [
-                    {"from":"2.6.0","to":"2.11.0","kind":"method","privilege":["default"],"arguments":[{"name":"blockTargets","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"default":null}],"returns":"undefined"},
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"targets","type":{"kind":"optional","type":{"kind":"array","element":{"kind":"variant","types":[{"kind":"script","text":"minecraftvanilladata.MinecraftBlockTypes"},"string"]}}}}],"script":"setExcludedBlockTargets(targets?: (keyof typeof minecraftvanilladata.MinecraftBlockTypes | string)[]): void;","returns":"void"}
+                    {"from":"2.6.0","to":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"blockTargets","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"default":null}],"returns":"undefined"},
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"targets","type":{"kind":"optional","type":{"kind":"array","element":{"kind":"variant","types":[{"kind":"script","text":"minecraftvanilladata.MinecraftBlockTypes"},"string"]}}}}],"script":"setExcludedBlockTargets(targets?: (keyof typeof minecraftvanilladata.MinecraftBlockTypes | string)[]): void;","returns":"void"}
                 ],
                 "setExcludedEntityTargets": [
-                    {"from":"2.6.0","to":"2.11.0","kind":"method","privilege":["default"],"arguments":[{"name":"entityTargets","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"default":null}],"returns":"undefined"},
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"targets","type":{"kind":"optional","type":{"kind":"array","element":{"kind":"variant","types":[{"kind":"script","text":"minecraftvanilladata.MinecraftEntityTypes"},"string"]}}}}],"script":"setExcludedEntityTargets(targets?: (keyof typeof minecraftvanilladata.MinecraftEntityTypes | string)[]): void;","returns":"void"}
+                    {"from":"2.6.0","to":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"entityTargets","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"default":null}],"returns":"undefined"},
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"targets","type":{"kind":"optional","type":{"kind":"array","element":{"kind":"variant","types":[{"kind":"script","text":"minecraftvanilladata.MinecraftEntityTypes"},"string"]}}}}],"script":"setExcludedEntityTargets(targets?: (keyof typeof minecraftvanilladata.MinecraftEntityTypes | string)[]): void;","returns":"void"}
                 ],
                 "setExcludedEntityTypeFamilyTargets": [
-                    {"from":"2.6.0","to":"2.11.0","kind":"method","privilege":["default"],"arguments":[{"name":"entityTypeFamilyTargets","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"default":null}],"returns":"undefined"},
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"targets","type":{"kind":"optional","type":{"kind":"array","element":"string"}}}],"script":"setExcludedEntityTypeFamilyTargets(targets?: (string)[]): void;","returns":"void"}
+                    {"from":"2.6.0","to":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"entityTypeFamilyTargets","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"default":null}],"returns":"undefined"},
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"targets","type":{"kind":"optional","type":{"kind":"array","element":"string"}}}],"script":"setExcludedEntityTypeFamilyTargets(targets?: (string)[]): void;","returns":"void"}
                 ],
                 "setItemSettings": [
-                    {"from":"2.6.0","to":"2.11.0","kind":"method","privilege":["default"],"arguments":[{"name":"itemSettings","type":{"kind":"map","key":"string","value":"string"}}],"returns":"undefined"},
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"itemSettings","type":{"kind":"script","text":"Record<keyof typeof minecraftvanilladata.MinecraftItemTypes | string, string>"}}],"script":"setItemSettings(itemSettings: Record<keyof typeof minecraftvanilladata.MinecraftItemTypes | string, string>): void;","returns":"void"}
+                    {"from":"2.6.0","to":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"itemSettings","type":{"kind":"map","key":"string","value":"string"}}],"returns":"undefined"},
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"itemSettings","type":{"kind":"script","text":"Record<keyof typeof minecraftvanilladata.MinecraftItemTypes | string, string>"}}],"script":"setItemSettings(itemSettings: Record<keyof typeof minecraftvanilladata.MinecraftItemTypes | string, string>): void;","returns":"void"}
                 ],
                 "setLiquidTargetingItems": [
-                    {"from":"2.6.0","to":"2.11.0","kind":"method","privilege":["default"],"arguments":[{"name":"items","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"default":null}],"returns":"undefined"},
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"items","type":{"kind":"optional","type":{"kind":"array","element":{"kind":"variant","types":[{"kind":"script","text":"minecraftvanilladata.MinecraftItemTypes"},"string"]}}}}],"script":"setLiquidTargetingItems(items?: (keyof typeof minecraftvanilladata.MinecraftItemTypes | string)[]): void;","returns":"void"}
+                    {"from":"2.6.0","to":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"items","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"default":null}],"returns":"undefined"},
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"items","type":{"kind":"optional","type":{"kind":"array","element":{"kind":"variant","types":[{"kind":"script","text":"minecraftvanilladata.MinecraftItemTypes"},"string"]}}}}],"script":"setLiquidTargetingItems(items?: (keyof typeof minecraftvanilladata.MinecraftItemTypes | string)[]): void;","returns":"void"}
                 ]
             }
         },
@@ -280,14 +281,14 @@
         },
         "BannerPattern": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.13.0-beta","kind":"class"}
             ],
             "members": {
                 "color": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "pattern": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
                 ]
             }
         },
@@ -299,11 +300,17 @@
                 "excludeBiomes": [
                     {"from":"2.6.0","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"readOnly":false}
                 ],
+                "excludeNamespaces": [
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"readOnly":false}
+                ],
                 "excludeTags": [
                     {"from":"2.6.0","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"readOnly":false}
                 ],
                 "includeBiomes": [
                     {"from":"2.6.0","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"readOnly":false}
+                ],
+                "includeNamespaces": [
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"readOnly":false}
                 ],
                 "includeTags": [
                     {"from":"2.6.0","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"readOnly":false}
@@ -370,7 +377,7 @@
                     {"from":"1.18.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"liquidType","type":"LiquidType"}],"throws":["Error","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"boolean"}
                 ],
                 "canPlace": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"blockToPlace","type":{"kind":"variant","types":["BlockPermutation","BlockType","string"]}},{"name":"faceToPlaceOn","type":{"kind":"optional","type":"Direction"},"default":null}],"throws":["Error","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"boolean"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"blockToPlace","type":{"kind":"variant","types":["BlockPermutation","BlockType","string"]}},{"name":"faceToPlaceOn","type":{"kind":"optional","type":"Direction"},"default":null}],"throws":["Error","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"boolean"}
                 ],
                 "center": [
                     {"from":"1.7.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"returns":"Vector3"}
@@ -380,6 +387,9 @@
                 ],
                 "east": [
                     {"from":"1.7.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"steps","type":"int32","default":1}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":{"kind":"optional","type":"Block"}}
+                ],
+                "getAllScheduledNamedTicks": [
+                    {"from":"2.12.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":{"kind":"array","element":"ScheduledNamedTick"}}
                 ],
                 "getComponent": [
                     {"from":"1.3.0","to":"1.17.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"componentId","type":"string"}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":{"kind":"optional","type":"BlockComponent"}},
@@ -395,13 +405,16 @@
                     {"from":"2.3.0","kind":"method","privilege":["default"],"arguments":[],"throws":[{"kind":"external","module":"@minecraft/common","name":"InvalidArgumentError"},"LocationInUnloadedChunkError"],"returns":"int32"}
                 ],
                 "getMapColor": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"RGBA"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"RGBA"}
                 ],
                 "getParts": [
                     {"from":"2.9.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":{"kind":"optional","type":{"kind":"array","element":"Block"}}}
                 ],
                 "getRedstonePower": [
                     {"from":"1.15.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":{"kind":"optional","type":"int32"}}
+                ],
+                "getScheduledNamedTickCount": [
+                    {"from":"2.12.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"int32"}
                 ],
                 "getSkyLightLevel": [
                     {"from":"2.3.0","kind":"method","privilege":["default"],"arguments":[],"throws":[{"kind":"external","module":"@minecraft/common","name":"InvalidArgumentError"},"LocationInUnloadedChunkError"],"returns":"int32"}
@@ -413,7 +426,7 @@
                     {"from":"2.6.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"componentId","type":"string"}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"boolean"}
                 ],
                 "hasScheduledNamedTick": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"eventName","type":"string"}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"boolean"}
+                    {"from":"2.12.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"eventName","type":"string"}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"boolean"}
                 ],
                 "hasTag": [
                     {"from":"1.8.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"tag","type":"string"}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"boolean"}
@@ -428,7 +441,7 @@
                     {"from":"1.18.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"liquidType","type":"LiquidType"}],"throws":["Error","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"boolean"}
                 ],
                 "isSolid": [
-                    {"from":"2.12.0-beta","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"]}
                 ],
                 "isValid": [
                     {"from":"1.4.0","to":"1.19.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"returns":"boolean"},
@@ -461,11 +474,11 @@
                 "permutation": [
                     {"from":"1.1.0","kind":"property","type":"BlockPermutation","readOnly":true,"get":["restricted_execution"],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"]}
                 ],
-                "removeScheduledNamedTick": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"eventName","type":"string"}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"undefined"}
+                "removeScheduledNamedTicks": [
+                    {"from":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"eventName","type":"string"}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"undefined"}
                 ],
                 "scheduleNamedTick": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"eventName","type":"string"},{"name":"tickDelay","type":"uint32","min":1}],"throws":["Error","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"undefined"}
+                    {"from":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"eventName","type":"string"},{"name":"tickDelay","type":"uint32","min":1}],"throws":["Error","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"undefined"}
                 ],
                 "setPermutation": [
                     {"from":"1.1.0","kind":"method","privilege":["default"],"arguments":[{"name":"permutation","type":"BlockPermutation"}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"undefined"}
@@ -480,7 +493,7 @@
                     {"from":"1.7.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"steps","type":"int32","default":1}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":{"kind":"optional","type":"Block"}}
                 ],
                 "trySetPermutation": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"permutation","type":"BlockPermutation"}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"boolean"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"permutation","type":"BlockPermutation"}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"boolean"}
                 ],
                 "type": [
                     {"from":"1.11.0","kind":"property","type":"BlockType","readOnly":true,"get":["restricted_execution"],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"]}
@@ -517,41 +530,57 @@
         },
         "BlockBoundingBoxUtils": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.13.0-beta","kind":"class"}
             ],
             "members": {
                 "createValid": [
-                    {"from":"2.12.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"min","type":"Vector3"},{"name":"max","type":"Vector3"}],"returns":"BlockBoundingBox"}
+                    {"from":"2.13.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"min","type":"Vector3"},{"name":"max","type":"Vector3"}],"returns":"BlockBoundingBox"}
                 ],
                 "dilate": [
-                    {"from":"2.12.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"},{"name":"size","type":"Vector3"}],"returns":"BlockBoundingBox"}
+                    {"from":"2.13.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"},{"name":"size","type":"Vector3"}],"returns":"BlockBoundingBox"}
                 ],
                 "equals": [
-                    {"from":"2.12.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"},{"name":"other","type":"BlockBoundingBox"}],"returns":"boolean"}
+                    {"from":"2.13.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"},{"name":"other","type":"BlockBoundingBox"}],"returns":"boolean"}
                 ],
                 "expand": [
-                    {"from":"2.12.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"},{"name":"other","type":"BlockBoundingBox"}],"returns":"BlockBoundingBox"}
+                    {"from":"2.13.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"},{"name":"other","type":"BlockBoundingBox"}],"returns":"BlockBoundingBox"}
                 ],
                 "getCenter": [
-                    {"from":"2.12.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"}],"returns":"Vector3"}
+                    {"from":"2.13.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"}],"returns":"Vector3"}
                 ],
                 "getIntersection": [
-                    {"from":"2.12.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"},{"name":"other","type":"BlockBoundingBox"}],"returns":{"kind":"optional","type":"BlockBoundingBox"}}
+                    {"from":"2.13.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"},{"name":"other","type":"BlockBoundingBox"}],"returns":{"kind":"optional","type":"BlockBoundingBox"}}
                 ],
                 "getSpan": [
-                    {"from":"2.12.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"}],"returns":"Vector3"}
+                    {"from":"2.13.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"}],"returns":"Vector3"}
                 ],
                 "intersects": [
-                    {"from":"2.12.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"},{"name":"other","type":"BlockBoundingBox"}],"returns":"boolean"}
+                    {"from":"2.13.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"},{"name":"other","type":"BlockBoundingBox"}],"returns":"boolean"}
                 ],
                 "isInside": [
-                    {"from":"2.12.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"},{"name":"pos","type":"Vector3"}],"returns":"boolean"}
+                    {"from":"2.13.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"},{"name":"pos","type":"Vector3"}],"returns":"boolean"}
                 ],
                 "isValid": [
-                    {"from":"2.12.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"}],"returns":"boolean"}
+                    {"from":"2.13.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"}],"returns":"boolean"}
                 ],
                 "translate": [
-                    {"from":"2.12.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"},{"name":"delta","type":"Vector3"}],"returns":"BlockBoundingBox"}
+                    {"from":"2.13.0-beta","kind":"method","static":true,"privilege":["default"],"arguments":[{"name":"box","type":"BlockBoundingBox"},{"name":"delta","type":"Vector3"}],"returns":"BlockBoundingBox"}
+                ]
+            }
+        },
+        "BlockClimbablePropertiesComponent": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"class","base":"BlockComponent"}
+            ],
+            "members": {
+                "canClimb": [
+                    {"from":"2.13.0-beta","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"]}
+                ],
+                "canHoldPositionWhileSneaking": [
+                    {"from":"2.13.0-beta","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"]}
+                ],
+                "componentId": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:climbable"}
                 ]
             }
         },
@@ -622,21 +651,24 @@
         },
         "BlockComponentNamedTickEvent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class","base":"BlockEvent"}
+                {"from":"2.12.0","kind":"class","base":"BlockEvent"}
             ],
             "members": {
-                "isName": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"eventName","type":"string"}],"returns":"boolean"}
+                "isMine": [
+                    {"from":"2.12.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"returns":"boolean"}
+                ],
+                "name": [
+                    {"from":"2.12.0","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
                 ]
             }
         },
         "BlockComponentNeighborChangedAfterEvent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class","base":"BlockEvent"}
+                {"from":"2.12.0","kind":"class","base":"BlockEvent"}
             ],
             "members": {
                 "getChanges": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"returns":{"kind":"array","element":"NeighborChange"}}
+                    {"from":"2.12.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"returns":{"kind":"array","element":"NeighborChange"}}
                 ]
             }
         },
@@ -722,7 +754,7 @@
             ],
             "members": {
                 "firstUpdate": [
-                    {"from":"2.12.0-beta","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "powerLevel": [
                     {"from":"2.0.0","kind":"property","type":"int16","readOnly":true,"get":["restricted_execution"]}
@@ -773,11 +805,14 @@
                 {"from":"1.10.0","kind":"enum"}
             ],
             "members": {
+                "ClimbableProperties": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:climbable"}
+                ],
                 "DynamicProperties": [
                     {"from":"2.10.0","kind":"constant","static":true,"type":"string","value":"minecraft:dynamic_properties"}
                 ],
                 "EntityStorage": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:entity_storage"}
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:entity_storage"}
                 ],
                 "FluidContainer": [
                     {"from":"1.16.0","to":"1.19.0","kind":"constant","static":true,"type":"string","value":"minecraft:fluidContainer"},
@@ -788,6 +823,9 @@
                 ],
                 "Inventory": [
                     {"from":"1.10.0","kind":"constant","static":true,"type":"string","value":"minecraft:inventory"}
+                ],
+                "ItemFrame": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:item_frame"}
                 ],
                 "MapColor": [
                     {"from":"2.5.0","kind":"constant","static":true,"type":"string","value":"minecraft:map_color"}
@@ -802,10 +840,10 @@
                     {"from":"2.5.0","kind":"constant","static":true,"type":"string","value":"minecraft:precipitation_interactions"}
                 ],
                 "RecipeCrafting": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:recipe_crafting"}
+                    {"from":"2.12.0","kind":"constant","static":true,"type":"string","value":"minecraft:recipe_crafting"}
                 ],
                 "RecipeProcessing": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:recipe_processing"}
+                    {"from":"2.12.0","kind":"constant","static":true,"type":"string","value":"minecraft:recipe_processing"}
                 ],
                 "RecordPlayer": [
                     {"from":"1.14.0","kind":"constant","static":true,"type":"string","value":"minecraft:record_player"}
@@ -817,7 +855,7 @@
                     {"from":"1.10.0","kind":"constant","static":true,"type":"string","value":"minecraft:sign"}
                 ],
                 "VibrationProperties": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:vibration_properties"}
+                    {"from":"2.12.0","kind":"constant","static":true,"type":"string","value":"minecraft:vibration_properties"}
                 ]
             }
         },
@@ -903,10 +941,10 @@
                     {"from":"2.0.0","kind":"property","type":{"kind":"optional","type":{"kind":"closure","arguments":["BlockComponentEntityFallOnEvent","CustomComponentParameters"],"returns":"undefined","privilege":["default"]}},"readOnly":false}
                 ],
                 "onNamedTick": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"closure","arguments":["BlockComponentNamedTickEvent","CustomComponentParameters"],"returns":"undefined","privilege":["default"]}},"readOnly":false}
+                    {"from":"2.12.0","kind":"property","type":{"kind":"optional","type":{"kind":"closure","arguments":["BlockComponentNamedTickEvent","CustomComponentParameters"],"returns":"undefined","privilege":["default"]}},"readOnly":false}
                 ],
                 "onNeighborChanged": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"closure","arguments":["BlockComponentNeighborChangedAfterEvent","CustomComponentParameters"],"returns":"undefined","privilege":["default"]}},"readOnly":false}
+                    {"from":"2.12.0","kind":"property","type":{"kind":"optional","type":{"kind":"closure","arguments":["BlockComponentNeighborChangedAfterEvent","CustomComponentParameters"],"returns":"undefined","privilege":["default"]}},"readOnly":false}
                 ],
                 "onPlace": [
                     {"from":"1.12.0","to":"1.19.0","kind":"property","type":{"kind":"optional","type":{"kind":"closure","arguments":["BlockComponentOnPlaceEvent"],"returns":"undefined","privilege":["default"]}},"readOnly":false},
@@ -994,39 +1032,45 @@
         },
         "BlockEntityStorageComponent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class","base":"BlockComponent"}
+                {"from":"2.13.0-beta","kind":"class","base":"BlockComponent"}
             ],
             "members": {
                 "componentId": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:entity_storage"}
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:entity_storage"}
                 ],
                 "getEntities": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["Error","InvalidBlockComponentError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":{"kind":"array","element":"BlockEntityStorageInfo"}}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["Error","InvalidBlockComponentError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":{"kind":"array","element":"BlockEntityStorageInfo"}}
                 ],
                 "release": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"entityId","type":"string"}],"throws":["Error","InvalidBlockComponentError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"Entity"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"entityId","type":"string"}],"throws":["Error","InvalidBlockComponentError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"Entity"}
+                ],
+                "remove": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"entityId","type":"string"}],"throws":["Error","InvalidBlockComponentError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"undefined"}
                 ],
                 "size": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["Error","InvalidBlockComponentError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"int32"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["Error","InvalidBlockComponentError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"int32"}
                 ],
                 "store": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"entity","type":"Entity"}],"throws":["Error","InvalidBlockComponentError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"string"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"entity","type":"Entity"}],"throws":["Error","InvalidBlockComponentError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"string"}
+                ],
+                "totalSize": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["Error","InvalidBlockComponentError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"int32"}
                 ],
                 "transfer": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"entityId","type":"string"},{"name":"targetBlock","type":"Block"}],"throws":["Error","InvalidBlockComponentError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"undefined"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"entityId","type":"string"},{"name":"targetBlock","type":"Block"}],"throws":["Error","InvalidBlockComponentError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"undefined"}
                 ]
             }
         },
         "BlockEntityStorageInfo": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.13.0-beta","kind":"class"}
             ],
             "members": {
                 "definitionId": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "uniqueId": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
                 ]
             }
         },
@@ -1100,6 +1144,9 @@
                 {"from":"1.4.0","kind":"interface"}
             ],
             "members": {
+                "excludeNamespaces": [
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"readOnly":false}
+                ],
                 "excludePermutations": [
                     {"from":"1.4.0","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"BlockPermutation"}},"readOnly":false}
                 ],
@@ -1108,6 +1155,9 @@
                 ],
                 "excludeTypes": [
                     {"from":"1.4.0","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"readOnly":false}
+                ],
+                "includeNamespaces": [
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"readOnly":false}
                 ],
                 "includePermutations": [
                     {"from":"1.4.0","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"BlockPermutation"}},"readOnly":false}
@@ -1194,13 +1244,38 @@
                 ]
             }
         },
+        "BlockItemFrameComponent": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"class","base":"BlockComponent"}
+            ],
+            "members": {
+                "componentId": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:item_frame"}
+                ],
+                "dropFramedItem": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[],"throws":["InvalidBlockComponentError"],"returns":"undefined"}
+                ],
+                "getFramedItem": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["InvalidBlockComponentError"],"returns":{"kind":"optional","type":"ItemStack"}}
+                ],
+                "getRotation": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["InvalidBlockComponentError"],"returns":"ItemFrameRotation"}
+                ],
+                "setFramedItem": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"itemStack","type":{"kind":"optional","type":"ItemStack"},"default":null}],"throws":["InvalidBlockComponentError"],"returns":"undefined"}
+                ],
+                "setRotation": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"rotation","type":"ItemFrameRotation"}],"throws":["InvalidBlockComponentError"],"returns":"undefined"}
+                ]
+            }
+        },
         "BlockLocationIterator": {
             "segments": [
                 {"from":"1.15.0","kind":"class","iterator":{"type":{"kind":"optional","type":"Vector3"},"throws":["InvalidIteratorError"]}}
             ],
             "members": {
                 "isValid": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"}],"returns":"boolean"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"}],"returns":"boolean"}
                 ]
             }
         },
@@ -1396,51 +1471,54 @@
                     {"from":"1.4.0","kind":"property","type":{"kind":"optional","type":"boolean"},"readOnly":false}
                 ],
                 "maxDistance": [
-                    {"from":"1.4.0","kind":"property","type":{"kind":"optional","type":"int32"},"readOnly":false}
+                    {"from":"1.4.0","kind":"property","type":{"kind":"optional","type":"double"},"readOnly":false,"min":-2147483648,"max":2147483647}
+                ],
+                "usePreciseRaycast": [
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":"boolean"},"readOnly":false}
                 ]
             }
         },
         "BlockRecipeCraftingComponent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class","base":"BlockComponent"}
+                {"from":"2.12.0","kind":"class","base":"BlockComponent"}
             ],
             "members": {
                 "componentId": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:recipe_crafting"}
+                    {"from":"2.12.0","kind":"constant","static":true,"type":"string","value":"minecraft:recipe_crafting"}
                 ],
                 "getCraftingContext": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"player","type":"Player"}],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},"InvalidEntityError"],"returns":{"kind":"optional","type":"RecipeCraftingContext"}}
+                    {"from":"2.12.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"player","type":"Player"}],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},"InvalidEntityError"],"returns":{"kind":"optional","type":"RecipeCraftingContext"}}
                 ],
                 "players": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"array","element":"Player"},"readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":{"kind":"array","element":"Player"},"readOnly":true,"get":["restricted_execution"]}
                 ]
             }
         },
         "BlockRecipeProcessingComponent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class","base":"BlockComponent"}
+                {"from":"2.12.0","kind":"class","base":"BlockComponent"}
             ],
             "members": {
                 "componentId": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:recipe_processing"}
+                    {"from":"2.12.0","kind":"constant","static":true,"type":"string","value":"minecraft:recipe_processing"}
                 ],
                 "getInputItem": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"slot","type":"uint32"}],"throws":[{"kind":"external","module":"@minecraft/common","name":"ArgumentOutOfBoundsError"},"InvalidBlockComponentError"],"returns":{"kind":"optional","type":"ItemStack"}}
+                    {"from":"2.12.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"slot","type":"uint32"}],"throws":[{"kind":"external","module":"@minecraft/common","name":"ArgumentOutOfBoundsError"},"InvalidBlockComponentError"],"returns":{"kind":"optional","type":"ItemStack"}}
                 ],
                 "getInputSlotEnabled": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"slot","type":"uint32"}],"throws":[{"kind":"external","module":"@minecraft/common","name":"ArgumentOutOfBoundsError"},"InvalidBlockComponentError",{"kind":"external","module":"@minecraft/common","name":"UnsupportedFunctionalityError"}],"returns":"boolean"}
+                    {"from":"2.12.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"slot","type":"uint32"}],"throws":[{"kind":"external","module":"@minecraft/common","name":"ArgumentOutOfBoundsError"},"InvalidBlockComponentError",{"kind":"external","module":"@minecraft/common","name":"UnsupportedFunctionalityError"}],"returns":"boolean"}
                 ],
                 "getOutputItem": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["InvalidBlockComponentError"],"returns":{"kind":"optional","type":"ItemStack"}}
+                    {"from":"2.12.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["InvalidBlockComponentError"],"returns":{"kind":"optional","type":"ItemStack"}}
                 ],
                 "inputSlotCount": [
-                    {"from":"2.12.0-beta","kind":"property","type":"uint32","readOnly":true,"get":["restricted_execution"],"throws":["InvalidBlockComponentError"]}
+                    {"from":"2.12.0","kind":"property","type":"uint32","readOnly":true,"get":["restricted_execution"],"throws":["InvalidBlockComponentError"]}
                 ],
                 "setInputItem": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"slot","type":"uint32"},{"name":"item","type":{"kind":"optional","type":"ItemStack"},"default":null}],"throws":[{"kind":"external","module":"@minecraft/common","name":"ArgumentOutOfBoundsError"},"InvalidBlockComponentError"],"returns":"undefined"}
+                    {"from":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"slot","type":"uint32"},{"name":"item","type":{"kind":"optional","type":"ItemStack"},"default":null}],"throws":[{"kind":"external","module":"@minecraft/common","name":"ArgumentOutOfBoundsError"},"InvalidBlockComponentError"],"returns":"undefined"}
                 ],
                 "setInputSlotEnabled": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"slot","type":"uint32"},{"name":"enabled","type":"boolean"}],"throws":[{"kind":"external","module":"@minecraft/common","name":"ArgumentOutOfBoundsError"},"InvalidBlockComponentError",{"kind":"external","module":"@minecraft/common","name":"UnsupportedFunctionalityError"}],"returns":"undefined"}
+                    {"from":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"slot","type":"uint32"},{"name":"enabled","type":"boolean"}],"throws":[{"kind":"external","module":"@minecraft/common","name":"ArgumentOutOfBoundsError"},"InvalidBlockComponentError",{"kind":"external","module":"@minecraft/common","name":"UnsupportedFunctionalityError"}],"returns":"undefined"}
                 ]
             }
         },
@@ -1488,6 +1566,22 @@
                 ],
                 "power": [
                     {"from":"2.4.0","kind":"property","type":"int32","readOnly":true,"get":["restricted_execution"],"throws":["InvalidBlockComponentError"]}
+                ]
+            }
+        },
+        "BlockSearchOptions": {
+            "segments": [
+                {"from":"2.0.0","kind":"interface","base":"BlockFilter"}
+            ],
+            "members": {
+                "includeLiquidBlocks": [
+                    {"from":"2.0.0","kind":"property","type":{"kind":"optional","type":"boolean"},"readOnly":false}
+                ],
+                "includePassableBlocks": [
+                    {"from":"2.0.0","kind":"property","type":{"kind":"optional","type":"boolean"},"readOnly":false}
+                ],
+                "maxDistance": [
+                    {"from":"2.0.0","kind":"property","type":{"kind":"optional","type":"int32"},"readOnly":false}
                 ]
             }
         },
@@ -1576,17 +1670,17 @@
         },
         "BlockVibrationPropertiesComponent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class","base":"BlockComponent"}
+                {"from":"2.12.0","kind":"class","base":"BlockComponent"}
             ],
             "members": {
                 "componentId": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:vibration_properties"}
+                    {"from":"2.12.0","kind":"constant","static":true,"type":"string","value":"minecraft:vibration_properties"}
                 ],
                 "getCanDampenVibrations": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"boolean"}
+                    {"from":"2.12.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"boolean"}
                 ],
                 "getCanOccludeVibrations": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"boolean"}
+                    {"from":"2.12.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"boolean"}
                 ]
             }
         },
@@ -1624,7 +1718,7 @@
                     {"from":"1.15.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"returns":"BlockLocationIterator"}
                 ],
                 "getBoundingBox": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"returns":"BlockBoundingBox"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"returns":"BlockBoundingBox"}
                 ],
                 "getCapacity": [
                     {"from":"1.11.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"returns":"int32"}
@@ -1772,7 +1866,7 @@
                     {"from":"2.0.0","kind":"method","privilege":["default"],"arguments":[{"name":"cameraPreset","type":"string"},{"name":"setOptions","type":{"kind":"optional","type":{"kind":"variant","types":["CameraFixedBoomOptions","CameraSetFacingOptions","CameraSetLocationOptions","CameraSetPosOptions","CameraSetRotOptions","CameraTargetOptions"]}},"default":null}],"returns":"undefined"}
                 ],
                 "setCameraWithEase": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"cameraPreset","type":"string"},{"name":"easeOptions","type":"EaseOptions"}],"returns":"undefined"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"cameraPreset","type":"string"},{"name":"easeOptions","type":"EaseOptions"}],"returns":"undefined"}
                 ],
                 "setDefaultCamera": [
                     {"from":"2.0.0","kind":"method","privilege":["default"],"arguments":[{"name":"cameraPreset","type":"string"},{"name":"easeOptions","type":{"kind":"optional","type":"EaseOptions"},"default":null}],"returns":"undefined"}
@@ -1985,11 +2079,14 @@
         },
         "CarryOverBlockEntityDataFunction": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class","base":"LootItemFunction"}
+                {"from":"2.13.0-beta","kind":"class","base":"LootItemFunction"}
             ],
             "members": {
                 "dynamicProperties": [
-                    {"from":"2.12.0-beta","kind":"property","type":"boolean","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"boolean","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                ],
+                "entityStorage": [
+                    {"from":"2.13.0-beta","kind":"property","type":"boolean","readOnly":true,"baked":true,"get":["restricted_execution"]}
                 ]
             }
         },
@@ -2008,62 +2105,62 @@
         },
         "ChatSendAfterEvent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.13.0-beta","kind":"class"}
             ],
             "members": {
                 "message": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "sender": [
-                    {"from":"2.12.0-beta","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "targets": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"Player"}},"readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"Player"}},"readOnly":true,"get":["restricted_execution"]}
                 ]
             }
         },
         "ChatSendAfterEventSignal": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.13.0-beta","kind":"class"}
             ],
             "members": {
                 "subscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["ChatSendAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":{"kind":"closure","arguments":["ChatSendAfterEvent"],"returns":"undefined","privilege":["default"]}}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["ChatSendAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":{"kind":"closure","arguments":["ChatSendAfterEvent"],"returns":"undefined","privilege":["default"]}}
                 ],
                 "unsubscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["ChatSendAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["ChatSendAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
                 ]
             }
         },
         "ChatSendBeforeEvent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.13.0-beta","kind":"class"}
             ],
             "members": {
                 "cancel": [
-                    {"from":"2.12.0-beta","kind":"property","type":"boolean","readOnly":false,"get":["restricted_execution"],"set":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"boolean","readOnly":false,"get":["restricted_execution"],"set":["restricted_execution"]}
                 ],
                 "message": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "sender": [
-                    {"from":"2.12.0-beta","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "targets": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"Player"}},"readOnly":false,"get":["restricted_execution"],"set":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"Player"}},"readOnly":false,"get":["restricted_execution"],"set":["restricted_execution"]}
                 ]
             }
         },
         "ChatSendBeforeEventSignal": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.13.0-beta","kind":"class"}
             ],
             "members": {
                 "subscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["ChatSendBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}],"returns":{"kind":"closure","arguments":["ChatSendBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["ChatSendBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}],"returns":{"kind":"closure","arguments":["ChatSendBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}
                 ],
                 "unsubscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["ChatSendBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}],"returns":"undefined"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["ChatSendBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}],"returns":"undefined"}
                 ]
             }
         },
@@ -2456,7 +2553,7 @@
                     {"from":"2.1.0","kind":"constant","static":true,"type":"string","value":"RegistryReadOnly"}
                 ],
                 "UnexpectedEnumName": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"UnexpectedEnumName"}
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"UnexpectedEnumName"}
                 ]
             }
         },
@@ -2525,7 +2622,7 @@
             ],
             "members": {
                 "enumName": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":"string"},"readOnly":false}
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":"string"},"readOnly":false}
                 ],
                 "name": [
                     {"from":"2.1.0","kind":"property","type":"string","readOnly":false}
@@ -2541,10 +2638,10 @@
             ],
             "members": {
                 "registerCommand": [
-                    {"from":"2.1.0","kind":"method","privilege":["early_execution"],"arguments":[{"name":"customCommand","type":{"kind":"script","text":"CustomCommand"}},{"name":"callback","type":{"kind":"closure","arguments":[{"kind":"script","text":"CustomCommandOrigin"},{"kind":"array","element":"any"}],"returns":{"kind":"variant","types":[{"kind":"script","text":"CustomCommandResult"},"undefined"]},"privilege":["restricted_execution"]}}],"throws":["CustomCommandError",{"kind":"external","module":"@minecraft/common","name":"EngineError"},"NamespaceNameError"],"script":"registerCommand(customCommand: CustomCommand, callback: (origin: CustomCommandOrigin, ...args: any[]) => CustomCommandResult | undefined): void;","returns":"void","override":"custom-command-callback-restricted"}
+                    {"from":"2.1.0","kind":"method","privilege":["early_execution"],"arguments":[{"name":"customCommand","type":{"kind":"script","text":"CustomCommand"}},{"name":"callback","type":{"kind":"closure","arguments":[{"kind":"script","text":"CustomCommandOrigin"},{"kind":"array","element":"any"}],"returns":{"kind":"variant","types":[{"kind":"script","text":"CustomCommandResult"},"undefined"]},"privilege":["restricted_execution"]}}],"throws":["CustomCommandError",{"kind":"external","module":"@minecraft/common","name":"EngineError"},"NamespaceNameError","RawMessageError"],"script":"registerCommand(customCommand: CustomCommand, callback: (origin: CustomCommandOrigin, ...args: any[]) => CustomCommandResult | undefined): void;","returns":"void","override":"custom-command-callback-restricted"}
                 ],
                 "registerEnum": [
-                    {"from":"2.1.0","kind":"method","privilege":["early_execution"],"arguments":[{"name":"name","type":"string"},{"name":"values","type":{"kind":"array","element":"string"}}],"throws":["CustomCommandError",{"kind":"external","module":"@minecraft/common","name":"EngineError"},"NamespaceNameError"],"returns":"undefined"}
+                    {"from":"2.1.0","kind":"method","privilege":["early_execution"],"arguments":[{"name":"name","type":"string"},{"name":"values","type":{"kind":"array","element":"string"}}],"throws":["CustomCommandError",{"kind":"external","module":"@minecraft/common","name":"EngineError"},"NamespaceNameError","RawMessageError"],"returns":"undefined"}
                 ]
             }
         },
@@ -2554,7 +2651,8 @@
             ],
             "members": {
                 "message": [
-                    {"from":"2.1.0","kind":"property","type":{"kind":"optional","type":"string"},"readOnly":false}
+                    {"from":"2.1.0","to":"2.12.0","kind":"property","type":{"kind":"optional","type":"string"},"readOnly":false},
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"variant","types":["RawMessage","string"]}},"readOnly":false}
                 ],
                 "status": [
                     {"from":"2.1.0","kind":"property","type":"CustomCommandStatus","readOnly":false}
@@ -2718,7 +2816,7 @@
                     {"from":"1.8.0","kind":"property","type":{"kind":"array","element":"string"},"readOnly":false}
                 ],
                 "triggers": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"array","element":"Trigger"},"readOnly":false}
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"array","element":"Trigger"},"readOnly":false}
                 ]
             }
         },
@@ -2771,10 +2869,10 @@
                     {"from":"1.1.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"location","type":"Vector3"}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":{"kind":"optional","type":"Block"}}
                 ],
                 "getBlockAbove": [
-                    {"from":"2.0.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"location","type":"Vector3"},{"name":"options","type":{"kind":"optional","type":"BlockRaycastOptions"},"default":null}],"returns":{"kind":"optional","type":"Block"}}
+                    {"from":"2.0.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"location","type":"Vector3"},{"name":"options","type":{"kind":"optional","type":"BlockSearchOptions"},"default":null}],"returns":{"kind":"optional","type":"Block"}}
                 ],
                 "getBlockBelow": [
-                    {"from":"2.0.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"location","type":"Vector3"},{"name":"options","type":{"kind":"optional","type":"BlockRaycastOptions"},"default":null}],"returns":{"kind":"optional","type":"Block"}}
+                    {"from":"2.0.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"location","type":"Vector3"},{"name":"options","type":{"kind":"optional","type":"BlockSearchOptions"},"default":null}],"returns":{"kind":"optional","type":"Block"}}
                 ],
                 "getBlockFromRay": [
                     {"from":"1.4.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"location","type":"Vector3"},{"name":"direction","type":"Vector3"},{"name":"options","type":{"kind":"optional","type":"BlockRaycastOptions"},"default":null}],"returns":{"kind":"optional","type":"BlockRaycastHit"}}
@@ -2793,7 +2891,7 @@
                     {"from":"1.4.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"location","type":"Vector3"},{"name":"direction","type":"Vector3"},{"name":"options","type":{"kind":"optional","type":"EntityRaycastOptions"},"default":null}],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},{"kind":"external","module":"@minecraft/common","name":"InvalidArgumentError"},"InvalidEntityError",{"kind":"external","module":"@minecraft/common","name":"UnsupportedFunctionalityError"}],"returns":{"kind":"array","element":"EntityRaycastHit"}}
                 ],
                 "getGeneratedStructures": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"location","type":{"kind":"script","text":"Vector3"}}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"script":"getGeneratedStructures(location: Vector3): (minecraftvanilladata.MinecraftFeatureTypes | string)[];","returns":{"kind":"array","element":{"kind":"variant","types":[{"kind":"script","text":"minecraftvanilladata.MinecraftFeatureTypes"},"string"]}}}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"location","type":{"kind":"script","text":"Vector3"}}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"script":"getGeneratedStructures(location: Vector3): (minecraftvanilladata.MinecraftFeatureTypes | string)[];","returns":{"kind":"array","element":{"kind":"variant","types":[{"kind":"script","text":"minecraftvanilladata.MinecraftFeatureTypes"},"string"]}}}
                 ],
                 "getLightLevel": [
                     {"from":"2.3.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"location","type":"Vector3"}],"throws":[{"kind":"external","module":"@minecraft/common","name":"InvalidArgumentError"},"LocationInUnloadedChunkError"],"returns":"int32"}
@@ -2808,7 +2906,7 @@
                     {"from":"1.13.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"locationXZ","type":"VectorXZ"},{"name":"minHeight","type":{"kind":"optional","type":"float"},"default":null}],"returns":{"kind":"optional","type":"Block"}}
                 ],
                 "getWeather": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"returns":"WeatherType"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"returns":"WeatherType"}
                 ],
                 "heightRange": [
                     {"from":"1.7.0","kind":"property","type":{"kind":"external","module":"@minecraft/common","name":"NumberRange"},"readOnly":true,"get":["restricted_execution"]}
@@ -2829,10 +2927,11 @@
                     {"from":"1.19.0","kind":"method","privilege":["default"],"arguments":[{"name":"featureRuleName","type":"string"},{"name":"location","type":"Vector3"}],"throws":[{"kind":"external","module":"@minecraft/common","name":"InvalidArgumentError"},"LocationInUnloadedChunkError"],"returns":"boolean"}
                 ],
                 "playSound": [
-                    {"from":"1.11.0","kind":"method","privilege":["default"],"arguments":[{"name":"soundId","type":"string"},{"name":"location","type":"Vector3"},{"name":"soundOptions","type":{"kind":"optional","type":"WorldSoundOptions"},"default":null}],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},{"kind":"external","module":"@minecraft/common","name":"PropertyOutOfBoundsError"}],"returns":"SoundInstance"}
+                    {"from":"1.11.0","to":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"soundId","type":"string"},{"name":"location","type":"Vector3"},{"name":"soundOptions","type":{"kind":"optional","type":"WorldSoundOptions"},"default":null}],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},{"kind":"external","module":"@minecraft/common","name":"PropertyOutOfBoundsError"}],"returns":"SoundInstance"},
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"soundId","type":"string"},{"name":"location","type":{"kind":"variant","types":["Entity","Vector3"]}},{"name":"soundOptions","type":{"kind":"optional","type":"WorldSoundOptions"},"default":null}],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},{"kind":"external","module":"@minecraft/common","name":"PropertyOutOfBoundsError"}],"returns":"SoundInstance"}
                 ],
                 "poiManager": [
-                    {"from":"2.12.0-beta","kind":"property","type":"PoiManager","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"PoiManager","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "runCommand": [
                     {"from":"1.2.0","kind":"method","privilege":["default"],"arguments":[{"name":"commandString","type":"string"}],"throws":["CommandError"],"returns":"CommandResult"}
@@ -2851,8 +2950,8 @@
                 ],
                 "spawnEntity": [
                     {"from":"1.3.0","to":"1.19.0","kind":"method","privilege":["default"],"arguments":[{"name":"identifier","type":"string"},{"name":"location","type":"Vector3"}],"throws":["EntitySpawnError",{"kind":"external","module":"@minecraft/common","name":"InvalidArgumentError"},"InvalidEntityError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"Entity"},
-                    {"from":"2.0.0","to":"2.11.0","kind":"method","privilege":["default"],"arguments":[{"name":"identifier","type":{"kind":"variant","types":["EntityType","string"]}},{"name":"location","type":"Vector3"},{"name":"options","type":{"kind":"optional","type":"SpawnEntityOptions"},"default":null}],"throws":["EntitySpawnError",{"kind":"external","module":"@minecraft/common","name":"InvalidArgumentError"},"InvalidEntityError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"Entity"},
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"identifier","type":{"kind":"script","text":"EntityIdentifierType<NoInfer<T>>"}},{"name":"location","type":{"kind":"script","text":"Vector3"}},{"name":"options","type":{"kind":"optional","type":{"kind":"script","text":"SpawnEntityOptions"}}}],"throws":["EntitySpawnError",{"kind":"external","module":"@minecraft/common","name":"InvalidArgumentError"},"InvalidEntityError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"script":"spawnEntity<T = never>(identifier: EntityIdentifierType<NoInfer<T>>, location: Vector3, options?: SpawnEntityOptions): Entity;","returns":{"kind":"script","text":"Entity"}}
+                    {"from":"2.0.0","to":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"identifier","type":{"kind":"variant","types":["EntityType","string"]}},{"name":"location","type":"Vector3"},{"name":"options","type":{"kind":"optional","type":"SpawnEntityOptions"},"default":null}],"throws":["EntitySpawnError",{"kind":"external","module":"@minecraft/common","name":"InvalidArgumentError"},"InvalidEntityError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"Entity"},
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"identifier","type":{"kind":"script","text":"EntityIdentifierType<NoInfer<T>>"}},{"name":"location","type":{"kind":"script","text":"Vector3"}},{"name":"options","type":{"kind":"optional","type":{"kind":"script","text":"SpawnEntityOptions"}}}],"throws":["EntitySpawnError",{"kind":"external","module":"@minecraft/common","name":"InvalidArgumentError"},"InvalidEntityError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"script":"spawnEntity<T = never>(identifier: EntityIdentifierType<NoInfer<T>>, location: Vector3, options?: SpawnEntityOptions): Entity;","returns":{"kind":"script","text":"Entity"}}
                 ],
                 "spawnItem": [
                     {"from":"1.3.0","kind":"method","privilege":["default"],"arguments":[{"name":"itemStack","type":"ItemStack"},{"name":"location","type":"Vector3"}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"Entity"}
@@ -2864,10 +2963,10 @@
                     {"from":"2.11.0","kind":"method","privilege":["default"],"arguments":[{"name":"location","type":"Vector3"},{"name":"amount","type":"uint32","min":1,"max":12000}],"throws":["LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"undefined"}
                 ],
                 "stopAllSounds": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[],"returns":"undefined"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[],"returns":"undefined"}
                 ],
                 "stopSound": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"soundId","type":"string"}],"returns":"undefined"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"soundId","type":"string"}],"returns":"undefined"}
                 ]
             }
         },
@@ -3529,6 +3628,9 @@
                 "isOnGround": [
                     {"from":"1.6.0","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"],"throws":["InvalidEntityError"]}
                 ],
+                "isPassengerOfBlock": [
+                    {"from":"2.13.0-beta","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"],"throws":["InvalidEntityError"]}
+                ],
                 "isSleeping": [
                     {"from":"1.6.0","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"],"throws":["InvalidEntityError"]}
                 ],
@@ -3608,8 +3710,14 @@
                 "setRotation": [
                     {"from":"1.6.0","kind":"method","privilege":["default"],"arguments":[{"name":"rotation","type":"Vector2"}],"throws":["InvalidEntityError"],"returns":"undefined"}
                 ],
+                "startPassengerOfBlock": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"blockPosition","type":"Vector3"},{"name":"offset","type":"Vector3"},{"name":"rotation","type":"float"},{"name":"rotationLimit","type":"float"},{"name":"emote","type":"PassengerOfBlockEmoteType"}],"throws":["InvalidEntityError"],"returns":"undefined"}
+                ],
+                "stopPassengerOfBlock": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[],"throws":["InvalidEntityError"],"returns":"undefined"}
+                ],
                 "target": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":"Entity"},"readOnly":true,"get":["restricted_execution"],"throws":["InvalidEntityError"]}
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":"Entity"},"readOnly":true,"get":["restricted_execution"],"throws":["InvalidEntityError"]}
                 ],
                 "teleport": [
                     {"from":"1.3.0","kind":"method","privilege":["default"],"arguments":[{"name":"location","type":"Vector3"},{"name":"teleportOptions","type":{"kind":"optional","type":"TeleportOptions"},"default":null}],"throws":["Error","InvalidEntityError",{"kind":"external","module":"@minecraft/common","name":"UnsupportedFunctionalityError"}],"returns":"undefined"}
@@ -3774,7 +3882,7 @@
             ],
             "members": {
                 "airSupply": [
-                    {"from":"2.12.0-beta","kind":"property","type":"int16","readOnly":false,"get":["restricted_execution"],"set":["default"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"int16","readOnly":false,"get":["restricted_execution"],"set":["default"]}
                 ],
                 "breathesAir": [
                     {"from":"1.15.0","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"]}
@@ -3789,7 +3897,7 @@
                     {"from":"1.15.0","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "canBreathe": [
-                    {"from":"2.12.0-beta","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "componentId": [
                     {"from":"1.15.0","kind":"constant","static":true,"type":"string","value":"minecraft:breathable"}
@@ -4049,7 +4157,7 @@
                     {"from":"1.11.0","kind":"constant","static":true,"type":"string","value":"minecraft:navigation.walk"}
                 ],
                 "Npc": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:npc"}
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:npc"}
                 ],
                 "OnFire": [
                     {"from":"1.10.0","kind":"constant","static":true,"type":"string","value":"minecraft:onfire"}
@@ -4443,6 +4551,9 @@
                 "excludeNames": [
                     {"from":"1.1.0","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"readOnly":false}
                 ],
+                "excludeNamespaces": [
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"readOnly":false}
+                ],
                 "excludeTags": [
                     {"from":"1.1.0","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"readOnly":false}
                 ],
@@ -4475,6 +4586,9 @@
                 ],
                 "name": [
                     {"from":"1.1.0","kind":"property","type":{"kind":"optional","type":"string"},"readOnly":false}
+                ],
+                "namespaces": [
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"string"}},"readOnly":false}
                 ],
                 "propertyOptions": [
                     {"from":"1.14.0","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"EntityQueryPropertyOptions"}},"readOnly":false}
@@ -5544,20 +5658,20 @@
         },
         "EntityNpcComponent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class","base":"EntityComponent"}
+                {"from":"2.13.0-beta","kind":"class","base":"EntityComponent"}
             ],
             "members": {
                 "componentId": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:npc"}
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:npc"}
                 ],
                 "defaultScene": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":false,"get":["restricted_execution"],"set":["default"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"string","readOnly":false,"get":["restricted_execution"],"set":["default"]}
                 ],
                 "name": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":false,"get":["restricted_execution"],"set":["default"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"string","readOnly":false,"get":["restricted_execution"],"set":["default"]}
                 ],
                 "skinIndex": [
-                    {"from":"2.12.0-beta","kind":"property","type":"int32","readOnly":false,"get":["restricted_execution"],"set":["default"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"int32","readOnly":false,"get":["restricted_execution"],"set":["default"]}
                 ]
             }
         },
@@ -5731,7 +5845,10 @@
                     {"from":"1.12.0","kind":"property","type":{"kind":"optional","type":"boolean"},"readOnly":false}
                 ],
                 "maxDistance": [
-                    {"from":"1.4.0","kind":"property","type":{"kind":"optional","type":"int32"},"readOnly":false}
+                    {"from":"1.4.0","kind":"property","type":{"kind":"optional","type":"double"},"readOnly":false,"min":-2147483648,"max":2147483647}
+                ],
+                "usePreciseRaycast": [
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":"boolean"},"readOnly":false}
                 ]
             }
         },
@@ -6180,8 +6297,8 @@
             ],
             "members": {
                 "get": [
-                    {"from":"1.10.0","to":"2.11.0","kind":"method","static":true,"privilege":["restricted_execution"],"arguments":[{"name":"identifier","type":"string"}],"returns":{"kind":"optional","type":"EntityType"}},
-                    {"from":"2.12.0-beta","kind":"method","static":true,"privilege":["restricted_execution"],"arguments":[{"name":"identifier","type":{"kind":"script","text":"EntityIdentifierType<NoInfer<T>>"}}],"script":"static get<T = never>(identifier: EntityIdentifierType<NoInfer<T>>): EntityType | undefined;","returns":{"kind":"variant","types":[{"kind":"script","text":"EntityType"},"undefined"]}}
+                    {"from":"1.10.0","to":"2.12.0","kind":"method","static":true,"privilege":["restricted_execution"],"arguments":[{"name":"identifier","type":"string"}],"returns":{"kind":"optional","type":"EntityType"}},
+                    {"from":"2.13.0-beta","kind":"method","static":true,"privilege":["restricted_execution"],"arguments":[{"name":"identifier","type":{"kind":"script","text":"EntityIdentifierType<NoInfer<T>>"}}],"script":"static get<T = never>(identifier: EntityIdentifierType<NoInfer<T>>): EntityType | undefined;","returns":{"kind":"variant","types":[{"kind":"script","text":"EntityType"},"undefined"]}}
                 ],
                 "getAll": [
                     {"from":"1.10.0","kind":"method","static":true,"privilege":["restricted_execution"],"arguments":[],"returns":{"kind":"array","element":"EntityType"}}
@@ -6298,7 +6415,7 @@
             ],
             "members": {
                 "Body": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"Body"}
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"Body"}
                 ],
                 "Chest": [
                     {"from":"1.5.0","kind":"constant","static":true,"type":"string","value":"Chest"}
@@ -6619,7 +6736,7 @@
                     {"from":"1.11.0","kind":"constant","static":true,"type":"string","value":"naturalRegeneration"}
                 ],
                 "PlayerWaypoints": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"playerWaypoints"}
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"playerWaypoints"}
                 ],
                 "PlayersSleepingPercentage": [
                     {"from":"1.11.0","kind":"constant","static":true,"type":"string","value":"playersSleepingPercentage"}
@@ -6766,7 +6883,7 @@
                     {"from":"1.11.0","kind":"property","type":"boolean","readOnly":false,"get":["restricted_execution"],"set":["default"]}
                 ],
                 "playerWaypoints": [
-                    {"from":"2.12.0-beta","kind":"property","type":"PlayerWaypointsMode","readOnly":false,"get":["restricted_execution"],"set":["default"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"PlayerWaypointsMode","readOnly":false,"get":["restricted_execution"],"set":["default"]}
                 ],
                 "playersSleepingPercentage": [
                     {"from":"1.11.0","kind":"property","type":"int32","readOnly":false,"get":["restricted_execution"],"set":["default"]}
@@ -7085,6 +7202,9 @@
                 "Gamepad": [
                     {"from":"1.17.0","kind":"constant","static":true,"type":"string","value":"Gamepad"}
                 ],
+                "GamepadAndMouse": [
+                    {"from":"2.12.0","kind":"constant","static":true,"type":"string","value":"GamepadAndMouse"}
+                ],
                 "KeyboardAndMouse": [
                     {"from":"1.17.0","kind":"constant","static":true,"type":"string","value":"KeyboardAndMouse"}
                 ],
@@ -7196,11 +7316,11 @@
         },
         "InvalidRecipeError": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"error"}
+                {"from":"2.12.0","kind":"error"}
             ],
             "members": {
                 "recipeId": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":true,"get":["early_execution","restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"string","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ]
             }
         },
@@ -7258,7 +7378,7 @@
             ],
             "members": {
                 "componentId": [
-                    {"from":"2.10.0","kind":"constant","static":true,"type":"string","value":"minecraft:block_actor_dynamic_properties"}
+                    {"from":"2.10.0","kind":"constant","static":true,"type":"string","value":"minecraft:block_dynamic_properties"}
                 ],
                 "get": [
                     {"from":"2.10.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"key","type":"string"}],"throws":["Error","InvalidItemStackError"],"returns":{"kind":"optional","type":{"kind":"variant","types":["boolean","double","float","string","Vector3"]}}}
@@ -7268,6 +7388,37 @@
                 ],
                 "totalByteCount": [
                     {"from":"2.10.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["InvalidItemStackError"],"returns":"int32"}
+                ]
+            }
+        },
+        "ItemBlockEntityStorageComponent": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"class","base":"ItemComponent"}
+            ],
+            "members": {
+                "componentId": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:block_entity_storage"}
+                ],
+                "getEntities": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["Error","InvalidItemStackError"],"returns":{"kind":"array","element":"BlockEntityStorageInfo"}}
+                ],
+                "release": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"entityId","type":"string"},{"name":"location","type":"DimensionLocation"}],"throws":["Error","InvalidItemStackError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"Entity"}
+                ],
+                "remove": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"entityId","type":"string"}],"throws":["Error","InvalidItemStackError"],"returns":"undefined"}
+                ],
+                "size": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["Error","InvalidItemStackError"],"returns":"int32"}
+                ],
+                "store": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"entity","type":"Entity"}],"throws":["Error","InvalidItemStackError"],"returns":"string"}
+                ],
+                "totalSize": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":["Error","InvalidItemStackError"],"returns":"int32"}
+                ],
+                "transfer": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"entityId","type":"string"},{"name":"targetBlock","type":"Block"}],"throws":["Error","InvalidItemStackError","LocationInUnloadedChunkError","LocationOutOfWorldBoundariesError"],"returns":"undefined"}
                 ]
             }
         },
@@ -7453,13 +7604,32 @@
                 ]
             }
         },
+        "ItemComponentReleaseUseEvent": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"class"}
+            ],
+            "members": {
+                "itemStack": [
+                    {"from":"2.13.0-beta","kind":"property","type":"ItemStack","readOnly":true,"get":["restricted_execution"]}
+                ],
+                "remainingUseDuration": [
+                    {"from":"2.13.0-beta","kind":"property","type":"int32","readOnly":true,"get":["restricted_execution"]}
+                ],
+                "source": [
+                    {"from":"2.13.0-beta","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
+                ]
+            }
+        },
         "ItemComponentTypes": {
             "segments": [
                 {"from":"1.10.0","kind":"enum"}
             ],
             "members": {
                 "BlockDynamicProperties": [
-                    {"from":"2.10.0","kind":"constant","static":true,"type":"string","value":"minecraft:block_actor_dynamic_properties"}
+                    {"from":"2.10.0","kind":"constant","static":true,"type":"string","value":"minecraft:block_dynamic_properties"}
+                ],
+                "BlockEntityStorage": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"minecraft:block_entity_storage"}
                 ],
                 "Book": [
                     {"from":"2.2.0","kind":"constant","static":true,"type":"string","value":"minecraft:book"}
@@ -7578,6 +7748,9 @@
                 "onMineBlock": [
                     {"from":"1.12.0","to":"1.19.0","kind":"property","type":{"kind":"optional","type":{"kind":"closure","arguments":["ItemComponentMineBlockEvent"],"returns":"undefined","privilege":["default"]}},"readOnly":false},
                     {"from":"2.0.0","kind":"property","type":{"kind":"optional","type":{"kind":"closure","arguments":["ItemComponentMineBlockEvent","CustomComponentParameters"],"returns":"undefined","privilege":["default"]}},"readOnly":false}
+                ],
+                "onReleaseUse": [
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"closure","arguments":["ItemComponentReleaseUseEvent","CustomComponentParameters"],"returns":"undefined","privilege":["default"]}},"readOnly":false}
                 ],
                 "onUse": [
                     {"from":"1.12.0","to":"1.19.0","kind":"property","type":{"kind":"optional","type":{"kind":"closure","arguments":["ItemComponentUseEvent"],"returns":"undefined","privilege":["default"]}},"readOnly":false},
@@ -7726,6 +7899,37 @@
                 ],
                 "usingConvertsTo": [
                     {"from":"1.9.0","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
+                ]
+            }
+        },
+        "ItemFrameRotation": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"enum"}
+            ],
+            "members": {
+                "Clockwise135": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"Clockwise135"}
+                ],
+                "Clockwise180": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"Clockwise180"}
+                ],
+                "Clockwise225": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"Clockwise225"}
+                ],
+                "Clockwise270": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"Clockwise270"}
+                ],
+                "Clockwise315": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"Clockwise315"}
+                ],
+                "Clockwise45": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"Clockwise45"}
+                ],
+                "Clockwise90": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"Clockwise90"}
+                ],
+                "None": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"None"}
                 ]
             }
         },
@@ -8624,17 +8828,17 @@
         },
         "MessageReceiveAfterEvent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.13.0-beta","kind":"class"}
             ],
             "members": {
                 "id": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"string","readOnly":true,"baked":true,"get":["restricted_execution"]}
                 ],
                 "message": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"string","readOnly":true,"baked":true,"get":["restricted_execution"]}
                 ],
                 "player": [
-                    {"from":"2.12.0-beta","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
                 ]
             }
         },
@@ -8775,17 +8979,17 @@
         },
         "NeighborChange": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"interface"}
+                {"from":"2.12.0","kind":"interface"}
             ],
             "members": {
                 "blockPermutation": [
-                    {"from":"2.12.0-beta","kind":"property","type":"BlockPermutation","readOnly":false}
+                    {"from":"2.12.0","kind":"property","type":"BlockPermutation","readOnly":false}
                 ],
                 "direction": [
-                    {"from":"2.12.0-beta","kind":"property","type":"Direction","readOnly":false}
+                    {"from":"2.12.0","kind":"property","type":"Direction","readOnly":false}
                 ],
                 "previousPermutation": [
-                    {"from":"2.12.0-beta","kind":"property","type":"BlockPermutation","readOnly":false}
+                    {"from":"2.12.0","kind":"property","type":"BlockPermutation","readOnly":false}
                 ]
             }
         },
@@ -8814,27 +9018,27 @@
         },
         "PackSettingChangeAfterEvent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.13.0-beta","kind":"class"}
             ],
             "members": {
                 "settingName": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "settingValue": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"variant","types":[{"kind":"array","element":"string"},"boolean","float","string"]},"readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"variant","types":[{"kind":"array","element":"string"},"boolean","float","string"]},"readOnly":true,"get":["restricted_execution"]}
                 ]
             }
         },
         "PackSettingChangeAfterEventSignal": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.13.0-beta","kind":"class"}
             ],
             "members": {
                 "subscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PackSettingChangeAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":{"kind":"closure","arguments":["PackSettingChangeAfterEvent"],"returns":"undefined","privilege":["default"]}}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PackSettingChangeAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":{"kind":"closure","arguments":["PackSettingChangeAfterEvent"],"returns":"undefined","privilege":["default"]}}
                 ],
                 "unsubscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PackSettingChangeAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PackSettingChangeAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
                 ]
             }
         },
@@ -8890,6 +9094,22 @@
                 ],
                 "Yellow": [
                     {"from":"1.11.0","kind":"constant","static":true,"type":"PaletteColor","value":4}
+                ]
+            }
+        },
+        "PassengerOfBlockEmoteType": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"enum"}
+            ],
+            "members": {
+                "Laying": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"Laying"}
+                ],
+                "Riding": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"Riding"}
+                ],
+                "Standing": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"Standing"}
                 ]
             }
         },
@@ -8988,16 +9208,16 @@
                     {"from":"1.6.0","kind":"property","type":"Camera","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "chatDisplayName": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"],"throws":["InvalidEntityError"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"],"throws":["InvalidEntityError"]}
                 ],
                 "chatMessagePrefix": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":"string"},"readOnly":false,"get":["restricted_execution"],"set":["default"]}
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":"string"},"readOnly":false,"get":["restricted_execution"],"set":["default"]}
                 ],
                 "chatNamePrefix": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":"string"},"readOnly":false,"get":["restricted_execution"],"set":["default"]}
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":"string"},"readOnly":false,"get":["restricted_execution"],"set":["default"]}
                 ],
                 "chatNameSuffix": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":"string"},"readOnly":false,"get":["restricted_execution"],"set":["default"]}
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":"string"},"readOnly":false,"get":["restricted_execution"],"set":["default"]}
                 ],
                 "clearPropertyOverridesForEntity": [
                     {"from":"1.19.0","kind":"method","privilege":["default"],"arguments":[{"name":"targetEntity","type":{"kind":"variant","types":["Entity","string"]}}],"returns":"undefined"}
@@ -9009,7 +9229,7 @@
                     {"from":"2.1.0","kind":"property","type":"CommandPermissionLevel","readOnly":false,"get":["restricted_execution"],"set":["default"]}
                 ],
                 "eatItem": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"itemStack","type":"ItemStack"}],"returns":"undefined"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"itemStack","type":"ItemStack"}],"returns":"undefined"}
                 ],
                 "fogSettings": [
                     {"from":"2.10.0","kind":"property","type":"FogSettings","readOnly":true,"get":["restricted_execution"]}
@@ -9027,13 +9247,13 @@
                     {"from":"1.11.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"cooldownCategory","type":"string"}],"returns":"int32"}
                 ],
                 "getPing": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},"InvalidEntityError"],"returns":"int64"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},"InvalidEntityError"],"returns":"int64"}
                 ],
                 "getSpawnPoint": [
                     {"from":"1.4.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"returns":{"kind":"optional","type":"DimensionLocation"}}
                 ],
                 "getSplitScreenSlot": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},"InvalidEntityError"],"returns":{"kind":"optional","type":"PlayerSplitScreenSlot"}}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},"InvalidEntityError"],"returns":{"kind":"optional","type":"PlayerSplitScreenSlot"}}
                 ],
                 "getTotalXp": [
                     {"from":"1.6.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"returns":"uint32"}
@@ -9072,10 +9292,11 @@
                     {"from":"1.4.0","kind":"property","type":"ScreenDisplay","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "persistentId": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},"InvalidEntityError"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},"InvalidEntityError"]}
                 ],
                 "playMusic": [
-                    {"from":"1.10.0","kind":"method","privilege":["default"],"arguments":[{"name":"trackId","type":"string"},{"name":"musicOptions","type":{"kind":"optional","type":"MusicOptions"},"default":null}],"returns":"undefined"}
+                    {"from":"1.10.0","to":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"trackId","type":"string"},{"name":"musicOptions","type":{"kind":"optional","type":"MusicOptions"},"default":null}],"returns":"undefined"},
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"trackId","type":{"kind":"variant","types":["SoundDefinition","string"]}},{"name":"musicOptions","type":{"kind":"optional","type":"MusicOptions"},"default":null}],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},{"kind":"external","module":"@minecraft/common","name":"PropertyOutOfBoundsError"}],"returns":{"kind":"optional","type":"SoundInstance"}}
                 ],
                 "playSound": [
                     {"from":"1.2.0","kind":"method","privilege":["default"],"arguments":[{"name":"soundId","type":{"kind":"variant","types":["SoundDefinition","string"]}},{"name":"soundOptions","type":{"kind":"optional","type":"PlayerSoundOptions"},"default":null}],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},"Error"],"returns":"SoundInstance"}
@@ -9084,7 +9305,7 @@
                     {"from":"2.1.0","kind":"property","type":"PlayerPermissionLevel","readOnly":true,"get":["restricted_execution"],"throws":["InvalidEntityError"]}
                 ],
                 "postClientMessage": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"id","type":"string"},{"name":"value","type":"string"}],"returns":"undefined"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"id","type":"string"},{"name":"value","type":"string"}],"returns":"undefined"}
                 ],
                 "queueMusic": [
                     {"from":"1.10.0","kind":"method","privilege":["default"],"arguments":[{"name":"trackId","type":"string"},{"name":"musicOptions","type":{"kind":"optional","type":"MusicOptions"},"default":null}],"returns":"undefined"}
@@ -9120,13 +9341,13 @@
                     {"from":"1.11.0","kind":"method","privilege":["default"],"arguments":[{"name":"cooldownCategory","type":"string"},{"name":"tickDuration","type":"int32","min":0,"max":32767}],"returns":"undefined"}
                 ],
                 "stopAllSounds": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[],"throws":["InvalidEntityError"],"returns":"undefined"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[],"throws":["InvalidEntityError"],"returns":"undefined"}
                 ],
                 "stopMusic": [
                     {"from":"1.10.0","kind":"method","privilege":["default"],"arguments":[],"returns":"undefined"}
                 ],
                 "stopSound": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"soundId","type":"string"}],"throws":["InvalidEntityError"],"returns":"undefined"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"soundId","type":"string"}],"throws":["InvalidEntityError"],"returns":"undefined"}
                 ],
                 "totalXpNeededForNextLevel": [
                     {"from":"1.6.0","kind":"property","type":"int32","readOnly":true,"get":["restricted_execution"]}
@@ -9308,46 +9529,46 @@
         },
         "PlayerCraftRecipeAfterEvent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.12.0","kind":"class"}
             ],
             "members": {
                 "block": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":"Block"},"readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":{"kind":"optional","type":"Block"},"readOnly":true,"get":["restricted_execution"]}
                 ],
                 "itemStack": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":"ItemStack"},"readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":{"kind":"optional","type":"ItemStack"},"readOnly":true,"get":["restricted_execution"]}
                 ],
                 "player": [
-                    {"from":"2.12.0-beta","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
                 ]
             }
         },
         "PlayerCraftRecipeAfterEventSignal": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.12.0","kind":"class"}
             ],
             "members": {
                 "subscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerCraftRecipeAfterEvent"],"returns":"undefined","privilege":["default"]}},{"name":"options","type":{"kind":"optional","type":"PlayerCraftRecipeEventOptions"},"default":null}],"returns":{"kind":"closure","arguments":["PlayerCraftRecipeAfterEvent"],"returns":"undefined","privilege":["default"]}}
+                    {"from":"2.12.0","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerCraftRecipeAfterEvent"],"returns":"undefined","privilege":["default"]}},{"name":"options","type":{"kind":"optional","type":"PlayerCraftRecipeEventOptions"},"default":null}],"returns":{"kind":"closure","arguments":["PlayerCraftRecipeAfterEvent"],"returns":"undefined","privilege":["default"]}}
                 ],
                 "unsubscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerCraftRecipeAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
+                    {"from":"2.12.0","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerCraftRecipeAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
                 ]
             }
         },
         "PlayerCraftRecipeEventOptions": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"interface"}
+                {"from":"2.12.0","kind":"interface"}
             ],
             "members": {
                 "blockFilter": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":"BlockFilter"},"readOnly":false}
+                    {"from":"2.12.0","kind":"property","type":{"kind":"optional","type":"BlockFilter"},"readOnly":false}
                 ],
                 "itemFilter": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":"ItemFilter"},"readOnly":false}
+                    {"from":"2.12.0","kind":"property","type":{"kind":"optional","type":"ItemFilter"},"readOnly":false}
                 ],
                 "playerFilter": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":"EntityFilter"},"readOnly":false}
+                    {"from":"2.12.0","kind":"property","type":{"kind":"optional","type":"EntityFilter"},"readOnly":false}
                 ]
             }
         },
@@ -9369,53 +9590,53 @@
         },
         "PlayerCursorItemGrabAfterEvent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.12.0","kind":"class"}
             ],
             "members": {
                 "item": [
-                    {"from":"2.12.0-beta","kind":"property","type":"ItemStack","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"ItemStack","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "player": [
-                    {"from":"2.12.0-beta","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
                 ]
             }
         },
         "PlayerCursorItemGrabAfterEventSignal": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.12.0","kind":"class"}
             ],
             "members": {
                 "subscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerCursorItemGrabAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":{"kind":"closure","arguments":["PlayerCursorItemGrabAfterEvent"],"returns":"undefined","privilege":["default"]}}
+                    {"from":"2.12.0","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerCursorItemGrabAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":{"kind":"closure","arguments":["PlayerCursorItemGrabAfterEvent"],"returns":"undefined","privilege":["default"]}}
                 ],
                 "unsubscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerCursorItemGrabAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
+                    {"from":"2.12.0","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerCursorItemGrabAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
                 ]
             }
         },
         "PlayerCursorItemReleaseAfterEvent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.12.0","kind":"class"}
             ],
             "members": {
                 "item": [
-                    {"from":"2.12.0-beta","kind":"property","type":"ItemStack","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"ItemStack","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "player": [
-                    {"from":"2.12.0-beta","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
                 ]
             }
         },
         "PlayerCursorItemReleaseAfterEventSignal": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.12.0","kind":"class"}
             ],
             "members": {
                 "subscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerCursorItemReleaseAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":{"kind":"closure","arguments":["PlayerCursorItemReleaseAfterEvent"],"returns":"undefined","privilege":["default"]}}
+                    {"from":"2.12.0","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerCursorItemReleaseAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":{"kind":"closure","arguments":["PlayerCursorItemReleaseAfterEvent"],"returns":"undefined","privilege":["default"]}}
                 ],
                 "unsubscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerCursorItemReleaseAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
+                    {"from":"2.12.0","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerCursorItemReleaseAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
                 ]
             }
         },
@@ -9432,6 +9653,9 @@
                 ],
                 "player": [
                     {"from":"1.6.0","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
+                ],
+                "source": [
+                    {"from":"2.13.0-beta","kind":"property","type":"PlayerDimensionChangeSource","readOnly":true,"baked":true,"get":["restricted_execution"]}
                 ],
                 "toDimension": [
                     {"from":"1.6.0","kind":"property","type":"Dimension","readOnly":true,"get":["restricted_execution"]}
@@ -9451,6 +9675,25 @@
                 ],
                 "unsubscribe": [
                     {"from":"1.6.0","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerDimensionChangeAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
+                ]
+            }
+        },
+        "PlayerDimensionChangeSource": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"enum"}
+            ],
+            "members": {
+                "PlayerRespawn": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"PlayerRespawn"}
+                ],
+                "Portal": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"Portal"}
+                ],
+                "TeleportCommand": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"TeleportCommand"}
+                ],
+                "Unknown": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"Unknown"}
                 ]
             }
         },
@@ -9844,41 +10087,6 @@
                 ]
             }
         },
-        "PlayerItemAttackEntityBeforeEvent": {
-            "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
-            ],
-            "members": {
-                "aimDirection": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":"Vector3"},"readOnly":true,"baked":true,"get":["restricted_execution"]}
-                ],
-                "cancel": [
-                    {"from":"2.12.0-beta","kind":"property","type":"boolean","readOnly":false,"get":["restricted_execution"],"set":["restricted_execution"]}
-                ],
-                "itemStack": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":"ItemStack"},"readOnly":true,"baked":true,"get":["restricted_execution"]}
-                ],
-                "player": [
-                    {"from":"2.12.0-beta","kind":"property","type":"Player","readOnly":true,"baked":true,"get":["restricted_execution"]}
-                ],
-                "target": [
-                    {"from":"2.12.0-beta","kind":"property","type":"Entity","readOnly":true,"baked":true,"get":["restricted_execution"]}
-                ]
-            }
-        },
-        "PlayerItemAttackEntityBeforeEventSignal": {
-            "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
-            ],
-            "members": {
-                "subscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerItemAttackEntityBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}],"returns":{"kind":"closure","arguments":["PlayerItemAttackEntityBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}
-                ],
-                "unsubscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerItemAttackEntityBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}],"returns":"undefined"}
-                ]
-            }
-        },
         "PlayerJoinAfterEvent": {
             "segments": [
                 {"from":"1.3.0","kind":"class"}
@@ -10000,36 +10208,36 @@
         },
         "PlayerPlaceBlockBeforeEvent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class","base":"BlockEvent"}
+                {"from":"2.13.0-beta","kind":"class","base":"BlockEvent"}
             ],
             "members": {
                 "cancel": [
-                    {"from":"2.12.0-beta","kind":"property","type":"boolean","readOnly":false,"get":["restricted_execution"],"set":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"boolean","readOnly":false,"get":["restricted_execution"],"set":["restricted_execution"]}
                 ],
                 "face": [
-                    {"from":"2.12.0-beta","kind":"property","type":"Direction","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"Direction","readOnly":true,"baked":true,"get":["restricted_execution"]}
                 ],
                 "faceLocation": [
-                    {"from":"2.12.0-beta","kind":"property","type":"Vector3","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"Vector3","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "permutationToPlace": [
-                    {"from":"2.12.0-beta","kind":"property","type":"BlockPermutation","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"BlockPermutation","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "player": [
-                    {"from":"2.12.0-beta","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
                 ]
             }
         },
         "PlayerPlaceBlockBeforeEventSignal": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.13.0-beta","kind":"class"}
             ],
             "members": {
                 "subscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerPlaceBlockBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}},{"name":"options","type":{"kind":"optional","type":"BlockEventOptions"},"default":null}],"returns":{"kind":"closure","arguments":["PlayerPlaceBlockBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerPlaceBlockBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}},{"name":"options","type":{"kind":"optional","type":"BlockEventOptions"},"default":null}],"returns":{"kind":"closure","arguments":["PlayerPlaceBlockBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}
                 ],
                 "unsubscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerPlaceBlockBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}],"returns":"undefined"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerPlaceBlockBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}],"returns":"undefined"}
                 ]
             }
         },
@@ -10174,33 +10382,33 @@
         },
         "PlayerUseNameTagAfterEvent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.13.0-beta","kind":"class"}
             ],
             "members": {
                 "entityNamed": [
-                    {"from":"2.12.0-beta","kind":"property","type":"Entity","readOnly":false,"get":["restricted_execution"],"set":["default"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"Entity","readOnly":false,"get":["restricted_execution"],"set":["default"]}
                 ],
                 "newName": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":false,"get":["restricted_execution"],"set":["default"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"string","readOnly":false,"get":["restricted_execution"],"set":["default"]}
                 ],
                 "player": [
-                    {"from":"2.12.0-beta","kind":"property","type":"Player","readOnly":false,"get":["restricted_execution"],"set":["default"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"Player","readOnly":false,"get":["restricted_execution"],"set":["default"]}
                 ],
                 "previousName": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"optional","type":"string"},"readOnly":false,"get":["restricted_execution"],"set":["default"]}
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":"string"},"readOnly":false,"get":["restricted_execution"],"set":["default"]}
                 ]
             }
         },
         "PlayerUseNameTagAfterEventSignal": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.13.0-beta","kind":"class"}
             ],
             "members": {
                 "subscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerUseNameTagAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":{"kind":"closure","arguments":["PlayerUseNameTagAfterEvent"],"returns":"undefined","privilege":["default"]}}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerUseNameTagAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":{"kind":"closure","arguments":["PlayerUseNameTagAfterEvent"],"returns":"undefined","privilege":["default"]}}
                 ],
                 "unsubscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerUseNameTagAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PlayerUseNameTagAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
                 ]
             }
         },
@@ -10235,145 +10443,174 @@
         },
         "PlayerWaypointsMode": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"enum"}
+                {"from":"2.13.0-beta","kind":"enum"}
             ],
             "members": {
                 "Everyone": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"Everyone"}
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"Everyone"}
                 ],
                 "Off": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"Off"}
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"Off"}
                 ]
             }
         },
         "PoiBlockInstance": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class","conditions":["Poi"]}
+                {"from":"2.12.0","kind":"class"}
             ],
             "members": {
                 "position": [
-                    {"from":"2.12.0-beta","kind":"property","type":"Vector3","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"Vector3","readOnly":true,"baked":true,"get":["restricted_execution"]}
                 ],
                 "tickets": [
-                    {"from":"2.12.0-beta","kind":"property","type":"uint8","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"uint8","readOnly":true,"baked":true,"get":["restricted_execution"]}
                 ],
                 "type": [
-                    {"from":"2.12.0-beta","kind":"property","type":"PoiBlockType","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"PoiBlockType","readOnly":true,"get":["restricted_execution"]}
                 ]
             }
         },
         "PoiBlockManager": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class","conditions":["Poi"]}
+                {"from":"2.12.0","kind":"class"}
             ],
             "members": {
                 "addTemporary": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"position","type":"Vector3"},{"name":"poi","type":{"kind":"variant","types":["PoiBlockType","string","uint16"]}}],"returns":"undefined"}
+                    {"from":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"position","type":"Vector3"},{"name":"poi","type":{"kind":"variant","types":["PoiBlockType","string","uint16"]}}],"returns":"undefined"}
                 ],
                 "at": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"position","type":"Vector3"}],"returns":{"kind":"optional","type":"PoiBlockType"}}
+                    {"from":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"position","type":"Vector3"}],"returns":{"kind":"optional","type":"PoiBlockType"}}
                 ],
                 "exists": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"position","type":"Vector3"},{"name":"filter","type":{"kind":"variant","types":[{"kind":"closure","arguments":["PoiBlockType"],"returns":"boolean","privilege":["default"]},"PoiNameFilter","PoiTagFilter"]}}],"returns":"boolean"}
+                    {"from":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"position","type":"Vector3"},{"name":"filter","type":{"kind":"variant","types":[{"kind":"closure","arguments":["PoiBlockType"],"returns":"boolean","privilege":["default"]},"PoiNameFilter","PoiTagFilter"]}}],"returns":"boolean"}
                 ],
                 "getInRange": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"filter","type":{"kind":"variant","types":[{"kind":"closure","arguments":["PoiBlockType"],"returns":"boolean","privilege":["default"]},"PoiNameFilter","PoiTagFilter"]}},{"name":"center","type":"Vector3"},{"name":"blockRadius","type":"uint16"},{"name":"occupancyFilter","type":{"kind":"optional","type":"PoiBlockOccupancyFilter"},"default":null}],"returns":{"kind":"array","element":"PoiBlockInstance"}}
+                    {"from":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"filter","type":{"kind":"variant","types":[{"kind":"closure","arguments":["PoiBlockType"],"returns":"boolean","privilege":["default"]},"PoiNameFilter","PoiTagFilter"]}},{"name":"center","type":"Vector3"},{"name":"blockRadius","type":"uint16"},{"name":"occupancyFilter","type":{"kind":"optional","type":"PoiBlockOccupancyFilter"},"default":null}],"returns":{"kind":"array","element":"PoiBlockInstance"}}
                 ],
                 "getInRangeSorted": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"filter","type":{"kind":"variant","types":[{"kind":"closure","arguments":["PoiBlockType"],"returns":"boolean","privilege":["default"]},"PoiNameFilter","PoiTagFilter"]}},{"name":"center","type":"Vector3"},{"name":"blockRadius","type":"uint16"},{"name":"occupancyFilter","type":{"kind":"optional","type":"PoiBlockOccupancyFilter"},"default":null}],"returns":{"kind":"array","element":"PoiDistancePair"}}
+                    {"from":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"filter","type":{"kind":"variant","types":[{"kind":"closure","arguments":["PoiBlockType"],"returns":"boolean","privilege":["default"]},"PoiNameFilter","PoiTagFilter"]}},{"name":"center","type":"Vector3"},{"name":"blockRadius","type":"uint16"},{"name":"occupancyFilter","type":{"kind":"optional","type":"PoiBlockOccupancyFilter"},"default":null}],"returns":{"kind":"array","element":"PoiDistancePair"}}
                 ],
                 "getInSquare": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"filter","type":{"kind":"variant","types":[{"kind":"closure","arguments":["PoiBlockType"],"returns":"boolean","privilege":["default"]},"PoiNameFilter","PoiTagFilter"]}},{"name":"center","type":"Vector3"},{"name":"blockRadius","type":"uint16"},{"name":"occupancyFilter","type":{"kind":"optional","type":"PoiBlockOccupancyFilter"},"default":null}],"returns":{"kind":"array","element":"PoiBlockInstance"}}
+                    {"from":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"filter","type":{"kind":"variant","types":[{"kind":"closure","arguments":["PoiBlockType"],"returns":"boolean","privilege":["default"]},"PoiNameFilter","PoiTagFilter"]}},{"name":"center","type":"Vector3"},{"name":"blockRadius","type":"uint16"},{"name":"occupancyFilter","type":{"kind":"optional","type":"PoiBlockOccupancyFilter"},"default":null}],"returns":{"kind":"array","element":"PoiBlockInstance"}}
                 ],
                 "release": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"center","type":"Vector3"}],"returns":"boolean"}
+                    {"from":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"center","type":"Vector3"}],"returns":"boolean"}
                 ],
                 "take": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"filter","type":{"kind":"variant","types":[{"kind":"closure","arguments":["PoiBlockType"],"returns":"boolean","privilege":["default"]},"PoiNameFilter","PoiTagFilter"]}},{"name":"center","type":"Vector3"},{"name":"blockRadius","type":"uint16"}],"returns":{"kind":"optional","type":"Vector3"}}
+                    {"from":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"filter","type":{"kind":"variant","types":[{"kind":"closure","arguments":["PoiBlockType"],"returns":"boolean","privilege":["default"]},"PoiNameFilter","PoiTagFilter"]}},{"name":"center","type":"Vector3"},{"name":"blockRadius","type":"uint16"}],"returns":{"kind":"optional","type":"Vector3"}}
                 ]
             }
         },
         "PoiBlockOccupancyFilter": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"enum"}
+                {"from":"2.12.0","kind":"enum"}
             ],
             "members": {
                 "Any": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"Any"}
+                    {"from":"2.12.0","kind":"constant","static":true,"type":"string","value":"Any"}
                 ],
                 "Full": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"Full"}
+                    {"from":"2.12.0","kind":"constant","static":true,"type":"string","value":"Full"}
                 ],
                 "HasVacancy": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"HasVacancy"}
+                    {"from":"2.12.0","kind":"constant","static":true,"type":"string","value":"HasVacancy"}
                 ]
             }
         },
         "PoiBlockType": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class","conditions":["Poi"]}
+                {"from":"2.12.0","kind":"class"}
             ],
             "members": {
                 "equals": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"other","type":"PoiBlockType"}],"returns":"boolean"}
+                    {"from":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"other","type":"PoiBlockType"}],"returns":"boolean"}
                 ],
                 "hasTag": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"tag","type":"string"}],"returns":"boolean"}
+                    {"from":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"tag","type":"string"}],"returns":"boolean"}
                 ],
                 "id": [
-                    {"from":"2.12.0-beta","kind":"property","type":"uint16","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"uint16","readOnly":true,"baked":true,"get":["restricted_execution"]}
                 ],
                 "name": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"string","readOnly":true,"baked":true,"get":["restricted_execution"]}
                 ],
                 "tickets": [
-                    {"from":"2.12.0-beta","kind":"property","type":"uint8","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"uint8","readOnly":true,"baked":true,"get":["restricted_execution"]}
                 ],
                 "usableRange": [
-                    {"from":"2.12.0-beta","kind":"property","type":"uint8","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"uint8","readOnly":true,"baked":true,"get":["restricted_execution"]}
                 ]
             }
         },
         "PoiDistancePair": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"interface"}
+                {"from":"2.12.0","kind":"interface"}
             ],
             "members": {
                 "distance": [
-                    {"from":"2.12.0-beta","kind":"property","type":"float","readOnly":false}
+                    {"from":"2.12.0","kind":"property","type":"float","readOnly":false}
                 ],
                 "poi": [
-                    {"from":"2.12.0-beta","kind":"property","type":"PoiBlockInstance","readOnly":false}
+                    {"from":"2.12.0","kind":"property","type":"PoiBlockInstance","readOnly":false}
                 ]
             }
         },
         "PoiManager": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class","conditions":["Poi"]}
+                {"from":"2.12.0","kind":"class"}
             ],
             "members": {
                 "blocks": [
-                    {"from":"2.12.0-beta","kind":"property","type":"PoiBlockManager","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"PoiBlockManager","readOnly":true,"get":["restricted_execution"]}
                 ]
             }
         },
         "PoiNameFilter": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"interface"}
+                {"from":"2.12.0","kind":"interface"}
             ],
             "members": {
                 "name": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":false}
+                    {"from":"2.12.0","kind":"property","type":"string","readOnly":false}
                 ]
             }
         },
         "PoiTagFilter": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"interface"}
+                {"from":"2.12.0","kind":"interface"}
             ],
             "members": {
                 "tags": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"array","element":"string"},"readOnly":false}
+                    {"from":"2.12.0","kind":"property","type":{"kind":"array","element":"string"},"readOnly":false}
+                ]
+            }
+        },
+        "PortalActivateAfterEvent": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"class"}
+            ],
+            "members": {
+                "dimension": [
+                    {"from":"2.13.0-beta","kind":"property","type":"Dimension","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                ],
+                "location": [
+                    {"from":"2.13.0-beta","kind":"property","type":"Vector3","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                ],
+                "player": [
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":"Player"},"readOnly":true,"baked":true,"get":["restricted_execution"]}
+                ]
+            }
+        },
+        "PortalActivateAfterEventSignal": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"class"}
+            ],
+            "members": {
+                "subscribe": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PortalActivateAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":{"kind":"closure","arguments":["PortalActivateAfterEvent"],"returns":"undefined","privilege":["default"]}}
+                ],
+                "unsubscribe": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["PortalActivateAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
                 ]
             }
         },
@@ -10418,8 +10655,8 @@
                     {"from":"2.4.0","kind":"method","static":true,"privilege":["restricted_execution"],"arguments":[{"name":"potionEffectId","type":"string"}],"returns":{"kind":"optional","type":"PotionEffectType"}}
                 ],
                 "resolve": [
-                    {"from":"2.4.0","to":"2.11.0","kind":"method","static":true,"privilege":["restricted_execution"],"arguments":[{"name":"potionEffectType","type":{"kind":"variant","types":["PotionEffectType","string"]}},{"name":"potionDeliveryType","type":{"kind":"variant","types":["PotionDeliveryType","string"]}}],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},"InvalidPotionDeliveryTypeError","InvalidPotionEffectTypeError"],"returns":"ItemStack"},
-                    {"from":"2.12.0-beta","kind":"method","static":true,"privilege":["restricted_execution"],"arguments":[{"name":"potionEffectType","type":{"kind":"variant","types":[{"kind":"script","text":"PotionEffectType"},{"kind":"script","text":"T"}]}},{"name":"potionDeliveryType","type":{"kind":"variant","types":[{"kind":"script","text":"PotionDeliveryType"},{"kind":"script","text":"U"}]}}],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},"InvalidPotionDeliveryTypeError","InvalidPotionEffectTypeError"],"script":"static resolve<T extends string = minecraftvanilladata.MinecraftPotionEffectTypes, U extends string = minecraftvanilladata.MinecraftPotionDeliveryTypes>(potionEffectType: PotionEffectType | T, potionDeliveryType: PotionDeliveryType | U): ItemStack;","returns":{"kind":"script","text":"ItemStack"}}
+                    {"from":"2.4.0","to":"2.12.0","kind":"method","static":true,"privilege":["restricted_execution"],"arguments":[{"name":"potionEffectType","type":{"kind":"variant","types":["PotionEffectType","string"]}},{"name":"potionDeliveryType","type":{"kind":"variant","types":["PotionDeliveryType","string"]}}],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},"InvalidPotionDeliveryTypeError","InvalidPotionEffectTypeError"],"returns":"ItemStack"},
+                    {"from":"2.13.0-beta","kind":"method","static":true,"privilege":["restricted_execution"],"arguments":[{"name":"potionEffectType","type":{"kind":"variant","types":[{"kind":"script","text":"PotionEffectType"},{"kind":"script","text":"T"}]}},{"name":"potionDeliveryType","type":{"kind":"variant","types":[{"kind":"script","text":"PotionDeliveryType"},{"kind":"script","text":"U"}]}}],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},"InvalidPotionDeliveryTypeError","InvalidPotionEffectTypeError"],"script":"static resolve<T extends string = minecraftvanilladata.MinecraftPotionEffectTypes, U extends string = minecraftvanilladata.MinecraftPotionDeliveryTypes>(potionEffectType: PotionEffectType | T, potionDeliveryType: PotionDeliveryType | U): ItemStack;","returns":{"kind":"script","text":"ItemStack"}}
                 ]
             }
         },
@@ -10490,7 +10727,7 @@
                     {"from":"2.8.0","kind":"property","type":"RGBA","readOnly":false,"get":["restricted_execution"],"set":["restricted_execution"]}
                 ],
                 "defaultVisibleToAll": [
-                    {"from":"2.12.0-beta","kind":"property","type":"boolean","readOnly":false,"get":["restricted_execution"],"set":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"boolean","readOnly":false,"get":["restricted_execution"],"set":["restricted_execution"]}
                 ],
                 "dimension": [
                     {"from":"2.8.0","kind":"property","type":"Dimension","readOnly":true,"get":["restricted_execution"]}
@@ -10499,7 +10736,7 @@
                     {"from":"2.8.0","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "hiddenFrom": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"array","element":"Player"},"readOnly":false,"get":["restricted_execution"],"set":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":{"kind":"array","element":"Player"},"readOnly":false,"get":["restricted_execution"],"set":["restricted_execution"]}
                 ],
                 "location": [
                     {"from":"2.8.0","kind":"property","type":"Vector3","readOnly":true,"get":["restricted_execution"]}
@@ -10840,29 +11077,29 @@
         },
         "RecipeCraftingContext": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.12.0","kind":"class"}
             ],
             "members": {
                 "getInputItem": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"slot","type":"uint32"}],"throws":[{"kind":"external","module":"@minecraft/common","name":"ArgumentOutOfBoundsError"},{"kind":"external","module":"@minecraft/common","name":"EngineError"}],"returns":{"kind":"optional","type":"ItemStack"}}
+                    {"from":"2.12.0","kind":"method","privilege":["restricted_execution"],"arguments":[{"name":"slot","type":"uint32"}],"throws":[{"kind":"external","module":"@minecraft/common","name":"ArgumentOutOfBoundsError"},{"kind":"external","module":"@minecraft/common","name":"EngineError"}],"returns":{"kind":"optional","type":"ItemStack"}}
                 ],
                 "getOutputItem": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":[{"kind":"external","module":"@minecraft/common","name":"ArgumentOutOfBoundsError"},{"kind":"external","module":"@minecraft/common","name":"EngineError"}],"returns":{"kind":"optional","type":"ItemStack"}}
+                    {"from":"2.12.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"throws":[{"kind":"external","module":"@minecraft/common","name":"ArgumentOutOfBoundsError"},{"kind":"external","module":"@minecraft/common","name":"EngineError"}],"returns":{"kind":"optional","type":"ItemStack"}}
                 ],
                 "inputSlotCount": [
-                    {"from":"2.12.0-beta","kind":"property","type":"uint32","readOnly":true,"baked":true,"get":["restricted_execution"],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"}]}
+                    {"from":"2.12.0","kind":"property","type":"uint32","readOnly":true,"baked":true,"get":["restricted_execution"],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"}]}
                 ],
                 "isValid": [
-                    {"from":"2.12.0-beta","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "setInputItem": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"slot","type":"uint32"},{"name":"item","type":{"kind":"optional","type":"ItemStack"},"default":null}],"throws":[{"kind":"external","module":"@minecraft/common","name":"ArgumentOutOfBoundsError"},{"kind":"external","module":"@minecraft/common","name":"EngineError"}],"returns":"undefined"}
+                    {"from":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"slot","type":"uint32"},{"name":"item","type":{"kind":"optional","type":"ItemStack"},"default":null}],"throws":[{"kind":"external","module":"@minecraft/common","name":"ArgumentOutOfBoundsError"},{"kind":"external","module":"@minecraft/common","name":"EngineError"}],"returns":"undefined"}
                 ],
                 "setSelectedRecipe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"recipeId","type":"string"}],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},"InvalidRecipeError"],"returns":"undefined"}
+                    {"from":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"recipeId","type":"string"}],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},"InvalidRecipeError"],"returns":"undefined"}
                 ],
                 "validRecipes": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"array","element":"string"},"readOnly":true,"get":["restricted_execution"],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"}]}
+                    {"from":"2.12.0","kind":"property","type":{"kind":"array","element":"string"},"readOnly":true,"get":["restricted_execution"],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"}]}
                 ]
             }
         },
@@ -10879,6 +11116,19 @@
                 ],
                 "timeSeconds": [
                     {"from":"2.6.0","kind":"property","type":"float","readOnly":false}
+                ]
+            }
+        },
+        "ScheduledNamedTick": {
+            "segments": [
+                {"from":"2.12.0","kind":"interface"}
+            ],
+            "members": {
+                "eventName": [
+                    {"from":"2.12.0","kind":"property","type":"string","readOnly":false}
+                ],
+                "tickDelay": [
+                    {"from":"2.12.0","kind":"property","type":"int64","readOnly":false}
                 ]
             }
         },
@@ -11145,14 +11395,14 @@
         },
         "ServerMessageAfterEventSignal": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.13.0-beta","kind":"class"}
             ],
             "members": {
                 "subscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["MessageReceiveAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":{"kind":"closure","arguments":["MessageReceiveAfterEvent"],"returns":"undefined","privilege":["default"]}}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["MessageReceiveAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":{"kind":"closure","arguments":["MessageReceiveAfterEvent"],"returns":"undefined","privilege":["default"]}}
                 ],
                 "unsubscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["MessageReceiveAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["MessageReceiveAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
                 ]
             }
         },
@@ -11175,10 +11425,10 @@
             ],
             "members": {
                 "baseColor": [
-                    {"from":"2.12.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "patterns": [
-                    {"from":"2.12.0-beta","kind":"property","type":{"kind":"array","element":"BannerPattern"},"readOnly":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"array","element":"BannerPattern"},"readOnly":true,"get":["restricted_execution"]}
                 ],
                 "type": [
                     {"from":"2.4.0","kind":"property","type":"int32","readOnly":true,"get":["restricted_execution"]}
@@ -11462,6 +11712,9 @@
                 {"from":"1.2.0","kind":"class"}
             ],
             "members": {
+                "attachedEntity": [
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":"Entity"},"readOnly":true,"baked":true,"get":["restricted_execution"]}
+                ],
                 "durationInfo": [
                     {"from":"2.10.0","kind":"property","type":{"kind":"optional","type":"SoundDurationInfo"},"readOnly":true,"baked":true,"get":["restricted_execution"]}
                 ],
@@ -11836,7 +12089,7 @@
                     {"from":"2.0.0","kind":"property","type":"StartupBeforeEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "watchdogTerminate": [
-                    {"from":"2.12.0-beta","kind":"property","type":"WatchdogTerminateBeforeEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"WatchdogTerminateBeforeEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ]
             }
         },
@@ -12242,42 +12495,221 @@
                 ]
             }
         },
+        "VirtualContainer": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"class","base":"Container"}
+            ],
+            "members": {
+                "close": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"player","type":{"kind":"optional","type":"Player"},"default":null}],"throws":["InvalidEntityError"],"returns":"int32"}
+                ],
+                "getViewers": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["restricted_execution"],"arguments":[],"returns":{"kind":"array","element":"Player"}}
+                ],
+                "open": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"player","type":"Player"}],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},"InvalidEntityError","VirtualContainerOpenError"],"returns":"undefined"}
+                ],
+                "title": [
+                    {"from":"2.13.0-beta","kind":"property","type":"string","readOnly":true,"get":["restricted_execution"]}
+                ]
+            }
+        },
+        "VirtualContainerCloseAfterEvent": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"class"}
+            ],
+            "members": {
+                "container": [
+                    {"from":"2.13.0-beta","kind":"property","type":"VirtualContainer","readOnly":true,"get":["restricted_execution"]}
+                ],
+                "items": [
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"array","element":{"kind":"optional","type":"ItemStack"}},"readOnly":true,"get":["restricted_execution"]}
+                ],
+                "player": [
+                    {"from":"2.13.0-beta","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
+                ],
+                "reason": [
+                    {"from":"2.13.0-beta","kind":"property","type":"VirtualContainerCloseReason","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                ]
+            }
+        },
+        "VirtualContainerCloseAfterEventSignal": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"class"}
+            ],
+            "members": {
+                "subscribe": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["VirtualContainerCloseAfterEvent"],"returns":"undefined","privilege":["default"]}},{"name":"options","type":{"kind":"optional","type":"VirtualContainerEventOptions"},"default":null}],"returns":{"kind":"closure","arguments":["VirtualContainerCloseAfterEvent"],"returns":"undefined","privilege":["default"]}}
+                ],
+                "unsubscribe": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["VirtualContainerCloseAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
+                ]
+            }
+        },
+        "VirtualContainerCloseReason": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"enum"}
+            ],
+            "members": {
+                "PlayerClosed": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"PlayerClosed"}
+                ],
+                "PlayerDied": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"PlayerDied"}
+                ],
+                "PlayerLeft": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"PlayerLeft"}
+                ],
+                "PlayerSpectating": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"PlayerSpectating"}
+                ],
+                "ServerClosed": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"ServerClosed"}
+                ],
+                "UserBusy": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"UserBusy"}
+                ]
+            }
+        },
+        "VirtualContainerEventOptions": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"interface"}
+            ],
+            "members": {
+                "containers": [
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":{"kind":"array","element":"VirtualContainer"}},"readOnly":false}
+                ]
+            }
+        },
+        "VirtualContainerItemChangeAfterEvent": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"class"}
+            ],
+            "members": {
+                "beforeItemStack": [
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":"ItemStack"},"readOnly":true,"get":["restricted_execution"]}
+                ],
+                "container": [
+                    {"from":"2.13.0-beta","kind":"property","type":"VirtualContainer","readOnly":true,"get":["restricted_execution"]}
+                ],
+                "itemStack": [
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":"ItemStack"},"readOnly":true,"get":["restricted_execution"]}
+                ],
+                "player": [
+                    {"from":"2.13.0-beta","kind":"property","type":"Player","readOnly":true,"get":["restricted_execution"]}
+                ],
+                "slot": [
+                    {"from":"2.13.0-beta","kind":"property","type":"int32","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                ]
+            }
+        },
+        "VirtualContainerItemChangeAfterEventSignal": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"class"}
+            ],
+            "members": {
+                "subscribe": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["VirtualContainerItemChangeAfterEvent"],"returns":"undefined","privilege":["default"]}},{"name":"options","type":{"kind":"optional","type":"VirtualContainerEventOptions"},"default":null}],"returns":{"kind":"closure","arguments":["VirtualContainerItemChangeAfterEvent"],"returns":"undefined","privilege":["default"]}}
+                ],
+                "unsubscribe": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["VirtualContainerItemChangeAfterEvent"],"returns":"undefined","privilege":["default"]}}],"returns":"undefined"}
+                ]
+            }
+        },
+        "VirtualContainerManager": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"class"}
+            ],
+            "members": {
+                "create": [
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"options","type":"VirtualContainerOptions"}],"throws":[{"kind":"external","module":"@minecraft/common","name":"PropertyOutOfBoundsError"}],"returns":"VirtualContainer"}
+                ]
+            }
+        },
+        "VirtualContainerOpenError": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"error"}
+            ],
+            "members": {
+                "reason": [
+                    {"from":"2.13.0-beta","kind":"property","type":"VirtualContainerOpenErrorReason","readOnly":true,"get":["early_execution","restricted_execution"]}
+                ]
+            }
+        },
+        "VirtualContainerOpenErrorReason": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"enum"}
+            ],
+            "members": {
+                "ContainerScreenOpen": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"ContainerScreenOpen"}
+                ],
+                "PlayerDead": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"PlayerDead"}
+                ],
+                "PlayerNotReady": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"PlayerNotReady"}
+                ],
+                "PlayerSleeping": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"PlayerSleeping"}
+                ],
+                "PlayerSpectating": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"PlayerSpectating"}
+                ],
+                "PreviousScreenClosing": [
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"PreviousScreenClosing"}
+                ]
+            }
+        },
+        "VirtualContainerOptions": {
+            "segments": [
+                {"from":"2.13.0-beta","kind":"interface"}
+            ],
+            "members": {
+                "size": [
+                    {"from":"2.13.0-beta","kind":"property","type":"int32","readOnly":false}
+                ],
+                "title": [
+                    {"from":"2.13.0-beta","kind":"property","type":{"kind":"optional","type":"string"},"readOnly":false}
+                ]
+            }
+        },
         "WatchdogTerminateBeforeEvent": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.13.0-beta","kind":"class"}
             ],
             "members": {
                 "cancel": [
-                    {"from":"2.12.0-beta","kind":"property","type":"boolean","readOnly":false,"get":["restricted_execution"],"set":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"boolean","readOnly":false,"get":["restricted_execution"],"set":["restricted_execution"]}
                 ],
                 "terminateReason": [
-                    {"from":"2.12.0-beta","kind":"property","type":"WatchdogTerminateReason","readOnly":true,"baked":true,"get":["restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"WatchdogTerminateReason","readOnly":true,"baked":true,"get":["restricted_execution"]}
                 ]
             }
         },
         "WatchdogTerminateBeforeEventSignal": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"class"}
+                {"from":"2.13.0-beta","kind":"class"}
             ],
             "members": {
                 "subscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["WatchdogTerminateBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}],"returns":{"kind":"closure","arguments":["WatchdogTerminateBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["WatchdogTerminateBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}],"returns":{"kind":"closure","arguments":["WatchdogTerminateBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}
                 ],
                 "unsubscribe": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["WatchdogTerminateBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}],"returns":"undefined"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["early_execution"],"arguments":[{"name":"callback","type":{"kind":"closure","arguments":["WatchdogTerminateBeforeEvent"],"returns":"undefined","privilege":["restricted_execution"]}}],"returns":"undefined"}
                 ]
             }
         },
         "WatchdogTerminateReason": {
             "segments": [
-                {"from":"2.12.0-beta","kind":"enum"}
+                {"from":"2.13.0-beta","kind":"enum"}
             ],
             "members": {
                 "Hang": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"Hang"}
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"Hang"}
                 ],
                 "StackOverflow": [
-                    {"from":"2.12.0-beta","kind":"constant","static":true,"type":"string","value":"StackOverflow"}
+                    {"from":"2.13.0-beta","kind":"constant","static":true,"type":"string","value":"StackOverflow"}
                 ]
             }
         },
@@ -12437,13 +12869,13 @@
                     {"from":"1.4.0","kind":"property","type":"WorldAfterEvents","readOnly":true,"baked":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "allowCheats": [
-                    {"from":"2.12.0-beta","kind":"property","type":"boolean","readOnly":false,"get":["restricted_execution"],"set":["default"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"boolean","readOnly":false,"get":["restricted_execution"],"set":["default"]}
                 ],
                 "beforeEvents": [
                     {"from":"1.4.0","kind":"property","type":"WorldBeforeEvents","readOnly":true,"baked":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "broadcastClientMessage": [
-                    {"from":"2.12.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"id","type":"string"},{"name":"value","type":"string"}],"returns":"undefined"}
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"id","type":"string"},{"name":"value","type":"string"}],"returns":"undefined"}
                 ],
                 "clearDynamicProperties": [
                     {"from":"1.7.0","kind":"method","privilege":["restricted_execution"],"arguments":[],"returns":"undefined"}
@@ -12506,7 +12938,8 @@
                     {"from":"1.15.0","kind":"property","type":"boolean","readOnly":true,"get":["restricted_execution"]}
                 ],
                 "playMusic": [
-                    {"from":"1.2.0","kind":"method","privilege":["default"],"arguments":[{"name":"trackId","type":"string"},{"name":"musicOptions","type":{"kind":"optional","type":"MusicOptions"},"default":null}],"throws":[{"kind":"external","module":"@minecraft/common","name":"PropertyOutOfBoundsError"}],"returns":"undefined"}
+                    {"from":"1.2.0","to":"2.12.0","kind":"method","privilege":["default"],"arguments":[{"name":"trackId","type":"string"},{"name":"musicOptions","type":{"kind":"optional","type":"MusicOptions"},"default":null}],"throws":[{"kind":"external","module":"@minecraft/common","name":"PropertyOutOfBoundsError"}],"returns":"undefined"},
+                    {"from":"2.13.0-beta","kind":"method","privilege":["default"],"arguments":[{"name":"trackId","type":{"kind":"variant","types":["SoundDefinition","string"]}},{"name":"musicOptions","type":{"kind":"optional","type":"MusicOptions"},"default":null}],"throws":[{"kind":"external","module":"@minecraft/common","name":"EngineError"},{"kind":"external","module":"@minecraft/common","name":"PropertyOutOfBoundsError"}],"returns":{"kind":"optional","type":"SoundInstance"}}
                 ],
                 "playSound": [
                     {"from":"1.2.0","to":"1.19.0","kind":"method","privilege":["default"],"arguments":[{"name":"soundId","type":"string"},{"name":"location","type":"Vector3"},{"name":"soundOptions","type":{"kind":"optional","type":"WorldSoundOptions"},"default":null}],"throws":[{"kind":"external","module":"@minecraft/common","name":"PropertyOutOfBoundsError"}],"returns":"undefined"}
@@ -12555,6 +12988,9 @@
                 ],
                 "tickingAreaManager": [
                     {"from":"2.6.0","kind":"property","type":"TickingAreaManager","readOnly":true,"get":["restricted_execution"]}
+                ],
+                "virtualContainerManager": [
+                    {"from":"2.13.0-beta","kind":"property","type":"VirtualContainerManager","readOnly":true,"get":["restricted_execution"]}
                 ]
             }
         },
@@ -12577,7 +13013,7 @@
                     {"from":"2.0.0","kind":"property","type":"ButtonPushAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "chatSend": [
-                    {"from":"2.12.0-beta","kind":"property","type":"ChatSendAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"ChatSendAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "dataDrivenEntityTrigger": [
                     {"from":"1.8.0","kind":"property","type":"DataDrivenEntityTriggerAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
@@ -12672,10 +13108,10 @@
                     {"from":"2.0.0","kind":"property","type":"LeverActionAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "messageReceive": [
-                    {"from":"2.12.0-beta","kind":"property","type":"ServerMessageAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"ServerMessageAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "packSettingChange": [
-                    {"from":"2.12.0-beta","kind":"property","type":"PackSettingChangeAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"PackSettingChangeAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "pistonActivate": [
                     {"from":"1.9.0","kind":"property","type":"PistonActivateAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
@@ -12690,13 +13126,13 @@
                     {"from":"2.9.0","kind":"property","type":"PlayerCancelBreakingBlockAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "playerCraftRecipe": [
-                    {"from":"2.12.0-beta","kind":"property","type":"PlayerCraftRecipeAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"PlayerCraftRecipeAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "playerCursorItemGrab": [
-                    {"from":"2.12.0-beta","kind":"property","type":"PlayerCursorItemGrabAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"PlayerCursorItemGrabAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "playerCursorItemRelease": [
-                    {"from":"2.12.0-beta","kind":"property","type":"PlayerCursorItemReleaseAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
+                    {"from":"2.12.0","kind":"property","type":"PlayerCursorItemReleaseAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "playerDimensionChange": [
                     {"from":"1.6.0","kind":"property","type":"PlayerDimensionChangeAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
@@ -12747,7 +13183,10 @@
                     {"from":"2.5.0","kind":"property","type":"PlayerSwingStartAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "playerUseNameTag": [
-                    {"from":"2.12.0-beta","kind":"property","type":"PlayerUseNameTagAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"PlayerUseNameTagAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
+                ],
+                "portalActivate": [
+                    {"from":"2.13.0-beta","kind":"property","type":"PortalActivateAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "pressurePlatePop": [
                     {"from":"1.4.0","kind":"property","type":"PressurePlatePopAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
@@ -12769,6 +13208,12 @@
                 ],
                 "tripWireTrip": [
                     {"from":"1.4.0","kind":"property","type":"TripWireTripAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
+                ],
+                "virtualContainerClose": [
+                    {"from":"2.13.0-beta","kind":"property","type":"VirtualContainerCloseAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
+                ],
+                "virtualContainerItemChange": [
+                    {"from":"2.13.0-beta","kind":"property","type":"VirtualContainerItemChangeAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "weatherChange": [
                     {"from":"1.9.0","kind":"property","type":"WeatherChangeAfterEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
@@ -12799,7 +13244,7 @@
             ],
             "members": {
                 "chatSend": [
-                    {"from":"2.12.0-beta","kind":"property","type":"ChatSendBeforeEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"ChatSendBeforeEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "effectAdd": [
                     {"from":"1.9.0","kind":"property","type":"EffectAddBeforeEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
@@ -12840,14 +13285,11 @@
                 "playerInteractWithEntity": [
                     {"from":"1.15.0","kind":"property","type":"PlayerInteractWithEntityBeforeEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
-                "playerItemAttackEntity": [
-                    {"from":"2.12.0-beta","kind":"property","type":"PlayerItemAttackEntityBeforeEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
-                ],
                 "playerLeave": [
                     {"from":"1.7.0","kind":"property","type":"PlayerLeaveBeforeEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "playerPlaceBlock": [
-                    {"from":"2.12.0-beta","kind":"property","type":"PlayerPlaceBlockBeforeEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
+                    {"from":"2.13.0-beta","kind":"property","type":"PlayerPlaceBlockBeforeEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
                 ],
                 "weatherChange": [
                     {"from":"1.11.0","kind":"property","type":"WeatherChangeBeforeEventSignal","readOnly":true,"get":["early_execution","restricted_execution"]}
