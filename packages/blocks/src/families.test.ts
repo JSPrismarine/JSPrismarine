@@ -50,4 +50,8 @@ describe('behaviorFor', () => {
     it('gives the ice crystal the amethyst cluster family', () => {
         expect(behaviorFor('minecraft:ice_crystal')).toBe(behaviorFor('minecraft:amethyst_cluster'));
     });
+
+    it('gives the icicle the pointed dripstone family rather than ice melting', () => {
+        expect(behaviorFor('minecraft:icicle')).toBe(behaviorFor('minecraft:pointed_dripstone'));
+    });
 });

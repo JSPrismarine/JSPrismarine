@@ -247,8 +247,9 @@ export const BLOCK_FAMILIES: readonly BlockFamilyRule[] = [
         ]
     },
     // Ahead of ice: Java's ice crystal is an `AbstractCrystalClusterBlock` like the amethyst
-    // cluster, so it grows from a face and pops without it, and never melts.
-    { behavior: 'jsprismarine:dripstone', exact: ['ice_crystal'] },
+    // cluster, so it grows from a face and pops without it, and never melts. Its icicle is a
+    // `SpeleothemBlock` like pointed dripstone, so it points, joins columns, falls and breaks.
+    { behavior: 'jsprismarine:dripstone', exact: ['ice_crystal', 'icicle'] },
     // Also ahead of ice, which only `IceBlock`'s melting fits. Java's packed and blue ice never
     // melt, and drop themselves only to silk touch and leave nothing otherwise, as glass does.
     { behavior: 'jsprismarine:glass', exact: ['packed_ice', 'blue_ice'] },
