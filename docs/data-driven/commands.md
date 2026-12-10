@@ -128,7 +128,9 @@ renamed in 1.17 and Bedrock kept, and `/titleraw` is `/title` over a `rawtext` o
 the same tree so a `times` form cannot exist on one and not the other. Each calls the same host
 verbs as its Java spelling. `/camerashake`, `/fog` and `/playanimation` have no gameplay rule
 behind them at all. Each asks the client to draw something, and sending the packet is the server's
-whole part. `/event entity` fires one of a mob's definition events at once, such as a villager's
+whole part. `/aimassist` sets or clears a player's camera aim assist. A client reports whether its
+camera allows aim assist, `set` reaches only the players whose client does, and `clear` reaches
+every player. `/event entity` fires one of a mob's definition events at once, such as a villager's
 `minecraft:become_unskilled`, as Bedrock Dedicated Server's does before it answers.
 
 The server adds its own commands to the same registry, in
@@ -199,14 +201,14 @@ height, and prints the sampled height and a three-axis distance. `/locate poi` i
 `This server has no point of interest index yet`: Java answers it from a `PoiManager`, an index
 of bed, job site and portal blocks kept per loaded chunk, and this server keeps no such index.
 
-Separately, 27 of Bedrock's own commands are not implemented at all. They group by reason:
+Separately, 26 of Bedrock's own commands are not implemented at all. They group by reason:
 
 - Six need a subsystem no server here has, or are still to be written over one it has: `/save`,
   `/setmaxplayers`, `/mobevent`, `/structure`, `/clearspawnpoint` and `/toggledownfall`. `/structure` is the
   closest to arriving, since `@jsprismarine/structures` already reads and writes the NBT template
   format; what is missing is somewhere to save a player-made template and read it back.
-- Nine need a packet this repository does not write yet: `/camera`, `/hud`, `/music`, `/dialogue`,
-  `/inputpermission`, `/controlscheme`, `/aimassist`, `/project` and `/sendshowstoreoffer`.
+- Eight need a packet this repository does not write yet: `/camera`, `/hud`, `/music`, `/dialogue`,
+  `/inputpermission`, `/controlscheme`, `/project` and `/sendshowstoreoffer`.
 - Twelve are editor, telemetry and Script API surfaces that
   [the plan](../plans/data-driven-vanilla.md) puts out of scope in section 12: `/script`,
   `/scriptevent`, `/gametest`, `/editor-allowlist`, `/wsserver`, `/changesetting`, `/packstack`,

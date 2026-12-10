@@ -7,7 +7,11 @@ import type PlayerSession from '../../../player/PlayerSession';
 import ClientCameraAimAssistPacket, {
     ClientCameraAimAssistAction
 } from '@jsprismarine/protocol/bedrock/packet/ClientCameraAimAssistPacket';
+import CameraAimAssistPacket, {
+    CameraAimAssistAction
+} from '@jsprismarine/protocol/bedrock/packet/CameraAimAssistPacket';
 import PacketHandlerRegistry from '../../../network/PacketHandlerRegistry';
+import { aimAssistAllowed, DEFAULT_AIM_ASSIST, setAimAssist } from '../aimAssist';
 import ClientCameraAimAssistHandler from './ClientCameraAimAssistHandler';
 
 describe('ClientCameraAimAssistPacket', () => {
@@ -20,15 +24,56 @@ describe('ClientCameraAimAssistPacket', () => {
         expect(registry.getHandler('ClientCameraAimAssistPacket')).toBeInstanceOf(ClientCameraAimAssistHandler);
     });
 
-    it('accepts an activation report while aim assist is unsupported', () => {
-        const packet = new ClientCameraAimAssistPacket({
-            cameraPresetId: 'minecraft:default',
-            action: ClientCameraAimAssistAction.SET_FROM_CAMERA_PRESET,
-            allowAimAssist: true
+    /** A session that keeps what it is sent. */
+    const sessionWith = (sent: unknown[]): PlayerSession =>
+        stub<PlayerSession>({
+            send: async (packet) => {
+                sent.push(packet);
+            },
+            released: () => {}
         });
 
-        expect(() =>
-            new ClientCameraAimAssistHandler().handle(packet, sessionContext(stub<PlayerSession>()))
-        ).not.toThrow();
+    const report = (session: PlayerSession, action: ClientCameraAimAssistAction, allowAimAssist: boolean): void =>
+        new ClientCameraAimAssistHandler().handle(
+            new ClientCameraAimAssistPacket({ cameraPresetId: 'minecraft:third_person', action, allowAimAssist }),
+            sessionContext(session)
+        );
+
+    it('records whether the client allows aim assist and sends nothing for a set report', () => {
+        const sent: unknown[] = [];
+        const session = sessionWith(sent);
+
+        report(session, ClientCameraAimAssistAction.SET_FROM_CAMERA_PRESET, true);
+
+        expect(aimAssistAllowed(session)).toBe(true);
+        expect(sent).toEqual([]);
+    });
+
+    it('answers a clear report with the player’s settings when the client allows aim assist', () => {
+        const sent: unknown[] = [];
+        const session = sessionWith(sent);
+        setAimAssist(session, DEFAULT_AIM_ASSIST);
+
+        report(session, ClientCameraAimAssistAction.CLEAR, true);
+
+        const [answer] = sent;
+        expect(answer).toBeInstanceOf(CameraAimAssistPacket);
+        if (!(answer instanceof CameraAimAssistPacket)) return;
+        expect(answer.getPacketData()?.action).toBe(CameraAimAssistAction.SET);
+        expect(answer.getPacketData()?.presetId).toBe(DEFAULT_AIM_ASSIST.presetId);
+    });
+
+    it('answers a clear report with a clear when the client disallows aim assist', () => {
+        const sent: unknown[] = [];
+        const session = sessionWith(sent);
+        setAimAssist(session, DEFAULT_AIM_ASSIST);
+
+        report(session, ClientCameraAimAssistAction.CLEAR, false);
+
+        const [answer] = sent;
+        expect(answer).toBeInstanceOf(CameraAimAssistPacket);
+        if (!(answer instanceof CameraAimAssistPacket)) return;
+        expect(answer.getPacketData()?.action).toBe(CameraAimAssistAction.CLEAR);
+        expect(aimAssistAllowed(session)).toBe(false);
     });
 });

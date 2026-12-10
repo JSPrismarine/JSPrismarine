@@ -21,7 +21,6 @@ import type {
 import { isRecord } from '@jsprismarine/entities';
 import { normalizedItemIdentifier } from '@jsprismarine/entities/components/shared';
 import { BuildPlatform } from '@jsprismarine/minecraft';
-import CameraAimAssistPacket from '@jsprismarine/protocol/bedrock/packet/CameraAimAssistPacket';
 import CameraAimAssistPresetsPacket, {
     CameraAimAssistPresetsOperation
 } from '@jsprismarine/protocol/bedrock/packet/CameraAimAssistPresetsPacket';
@@ -56,6 +55,7 @@ import { itemViewOf } from '../../entity/data/droppedItems';
 import { propertyOverridePacket } from '../../editions/bedrock/actorProperties';
 import { customMusicPacket } from '../../editions/bedrock/customMusic';
 import type PlayerSession from '../../player/PlayerSession';
+import { aimAssistSettingsOf, registerAimAssistPresets, setAimAssist } from '../../editions/bedrock/aimAssist';
 import { cameraPresetNames, vanillaAimAssist } from '../../editions/bedrock/cameraJoinPackets';
 import type Server from '../../Server';
 import type { Level } from '../../world/Level';
@@ -401,14 +401,17 @@ export const levelEntitySystems = (server: Server, level: Level): ScriptEntitySy
             case 'aimAssist':
                 return send(
                     session,
-                    new CameraAimAssistPacket({
-                        presetId: message.preset ?? '',
-                        viewAngle: new Vec2(message.viewAngle.x, message.viewAngle.y),
-                        distance: message.distance,
-                        targetMode: message.targetMode === 'Distance' ? 1 : 0,
-                        action: message.preset === undefined ? 1 : 0,
-                        showDebugRender: false
-                    })
+                    setAimAssist(
+                        session,
+                        message.preset === undefined
+                            ? undefined
+                            : {
+                                  presetId: message.preset,
+                                  viewAngle: message.viewAngle,
+                                  distance: message.distance,
+                                  targetMode: message.targetMode === 'Distance' ? 'distance' : 'angle'
+                              }
+                    )
                 );
             case 'music':
                 return send(
@@ -670,9 +673,24 @@ export const levelEntitySystems = (server: Server, level: Level): ScriptEntitySy
                 presets: [...vanilla.presets, ...added.presets]
             };
         },
+        aimAssistSettings: (id) => {
+            const session = sessionOf(id);
+            const settings = session === undefined ? undefined : aimAssistSettingsOf(session);
+            if (settings === undefined) return undefined;
+            return {
+                presetId: settings.presetId,
+                targetMode: settings.targetMode === 'distance' ? 'Distance' : 'Angle',
+                viewAngle: settings.viewAngle,
+                distance: settings.distance
+            };
+        },
         addAimAssist: (registry) => {
             added.categories.push(...registry.categories);
             added.presets.push(...registry.presets);
+            registerAimAssistPresets(
+                level,
+                registry.presets.map((preset) => preset.identifier)
+            );
             for (const session of server.getSessionManager().getSessions()) {
                 if (session.getWorld().getLevel() === level) send(session, presetsPacketOf(registry));
             }

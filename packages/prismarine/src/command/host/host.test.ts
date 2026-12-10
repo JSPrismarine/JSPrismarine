@@ -34,6 +34,10 @@ import { itemOfDrop } from '../../inventory/persistence';
 import { Item as ItemStack } from '../../item/Item';
 import { vanillaItemTypes } from '../../item/vanillaItemTypes';
 import AnimateEntityPacket from '@jsprismarine/protocol/bedrock/packet/AnimateEntityPacket';
+import CameraAimAssistPacket, {
+    CameraAimAssistAction
+} from '@jsprismarine/protocol/bedrock/packet/CameraAimAssistPacket';
+import { aimAssistSettingsOf, reportAimAssist } from '../../editions/bedrock/aimAssist';
 import CameraShakePacket, {
     CameraShakeAction,
     CameraShakeType
@@ -1844,6 +1848,31 @@ describe('the server command host', () => {
             expect(packet.seconds).toBe(3);
             expect(packet.shakeType).toBe(CameraShakeType.Rotational);
             expect(packet.shakeAction).toBe(CameraShakeAction.Add);
+        });
+
+        it('sets aim assist through /aimassist only once the client allows it', async () => {
+            const steve = playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
+
+            await expect(fixture.runBedrock('aimassist @a set 20 30 4 distance')).resolves.toBe(1);
+            expect(fixture.sent).toEqual([]);
+            expect(aimAssistSettingsOf(steve)).toBeUndefined();
+
+            reportAimAssist(steve, { clear: false, allowed: true });
+            await expect(fixture.runBedrock('aimassist @a set 20 30 4 distance')).resolves.toBe(1);
+
+            expect(aimAssistSettingsOf(steve)).toEqual({
+                presetId: 'minecraft:aim_assist_default',
+                viewAngle: { x: 20, y: 30 },
+                distance: 4,
+                targetMode: 'distance'
+            });
+            const [packet] = fixture.sent;
+            expect(packet).toBeInstanceOf(CameraAimAssistPacket);
+            if (!(packet instanceof CameraAimAssistPacket)) return;
+            expect(packet.getPacketData()?.action).toBe(CameraAimAssistAction.SET);
+
+            await expect(fixture.runBedrock('aimassist @a clear')).resolves.toBe(1);
+            expect(aimAssistSettingsOf(steve)).toBeUndefined();
         });
 
         it('keeps the fog stack the client cannot be asked for', async () => {
