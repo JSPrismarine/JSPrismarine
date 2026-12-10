@@ -9,7 +9,8 @@
  *   A trail that lists `placement_conditions`, such as the cold sulfur cube's frosted ice, is
  *   instead a Java location effect: Java's cold archetype freezes water with a `replace_disk`,
  *   the frost walker's effect, and the pack writes the same disk as the trail's offset, extent,
- *   filter and conditions.
+ *   filter and conditions. A trail whose `placement_checks` is `standard` also spares a block an
+ *   entity is in, as Java's predicate ends with `minecraft:unobstructed`.
  * - `minecraft:break_blocks`, the ravager's: `Ravager.aiStep` destroys every `LeavesBlock` in its
  *   box inflated by 0.2 when it collides horizontally with `mobGriefing` on, and jumps when it
  *   broke none and stands on the ground. Java breaks leaves only, where the pack also lists crops
@@ -49,6 +50,13 @@ export interface MobBlockHost {
      * @javaSee BlockBehaviour$BlockStateBase.canSurvive
      */
     canSurvive(identifier: string, at: EntityPosition): boolean;
+    /**
+     * Whether no entity that blocks building has its box in the block at a position, as Java's
+     * `minecraft:unobstructed` block predicate tests it.
+     *
+     * @javaSee UnobstructedPredicate.test
+     */
+    isUnobstructed(at: EntityPosition): boolean;
     place(entity: DataEntity, identifier: string, at: EntityPosition): void;
     /** Whether a block is one of Java's `LeavesBlock`s. */
     isLeaves(at: EntityPosition): boolean;
@@ -85,6 +93,8 @@ interface DiskTrail {
     readonly filter: Filter | undefined;
     readonly conditions: readonly TrailCondition[];
     readonly onBlockChangeOnly: boolean;
+    /** Whether `placement_checks` is `standard`, which keeps the trail out of blocks an entity is in. */
+    readonly clearance: boolean;
 }
 
 const numberOr = (value: unknown, fallback: number): number => (typeof value === 'number' ? value : fallback);
@@ -122,7 +132,8 @@ const diskTrailOf = (params: unknown): DiskTrail | undefined => {
                   offset: { x: numberOr(offset[0], 0), y: numberOr(offset[1], 0), z: numberOr(offset[2], 0) },
                   filter: params.placement_filter === undefined ? undefined : parseFilter(params.placement_filter),
                   conditions: conditions.flatMap((condition) => trailConditionOf(condition) ?? []),
-                  onBlockChangeOnly: params.place_only_on_block_position_change === true
+                  onBlockChangeOnly: params.place_only_on_block_position_change === true,
+                  clearance: params.placement_checks === 'standard'
               }
             : undefined;
     diskTrails.set(params, trail ?? null);
@@ -177,7 +188,9 @@ const replaceDisk = (entity: DataEntity, trail: DiskTrail, host: MobBlockHost): 
         for (let dz = -radius; dz <= radius; dz += 1) {
             const at = { x: center.x + dx, y: center.y, z: center.z + dz };
             if ((at.x + 0.5 - x) ** 2 + (at.z + 0.5 - z) ** 2 >= radius * radius) continue;
-            if (conditionsHold(trail, at, host)) host.place(entity, trail.block, at);
+            if (!conditionsHold(trail, at, host)) continue;
+            if (trail.clearance && !host.isUnobstructed(at)) continue;
+            host.place(entity, trail.block, at);
         }
 };
 

@@ -54,6 +54,7 @@ import {
     isRecord,
     isStrengthParams,
     javaEntityNavigation,
+    isJavaLivingEntity,
     javaEntityStats,
     javaMoveControlTurn,
     MAX_BLOCK_SENSOR_RADIUS,
@@ -174,6 +175,7 @@ import {
     regionalDifficulty
 } from '../regionalDifficulty';
 import type { RegionalDifficultyInputs } from '../regionalDifficulty';
+import { END_CRYSTAL_IDENTIFIER } from './actorMetadata';
 import { VEHICLE_DAMAGE_DECAY_PER_TICK, isBreakableVehicle, vehicleBlow, vehicleItemOf } from './vehicleDamage';
 import { ITEM_HOPPER, ITEM_HOPPER_QUERY_RADIUS, inHopperReach, insertStack } from './itemHopper';
 import type { CushionHost } from './cushionFire';
@@ -208,6 +210,7 @@ import {
     bodyCanOccupyFrom,
     bodyIntersectsMedia,
     bodyTouchesBlock,
+    boxOverlapsCell,
     floorUnder,
     hasLineOfSight as hasBlockLineOfSight,
     isSupported,
@@ -430,6 +433,9 @@ const BELOW_AFFECTING_MOVEMENT = 0.500001;
 
 /** How far below the feet `Entity.getOnPosLegacy` looks for the block a body stands on. */
 const LEGACY_ON_POS_OFFSET = 0.2;
+
+/** The component that makes an entity a falling block. */
+const FALLING_BLOCK_COMPONENT = 'jsprismarine:falling_block';
 
 /** The share of a floor's bounce a body that is not living takes, `Entity.getBlockBounciness`. */
 const NONLIVING_BOUNCE_SHARE = 0.8;
@@ -1191,8 +1197,34 @@ export class EntityRuntime implements EntityScene {
             );
         },
         destroy: (at) => this.breakBlock(at),
-        jump: (entity) => entity.body.jump()
+        jump: (entity) => entity.body.jump(),
+        isUnobstructed: (at) => this.cellIsUnobstructed(at)
     };
+    /**
+     * Whether no entity that blocks building has its box in a block cell, Java's
+     * `isUnobstructed(null, Shapes.block().move(pos))`. Java sets `blocksBuilding` on its living
+     * entities, players among them, and on boats, minecarts, end crystals and falling blocks; a
+     * spectator never counts.
+     *
+     * @javaSource EntityGetter.isUnobstructed(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/shapes/VoxelShape;)Z
+     */
+    private cellIsUnobstructed(cell: EntityPosition): boolean {
+        const javaStats = this.content().entities.javaStats;
+        const blocker = this.inBox(cell, { x: cell.x + 1, y: cell.y + 1, z: cell.z + 1 }).some(
+            (entity) =>
+                !clientOwnsMovement(entity.identifier) &&
+                (isJavaLivingEntity(entity.identifier, javaStats) ||
+                    isBreakableVehicle(this.componentFactsOf(entity).families) ||
+                    entity.identifier === END_CRYSTAL_IDENTIFIER ||
+                    entity.instance.hasComponent(FALLING_BLOCK_COMPONENT))
+        );
+        if (blocker) return false;
+        // A player is the host's, as the area attack finds it.
+        return !this.host
+            .players()
+            .some((player) => player.spectator !== true && boxOverlapsCell(player.position, PLAYER_ENTITY_BOX, cell));
+    }
+
     /** What a cushion's fire and lava check reads and does. */
     private readonly cushionHost: CushionHost = {
         inLava: (entity) => entity.body.conditions.has('in_lava'),
@@ -2375,7 +2407,7 @@ export class EntityRuntime implements EntityScene {
 
     /** A falling-block payload must name a block the active content stack knows. */
     private hasValidFallingBlockData(entity: DataEntity): boolean {
-        if (!entity.instance.hasComponent('jsprismarine:falling_block')) return true;
+        if (!entity.instance.hasComponent(FALLING_BLOCK_COMPONENT)) return true;
 
         const blockName = entity.spawnData?.['block'];
         if (typeof blockName === 'string' && this.content().blocks.types.has(blockName)) return true;
@@ -8965,7 +8997,7 @@ export class EntityRuntime implements EntityScene {
             return;
         }
 
-        const fallingBlock = instance.componentParams('jsprismarine:falling_block');
+        const fallingBlock = instance.componentParams(FALLING_BLOCK_COMPONENT);
         if (isRecord(fallingBlock)) {
             this.coastFallingBlock(entity, fallingBlock);
             return;
