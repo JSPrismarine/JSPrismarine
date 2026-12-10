@@ -56,6 +56,14 @@ const DEFINITIONS: ExtraEntities = {
             'minecraft:physics': { has_gravity: false }
         }
     },
+    // A living mob that floats where it is put, to swim in the water the cube would freeze.
+    'jsprismarine:swimmer': {
+        components: {
+            'minecraft:health': { value: 10, max: 10 },
+            'minecraft:collision_box': { width: 0.9, height: 0.9 },
+            'minecraft:physics': { has_gravity: false }
+        }
+    },
     'jsprismarine:arrow': {
         components: {
             'minecraft:collision_box': { width: 0.25, height: 0.25 },
@@ -140,6 +148,21 @@ describe('a trail with placement conditions', () => {
         expect(at(-3, 0)).toBe('minecraft:water');
         expect(at(0, 2)).toBe('minecraft:water');
         expect(at(0, 0)).toBe('minecraft:stone');
+    });
+
+    it('spares the water a mob swims in, as Java tests minecraft:unobstructed', () => {
+        const world = new TestEntityWorld();
+        const { runtime } = runtimeWith(world);
+        for (let x = -2; x <= 2; x += 1)
+            for (let z = -2; z <= 2; z += 1)
+                if (x !== 0 || z !== 0) world.setBlock({ x, y: FLOOR_Y, z }, 'minecraft:water', { liquid_depth: 0 });
+        runtime.spawn('jsprismarine:swimmer', { x: 2.5, y: FLOOR_Y + 0.05, z: 0.5 });
+        runtime.spawn('minecraft:sulfur_cube', FEET);
+        runtime.tick(1);
+        runtime.tick(2);
+        const at = (x: number, z: number) => world.world.blocks.get({ x, y: FLOOR_Y, z })?.identifier;
+        expect(at(2, 0)).toBe('minecraft:water');
+        expect(at(-2, 0)).toBe('minecraft:frosted_ice');
     });
 });
 
