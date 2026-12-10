@@ -4685,11 +4685,6 @@
             "reason": "The console trims the end of a line it runs, so /scriptevent jsp:last  two  spaces  gives the message \"two  spaces\" where BDS keeps \"two  spaces \". Every other id, message and source matches BDS.",
             "reference": "docs/plans/script-api-host.md slice 10 (#3207)"
         },
-        "bds-record:world-basics": {
-            "kind": "defect",
-            "reason": "A script's Dimension.runCommand(\"time set nonsense\") counts no success on JSPrismarine, where BDS throws its syntax error \"Syntax error: Unexpected \\\"nonsense\\\": at \\\"time set >>nonsense<<\\\"\" although its console answers the same line with \"Cannot find time marker 'nonsense' on 'minecraft:overworld'\". An unknown command fails with BDS's syntax error, and the players, dimensions, success counts and the scriptEventReceive event match BDS.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4267"
-        },
         "bds-record:world-pending": {
             "kind": "defect",
             "reason": "A playing sound's pause, resume, volume, pitch, fade, seek and stop, StructureManager.getPackStructureIds and placeJigsawStructure throw NotImplementedError on JSPrismarine, which sets no sound handle and loads no pack structures or Bedrock jigsaws. Dimension.poiManager's runtime condition error and placeFeature of a pack's feature match BDS.",

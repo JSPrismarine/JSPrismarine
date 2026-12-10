@@ -27,6 +27,11 @@ export interface ScriptPack {
     readonly entry: string;
     /** The native modules the manifest declares, such as `@minecraft/server`. */
     readonly dependencies: readonly ModuleDependency[];
+    /**
+     * The header's `min_engine_version`, which picks the command grammar BDS parses the pack's
+     * commands in. Absent when the manifest declares none.
+     */
+    readonly minEngineVersion?: readonly [number, number, number];
 }
 
 /** How BDS's resolution messages name a pack: its header name and version, such as `my pack - 1.0.0`. */
@@ -36,6 +41,16 @@ const versionText = (value: unknown): string | undefined => {
     if (typeof value === 'string') return value;
     if (Array.isArray(value) && value.every((part) => Number.isInteger(part))) return value.join('.');
     return undefined;
+};
+
+/** A manifest version as `[major, minor, patch]`, written either as an array or as `1.21.0`. */
+const versionParts = (value: unknown): readonly [number, number, number] | undefined => {
+    const parts = typeof value === 'string' ? value.split('.').map(Number) : value;
+    if (!Array.isArray(parts) || parts.length !== 3 || !parts.every((part) => Number.isInteger(part))) return undefined;
+    const [major, minor, patch]: unknown[] = parts;
+    return typeof major === 'number' && typeof minor === 'number' && typeof patch === 'number'
+        ? [major, minor, patch]
+        : undefined;
 };
 
 /**
@@ -73,6 +88,7 @@ export const readScriptPack = (directory: string): ScriptPack | undefined => {
             dependencies.push({ module_name: dependency.module_name, version: dependencyVersion });
         }
     }
+    const minEngineVersion = versionParts(header.min_engine_version);
     return {
         directory,
         name: header.name,
@@ -80,7 +96,8 @@ export const readScriptPack = (directory: string): ScriptPack | undefined => {
         uuid: header.uuid,
         moduleUuid: script.uuid,
         entry: script.entry,
-        dependencies
+        dependencies,
+        ...(minEngineVersion === undefined ? {} : { minEngineVersion })
     };
 };
 

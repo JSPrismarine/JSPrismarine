@@ -321,6 +321,8 @@ export interface PackHost {
     readonly packUuid: string;
     /** The pack's script module UUID, which BDS keys an item stack's dynamic properties by. */
     readonly moduleUuid: string;
+    /** The pack's `min_engine_version`, which BDS parses the pack's commands in; absent when it declares none. */
+    readonly minEngineVersion?: readonly [number, number, number];
     /** The world, which the members read and write directly. */
     readonly world: ScriptWorld;
     /** `system.currentTick`. */

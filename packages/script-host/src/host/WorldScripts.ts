@@ -961,6 +961,7 @@ export class WorldScripts {
             engine,
             packUuid: pack.uuid,
             moduleUuid: pack.moduleUuid,
+            ...(pack.minEngineVersion === undefined ? {} : { minEngineVersion: pack.minEngineVersion }),
             currentTick: () => this.tick,
             schedule: (kind, callback, delay) =>
                 holding(engine, engine.duplicate(callback), (held) =>

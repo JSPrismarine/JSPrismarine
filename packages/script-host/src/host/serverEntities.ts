@@ -147,10 +147,20 @@ const commandResult = (host: PackHost, result: ScriptCommandResult): ScriptHandl
     return host.engine.release(host.create('CommandResult', TAG.commandResult, String(result.successCount)));
 };
 
-/** Runs a script's command, which BDS takes with or without its slash. */
+/**
+ * Runs a script's command, which BDS takes with or without its slash, in the grammar of the
+ * pack's `min_engine_version`.
+ */
 const runCommand = (host: PackHost, command: ScriptValue, source: ScriptCommandSource): ScriptHandle => {
     const text = String(command).trim();
-    return commandResult(host, host.world.runCommand(text.startsWith('/') ? text.slice(1) : text, source));
+    const { minEngineVersion } = host;
+    return commandResult(
+        host,
+        host.world.runCommand(
+            text.startsWith('/') ? text.slice(1) : text,
+            minEngineVersion === undefined ? source : { ...source, minEngineVersion }
+        )
+    );
 };
 
 /** Builds a script array of entity objects, which the caller returns. */

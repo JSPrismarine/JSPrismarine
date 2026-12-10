@@ -318,6 +318,11 @@ condition does not hold, fails instead of returning 0. So `execute store success
 command block counts no success and the conditional block behind it does not fire, and a script's
 `runCommand` reads a `successCount` of 0.
 
+A script's `runCommand` parses its line in the grammar of the pack's `min_engine_version`, as
+Bedrock Dedicated Server does. A pack older than 1.26.60 gets `time set`'s `TimeSpec` names, such
+as `noon`, and any other word is a syntax error. A pack at 1.26.60 or later and the console read
+the word as a time marker, and refuse a marker the dimension lacks by name.
+
 ## Item slots
 
 `/replaceitem`, `/item` and `/loot replace` write named item slots on players, on mobs and on
