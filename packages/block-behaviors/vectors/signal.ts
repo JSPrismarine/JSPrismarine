@@ -2,10 +2,13 @@
  * The redstone signal Java's own `getSignal` and `getDirectSignal` give from each block whose
  * class overrides them or `isSignalSource`, toward each direction, in each of its states with
  * nothing around it, as `utils/oracle/DumpSignalVectors.java` records them from the pinned
- * server jar in `26.3/signal.json`. The parity suite's `signal-vectors` row compares the server's
+ * server jar in `<release>/signal.json`, of the release a run plays. The parity suite's `signal-vectors` row compares the server's
  * signal model with them.
  */
-import vectors from './26.3/signal.json' with { type: 'json' };
+import type signalFile from './26.4/signal.json';
+import { readVectors } from './release';
+
+const vectors = readVectors<typeof signalFile>('signal.json');
 
 /** The recorded vectors. */
 export const signalVectors = vectors;

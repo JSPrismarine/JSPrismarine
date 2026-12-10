@@ -1,7 +1,7 @@
 /**
  * The port's placement states against the ones Java's own `getStateForPlacement` returns, over
  * the grid `utils/oracle/DumpPlacementVectors.java` records from the pinned server jar in
- * `26.3/placement.json`. `src/rules/javaPlacement.vectors.test.ts` and the parity suite's
+ * `<release>/placement.json`, of the release a run plays. `src/rules/javaPlacement.vectors.test.ts` and the parity suite's
  * `placement-vectors` row both compare through here.
  *
  * Each placement is rebuilt from its index: the clicked face, where on it the click landed, the
@@ -34,7 +34,20 @@ import { bindFamily } from '../src/harness';
 import { placedJavaStateOf, placedStateOf } from '../src/rules/javaPlacement';
 import type { VoxelDimension } from '../src/voxelWorld';
 import { createVoxelWorld } from '../src/voxelWorld';
-import vectors from './26.3/placement.json' with { type: 'json' };
+import type placementFile from './26.4/placement.json';
+import { readVectors } from './release';
+
+const vectors = readVectors<typeof placementFile>('placement.json');
+
+/**
+ * An empty overworld that runs as the vectors' release, so a rule gated on the data version, such
+ * as `orderedByNearest`'s sine table, takes the path Java's own code took.
+ */
+export const vectorWorld = (): VoxelDimension => {
+    const dimension = createVoxelWorld().overworld;
+    dimension.runsJavaDataVersion = vectors.dataVersion;
+    return dimension;
+};
 
 /** The recorded vectors. */
 export const placementVectors = vectors;
@@ -249,7 +262,7 @@ const placeByServer = (
     placement: Placement
 ): Placed => {
     const held = bedrockOf(forMember(group.default, member)).identifier;
-    const decideIn = createVoxelWorld().overworld;
+    const decideIn = vectorWorld();
     fillLayout(decideIn, group, member, placement);
     const input = {
         position: at,
@@ -301,7 +314,7 @@ const placeByServer = (
 
 /** The rules `javaPlacement.ts` holds, run the way the server's interaction path runs them. */
 const placeByRule = (group: PlacementGroup, member: PlacementMember, placement: Placement): Placed | undefined => {
-    const world = createVoxelWorld().overworld;
+    const world = vectorWorld();
     fillLayout(world, group, member, placement);
     const held = bedrockOf(forMember(group.default, member));
     return placedStateOf(held.identifier, held.states, {
@@ -322,7 +335,7 @@ const placeByRule = (group: PlacementGroup, member: PlacementMember, placement: 
  * here decides it.
  */
 const javaStateByRule = (group: PlacementGroup, member: PlacementMember, placement: Placement): string => {
-    const world = createVoxelWorld().overworld;
+    const world = vectorWorld();
     fillLayout(world, group, member, placement);
     const placed = placedJavaStateOf(parseJavaState(forMember(group.default, member)), {
         world,

@@ -1,5 +1,6 @@
 {
     "version": "26.3",
+    "dataVersion": 5023,
     "position": [0, 64, 0],
     "faces": ["down", "up", "north", "south", "west", "east"],
     "clicks": [-0.25, 0.25],
@@ -14775,7 +14776,7 @@
         },
         {
             "class": "HugeMushroomBlock",
-            "ported": false,
+            "ported": true,
             "blocks": [
                 {
                     "block": "minecraft:brown_mushroom_block"
@@ -14978,7 +14979,7 @@
         },
         {
             "class": "VineBlock",
-            "ported": false,
+            "ported": true,
             "blocks": [
                 {
                     "block": "minecraft:vine"
@@ -15411,7 +15412,7 @@
         },
         {
             "class": "TripWireBlock",
-            "ported": false,
+            "ported": true,
             "blocks": [
                 {
                     "block": "minecraft:tripwire"
@@ -17021,7 +17022,7 @@
         },
         {
             "class": "JigsawBlock",
-            "ported": false,
+            "ported": true,
             "blocks": [
                 {
                     "block": "minecraft:jigsaw"
@@ -17187,7 +17188,7 @@
         },
         {
             "class": "AmethystClusterBlock",
-            "ported": true,
+            "ported": false,
             "blocks": [
                 {
                     "block": "minecraft:amethyst_cluster"
@@ -17871,7 +17872,7 @@
         },
         {
             "class": "MossyCarpetBlock",
-            "ported": false,
+            "ported": true,
             "blocks": [
                 {
                     "block": "minecraft:pale_moss_carpet"

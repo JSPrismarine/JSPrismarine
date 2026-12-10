@@ -1,5 +1,6 @@
 {
     "version": "26.3",
+    "dataVersion": 5023,
     "position": [0, 64, 0],
     "directions": ["down", "up", "north", "south", "west", "east"],
     "around": ["air", "stone"],

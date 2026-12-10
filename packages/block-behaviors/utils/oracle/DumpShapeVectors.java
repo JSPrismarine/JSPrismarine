@@ -116,6 +116,8 @@ public final class DumpShapeVectors {
 
         StringBuilder json = new StringBuilder();
         json.append("{\"version\":\"").append(SharedConstants.getCurrentVersion().name()).append('"');
+        // The replay runs a world as this release, so gated copies of Java code take its path.
+        json.append(",\"dataVersion\":").append(SharedConstants.getCurrentVersion().dataVersion().version());
         json.append(",\"position\":[").append(AT.getX()).append(',').append(AT.getY()).append(',').append(AT.getZ()).append(']');
         json.append(",\"directions\":[").append(java.util.Arrays.stream(Direction.values())
             .map(d -> '"' + d.getSerializedName() + '"').collect(Collectors.joining(","))).append(']');

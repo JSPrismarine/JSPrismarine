@@ -1,12 +1,15 @@
 /**
  * What Java's redstone components do, game tick by game tick, in a set of small circuits, as
  * `utils/oracle/DumpCircuitVectors.java` records them from the pinned server jar in
- * `26.3/circuit.json`. Each circuit lists the steps it takes and, after each step and each game
+ * `<release>/circuit.json`, of the release a run plays. Each circuit lists the steps it takes and, after each step and each game
  * tick, the blocks that changed and the containers whose slots changed. The parity suite's
  * `circuit-vectors` and `circuit-containers` rows replay the steps on the server's block stack and
  * compare.
  */
-import vectors from './26.3/circuit.json' with { type: 'json' };
+import type circuitFile from './26.4/circuit.json';
+import { readVectors } from './release';
+
+const vectors = readVectors<typeof circuitFile>('circuit.json');
 
 /** The recorded circuits. */
 export const circuitVectors = vectors;
