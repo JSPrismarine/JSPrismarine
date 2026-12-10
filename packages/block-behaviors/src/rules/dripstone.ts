@@ -62,6 +62,19 @@ export const canDripstoneSurvive = (world: WorldActions, block: HookBlock, tip: 
     return isSolidSupport(world, behind) || isSameSegmentPointing(world.getBlock(behind), block.identifier, tip);
 };
 
+/** The state Bedrock keeps an icicle's `attached` in, Java's `IcicleBlock.ATTACHED`. */
+export const ATTACHED_BIT = 'attached_bit';
+
+/**
+ * Whether a segment pointing `tip` starts its column: the block behind its base is not one of its
+ * kind, whichever way that block points.
+ *
+ * @javaSource SpeleothemBlock.isStalactiteStartPos
+ * @javaSource SpeleothemBlock.isStalagmiteStartPos
+ */
+export const startsColumn = (world: WorldActions, block: HookBlock, tip: TipDirection): boolean =>
+    world.getBlock(offset(block.position, reverse(tip)))?.identifier !== block.identifier;
+
 /**
  * The way a new segment points: the way the placer is not looking, or the other way when only
  * that one has support.

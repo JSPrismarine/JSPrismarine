@@ -9,6 +9,7 @@ import { defineFamily } from '../family';
 import { offset, opposite } from '../geometry';
 import { AIR, isWater, isWaterOrWaterPlant, WATER } from '../identifiers';
 import {
+    ATTACHED_BIT,
     canDripstoneSurvive,
     DRIPSTONE_THICKNESS,
     dripstoneThickness,
@@ -17,6 +18,7 @@ import {
     isDripstone,
     placedTipDirection,
     cauldronTakesDrip,
+    startsColumn,
     tipDirectionOf,
     transferDripstoneFluid
 } from '../rules/dripstone';
@@ -424,10 +426,12 @@ const updateDripstone = (world: WorldActions, block: HookBlock, face: BlockFace)
 
 /**
  * Points a placed segment away from where the placer looks, or the other way when only that
- * one has support, and gives it its thickness. The placement guard has already refused a
- * segment with support neither way.
+ * one has support, and gives it its thickness. An icicle also records whether it starts its
+ * column, which it keeps however the column changes later. The placement guard has already
+ * refused a segment with support neither way.
  *
  * @javaSource SpeleothemBlock.getStateForPlacement
+ * @javaSource IcicleBlock.getStateForPlacement
  * @javaVerified vectors
  */
 const placeDripstone = (world: WorldActions, event: BlockPlaceEvent): void => {
@@ -441,18 +445,19 @@ const placeDripstone = (world: WorldActions, event: BlockPlaceEvent): void => {
     // A sneaking placer keeps a new tip from merging with the opposing tip it meets.
     setStates(world, block, {
         hanging: tip === 'down',
-        [DRIPSTONE_THICKNESS]: dripstoneThickness(world, block, tip, event.sneaking !== true)
+        [DRIPSTONE_THICKNESS]: dripstoneThickness(world, block, tip, event.sneaking !== true),
+        ...(hasState(block, ATTACHED_BIT) ? { [ATTACHED_BIT]: startsColumn(world, block, tip) } : {})
     });
 };
 
-/** Dripstone, the sulfur spike, amethyst and budding amethyst. */
+/** Dripstone, the sulfur spike, the icicle, amethyst, budding amethyst and the ice crystal. */
 export const dripstoneFamily = defineFamily(
     'jsprismarine:dripstone',
-    'Points placed dripstone and sulfur spikes away from where the placer looks, joins them into columns, drops a stalactite that lost its support and breaks a stalagmite or an amethyst bud without the block it grows from, grows a stalactite or the stalagmite under it on a random tick, drips the water or lava above a stalactite into a cauldron below it and dries mud above it into clay, grows an amethyst bud on a free face of a budding block, advances a bud a stage, and drops shards from a cluster.',
+    'Points placed dripstone, sulfur spikes and icicles away from where the placer looks, joins them into columns, drops a stalactite that lost its support and breaks a stalagmite or an amethyst bud without the block it grows from, grows a stalactite or the stalagmite under it on a random tick, drips the water or lava above a stalactite into a cauldron below it and dries mud above it into clay, grows an amethyst bud on a free face of a budding block, advances a bud a stage, and drops shards from a cluster.',
     {
         /**
-         * A thrown trident fast enough breaks pointed dripstone and a sulfur spike, and a
-         * projectile makes amethyst ring.
+         * A thrown trident fast enough breaks pointed dripstone, a sulfur spike and an icicle,
+         * and a projectile makes amethyst ring.
          *
          * @javaSource SpeleothemBlock.onProjectileHit
          * @javaSource AmethystBlock.onProjectileHit

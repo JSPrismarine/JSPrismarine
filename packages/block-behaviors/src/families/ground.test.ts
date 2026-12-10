@@ -689,6 +689,50 @@ describe('dripstoneFamily', () => {
         expect(harness.dimension.identifierAt(origin)).toBe('minecraft:air');
     });
 
+    describe('an icicle', () => {
+        const icicle = 'minecraft:icicle';
+        const fresh = { dripstone_thickness: 'tip', hanging: false, attached_bit: false };
+
+        it('hangs attached from a ceiling for a placer looking up, as IcicleBlock.getStateForPlacement places it', () => {
+            const harness = bindFamily(dripstoneFamily, icicle);
+            harness.dimension.set(above, 'minecraft:stone');
+            harness.dimension.set(below, 'minecraft:stone');
+            harness.dimension.set(origin, icicle, fresh);
+
+            harness.place(origin, { placedBy: lookingUp, face: 'down' });
+
+            expect(harness.block(origin).states).toMatchObject({ hanging: true, attached_bit: true });
+        });
+
+        it('is not attached when it hangs from another icicle, and keeps that as the column changes', () => {
+            const harness = bindFamily(dripstoneFamily, icicle);
+            harness.dimension.set({ x: 0, y: 6, z: 0 }, 'minecraft:stone');
+            harness.dimension.set(above, icicle, { dripstone_thickness: 'tip', hanging: true, attached_bit: true });
+            harness.dimension.set(origin, icicle, fresh);
+
+            harness.place(origin, { placedBy: lookingUp, face: 'down' });
+            expect(harness.block(origin).states).toMatchObject({ hanging: true, attached_bit: false });
+
+            harness.neighborChanged(above, 'down');
+            expect(harness.block(above).states).toMatchObject({ dripstone_thickness: 'frustum', attached_bit: true });
+        });
+
+        it('falls once its ceiling is gone and breaks for a fast trident', () => {
+            const harness = bindFamily(dripstoneFamily, icicle);
+            harness.dimension.set(origin, icicle, { dripstone_thickness: 'tip', hanging: true, attached_bit: true });
+
+            harness.neighborChanged(origin, 'up');
+            expect(harness.dimension.scheduled).toEqual([{ position: origin, delay: FALL_DELAY }]);
+            harness.tick(origin);
+            expect(harness.dimension.identifierAt(origin)).toBe(AIR);
+
+            harness.dimension.set(below, 'minecraft:stone');
+            harness.dimension.set(origin, icicle, fresh);
+            harness.projectileHit(origin, { projectile: 'minecraft:thrown_trident', speed: 2 });
+            expect(harness.dimension.identifierAt(origin)).toBe(AIR);
+        });
+    });
+
     it('grows a bud on a free face of a budding block', () => {
         const harness = bindFamily(dripstoneFamily, 'minecraft:budding_amethyst');
         harness.dimension.set(origin, 'minecraft:budding_amethyst');
