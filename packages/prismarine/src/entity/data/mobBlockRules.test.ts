@@ -14,6 +14,34 @@ const DEFINITIONS: ExtraEntities = {
             'minecraft:trail': { block_type: 'minecraft:snow_layer' }
         }
     },
+    // The cold sulfur cube's trail, 1.26.70's frost walker disk.
+    'minecraft:sulfur_cube': {
+        components: {
+            'minecraft:health': { value: 4, max: 4 },
+            'minecraft:collision_box': { width: 0.98, height: 0.98 },
+            'minecraft:trail': {
+                block_type: 'minecraft:frosted_ice',
+                shape: 'circle',
+                extent: 3,
+                offset: [0, -1, 0],
+                place_only_on_block_position_change: true,
+                placement_filter: {
+                    all_of: [{ test: 'on_ground' }, { test: 'is_riding', value: false }]
+                },
+                placement_checks: 'standard',
+                placement_conditions: [
+                    {
+                        y_offset: 0,
+                        block_types: [
+                            { name: 'minecraft:water', states: { liquid_depth: 0 } },
+                            { name: 'minecraft:flowing_water', states: { liquid_depth: 0 } }
+                        ]
+                    },
+                    { y_offset: 1, block_types: ['minecraft:air'] }
+                ]
+            }
+        }
+    },
     'minecraft:ravager': {
         components: {
             'minecraft:health': { value: 100, max: 100 },
@@ -80,6 +108,38 @@ describe('a snow golem', () => {
         runtime.spawn('minecraft:snow_golem', FEET);
         runtime.tick(1);
         expect(world.world.blocks.get({ x: 0, y: FLOOR_Y + 1, z: 0 })?.identifier).not.toBe('minecraft:snow_layer');
+    });
+});
+
+describe('a trail with placement conditions', () => {
+    it('places nothing in the air at its feet on dry ground', () => {
+        const world = new TestEntityWorld();
+        const { runtime } = runtimeWith(world);
+        runtime.spawn('minecraft:sulfur_cube', FEET);
+        runtime.tick(1);
+        runtime.tick(2);
+        expect(world.world.blocks.get({ x: 0, y: FLOOR_Y + 1, z: 0 })?.identifier).not.toBe('minecraft:frosted_ice');
+        expect(world.gameEvents.map((event) => event.event)).not.toContain('minecraft:block_place');
+    });
+
+    it('freezes the still water within its extent, as Java replaces a disk', () => {
+        const world = new TestEntityWorld();
+        const { runtime } = runtimeWith(world);
+        for (let x = -4; x <= 4; x += 1)
+            for (let z = -4; z <= 4; z += 1)
+                if (x !== 0 || z !== 0) world.setBlock({ x, y: FLOOR_Y, z }, 'minecraft:water', { liquid_depth: 0 });
+        world.setBlock({ x: 0, y: FLOOR_Y, z: 2 }, 'minecraft:water', { liquid_depth: 3 });
+        runtime.spawn('minecraft:sulfur_cube', FEET);
+        runtime.tick(1);
+        runtime.tick(2);
+        const at = (x: number, z: number) => world.world.blocks.get({ x, y: FLOOR_Y, z })?.identifier;
+        expect(at(2, 0)).toBe('minecraft:frosted_ice');
+        expect(at(-2, -2)).toBe('minecraft:frosted_ice');
+        // Block centers 3 or more blocks from the cube are out of the disk, and flowing water stays.
+        expect(at(3, 0)).toBe('minecraft:water');
+        expect(at(-3, 0)).toBe('minecraft:water');
+        expect(at(0, 2)).toBe('minecraft:water');
+        expect(at(0, 0)).toBe('minecraft:stone');
     });
 });
 

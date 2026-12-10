@@ -6,13 +6,19 @@
  *   corners of a 0.5-block square around its feet, and with `mobGriefing` on fills each one that
  *   is air and that snow can survive in. Java reads no biome for the snow it places, only for the
  *   melting that hurts the golem, so the pack's `spawn_filter` temperature test does not apply.
+ *   A trail that lists `placement_conditions`, such as the cold sulfur cube's frosted ice, is
+ *   instead a Java location effect: Java's cold archetype freezes water with a `replace_disk`,
+ *   the frost walker's effect, and the pack writes the same disk as the trail's offset, extent,
+ *   filter and conditions.
  * - `minecraft:break_blocks`, the ravager's: `Ravager.aiStep` destroys every `LeavesBlock` in its
  *   box inflated by 0.2 when it collides horizontally with `mobGriefing` on, and jumps when it
  *   broke none and stands on the ground. Java breaks leaves only, where the pack also lists crops
  *   and plants.
  */
 import type { EntityPosition } from '@jsprismarine/entities';
-import { isRecord } from '@jsprismarine/entities';
+import { evaluateFilter, isRecord } from '@jsprismarine/entities';
+import type { Filter } from '@jsprismarine/packs';
+import { parseFilter } from '@jsprismarine/packs';
 
 import type { DataEntity } from './DataEntity';
 
@@ -33,6 +39,10 @@ export interface MobBlockHost {
     /** Whether `mobGriefing` is on. */
     mobGriefing(): boolean;
     isAir(at: EntityPosition): boolean;
+    /** The block at a position, or undefined where the world holds none. */
+    blockAt(
+        at: EntityPosition
+    ): { readonly identifier: string; readonly states: Readonly<Record<string, unknown>> } | undefined;
     /**
      * Whether a block placed at a position survives there, as Java's `BlockState.canSurvive`.
      *
@@ -55,10 +65,134 @@ const trailBlockOf = (entity: DataEntity): string | undefined => {
     return typeof block === 'string' ? block : undefined;
 };
 
-/** Runs `SnowGolem.aiStep`'s trail for one entity that declares `minecraft:trail`. */
+/** One block a trail's placement condition accepts, with the states it must carry. */
+interface TrailBlockType {
+    readonly name: string;
+    readonly states: Readonly<Record<string, unknown>>;
+}
+
+/** A block a disk trail reads, `y_offset` above the block it would replace. */
+interface TrailCondition {
+    readonly yOffset: number;
+    readonly blockTypes: readonly TrailBlockType[];
+}
+
+/** A trail the pack writes as a disk of blocks to replace, Java's `ReplaceDisk`. */
+interface DiskTrail {
+    readonly block: string;
+    readonly radius: number;
+    readonly offset: EntityPosition;
+    readonly filter: Filter | undefined;
+    readonly conditions: readonly TrailCondition[];
+    readonly onBlockChangeOnly: boolean;
+}
+
+const numberOr = (value: unknown, fallback: number): number => (typeof value === 'number' ? value : fallback);
+
+const trailBlockTypeOf = (value: unknown): TrailBlockType | undefined => {
+    if (typeof value === 'string') return { name: value, states: {} };
+    if (!isRecord(value) || typeof value.name !== 'string') return undefined;
+    return { name: value.name, states: isRecord(value.states) ? value.states : {} };
+};
+
+const trailConditionOf = (value: unknown): TrailCondition | undefined => {
+    if (!isRecord(value) || !Array.isArray(value.block_types)) return undefined;
+    return {
+        yOffset: numberOr(value.y_offset, 0),
+        blockTypes: value.block_types.flatMap((type) => trailBlockTypeOf(type) ?? [])
+    };
+};
+
+/** Each trail body's reading, as `breeding.ts` keeps its rules: the pack's bodies never change. */
+const diskTrails = new WeakMap<object, DiskTrail | null>();
+
+/** The disk a trail with `placement_conditions` describes, or undefined for a snow golem's trail. */
+const diskTrailOf = (params: unknown): DiskTrail | undefined => {
+    if (!isRecord(params)) return undefined;
+    const known = diskTrails.get(params);
+    if (known !== undefined) return known ?? undefined;
+    const block = params.block_type;
+    const conditions = params.placement_conditions;
+    const offset = Array.isArray(params.offset) ? params.offset : [];
+    const trail =
+        typeof block === 'string' && Array.isArray(conditions)
+            ? {
+                  block,
+                  radius: numberOr(params.extent, 0),
+                  offset: { x: numberOr(offset[0], 0), y: numberOr(offset[1], 0), z: numberOr(offset[2], 0) },
+                  filter: params.placement_filter === undefined ? undefined : parseFilter(params.placement_filter),
+                  conditions: conditions.flatMap((condition) => trailConditionOf(condition) ?? []),
+                  onBlockChangeOnly: params.place_only_on_block_position_change === true
+              }
+            : undefined;
+    diskTrails.set(params, trail ?? null);
+    return trail;
+};
+
+/**
+ * The block position each disk-trail entity last stood in, as Java's `LivingEntity.lastPos`.
+ *
+ * @javaSee LivingEntity.lastPos
+ */
+const lastTrailBlocks = new WeakMap<DataEntity, string>();
+
+const statesMatch = (wanted: Readonly<Record<string, unknown>>, states: Readonly<Record<string, unknown>>) =>
+    Object.entries(wanted).every(([name, value]) => states[name] === value);
+
+/** Whether every placement condition holds for a block the disk would replace. */
+const conditionsHold = (trail: DiskTrail, at: EntityPosition, host: MobBlockHost): boolean =>
+    trail.conditions.every((condition) => {
+        const block = host.blockAt({ x: at.x, y: at.y + condition.yOffset, z: at.z });
+        return (
+            block !== undefined &&
+            condition.blockTypes.some(
+                (type) => type.name === block.identifier && statesMatch(type.states, block.states)
+            )
+        );
+    });
+
+/**
+ * Replaces the disk of blocks a trail with `placement_conditions` describes, as Java's
+ * `ReplaceDisk` does for the frost walker and the cold sulfur cube: the blocks `extent` around
+ * the block under the trail's offset, in one layer, whose centers lie within `extent` of the
+ * entity across x and z.
+ *
+ * @javaSource ReplaceDisk.apply
+ */
+const replaceDisk = (entity: DataEntity, trail: DiskTrail, host: MobBlockHost): void => {
+    const { x, y, z } = entity.position;
+    const center = {
+        x: Math.floor(x) + trail.offset.x,
+        y: Math.floor(y) + trail.offset.y,
+        z: Math.floor(z) + trail.offset.z
+    };
+    if (trail.onBlockChangeOnly) {
+        const key = `${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`;
+        if (lastTrailBlocks.get(entity) === key) return;
+        lastTrailBlocks.set(entity, key);
+    }
+    if (trail.filter !== undefined && !evaluateFilter(trail.filter, entity.instance.filterContext())) return;
+    const radius = Math.trunc(trail.radius);
+    for (let dx = -radius; dx <= radius; dx += 1)
+        for (let dz = -radius; dz <= radius; dz += 1) {
+            const at = { x: center.x + dx, y: center.y, z: center.z + dz };
+            if ((at.x + 0.5 - x) ** 2 + (at.z + 0.5 - z) ** 2 >= radius * radius) continue;
+            if (conditionsHold(trail, at, host)) host.place(entity, trail.block, at);
+        }
+};
+
+/**
+ * Runs one entity's `minecraft:trail`: a disk the pack describes with `placement_conditions`,
+ * or else `SnowGolem.aiStep`'s trail.
+ */
 export const leaveTrail = (entity: DataEntity, host: MobBlockHost): void => {
     const block = trailBlockOf(entity);
     if (block === undefined || !host.mobGriefing()) return;
+    const disk = diskTrailOf(entity.instance.componentParams(TRAIL_COMPONENT));
+    if (disk !== undefined) {
+        replaceDisk(entity, disk, host);
+        return;
+    }
     const { x, y, z } = entity.position;
     for (let corner = 0; corner < 4; corner += 1) {
         const at = {

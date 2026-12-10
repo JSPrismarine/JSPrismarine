@@ -1156,13 +1156,14 @@ export class EntityRuntime implements EntityScene {
      * @javaSee Entity.move
      */
     private readonly floorBounces = new Set<number>();
-    /** What a snow golem's trail and a ravager's leaf breaking read and do. */
+    /** What a mob's trail and a ravager's leaf breaking read and do. */
     private readonly mobBlockHost: MobBlockHost = {
         mobGriefing: () => ruleIsOn(this.world.level, MOB_GRIEFING),
         isAir: (at) => {
             const block = this.world.blocks.get(at);
             return block === undefined || block.identifier === AIR;
         },
+        blockAt: (at) => this.world.blocks.get(at),
         canSurvive: (identifier, at) => {
             const below = { x: at.x, y: at.y - 1, z: at.z };
             const block = this.world.blocks.get(below);
