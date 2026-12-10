@@ -26,6 +26,7 @@
  */
 import { slotsOf, pairedPosition } from '@jsprismarine/block-behaviors';
 import type { WorldActions } from '@jsprismarine/block-behaviors';
+import type { Gametype } from '@jsprismarine/minecraft';
 
 import type HumanInventory from './HumanInventory';
 import type { ItemContainer } from './ItemContainer';
@@ -33,6 +34,7 @@ import { dropOfItem, restoredItem, storedItemDrop } from './persistence';
 import type { Item } from '../item/Item';
 import type { BlockEntityData, ContentPosition } from '../content/world/adapter';
 import type { ServerContent } from '../content/ServerContent';
+import { blockInteractionRangeOf } from '../item/viewQueries';
 
 /** One slot of a block entity's `Items`, as the record carries it. */
 type RecordItem = NonNullable<NonNullable<BlockEntityData['items']>[number]>;
@@ -118,6 +120,65 @@ export interface ContainerViewer {
     getWorld(): { getDimension(): { readonly name: string }; getLevel(): { readonly name: string } };
     getInventory(): Pick<HumanInventory, 'container'>;
 }
+
+/**
+ * How far past its block interaction range a player may be from a block and still use its screen.
+ *
+ * @javaSee Container.stillValidBlockEntity(Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/entity/player/Player;)Z
+ */
+const CONTAINER_REACH_BUFFER = 4;
+
+/** A block's name with a lit furnace's `lit_` taken off and every anvil's damage stage as one. */
+const containerKindOf = (identifier: string): string => {
+    const name = identifier.replace(/^[^:]*:/, '').replace(/^lit_/, '');
+    return name.endsWith('anvil') ? 'anvil' : name;
+};
+
+/** What the still-valid check reads of a screen opened on a block. */
+export interface BlockScreen {
+    readonly position: { getX(): number; getY(): number; getZ(): number };
+    readonly identifier: string;
+    /** The world the block stands in, when the screen recorded it. */
+    readonly world?: object;
+}
+
+/** What the still-valid check reads of the player: its eyes, its game mode and the blocks of its world. */
+export interface ScreenUser {
+    /** Where the player's eyes are: a player's position is its eyes, see `EYE_HEIGHT`. */
+    getPosition(): { getX(): number; getY(): number; getZ(): number };
+    getPlayer(): { readonly gamemode: Gametype };
+    getWorld(): { loadedBlockAt(x: number, y: number, z: number): { readonly name: string } | undefined };
+}
+
+/** How far a point is outside the span from `min` to `min + 1`, along one axis. */
+const outside = (value: number, min: number): number => Math.max(min - value, 0, value - (min + 1));
+
+/**
+ * Whether a player can still use a screen opened on a block, as Java closes one that fails: the
+ * player is in the block's world, its eyes are nearer the block's box than its block interaction
+ * range plus 4, and the block there is still the one the screen was opened on. A furnace that lit
+ * or an anvil that wore down is still that block. The block is read from loaded chunks only, and
+ * one whose chunk is not loaded is not there to use.
+ *
+ * @param player - The player, with where its eyes are.
+ * @param screen - The screen, by the block it was opened on.
+ * @javaSee Player.isWithinBlockInteractionRange
+ */
+export const blockScreenStillValid = (player: ScreenUser, screen: BlockScreen): boolean => {
+    const world = player.getWorld();
+    if (screen.world !== undefined && screen.world !== world) return false;
+
+    const at = screen.position;
+    const eyes = player.getPosition();
+    const dx = outside(eyes.getX(), at.getX());
+    const dy = outside(eyes.getY(), at.getY());
+    const dz = outside(eyes.getZ(), at.getZ());
+    const reach = blockInteractionRangeOf(player.getPlayer().gamemode) + CONTAINER_REACH_BUFFER;
+    if (dx * dx + dy * dy + dz * dz >= reach * reach) return false;
+
+    const standing = world.loadedBlockAt(at.getX(), at.getY(), at.getZ())?.name;
+    return standing !== undefined && containerKindOf(standing) === containerKindOf(screen.identifier);
+};
 
 /** A block's own slots, across however many block entities the block spans. */
 const blockEntityBacking = (

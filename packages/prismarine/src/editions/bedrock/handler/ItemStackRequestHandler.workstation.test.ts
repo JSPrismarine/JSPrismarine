@@ -134,6 +134,8 @@ const scene = (open: OpenBlockContainer) => {
     const sent: NetworkPacket[] = [];
     /** Each set of rows the table was shown. */
     const shown: (readonly ShownEnchantOffer[])[] = [];
+    /** The experience each orb the world was asked to drop carried. */
+    const orbs: number[] = [];
 
     const server = stub<Server>({
         getLogger: () => stub<Logger>({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {} }),
@@ -154,8 +156,23 @@ const scene = (open: OpenBlockContainer) => {
         getServer: () => server,
         getWorld: () =>
             stub<World>({
-                loadedBlockAt: () => ({ name: 'minecraft:bookshelf', states: {} }),
-                getViewers: () => []
+                // The workstation itself, ringed by bookshelves.
+                loadedBlockAt: (x: number, y: number, z: number) => ({
+                    name: x === 0 && y === 64 && z === 0 ? open.identifier : 'minecraft:bookshelf',
+                    states: {}
+                }),
+                getViewers: () => [],
+                dataEntities: () =>
+                    stub<ReturnType<World['dataEntities']>>({
+                        runtime: stub<ReturnType<World['dataEntities']>['runtime']>({
+                            experienceOrbs: stub<ReturnType<World['dataEntities']>['runtime']['experienceOrbs']>({
+                                award: (_at, amount) => {
+                                    orbs.push(amount);
+                                    return [];
+                                }
+                            })
+                        })
+                    })
             }),
         getPosition: () => ({ getX: () => 0, getY: () => 64, getZ: () => 0 }) as never,
         getEquipment: () => ({}),
@@ -190,7 +207,8 @@ const scene = (open: OpenBlockContainer) => {
         new ItemStackRequestHandler().handle(Object.assign(new ItemStackRequestPacket(), { requests }), context);
         await settled();
 
-        const response = sent.find((packet): packet is ItemStackResponsePacket => {
+        // The answer to these requests, not to an earlier run's.
+        const response = sent.findLast((packet): packet is ItemStackResponsePacket => {
             return packet instanceof ItemStackResponsePacket;
         });
         if (!response) throw new Error('no ItemStackResponsePacket was sent');
@@ -208,7 +226,7 @@ const scene = (open: OpenBlockContainer) => {
         return index + 1;
     };
 
-    return { player, inventory, attributes, sent, shown, run, open, filledRow };
+    return { player, inventory, attributes, sent, shown, orbs, run, open, filledRow, seed };
 };
 
 /** One request moving the stack in slot 0 into the workstation's item slot. */
@@ -270,32 +288,40 @@ describe('a workstation screen', () => {
             expect(open.bookshelfPower).toBe(15);
         });
 
-        it('enchants the stack and charges the levels when a row is taken', async () => {
-            const { inventory, attributes, run, open, filledRow } = scene(openScreen(WindowTypes.ENCHANTMENT));
-            inventory.container('inventory').set(0, pickaxe().withCount(1));
+        /** A pickaxe in the table and `lapis` lapis beside it, with the row worth taking. */
+        const tableWith = async (lapis: number) => {
+            const table = scene(openScreen(WindowTypes.ENCHANTMENT));
+            table.inventory.container('inventory').set(0, pickaxe().withCount(1));
+            await table.run([placeInWorkstation(ContainerUiId.ENCHANTING_INPUT_CONTAINER)]);
+            if (lapis > 0) table.open.inputs[1] = new Item({ name: 'minecraft:lapis_lazuli', count: lapis });
+            return { ...table, row: table.filledRow(pickaxe()) };
+        };
 
-            await run([placeInWorkstation(ContainerUiId.ENCHANTING_INPUT_CONTAINER)]);
-
-            const response = await run([
+        /** A request taking row `row` (one-based) and placing the result in `to`, after `steps`. */
+        const takeRow = (
+            row: number,
+            to: ItemStackRequestSlotInfo,
+            steps: ItemStackRequest['actions'] = []
+        ): ItemStackRequest => ({
+            requestId: -3,
+            actions: [
+                { type: ItemStackRequestActionType.CRAFTING_RECIPE, recipeNetId: row, repetitions: 1 },
+                ...steps,
                 {
-                    requestId: -3,
-                    actions: [
-                        {
-                            type: ItemStackRequestActionType.CRAFTING_RECIPE,
-                            recipeNetId: filledRow(pickaxe()),
-                            repetitions: 1
-                        },
-                        {
-                            type: ItemStackRequestActionType.PLACE,
-                            count: 1,
-                            source: slot(0, ContainerUiId.CREATED_OUTPUT),
-                            destination: slot(5)
-                        }
-                    ],
-                    filterStrings: [],
-                    filterStringCause: 0
+                    type: ItemStackRequestActionType.PLACE,
+                    count: 1,
+                    source: slot(0, ContainerUiId.CREATED_OUTPUT),
+                    destination: to
                 }
-            ]);
+            ],
+            filterStrings: [],
+            filterStringCause: 0
+        });
+
+        it('enchants the stack and charges the levels and the lapis when a row is taken', async () => {
+            const { inventory, attributes, run, open, row } = await tableWith(3);
+
+            const response = await run([takeRow(row, slot(5))]);
 
             expect(response.responses.at(-1)?.result).toBe(ItemStackResponseResult.OK);
 
@@ -303,9 +329,58 @@ describe('a workstation screen', () => {
             expect(enchanted?.getName()).toBe('minecraft:diamond_pickaxe');
             expect(enchanted?.getEnchantments().size).toBeGreaterThan(0);
 
-            // Paid for, and the table is empty again.
-            expect(attributes.getValue(AttributeIds.PlayerLevel)).toBeLessThan(30);
+            // Paid for in levels and in lapis, one per place of the row, and the item is gone.
+            expect(attributes.getValue(AttributeIds.PlayerLevel)).toBe(30 - row);
             expect(open.inputs[0]).toBeNull();
+            expect(open.inputs[1]?.getAmount() ?? 0).toBe(3 - row);
+        });
+
+        it('takes a row whose steps spend the item and the lapis, and puts it back in the table', async () => {
+            const { attributes, run, open, row } = await tableWith(3);
+
+            const response = await run([
+                takeRow(row, slot(0, ContainerUiId.ENCHANTING_INPUT_CONTAINER), [
+                    {
+                        type: ItemStackRequestActionType.CRAFTING_CONSUME_INPUT,
+                        count: 1,
+                        source: slot(0, ContainerUiId.ENCHANTING_INPUT_CONTAINER)
+                    },
+                    {
+                        type: ItemStackRequestActionType.CRAFTING_CONSUME_INPUT,
+                        count: row,
+                        source: slot(0, ContainerUiId.ENCHANTING_MATERIAL_CONTAINER)
+                    }
+                ])
+            ]);
+
+            expect(response.responses.at(-1)?.result).toBe(ItemStackResponseResult.OK);
+            expect(open.inputs[0]?.getEnchantments().size).toBeGreaterThan(0);
+            expect(open.inputs[1]?.getAmount() ?? 0).toBe(3 - row);
+            expect(attributes.getValue(AttributeIds.PlayerLevel)).toBe(30 - row);
+        });
+
+        it('refuses a row with no lapis in the table to pay for it', async () => {
+            const { attributes, run, open, row } = await tableWith(0);
+
+            const response = await run([takeRow(row, slot(5))]);
+
+            expect(response.responses.at(-1)?.result).toBe(ItemStackResponseResult.ERROR);
+            expect(attributes.getValue(AttributeIds.PlayerLevel)).toBe(30);
+            expect(open.inputs[0]?.getEnchantments().size).toBe(0);
+        });
+
+        it('charges nothing and keeps the seed when a later action refuses the request', async () => {
+            const { player, attributes, run, open, row } = await tableWith(3);
+            const before = enchantmentSeedOf(player.keyed());
+
+            // Slot 99 is no slot of the inventory, so the place is refused.
+            const response = await run([takeRow(row, slot(99))]);
+
+            expect(response.responses.at(-1)?.result).toBe(ItemStackResponseResult.ERROR);
+            expect(attributes.getValue(AttributeIds.PlayerLevel)).toBe(30);
+            expect(enchantmentSeedOf(player.keyed())).toBe(before);
+            expect(open.inputs[0]?.getEnchantments().size).toBe(0);
+            expect(open.inputs[1]?.getAmount()).toBe(3);
         });
 
         it('refuses a row with nothing in the table', async () => {
@@ -376,6 +451,37 @@ describe('a workstation screen', () => {
             );
             expect(open.inputs[0]).toBeNull();
             expect(open.inputs[1]).toBeNull();
+        });
+
+        it('drops no experience when a later action refuses the request', async () => {
+            const { run, open, orbs } = scene(openScreen(WindowTypes.GRINDSTONE));
+            const enchanted = pickaxe().withEnchantments(new Map([['minecraft:efficiency', 5]]));
+            open.inputs[0] = enchanted;
+
+            const take = (to: ItemStackRequestSlotInfo): ItemStackRequest => ({
+                requestId: -9,
+                actions: [
+                    { type: ItemStackRequestActionType.CRAFT_REPAIR_AND_DISENCHANT, repetitions: 1 },
+                    {
+                        type: ItemStackRequestActionType.PLACE,
+                        count: 1,
+                        source: slot(0, ContainerUiId.CREATED_OUTPUT),
+                        destination: to
+                    }
+                ],
+                filterStrings: [],
+                filterStringCause: 0
+            });
+
+            // Slot 99 is no slot of the inventory, so the place is refused.
+            expect((await run([take(slot(99))])).responses.at(-1)?.result).toBe(ItemStackResponseResult.ERROR);
+            expect(orbs).toEqual([]);
+            expect(open.inputs[0]).toBe(enchanted);
+
+            // The same take, accepted, drops what the enchantment was worth.
+            expect((await run([take(slot(9))])).responses.at(-1)?.result).toBe(ItemStackResponseResult.OK);
+            expect(orbs).toHaveLength(1);
+            expect(orbs[0]).toBeGreaterThan(0);
         });
 
         it('refuses a grindstone craft with no grindstone open', async () => {
@@ -454,6 +560,37 @@ describe('a workstation screen', () => {
             expect(repaired?.getCustomName()).toBe('Hole Maker');
             expect(open.inputs[0]).toBeNull();
             expect(open.inputs[1]).toBeNull();
+        });
+
+        it('charges no levels when a later action refuses the request', async () => {
+            const { attributes, run, open } = scene(openScreen(WindowTypes.ANVIL));
+            const base = pickaxe();
+            base.durability = Math.floor(base.getMaxDurability() / 2);
+            const addition = pickaxe();
+            open.inputs[0] = base;
+            open.inputs[1] = addition;
+
+            const response = await run([
+                {
+                    requestId: -9,
+                    actions: [
+                        { type: ItemStackRequestActionType.CRAFTING_RECIPE_OPTIONAL, recipeNetId: 0, repetitions: 0 },
+                        {
+                            type: ItemStackRequestActionType.PLACE,
+                            count: 1,
+                            source: slot(0, ContainerUiId.CREATED_OUTPUT),
+                            destination: slot(99)
+                        }
+                    ],
+                    filterStrings: [],
+                    filterStringCause: 0
+                }
+            ]);
+
+            expect(response.responses.at(-1)?.result).toBe(ItemStackResponseResult.ERROR);
+            expect(attributes.getValue(AttributeIds.PlayerLevel)).toBe(30);
+            expect(open.inputs[0]).toBe(base);
+            expect(open.inputs[1]).toBe(addition);
         });
 
         it('refuses a craft with no anvil open', async () => {

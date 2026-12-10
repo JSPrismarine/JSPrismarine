@@ -1,6 +1,6 @@
 import type { WorldActions } from '@jsprismarine/block-behaviors';
 import { Vector3 } from '@jsprismarine/math';
-import { WindowTypes } from '@jsprismarine/minecraft';
+import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 import { describe, expect, it } from 'vitest';
 
 import type { BlockEntityData } from '../../content/world/adapter';
@@ -44,6 +44,8 @@ const scene = (
     record: BlockEntityData = {}
 ) => {
     let data = record;
+    /** The block standing at the screen's position, which a test may swap out. */
+    const standing = { identifier };
     const blocks = stub<WorldActions>({
         getBlockData: () => data,
         setBlockData: (_at, written) => {
@@ -68,10 +70,18 @@ const scene = (
     };
     const answers: StackAnswer[] = [];
     let payouts = 0;
+    /** Where the player's eyes are, which a test may move. */
+    const eyes = { at: new Vector3(0, 1, 0) };
     const session: PlayerSession = stub<PlayerSession>({
-        getPlayer: () => stubPlayerPort({ getInventory: () => inventory, getCraftingInput: () => new CraftingInput() }),
+        getPlayer: () =>
+            stubPlayerPort({
+                getInventory: () => inventory,
+                getCraftingInput: () => new CraftingInput(),
+                // Creative, so a creative pick reaches the slot that refuses it.
+                gamemode: Gametype.CREATIVE
+            }),
         getInventory: () => inventory,
-        getPosition: () => new Vector3(0, 1, 0),
+        getPosition: () => eyes.at,
         getFeetY: () => 1,
         getOpenBlockContainer: () => open,
         getServer: () => stub<Server>({ getContent: () => served }),
@@ -83,7 +93,8 @@ const scene = (
                 },
                 getDimension: () => stub<ReturnType<World['getDimension']>>({ name: 'minecraft:overworld' }),
                 getLevel: () => stub<ReturnType<World['getLevel']>>({ name: 'world' }),
-                getViewers: () => [session]
+                getViewers: () => [session],
+                loadedBlockAt: () => ({ name: standing.identifier, states: {} })
             }),
         presenter: stub<SessionPresenter>({
             answerStackRequests: () => ({ add: (answer) => void answers.push(answer), show: async () => {} })
@@ -104,7 +115,7 @@ const scene = (
     /** Moves the whole stack in main inventory slot `from` to a slot. */
     const put = (from: number, to: StackSlot) => request({ kind: 'move', from: at('inventory', from), to });
     const items = () => data.items?.map((item) => (item ? [item.identifier, item.count] : null)) ?? [];
-    return { inventory, open, request, put, items, payouts: () => payouts };
+    return { inventory, open, request, put, items, payouts: () => payouts, standing, eyes };
 };
 
 /** The answer to a request a slot refused because it does not take the stack. */
@@ -253,5 +264,48 @@ describe("MoveStacksHandler holds a Bedrock client's moves to what a slot takes"
                 { kind: 'placeCreated', to: at('block', 1), count: 1 }
             )
         ).toMatchObject(cannotPlace);
+    });
+});
+
+describe("MoveStacksHandler reaches a block's slots only while its screen is still valid", () => {
+    it('refuses a move into a chest once the chest is gone', async () => {
+        const { put, items, standing, inventory } = scene('minecraft:chest', WindowTypes.CONTAINER, [
+            ['minecraft:stone', 1]
+        ]);
+        standing.identifier = 'minecraft:air';
+
+        expect(await put(0, at('block', 0))).toMatchObject({ accepted: false });
+        expect(items()).toEqual([]);
+        expect(inventory.container('inventory').get(0)?.getName()).toBe('minecraft:stone');
+    });
+
+    it("refuses a move into a chest once the player's eyes are its interaction range plus 4 from the chest's box", async () => {
+        const { put, eyes } = scene('minecraft:chest', WindowTypes.CONTAINER, [
+            ['minecraft:stone', 1],
+            ['minecraft:stone', 1]
+        ]);
+
+        // The chest's box ends at x = 3, and a creative player reaches 5 blocks, so 9 from the box.
+        // From 11.9 the eyes are 8.9 from the box and 9.4 from the chest's middle.
+        eyes.at = new Vector3(11.9, 1.5, 0.5);
+        expect(await put(0, at('block', 0))).toMatchObject({ accepted: true });
+        eyes.at = new Vector3(12, 1.5, 0.5);
+        expect(await put(1, at('block', 1))).toMatchObject({ accepted: false });
+    });
+
+    it("refuses a move into a workstation's slots once the player left the block's world", async () => {
+        const { put, open } = scene('minecraft:anvil', WindowTypes.ANVIL, [['minecraft:iron_sword', 1]]);
+        // A world other than the one the player is in now, which the scene makes afresh per read.
+        Object.assign(open, { world: {} });
+
+        expect(await put(0, at('station', 0))).toMatchObject({ accepted: false });
+        expect(open.inputs[0]).toBeNull();
+    });
+
+    it('still takes a stack in a furnace that lit while its screen was open', async () => {
+        const { put, standing } = scene('minecraft:furnace', WindowTypes.FURNACE, [['minecraft:coal', 1]]);
+        standing.identifier = 'minecraft:lit_furnace';
+
+        expect(await put(0, at('block', 1))).toMatchObject({ accepted: true });
     });
 });

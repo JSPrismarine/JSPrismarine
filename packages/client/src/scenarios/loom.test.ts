@@ -92,8 +92,11 @@ describe('bedrock-loom', { tags: ['real-data'] }, () => {
         expect((await loopback.command('give Weaver banner 2')).ran).toBe(true);
         expect((await loopback.command('give Weaver red_dye 2')).ran).toBe(true);
         await loopback.until(() => inventory.get(1) !== null, 'the banner and the dye never came');
-        expect((await loopback.command(`setblock ${x} 0 2 loom`)).ran).toBe(true);
-        const open = await session.openBlockContainer(new Vector3(x, 0, 2), 'minecraft:loom');
+        // Beside the player, since a screen works only within 8 blocks of its block.
+        const feet = session.getPlayer().getPosition();
+        const at = new Vector3(Math.floor(feet.getX()) + x - 4, Math.floor(feet.getY()), Math.floor(feet.getZ()) + 2);
+        expect((await loopback.command(`setblock ${at.getX()} ${at.getY()} ${at.getZ()} loom`)).ran).toBe(true);
+        const open = await session.openBlockContainer(at, 'minecraft:loom');
         if (open === undefined) throw new Error('the loom never opened');
         return { inventory, open };
     };

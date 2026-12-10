@@ -1,6 +1,6 @@
 import type { Logger } from '@jsprismarine/logger';
 import { Vector3 } from '@jsprismarine/math';
-import { WindowTypes } from '@jsprismarine/minecraft';
+import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 import { vanillaItemDefinitions } from '@jsprismarine/items';
 import { describe, expect, it } from 'vitest';
 
@@ -64,6 +64,16 @@ const tableSlot = (index: number): ItemStackRequestSlotInfo => ({
     stackNetId: 0
 });
 
+/** An open crafting table, which a table's nine grid slots need. */
+const workbench = (): OpenBlockContainer => ({
+    windowId: 1,
+    position: new Vector3(0, 0, 0),
+    identifier: 'minecraft:crafting_table',
+    screen: WindowTypes.WORKBENCH,
+    inputs: [null, null, null],
+    bookshelfPower: 0
+});
+
 /** Where a craft or a creative pick puts what it made, before a step moves it; the client numbers it 50. */
 const createdOutput: ItemStackRequestSlotInfo = {
     container: { containerId: ContainerUiId.CREATED_OUTPUT, dynamicId: null },
@@ -116,6 +126,26 @@ const netIdOf = (server: Server, id: string): number => {
     return netId;
 };
 
+/** One crafting table crafted from the table grid's `slots`, each spending one, into inventory slot 0. */
+const tableCraft = (server: Server, slots: readonly number[]): ItemStackRequest => ({
+    requestId: -3,
+    actions: [
+        {
+            type: ItemStackRequestActionType.CRAFTING_RECIPE,
+            recipeNetId: netIdOf(server, 'minecraft:crafting_table'),
+            repetitions: 1
+        },
+        ...slots.map((index) => ({
+            type: ItemStackRequestActionType.CRAFTING_CONSUME_INPUT,
+            count: 1,
+            source: tableSlot(index)
+        })),
+        { type: ItemStackRequestActionType.PLACE, count: 1, source: createdOutput, destination: slot(0) }
+    ],
+    filterStrings: [],
+    filterStringCause: 0
+});
+
 /** Two oak planks make sticks, in whatever count `count` says. */
 const sticksRecipe = (count = 1) => ({
     'test:sticks': {
@@ -140,17 +170,28 @@ const run = async (
     inventory: HumanInventory,
     server: Server,
     craftingInput = new CraftingInput(),
-    options: { open?: OpenBlockContainer; world?: World } = {}
+    options: { open?: OpenBlockContainer; world?: World; gamemode?: Gametype } = {}
 ) => {
     const sent: NetworkPacket[] = [];
-    const player = stubPlayerPort({ getInventory: () => inventory, getCraftingInput: () => craftingInput });
+    // Creative unless a test says otherwise, since only a creative player may pick from the menu.
+    const player = stubPlayerPort({
+        getInventory: () => inventory,
+        getCraftingInput: () => craftingInput,
+        gamemode: options.gamemode ?? Gametype.CREATIVE
+    });
+    // The player stands at the block it has open, which is still there.
+    const open = options.open;
+    const world =
+        options.world ??
+        stub<World>({ loadedBlockAt: () => (open === undefined ? undefined : { name: open.identifier, states: {} }) });
     const session = stub<PlayerSession>({
-        getOpenBlockContainer: () => options.open,
+        getOpenBlockContainer: () => open,
         getPlayer: () => player,
+        getPosition: () => open?.position ?? new Vector3(0, 0, 0),
         // A finished craft raises `recipe_crafted`, which asks the
         // server whether any content is loaded. These doubles load none.
         getServer: () => server,
-        getWorld: () => options.world ?? stub<World>(),
+        getWorld: () => world,
         send: async (packet) => void sent.push(packet),
         presenter: stub<SessionPresenter>({
             answerStackRequests: () => bedrockStackAnswers(inventory, async (packet) => void sent.push(packet))
@@ -208,6 +249,37 @@ describe('network', () => {
             expect(response.responses[0]?.result).toBe(ItemStackResponseResult.OK);
             expect(response.responses[0]?.requestId).toBe(-7);
             expect(response.responses[0]?.containers[0]?.slots.map((s) => s.slot)).toEqual([3]);
+        });
+
+        it('refuses a creative pick from a player in survival', async () => {
+            const server = fakeServer([new Item({ runtimeId: 5, name: 'minecraft:diamond_block' })]);
+            const inventory = new HumanInventory();
+
+            const response = await run(
+                [
+                    {
+                        requestId: -7,
+                        actions: [
+                            { type: ItemStackRequestActionType.CREATIVE_CREATE, creativeItemNetId: 1, repetitions: 1 },
+                            {
+                                type: ItemStackRequestActionType.PLACE,
+                                count: 64,
+                                source: slot(0, ContainerUiId.CREATED_OUTPUT),
+                                destination: slot(3)
+                            }
+                        ],
+                        filterStrings: [],
+                        filterStringCause: 0
+                    }
+                ],
+                inventory,
+                server,
+                new CraftingInput(),
+                { gamemode: Gametype.SURVIVAL }
+            );
+
+            expect(response.responses[0]?.result).toBe(ItemStackResponseResult.ERROR);
+            expect(inventory.container('inventory').get(3)).toBeNull();
         });
 
         it('drops the requested stack into the world', async () => {
@@ -1085,42 +1157,31 @@ describe('network', () => {
                 for (const index of slots) craftingInput.set(index, new Item({ name: planks, meta: 0 }));
                 const inventory = new HumanInventory();
 
-                const response = await run(
-                    [
-                        {
-                            requestId: -3,
-                            actions: [
-                                {
-                                    type: ItemStackRequestActionType.CRAFTING_RECIPE,
-                                    recipeNetId: netIdOf(server, 'minecraft:crafting_table'),
-                                    repetitions: 1
-                                },
-                                ...slots.map((index) => ({
-                                    type: ItemStackRequestActionType.CRAFTING_CONSUME_INPUT,
-                                    count: 1,
-                                    source: tableSlot(index)
-                                })),
-                                {
-                                    type: ItemStackRequestActionType.PLACE,
-                                    count: 1,
-                                    source: createdOutput,
-                                    destination: slot(0)
-                                }
-                            ],
-                            filterStrings: [],
-                            filterStringCause: 0
-                        }
-                    ],
-                    inventory,
-                    server,
-                    craftingInput
-                );
+                const response = await run([tableCraft(server, slots)], inventory, server, craftingInput, {
+                    open: workbench()
+                });
 
                 expect(response.responses[0]?.result, logs.join('\n')).toBe(ItemStackResponseResult.OK);
                 expect(inventory.container('inventory').get(0)?.getName()).toBe('minecraft:crafting_table');
                 expect(craftingInput.isEmpty()).toBe(true);
             }
         );
+
+        it("refuses a craft from a crafting table's grid with no crafting table open", async () => {
+            const content = fixtureRecipeContent(craftingTableRecipe);
+            const server = fakeServer([], { getContent: () => content });
+            const slots = [0, 1, 3, 4];
+            const craftingInput = new CraftingInput();
+            craftingInput.useGrid(CraftingInput.LARGE);
+            for (const index of slots) craftingInput.set(index, new Item({ name: 'minecraft:oak_planks', meta: 0 }));
+            const inventory = new HumanInventory();
+
+            const response = await run([tableCraft(server, slots)], inventory, server, craftingInput);
+
+            expect(response.responses[0]?.result).toBe(ItemStackResponseResult.ERROR);
+            expect(inventory.container('inventory').get(0)).toBeNull();
+            expect(craftingInput.get(0)?.getName()).toBe('minecraft:oak_planks');
+        });
 
         describe('a crafted stack', () => {
             /** A server that knows one recipe: a diamond in the grid makes `output`. */
@@ -1344,6 +1405,53 @@ describe('network', () => {
 
                 expect(inventory.container('inventory').get(0)?.getAmount()).toBe(4);
             });
+        });
+
+        it('puts no more of a crafted item in an empty slot than one stack of it holds', async () => {
+            // Two crafts of an item that does not stack, placed together, would be two pickaxes in one slot.
+            const server = recipeServer({
+                'test:pickaxe': {
+                    type: 'minecraft:crafting_shapeless',
+                    ingredients: ['minecraft:oak_planks', 'minecraft:oak_planks'],
+                    result: { id: 'minecraft:diamond_pickaxe', count: 1 }
+                }
+            });
+            const craftingInput = new CraftingInput();
+            craftingInput.set(0, new Item({ name: 'minecraft:oak_planks', count: 2 }));
+            craftingInput.set(1, new Item({ name: 'minecraft:oak_planks', count: 2 }));
+            const inventory = new HumanInventory();
+
+            const response = await run(
+                [
+                    {
+                        requestId: -3,
+                        actions: [
+                            {
+                                type: ItemStackRequestActionType.CRAFTING_RECIPE,
+                                recipeNetId: netIdOf(server, 'test:pickaxe'),
+                                repetitions: 2
+                            },
+                            { type: ItemStackRequestActionType.CRAFTING_CONSUME_INPUT, count: 2, source: craftSlot(0) },
+                            { type: ItemStackRequestActionType.CRAFTING_CONSUME_INPUT, count: 2, source: craftSlot(1) },
+                            {
+                                type: ItemStackRequestActionType.PLACE,
+                                count: 2,
+                                source: createdOutput,
+                                destination: slot(0)
+                            }
+                        ],
+                        filterStrings: [],
+                        filterStringCause: 0
+                    }
+                ],
+                inventory,
+                server,
+                craftingInput
+            );
+
+            expect(response.responses[0]?.result).toBe(ItemStackResponseResult.ERROR);
+            expect(inventory.container('inventory').get(0)).toBeNull();
+            expect(craftingInput.get(0)?.getAmount()).toBe(2);
         });
 
         it('answers each slot under the container and number the request named', async () => {

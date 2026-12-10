@@ -32,6 +32,15 @@ const BLOCK_INTERACTION_RANGE = 4.5;
 const CREATIVE_BLOCK_INTERACTION_RANGE_BONUS = 0.5;
 
 /**
+ * A player's block interaction range in a game mode: Java's default attribute value, with the
+ * creative bonus.
+ *
+ * @javaSee Player.blockInteractionRange
+ */
+export const blockInteractionRangeOf = (gamemode: Gametype): number =>
+    BLOCK_INTERACTION_RANGE + (gamemode === Gametype.CREATIVE ? CREATIVE_BLOCK_INTERACTION_RANGE_BONUS : 0);
+
+/**
  * The entities Java's `EntitySelector.CAN_BE_PICKED` passes over: a dropped stack, an experience
  * orb, a cloud, a bolt and the projectiles, whose `isPickable` is false.
  *
@@ -70,8 +79,7 @@ export const viewHitOf = (world: World, source: ItemSource, fluid: FluidClip): V
     const from = { x: eyes.getX(), y: eyes.getY(), z: eyes.getZ() };
     const { yaw, pitch } = session.getPlayer();
     const look = viewVector({ yaw, pitch });
-    const reach =
-        BLOCK_INTERACTION_RANGE + (session.gamemode === Gametype.CREATIVE ? CREATIVE_BLOCK_INTERACTION_RANGE_BONUS : 0);
+    const reach = blockInteractionRangeOf(session.gamemode);
     const to = { x: from.x + look.x * reach, y: from.y + look.y * reach, z: from.z + look.z * reach };
 
     const shapes = world.dataEntities().runtime.navigation();

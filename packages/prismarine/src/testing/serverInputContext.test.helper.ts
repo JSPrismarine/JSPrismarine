@@ -24,6 +24,7 @@ export const serverInputContext = (server: Server, session: PlayerSession) => {
         content: { get: () => server.getContent() },
         contentWorld: { get: () => server.getContentWorld() },
         creativeInventory: { get: () => server.getCreativeInventory() },
+        random: { value: () => server.getRandom()() },
         // The built-in intent handlers, which a packet handler hands what it decodes to.
         intents: { value: builtInIntents() }
     });

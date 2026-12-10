@@ -11,8 +11,10 @@ import { builtInResult, javaStackOf, postProcessedMap, transmuted } from '../../
 import { smithingInputOf, stonecutterInputOf } from '../../crafting/stationCrafts';
 import { refreshEnchantOptions } from '../../enchantment/enchantingTable';
 import PlayerCraftEvent from '../../events/player/PlayerCraftEvent';
+import type { ExperienceHolder } from '../../entity/Experience';
 import { BEACON_PAYMENT_SLOT } from '../../inventory/beaconWindow';
-import { openContainerSlots } from '../../inventory/containerStore';
+import { LAPIS } from '../../inventory/enchantingWindow';
+import { blockScreenStillValid, openContainerSlots } from '../../inventory/containerStore';
 import { openMountWindow } from '../../inventory/mountWindow';
 import { slotCapacity } from '../../inventory/screenWindows';
 import type { OpenContainerSlots } from '../../inventory/containerStore';
@@ -120,6 +122,17 @@ const bedrockBlockSlotTakes = (screen: WindowTypes, slot: number, item: Item): b
             return undefined;
     }
 };
+
+/**
+ * A player's experience as a take reads it, whose writes wait for `later`: the levels it spends
+ * leave the player only once the request that spent them has passed.
+ */
+const deferredExperience = (holder: ExperienceHolder, later: (write: () => void) => void): ExperienceHolder => ({
+    getLevel: () => holder.getLevel(),
+    getProgress: () => holder.getProgress(),
+    setLevel: (level) => later(() => holder.setLevel(level)),
+    setProgress: (progress) => later(() => holder.setProgress(progress))
+});
 
 /** A window's block position as the content packages take one, which is whole numbers. */
 const blockPositionOf = windowBlockOf;
@@ -241,7 +254,16 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
         const player = session.getPlayer();
         const inventory = player.getInventory();
         const craftingInput = player.getCraftingInput();
-        const open = session.getOpenBlockContainer();
+        // A block's screen the player walked away from, left the world of, or whose block is
+        // gone reaches nothing, so its slots cannot be read or written at a distance.
+        const opened = session.getOpenBlockContainer();
+        const open =
+            opened !== undefined &&
+            opened.trade === undefined &&
+            opened.mount === undefined &&
+            !blockScreenStillValid(session, opened)
+                ? undefined
+                : opened;
 
         // The block's own slots, read lazily: most requests never go near them, and reading them
         // means reading the chunk's block entity back out of its NBT.
@@ -427,6 +449,20 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
         // The same for a trader: its state moves only when the request that made the trade passed.
         const commits: Array<() => void> = [];
 
+        /** Runs `effect` once the whole request has passed, with the trader's and the craft's. */
+        const later = (effect: () => void): void => {
+            commits.push(effect);
+        };
+        // Whether a step took something that costs levels. A take reads the levels when it runs
+        // and spends them once the request passes, so a second one would be checked against
+        // levels the first has already spent.
+        let charged = false;
+        /** Whether a `consume` step of this request names the open workstation's slot. */
+        const consumesStation = (index: number): boolean =>
+            request.steps.some(
+                (step) => step.kind === 'consume' && step.from.store === 'station' && step.from.index === index
+            );
+
         // The effects a beacon's screen chose, once its payment step passed.
         let beaconChoice: BeaconEffects | null = null;
 
@@ -443,6 +479,9 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
                         return deny(step.reason, step.refusal);
 
                     case 'create': {
+                        // The creative menu is for creative players. Without this a survival
+                        // client could name any entry and take a full stack of it.
+                        if (!creative) return deny('a creative pick from a player not in creative');
                         // A full stack, of which the steps that follow take what they name.
                         const stack = ownStack(pickedItemOf(step.item), 1);
                         created = stack.withCount(stack.getMaxAmount());
@@ -475,6 +514,10 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
                             }
                             write(to, held.withCount(held.getAmount() + amount));
                         } else {
+                            // Several crafts of an item that does not stack are several stacks.
+                            if (amount > created.getMaxAmount()) {
+                                return deny(`${named(to)} holds at most ${created.getMaxAmount()}, not ${amount}`);
+                            }
                             write(to, amount === created.getAmount() ? created : splitOff(created, amount));
                         }
 
@@ -554,20 +597,48 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
 
                     case 'enchant': {
                         if (open?.screen !== WindowTypes.ENCHANTMENT) return deny('no enchanting table is open');
+                        if (unpaid()) return deny('an enchanting began before the last craft was paid for');
+                        if (charged) return deny('a second take in one request that costs levels');
+
+                        // The row costs as many lapis as its place, one to three, as on Java,
+                        // unless the player has infinite materials. A creative client that
+                        // spends the lapis anyway is held to the same count.
+                        const lapisCost =
+                            !creative || consumesStation(WORKSTATION_MATERIAL) ? Math.max(0, step.row) + 1 : 0;
+                        const lapis = open.inputs[WORKSTATION_MATERIAL] ?? null;
+                        if (
+                            lapisCost > 0 &&
+                            (lapis === null || lapis.getName() !== LAPIS || lapis.getAmount() < lapisCost)
+                        ) {
+                            return deny(`row ${step.row} costs ${lapisCost} lapis`);
+                        }
+
                         const enchanted = takeEnchantRow(
                             session,
                             open,
                             step.row,
                             services.content.enchantments,
-                            creative
+                            creative,
+                            later
                         );
                         if (enchanted === undefined) return deny('the enchanting table refused the row');
+                        charged = true;
 
                         // Left for the step that follows to place, the same way a creative pick
                         // is: the client names where it goes, not the server. A new stack per
                         // use, so it is this request's own already.
                         created = enchanted.stack;
-                        touch(stationSlot(WORKSTATION_ITEM));
+                        const cost = new Map([[WORKSTATION_ITEM, 1]]);
+                        if (lapisCost > 0) cost.set(WORKSTATION_MATERIAL, lapisCost);
+                        if (spendsByStep) {
+                            oweFromStation(cost);
+                        } else {
+                            for (const [slot, amount] of cost) {
+                                if (!take(stationSlot(slot), amount)) {
+                                    return deny(`enchanting slot ${slot} holds fewer than ${amount}`);
+                                }
+                            }
+                        }
                         break;
                     }
 
@@ -652,6 +723,12 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
                             let inputItems: (Item | null)[] = [];
                             let recipeInput: RecipeInput;
                             if (recipe.station === 'crafting') {
+                                if (
+                                    craftingInput.gridSize() === CraftingInput.LARGE &&
+                                    open?.screen !== WindowTypes.WORKBENCH
+                                ) {
+                                    return deny("a craft from a crafting table's grid with no crafting table open");
+                                }
                                 const grid = craftingInput.toGrid(craftingInput.gridSize());
                                 inputItems = Array.from({ length: grid.width * grid.height }, (_, slot) => {
                                     const item = grid.at(slot % grid.width, Math.floor(slot / grid.width));
@@ -808,15 +885,19 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
 
                     case 'anvil': {
                         if (open?.screen !== WindowTypes.ANVIL) return deny('no anvil is open');
+                        if (charged) return deny('a second take in one request that costs levels');
 
+                        // The levels are read now and spent once the request passes.
+                        const experience = session.getExperience();
                         const result = takeAnvilResult(
-                            session,
+                            { getExperience: () => deferredExperience(experience, later) },
                             open,
                             services.content.enchantments,
                             step.name,
                             creative
                         );
                         if (result === undefined) return deny('the anvil refused the combination');
+                        charged = true;
 
                         created = result.stack;
                         for (const slot of [WORKSTATION_ITEM, WORKSTATION_MATERIAL]) touch(stationSlot(slot));
@@ -834,10 +915,15 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
 
                         created = result.stack;
                         for (const slot of [GRINDSTONE_TOP, GRINDSTONE_BOTTOM]) touch(stationSlot(slot));
-                        awardGrindstoneExperience(
-                            () => session.getWorld().dataEntities().runtime.experienceOrbs,
-                            open.position,
-                            result.experience
+                        // Dropped once the request passes: a refusal puts the enchanted stack
+                        // back, so orbs dropped now would be paid for nothing.
+                        const at = open.position;
+                        later(() =>
+                            awardGrindstoneExperience(
+                                () => session.getWorld().dataEntities().runtime.experienceOrbs,
+                                at,
+                                result.experience
+                            )
                         );
                         break;
                     }

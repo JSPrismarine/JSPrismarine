@@ -1,6 +1,7 @@
 import { BlockRuntimeIds } from '@jsprismarine/prismarine/block/state/BlockRuntimeIds';
 import type { Config } from '@jsprismarine/prismarine/config/Config';
 import { blockTargetRejection } from '@jsprismarine/prismarine/input/handlers/BlockTarget';
+import { blockScreenStillValid } from '@jsprismarine/prismarine/inventory/containerStore';
 import DamageAnvilHandler from '@jsprismarine/prismarine/input/handlers/DamageAnvilHandler';
 import type { SessionContext } from '@jsprismarine/prismarine/player/context/HandlerContext';
 import UseLabTableHandler from '@jsprismarine/prismarine/input/handlers/UseLabTableHandler';
@@ -21,10 +22,11 @@ import BaseProvider from '@jsprismarine/prismarine/world/providers/BaseProvider'
 import BlockPosition from '@jsprismarine/prismarine/world/BlockPosition';
 import { Position } from '@jsprismarine/prismarine/world/Position';
 import { World } from '@jsprismarine/prismarine/world/World';
+import { Gametype } from '@jsprismarine/minecraft';
 import { expect, it } from 'vitest';
 
 import { FAMILIES } from './families.ts';
-import { pinnedJavaClass } from './javaClassFile.ts';
+import { numericConstants, pinnedJavaClass } from './javaClassFile.ts';
 import type { JavaMethod } from './javaClassFile.ts';
 import { describeFamily } from './measure.ts';
 import { REFERENCES } from './references.ts';
@@ -342,6 +344,60 @@ describeFamily(
             }
             expect(reads).toEqual([]);
             expect(world.getLoadedChunkCount()).toBe(1);
+        });
+    },
+    { tags: ['real-data'] }
+);
+
+/** The block a screen is open on in the still-valid rows: a chest whose box runs from x = 0 to 1. */
+const SCREEN_BLOCK = new BlockPosition(0, 64, 0);
+
+/** Whether a survival player whose eyes are `distance` blocks east of the chest's box still has its screen. */
+const screenStillValidAt = (distance: number): boolean =>
+    blockScreenStillValid(
+        {
+            getPosition: () => Position.fromObject({ x: 1 + distance, y: 64.5, z: 0.5 }),
+            getPlayer: () => ({ gamemode: Gametype.SURVIVAL }),
+            getWorld: () => ({ loadedBlockAt: () => ({ name: 'minecraft:chest' }) })
+        },
+        { position: SCREEN_BLOCK, identifier: 'minecraft:chest' }
+    );
+
+describeFamily(
+    FAMILIES.gameplayBlockTargets,
+    [REFERENCES.javaServerJar],
+    () => {
+        it("keeps a block's screen while the eyes are nearer its box than the interaction range plus Java's buffer", () => {
+            const stillValid = pinnedJavaClass('net/minecraft/world/Container').find(
+                (method) =>
+                    method.name === 'stillValidBlockEntity' &&
+                    method.descriptor ===
+                        '(Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/entity/player/Player;)Z'
+            );
+            const inRange = pinnedJavaClass('net/minecraft/world/entity/player/Player').find(
+                (method) => method.name === 'isWithinBlockInteractionRange'
+            );
+            // The two-argument form passes its buffer to the three-argument one, which measures
+            // from the eyes to the block's box.
+            const [buffer] = numericConstants(stillValid);
+            const reach = 4.5 + (buffer ?? Number.NaN);
+            const java = { inside: true, edge: false };
+            const server = { inside: screenStillValidAt(reach - 0.01), edge: screenStillValidAt(reach) };
+            const measuresEyesToBox =
+                inRange?.calls.includes('Player.getEyePosition') === true &&
+                inRange.calls.includes('AABB.distanceToSqr');
+
+            reportParityCases(FAMILIES.gameplayBlockTargets, import.meta.filename, [
+                {
+                    id: 'container-screen/still-valid-reach',
+                    title: 'How far a player may be from a block and keep its screen',
+                    context: `Java: eyes to box under the range plus ${String(buffer)}; server: inside ${String(server.inside)}, at the edge ${String(server.edge)}`,
+                    status: measuresEyesToBox && JSON.stringify(server) === JSON.stringify(java) ? 'passed' : 'failed'
+                }
+            ]);
+
+            expect(measuresEyesToBox).toBe(true);
+            expect(server).toEqual(java);
         });
     },
     { tags: ['real-data'] }

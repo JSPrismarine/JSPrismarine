@@ -54,9 +54,11 @@ export interface WorkstationCraft {
  *
  * `takeEnchantingRow` is what charges for it and rerolls the seed, so a caller cannot enchant
  * twice from one draw, and it redraws the row from the stored seed rather than trusting the
- * client's number for anything but which of the three.
+ * client's number for anything but which of the three. The table's slots are left as they are:
+ * the item and the lapis are the caller's to spend.
  *
  * @param infinite - Whether the player has infinite materials, so needs no levels for the row.
+ * @param settle - Runs the charge, as `takeEnchantingRow` takes it.
  * @returns Undefined when there is no item in the table, the row is empty, or the player cannot
  *   pay - each of which is a refusal rather than a free enchantment.
  */
@@ -65,7 +67,8 @@ export const takeEnchantRow = (
     open: OpenBlockContainer,
     row: number,
     registry: EnchantmentRegistry,
-    infinite = false
+    infinite = false,
+    settle?: (charge: () => void) => void
 ): WorkstationCraft | undefined => {
     const stack = open.inputs[WORKSTATION_ITEM];
     if (stack === null || stack === undefined) return undefined;
@@ -78,12 +81,10 @@ export const takeEnchantRow = (
         enchantmentSeedOf(player.keyed()),
         open.bookshelfPower,
         row,
-        infinite
+        infinite,
+        settle
     );
-    if (result === undefined) return undefined;
-
-    open.inputs[WORKSTATION_ITEM] = null;
-    return { stack: result.stack, cost: result.cost };
+    return result === undefined ? undefined : { stack: result.stack, cost: result.cost };
 };
 
 /**
@@ -94,7 +95,7 @@ export const takeEnchantRow = (
  *   the player cannot pay.
  */
 export const takeAnvilResult = (
-    player: WorkstationPlayer,
+    player: Parameters<typeof takeFromAnvil>[1],
     open: OpenBlockContainer,
     registry: EnchantmentRegistry,
     name?: string,

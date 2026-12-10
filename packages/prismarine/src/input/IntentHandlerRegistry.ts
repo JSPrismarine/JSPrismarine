@@ -15,6 +15,32 @@ import { Intents, isIntentKind } from './Intent';
 import type { IntentHandler } from './IntentHandler';
 
 /**
+ * The intents a player acts on the world with, which a dead player's client may still send and
+ * which are then dropped: a blow, a block broken or used, an item used, a move. Respawning, the
+ * chat and the screens are not among them.
+ */
+const ACTS_IN_WORLD: ReadonlySet<IntentKind> = new Set<IntentKind>([
+    'attackEntity',
+    'interactEntity',
+    'mineBlock',
+    'useItemOnBlock',
+    'useItem',
+    'releaseItem',
+    'stab',
+    'dropHeldItem',
+    'pickBlock',
+    'pickEntity',
+    'move',
+    'jump',
+    'moveVehicle',
+    'paddleBoat'
+]);
+
+/** Whether the session's player is dead: in the world with no health left. */
+const isDead = (session: SessionContext['session']): boolean =>
+    session.hasPlayer() && session.getPlayer().getHealth() <= 0;
+
+/**
  * A registered handler, with the kind's lane erased: the registry checks a kind's lane once when
  * it dispatches, and the handler takes the context that lane gives and returns what that lane
  * allows.
@@ -105,6 +131,8 @@ export class IntentHandlerRegistry {
     public handle(intent: Intent, context: SessionContext | InputContext): undefined | void | Promise<void> {
         const handler = this.handlers.get(intent.kind);
         if (handler === undefined) throw new PrismarineInputErrors.NoIntentHandler({ kind: intent.kind });
+        // A client on the death screen still sends what its player did, and the player is dead.
+        if (ACTS_IN_WORLD.has(intent.kind) && isDead(context.session)) return undefined;
         return handler.handle(intent, context);
     }
 

@@ -71,6 +71,7 @@ import type HumanInventory from '../inventory/HumanInventory';
 import { blockContainerOf } from '../inventory/blockContainers';
 import { showContainerLid } from '../inventory/containerLid';
 import { openContainerSlots } from '../inventory/containerStore';
+import { returnToInventory } from '../inventory/returnToInventory';
 import { WindowIds } from '../inventory/WindowIds';
 import { entityContainerNamed } from '../inventory/slotLog';
 import { WindowTypes } from '../inventory/WindowTypes';
@@ -226,6 +227,11 @@ export interface OpenBlockContainer {
     readonly position: Vector3;
     /** The block standing there when it was opened. */
     readonly identifier: string;
+    /**
+     * The world the block stands in, for a screen opened on a block. A request reaches its slots
+     * only while the player is still in that world.
+     */
+    readonly world?: World;
     /** The `Container Type` the client is drawing. */
     readonly screen: WindowTypes;
     /**
@@ -794,6 +800,26 @@ export default class PlayerSession {
     }
 
     /**
+     * Puts what the cursor, the crafting grid and the open window hold back in the inventory,
+     * and drops at the player's feet what does not fit, as closing the window would. None of the
+     * three is in the player's record, so a player leaving with a stack in any of them lost it.
+     */
+    private returnLooseStacks(): void {
+        const player = this.getPlayer();
+        const cursor = player.getInventory().container('cursor');
+        const loose = cursor.stacks();
+        cursor.clear();
+        const open = this.blockContainer;
+        if (open !== undefined) {
+            loose.push(...open.inputs.filter((item) => item !== null));
+            open.inputs.fill(null);
+        }
+
+        const { overflow } = returnToInventory(player, loose);
+        if (overflow.length > 0) this.released(this.world.dropContents(player.getPosition(), overflow));
+    }
+
+    /**
      * The player's half of {@link PlayerSession.leave}: everything {@link PlayerSession.join}
      * claimed is released here and nothing else is. A player that never finished joining has
      * nothing to take down: it was never added to a world or the player list, and announcing its
@@ -815,6 +841,8 @@ export default class PlayerSession {
         };
 
         release(() => this.stopMining());
+        // Before the save: the cursor, the grid and a window's slots are saved nowhere.
+        release(() => this.returnLooseStacks());
 
         // Whether or not they have an XUID: `keyOfPlayer` falls back to the name for an offline
         // player, and this server accepts offline players. The record is built here and written
@@ -1569,6 +1597,7 @@ export default class PlayerSession {
             windowId,
             position: at,
             identifier,
+            world: this.world,
             screen: container.screen,
             inputs: [null, null, null],
             bookshelfPower: 0

@@ -47,8 +47,10 @@ describe('bedrock-anvil', { tags: ['real-data'] }, () => {
         await loopback.until(() => inventory.get(0) !== null, 'the pickaxe never came');
         player.getExperience().setLevel(0);
 
-        const at = new Vector3(2, 0, 2);
-        expect((await loopback.command('setblock 2 0 2 anvil')).ran).toBe(true);
+        // Beside the player, since a screen works only within 8 blocks of its block.
+        const feet = player.getPosition();
+        const at = new Vector3(Math.floor(feet.getX()) + 2, Math.floor(feet.getY()), Math.floor(feet.getZ()) + 2);
+        expect((await loopback.command(`setblock ${at.getX()} ${at.getY()} ${at.getZ()} anvil`)).ran).toBe(true);
         expect(await session.openBlockContainer(at, 'minecraft:anvil')).toBeDefined();
 
         await request(

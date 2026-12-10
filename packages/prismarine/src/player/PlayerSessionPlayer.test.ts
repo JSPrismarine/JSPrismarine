@@ -1,5 +1,5 @@
 import { Vector3 } from '@jsprismarine/math';
-import { DisconnectReason, Gametype } from '@jsprismarine/minecraft';
+import { DisconnectReason, Gametype, WindowTypes } from '@jsprismarine/minecraft';
 import type { MoveMode } from './presenter/SessionPresenter';
 import { describe, expect, it, vi } from 'vitest';
 import type PlayerSession from './PlayerSession';
@@ -166,6 +166,113 @@ describe("PlayerSession's player", () => {
             // The save and the removal come after the event, so a listener still finds the player.
             expect(seen).toEqual(['connect 127.0.0.1', 'disconnect after []']);
             expect(roster).toEqual(['save', 'remove']);
+        });
+
+        it('puts the cursor, the crafting grid and an open window back in the inventory before it saves', async () => {
+            // What the inventory held when the record was built, which is when the save is called.
+            const saved: (string | null)[] = [];
+            const { session, dropped } = fakePlayer({
+                name: 'Leaver',
+                onSave: () => saved.push(inventory.container('inventory').get(0)?.getName() ?? null)
+            });
+            await session.join();
+            const player = session.getPlayer();
+            const inventory = player.getInventory();
+            // A full inventory but for one slot, so one of the three stacks has to fall.
+            for (let slot = 1; slot < inventory.container('inventory').size; slot++) {
+                inventory.container('inventory').set(slot, new Item({ name: 'minecraft:dirt', count: 64 }));
+            }
+            inventory.container('cursor').set(0, new Item({ name: 'minecraft:diamond', count: 3 }));
+            player.getCraftingInput().set(0, new Item({ name: 'minecraft:oak_planks', count: 2 }));
+            session['blockContainer'] = {
+                windowId: 4,
+                position: new Vector3(0, 0, 0),
+                identifier: 'minecraft:anvil',
+                screen: WindowTypes.ANVIL,
+                inputs: [new Item({ name: 'minecraft:iron_sword', count: 1 }), null, null],
+                bookshelfPower: 0
+            };
+
+            await session.leave();
+
+            expect(saved).toEqual(['minecraft:diamond']);
+            expect(inventory.container('cursor').get(0)).toBeNull();
+            expect(player.getCraftingInput().isEmpty()).toBe(true);
+            // The two that did not fit fall rather than vanish.
+            expect(dropped.map((item) => item.getName()).sort()).toEqual([
+                'minecraft:iron_sword',
+                'minecraft:oak_planks'
+            ]);
+        });
+
+        it('saves each loose stack exactly once, however many times they are handed back', async () => {
+            // Every stack the main inventory held, by name and count, when the save was called.
+            let saved: (string | number)[][] = [];
+            const { session, dropped } = fakePlayer({
+                name: 'Leaver',
+                onSave: () => {
+                    saved = inventory
+                        .container('inventory')
+                        .stacks()
+                        .map((item) => [item.getName(), item.count]);
+                }
+            });
+            await session.join();
+            const player = session.getPlayer();
+            const inventory = player.getInventory();
+            const anvilInputs = [new Item({ name: 'minecraft:iron_sword', count: 1 }), null, null];
+            inventory.container('cursor').set(0, new Item({ name: 'minecraft:diamond', count: 3 }));
+            player.getCraftingInput().set(4, new Item({ name: 'minecraft:oak_planks', count: 2 }));
+            session['blockContainer'] = {
+                windowId: 4,
+                position: new Vector3(0, 0, 0),
+                identifier: 'minecraft:anvil',
+                screen: WindowTypes.ANVIL,
+                inputs: anvilInputs,
+                bookshelfPower: 0
+            };
+
+            // Twice: once on its own and once as the leave runs it.
+            session['returnLooseStacks']();
+            await session.leave();
+
+            expect(saved.toSorted()).toEqual([
+                ['minecraft:diamond', 3],
+                ['minecraft:iron_sword', 1],
+                ['minecraft:oak_planks', 2]
+            ]);
+            expect(inventory.container('cursor').get(0)).toBeNull();
+            expect(player.getCraftingInput().isEmpty()).toBe(true);
+            expect(anvilInputs).toEqual([null, null, null]);
+            expect(dropped).toEqual([]);
+        });
+
+        it('hands nothing back after a death dropped the loose stacks', async () => {
+            const { session, player, dropped } = fakePlayer({ gameRules: { keepinventory: false } });
+            const inventory = player.getInventory();
+            const anvilInputs = [new Item({ name: 'minecraft:iron_sword', count: 1 }), null, null];
+            inventory.container('cursor').set(0, new Item({ name: 'minecraft:apple' }));
+            player.getCraftingInput().set(0, new Item({ name: 'minecraft:oak_planks' }));
+            session['blockContainer'] = {
+                windowId: 4,
+                position: new Vector3(0, 0, 0),
+                identifier: 'minecraft:anvil',
+                screen: WindowTypes.ANVIL,
+                inputs: anvilInputs,
+                bookshelfPower: 0
+            };
+            const actor = session.getActor();
+            if (actor === undefined) throw new TypeError('the player has no actor');
+            await session['dropOnDeath'](actor);
+            const droppedAtDeath = dropped.map((item) => item.getName()).toSorted();
+
+            session['returnLooseStacks']();
+
+            expect(droppedAtDeath).toEqual(['minecraft:apple', 'minecraft:iron_sword', 'minecraft:oak_planks']);
+            expect(dropped.map((item) => item.getName()).toSorted()).toEqual(droppedAtDeath);
+            expect(inventory.container('inventory').stacks()).toEqual([]);
+            expect(inventory.container('cursor').get(0)).toBeNull();
+            expect(player.getCraftingInput().isEmpty()).toBe(true);
         });
 
         it('joins the chat fan-out under its key, which disable leaves', async () => {

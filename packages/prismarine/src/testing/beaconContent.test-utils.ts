@@ -68,6 +68,11 @@ export const beaconWorld = (layers: number) => {
         })
     });
     const world = stub<World>({
+        // The beacon itself, at the top of its pyramid, which a screen open on it checks is still there.
+        loadedBlockAt: (x, y, z) => ({
+            name: x === BEACON_AT.x && y === BEACON_AT.y && z === BEACON_AT.z ? 'minecraft:beacon' : nameAt(x, y, z),
+            states: {}
+        }),
         loadedBlock: (x, y, z) => {
             const name = nameAt(x, y, z);
             return stub<Block>({ getName: () => name, getLightFilter: () => (name === 'minecraft:air' ? 0 : 15) });

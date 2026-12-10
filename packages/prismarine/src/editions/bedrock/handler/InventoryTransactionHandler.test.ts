@@ -134,6 +134,8 @@ const fake = (
     const components = new PlayerComponents(new Attributes(Attributes.getPlayerDefaults()), () => {});
     const player = stubPlayerPort({
         gamemode,
+        // Alive, since a dead player's world intents are dropped.
+        getHealth: () => 20,
         getRuntimeId: () => runtimeId,
         getPosition: () => new Position(0, 64, 0, world),
         getInventory: () => inventory,
@@ -189,6 +191,7 @@ const fake = (
     const session = stub<PlayerSession>({
         runtimeId,
         identity: identityNamed('tester'),
+        hasPlayer: () => true,
         getPlayer: () => player,
         getActor: () => actor,
         getWorld: () => world,

@@ -1,4 +1,4 @@
-import CraftingInput from '../../crafting/CraftingInput';
+import { returnToInventory } from '../../inventory/returnToInventory';
 import type { Item } from '../../item/Item';
 import type { InputContext, InputStep } from '../../player/context/HandlerContext';
 import type PlayerSession from '../../player/PlayerSession';
@@ -64,35 +64,15 @@ export default class CloseContainerHandler implements IntentHandler<'closeContai
      */
     private emptyCraftingGrid(session: PlayerSession, windowItems: readonly Item[], step: InputStep): void {
         const player = session.getPlayer();
-        const craftingInput = player.getCraftingInput();
-        if (craftingInput.isEmpty() && windowItems.length === 0) return;
+        if (player.getCraftingInput().isEmpty() && windowItems.length === 0) return;
 
-        const inventory = player.getInventory().container('inventory');
-        const before = [...inventory.items()];
-        const overflow: Item[] = [];
-
-        for (const item of windowItems) {
-            const left = inventory.add(item);
-            if (left > 0) overflow.push(item.withCount(left));
-        }
-
-        for (let slot = 0; slot < CraftingInput.SLOTS; slot++) {
-            const item = craftingInput.get(slot);
-            if (!item) continue;
-
-            const left = inventory.add(item);
-            // A copy of the stack, so what falls keeps its enchantments, name and durability.
-            if (left > 0) overflow.push(item.withCount(left));
-
-            craftingInput.set(slot, null);
-        }
+        const { overflow, putBack } = returnToInventory(player, windowItems);
 
         // The world puts the stacks on the ground before its promise settles, so they are part
         // of this input's unit; the promise is handed over only so a failure is reported.
         if (overflow.length > 0) step.output(session.getWorld().dropContents(player.getPosition(), overflow));
 
         // Each slot a stack went back into holds a new stack, which the player is shown apart.
-        const putBack = inventory.items().flatMap((item, slot) => (item === before[slot] ? [] : [slot]));
         step.output(session.sendInventory(putBack));
     }
 }

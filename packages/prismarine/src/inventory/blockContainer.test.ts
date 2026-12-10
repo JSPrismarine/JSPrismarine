@@ -999,7 +999,8 @@ describe('a block container a player can put things in', () => {
 
     it('gives each player their own ender chest from the same block', async () => {
         const scene = await buildScene('ender');
-        const { server, world, level } = scene;
+        const { server, world, level, blocks } = scene;
+        blocks.setBlock(CHEST, 'minecraft:ender_chest');
         const first = buildPlayer(world, server, 'First');
         const second = buildPlayer(world, server, 'Second');
 

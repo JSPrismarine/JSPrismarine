@@ -64,6 +64,8 @@ export interface FakePlayerOptions {
     readonly gameRules?: Readonly<Record<string, boolean | number>>;
     /** Gives the player a Java client, which is sent its packets through this, rather than a Bedrock one. */
     readonly java?: JavaSend;
+    /** Called as the world saves the player, so a test can read what the record would hold. */
+    readonly onSave?: () => void;
 }
 
 /**
@@ -82,7 +84,8 @@ export const fakePlayer = ({
     worlds: others = [],
     name = 'Tester',
     gameRules = {},
-    java
+    java,
+    onSave
 }: FakePlayerOptions = {}) => {
     const sent: any[] = [];
     /** Every stack the world was asked to drop, in order. */
@@ -247,7 +250,10 @@ export const fakePlayer = ({
         sendStatusEffect: async () => {},
         sendActorSound: async (_entity, sound) => void actorSounds.push(sound),
         playNamedSoundAt: (_position, sound) => void namedSounds.push(sound),
-        savePlayerData: async () => void roster.push('save'),
+        savePlayerData: async () => {
+            roster.push('save');
+            onSave?.();
+        },
         updateBlockCracking: async (mining) => {
             cracked.push(mining);
             return mined.stays;

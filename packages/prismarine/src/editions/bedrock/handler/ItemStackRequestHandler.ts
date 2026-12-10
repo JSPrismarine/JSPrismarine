@@ -156,7 +156,11 @@ const slotIn = (
     // value every one of them was out of range, and nothing could be crafted at all.
     if (containerId === ContainerUiId.CRAFTING_INPUT) {
         const located = CraftingInput.locate(info.slotId);
-        return located === null ? null : { store: 'grid', index: located.index, grid: located.size, label };
+        if (located === null) return null;
+        // A table's nine are there only while a crafting table is open; otherwise a player could
+        // craft three by three recipes from the inventory.
+        if (located.size === CraftingInput.LARGE && screen !== WindowTypes.WORKBENCH) return null;
+        return { store: 'grid', index: located.index, grid: located.size, label };
     }
 
     // One slot, and the slot id is not worth checking: the client numbers it zero and there is

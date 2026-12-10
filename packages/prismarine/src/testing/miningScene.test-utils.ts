@@ -124,7 +124,9 @@ export const miningScene = (
         getPosition: () => new Position(0, 0, 0, world),
         getInventory: () => stub<HumanInventory>({ equipment: () => PICKAXE }),
         getComponents: () => components,
-        getStatusEffects: () => effects
+        getStatusEffects: () => effects,
+        // Alive, since a dead player's world intents are dropped.
+        getHealth: () => 20
     });
     // The runtime's answer for a player in no store: each input lands on the components.
     const inputs = stub<EntityRuntime>({
@@ -162,6 +164,7 @@ export const miningScene = (
         session: stub<PlayerSession>({
             runtimeId: SELF,
             identity: identityNamed('tester'),
+            hasPlayer: () => true,
             getPlayer: () => player,
             getWorld: () => world,
             inputs: () => inputs,

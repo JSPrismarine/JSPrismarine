@@ -228,6 +228,9 @@ const ENCHANTED_BOOK = 'minecraft:enchanted_book';
  *
  * @param infinite - Whether the player has infinite materials, which a
  *   creative player has.
+ * @param settle - Runs the charge: the levels, the seed's reroll and the
+ *   `enchanted_item` trigger. By default it runs them at once. A caller that
+ *   may still refuse the take passes its own and runs them once it will not.
  * @returns Undefined when the row is empty, the player cannot pay, or the
  *   draw produced nothing.
  * @javaSee EnchantmentMenu.clickMenuButton
@@ -240,26 +243,29 @@ export const takeEnchantingRow = (
     seed: number,
     bookshelfPower: number,
     row: number,
-    infinite = false
+    infinite = false,
+    settle: (charge: () => void) => void = (charge) => charge()
 ): EnchantingResult | undefined => {
     const rows = enchantingRows(registry, stack, seed, bookshelfPower);
     const chosen = rows[row];
     if (!chosen || chosen.cost <= 0 || chosen.picks.length === 0) return undefined;
 
     const holder = player.getExperience();
-    const level = Math.trunc(holder.getLevel());
-    if (level < chosen.cost && !infinite) return undefined;
+    if (Math.trunc(holder.getLevel()) < chosen.cost && !infinite) return undefined;
     const spent = row + 1;
-    if (level - spent < 0) holder.setProgress(0);
-    holder.setLevel(Math.max(0, level - spent));
 
     const levels = new Map(stack.getEnchantments());
     for (const pick of chosen.picks) levels.set(pick.enchantment, pick.level);
 
     const base = stack.getName() === BOOK_ITEM ? bookAsEnchanted(stack) : stack;
     const enchanted = base.withEnchantments(levels);
-    rerollEnchantmentSeed(player.keyed());
-    advancementEnchantedItem(player, enchanted, spent);
+    settle(() => {
+        const level = Math.trunc(holder.getLevel());
+        if (level - spent < 0) holder.setProgress(0);
+        holder.setLevel(Math.max(0, level - spent));
+        rerollEnchantmentSeed(player.keyed());
+        advancementEnchantedItem(player, enchanted, spent);
+    });
 
     return { stack: enchanted, cost: spent };
 };

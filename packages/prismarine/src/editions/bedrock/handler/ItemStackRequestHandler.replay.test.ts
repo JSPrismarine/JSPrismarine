@@ -1,5 +1,7 @@
 import { item_table as ItemTable } from '@jsprismarine/bedrock-data';
 import type { Logger } from '@jsprismarine/logger';
+import { Vector3 } from '@jsprismarine/math';
+import { WindowTypes } from '@jsprismarine/minecraft';
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -13,6 +15,7 @@ import { stub } from '../../../testing/stub.test.helper';
 import { serverInputContext } from '../../../testing/serverInputContext.test.helper';
 import type { World } from '../../../world/World';
 import type PlayerSession from '../../../player/PlayerSession';
+import type { OpenBlockContainer } from '../../../player/PlayerSession';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
 import ItemStackRequestPacket from '@jsprismarine/protocol/bedrock/packet/ItemStackRequestPacket';
 import ItemStackResponsePacket from '@jsprismarine/protocol/bedrock/packet/ItemStackResponsePacket';
@@ -173,9 +176,25 @@ const replay = async () => {
 
     const sent: NetworkPacket[] = [];
     const craftingInput = new CraftingInput();
-    const world = stub<World>({ dropContents: async () => {}, dropFromPlayer: async () => {} });
+    const world = stub<World>({
+        dropContents: async () => {},
+        dropFromPlayer: async () => {},
+        loadedBlockAt: () => ({ name: 'minecraft:crafting_table', states: {} })
+    });
+    // The player crafted at a table, whose nine grid slots are refused with no table open. The
+    // recording does not say when the screen opened, so the replay keeps one open throughout:
+    // nothing else in it reads the open screen.
+    const table: OpenBlockContainer = {
+        windowId: 1,
+        position: new Vector3(0, 0, 0),
+        identifier: 'minecraft:crafting_table',
+        screen: WindowTypes.WORKBENCH,
+        inputs: [null, null, null],
+        bookshelfPower: 0
+    };
     const session = stub<PlayerSession>({
-        getOpenBlockContainer: () => undefined,
+        getOpenBlockContainer: () => table,
+        getPosition: () => table.position,
         getPlayer: () => stubPlayerPort({ getInventory: () => inventory, getCraftingInput: () => craftingInput }),
         getServer: () => server,
         getWorld: () => world,

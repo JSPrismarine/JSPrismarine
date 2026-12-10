@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 import { inputContext, sessionContext } from '../testing/handlerContext.test.helper';
 import { identityNamed } from '../testing/sessionIdentity.test.helper';
+import { stubPlayerPort } from '../testing/playerPort.test.helper';
 import { stub } from '../testing/stub.test.helper';
 import type PlayerSession from '../player/PlayerSession';
 import { INTENT_KINDS } from './Intent';
+import type { Intent } from './Intent';
 import { IntentHandlerRegistry } from './IntentHandlerRegistry';
 
 const session = () => stub<PlayerSession>({ identity: identityNamed('tester') });
@@ -104,6 +106,50 @@ describe('IntentHandlerRegistry', () => {
         registry.handle({ kind: 'openInventory' }, context);
 
         expect(order).toEqual(['built-in', 'plugin']);
+    });
+
+    it('drops what a dead player does to the world, and lets it respawn', () => {
+        const registry = new IntentHandlerRegistry(new Logger());
+        const ran: string[] = [];
+        const record = (kind: string) => ({
+            handle: () => {
+                ran.push(kind);
+                return undefined;
+            }
+        });
+        registry.register('attackEntity', record('attackEntity'));
+        registry.register('mineBlock', record('mineBlock'));
+        registry.register('respawn', record('respawn'));
+        registry.register('pressRespawn', record('pressRespawn'));
+        let health = 0;
+        const { context } = inputContext(
+            stub<PlayerSession>({
+                identity: identityNamed('tester'),
+                hasPlayer: () => true,
+                getPlayer: () => stubPlayerPort({ getHealth: () => health })
+            })
+        );
+        const intents: Intent[] = [
+            { kind: 'attackEntity', target: 1n },
+            {
+                kind: 'mineBlock',
+                step: 'start',
+                position: { x: 0, y: 0, z: 0 },
+                face: 0,
+                serverTimed: false,
+                breaksIfInstant: false
+            },
+            { kind: 'respawn' },
+            { kind: 'pressRespawn' }
+        ];
+
+        for (const intent of intents) registry.handle(intent, context);
+        expect(ran).toEqual(['respawn', 'pressRespawn']);
+
+        health = 20;
+        ran.length = 0;
+        for (const intent of intents) registry.handle(intent, context);
+        expect(ran).toEqual(['attackEntity', 'mineBlock', 'respawn', 'pressRespawn']);
     });
 
     it('registers an appended handler outright when the kind has none yet', () => {

@@ -76,6 +76,8 @@ const fake = ({ serverAuthoritativeBreaking = false, changingDimension = false, 
     const components = new PlayerComponents(new Attributes(Attributes.getPlayerDefaults()), () => {});
     const player = stubPlayerPort({
         gamemode: Gametype.SURVIVAL,
+        // Alive, since a dead player's world intents are dropped.
+        getHealth: () => 20,
         getPosition: () => new Position(0, 64, 0, world),
         isOnGround: () => groundState,
         // The crack animation reads the held item, so the break time is the
@@ -98,6 +100,7 @@ const fake = ({ serverAuthoritativeBreaking = false, changingDimension = false, 
     const session = stub<PlayerSession>({
         runtimeId: 1n,
         identity: identityNamed('tester'),
+        hasPlayer: () => true,
         getPlayer: () => player,
         getWorld: () => world,
         inputs: () => inputs,
@@ -222,7 +225,11 @@ describe('PlayerAuthInputHandler', () => {
             headYaw: 0,
             onGround: false
         };
-        const store = stub<StorePlayer>({ getPosition: () => pose.position, isOnGround: () => pose.onGround });
+        const store = stub<StorePlayer>({
+            getPosition: () => pose.position,
+            isOnGround: () => pose.onGround,
+            getHealth: () => 20
+        });
         Object.defineProperties(store, {
             pitch: { get: () => pose.pitch },
             yaw: { get: () => pose.yaw },
@@ -232,6 +239,7 @@ describe('PlayerAuthInputHandler', () => {
         const session = stub<PlayerSession>({
             runtimeId: 7n,
             identity: identityNamed('tester'),
+            hasPlayer: () => true,
             getPlayer: () => store,
             getWorld: () => world,
             getViewPosition: () => pose.position,
