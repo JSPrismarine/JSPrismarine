@@ -614,7 +614,9 @@ public final class DumpCircuitVectors {
 
         /** Never called; it exists because the compiler needs a constructor to chain to. */
         private CircuitLevel() {
-            super(null, null, null, null, null, null, false, 0L, null, false);
+            // run.mjs fills the arguments in from this release's constructor; see
+            // packages/bedrock-data/utils/java/superArguments.ts.
+            super(JSP_SUPER_ARGUMENTS_SERVER_LEVEL);
         }
 
         void reset() {

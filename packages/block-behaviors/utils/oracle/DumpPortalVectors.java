@@ -239,7 +239,9 @@ public final class DumpPortalVectors {
 
         @SuppressWarnings("unused")
         private Layout() {
-            super(null, null, null, null, null, null, false, 0L, null, false);
+            // run.mjs fills the arguments in from this release's constructor; see
+            // packages/bedrock-data/utils/java/superArguments.ts.
+            super(JSP_SUPER_ARGUMENTS_SERVER_LEVEL);
         }
 
         static Layout allocate(Dimension dimension, WorldBorder border) throws ReflectiveOperationException {
