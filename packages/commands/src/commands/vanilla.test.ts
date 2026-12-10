@@ -172,7 +172,8 @@ describe('the command set', () => {
         // 1.26.70 blocks and items, and whose game rules add `invisiblearmor`.
         // Each command's permission level then came from the table, which puts `/kick` and
         // `/reload` at 1, `/op` and `/place` at 2 and `/transfer` at 4.
-        expect(digest).toBe('8e39995de542e4fc59ebaf29213dbba7e00c1803');
+        // `/aimassist` then joined the Bedrock-only commands.
+        expect(digest).toBe('1e4b8a1f7562a9e37a229cc8440a62834d10d6a6');
     });
 
     it("keeps the Java command graph and usage strings at Java 26.3's baseline", () => {
