@@ -255,6 +255,24 @@ const blockOf = (at: Vector3): BlockPosition => ({
     z: Math.floor(at.getZ())
 });
 
+/**
+ * A nether route whose target is held inside the destination's world border, as Java holds the
+ * scaled position before it searches for a portal or creates one. Each step that reads the
+ * target, from loading the chunks to landing, reads this one.
+ *
+ * @javaSee NetherPortalBlock.getPortalDestination
+ */
+const withinBorder = (route: NetherRoute, to: World): NetherRoute => {
+    const { x, y, z } = to
+        .getWorldBorder()
+        .clampToBounds(route.target.getX(), route.target.getY(), route.target.getZ());
+    return { ...route, target: new Vector3(x, y, z) };
+};
+
+/** A route as it reaches the destination: a nether one held inside its world border. */
+const routeInto = (route: TripRoute, to: World): TripRoute =>
+    route.kind === 'nether' ? withinBorder(route, to) : route;
+
 /** Where the traveler's body starts: a player's position is its eyes, everything else's its feet. */
 const feetOf = (entity: StoreActor): Vector3 => {
     const at = entity.getPosition();
@@ -645,12 +663,14 @@ export class DimensionTravel {
      * take suffocation damage until the trip landed. Above the build height there is no block to
      * stand in, and the teleport that closes the change moves them to the portal.
      */
-    private netherWaitingArrival(route: NetherRoute, to: World): Arrival {
+    private netherWaitingArrival(unclamped: NetherRoute, to: World): Arrival {
         const dimension = to.getDimension();
         const top = dimension.minY + dimension.height;
+        const route = withinBorder(unclamped, to);
+        const { target } = route;
         return {
             world: to,
-            position: new Vector3(route.target.getX(), top, route.target.getZ()),
+            position: new Vector3(target.getX(), top, target.getZ()),
             yaw: route.yaw,
             pitch: route.pitch
         };
@@ -855,9 +875,9 @@ export class DimensionTravel {
 
     /** The destination of a trip once it can land without waiting, or undefined. */
     private readyDestination(trip: PortalTrip): World | undefined {
-        const { route } = trip;
-        const to = trip.from.getLevel().readyWorld(route.to);
+        const to = trip.from.getLevel().readyWorld(trip.route.to);
         if (to === undefined) return undefined;
+        const route = routeInto(trip.route, to);
         if (route.kind === 'nether' && this.exitPortalIn(to, route) !== undefined) return to;
         return chunksOf(route).every(({ x, z }) => to.getLoadedChunk(x, z) !== null) ? to : undefined;
     }
@@ -877,8 +897,9 @@ export class DimensionTravel {
             await level.prepareWorld(route.to);
             const to = level.readyWorld(route.to);
             if (to === undefined || trip.released) return;
-            if (route.kind === 'nether' && this.exitPortalIn(to, route) !== undefined) return;
-            to.chunkTickets().request(trip.ticket, chunksOf(route));
+            const inside = routeInto(route, to);
+            if (inside.kind === 'nether' && this.exitPortalIn(to, inside) !== undefined) return;
+            to.chunkTickets().request(trip.ticket, chunksOf(inside));
         })
             .catch((error: unknown) => {
                 this.server.getLogger().error(`Failed to prepare ${route.to} for a trip from ${trip.from.getName()}`);
@@ -892,10 +913,13 @@ export class DimensionTravel {
         this.preparing.add(preparing);
     }
 
-    /** The portal a nether trip arrives in among the destination's loaded chunks, if one stands there. */
+    /**
+     * The portal a nether trip arrives in among the destination's loaded chunks and inside its
+     * world border, if one stands there. `route` is the one {@link withinBorder} held inside it.
+     */
     private exitPortalIn(to: World, route: NetherRoute): PortalRectangle | undefined {
         const lookup: BlockLookup = (at) => to.loadedBlockAt(at.x, at.y, at.z);
-        return findExitPortal(to.getPortalIndex(), lookup, route.target, route.searchRadius);
+        return findExitPortal(to.getPortalIndex(), lookup, route.target, route.searchRadius, to.getWorldBorder());
     }
 
     /**
@@ -918,7 +942,9 @@ export class DimensionTravel {
     }
 
     /** `NetherPortalBlock.getPortalDestination` and `getExitPortal`, with Bedrock's player-only creation. */
-    private throughNetherPortal(route: NetherRoute, to: World): PortalArrival | undefined {
+    private throughNetherPortal(unclamped: NetherRoute, to: World): PortalArrival | undefined {
+        const border = to.getWorldBorder();
+        const route = withinBorder(unclamped, to);
         let destination = this.exitPortalIn(to, route);
         let createdPortal = false;
         if (destination === undefined) {
@@ -926,7 +952,12 @@ export class DimensionTravel {
             if (!route.player) return undefined;
             const actions = this.server.getContent().world.blockWorld.at(to.getDimension().name, to.getLevel().name);
             // A dimension too short for a forced portal gets none, and the trip fails as Java's does.
-            destination = createNetherPortal(actions, blockOf(route.target), route.axis, to.getDimension())?.rectangle;
+            destination = createNetherPortal(actions, blockOf(route.target), route.axis, to.getDimension(), {
+                minX: border.getMinX(),
+                maxX: border.getMaxX(),
+                minZ: border.getMinZ(),
+                maxZ: border.getMaxZ()
+            })?.rectangle;
             if (destination === undefined) return undefined;
             createdPortal = true;
         }

@@ -63,6 +63,14 @@ describe('WorldBorder', () => {
         expect(border.isBoxWithinBounds({ minX: 7.5, minZ: 0, maxX: 8.1, maxZ: 0.6 })).toBe(false);
     });
 
+    it('holds a point to the block inside the border nearest it, as a portal target is held', () => {
+        const border = new WorldBorder();
+        border.setCenter(0.5, 0.5);
+        border.setSize(16);
+        expect(border.clampToBounds(100.7, 64.2, -50)).toEqual({ x: 8, y: 64, z: -8 });
+        expect(border.clampToBounds(3.5, 70, 2)).toEqual({ x: 3, y: 70, z: 2 });
+    });
+
     it('hurts past the buffer, a point for each block times the damage, at least 1', () => {
         const border = new WorldBorder();
         border.setCenter(0, 0);

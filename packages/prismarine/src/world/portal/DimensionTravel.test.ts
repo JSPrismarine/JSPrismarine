@@ -449,6 +449,39 @@ describe('Where a trip lands', () => {
             await scene.level.disable();
         }, 60_000);
 
+        it("arrives in no portal outside the Nether's world border, however near", async () => {
+            const scene = await buildScene();
+            // A border 32 wide around 0, 0 ends at x 16, so the portal at 40 stands outside it.
+            scene.nether.getWorldBorder().setSize(32);
+            await lightPortal(scene.overworld, new Vector3(80, 64, 0), 'x');
+            await lightPortal(scene.nether, new Vector3(40, 70, 0), 'x');
+
+            const item = itemAt(scene.overworld, new Vector3(80.5, 64, 0.5));
+            const arrival = await resolveTrip(scene.travel, item, portalAt(scene.overworld, new Vector3(80, 64, 0)));
+
+            // An item builds no portal of its own, so with the one outside left out it stays.
+            expect(arrival).toBeUndefined();
+
+            await scene.level.disable();
+        });
+
+        it("loads the chunks around the target held inside the Nether's world border, not the scaled one", async () => {
+            const scene = await buildScene();
+            scene.nether.getWorldBorder().setSize(32);
+            await lightPortal(scene.overworld, new Vector3(800, 64, 0), 'x');
+
+            // 800 / 8 is 100, in chunk 6; the border holds the target at x 15, in chunk 0.
+            const item = itemAt(scene.overworld, new Vector3(800.5, 64, 0.5));
+            expect(scene.travel.depart(item, portalAt(scene.overworld, new Vector3(800, 64, 0)))).toBe(true);
+            await scene.travel.prepared();
+
+            const tickets = scene.nether.chunkTickets();
+            expect(tickets.holds(0, 0)).toBe(true);
+            expect(tickets.holds(6, 0)).toBe(false);
+
+            await scene.level.disable();
+        });
+
         it('answers nothing for a block that is no portal', async () => {
             const scene = await buildScene();
             const item = itemAt(scene.overworld, new Vector3(0.5, 64, 0.5));

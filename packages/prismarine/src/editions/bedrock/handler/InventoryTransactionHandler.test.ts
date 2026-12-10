@@ -26,6 +26,7 @@ import { Dimensions } from '../../../world/DimensionType';
 import type { Level } from '../../../world/Level';
 import { Position } from '../../../world/Position';
 import type { World } from '../../../world/World';
+import { WorldBorder } from '../../../world/WorldBorder';
 import type Chunk from '../../../world/chunk/Chunk';
 import type PlayerSession from '../../../player/PlayerSession';
 import type {
@@ -108,6 +109,7 @@ const fake = (
             return true;
         },
         resendBlock: (x, y, z) => void resent.push(`${x},${y},${z}`),
+        getWorldBorder: () => new WorldBorder(),
         getActor: (runtimeId) => (runtimeId === 42n ? zombie : null),
         getEntityStore: () => new EntityStore(),
         // Every chunk is loaded but those past x 1000, so a break there finds none.

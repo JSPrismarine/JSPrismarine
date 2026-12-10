@@ -30,6 +30,7 @@ import type { ShownPlayer } from '../../../world/ShownPlayer';
 import BlockPosition from '../../../world/BlockPosition';
 import { Position } from '../../../world/Position';
 import type { World } from '../../../world/World';
+import { WorldBorder } from '../../../world/WorldBorder';
 import type Chunk from '../../../world/chunk/Chunk';
 import type PlayerSession from '../../../player/PlayerSession';
 import type { Arrival } from '../../../player/PlayerSession';
@@ -58,6 +59,7 @@ const fake = ({ serverAuthoritativeBreaking = false, changingDimension = false, 
             void calls.push(`hit ${position.getX()},${position.getY()},${position.getZ()} face ${face}`),
         // Every chunk is loaded, and every block in it is stone.
         getLoadedChunk: () => stub<Chunk>({}),
+        getWorldBorder: () => new WorldBorder(),
         loadedBlockAt: () => ({ name: 'minecraft:stone', states: {} }),
         // A block that gives way at once, so a predicted break needs no mining timed first,
         // which is why `startBlockCracking` below starts none.

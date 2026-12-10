@@ -10,6 +10,7 @@
  * Everything goes through the real loaders, the real component registry and
  * the real goal and brain packages. Nothing here is a mock of the runtime.
  */
+import type { WorldBorder } from '../../world/WorldBorder';
 import type { LevelSoundEvent } from '@jsprismarine/minecraft';
 import { BlockPalette, BlockStateModel } from '@jsprismarine/blocks';
 import type { BlockProjectileHitEvent } from '@jsprismarine/blocks';
@@ -531,6 +532,8 @@ export class TestEntityWorld {
     public biomeTags: readonly string[] = ['minecraft:plains'];
     /** The weather, which a test changes between ticks; clear by default. */
     public weather: 'clear' | 'rain' | 'thunder' = 'clear';
+    /** The world border the host reports, none by default. */
+    public worldBorder: WorldBorder | undefined;
     /** The world difficulty, which a test changes between ticks. */
     public difficulty: Difficulty;
     /**
@@ -683,6 +686,7 @@ export class TestEntityWorld {
      */
     public get host(): EntityHostFacts {
         return {
+            worldBorder: () => this.worldBorder,
             players: () => {
                 this.playerListReads += 1;
                 return this.players;

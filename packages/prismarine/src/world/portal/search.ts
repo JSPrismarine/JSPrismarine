@@ -22,6 +22,7 @@ import type { BlockPosition, BlockStateValue } from '@jsprismarine/blocks';
 import { Vector3 } from '@jsprismarine/math';
 
 import type { PortalIndex } from './PortalIndex';
+import type { WorldBorder } from '../WorldBorder';
 
 /** A block as the search reads one: the same shape `World.loadedBlockAt` answers. */
 export interface IndexedBlock {
@@ -208,18 +209,20 @@ export const exitYaw = (yaw: number, from: PortalAxis, to: PortalAxis): number =
 
 /**
  * The portal a trip arrives in: the one around the nearest indexed portal block within the
- * search radius.
+ * search radius, and inside the destination's world border when one is given.
  *
  * @param target - The scaled destination block, from `scalePosition`.
+ * @param border - The destination's world border, outside which no portal is arrived in.
  * @returns The rectangle, or undefined when no portal is within the radius.
  */
 export const findExitPortal = (
     index: PortalIndex,
     blockAt: BlockLookup,
     target: Vector3,
-    radius: number
+    radius: number,
+    border?: Pick<WorldBorder, 'isWithinBounds'>
 ): PortalRectangle | undefined => {
-    const hit = index.closest(target, radius);
+    const hit = index.closest(target, radius, border);
     if (hit === undefined) return undefined;
     return portalRectangleAround(blockAt, { x: hit.getX(), y: hit.getY(), z: hit.getZ() });
 };

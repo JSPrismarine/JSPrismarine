@@ -20,6 +20,7 @@ import type { VillagerRaidEffect, VillagerRaidState } from '@jsprismarine/entity
 import type { StatusEffectInput } from '../StatusEffect';
 import type { PlayerMining } from '../playerComponents';
 import type { DeathStage } from '../../world/changelog/ChangeEntry';
+import type { WorldBorder } from '../../world/WorldBorder';
 import type { ShownPlayerEvent } from '../../player/presenter/SessionPresenter';
 import type { DataEntity } from './DataEntity';
 import type { DamageIntent } from './damagePipeline';
@@ -90,6 +91,11 @@ export interface PlayerHands {
 export interface EntityHostFacts {
     /** Every player in the dimension. */
     players(): readonly ContentEntity[];
+    /**
+     * The world border of the dimension, which hurts a player outside it. Left out, nothing is
+     * hurt for standing anywhere.
+     */
+    worldBorder?(): Pick<WorldBorder, 'damageAt'> | undefined;
     /** One player in the dimension by runtime id, when the host can index players directly. */
     playerById?(id: number): ContentEntity | undefined;
     /** A live player's full entity-filter view, or undefined when the player has left. */
