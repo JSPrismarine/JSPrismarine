@@ -39,8 +39,8 @@ it becomes the default and the preview goes, until the next cycle's first snapsh
 
 | What                 | Value                                                       |
 | -------------------- | ----------------------------------------------------------- |
-| Pinned preview       | <!-- fact:java.preview.version -->none<!-- /fact -->        |
-| Its data pack format | <!-- fact:java.preview.dataPackFormat -->none<!-- /fact --> |
+| Pinned preview       | <!-- fact:java.preview.version -->26.4.1-rc-1<!-- /fact -->        |
+| Its data pack format | <!-- fact:java.preview.dataPackFormat -->129.0<!-- /fact --> |
 
 A preview is for testing. Mojang changes snapshot data from week to week, and the pin moves with
 it, so a world saved under a preview may refuse to open under the release that follows (see
@@ -63,7 +63,7 @@ preview is pinned:
 
 ```json
 {
-    "content-java-version": "26.4"
+    "content-java-version": "26.4.1-rc-1"
 }
 ```
 

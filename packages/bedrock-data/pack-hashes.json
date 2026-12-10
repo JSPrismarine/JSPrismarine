@@ -102,6 +102,12 @@
             "server.jar": "1b7108022d738aa558ae4834cc361f9fc0082f63b9d4962f21b191866e62465d"
         }
     },
+    "java-server/26.4.1-rc-1": {
+        "version": "26.4.1-rc-1",
+        "entries": {
+            "server.jar": "d0e9aec7d3c763c897e1c525defab84d205b0f1e0b7bf262d6f76a7cebb1a213"
+        }
+    },
     "vanilla-mcdoc": {
         "version": "425ed21ad8cf5fceef19904e4973118c55b4d2bf",
         "entries": {
