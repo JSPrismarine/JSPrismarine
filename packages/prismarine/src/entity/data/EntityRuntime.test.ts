@@ -3355,12 +3355,24 @@ describe('EntityRuntime', () => {
         });
 
         it('runs no goals for an entity whose definition declares none', () => {
-            const { runtime } = runtimeOf();
+            // Not a vanilla type: Java decides a vanilla mob's goals, whatever its file declares.
+            const { runtime } = entityFixture(
+                new TestEntityWorld(),
+                {},
+                {
+                    'jsprismarine:still': {
+                        components: {
+                            'minecraft:health': { value: 10, max: 10 },
+                            'minecraft:collision_box': { width: 0.9, height: 1.4 }
+                        }
+                    }
+                }
+            );
 
-            const cow = runtime.spawn('minecraft:cow', GROUND);
+            const still = runtime.spawn('jsprismarine:still', GROUND);
             runtime.tick(1);
 
-            expect(cow?.instance.goals.names()).toEqual([]);
+            expect(still?.instance.goals.names()).toEqual([]);
         });
     });
 
