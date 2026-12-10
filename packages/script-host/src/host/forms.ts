@@ -32,8 +32,14 @@ export interface PlainObject {
 /** Whether a copied value is an object, not a list or a primitive. */
 const isPlainObject = (value: PlainValue | undefined): value is PlainObject => isRecord(value) && !Array.isArray(value);
 
-/** The TypeError the binding throws for an argument that is neither a string nor a `RawMessage`. */
-const notTextError = (argument: number): TypeError => new ScriptHostErrors.TextConversionFailed({ argument });
+/**
+ * The TypeError the binding throws for an argument that is neither a string nor a `RawMessage`.
+ * @param target - How BDS's error names the argument, from `ScriptCall.argument`.
+ */
+const notTextError = (target: string): TypeError => new ScriptHostErrors.TextConversionFailed({ target });
+
+/** How BDS's errors name each argument of the builder call, by its index. */
+export type ArgumentTarget = (index: number) => string;
 
 /**
  * One `RawMessage` as BDS turns it into JSON, or null when it holds nothing. A non-empty
@@ -42,14 +48,14 @@ const notTextError = (argument: number): TypeError => new ScriptHostErrors.TextC
  * of strings becomes a `rawtext` of texts, and an empty one is left out.
  * @throws {TypeError} When a part is not of a `RawMessage` property's type.
  */
-const rawMessagePart = (message: PlainValue, argument: number): BdsJsonObject | null => {
-    if (!isPlainObject(message)) throw notTextError(argument);
+const rawMessagePart = (message: PlainValue, target: string): BdsJsonObject | null => {
+    if (!isPlainObject(message)) throw notTextError(target);
     const { rawtext, translate, text, score } = message;
     if (rawtext !== undefined && rawtext !== null) {
-        if (!Array.isArray(rawtext)) throw notTextError(argument);
+        if (!Array.isArray(rawtext)) throw notTextError(target);
         if (rawtext.length > 0) {
             const parts = rawtext
-                .map((part: PlainValue) => rawMessagePart(part, argument))
+                .map((part: PlainValue) => rawMessagePart(part, target))
                 .filter((part): part is BdsJsonObject => part !== null);
             return { rawtext: parts.length === 0 ? null : parts };
         }
@@ -59,12 +65,12 @@ const rawMessagePart = (message: PlainValue, argument: number): BdsJsonObject | 
         if (Array.isArray(with_)) {
             if (with_.length === 0) return { translate };
             const texts = with_.map((each: PlainValue) => {
-                if (typeof each !== 'string') throw notTextError(argument);
+                if (typeof each !== 'string') throw notTextError(target);
                 return { text: each };
             });
             return { translate, with: { rawtext: texts } };
         }
-        if (isPlainObject(with_)) return { translate, with: rawMessagePart(with_, argument) };
+        if (isPlainObject(with_)) return { translate, with: rawMessagePart(with_, target) };
         return { translate };
     }
     if (typeof text === 'string') return { text };
@@ -83,13 +89,13 @@ const rawMessagePart = (message: PlainValue, argument: number): BdsJsonObject | 
 /**
  * A string or `RawMessage` argument as form JSON: a string as it is, and a `RawMessage` as a
  * `rawtext` list, unless it is one already.
- * @param argument - The argument's index, which the errors name.
+ * @param target - How the errors name the argument, from `ScriptCall.argument`.
  * @throws {ScriptApiError} BDS's `RawMessageError` for a message that holds nothing.
  * @throws {TypeError} When the value is neither.
  */
-export const formText = (value: PlainValue, argument: number): BdsJson => {
+export const formText = (value: PlainValue, target: string): BdsJson => {
     if (typeof value === 'string') return value;
-    const part = rawMessagePart(value, argument);
+    const part = rawMessagePart(value, target);
     if (part !== null && 'rawtext' in part) return part;
     const wrapped: BdsJsonObject = { rawtext: [part] };
     if (part === null) {
@@ -128,9 +134,9 @@ const isBoolean = (value: PlainValue): value is boolean => typeof value === 'boo
 const isText = (value: PlainValue): value is PlainValue => typeof value === 'string' || isPlainObject(value);
 
 /** The `tooltip` of a version 2 options object, when it has one. */
-const tooltipOf = (options: PlainValue | undefined, argument: number): BdsJsonObject => {
+const tooltipOf = (options: PlainValue | undefined, target: string): BdsJsonObject => {
     const tooltip = option(options, 'tooltip', isText);
-    return tooltip === undefined ? {} : { tooltip: formText(tooltip, argument) };
+    return tooltip === undefined ? {} : { tooltip: formText(tooltip, target) };
 };
 
 /** A number argument the binding has checked. */
@@ -140,17 +146,22 @@ const numberAt = (args: readonly PlainValue[], index: number): number => {
 };
 
 /** The elements every builder of a version that has them shares: a header, a label and a divider. */
-const textElement = (member: string, args: readonly PlainValue[]): FormChange | undefined => {
+const textElement = (member: string, args: readonly PlainValue[], target: ArgumentTarget): FormChange | undefined => {
     if (member === 'header' || member === 'label') {
-        return { element: member, json: { text: formText(args[0] ?? null, 0), type: member } };
+        return { element: member, json: { text: formText(args[0] ?? null, target(0)), type: member } };
     }
     if (member === 'divider') return { element: 'divider', json: { text: '', type: 'divider' } };
     return undefined;
 };
 
 /** One modal form element, under the version 1 signatures or the version 2 options objects. */
-const modalElement = (member: string, args: readonly PlainValue[], major: number): FormChange | undefined => {
-    const label = (): BdsJson => formText(args[0] ?? null, 0);
+const modalElement = (
+    member: string,
+    args: readonly PlainValue[],
+    major: number,
+    target: ArgumentTarget
+): FormChange | undefined => {
+    const label = (): BdsJson => formText(args[0] ?? null, target(0));
     switch (member) {
         case 'textField': {
             const third = args[2];
@@ -158,17 +169,18 @@ const modalElement = (member: string, args: readonly PlainValue[], major: number
             return {
                 element: 'input',
                 json: {
-                    ...(fallback === undefined || fallback === null ? {} : { default: formText(fallback, 2) }),
-                    placeholder: formText(args[1] ?? null, 1),
+                    ...(fallback === undefined || fallback === null ? {} : { default: formText(fallback, target(2)) }),
+                    placeholder: formText(args[1] ?? null, target(1)),
                     text: label(),
-                    ...(major === 1 ? {} : tooltipOf(third, 2)),
+                    ...(major === 1 ? {} : tooltipOf(third, target(2))),
                     type: 'input'
                 }
             };
         }
         case 'dropdown': {
             const items = args[1];
-            const options = Array.isArray(items) && items.length > 0 ? items.map((item) => formText(item, 1)) : null;
+            const options =
+                Array.isArray(items) && items.length > 0 ? items.map((item) => formText(item, target(1))) : null;
             const third = args[2];
             const index =
                 major === 1
@@ -182,7 +194,7 @@ const modalElement = (member: string, args: readonly PlainValue[], major: number
                     ...(index === undefined ? {} : { default: int32(index) }),
                     options,
                     text: label(),
-                    ...(major === 1 ? {} : tooltipOf(third, 2)),
+                    ...(major === 1 ? {} : tooltipOf(third, target(2))),
                     type: 'dropdown'
                 }
             };
@@ -206,7 +218,7 @@ const modalElement = (member: string, args: readonly PlainValue[], major: number
                     step: new BdsFloat(step === undefined ? 1 : major === 1 ? step : int32(step)),
                     text: label(),
                     timeout: new BdsFloat(100),
-                    ...(major === 1 ? {} : tooltipOf(fourth, 3)),
+                    ...(major === 1 ? {} : tooltipOf(fourth, target(3))),
                     type: 'slider'
                 }
             };
@@ -224,13 +236,13 @@ const modalElement = (member: string, args: readonly PlainValue[], major: number
                 json: {
                     ...(fallback === undefined ? {} : { default: fallback }),
                     text: label(),
-                    ...(major === 1 ? {} : tooltipOf(second, 1)),
+                    ...(major === 1 ? {} : tooltipOf(second, target(1))),
                     type: 'toggle'
                 }
             };
         }
         default:
-            return textElement(member, args);
+            return textElement(member, args, target);
     }
 };
 
@@ -240,12 +252,19 @@ const modalElement = (member: string, args: readonly PlainValue[], major: number
  * @param member - The member the script called, such as `button`.
  * @param args - Its arguments, after the binding's checks, copied out of the engine.
  * @param major - The major version of `@minecraft/server-ui` the pack is served.
+ * @param target - How BDS's errors name each argument, from `ScriptCall.argument`.
  * @throws {ScriptApiError} BDS's `RawMessageError` for a `RawMessage` that holds nothing.
  * @throws {TypeError} For a `RawMessage` with a part of the wrong type.
  * @throws {RangeError} For a member that is not a builder call.
  */
-export const formChange = (kind: FormKind, member: string, args: readonly PlainValue[], major: number): FormChange => {
-    const text = (index: number): BdsJson => formText(args[index] ?? null, index);
+export const formChange = (
+    kind: FormKind,
+    member: string,
+    args: readonly PlainValue[],
+    major: number,
+    target: ArgumentTarget
+): FormChange => {
+    const text = (index: number): BdsJson => formText(args[index] ?? null, target(index));
     if (member === 'title') return { field: 'title', json: text(0) };
     if (kind === 'action') {
         if (member === 'body') return { field: 'content', json: text(0) };
@@ -260,11 +279,11 @@ export const formChange = (kind: FormKind, member: string, args: readonly PlainV
                 }
             };
         }
-        const element = textElement(member, args);
+        const element = textElement(member, args, target);
         if (element !== undefined) return element;
     } else if (kind === 'modal') {
         if (member === 'submitButton') return { field: 'submit', json: text(0) };
-        const element = modalElement(member, args, major);
+        const element = modalElement(member, args, major, target);
         if (element !== undefined) return element;
     } else {
         if (member === 'body') return { field: 'content', json: text(0) };

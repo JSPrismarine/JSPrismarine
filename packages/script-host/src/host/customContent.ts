@@ -13,6 +13,7 @@ import { engineFunctionSource } from '../engineSource';
 import { ScriptApiError } from '../errors';
 import type { ScriptEngine } from '../ScriptEngine';
 import type { ModuleShape } from '../shape/history';
+import type { ArgumentLabel } from '../shape/plan';
 import type { ScriptValue } from '../values';
 import { ScriptHandle } from '../values';
 import { SERVER } from './serverObjects';
@@ -62,10 +63,11 @@ export interface PackCustomContent {
     registerCommand(command: ScriptCustomCommand, callback: ScriptHandle): void;
     /**
      * @param component - The script's object, whose hooks the registry reads now, as BDS does.
+     * @param argument - How BDS's conversion error names the component argument.
      * @throws {ScriptApiError} When BDS refuses the name.
      * @throws {TypeError} When a hook is not a function.
      */
-    registerComponent(kind: ComponentKind, name: string, component: ScriptHandle): void;
+    registerComponent(kind: ComponentKind, name: string, component: ScriptHandle, argument: ArgumentLabel): void;
     /** @throws {ScriptApiError} When BDS refuses the dimension. */
     registerDimension(typeId: string): void;
 }
@@ -198,10 +200,10 @@ export class CustomContent<Owner> {
                 }
                 this.commands.set(command.name, { owner: owner(), command, callback: this.engine.duplicate(callback) });
             },
-            registerComponent: (kind, name, component) => {
+            registerComponent: (kind, name, component, argument) => {
                 const declared = shape?.declarations.get(COMPONENT_INTERFACES[kind])?.members ?? new Map();
                 const hookNames = [...declared.keys()];
-                const hooks = this.readHooks(component, hookNames, (hook) => {
+                const hooks = this.readHooks(component, hookNames, argument, (hook) => {
                     const member = declared.get(hook);
                     return member?.kind === 'property' ? closureText(member.type) : 'Closure';
                 });
@@ -325,12 +327,14 @@ export class CustomContent<Owner> {
 
     /**
      * Reads a component's hooks in the engine.
+     * @param argument - How BDS's error names the component argument and its interface.
      * @param expected - The type BDS names in its error for a hook that is not a function.
      * @throws {TypeError} BDS's conversion error, for a hook that is not a function.
      */
     private readHooks(
         component: ScriptHandle,
         names: readonly string[],
+        argument: ArgumentLabel,
         expected: (hook: string) => string
     ): Map<string, ScriptHandle> {
         const engine = this.engine;
@@ -347,7 +351,9 @@ export class CustomContent<Owner> {
         if (typeof found === 'string') {
             throw new ScriptHostErrors.InterfacePropertyConversionFailed({
                 property: found,
-                expected: expected(found)
+                interfaceName: argument.expected,
+                expected: expected(found),
+                target: argument.target
             });
         }
         const hooks = new Map<string, ScriptHandle>();

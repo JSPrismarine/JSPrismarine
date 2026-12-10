@@ -428,7 +428,7 @@ export const serverImplementations = (host: PackHost): ScriptApiImplementations 
             const [generator] = call.args;
             if (!(generator instanceof ScriptHandle) || !isGenerator(call.engine, generator)) {
                 throw new ScriptHostErrors.ArgumentConversionFailed({
-                    index: 0,
+                    target: call.argument(0).target,
                     expected: 'Generator<void, void, void>'
                 });
             }

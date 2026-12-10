@@ -79,8 +79,7 @@ const ABSENT_GLOBALS = [
     { path: 'Error.isError' },
     { path: 'Promise.try' },
     { path: 'RegExp.escape' },
-    { path: 'RegExp.prototype.unicodeSets' },
-    { path: 'Function.prototype.columnNumber' }
+    { path: 'RegExp.prototype.unicodeSets' }
 ] as const satisfies readonly AbsentGlobal[];
 
 /**

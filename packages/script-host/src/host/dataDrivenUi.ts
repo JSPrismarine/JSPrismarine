@@ -573,7 +573,8 @@ export class DataDrivenUi<Owner> {
         const observable = observableOf(call, value);
         if (observable !== undefined) return { observable };
         const json = call.stringify(value);
-        if (json === undefined) throw new ScriptHostErrors.TextConversionFailed({ argument });
+        if (json === undefined)
+            throw new ScriptHostErrors.TextConversionFailed({ target: call.argument(argument).target });
         // The engine wrote the string with JSON.stringify. BDS puts a message that is not a
         // `rawtext` list into one, so `{ translate }` reaches the client as `{ rawtext: [{ translate }] }`.
         const message = valueOfJson(JSON.parse(json));

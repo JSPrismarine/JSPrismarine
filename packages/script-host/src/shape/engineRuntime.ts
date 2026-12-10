@@ -201,58 +201,6 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
     };
 
     /**
-     * Where BDS lists a variant's type in its conversion errors: a primitive first, then a class or
-     * an interface, then an array, each group in the metadata's order. The goldens hold
-     * `string | ItemType`, `string | RawMessage | (string | RawMessage)[]` and
-     * `DimensionLocation | Vector3`.
-     */
-    const variantRank = (type: RuntimeType): number => {
-        switch (type.kind) {
-            case 'boolean':
-            case 'string':
-            case 'number':
-            case 'undefined':
-                return 0;
-            case 'array':
-                return 2;
-            default:
-                return 1;
-        }
-    };
-
-    /** A type as BDS's conversion errors write it. */
-    const describe = (type: RuntimeType): string => {
-        switch (type.kind) {
-            case 'instance':
-            case 'enum':
-            case 'object':
-                return type.name;
-            case 'function':
-                return `Closure: ${type.signature}`;
-            case 'array': {
-                const element = describe(type.element);
-                return type.element.kind === 'variant' ? `(${element})[]` : `${element}[]`;
-            }
-            case 'optional':
-                return `${describe(type.type)} | undefined`;
-            case 'variant': {
-                let text = '';
-                for (let rank = 0; rank < 3; rank++) {
-                    for (let index = 0; index < type.types.length; index++) {
-                        const each = type.types[index];
-                        if (each !== undefined && variantRank(each) === rank) {
-                            text += `${text === '' ? '' : ' | '}${describe(each)}`;
-                        }
-                    }
-                }
-                return text;
-            }
-            default:
-                return type.kind;
-        }
-    };
-
-    /**
      * A bound as BDS writes it: a whole number in the int32 range as it is, anything else with two
      * decimals and every digit, as `printf` writes it. `toFixed` writes an exponent from 1e21 on, so
      * a whole number that large, such as the float range's end, is written through `BigInt`.
@@ -315,8 +263,8 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
 
     /**
      * Checks a call's arguments and fills in omitted defaults.
-     * @param property - The property a setter's one argument is for. BDS names a setter's value
-     *   `Function return value` in its conversion errors, and the property in a bounds error.
+     * @param property - The property a setter's one argument is for, which BDS names in a bounds
+     *   error.
      */
     const check = (call: RuntimeCall, args: readonly unknown[], property?: string): unknown[] => {
         if (args.length < call.required || args.length > call.arguments.length) {
@@ -339,7 +287,6 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
                 if (argument.default !== undefined) put(checked, index, argument.default);
                 continue;
             }
-            const target = property === undefined ? `Function argument [${index}]` : 'Function return value';
             if (!matches(argument.type, value)) {
                 const inner = argument.type.kind === 'optional' ? argument.type.type : argument.type;
                 // An object that is not one the host made, where a class's instance belongs.
@@ -351,14 +298,14 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
                       ? 'Native variant type conversion failed.'
                       : 'Native type conversion failed.';
                 // biome-ignore lint/plugin/no-raw-errors: runs inside the script engine, and the script gets the native error BDS throws.
-                throw new TypeError(`${conversion} ${target} expected type: ${describe(argument.type)}`);
+                throw new TypeError(`${conversion}\n${argument.target} expected type: ${argument.expected}.`);
             }
             if (typeof value === 'number' && argument.type.kind !== 'host') {
                 // BDS refuses NaN and an infinity before it checks any bounds.
                 if (!isFinite(value)) {
                     // biome-ignore lint/plugin/no-raw-errors: runs inside the script engine, and the script gets the native error BDS throws.
                     throw new TypeError(
-                        `${value} value is not supported. ${target} expected type: ${describe(argument.type)}`
+                        `${value} value is not supported.\n${argument.target} expected type: ${argument.expected}.`
                     );
                 }
                 const low = argument.min !== undefined && value < argument.min;
@@ -389,9 +336,9 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
         throw new ReferenceError(`${label} object bound to prototype does not exist.`);
     };
 
-    /** A result the host passed as JSON, parsed; any other result as it is. */
-    const decode = (json: boolean | undefined, result: unknown): unknown =>
-        json === true && typeof result === 'string' ? parse(result) : result;
+    /** A call's result: nothing for a member that returns nothing, parsed JSON, or the result as it is. */
+    const decode = (call: RuntimeCall, result: unknown): unknown =>
+        call.void === true ? undefined : call.json === true && typeof result === 'string' ? parse(result) : result;
 
     /**
      * @param receiver - How BDS names the member in a receiver error, such as `Native function
@@ -407,7 +354,7 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
             [name](this: unknown, ...args: unknown[]): unknown {
                 const checked = check(call, args);
                 checkReceiver(this, receiver, target);
-                return decode(call.json, invoke(call.id, this, checked));
+                return decode(call, invoke(call.id, this, checked));
             }
         };
         const fn = holder[name];
@@ -420,7 +367,7 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
     const moduleFunction = (name: string, call: RuntimeCall): ((...args: unknown[]) => unknown) => {
         const holder = {
             [name](...args: unknown[]): unknown {
-                return decode(call.json, invoke(call.id, undefined, check(call, args)));
+                return decode(call, invoke(call.id, undefined, check(call, args)));
             }
         };
         const fn = holder[name];
@@ -449,7 +396,8 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
                     owner === undefined ? undefined : `Native property getter [${owner}::${name}]`,
                     target
                 );
-                return decode(json, invoke(get, this, []));
+                const result = invoke(get, this, []);
+                return json === true && typeof result === 'string' ? parse(result) : result;
             },
             set [name](value: unknown) {
                 // biome-ignore lint/plugin/no-raw-errors: runs inside the script engine, and the script gets the native error BDS throws.

@@ -201,7 +201,7 @@ export const implementBlockMembers = (implementations: ScriptApiImplementations,
             if (current === undefined) throw failed();
             if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
                 throw new ScriptHostErrors.ArgumentConversionFailed({
-                    index: 1,
+                    target: call.argument(1).target,
                     expected: 'boolean | number | string'
                 });
             }

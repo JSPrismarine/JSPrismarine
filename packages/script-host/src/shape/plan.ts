@@ -19,8 +19,25 @@ export type RuntimeType =
     /** An argument the host converts and checks itself, which the runtime passes on as it is. */
     | { readonly kind: 'host' };
 
+/**
+ * How BDS's conversion errors name one argument, from the metadata: the argument's place, and its
+ * type as the errors write it. Protocol 2259's pinned server names the argument and the function,
+ * as the parity suite's `argument-errors` scenario recorded.
+ */
+export interface ArgumentLabel {
+    /** The argument's name in the metadata, or the property's for a setter's value. */
+    readonly name: string;
+    /**
+     * `Function argument [0] ('callback') in function 'System::run'`, or `Variable assignment
+     * ('scale') for 'DebugShape::scale'` for a setter's value.
+     */
+    readonly target: string;
+    /** The type, such as `Closure: () => void` or `number | undefined`. */
+    readonly expected: string;
+}
+
 /** One argument's checks. */
-export interface RuntimeArgument {
+export interface RuntimeArgument extends ArgumentLabel {
     readonly type: RuntimeType;
     /** Whether the argument may be left out or `undefined`. */
     readonly optional: boolean;
@@ -48,6 +65,12 @@ export interface RuntimeCall {
      * host passes as one JSON string and the runtime parses.
      */
     readonly json?: true;
+    /**
+     * Set when the served version's metadata says the member returns nothing, so the runtime drops
+     * what its implementation returns for a later version, such as `Player.playMusic`'s
+     * `SoundInstance`.
+     */
+    readonly void?: true;
 }
 
 /** A member of a class. */
@@ -107,4 +130,6 @@ export interface MemberEntry {
     readonly access: 'call' | 'construct' | 'get' | 'set';
     /** The privileges besides `default` that the member may run under, from its metadata. */
     readonly privilege: readonly Privilege[];
+    /** How BDS's conversion errors name each argument, or a setter's value. */
+    readonly arguments: readonly ArgumentLabel[];
 }

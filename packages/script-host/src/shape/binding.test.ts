@@ -147,10 +147,10 @@ describe.skipIf(!scriptHostAvailable())('binding the Script API into an engine',
             'TypeError: Incorrect number of arguments to function. Expected 1, received 0'
         );
         expect(thrown(scripts, 'mc.world.getDimension(5)')).toBe(
-            'TypeError: Native type conversion failed. Function argument [0] expected type: string'
+            "TypeError: Native type conversion failed.\nFunction argument [0] ('dimensionId') in function 'World::getDimension' expected type: string."
         );
         expect(thrown(scripts, 'new mc.ItemStack(5)')).toBe(
-            'TypeError: Native variant type conversion failed. Function argument [0] expected type: string | ItemType'
+            "TypeError: Native variant type conversion failed.\nFunction argument [0] ('itemType') in function 'ItemStack' expected type: string | ItemType."
         );
         expect(thrown(scripts, "new mc.ItemStack('minecraft:apple', 300)")).toBe(
             'ArgumentOutOfBoundsError: Unsupported or out of bounds value passed to function argument [1]. Value: 300, Argument bounds: [1, 255]'
@@ -167,12 +167,12 @@ describe.skipIf(!scriptHostAvailable())('binding the Script API into an engine',
     it.each([
         [
             'mc.system.run(42)',
-            'TypeError: Native type conversion failed. Function argument [0] expected type: Closure: () => void'
+            "TypeError: Native type conversion failed.\nFunction argument [0] ('callback') in function 'System::run' expected type: Closure: () => void."
         ],
         ['mc.system.run()', 'TypeError: Incorrect number of arguments to function. Expected 1, received 0'],
         [
             "mc.system.runTimeout(() => {}, '1')",
-            'TypeError: Native type conversion failed. Function argument [1] expected type: number | undefined'
+            "TypeError: Native type conversion failed.\nFunction argument [1] ('tickDelay') in function 'System::runTimeout' expected type: number | undefined."
         ],
         [
             'mc.system.runTimeout(() => {}, -1)',
@@ -181,11 +181,11 @@ describe.skipIf(!scriptHostAvailable())('binding the Script API into an engine',
         // These two are from the `system-tasks` scenario's golden.
         [
             'mc.system.runTimeout(() => {}, NaN)',
-            'TypeError: NaN value is not supported. Function argument [1] expected type: number | undefined'
+            "TypeError: NaN value is not supported.\nFunction argument [1] ('tickDelay') in function 'System::runTimeout' expected type: number | undefined."
         ],
         [
             'mc.system.runInterval(() => {}, Infinity)',
-            'TypeError: Infinity value is not supported. Function argument [1] expected type: number | undefined'
+            "TypeError: Infinity value is not supported.\nFunction argument [1] ('tickInterval') in function 'System::runInterval' expected type: number | undefined."
         ],
         [
             'mc.system.runTimeout(() => {}, 1, 2)',
@@ -193,11 +193,11 @@ describe.skipIf(!scriptHostAvailable())('binding the Script API into an engine',
         ],
         [
             "mc.world.sendMessage(['a', 1])",
-            'TypeError: Native variant type conversion failed. Function argument [0] expected type: string | RawMessage | (string | RawMessage)[]'
+            "TypeError: Native variant type conversion failed.\nFunction argument [0] ('message') in function 'World::sendMessage' expected type: string | RawMessage | (string | RawMessage)[]."
         ],
         [
             'mc.world.sendMessage(42)',
-            'TypeError: Native variant type conversion failed. Function argument [0] expected type: string | RawMessage | (string | RawMessage)[]'
+            "TypeError: Native variant type conversion failed.\nFunction argument [0] ('message') in function 'World::sendMessage' expected type: string | RawMessage | (string | RawMessage)[]."
         ],
         ['mc.World()', 'TypeError: must be called with new'],
         ['mc.system.currentTick = 5', "TypeError: 'currentTick' is read-only"],
@@ -205,30 +205,100 @@ describe.skipIf(!scriptHostAvailable())('binding the Script API into an engine',
             "mc.world.getDimension.call({}, 'overworld')",
             'ReferenceError: Native function [World::getDimension] object bound to prototype does not exist.'
         ],
-        // A setter's value is the `Function return value`, and an object the host did not make has
-        // no native handle, as the `debug-shapes` golden holds for the debug shapes' setters and
-        // `addShape`. A capture of the same scenario's draft recorded these three ItemStack messages.
+        // A setter's value is a `Variable assignment` of its property, and an object the host did
+        // not make has no native handle, as the `debug-shapes` golden holds for the debug shapes'
+        // setters and `addShape`.
         [
             'Object.create(mc.ItemStack.prototype).amount = NaN',
-            'TypeError: NaN value is not supported. Function return value expected type: number'
+            "TypeError: NaN value is not supported.\nVariable assignment ('amount') for 'ItemStack::amount' expected type: number."
         ],
         [
             'Object.create(mc.ItemStack.prototype).nameTag = 5',
-            'TypeError: Native type conversion failed. Function return value expected type: string | undefined'
+            "TypeError: Native type conversion failed.\nVariable assignment ('nameTag') for 'ItemStack::nameTag' expected type: string | undefined."
         ],
         [
             "Object.create(mc.ItemStack.prototype).keepOnDeath = 'x'",
-            'TypeError: Native type conversion failed. Function return value expected type: boolean'
+            "TypeError: Native type conversion failed.\nVariable assignment ('keepOnDeath') for 'ItemStack::keepOnDeath' expected type: boolean."
         ],
         [
             'Object.create(mc.Container.prototype).setItem(0, {})',
-            'TypeError: Object did not have a native handle. Function argument [1] expected type: ItemStack | undefined'
+            "TypeError: Object did not have a native handle.\nFunction argument [1] ('itemStack') in function 'Container::setItem' expected type: ItemStack | undefined."
         ]
     ])('throws what BDS throws for %s', (source, message) => {
         const scripts = engine();
         bindServer(scripts, '2.0.0');
 
         expect(thrown(scripts, source)).toBe(message);
+    });
+
+    it("names an argument the implementation converts itself from the metadata, as BDS's errors do", () => {
+        const scripts = engine();
+        const labels: unknown[] = [];
+        const implementations = new ScriptApiImplementations()
+            .implement(
+                '@minecraft/server',
+                'World',
+                'setDynamicProperty',
+                (call) => {
+                    labels.push(call.argument(1));
+                    return undefined;
+                },
+                { converts: ['value'] }
+            )
+            .implement('@minecraft/server', 'World', 'setDynamicProperties', (call) => {
+                labels.push(call.argument(0));
+                return undefined;
+            })
+            .implement('@minecraft/server', 'ItemStack', 'constructor', () => '')
+            .implement('@minecraft/server', 'ItemStack', 'nameTag', {
+                set: (call) => {
+                    labels.push(call.argument(0));
+                }
+            })
+            .implement('@minecraft/server', 'World', 'getDimension', (call) => {
+                labels.push(call.argument(1));
+                return undefined;
+            });
+        bindServer(scripts, '2.0.0', implementations);
+
+        scripts.evaluate("mc.world.setDynamicProperty('jsp:a', Number.NaN)");
+        scripts.evaluate("mc.world.setDynamicProperties({ 'jsp:a': 1 })");
+        scripts.evaluate("new mc.ItemStack('minecraft:apple').nameTag = 'x'");
+        // The persistence scenario's golden writes the value's variant this way, numbers first.
+        const value = 'number | number | boolean | string | Vector3 | undefined';
+        expect(labels).toEqual([
+            {
+                name: 'value',
+                target: "Function argument [1] ('value') in function 'World::setDynamicProperty'",
+                expected: value
+            },
+            {
+                name: 'values',
+                target: "Function argument [0] ('values') in function 'World::setDynamicProperties'",
+                expected: `[key: string]: ${value}`
+            },
+            {
+                name: 'nameTag',
+                target: "Variable assignment ('nameTag') for 'ItemStack::nameTag'",
+                expected: 'string | undefined'
+            }
+        ]);
+        expect(thrown(scripts, "mc.world.getDimension('overworld')")).toBe(
+            'RangeError: Native function [World::getDimension] has no argument 1'
+        );
+    });
+
+    it('drops what an implementation returns from a member whose served version returns nothing', () => {
+        const scripts = engine();
+        const implementations = new ScriptApiImplementations().implement(
+            '@minecraft/server',
+            'System',
+            'clearRun',
+            () => 'a later version returns this'
+        );
+        bindServer(scripts, '2.0.0', implementations);
+
+        expect(scripts.evaluate('mc.system.clearRun(1)')).toBeUndefined();
     });
 
     it('refuses a member its metadata does not allow under the running privilege, with BDS’s message', () => {
@@ -379,7 +449,7 @@ describe.skipIf(!scriptHostAvailable())('binding the Script API into an engine',
             'ArgumentOutOfBoundsError: Unsupported or out of bounds value passed to function argument [1]. Value: -1, Argument bounds: [0, 4294967295.00]'
         );
         expect(thrown(scripts, 'mc.world.sendMessage(42)')).toBe(
-            'TypeError: Native variant type conversion failed. Function argument [0] expected type: string | RawMessage | (string | RawMessage)[]'
+            "TypeError: Native variant type conversion failed.\nFunction argument [0] ('message') in function 'World::sendMessage' expected type: string | RawMessage | (string | RawMessage)[]."
         );
     });
 

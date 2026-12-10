@@ -167,6 +167,11 @@ export const ScriptHostErrors = defineErrors('script-host', {
      */
     UnknownApiMember: { message: 'No Script API member has id {id}', base: RangeError },
     /**
+     * A member's implementation asked for the name of an argument the member's metadata does not
+     * declare. This is a bug in the script host; report it with the stack trace.
+     */
+    MemberHasNoArgument: { message: '{member} has no argument {index}', base: RangeError },
+    /**
      * A script called a Script API member that its current privilege forbids, such as a world
      * change in a before event. The script sees Bedrock Dedicated Server's `ReferenceError`. Move
      * the call into `system.run`.
@@ -268,7 +273,7 @@ export const ScriptHostErrors = defineErrors('script-host', {
      * `TypeError`.
      */
     ArgumentConversionFailed: {
-        message: 'Native type conversion failed. Function argument [{index}] expected type: {expected}',
+        message: 'Native type conversion failed.\n{target} expected type: {expected}.',
         base: TypeError
     },
     /**
@@ -277,43 +282,56 @@ export const ScriptHostErrors = defineErrors('script-host', {
      */
     InterfacePropertyConversionFailed: {
         message:
-            "Native type conversion failed. Interface property ['{property}'] expected type: {expected} (failed parsing interface to Function argument [1]).",
+            "Native type conversion failed.\nInterface property ['{property}'] in interface '{interfaceName}' expected type: {expected}.\nFailed parsing interface to {target} expected type: {interfaceName}.",
         base: TypeError
     },
     /**
      * A script passed or set an object that lacks a property the Script API's interface needs, such
      * as an `RGB` color without `blue`. The script sees Bedrock Dedicated Server's `TypeError`,
-     * which names the argument, or `Function return value` for a value a script set on a property.
-     * Pass an object with every property the interface lists.
+     * which names the interface, the argument and the function, or the property for a value a
+     * script set on one. Pass an object with every property the interface lists.
      */
     InterfacePropertyMissing: {
         message:
-            "Native setter cannot be assigned null or undefined. Interface property ['{property}'] expected type: {expected} (failed parsing interface to {target}).",
+            "Native setter cannot be assigned null or undefined.\nInterface property ['{property}'] in interface '{interfaceName}' expected type: {expected}.\nFailed parsing interface to {target} expected type: {interfaceName}.",
         base: TypeError
     },
     /**
      * A script passed or set an object whose number property is `NaN` or an infinity, such as a
      * debug shape's `bound` with an `x` of `NaN`. The script sees Bedrock Dedicated Server's
-     * `TypeError`, which names the argument, or `Function return value` for a value a script set on
-     * a property. Give every number property a finite value.
+     * `TypeError`, which names the interface, the argument and the function, or the property for a
+     * value a script set on one. Give every number property a finite value.
      */
     InterfacePropertyNotFinite: {
         message:
-            "{value} value is not supported. Interface property ['{property}'] expected type: {expected} (failed parsing interface to {target}).",
+            "{value} value is not supported.\nInterface property ['{property}'] in interface '{interfaceName}' expected type: {expected}.\nFailed parsing interface to {target} expected type: {interfaceName}.",
         base: TypeError
     },
     /**
      * A script passed a value no dynamic property can hold, such as an object that is not a vector.
-     * The script sees Bedrock Dedicated Server's `TypeError`.
+     * The script sees Bedrock Dedicated Server's `TypeError`, which names the argument and the
+     * function.
      */
-    VariantConversionFailed: { message: 'Native variant type conversion failed.', base: TypeError },
+    VariantConversionFailed: {
+        message: 'Native variant type conversion failed.\n{target} expected type: {expected}.',
+        base: TypeError
+    },
+    /**
+     * A script passed `setDynamicProperties` a map with a value no dynamic property can hold. The
+     * script sees Bedrock Dedicated Server's `TypeError`, which names the key, the argument and the
+     * function.
+     */
+    DictionaryValueConversionFailed: {
+        message:
+            "Native variant type conversion failed.\nDictionary key ['{key}'] ('{argument}') expected type: {value}.\nFailed parsing dictionary to {target} expected type: {expected}.",
+        base: TypeError
+    },
     /**
      * A script passed a form text that is neither a string nor a `RawMessage`. The script sees
      * Bedrock Dedicated Server's `TypeError`.
      */
     TextConversionFailed: {
-        message:
-            'Native variant type conversion failed. Function argument [{argument}] expected type: string | RawMessage',
+        message: 'Native variant type conversion failed.\n{target} expected type: string | RawMessage.',
         base: TypeError
     },
     /**
@@ -329,7 +347,7 @@ export const ScriptHostErrors = defineErrors('script-host', {
      * Server's `TypeError`.
      */
     ArgumentVariantConversionFailed: {
-        message: 'Native variant type conversion failed. Function argument [{argument}] expected type: {type}',
+        message: 'Native variant type conversion failed.\n{target} expected type: {expected}.',
         base: TypeError
     },
     /**

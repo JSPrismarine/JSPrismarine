@@ -169,7 +169,7 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's jobs, feedback, effects,
             3
         );
         expect(lines.filter((line) => !line.startsWith('error') || line.includes('job failed'))).toEqual([
-            'function ! TypeError: Native type conversion failed. Function argument [0] expected type: Generator<void, void, void>',
+            "function ! TypeError: Native type conversion failed.\nFunction argument [0] ('generator') in function 'System::runJob' expected type: Generator<void, void, void>.",
             '1 A 1',
             '1 B 1',
             '1 own 1',
@@ -302,7 +302,7 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's jobs, feedback, effects,
                 log('unloaded', () => world.getDimension('overworld').spawnParticle('jsp:flame', { x: 5000, y: -59, z: 5000 }));
             });`);
         expect(lines).toEqual([
-            "bad color ! TypeError: Native setter cannot be assigned null or undefined. Interface property ['blue'] expected type: number (failed parsing interface to Function argument [1]).",
+            "bad color ! TypeError: Native setter cannot be assigned null or undefined.\nInterface property ['blue'] in interface 'RGB' expected type: number.\nFailed parsing interface to Function argument [1] ('color') in function 'MolangVariableMap::setColorRGB' expected type: RGB.",
             'particle undefined',
             'unloaded ! LocationInUnloadedChunkError: Trying to access location (5000.0, -59.0, 5000.0) which is not in a chunk currently loaded and ticking.'
         ]);

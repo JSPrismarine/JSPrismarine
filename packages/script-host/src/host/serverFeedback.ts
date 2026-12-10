@@ -117,10 +117,12 @@ const numbersArgument = <Key extends string>(
     for (const key of [...keys].sort()) {
         const value = isRecord(parsed) ? parsed[key] : undefined;
         if (typeof value !== 'number') {
+            const { target, expected } = call.argument(index);
             throw new ScriptHostErrors.InterfacePropertyMissing({
                 property: key,
+                interfaceName: expected,
                 expected: 'number',
-                target: `Function argument [${index}]`
+                target
             });
         }
         read[key] = value;
@@ -141,6 +143,25 @@ const numberOr = (value: ScriptValue | undefined, fallback: number): number =>
  * @param implementations - The pack's implementations, which this adds to.
  * @param host - The pack's view of the runtime and the world.
  */
+/** How many sounds each pack has played, which numbers its `SoundInstance`s. */
+const soundsPlayed = new WeakMap<PackHost, number>();
+
+/**
+ * A `SoundInstance` for a sound or a track a script played, numbered from 1 within its pack.
+ * @param recipient - The state of the player it plays for, when it plays for one.
+ */
+export const soundInstance = (host: PackHost, soundEventId: string, recipient?: string): ScriptHandle => {
+    const id = (soundsPlayed.get(host) ?? 0) + 1;
+    soundsPlayed.set(host, id);
+    return host.engine.release(
+        host.create(
+            'SoundInstance',
+            TAG.soundInstance,
+            JSON.stringify({ id: String(id), soundEventId, ...(recipient === undefined ? {} : { recipient }) })
+        )
+    );
+};
+
 export const implementFeedback = (implementations: ScriptApiImplementations, host: PackHost): void => {
     const { world } = host;
     /** The entity an object names, now, or BDS's error for one that is gone. */
@@ -154,20 +175,6 @@ export const implementFeedback = (implementations: ScriptApiImplementations, hos
         const player = live(call.state, 'call', 'Player');
         for (const title of titles) world.showTitle?.(player.id, title);
     };
-    let sounds = 0;
-    /** A `SoundInstance` for a sound a script played. */
-    const soundInstance = (soundEventId: string, recipient?: string): ScriptHandle =>
-        host.engine.release(
-            host.create(
-                'SoundInstance',
-                TAG.soundInstance,
-                JSON.stringify({
-                    id: String(++sounds),
-                    soundEventId,
-                    ...(recipient === undefined ? {} : { recipient })
-                })
-            )
-        );
     const soundState = (call: ScriptCall): { id: string; soundEventId: string; recipient?: string } => {
         // The host wrote the state with JSON.stringify.
         const parsed: unknown = JSON.parse(call.state);
@@ -322,14 +329,14 @@ export const implementFeedback = (implementations: ScriptApiImplementations, hos
                 pitch,
                 player: player.id
             });
-            return soundInstance(sound, call.state);
+            return soundInstance(host, sound, call.state);
         })
         .implement(SERVER, 'Dimension', 'playSound', (call) => {
             const sound = String(call.args[0]);
             const location = vectorArgument(call, 1);
             const { volume, pitch } = soundOptions(call, 2);
             world.playSound?.({ sound, dimension: call.state, location, volume, pitch });
-            return soundInstance(sound);
+            return soundInstance(host, sound);
         })
         .implement(SERVER, 'SoundInstance', 'id', { get: (call) => soundState(call).id })
         .implement(SERVER, 'SoundInstance', 'soundEventId', { get: (call) => soundState(call).soundEventId })

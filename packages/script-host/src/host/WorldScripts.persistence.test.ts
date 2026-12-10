@@ -122,17 +122,19 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's dynamic properties and s
             log('after good', () => [world.getDynamicProperty('jsp:m1'), world.getDynamicProperty('jsp:m2')]);
             log('clear', () => world.clearDynamicProperties());
             log('after clear', () => world.getDynamicPropertyIds());`);
-        const failed = 'TypeError: Native variant type conversion failed.';
+        // What the `persistence` scenario's golden holds for the world.
+        const value = 'number | number | boolean | string | Vector3 | undefined';
+        const failed = `TypeError: Native variant type conversion failed.\nFunction argument [1] ('value') in function 'World::setDynamicProperty' expected type: ${value}.`;
         expect(lines).toEqual([
             `NaN ! ${failed}`,
             `bigint ! ${failed}`,
             `array ! ${failed}`,
             `object ! ${failed}`,
             "long ! ArgumentOutOfBoundsError: Unsupported or out of bounds value passed to function argument [0]: String length for dynamic property 'jsp:a', Value: 40000, Argument max: 32767",
-            'id ! TypeError: Native type conversion failed. Function argument [0] expected type: string',
+            "id ! TypeError: Native type conversion failed.\nFunction argument [0] ('identifier') in function 'World::setDynamicProperty' expected type: string.",
             'infinite undefined',
             'read infinite ! TypeError: Infinity value is not supported.',
-            `many ! ${failed}`,
+            `many ! TypeError: Native variant type conversion failed.\nDictionary key ['jsp:m2'] ('values') expected type: ${value}.\nFailed parsing dictionary to Function argument [0] ('values') in function 'World::setDynamicProperties' expected type: [key: string]: ${value}.`,
             'after many undefined',
             'many good undefined',
             'after good [1,"two"]',
