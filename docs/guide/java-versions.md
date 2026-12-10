@@ -48,9 +48,8 @@ it, so a world saved under a preview may refuse to open under the release that f
 release.
 
 The server's support for a preview can also trail the preview's data. World generation reads the
-preview's datapack, but its output has not been compared with Java's own generator for the
-preview ([#3284](https://github.com/JSPrismarine/JSPrismarine/issues/3284)), and some of the
-preview's new world generation types are not implemented yet. The research note for the preview's
+preview's datapack, and its oracles record vectors from each pinned release's own code, but some of
+the preview's new world generation types are not implemented yet. The research note for the preview's
 release, `docs/research/java-<release>-delta.md`, lists each known gap with its issue under
 "Verified but not implemented".
 

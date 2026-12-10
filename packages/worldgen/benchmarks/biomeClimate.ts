@@ -1,5 +1,6 @@
-import registryVectors from '../vectors/26.3/surface-registries.json' with { type: 'json' };
-import biomeVectors from '../vectors/26.3/biome-points.json' with { type: 'json' };
+import type registryVectorsFile from '../vectors/26.4/surface-registries.json';
+import type biomeVectorsFile from '../vectors/26.4/biome-points.json';
+import { readVectors } from '../vectors/vectors';
 import type { DensitySampler } from '../src/density/compile';
 import type { DensityFunctionNode } from '../src/density/DensityFunction';
 import { SampleContext } from '../src/density/SampleContext';
@@ -8,6 +9,9 @@ import { createClimateSampler } from '../src/biome/ClimateSampler';
 import { RandomState } from '../src/RandomState';
 import { NoiseStack } from '../src/noise/NoiseStack';
 import { WorldgenData } from '../src/WorldgenData';
+
+const registryVectors = readVectors<typeof registryVectorsFile>('surface-registries.json');
+const biomeVectors = readVectors<typeof biomeVectorsFile>('biome-points.json');
 
 const PARAMETERS = ['temperature', 'humidity', 'continents', 'erosion', 'depth', 'ridges'] as const;
 type Parameter = (typeof PARAMETERS)[number];
@@ -19,7 +23,8 @@ const parseDocuments = (source: Record<string, string>): Map<string, unknown> =>
 const data = new WorldgenData({
     densityFunctions: parseDocuments(registryVectors.densityFunctions),
     noises: parseDocuments(registryVectors.noises),
-    noiseSettings: parseDocuments(registryVectors.noiseSettings)
+    noiseSettings: parseDocuments(registryVectors.noiseSettings),
+    format: registryVectors.dataPackFormat
 });
 const settings = data.settings('minecraft:overworld');
 const router = settings.noiseRouter;

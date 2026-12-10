@@ -13,12 +13,15 @@
  * - `density`: the density pass alone, so a change can be charged to one half or the other.
  * - `generated`: the whole fill with the optional JavaScript density compiler enabled.
  */
-import registryVectors from '../vectors/26.3/surface-registries.json' with { type: 'json' };
+import type registryVectorsFile from '../vectors/26.4/surface-registries.json';
+import { readVectors } from '../vectors/vectors';
 import { CHUNK_SIZE, ChunkSampler } from '../src/chunk/ChunkSampler';
 import { RandomState } from '../src/RandomState';
 import { WorldgenData } from '../src/WorldgenData';
 import type { Noise } from '../src/noise/GradientNoise';
 import { NoiseStack } from '../src/noise/NoiseStack';
+
+const registryVectors = readVectors<typeof registryVectorsFile>('surface-registries.json');
 
 /** The arms this file knows how to run. */
 export type BenchmarkArm = 'density' | 'fill' | 'generated' | 'router' | 'skip';
@@ -42,7 +45,8 @@ const parseDocuments = (source: Record<string, string>): Map<string, unknown> =>
 const data = new WorldgenData({
     densityFunctions: parseDocuments(registryVectors.densityFunctions),
     noises: parseDocuments(registryVectors.noises),
-    noiseSettings: parseDocuments(registryVectors.noiseSettings)
+    noiseSettings: parseDocuments(registryVectors.noiseSettings),
+    format: registryVectors.dataPackFormat
 });
 
 const settings = data.settings('minecraft:overworld');

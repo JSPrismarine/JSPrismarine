@@ -47,9 +47,10 @@ const targetOf = (values: readonly number[]): ClimateTargetPoint => ({
  * can reach a Bedrock client at all by resolving it through the mapping onto a biome the
  * `BiomeDefinitionListPacket` capture advertises.
  *
- * Gap ids: `lookup:<list>#<index>` where the server picks a different biome from Java, and
+ * Gap ids: `lookup:<list>#<index>` where the server picks a different biome from Java,
  * `unadvertised:<java biome>` where the biome does not resolve onto one the client is told
- * about.
+ * about, and `tie:<quart>` where a climate tie cell's lookup, after any earlier one, differs from
+ * a fresh Java thread's.
  */
 interface BiomeParityCase {
     readonly id: string;
@@ -121,7 +122,8 @@ const overworldAt = (seed: bigint) => {
     const data = new WorldgenData({
         densityFunctions: parse(registries.densityFunctions),
         noises: parse(registries.noises),
-        noiseSettings: parse(registries.noiseSettings)
+        noiseSettings: parse(registries.noiseSettings),
+        format: registries.dataPackFormat
     });
     const state = new RandomState(data, seed, data.settings('minecraft:overworld'));
     return { entries, registries, sampler: createClimateSampler(state) };
@@ -134,9 +136,49 @@ const needs = [
     REFERENCES.bedrockBiomeDefinitions
 ];
 
+/**
+ * Replays each climate tie cell after a lookup of each tied side, as a fresh Java thread and one
+ * that looked a side up first answer it, and reports a `tie:<quart>` gap where the server differs.
+ */
+const compareClimateTies = (): { tieGaps: string[]; tieDetail: string[]; unsound: string[] } => {
+    const vectors = loadJavaClimateTies();
+    const { entries, sampler } = overworldAt(BigInt(vectors.seed));
+    const tieGaps: string[] = [];
+    const tieDetail: string[] = [];
+    const unsound: string[] = [];
+
+    for (const cell of vectors.cells) {
+        const [quartX, quartY, quartZ] = cell.quart as [number, number, number];
+        const target = sampler.sample(quartX, quartY, quartZ);
+        // Each primed answer is a tied side, Java's own answer following the earlier lookup, and
+        // the server samples the climate Java sampled.
+        const answers = new Set(cell.primed.map((entry) => entry.answer));
+        if (answers.size !== cell.tied.length || cell.tied.some((biome) => !answers.has(biome))) {
+            unsound.push(`${cell.quart.join(',')} primed answers ${[...answers].join(', ')}`);
+        }
+        if (Object.values(target).join(',') !== cell.target.join(',')) {
+            unsound.push(`${cell.quart.join(',')} samples ${Object.values(target).join(',')}`);
+        }
+
+        const wrong: string[] = [];
+        for (const side of cell.primed) {
+            const parameters = new ClimateParameterList(entries);
+            parameters.find(targetOf(side.primer));
+            const found = parameters.find(target);
+            if (found !== cell.fresh) wrong.push(`after ${side.primedWith}: ${found}`);
+        }
+        if (wrong.length > 0) {
+            tieGaps.push(`tie:${cell.quart.join(',')}`);
+            tieDetail.push(`${cell.quart.join(',')} ${wrong.join(', ')}`);
+        }
+    }
+    return { tieGaps, tieDetail, unsound };
+};
+
 describeFamily(FAMILIES.worldgenBiomes, needs, () => {
     const { gaps, lookups, boxes, detail, cases } = compareBiomeSource();
-    const verdict = checkAllowList(FAMILIES.worldgenBiomes, gaps);
+    const { tieGaps, tieDetail, unsound } = compareClimateTies();
+    const verdict = checkAllowList(FAMILIES.worldgenBiomes, [...gaps, ...tieGaps]);
     const unexpected = new Set(verdict.unexpected);
 
     reportParityCases(
@@ -152,7 +194,10 @@ describeFamily(FAMILIES.worldgenBiomes, needs, () => {
     );
 
     it('picks the biome Java picks, and one a Bedrock client is told about', () => {
-        expect(verdict.unexpected, detail.join('\n')).toEqual([]);
+        expect(
+            verdict.unexpected.filter((id) => !id.startsWith('tie:')),
+            detail.join('\n')
+        ).toEqual([]);
     });
 
     it('carries no stale allow-list entry', () => {
@@ -179,27 +224,12 @@ describeFamily(FAMILIES.worldgenBiomes, needs, () => {
     });
 
     it('answers an exact tie the way a Java thread with no history does, whatever was looked up before', () => {
-        const vectors = loadJavaClimateTies();
-        const { entries, sampler } = overworldAt(BigInt(vectors.seed));
-        const gaps: string[] = [];
-
-        for (const cell of vectors.cells) {
-            const [quartX, quartY, quartZ] = cell.quart as [number, number, number];
-            const target = sampler.sample(quartX, quartY, quartZ);
-            // Both sides of the tie are real: Java's own answer follows the earlier lookup.
-            expect(new Set(cell.primed.map((entry) => entry.answer))).toEqual(new Set(cell.tied));
-            expect(Object.values(target)).toEqual(cell.target);
-
-            for (const side of cell.primed) {
-                const parameters = new ClimateParameterList(entries);
-                parameters.find(targetOf(side.primer));
-                const found = parameters.find(target);
-                if (found !== cell.fresh) gaps.push(`${cell.quart.join(',')} after ${side.primedWith}: ${found}`);
-            }
-        }
-
-        expect(gaps).toEqual([]);
-        reportParityProgress(FAMILIES.worldgenBiomes, { javaTieCells: vectors.cells.length });
+        expect(unsound).toEqual([]);
+        expect(
+            verdict.unexpected.filter((id) => id.startsWith('tie:')),
+            tieDetail.join('\n')
+        ).toEqual([]);
+        reportParityProgress(FAMILIES.worldgenBiomes, { javaTieCells: loadJavaClimateTies().cells.length });
     });
 
     it("selects a data pack's carvers from the noise biome Java reads, not the jittered one", () => {
@@ -208,8 +238,16 @@ describeFamily(FAMILIES.worldgenBiomes, needs, () => {
         const noiseBiome = new MultiNoiseBiomeSource(new ClimateParameterList(entries)).resolver(sampler);
 
         // A data pack whose biomes list different carvers: every other biome digs canyons.
-        const cave = parseCarver(JSON.parse(registries.carvers['minecraft:cave'] as string) as unknown, 'cave');
-        const canyon = parseCarver(JSON.parse(registries.carvers['minecraft:canyon'] as string) as unknown, 'canyon');
+        const cave = parseCarver(
+            JSON.parse(registries.carvers['minecraft:cave'] as string) as unknown,
+            'cave',
+            registries.dataVersion
+        );
+        const canyon = parseCarver(
+            JSON.parse(registries.carvers['minecraft:canyon'] as string) as unknown,
+            'canyon',
+            registries.dataVersion
+        );
         const carversOf = (biome: string): readonly CarverConfig[] =>
             vectors.biomes.indexOf(biome) % 2 === 0 ? [cave] : [canyon];
 

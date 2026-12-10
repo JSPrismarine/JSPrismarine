@@ -40,12 +40,20 @@ describe('allow list', () => {
     it('gives every entry a distinct intentional, deferred, or defect classification', () => {
         for (const entry of allowList) expect(['intentional', 'deferred', 'defect']).toContain(entry.kind);
         // The behavior scenario baseline records its own deferred rows, each with a reason; the
-        // hand-written ones are the three registries no mapping covers yet.
+        // hand-written ones are the three registries no mapping covers yet and the climate tie
+        // cells 26.4's exclusive parameter maximum moves (#4255).
         expect(
             allowList
                 .filter((entry) => entry.kind === 'deferred' && entry.trackedByCheck !== true)
                 .map((entry) => entry.id)
-        ).toEqual(['untranslated:banner_pattern', 'untranslated:instrument', 'untranslated:painting_variant']);
+        ).toEqual([
+            'untranslated:banner_pattern',
+            'untranslated:instrument',
+            'untranslated:painting_variant',
+            'tie:65,0,-186',
+            'tie:65,16,-186',
+            'tie:65,40,-186'
+        ]);
         for (const entry of allowList.filter((candidate) => candidate.trackedByCheck === true)) {
             expect(entry.reason, entry.id).not.toBe('');
             expect(entry.reference, entry.id).not.toBe('');

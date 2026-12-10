@@ -136,7 +136,16 @@ export const loadVanillaWorldgenData = (): VanillaWorldgenData => {
         noise_settings: noiseSettings
     };
 
+    let format: number | undefined;
     for (const entry of readCentralDirectory(buffer)) {
+        if (entry.name === 'version.json') {
+            // The jar's own version record, whose data pack format the registries parse at.
+            const version = JSON.parse(readEntry(buffer, entry).toString('utf8')) as {
+                pack_version: { data_major: number };
+            };
+            format = version.pack_version.data_major;
+            continue;
+        }
         if (!entry.name.startsWith(REGISTRY_PREFIX) || !entry.name.endsWith('.json')) continue;
         const rest = entry.name.slice(REGISTRY_PREFIX.length);
         const slash = rest.indexOf('/');
@@ -149,7 +158,12 @@ export const loadVanillaWorldgenData = (): VanillaWorldgenData => {
     }
 
     return {
-        data: new WorldgenData({ densityFunctions, noises, noiseSettings }),
+        data: new WorldgenData({
+            densityFunctions,
+            noises,
+            noiseSettings,
+            ...(format === undefined ? {} : { format })
+        }),
         densityFunctionCount: densityFunctions.size,
         noiseCount: noises.size,
         noiseSettingsCount: noiseSettings.size

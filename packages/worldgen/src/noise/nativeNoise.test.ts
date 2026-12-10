@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import registryVectors from '../../vectors/26.3/surface-registries.json' with { type: 'json' };
+import type registryVectorsFile from '../../vectors/26.4/surface-registries.json';
+import { readVectors } from '../../vectors/vectors';
 import { ChunkSampler } from '../chunk/ChunkSampler';
 import { RandomState } from '../RandomState';
 import { WorldgenData } from '../WorldgenData';
@@ -11,13 +12,16 @@ import { nativeWorldgen, NativeStackNoise, withNativeStack } from './nativeNoise
 import { PerlinNoise } from './PerlinNoise';
 import { SmearedPerlinNoise } from './SmearedPerlinNoise';
 
+const registryVectors = readVectors<typeof registryVectorsFile>('surface-registries.json');
+
 const parseDocuments = (source: Record<string, string>): Map<string, unknown> =>
     new Map(Object.entries(source).map(([id, document]) => [id, JSON.parse(document) as unknown]));
 
 const vanillaData = new WorldgenData({
     densityFunctions: parseDocuments(registryVectors.densityFunctions),
     noises: parseDocuments(registryVectors.noises),
-    noiseSettings: parseDocuments(registryVectors.noiseSettings)
+    noiseSettings: parseDocuments(registryVectors.noiseSettings),
+    format: registryVectors.dataPackFormat
 });
 const settings = vanillaData.settings('minecraft:overworld');
 

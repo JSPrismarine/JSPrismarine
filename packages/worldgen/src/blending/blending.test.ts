@@ -1,7 +1,8 @@
+import { javaServerCacheFolder } from '@jsprismarine/bedrock-data/sources';
 import { describe, expect, it } from 'vitest';
 
-import blendingVectors from '../../vectors/26.4/blending.json' with { type: 'json' };
-import { expectedFloat } from '../../vectors/vectors';
+import type blendingVectorsFile from '../../vectors/26.4/blending.json';
+import { expectedFloat, readVectors, VECTOR_RELEASE } from '../../vectors/vectors';
 import { floorDiv, floorMod } from '../math';
 import { Blender, blendingShiftNoise, forEachBorderTick, newSidesOf } from './Blender';
 import type { OldChunkView } from './BlendingData';
@@ -12,6 +13,8 @@ import {
     isOldGenerationDataVersion
 } from './generationVersion';
 import { LongHashOrder, packChunkPos } from './longHashOrder';
+
+const blendingVectors = readVectors<typeof blendingVectorsFile>('blending.json');
 
 /** `DumpBlendingVectors.blockAt`, block for block. */
 const blockAt = (x: number, y: number, z: number, minY: number): string => {
@@ -83,7 +86,8 @@ const oldChunks = (): Map<string, BlendingData> => {
 };
 
 describe('generation data versions', () => {
-    it('match what the pinned jar reports', () => {
+    // The constants are the default release's, the one the server stamps its chunks with.
+    it.skipIf(VECTOR_RELEASE !== javaServerCacheFolder)("match what the default release's jar reports", () => {
         expect(GENERATION_DATA_VERSION).toBe(blendingVectors.dataVersion);
         expect(OLD_GENERATION_BELOW_DATA_VERSION).toBe(blendingVectors.oldBelowDataVersion);
     });

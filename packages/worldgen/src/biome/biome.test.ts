@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import biomeVectors from '../../vectors/26.3/biome-points.json' with { type: 'json' };
-import tieVectors from '../../vectors/26.3/climate-ties.json' with { type: 'json' };
-import registryVectors from '../../vectors/26.3/surface-registries.json' with { type: 'json' };
+import type biomeVectorsFile from '../../vectors/26.4/biome-points.json';
+import type tieVectorsFile from '../../vectors/26.4/climate-ties.json';
+import type registryVectorsFile from '../../vectors/26.4/surface-registries.json';
+import { readVectors, VECTOR_RELEASE } from '../../vectors/vectors';
 import { nativeWorldgen } from '../noise/nativeNoise';
 import { RandomState } from '../RandomState';
 import { WorldgenData } from '../WorldgenData';
@@ -27,6 +28,44 @@ import {
 import type { ClimateSampler } from './ClimateSampler';
 import { createClimateSampler } from './ClimateSampler';
 
+const biomeVectors = readVectors<typeof biomeVectorsFile>('biome-points.json');
+const tieVectors = readVectors<typeof tieVectorsFile>('climate-ties.json');
+const registryVectors = readVectors<typeof registryVectorsFile>('surface-registries.json');
+
+/** Where this package's climate search parts from one release's, and what it answers there. */
+interface ClimateGap {
+    /** The issue that records the difference. */
+    readonly issue: string;
+    /** The overworld lookups, by index in `biome-points.json`, whose brute-force answer differs. */
+    readonly bruteForce: Readonly<Record<number, string>>;
+    /**
+     * The `climate-ties.json` cells, by quart, where the lookup differs: the answer with no
+     * history, and the answer to each primer in the file's order.
+     */
+    readonly cells: Readonly<Record<string, { readonly fresh: string; readonly primers: readonly string[] }>>;
+}
+
+/**
+ * The releases whose climate search this package does not follow yet: 26.4 counts a parameter's
+ * maximum as exclusive (#4255). A test against such a release's vectors expects exactly these
+ * differences, so the fix, or any other change to the lookup, fails it until the entry goes.
+ */
+const KNOWN_CLIMATE_GAPS: Readonly<Record<string, ClimateGap>> = {
+    '26.4': {
+        issue: '#4255',
+        bruteForce: { 7: 'minecraft:grove' },
+        cells: {
+            '65,0,-186': { fresh: 'minecraft:deep_ocean', primers: ['minecraft:deep_ocean'] },
+            '65,16,-186': { fresh: 'minecraft:deep_ocean', primers: ['minecraft:deep_ocean'] },
+            '65,40,-186': { fresh: 'minecraft:deep_ocean', primers: ['minecraft:deep_ocean'] }
+        }
+    }
+};
+const climateGap = KNOWN_CLIMATE_GAPS[VECTOR_RELEASE];
+
+/** What this package answers at a tie cell while {@link climateGap} covers it. */
+const gapAt = (quart: readonly number[]) => climateGap?.cells[quart.join(',')];
+
 /** The registry documents the dumper copied out of the jar, each one a compact JSON string. */
 const parseDocuments = (source: Record<string, string>): Map<string, unknown> =>
     new Map(Object.entries(source).map(([id, document]) => [id, JSON.parse(document) as unknown]));
@@ -34,7 +73,8 @@ const parseDocuments = (source: Record<string, string>): Map<string, unknown> =>
 const worldgenData = new WorldgenData({
     densityFunctions: parseDocuments(registryVectors.densityFunctions),
     noises: parseDocuments(registryVectors.noises),
-    noiseSettings: parseDocuments(registryVectors.noiseSettings)
+    noiseSettings: parseDocuments(registryVectors.noiseSettings),
+    format: registryVectors.dataPackFormat
 });
 
 /** Reads one packed parameter point out of the vector file: a biome index then thirteen bounds. */
@@ -98,9 +138,14 @@ describe.each(biomeVectors.parameterLists)('the $name climate parameter list', (
 
     it('agrees with a brute-force nearest-point scan', () => {
         const parameters = new ClimateParameterList(entries);
-        for (const lookup of list.lookups) {
-            expect(parameters.findBruteForce(targetOf(lookup.target))).toBe(lookup.bruteForce);
-        }
+        const differing = Object.fromEntries(
+            list.lookups.flatMap((lookup, index) => {
+                const found = parameters.findBruteForce(targetOf(lookup.target));
+                return found === lookup.bruteForce ? [] : [[index, found]];
+            })
+        );
+        const expected = list.name === 'minecraft:overworld' ? (climateGap?.bruteForce ?? {}) : {};
+        expect(differing, `update ${VECTOR_RELEASE} in KNOWN_CLIMATE_GAPS`).toEqual(expected);
     });
 
     it('returns the brute-force answer for a grid of targets the oracle did not visit', () => {
@@ -167,6 +212,12 @@ describe('climate lookups at exact ties', () => {
     it('is a case Java itself answers by history', () => {
         // Without this the rows below would pass for a list that never had a tie to break.
         for (const cell of tieVectors.cells) {
+            if (gapAt(cell.quart) !== undefined) {
+                // The cells tie under 26.3's arithmetic, which this package still runs, and not
+                // under the release's own.
+                expect(cell.tied).toEqual([cell.fresh]);
+                continue;
+            }
             expect(cell.tied.length).toBeGreaterThan(1);
             expect(new Set(cell.primed.map((entry) => entry.answer))).toEqual(new Set(cell.tied));
         }
@@ -180,19 +231,20 @@ describe('climate lookups at exact ties', () => {
 
     it.each(tieVectors.cells)('answers the lookup of a fresh Java thread at quart $quart', (cell) => {
         const target = targetOf(cell.target);
-        expect(new ClimateParameterList(entries).find(target)).toBe(cell.fresh);
+        expect(new ClimateParameterList(entries).find(target)).toBe(gapAt(cell.quart)?.fresh ?? cell.fresh);
         expect(new ClimateParameterList(entries).findBruteForce(target)).toBeTypeOf('string');
     });
 
     it.each(tieVectors.cells)('ignores which tied side an earlier lookup landed on at quart $quart', (cell) => {
         const target = targetOf(cell.target);
-        for (const side of cell.primed) {
+        const gap = gapAt(cell.quart);
+        cell.primed.forEach((side, index) => {
             const parameters = new ClimateParameterList(entries);
             // The primer resolves to the tied biome, which is what leaves its box as the
             // starting candidate. Java's own answer to the next lookup follows that box.
-            expect(parameters.find(targetOf(side.primer))).toBe(side.primedWith);
-            expect(parameters.find(target)).toBe(cell.fresh);
-        }
+            expect(parameters.find(targetOf(side.primer))).toBe(gap?.primers[index] ?? side.primedWith);
+            expect(parameters.find(target)).toBe(gap?.fresh ?? cell.fresh);
+        });
     });
 
     it('answers every lookup the same way whichever order the cells are visited in', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import registryVectors from '../../vectors/26.3/surface-registries.json' with { type: 'json' };
+import type registryVectorsFile from '../../vectors/26.4/surface-registries.json';
+import { readVectors } from '../../vectors/vectors';
 import { createClimateSampler } from '../biome/ClimateSampler';
 import { ChunkSampler } from '../chunk/ChunkSampler';
 import { nativeWorldgen, NativeStackNoise } from '../noise/nativeNoise';
@@ -9,6 +10,9 @@ import { WorldgenData } from '../WorldgenData';
 import type { DensityFunctionNode } from './DensityFunction';
 import { densityInputsOf } from './DensityFunction';
 import { parseDensityFunction } from './parse';
+import { reachesUpscaleArithmetic } from './upscaleNodes.test-utils';
+
+const registryVectors = readVectors<typeof registryVectorsFile>('surface-registries.json');
 
 const parseDocuments = (source: Record<string, string>): Map<string, unknown> =>
     new Map(Object.entries(source).map(([id, document]) => [id, JSON.parse(document) as unknown]));
@@ -16,7 +20,8 @@ const parseDocuments = (source: Record<string, string>): Map<string, unknown> =>
 const vanillaData = new WorldgenData({
     densityFunctions: parseDocuments(registryVectors.densityFunctions),
     noises: parseDocuments(registryVectors.noises),
-    noiseSettings: parseDocuments(registryVectors.noiseSettings)
+    noiseSettings: parseDocuments(registryVectors.noiseSettings),
+    format: registryVectors.dataPackFormat
 });
 
 /** Whether the library loads here. `JSP_NATIVE_WORLDGEN_REQUIRE=1` makes a missing build fail. */
@@ -38,15 +43,15 @@ const TYPESCRIPT_ONLY = new Set(['end_outer_islands', 'pow', 'log']);
 const LEGACY_NOISES = new Set(['minecraft:nether/temperature', 'minecraft:nether/vegetation']);
 
 /**
- * Whether a tree reaches a node the native interpreter has no operation for, a legacy noise, or an
- * `interpolated` node under another.
+ * Whether a tree reaches a node the native interpreter has no operation for, a legacy noise, an
+ * `interpolated` node under another, or one in 26.4's `upscale` arithmetic.
  */
 const reachesTypeScriptOnly = (root: DensityFunctionNode): boolean => {
     const walk = (node: DensityFunctionNode, underInterpolated: boolean): boolean => {
         if (TYPESCRIPT_ONLY.has(node.type)) return true;
         if (node.type === 'noise' && LEGACY_NOISES.has(node.noise)) return true;
         if (node.type === 'interpolated') {
-            if (underInterpolated) return true;
+            if (underInterpolated || reachesUpscaleArithmetic(node)) return true;
             return walk(node.input, true);
         }
         return densityInputsOf(node).some((input) => walk(input, underInterpolated));

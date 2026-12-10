@@ -1,8 +1,11 @@
 import { PerformanceObserver, performance } from 'node:perf_hooks';
 
-import biomeVectors from '../vectors/26.3/biome-points.json' with { type: 'json' };
+import type biomeVectorsFile from '../vectors/26.4/biome-points.json';
+import { readVectors } from '../vectors/vectors';
 import { ClimateParameterList } from '../src/biome/Climate';
 import type { ClimateEntry, ClimateTargetPoint } from '../src/biome/Climate';
+
+const biomeVectors = readVectors<typeof biomeVectorsFile>('biome-points.json');
 
 const overworld = biomeVectors.parameterLists.find((list) => list.name === 'minecraft:overworld');
 if (overworld === undefined) throw new Error('Biome vectors have no overworld parameter list');

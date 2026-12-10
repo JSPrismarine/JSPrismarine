@@ -144,8 +144,7 @@ never on a pull request:
   preview's id as its reference, as the transcription rows are. The dashboard shows one column per
   release.
 - The family set is the same for both releases. A row that needs a reference only the default has,
-  such as worldgen vectors for 26.3 only ([#3284](https://github.com/JSPrismarine/JSPrismarine/issues/3284)),
-  reports "not measured" on the preview.
+  such as the generation corpus, reports "not measured" on the preview.
 
 As built, the preview run is steps of the Bedrock Dedicated Server suites job, which the merge
 group and the nightly run always start and which already restores the prepared data. It fetches
@@ -262,8 +261,7 @@ Each slice merges on its own with CI green.
    ([#4230](https://github.com/JSPrismarine/JSPrismarine/issues/4230)), the frostbite and the
    ice caves on a Bedrock protocol that has them
    ([#4231](https://github.com/JSPrismarine/JSPrismarine/issues/4231)), and map colors on
-   per-release block tables ([#4232](https://github.com/JSPrismarine/JSPrismarine/issues/4232)). A reference recorded from the default alone, such as the worldgen vectors
-   ([#3284](https://github.com/JSPrismarine/JSPrismarine/issues/3284)), the generation corpus
+   per-release block tables ([#4232](https://github.com/JSPrismarine/JSPrismarine/issues/4232)). A reference recorded from the default alone, such as the generation corpus
    and the structure goldens, reports its rows not measured on the preview.
 5. **The preview's Java client protocol.** Done against 26.4 Release Candidate 1.
    `dump:java-protocol` exports the pinned preview as `JAVA_PREVIEW_RELEASE` beside the releases,
