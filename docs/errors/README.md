@@ -19,7 +19,7 @@ More about PRISMARINE_PLAYER_NOT_FOUND: https://jsprismarine.dev/errors/prismari
 Code that embeds the server or uses a package on its own reads the same two values from the error
 it catches, as `error.code` and `error.docs`.
 
-There are <!-- fact:errors.count -->1465<!-- /fact --> errors, one page per package. A package that throws many, such as
+There are <!-- fact:errors.count -->1466<!-- /fact --> errors, one page per package. A package that throws many, such as
 `@jsprismarine/prismarine`, has a page per catalog module as well, which its page lists:
 
 <!-- fact:errors.domains -->
@@ -60,7 +60,7 @@ There are <!-- fact:errors.count -->1465<!-- /fact --> errors, one page per pack
 | [`@jsprismarine/nethernet`](nethernet.md)                     | 42     |
 | [`@jsprismarine/packs`](packs.md)                             | 38     |
 | [`@jsprismarine/predicates`](predicates.md)                   | 2      |
-| [`@jsprismarine/prismarine`](prismarine.md)                   | 455    |
+| [`@jsprismarine/prismarine`](prismarine.md)                   | 456    |
 | [`@jsprismarine/protocol`](protocol.md)                       | 158    |
 | [`@jsprismarine/raknet`](raknet.md)                           | 30     |
 | [`@jsprismarine/script-host`](script-host.md)                 | 103    |

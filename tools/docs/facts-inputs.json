@@ -874,6 +874,8 @@
         "packages/prismarine/src/crafting/javaItemId.ts",
         "packages/prismarine/src/crafting/recipeBook.ts",
         "packages/prismarine/src/editions/bedrock/actorProperties.ts",
+        "packages/prismarine/src/editions/bedrock/aimAssist.ts",
+        "packages/prismarine/src/editions/bedrock/cameraJoinPackets.ts",
         "packages/prismarine/src/editions/bedrock/customDimensionData.ts",
         "packages/prismarine/src/editions/java/JavaContentAssignments.ts",
         "packages/prismarine/src/editions/java/javaFormDialogs.ts",

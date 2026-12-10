@@ -100,12 +100,12 @@ all six shapes is in [the commands package README](../../packages/commands/READM
 
 ## What you can actually type
 
-`@jsprismarine/commands` implements <!-- fact:commands.implemented -->64<!-- /fact --> commands, and this server registers <!-- fact:commands.registered -->62<!-- /fact --> of them:
+`@jsprismarine/commands` implements <!-- fact:commands.implemented -->65<!-- /fact --> commands, and this server registers <!-- fact:commands.registered -->63<!-- /fact --> of them:
 
 <!-- fact:commands.registered.list -->
 ```
-allowlist camerashake clear clone damage data daylock deop difficulty effect enchant event execute
-fill fog function gamemode gamerule give help item kick kill list locate loot me op particle
+aimassist allowlist camerashake clear clone damage data daylock deop difficulty effect enchant event
+execute fill fog function gamemode gamerule give help item kick kill list locate loot me op particle
 playanimation playsound random recipe reload replaceitem return ride say schedule scoreboard
 setblock setworldspawn spawnpoint spreadplayers stop stopsound summon tag teleport tell tellraw
 testfor testforblock testforblocks tick tickingarea time title titleraw transfer weather xp

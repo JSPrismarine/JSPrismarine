@@ -64,6 +64,15 @@ Thrown as `PrismarineNetworkErrors.ChunkTooLargeForQueue`, which extends `RangeE
 One chunk is larger than a player's whole send queue, so it could never be sent. This is a
 bug in the server; report it with the stack trace.
 
+## `PRISMARINE_CLIENT_CAMERA_AIM_ASSIST_NOT_DECODED`
+
+`Cannot handle a ClientCameraAimAssistPacket without decoded data`
+
+Thrown as `PrismarineNetworkErrors.ClientCameraAimAssistNotDecoded`, which extends `Error`.
+
+A packet reached its handler without the decoded body the handler reads. This is a bug in the
+server; report it with the stack trace.
+
 ## `PRISMARINE_COMMAND_BLOCK_UPDATE_NOT_DECODED`
 
 `Cannot handle a CommandBlockUpdatePacket without decoded data`

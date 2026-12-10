@@ -7,7 +7,7 @@ category: Guides
 
 # Command reference
 
-JSPrismarine answers <!-- fact:commands.server -->78<!-- /fact --> commands: the vanilla set it implements, plus a few of its own
+JSPrismarine answers <!-- fact:commands.server -->79<!-- /fact --> commands: the vanilla set it implements, plus a few of its own
 such as `/tps` and `/version`. The table below lists each one with its description, the permission
 node that gates it in `permissions.json` and the permission level it needs. It is generated from the
 commands the server registers, so it lists exactly what a server of this version accepts.
@@ -204,6 +204,7 @@ does the same thing.
 | Command                    | Description                                                                                               | Permission                        | Level | Granted to  |
 | -------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------- | ----- | ----------- |
 | `/addon`                   | Installs, updates, lists and removes addons. Only the console runs it.                                    | `jsprismarine.command.addon`      | 5     | The console |
+| `/aimassist`               | Enable Aim Assist                                                                                         | `minecraft.command.aimassist`     | 1     | Operators   |
 | `/allowlist`, `/whitelist` | Manages the server allowlist.                                                                             | `minecraft.command.allowlist`     | 4     | Operators   |
 | `/ban`                     | Ban a player.                                                                                             | `minecraft.command.ban`           | 2     | Operators   |
 | `/camerashake`             | Applies shaking to the players' camera.                                                                   | `minecraft.command.camerashake`   | 1     | Operators   |
