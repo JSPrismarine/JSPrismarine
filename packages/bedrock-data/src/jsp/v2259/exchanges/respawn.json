@@ -13,13 +13,6 @@
         {
             "name": "RespawnPacket",
             "fields": {
-                "state": 0,
-                "runtimeEntityId": "0n"
-            }
-        },
-        {
-            "name": "RespawnPacket",
-            "fields": {
                 "state": 1,
                 "runtimeEntityId": "0n"
             }
