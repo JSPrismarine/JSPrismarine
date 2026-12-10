@@ -739,7 +739,16 @@
         "HugeMushroomBlock.getStateForPlacement": "net/minecraft/world/level/block/HugeMushroomBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "HugeMushroomBlock.updateShape": "net/minecraft/world/level/block/HugeMushroomBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "HurtBySensor.doTick": "net/minecraft/world/entity/ai/sensing/HurtBySensor.doTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;)V",
+        "IcicleBlock.canGrow": "net/minecraft/world/level/block/IcicleBlock.canGrow(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "IcicleBlock.getMaxGrowthLength": "net/minecraft/world/level/block/IcicleBlock.getMaxGrowthLength()I",
+        "IcicleBlock.getNaturalGrowthDirections": "net/minecraft/world/level/block/IcicleBlock.getNaturalGrowthDirections()Ljava/util/List;",
         "IcicleBlock.getStateForPlacement": "net/minecraft/world/level/block/IcicleBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "IcicleBlock.isAboveMeltingBlock": "net/minecraft/world/level/block/IcicleBlock.isAboveMeltingBlock(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "IcicleBlock.isStartPos": "net/minecraft/world/level/block/IcicleBlock.isStartPos(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "IcicleBlock.isTooBright": "net/minecraft/world/level/block/IcicleBlock.isTooBright(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "IcicleBlock.randomTick": "net/minecraft/world/level/block/IcicleBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
+        "IcicleBlock.shouldMergeTips": "net/minecraft/world/level/block/IcicleBlock.shouldMergeTips()Z",
+        "IcicleBlock.wouldMelt": "net/minecraft/world/level/block/IcicleBlock.wouldMelt(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "Identifier.bySeparator": "net/minecraft/resources/Identifier.bySeparator(Ljava/lang/String;C)Lnet/minecraft/resources/Identifier;",
         "Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;": "net/minecraft/resources/Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;",
         "IglooPieces$IglooPiece.postProcess": "net/minecraft/world/level/levelgen/structure/structures/IglooPieces$IglooPiece.postProcess(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/core/BlockPos;)V",
@@ -880,6 +889,7 @@
         "LpVec3.read": "net/minecraft/network/LpVec3.read(Lio/netty/buffer/ByteBuf;)Lnet/minecraft/world/phys/Vec3;",
         "LpVec3.write": "net/minecraft/network/LpVec3.write(Lio/netty/buffer/ByteBuf;Lnet/minecraft/world/phys/Vec3;)V",
         "MacroFunction.stringify": "net/minecraft/commands/functions/MacroFunction.stringify(Lnet/minecraft/nbt/Tag;)Ljava/lang/String;",
+        "MagmaBlock.stepOn": "net/minecraft/world/level/block/MagmaBlock.stepOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/Entity;)V",
         "MangrovePropaguleBlock.getStateForPlacement": "net/minecraft/world/level/block/MangrovePropaguleBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "MangrovePropaguleBlock.MAX_AGE": "net/minecraft/world/level/block/MangrovePropaguleBlock.MAX_AGE",
         "MapDecoration.STREAM_CODEC": "net/minecraft/world/level/saveddata/maps/MapDecoration.STREAM_CODEC",
@@ -1144,6 +1154,7 @@
         "RecipeDisplayEntry.STREAM_CODEC": "net/minecraft/world/item/crafting/display/RecipeDisplayEntry.STREAM_CODEC",
         "RecipePropertySet.STREAM_CODEC": "net/minecraft/world/item/crafting/RecipePropertySet.STREAM_CODEC",
         "RedStoneOreBlock.interact": "net/minecraft/world/level/block/RedStoneOreBlock.interact(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V",
+        "RedStoneOreBlock.stepOn": "net/minecraft/world/level/block/RedStoneOreBlock.stepOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/Entity;)V",
         "RedstoneTorchBlock.hasNeighborSignal": "net/minecraft/world/level/block/RedstoneTorchBlock.hasNeighborSignal(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "RedstoneWallTorchBlock.hasNeighborSignal": "net/minecraft/world/level/block/RedstoneWallTorchBlock.hasNeighborSignal(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "RedstoneWireBlock.affectNeighborsAfterRemoval": "net/minecraft/world/level/block/RedstoneWireBlock.affectNeighborsAfterRemoval(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Z)V",
@@ -1157,6 +1168,7 @@
         "RepeaterBlock.isLocked": "net/minecraft/world/level/block/RepeaterBlock.isLocked(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "RepeaterBlock.updateShape": "net/minecraft/world/level/block/RepeaterBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "RepeaterBlock.useWithoutItem": "net/minecraft/world/level/block/RepeaterBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
+        "ReplaceDisk.apply": "net/minecraft/world/item/enchantment/effects/ReplaceDisk.apply(Lnet/minecraft/server/level/ServerLevel;ILnet/minecraft/world/item/enchantment/EnchantedItemInUse;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;)V",
         "ResetProfession.create": "net/minecraft/world/entity/ai/behavior/ResetProfession.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "ResetRaidStatus.create": "net/minecraft/world/entity/ai/behavior/ResetRaidStatus.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "ResultSlot.onTake": "net/minecraft/world/inventory/ResultSlot.onTake(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V",
@@ -1178,6 +1190,8 @@
         "ScaffoldingBlock.isBottom": "net/minecraft/world/level/block/ScaffoldingBlock.isBottom(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;I)Z",
         "ScatteredFeaturePiece.updateAverageGroundHeight": "net/minecraft/world/level/levelgen/structure/ScatteredFeaturePiece.updateAverageGroundHeight(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;I)Z",
         "ScatteredFeaturePiece.updateHeightPositionToLowestGroundHeight": "net/minecraft/world/level/levelgen/structure/ScatteredFeaturePiece.updateHeightPositionToLowestGroundHeight(Lnet/minecraft/world/level/LevelAccessor;I)Z",
+        "SculkSensorBlock.stepOn": "net/minecraft/world/level/block/SculkSensorBlock.stepOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/Entity;)V",
+        "SculkShriekerBlock.stepOn": "net/minecraft/world/level/block/SculkShriekerBlock.stepOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/Entity;)V",
         "SecondaryPoiSensor.SCAN_RATE": "net/minecraft/world/entity/ai/sensing/SecondaryPoiSensor.SCAN_RATE",
         "SegmentableBlock.getStateForPlacement": "net/minecraft/world/level/block/SegmentableBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/block/state/properties/IntegerProperty;Lnet/minecraft/world/level/block/state/properties/EnumProperty;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Sensing.hasLineOfSight": "net/minecraft/world/entity/ai/sensing/Sensing.hasLineOfSight(Lnet/minecraft/world/entity/Entity;)Z",
@@ -1369,6 +1383,7 @@
         "SpeleothemBlock.onProjectileHit": "net/minecraft/world/level/block/SpeleothemBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
         "SpeleothemBlock.randomTick": "net/minecraft/world/level/block/SpeleothemBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "SpeleothemBlock.spawnFallingStalactite": "net/minecraft/world/level/block/SpeleothemBlock.spawnFallingStalactite(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V",
+        "SpeleothemBlock.tick": "net/minecraft/world/level/block/SpeleothemBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "SpeleothemBlock.updateShape": "net/minecraft/world/level/block/SpeleothemBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Spider.finalizeSpawn": "net/minecraft/world/entity/monster/spider/Spider.finalizeSpawn(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;Lnet/minecraft/world/entity/SpawnGroupData;)Lnet/minecraft/world/entity/SpawnGroupData;",
         "SpongeBlock.removeWaterBreadthFirstSearch": "net/minecraft/world/level/block/SpongeBlock.removeWaterBreadthFirstSearch(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z",
@@ -5368,6 +5383,9 @@
             "26.3": "sha256:ac32715efe707271607b432252bf1e6e56176c43f9e53ee9a9726074d5c2351b",
             "26.4": "sha256:d9082be53d1719094916e299b398ea6dec3e2d9ecf0b9355bbfae6ccb7f5708b"
         },
+        "net/minecraft/world/item/enchantment/effects/ReplaceDisk.apply(Lnet/minecraft/server/level/ServerLevel;ILnet/minecraft/world/item/enchantment/EnchantedItemInUse;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;)V": {
+            "26.4": "sha256:50ad35a2b4e5a405d7e140b89df7fc05b97d5ac1b0530759e39fe3a7c21f44f3"
+        },
         "net/minecraft/world/item/enchantment/ItemEnchantments.STREAM_CODEC": {
             "26.3": "sha256:fb74ed9318e1c5d324686b30217f7570e53010e19ba67fda90801933e32426a6",
             "26.4": "sha256:fb74ed9318e1c5d324686b30217f7570e53010e19ba67fda90801933e32426a6"
@@ -6359,8 +6377,35 @@
             "26.3": "sha256:0cc7d0d70da0bc31b85f194cbc00c63be07ff57381730a8d672469bf6fa17374",
             "26.4": "sha256:0cc7d0d70da0bc31b85f194cbc00c63be07ff57381730a8d672469bf6fa17374"
         },
+        "net/minecraft/world/level/block/IcicleBlock.canGrow(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.4": "sha256:039f0b84a1842673431e7ab0ee2418c241636bf29f4329cd9b28fded758d1589"
+        },
+        "net/minecraft/world/level/block/IcicleBlock.getMaxGrowthLength()I": {
+            "26.4": "sha256:8e2aad3abe4730e37a62b47ac935c68827e38f2dbce0583dfe806c2b88c54462"
+        },
+        "net/minecraft/world/level/block/IcicleBlock.getNaturalGrowthDirections()Ljava/util/List;": {
+            "26.4": "sha256:ac1dd3c1fa18f209c2c12e5a3c7355a0900c3b524951be1877b3aa46af7e4cf5"
+        },
         "net/minecraft/world/level/block/IcicleBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.4": "sha256:bc9ac89a13b939b85f492b2af7ce55fd976f1fd04e65ffd6b6729272b9975a72"
+        },
+        "net/minecraft/world/level/block/IcicleBlock.isAboveMeltingBlock(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.4": "sha256:7205177fa3f5c5818bbd3635ce005ebb991ec691e3ed82be1520eb0bd83ae558"
+        },
+        "net/minecraft/world/level/block/IcicleBlock.isStartPos(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.4": "sha256:c9068bf14bfb9fa864785e6c10df42f28cb3ad845a5b01c21d0e2fcdb4016a6b"
+        },
+        "net/minecraft/world/level/block/IcicleBlock.isTooBright(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.4": "sha256:f7758c0728beb5357c779a5184da0fea05dfa2294a58c810ed867f7b82db5159"
+        },
+        "net/minecraft/world/level/block/IcicleBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
+            "26.4": "sha256:b120c6b237073aa174cc8ae49f741c19335990599d44f2851b6f4239b4b6a057"
+        },
+        "net/minecraft/world/level/block/IcicleBlock.shouldMergeTips()Z": {
+            "26.4": "sha256:c0a97a1b3f7ca1c63b2f20fa87a1276cfaaf124a94ed6eba9267fcd318b3a5df"
+        },
+        "net/minecraft/world/level/block/IcicleBlock.wouldMelt(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.4": "sha256:aa87b1cedd2b03e8e6acfd7c417b78bf40b16dc5e6ecac9699fe619c80b4b86d"
         },
         "net/minecraft/world/level/block/InfestedBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V": {
             "26.3": "sha256:b836160da0b0f98d860e243ca9b4bfd552e74b07efe378e6ff18c8b4eac77116"
@@ -6463,6 +6508,9 @@
         "net/minecraft/world/level/block/LoomBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:0420fe498c35b0127c282051b61539a50b065c88a3e4be5afd4d20ed275da524",
             "26.4": "sha256:0420fe498c35b0127c282051b61539a50b065c88a3e4be5afd4d20ed275da524"
+        },
+        "net/minecraft/world/level/block/MagmaBlock.stepOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/Entity;)V": {
+            "26.4": "sha256:cdd0f423cc664a69ef5397b0e1bbdef074b711c6bc9dc84291bb27427938fd79"
         },
         "net/minecraft/world/level/block/MangrovePropaguleBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:e313ff9958bb90ff4657a6998b02c0387ad4a3456b4c07cdcd9071ce630e84dc",
@@ -6678,6 +6726,9 @@
             "26.3": "sha256:e134afcc098c49f885f610f7c2628f8ea9c3ddf6d08e61d7d5c6d9bd65a6d537",
             "26.4": "sha256:e134afcc098c49f885f610f7c2628f8ea9c3ddf6d08e61d7d5c6d9bd65a6d537"
         },
+        "net/minecraft/world/level/block/RedStoneOreBlock.stepOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/Entity;)V": {
+            "26.4": "sha256:5eee4ab8b9cda1aa708aadc951544496f52bd689962612c4b3a42794dabd433f"
+        },
         "net/minecraft/world/level/block/RedstoneTorchBlock.hasNeighborSignal(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z": {
             "26.3": "sha256:9461208918d96190b37782753fd0a7f3754273092f0ba795fb7dca4f5dd8faf2",
             "26.4": "sha256:9461208918d96190b37782753fd0a7f3754273092f0ba795fb7dca4f5dd8faf2"
@@ -6747,8 +6798,14 @@
         "net/minecraft/world/level/block/SculkSensorBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V": {
             "26.3": "sha256:7186b95bebb9e1d9df2247ddd349c4e58b63cad2748f8ec18bede1142a20c71b"
         },
+        "net/minecraft/world/level/block/SculkSensorBlock.stepOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/Entity;)V": {
+            "26.4": "sha256:254f10108b681c5fb168354efdf70cc2ac87c7cf77f69a354b3080b9e6ff2c74"
+        },
         "net/minecraft/world/level/block/SculkShriekerBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V": {
             "26.3": "sha256:5a5fa0146e93205bc865b013ae803bfab00b1380132b1a6165d2ba07e260972f"
+        },
+        "net/minecraft/world/level/block/SculkShriekerBlock.stepOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/Entity;)V": {
+            "26.4": "sha256:1ba50c9c8faf430dcb425ffeb50eaa4e9e47fd792a2c56079ab5de2ceea4810b"
         },
         "net/minecraft/world/level/block/SegmentableBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/block/state/properties/IntegerProperty;Lnet/minecraft/world/level/block/state/properties/EnumProperty;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:be73ebbce79f03007b1b9c24137b3f32afa475fdfedbdf0e46c61a944004692a",
@@ -6888,6 +6945,9 @@
         "net/minecraft/world/level/block/SpeleothemBlock.spawnFallingStalactite(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V": {
             "26.3": "sha256:3def02fb8db462b543f23747ac2e7185b0342b615026d94b0170423724cb9913",
             "26.4": "sha256:e5fbc9c99c29d6371bc0361b508210c3a51fe70362b9c0b07ce91192248aea50"
+        },
+        "net/minecraft/world/level/block/SpeleothemBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
+            "26.4": "sha256:efea23a470378845e2537ab31538e5b68dbe5e040bb4f6740378ebdae9de0638"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:79cbe9fd1c7ce33098844bd896f239e065bf921ebf0f13b62094d9888816141e",
