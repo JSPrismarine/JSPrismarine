@@ -73,14 +73,14 @@ import { describeFamily } from './measure.ts';
 import { REFERENCES } from './references.ts';
 import { unpackVanillaDatapack } from './javaDatapack.ts';
 import { isRecord } from './isRecord.ts';
-import { loadJavaEntityAttributes } from './goldens.ts';
+import { loadJavaDamageTypeTag, loadJavaEnchantment, loadJavaEntityAttributes } from './goldens.ts';
 import { heldMapOverGrass } from './mapFixture.ts';
 import { buildRealStack, realStack, serverContent } from './serverStack.ts';
 import { TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 import { noEffects } from '@jsprismarine/entities';
 import { attributeContributionOf } from '@jsprismarine/prismarine/enchantment/attributes';
 import { meleeEnchantmentBonus, meleePostAttackEffects } from '@jsprismarine/prismarine/enchantment/melee';
-import { enchantmentProtection } from '@jsprismarine/prismarine/enchantment/mitigation';
+import { enchantmentImmunity, enchantmentProtection } from '@jsprismarine/prismarine/enchantment/mitigation';
 import { bindFamily, VANILLA_BLOCK_FAMILIES } from '@jsprismarine/block-behaviors';
 import { applyUnbreaking, miningSpeed } from '@jsprismarine/item-behaviors';
 import {
@@ -383,7 +383,8 @@ const elytraWearFailure = (content: ReturnType<typeof serverContent>): string | 
         for (let tick = 1; tick < 20; tick++) stack.runtime.tick(tick);
         if (durability() !== full) return `the elytra wore before the 20th tick of the glide, to ${durability()}`;
         stack.runtime.tick(20);
-        if (durability() !== full - 1) return `the elytra is at ${durability()} after 20 ticks of gliding, Java ${full - 1}`;
+        if (durability() !== full - 1)
+            return `the elytra is at ${durability()} after 20 ticks of gliding, Java ${full - 1}`;
 
         inventory.setEquipment('chest', elytra.withDurability(2));
         for (let tick = 21; tick <= 40; tick++) stack.runtime.tick(tick);
@@ -2412,6 +2413,74 @@ const enchantmentAttributeScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+/**
+ * Whether one `damage_immunity` entry's requirements match a damage type, for the one shape the
+ * vanilla files write: a `damage_source_properties` over the type's tags. Undefined for any other.
+ */
+const javaImmunityMatches = (entry: unknown, type: string): boolean | undefined => {
+    const requirements = field(entry, 'requirements');
+    if (field(requirements, 'type') !== 'minecraft:damage_source_properties') return undefined;
+    const tags = field(field(requirements, 'predicate'), 'tags');
+    if (!Array.isArray(tags)) return undefined;
+    return tags.every((test) => {
+        const id = field(test, 'id');
+        return typeof id === 'string' && loadJavaDamageTypeTag(id).has(type) === (field(test, 'expected') === true);
+    });
+};
+
+/** The equipment slot a slot group names first, where the scenario puts the enchanted item. */
+const SLOT_OF_GROUP: Readonly<Record<string, 'mainhand' | 'offhand' | 'feet' | 'legs' | 'chest' | 'head' | 'body'>> = {
+    any: 'mainhand',
+    mainhand: 'mainhand',
+    hand: 'mainhand',
+    offhand: 'offhand',
+    feet: 'feet',
+    legs: 'legs',
+    chest: 'chest',
+    head: 'head',
+    armor: 'chest',
+    body: 'body'
+};
+
+const enchantmentImmunityScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'enchantment-damage-immunity',
+    java: "An enchantment with a damage_immunity effect spares whoever has it equipped in one of its slots every damage type its file's requirements match, and no other; Frost Walker spares its wearer a magma block's hot_floor.",
+    reference:
+        'Java LivingEntity.isInvulnerableTo, EnchantmentHelper.isImmuneToDamage and Enchantment.isImmuneToDamage over data/minecraft/enchantment; issue #4318',
+    subjects: () =>
+        javaDatapackEntries('enchantment')
+            .filter((id) => field(field(loadJavaEnchantment(id), 'effects'), 'minecraft:damage_immunity') !== undefined)
+            .map((id) => subject('enchantment', id)),
+    idOf: (entry) => entry.id,
+    aspects: () => ['effect'],
+    run: (entry) => {
+        const id = entry.id.slice('enchantment/'.length);
+        const data = loadJavaEnchantment(id);
+        const entries = field(field(data, 'effects'), 'minecraft:damage_immunity');
+        const slots = field(data, 'slots');
+        const group = Array.isArray(slots) ? slots[0] : undefined;
+        const slot = typeof group === 'string' ? SLOT_OF_GROUP[group] : undefined;
+        if (!Array.isArray(entries) || slot === undefined)
+            return "the vanilla file's slots are not ones this test reads";
+        const content = serverContent();
+        const item = new Item({ name: 'minecraft:diamond_boots', enchantments: { [id]: 1 } });
+        for (const type of javaDatapackEntries('damage_type')) {
+            const matches = entries.map((immunity) => javaImmunityMatches(immunity, type));
+            if (matches.includes(undefined)) return "the vanilla file's requirements are not ones this test reads";
+            const java = matches.includes(true);
+            const immune = enchantmentImmunity({
+                content,
+                victim: placedAt('minecraft:player'),
+                equipment: { [slot]: item },
+                source: { cause: DamageCause.Generic, attacker: null, projectile: null, damageType: type }
+            });
+            if (immune !== java)
+                return `in its ${slot} slot it ${immune ? 'spares' : 'does not spare'} ${type}, where Java ${java ? 'spares it' : 'does not'}`;
+        }
+        return undefined;
+    }
+};
+
 const unbreakingScenario: BehaviorScenario<GameplaySubject> = {
     name: 'unbreaking-chance',
     java: 'Unbreaking spares each point of wear at the chance its file gives at each level, one fraction for armor and another for everything else.',
@@ -2946,6 +3015,7 @@ describeFamily(
                 scenarioGroup([tntExplodesRuleScenario]),
                 scenarioGroup([enchantmentEffectScenario]),
                 scenarioGroup([enchantmentAttributeScenario]),
+                scenarioGroup([enchantmentImmunityScenario]),
                 scenarioGroup([unbreakingScenario]),
                 scenarioGroup([lootEnchantmentScenario]),
                 scenarioGroup([lootingScenario]),
