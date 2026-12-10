@@ -6,7 +6,9 @@ import {
     GENERATORS,
     REGENERATE_LOCAL,
     isGenerated,
+    isRegenerated,
     plan,
+    raiseRegeneratedAddons,
     regeneratedBy
 } from './regenerate-plan.mts';
 
@@ -160,5 +162,42 @@ describe('regeneratedBy', () => {
         );
         expect(ids('pnpm --filter @jsprismarine/bedrock-data run java:sources --update --java 26.4')).toEqual([]);
         expect(ids(`${REGENERATE_LOCAL} pnpm run docs:facts`)).toEqual([]);
+    });
+});
+
+describe('raiseRegeneratedAddons', () => {
+    const manifest = [
+        '{',
+        '    "header": { "name": "Hub", "version": [1, 0, 0] },',
+        '    "modules": [{ "type": "script", "version": [1, 0, 0] }],',
+        '    "dependencies": [{ "module_name": "@minecraft/server", "version": "2.11.0" }]',
+        '}',
+        ''
+    ].join('\n');
+
+    const raise = (changed: readonly string[]) => {
+        const written = new Map<string, string>();
+        const raised = raiseRegeneratedAddons(
+            changed,
+            (file) => (file === 'addons/hub/manifest.json' ? manifest : undefined),
+            (file, text) => written.set(file, text)
+        );
+        return { raised, written };
+    };
+
+    it('raises the header and module versions of an addon whose README the facts rewrote', () => {
+        const { raised, written } = raise(['addons/hub/README.md', 'tools/docs/facts-inputs.json']);
+        expect(raised).toEqual(['addons/hub/manifest.json']);
+        expect(written.get('addons/hub/manifest.json')).toBe(manifest.replaceAll('[1, 0, 0]', '[1, 0, 1]'));
+    });
+
+    it('leaves an addon alone when the run changed nothing it packs', () => {
+        expect(raise(['docs/addons/README.md', '.vscode/launch.json']).raised).toEqual([]);
+    });
+
+    it('lets the verify step accept a raised manifest only beside the generated file that raised it', () => {
+        const changed = ['addons/hub/README.md', 'addons/hub/manifest.json'];
+        expect(isRegenerated('addons/hub/manifest.json', changed)).toBe(true);
+        expect(isRegenerated('addons/hub/manifest.json', ['addons/hub/manifest.json'])).toBe(false);
     });
 });

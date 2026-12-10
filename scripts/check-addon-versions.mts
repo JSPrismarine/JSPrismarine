@@ -44,6 +44,23 @@ export const headerVersion = (manifest: string): string | undefined => {
     }
 };
 
+/**
+ * A manifest's text with its header version, and every module version equal to it, raised by a
+ * patch. The text is edited in place, so the file keeps the layout Prettier gave it.
+ *
+ * @param manifest - The manifest's text.
+ * @returns The raised text, or `undefined` when the header has no `[major, minor, patch]` version.
+ */
+export const raisePatchVersion = (manifest: string): string | undefined => {
+    const version = headerVersion(manifest);
+    const parts = version?.split('.').map(Number);
+    if (parts?.length !== 3 || parts.some((part) => !Number.isInteger(part))) return undefined;
+    const [major = 0, minor = 0, patch = 0] = parts;
+    const current = new RegExp(`("version":\\s*\\[\\s*${major}\\s*,\\s*${minor}\\s*,\\s*)${patch}(\\s*\\])`, 'g');
+    const raised = manifest.replace(current, (_match, open: string, close: string) => `${open}${patch + 1}${close}`);
+    return raised === manifest ? undefined : raised;
+};
+
 /** The text of a file at a commit, or `undefined` when the commit has no such file. */
 const showAt = (root: string, commit: string, file: string): string | undefined => {
     const result = spawnSync('git', ['show', `${commit}:${file}`], { cwd: root, encoding: 'utf8' });

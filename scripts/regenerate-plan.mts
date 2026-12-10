@@ -22,13 +22,14 @@
  *
  *     node scripts/regenerate-plan.mts --plan <compare.json>   # print the generators to run, as JSON
  *     node scripts/regenerate-plan.mts --all                   # print every generator, as JSON
- *     node scripts/regenerate-plan.mts --run '["facts"]'       # run those generators
+ *     node scripts/regenerate-plan.mts --run '["facts"]'       # run those generators, raising changed addons
  *     node scripts/regenerate-plan.mts --verify                # fail on a changed file no generator owns
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { packedAddon, raisePatchVersion } from './check-addon-versions.mts';
 import { isRecord } from './isRecord.mts';
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
@@ -398,6 +399,12 @@ const changedFiles = (): string[] => {
     return files;
 };
 
+/** Reads a file of the checkout by repository path. */
+const readCheckout: ReadRepositoryFile = (file) => {
+    const absolute = path.join(repoRoot, file);
+    return existsSync(absolute) ? readFileSync(absolute, 'utf8') : undefined;
+};
+
 /** Reads the comparison GitHub's compare API returned; its `files` list is a parsed JSON boundary. */
 const readComparison = (file: string): Change[] => {
     const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
@@ -433,16 +440,52 @@ const run = (ids: readonly string[]): string[] => {
     return failed;
 };
 
+/** The manifest of the addon a generated file packs into, or `undefined` for a file no pack reads. */
+const raisedManifest = (file: string): string | undefined => {
+    const addon = packedAddon(file);
+    return addon === undefined || !isGenerated(file) ? undefined : `addons/${addon}/manifest.json`;
+};
+
+/**
+ * Raises the patch version of each addon a generator changed the pack or listing of, such as a
+ * README whose facts it rewrote. The release refuses a published version with other contents, and
+ * the workflow's `[skip ci]` commit never meets the `lint:addon-versions` check a pull request does,
+ * so the run raises the version itself.
+ *
+ * @param changed - The files the generators changed.
+ * @param read - Reads a file's text by repository path, or undefined when there is none.
+ * @param write - Writes a file's text by repository path.
+ * @returns The manifests it raised.
+ */
+export const raiseRegeneratedAddons = (
+    changed: readonly string[],
+    read: ReadRepositoryFile,
+    write: (file: string, text: string) => void
+): string[] => {
+    const manifests = new Set(changed.flatMap((file) => raisedManifest(file) ?? []));
+    const raised: string[] = [];
+    for (const manifest of [...manifests].sort()) {
+        // A manifest the run already changed was raised by an earlier pass or is not the run's own.
+        if (changed.includes(manifest)) continue;
+        const text = read(manifest);
+        const next = text === undefined ? undefined : raisePatchVersion(text);
+        if (next === undefined) continue;
+        write(manifest, next);
+        raised.push(manifest);
+    }
+    return raised;
+};
+
+/** Whether a changed file is one a generator wrote, or a manifest the run raised for one. */
+export const isRegenerated = (file: string, changed: readonly string[]): boolean =>
+    isGenerated(file) || changed.some((other) => raisedManifest(other) === file);
+
 if (import.meta.filename === process.argv[1]) {
     const comparison = flagValue('--plan');
     const ids = flagValue('--run');
     if (process.argv.includes('--all')) {
         console.log(JSON.stringify(GENERATORS.map(({ id }) => id)));
     } else if (comparison !== undefined) {
-        const read: ReadRepositoryFile = (file) => {
-            const absolute = path.join(repoRoot, file);
-            return existsSync(absolute) ? readFileSync(absolute, 'utf8') : undefined;
-        };
         // The workflow passes the comparison's two commits; GitHub's contents API answers for a
         // directory the sparse checkout does not hold.
         const refs = { base: process.env.REGENERATE_BASE ?? '', head: process.env.REGENERATE_HEAD ?? '' };
@@ -452,14 +495,19 @@ if (import.meta.filename === process.argv[1]) {
                 ['api', `repos/${process.env.GITHUB_REPOSITORY}/contents/${directory}?ref=${refs[side]}`, '--silent'],
                 { stdio: 'ignore' }
             ).status === 0;
-        console.log(JSON.stringify(await plan(readComparison(comparison), read, probe)));
+        console.log(JSON.stringify(await plan(readComparison(comparison), readCheckout, probe)));
     } else if (ids !== undefined) {
         // Parsed JSON boundary: the plan job's output, a list of generator ids.
         const parsed: unknown = JSON.parse(ids);
         const failed = run(Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : []);
+        const raised = raiseRegeneratedAddons(changedFiles(), readCheckout, (file, text) =>
+            writeFileSync(path.join(repoRoot, file), text)
+        );
+        for (const manifest of raised) console.log(`Raised the version in ${manifest}, since its pack changed.`);
         if (failed.length > 0) process.exitCode = 1;
     } else if (process.argv.includes('--verify')) {
-        const stray = changedFiles().filter((file) => !isGenerated(file));
+        const changed = changedFiles();
+        const stray = changed.filter((file) => !isRegenerated(file, changed));
         for (const file of stray) console.error(`${file} changed, and no generator writes it`);
         if (stray.length > 0) process.exitCode = 1;
     } else {
