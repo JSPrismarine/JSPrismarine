@@ -599,7 +599,7 @@ public final class DumpJavaData {
         private static final PrimaryLevelData WORLD_DATA = (PrimaryLevelData) allocateUnchecked(PrimaryLevelData.class);
 
         private ProbeServer() {
-            // run.mjs fills the arguments in from this release's constructor; see superArguments.
+            // run.mjs fills the arguments in from this release's constructor; see utils/java/superArguments.ts.
             super(JSP_SUPER_ARGUMENTS_MINECRAFT_SERVER);
         }
 
@@ -719,7 +719,7 @@ public final class DumpJavaData {
         private static final RegistryAccess.Frozen REGISTRY_ACCESS = DumpJavaData.registryAccess();
 
         private ProbeLevel() {
-            // run.mjs fills the arguments in from this release's constructor; see superArguments.
+            // run.mjs fills the arguments in from this release's constructor; see utils/java/superArguments.ts.
             super(JSP_SUPER_ARGUMENTS_SERVER_LEVEL);
         }
 
