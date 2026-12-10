@@ -387,6 +387,8 @@ const blockActionsOf = (
         redstoneConductor: (position) => adapter.blocks.isRedstoneConductor?.(position) ?? false,
         isSignalSource: (block) => engineIsSignalSource({ name: block.identifier, states: block.states }),
         lightLevel: (position) => adapter.blocks.light(position),
+        blockLight: (position) => adapter.blocks.blockLight?.(position) ?? adapter.blocks.light(position),
+        waterEvaporates: () => adapter.level.waterEvaporates === true,
         random: () => adapter.random.nextFloat()
     };
 
