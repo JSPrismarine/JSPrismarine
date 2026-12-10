@@ -3323,6 +3323,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'ages-on-random-tick': ['random-tick'],
     'waterlogged-by-two-sources': ['waterlogging'],
     'bottom-slab-holds-water': ['waterlogging'],
+    'top-slab-lets-water-down': ['waterlogging', 'fluid-flow'],
     'source-forms-on-solid-ground': ['fluid-flow'],
     'grass-spread': ['random-tick'],
     'growing-plant-head': ['random-tick'],
