@@ -3,8 +3,8 @@
  *
  * Each scenario is driven for its ticks and every mob's position, heading, target and running
  * goals are folded into a SHA-256. Two builds that agree on the digest agree on every mob's
- * behavior, bit for bit. `entityAiDigest.test.ts` pins the digests, and
- * `entityAiDigest.bench.ts` times the scenarios and checks a replay.
+ * behavior, bit for bit. `entityAiDigest.bench.ts` times the scenarios, prints their digests
+ * and checks a replay.
  */
 import { createHash } from 'node:crypto';
 

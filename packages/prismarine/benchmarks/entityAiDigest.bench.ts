@@ -2,9 +2,8 @@
  * Times the entity AI digest scenarios and prints each one's digest.
  *
  * The benchmark beside this one says how fast the runtime is. The digest says whether it still
- * does the same thing; `entityAiDigest.test.ts` pins each scenario's digest, so CI fails when a
- * change alters mob behavior. The brain-mix scene runs every brain mob twice while its behaviors
- * and memories change.
+ * does the same thing: compare two builds' digests to see whether a change alters mob behavior.
+ * The brain-mix scene runs every brain mob twice while its behaviors and memories change.
  *
  * Run: node packages/prismarine/benchmarks/run.mjs \
  *        packages/prismarine/benchmarks/entityAiDigest.bench.ts [scenario names...] [--verify-replay]
