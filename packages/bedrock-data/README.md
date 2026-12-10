@@ -32,8 +32,8 @@ Minecraft Bedrock game data exported in a nodejs friendly way.
   `entity_attributes.json` holds the
   default attribute values, dimensions and category for the 93 entity types with an attribute
   supplier. `entity_goals.json` holds the goals each Java mob registers and the arguments it
-  passes them, read from the jar's bytecode by `utils/java-goals/run.ts` and exported as
-  `java_entity_goals`. See the next section for how to refresh them.
+  passes them, with an empty list for a mob that registers none, read from the jar's bytecode by
+  `utils/java-goals/run.ts` and exported as `java_entity_goals`. See the next section for how to refresh them.
 
 ## Refreshing the Java goldens
 

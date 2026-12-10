@@ -136,12 +136,14 @@ pnpm --filter @jsprismarine/bedrock-data run dump:java-goals
 ```
 
 `entity_goals.json` comes from a second capture that needs no JDK. `utils/java-goals/run.ts` reads
-the pinned jar's class files and runs each mob's `registerGoals` symbolically. It writes the goals
-of the <!-- fact:java.entityGoals -->69<!-- /fact --> Java entity types that register any, with the
-arguments each goal ends up holding. A class literal is written with every entity type it covers,
-and an item predicate with the item tags and items its code reads. The server writes those
-arguments into the vanilla goal bodies
-([ADR 0024](../adr/0024-java-decides-server-decided-goal-parameters.md)). The parity suite reads the
+the pinned jar's class files and runs each mob's `registerGoals` symbolically. It writes an entry
+for each of the <!-- fact:java.entityMobs -->91<!-- /fact --> Java mob types, with the goals of the
+<!-- fact:java.entityGoals -->69<!-- /fact --> that register any and the arguments each goal ends up
+holding, and an empty list for the rest. A class literal is written with every entity type it
+covers, and an item predicate with the item tags and items its code reads. The server makes each
+vanilla file's goal list match it and writes those arguments into the goal bodies
+([ADR 0024](../adr/0024-java-decides-server-decided-goal-parameters.md) and
+[ADR 0034](../adr/0034-java-decides-which-goals-a-mob-runs.md)). The parity suite reads the
 jar with the same code, and `utils/java-goals/capture.test.ts` fails when the committed file no
 longer matches the jar.
 

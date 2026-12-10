@@ -19,9 +19,15 @@ describe('entity_goals.json', () => {
     it("credits a mob with no goal of an ancestor's registerGoals that its own override never calls", () => {
         // `Camel.registerGoals` is empty, so `AbstractHorse.addBehaviourGoals` never runs for a camel,
         // and `Llama.registerGoals` registers its own panic goal without calling up to the horse's.
-        expect(java_entity_goals['minecraft:camel'] ?? []).toEqual([]);
-        expect(java_entity_goals['minecraft:camel_husk'] ?? []).toEqual([]);
+        expect(java_entity_goals['minecraft:camel']).toEqual([]);
+        expect(java_entity_goals['minecraft:camel_husk']).toEqual([]);
         expect(java_entity_goals['minecraft:llama']?.filter((row) => row.goal === 'PanicGoal')).toHaveLength(1);
+    });
+
+    it('lists a mob whose class registers no goals with none, and leaves out an entity that is no mob', () => {
+        // `Bat` registers no goals; an arrow is no `Mob` and has no goal selector at all.
+        expect(java_entity_goals['minecraft:bat']).toEqual([]);
+        expect(java_entity_goals['minecraft:arrow']).toBeUndefined();
     });
 
     it.skipIf(!jar.exists)('matches what the pinned jar holds', () => {

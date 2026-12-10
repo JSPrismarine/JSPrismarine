@@ -1,4 +1,8 @@
 {
+    "minecraft:allay": [],
+    "minecraft:armadillo": [],
+    "minecraft:axolotl": [],
+    "minecraft:bat": [],
     "minecraft:bee": [
         {
             "goal": "MeleeAttackGoal",
@@ -1016,6 +1020,9 @@
             ]
         }
     ],
+    "minecraft:breeze": [],
+    "minecraft:camel": [],
+    "minecraft:camel_husk": [],
     "minecraft:cat": [
         {
             "goal": "FloatGoal",
@@ -2228,6 +2235,7 @@
             ]
         }
     ],
+    "minecraft:copper_golem": [],
     "minecraft:cow": [
         {
             "goal": "FloatGoal",
@@ -2460,6 +2468,7 @@
             ]
         }
     ],
+    "minecraft:creaking": [],
     "minecraft:creeper": [
         {
             "goal": "FloatGoal",
@@ -4393,6 +4402,7 @@
             ]
         }
     ],
+    "minecraft:ender_dragon": [],
     "minecraft:enderman": [
         {
             "goal": "FloatGoal",
@@ -6594,6 +6604,7 @@
             ]
         }
     ],
+    "minecraft:frog": [],
     "minecraft:ghast": [
         {
             "goal": "Ghast$RandomFloatAroundGoal",
@@ -6698,6 +6709,7 @@
             ]
         }
     ],
+    "minecraft:giant": [],
     "minecraft:glow_squid": [
         {
             "goal": "Squid$SquidRandomMovementGoal",
@@ -6720,6 +6732,7 @@
             "calls": []
         }
     ],
+    "minecraft:goat": [],
     "minecraft:guardian": [
         {
             "goal": "Guardian$GuardianAttackGoal",
@@ -7161,6 +7174,7 @@
             ]
         }
     ],
+    "minecraft:hoglin": [],
     "minecraft:horse": [
         {
             "goal": "RunAroundLikeCrazyGoal",
@@ -10097,6 +10111,7 @@
             ]
         }
     ],
+    "minecraft:nautilus": [],
     "minecraft:ocelot": [
         {
             "goal": "FloatGoal",
@@ -11899,6 +11914,8 @@
             ]
         }
     ],
+    "minecraft:piglin": [],
+    "minecraft:piglin_brute": [],
     "minecraft:pillager": [
         {
             "goal": "FloatGoal",
@@ -15804,6 +15821,7 @@
             ]
         }
     ],
+    "minecraft:sniffer": [],
     "minecraft:snow_golem": [
         {
             "goal": "RangedAttackGoal",
@@ -18684,6 +18702,7 @@
             ]
         }
     ],
+    "minecraft:villager": [],
     "minecraft:vindicator": [
         {
             "goal": "FloatGoal",
@@ -20189,6 +20208,7 @@
             ]
         }
     ],
+    "minecraft:warden": [],
     "minecraft:witch": [
         {
             "goal": "FloatGoal",
@@ -22051,6 +22071,7 @@
             "calls": []
         }
     ],
+    "minecraft:zoglin": [],
     "minecraft:zombie": [
         {
             "goal": "RemoveBlockGoal",
@@ -22762,6 +22783,7 @@
             ]
         }
     ],
+    "minecraft:zombie_nautilus": [],
     "minecraft:zombie_villager": [
         {
             "goal": "RemoveBlockGoal",
