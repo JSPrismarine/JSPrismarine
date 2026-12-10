@@ -1012,7 +1012,11 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'biome-updates',
         area: 'world',
         java: 'A client is sent the biomes `/fillbiome` changed in chunks it holds.',
-        needs: [sent('play/clientbound/chunks_biomes')]
+        needs: [
+            shown('play/clientbound/chunks_biomes', 'chunks whose biomes a command changed', (presenter) =>
+                presenter.showBiomes([new Chunk(0, 0), new Chunk(1, -1)])
+            )
+        ]
     },
     {
         id: 'own-movement',
