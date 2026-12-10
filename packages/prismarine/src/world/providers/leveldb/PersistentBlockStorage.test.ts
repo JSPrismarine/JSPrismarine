@@ -16,7 +16,7 @@ const encodedDigest = (storage: BlockStorage): string => {
 };
 
 // Each palette entry carries the catalog's Minecraft version, so these digests are re-captured
-// when the default catalog moves to a new release, as they were for 1.26.60.
+// when the default catalog moves to a new release, as they were for 1.26.60 and 1.26.70.
 describe('PersistentBlockStorage', () => {
     it('keeps sparse-column disk bytes unchanged', () => {
         const storage = new BlockStorage({});
@@ -26,7 +26,7 @@ describe('PersistentBlockStorage', () => {
         storage.setBlock(15, 15, 15, dirt);
         storage.setBlock(7, 8, 9, granite);
 
-        expect(encodedDigest(storage)).toBe('f9fd49d972d5df88353a923cdcf9004b471c6089eeb94e369761d8ff47d927b0');
+        expect(encodedDigest(storage)).toBe('ae3e842d79eec06763316a128767ebe444361fefd5d5083bc2a629e83f44aeca');
     });
 
     it('keeps dense-column disk bytes unchanged', () => {
@@ -52,7 +52,7 @@ describe('PersistentBlockStorage', () => {
             }
         }
 
-        expect(encodedDigest(storage)).toBe('4bcda7a2e0e1db1c0d3f6469e2505004ba307ef046ad5581465a6613b2c0f90e');
+        expect(encodedDigest(storage)).toBe('87d4e818ba07c484a2757e28b95daa6edcefd91664328990bfd6ebe2ec032465');
     });
 
     it('writes a packed section from its words, with the bytes an unpacked one writes', () => {

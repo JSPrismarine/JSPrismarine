@@ -1,4 +1,5 @@
 import { item_table as ItemTable } from '@jsprismarine/bedrock-data';
+import { item_table as ItemTable2225 } from '@jsprismarine/bedrock-data/v2225';
 import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 import {
     ItemInstanceUserData,
@@ -373,7 +374,7 @@ describe('the numbering a stack is written and read with', () => {
         expect(at2193.id).toBe(ItemTable['minecraft:info_update']!.runtime_id);
         expect(at2193.stackSize).toBe(1);
         expect(at2193.blockRuntimeId).toBe(BlockRuntimeIds.tryGetByName('minecraft:info_update'));
-        expect(icicle.toStackDescriptor(slotAt(2225)).id).toBe(ItemTable['minecraft:icicle']!.runtime_id);
+        expect(icicle.toStackDescriptor(slotAt(2225)).id).toBe(ItemTable2225['minecraft:icicle']!.runtime_id);
     });
 
     it('writes the block a stack places as the release of the session writes it', () => {
