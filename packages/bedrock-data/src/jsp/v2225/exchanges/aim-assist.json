@@ -1,0 +1,115 @@
+{
+    "scenario": "aim-assist",
+    "protocolVersion": 2225,
+    "server": "1.26.60.6",
+    "packets": [
+        {
+            "name": "CameraAimAssistPacket",
+            "fields": {
+                "presetId": "",
+                "viewAngle.x": 30,
+                "viewAngle.y": 45,
+                "distance": 5.699999809265137,
+                "targetMode": 0,
+                "action": 1,
+                "showDebugRender": false
+            }
+        },
+        {
+            "name": "CameraAimAssistPacket",
+            "fields": {
+                "presetId": "minecraft:aim_assist_default",
+                "viewAngle.x": 21,
+                "viewAngle.y": 21,
+                "distance": 3,
+                "targetMode": 0,
+                "action": 0,
+                "showDebugRender": false
+            }
+        },
+        {
+            "name": "CameraAimAssistPacket",
+            "fields": {
+                "presetId": "minecraft:aim_assist_default",
+                "viewAngle.x": 21,
+                "viewAngle.y": 21,
+                "distance": 3,
+                "targetMode": 0,
+                "action": 0,
+                "showDebugRender": false
+            }
+        },
+        {
+            "name": "CameraAimAssistPacket",
+            "fields": {
+                "presetId": "minecraft:aim_assist_default",
+                "viewAngle.x": 22,
+                "viewAngle.y": 22,
+                "distance": 4,
+                "targetMode": 1,
+                "action": 0,
+                "showDebugRender": false
+            }
+        },
+        {
+            "name": "CameraAimAssistPacket",
+            "fields": {
+                "presetId": "",
+                "viewAngle.x": 30,
+                "viewAngle.y": 45,
+                "distance": 5.699999809265137,
+                "targetMode": 0,
+                "action": 1,
+                "showDebugRender": false
+            }
+        },
+        {
+            "name": "CameraAimAssistPacket",
+            "fields": {
+                "presetId": "minecraft:aim_assist_default",
+                "viewAngle.x": 22,
+                "viewAngle.y": 22,
+                "distance": 4,
+                "targetMode": 1,
+                "action": 0,
+                "showDebugRender": false
+            }
+        },
+        {
+            "name": "CameraAimAssistPacket",
+            "fields": {
+                "presetId": "minecraft:aim_assist_default",
+                "viewAngle.x": 50,
+                "viewAngle.y": 50,
+                "distance": 8.5,
+                "targetMode": 0,
+                "action": 0,
+                "showDebugRender": false
+            }
+        },
+        {
+            "name": "CameraAimAssistPacket",
+            "fields": {
+                "presetId": "",
+                "viewAngle.x": 30,
+                "viewAngle.y": 45,
+                "distance": 5.699999809265137,
+                "targetMode": 0,
+                "action": 1,
+                "showDebugRender": false
+            }
+        },
+        {
+            "name": "CameraAimAssistPacket",
+            "fields": {
+                "presetId": "",
+                "viewAngle.x": 30,
+                "viewAngle.y": 45,
+                "distance": 5.699999809265137,
+                "targetMode": 0,
+                "action": 1,
+                "showDebugRender": false
+            }
+        }
+    ]
+}

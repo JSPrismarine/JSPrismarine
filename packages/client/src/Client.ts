@@ -26,6 +26,7 @@ import {
 import ActorEventPacket from '@jsprismarine/protocol/bedrock/packet/ActorEventPacket';
 import AnimatePacket from '@jsprismarine/protocol/bedrock/packet/AnimatePacket';
 import BlockActorDataPacket from '@jsprismarine/protocol/bedrock/packet/BlockActorDataPacket';
+import CameraAimAssistPacket from '@jsprismarine/protocol/bedrock/packet/CameraAimAssistPacket';
 import EmoteListPacket from '@jsprismarine/protocol/bedrock/packet/EmoteListPacket';
 import LevelEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelEventPacket';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
@@ -207,6 +208,8 @@ export default class Client extends EventEmitter {
             UpdateEquipPacket,
             // The emotes another player has equipped, which a listener may read.
             EmoteListPacket,
+            // The aim assist a server sets or clears for the player, which a listener may read.
+            CameraAimAssistPacket,
             // The server's answer to each item stack request, which a listener may read.
             ItemStackResponsePacket,
             // A behavior pack's data-driven `@minecraft/server-ui` screens.
