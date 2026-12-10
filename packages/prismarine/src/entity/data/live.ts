@@ -484,7 +484,9 @@ const liveHost = (
     damageImmunity: (target, intent) => {
         const world = options.liveWorld();
         if (world === undefined) return false;
-        const draw = world.getServer().getRandom();
+        // Drawn only when an effect's condition asks for a random number, so a blow no enchantment
+        // could stop does not reach for the server's random source.
+        const draw = (): number => world.getServer().getRandom()();
         return enchantmentImmunity(
             {
                 content: world.getServer().getContent(),
