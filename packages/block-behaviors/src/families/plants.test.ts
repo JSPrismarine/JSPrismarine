@@ -1198,6 +1198,39 @@ describe('climbingFamily', () => {
         expect(harness.dimension.stateAt({ x: 1, y: 1, z: 0 }, 'stability')).toBe(1);
     });
 
+    it('marks scaffolding held up only from the side as a bottom where the palette has the state', () => {
+        const harness = bindFamily(climbingFamily, 'minecraft:scaffolding');
+        const side = { x: 1, y: 1, z: 0 };
+        const above = { x: 0, y: 2, z: 0 };
+        const start = { stability: 7, stability_check: true, bottom: false };
+        harness.dimension.set(ground, 'minecraft:stone');
+        harness.dimension.set(plant, 'minecraft:scaffolding', start);
+        harness.dimension.set(side, 'minecraft:scaffolding', start);
+        harness.dimension.set(above, 'minecraft:scaffolding', start);
+
+        harness.place(plant);
+        harness.neighborChanged(side, 'west');
+        harness.neighborChanged(above, 'down');
+
+        // On a sturdy face, distance 0: no bottom. Beside it, distance 1 over air: a bottom.
+        // On top of scaffolding: never a bottom.
+        expect(harness.dimension.stateAt(plant, 'bottom')).toBe(false);
+        expect(harness.dimension.stateAt(side, 'bottom')).toBe(true);
+        expect(harness.dimension.stateAt(above, 'bottom')).toBe(false);
+    });
+
+    it('writes no scaffolding bottom on a palette without the state', () => {
+        const harness = bindFamily(climbingFamily, 'minecraft:scaffolding');
+        const side = { x: 1, y: 1, z: 0 };
+        harness.dimension.set(ground, 'minecraft:stone');
+        harness.dimension.set(plant, 'minecraft:scaffolding', { stability: 0, stability_check: true });
+        harness.dimension.set(side, 'minecraft:scaffolding', { stability: 7, stability_check: true });
+
+        harness.neighborChanged(side, 'west');
+
+        expect(harness.dimension.stateAt(side, 'bottom')).toBeUndefined();
+    });
+
     it('holds a vine back from a bare hand and gives it up to shears', () => {
         const harness = bindFamily(climbingFamily, 'minecraft:vine');
         harness.dimension.set(plant, 'minecraft:vine', { vine_direction_bits: 1 });
