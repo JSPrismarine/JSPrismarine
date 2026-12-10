@@ -2,13 +2,17 @@ import { blockSchemas } from '@jsprismarine/minecraft/generated/block-schemas';
 import { reportProgress } from '../../../.test/reportProgress';
 import { describe, expect, it } from 'vitest';
 
+import { behaviorFor } from './families';
 import table from './tables/blockGeometry.json' with { type: 'json' };
 import {
     BEDROCK_GEOMETRY_STATE_COUNT,
     BLOCKS_WITHOUT_CAPTURED_GEOMETRY,
     FULL_BLOCK,
     PASSABLE,
+    bedrockCollisionPermutationsOf,
     bedrockCollisionTopOf,
+    bedrockGeometrySourceOf,
+    bedrockHasCollisionOf,
     bedrockLiquidReactionOf,
     boxOfCorners,
     cornersOfBox,
@@ -29,9 +33,7 @@ describe('bedrockCollisionTopOf', () => {
     });
 
     it('covers every block the palette declares, except the reviewed newer ones', () => {
-        const missing = Object.keys(blockSchemas.blocks).filter(
-            (identifier) => bedrockCollisionTopOf(identifier) === undefined
-        );
+        const missing = Object.keys(blockSchemas.blocks).filter((identifier) => !(identifier in table.blocks));
         expect(missing.sort()).toEqual([...BLOCKS_WITHOUT_CAPTURED_GEOMETRY].sort());
         reportProgress(`${BEDROCK_GEOMETRY_STATE_COUNT} captured block geometry state rows are available.`);
     });
@@ -75,6 +77,75 @@ describe('bedrockCollisionTopOf', () => {
         // full cubes, and the client is what decides where a player stands.
         expect(bedrockCollisionTopOf('minecraft:cactus')).toBe(FULL_BLOCK);
         expect(bedrockCollisionTopOf('minecraft:honey_block')).toBe(FULL_BLOCK);
+    });
+});
+
+describe('bedrockGeometrySourceOf', () => {
+    const uncaptured = Object.keys(blockSchemas.blocks).filter((identifier) => !(identifier in table.blocks));
+
+    it('lends every slab, stair and wall newer than the capture a captured block of its family', () => {
+        const kinds = new Set([
+            'jsprismarine:slab',
+            'jsprismarine:double_slab',
+            'jsprismarine:stairs',
+            'jsprismarine:wall'
+        ]);
+        const partial = uncaptured.filter((identifier) => kinds.has(behaviorFor(identifier)));
+        expect(partial.length).toBeGreaterThan(0);
+        for (const identifier of partial) {
+            const source = bedrockGeometrySourceOf(identifier);
+            expect(source, identifier).toBeDefined();
+            expect(behaviorFor(source!), identifier).toBe(behaviorFor(identifier));
+            expect(source! in table.blocks, identifier).toBe(true);
+        }
+    });
+
+    it('lends a block only states it has, with the values it takes', () => {
+        for (const identifier of uncaptured) {
+            const source = bedrockGeometrySourceOf(identifier);
+            if (source === undefined) continue;
+            const own = blockSchemas.blocks[identifier]?.properties ?? {};
+            const lent = blockSchemas.blocks[source]?.properties ?? {};
+            for (const name of bedrockCollisionPermutationsOf(source).flatMap(({ condition }) =>
+                [...condition.matchAll(/query\.block_state\('([^']+)'\)/g)].map((match) => match[1]!)
+            )) {
+                expect(own[name]?.values, `${identifier} ${name}`).toEqual(lent[name]?.values);
+            }
+        }
+    });
+
+    it('leaves a captured block its own row', () => {
+        expect(bedrockGeometrySourceOf('minecraft:normal_stone_slab')).toBeUndefined();
+        expect(bedrockGeometrySourceOf('plugin:unheard_of')).toBeUndefined();
+    });
+
+    it('tells a double slab named like a slab from a half slab', () => {
+        // `double_cut_copper_slab` shares the slab family and its state schema with every half
+        // slab; the Java state it maps to is what keeps it out of their kind.
+        expect(bedrockCollisionTopOf('minecraft:calcite_slab')).toBe(
+            bedrockCollisionTopOf('minecraft:normal_stone_slab')
+        );
+        expect(bedrockCollisionTopOf('minecraft:calcite_double_slab')).toBe(FULL_BLOCK);
+        expect(bedrockHasCollisionOf('minecraft:calcite_double_slab')).toBe(true);
+    });
+
+    it('reads a borrowed height from the state, since runtime ids name the lending block', () => {
+        const bottom = bedrockCollisionTopOf('minecraft:calcite_slab', undefined, {
+            'minecraft:vertical_half': 'bottom'
+        });
+        const top = bedrockCollisionTopOf('minecraft:calcite_slab', undefined, { 'minecraft:vertical_half': 'top' });
+        expect([bottom, top]).toEqual([0.5, FULL_BLOCK]);
+        expect(bedrockCollisionTopOf('minecraft:snow_brick_wall', undefined, { wall_post_bit: 1 })).toBe(
+            bedrockCollisionTopOf('minecraft:cobblestone_wall')
+        );
+        expect(bedrockCollisionTopOf('minecraft:polished_calcite_stairs', undefined, { upside_down_bit: 1 })).toBe(
+            bedrockCollisionTopOf('minecraft:stone_stairs')
+        );
+    });
+
+    it('keeps a full block of a kind with several shapes a full cube', () => {
+        expect(bedrockGeometrySourceOf('minecraft:packed_ice_bricks')).toBeUndefined();
+        expect(bedrockCollisionTopOf('minecraft:packed_ice_bricks')).toBeUndefined();
     });
 });
 

@@ -21,11 +21,20 @@
  * pathfinding use this capture for every palette block, and the overlay uses
  * it to emit `minecraft:collision_box` for blocks that never collide, fixed
  * partial shapes, and state-varying shapes.
+ *
+ * A block newer than the capture borrows the row of a captured block of its own kind, as
+ * {@link bedrockGeometrySourceOf} describes, so a slab a later release adds is still half a cell.
  */
+import { bedrockBlockStateToJava } from '@jsprismarine/mapping';
+import { blockSchemas } from '@jsprismarine/minecraft/generated/block-schemas';
+import { Molang } from '@jsprismarine/molang';
+
 import { collisionBox } from './components';
+import { behaviorFor } from './families';
+import { conditionMatches } from './permutations';
 import table from './tables/blockGeometry';
 import liquidTable from './tables/blockLiquidReactions.json';
-import type { BlockFace, HookBlock } from './hooks';
+import type { BlockFace, BlockStateValue, HookBlock } from './hooks';
 import type { BlockState, BlockType } from './types';
 
 /** What a liquid reaching a block does, as Bedrock's `liquidReactionOnTouch` names it. */
@@ -52,6 +61,8 @@ interface GeometryRow {
     collisionPermutations?: readonly BedrockCollisionPermutation[];
     /** The states that differ, keyed by their runtime id as an unsigned 32-bit number. */
     states?: Record<string, number>;
+    /** The captured block a block without a row of its own borrowed this row from. */
+    source?: string;
 }
 
 /** One normalized collision box: minimum X/Y/Z, then maximum X/Y/Z. */
@@ -66,7 +77,7 @@ export interface BedrockCollisionPermutation {
 }
 
 // The generated table is parsed JSON; the generator guarantees this shape.
-const blocks = table.blocks as unknown as Record<string, GeometryRow>;
+const captured = table.blocks as unknown as Record<string, GeometryRow>;
 
 /** Each captured block type's liquid reaction, keyed by identifier. */
 const liquidReactions: Readonly<Record<string, string>> = liquidTable.blocks;
@@ -102,19 +113,29 @@ export const PASSABLE = 0;
  * whether the gate is open.
  * @param {string} identifier - The namespaced block identifier.
  * @param {number} [runtimeId] - The state's runtime id, when the caller has it.
- * @returns {number | undefined} The height, or undefined for a block the capture has no row for.
+ * @param {Readonly<Record<string, BlockStateValue>>} [states] - The state's values, which name the
+ * state for a block that borrows its row from another block, whose heights are keyed by that
+ * block's runtime ids.
+ * @returns {number | undefined} The height, or undefined for a block with no row of its own or borrowed.
  * @example
  * ```typescript
  * bedrockCollisionTopOf('minecraft:oak_fence'); // 1.5
  * bedrockCollisionTopOf('minecraft:short_grass'); // 0
  * ```
  */
-export const bedrockCollisionTopOf = (identifier: string, runtimeId?: number): number | undefined => {
-    const row = blocks[identifier];
+export const bedrockCollisionTopOf = (
+    identifier: string,
+    runtimeId?: number,
+    states?: Readonly<Record<string, BlockStateValue>>
+): number | undefined => {
+    const row = rowOf(identifier);
     if (row === undefined) return undefined;
-    if (runtimeId === undefined) return row.top;
-
-    return row.states?.[String(runtimeId >>> 0)] ?? row.top;
+    const measured = runtimeId === undefined ? undefined : row.states?.[String(runtimeId >>> 0)];
+    if (measured !== undefined) return measured;
+    // A borrowed row has no heights keyed by this block's own runtime ids, so its state picks
+    // the boxes and the height is read off them the way the capture's own heights were.
+    if (states !== undefined && row.source !== undefined) return lowestSurfaceOf(boxesOfState(row, states));
+    return row.top;
 };
 
 /**
@@ -126,15 +147,16 @@ export const bedrockCollisionTopOf = (identifier: string, runtimeId?: number): n
  * @param {string} identifier - The namespaced block identifier.
  * @returns {boolean | undefined} Whether a captured state has collision geometry, or undefined when uncaptured.
  */
-export const bedrockHasCollisionOf = (identifier: string): boolean | undefined => blocks[identifier]?.hasCollision;
+export const bedrockHasCollisionOf = (identifier: string): boolean | undefined => rowOf(identifier)?.hasCollision;
 
 /**
  * Blocks newer than the shape table, reviewed one by one. The table was captured at 1.26.51
  * and nothing can refresh it (issue #3106), so a block a later release added has no row. The
  * overlay declares each one here a full cube, the safe direction {@link FULL_BLOCK} describes,
  * and refuses any other block without a row. `geometry.test.ts` fails once one of these gains a
- * row, so a measured shape is never shadowed by this list. The slabs, stairs and walls among them
- * collide as full cubes until they have a shape of their own (issue #4269).
+ * row, so a measured shape is never shadowed by this list. Each one that
+ * {@link bedrockGeometrySourceOf} pairs with a captured block takes that block's shape instead, which
+ * is how the slabs, stairs and walls among them get theirs (issue #4269).
  */
 export const BLOCKS_WITHOUT_CAPTURED_GEOMETRY: ReadonlySet<string> = new Set([
     // 1.26.60.
@@ -172,6 +194,120 @@ export const BLOCKS_WITHOUT_CAPTURED_GEOMETRY: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Newer blocks whose kind has captured members of several shapes, paired with the captured block
+ * Java gives the same shape. Java 26.4 builds `IceCrystalBlock` with the height and width
+ * `amethyst_cluster` has, and `IcicleBlock` inherits `PointedDripstoneBlock`'s shapes from
+ * their common superclass. Each Bedrock pair shares the states the captured shape reads.
+ *
+ * @javaSee AbstractCrystalClusterBlock.getShape
+ * @javaSee SpeleothemBlock.getShape
+ */
+const SHAPE_TWINS: Readonly<Record<string, string>> = {
+    'minecraft:ice_crystal': 'minecraft:amethyst_cluster',
+    'minecraft:icicle': 'minecraft:pointed_dripstone'
+};
+
+/** Entries ordered by name, so two records with the same entries print the same. */
+const sortedEntries = (record: Readonly<Record<string, unknown>>) =>
+    Object.entries(record).sort(([left], [right]) => (left < right ? -1 : 1));
+
+/**
+ * A block's kind: its behavior family, its state schema, and the properties of the Java state its
+ * first state maps to. Two blocks of one kind take the same states and the same hooks, as every
+ * stair does, so one stair's shape fits another state by state. The Java state tells a slab from
+ * a double slab whose name also ends in `_slab`, such as `double_cut_copper_slab`: Java names
+ * both one block and keeps the difference in `type`.
+ */
+const kindOf = (identifier: string): string | undefined => {
+    const schema = blockSchemas.blocks[identifier];
+    if (schema === undefined) return undefined;
+    const java = bedrockBlockStateToJava(identifier);
+    const javaProperties = java.kind === 'mapped' ? sortedEntries(java.java.properties) : [];
+    return JSON.stringify([behaviorFor(identifier), sortedEntries(schema.properties ?? {}), javaProperties]);
+};
+
+/** The parts of a row that are a shape. The per-state heights are left out: their runtime ids name the block too. */
+const shapeOf = ({ top, hasCollision, collisionBoxes, collisionDefaultBoxes, collisionPermutations }: GeometryRow) =>
+    JSON.stringify([top, hasCollision, collisionBoxes, collisionDefaultBoxes, collisionPermutations]);
+
+/** Each palette block without a row that a captured block lends its own to, built on first use. */
+let borrowed: ReadonlyMap<string, GeometryRow> | undefined;
+
+const borrowedRows = (): ReadonlyMap<string, GeometryRow> => {
+    if (borrowed !== undefined) return borrowed;
+    const uncaptured = Object.keys(blockSchemas.blocks).filter((identifier) => captured[identifier] === undefined);
+
+    // Every captured member of each kind, and whether they all share one shape.
+    const kinds = new Map<string, { readonly source: string; readonly shape: string; unanimous: boolean }>();
+    for (const identifier of Object.keys(captured).sort()) {
+        const kind = kindOf(identifier);
+        const row = captured[identifier];
+        if (kind === undefined || row === undefined) continue;
+        const shape = shapeOf(row);
+        const known = kinds.get(kind);
+        if (known === undefined) kinds.set(kind, { source: identifier, shape, unanimous: true });
+        else if (known.shape !== shape) known.unanimous = false;
+    }
+
+    const rows = new Map<string, GeometryRow>();
+    for (const identifier of uncaptured) {
+        const kind = kindOf(identifier);
+        const ofKind = kind === undefined ? undefined : kinds.get(kind);
+        const source = SHAPE_TWINS[identifier] ?? (ofKind?.unanimous === true ? ofKind.source : undefined);
+        const row = source === undefined ? undefined : captured[source];
+        if (source === undefined || row === undefined) continue;
+        const { states: _heights, ...shape } = row;
+        rows.set(identifier, { ...shape, source });
+    }
+    borrowed = rows;
+    return rows;
+};
+
+/** A block's captured row, or the row it borrows from a captured block of its kind. */
+const rowOf = (identifier: string): GeometryRow | undefined =>
+    captured[identifier] ?? (identifier in blockSchemas.blocks ? borrowedRows().get(identifier) : undefined);
+
+/**
+ * The captured block whose shape a block without a row of its own takes, state by state.
+ *
+ * A block a release after the capture added has no row (issue #3106). It takes the row of the
+ * captured blocks of its kind, the blocks with its behavior family, its exact state schema and the
+ * same Java state, when they all share one shape: every slab is the same half cell and every wall the same 1.5
+ * block post. A block whose kind has captured members of several shapes, or none, takes a shape
+ * only from the reviewed Java twin listed for it, and is otherwise a full cube.
+ * @param identifier - The namespaced block identifier.
+ * @returns The captured block it borrows from, or undefined for a captured block or one with no source.
+ * @example
+ * ```typescript
+ * bedrockGeometrySourceOf('minecraft:calcite_stairs'); // 'minecraft:acacia_stairs'
+ * ```
+ */
+export const bedrockGeometrySourceOf = (identifier: string): string | undefined => rowOf(identifier)?.source;
+
+/** The engine borrowed rows' Molang conditions are evaluated with. */
+let molang: Molang | undefined;
+
+/** The boxes a row gives one state: the matching permutation's, the later one winning, else the default. */
+const boxesOfState = (
+    row: GeometryRow,
+    states: Readonly<Record<string, BlockStateValue>>
+): readonly BedrockCollisionBox[] => {
+    if (!row.hasCollision) return [];
+    if (row.collisionBoxes !== undefined) return row.collisionBoxes;
+    if (row.collisionDefaultBoxes === undefined) return FULL_CUBE_SHAPE;
+    molang ??= new Molang();
+    const engine = molang;
+    const matching = (row.collisionPermutations ?? []).findLast(({ condition }) =>
+        conditionMatches(engine, condition, states)
+    );
+    return matching?.boxes ?? row.collisionDefaultBoxes;
+};
+
+/** The lowest surface a state's boxes offer, which is how the capture's per-state heights were measured. */
+const lowestSurfaceOf = (boxes: readonly BedrockCollisionBox[]): number =>
+    boxes.length === 0 ? PASSABLE : Math.min(...boxes.map((box) => box[4]));
+
+/**
  * The captured collision boxes when every state of a block shares one partial shape.
  *
  * Full cubes use Bedrock's default component, blocks without collision use `false`, and blocks
@@ -183,7 +319,7 @@ export const BLOCKS_WITHOUT_CAPTURED_GEOMETRY: ReadonlySet<string> = new Set([
 export const bedrockStaticCollisionBoxesOf = (
     identifier: string
 ): readonly (readonly [number, number, number, number, number, number])[] | undefined =>
-    blocks[identifier]?.collisionBoxes;
+    rowOf(identifier)?.collisionBoxes;
 
 /**
  * The captured collision boxes of a varying-shape block's default state.
@@ -195,7 +331,7 @@ export const bedrockStaticCollisionBoxesOf = (
  * @returns The default state's exact shape, or undefined when the shape is fixed.
  */
 export const bedrockCollisionDefaultBoxesOf = (identifier: string): readonly BedrockCollisionBox[] | undefined =>
-    blocks[identifier]?.collisionDefaultBoxes;
+    rowOf(identifier)?.collisionDefaultBoxes;
 
 /**
  * The captured collision-box overrides for states whose shape differs from the default.
@@ -206,7 +342,7 @@ export const bedrockCollisionDefaultBoxesOf = (identifier: string): readonly Bed
  * @returns The varying state shapes, or an empty list when the block's shape is fixed or uncaptured.
  */
 export const bedrockCollisionPermutationsOf = (identifier: string): readonly BedrockCollisionPermutation[] =>
-    blocks[identifier]?.collisionPermutations ?? [];
+    rowOf(identifier)?.collisionPermutations ?? [];
 
 /**
  * What a liquid flowing into this block's cell does to it.
