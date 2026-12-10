@@ -446,6 +446,7 @@ export interface PromotedJavaSourceMoves {
  * @param release - The new default release.
  * @param spell - The spelling a tag takes for a moved member: its own spelling when that still
  *   resolves to the member's key in `release`, and otherwise the member's shortest spelling there.
+ * @throws {Error} When a move to `release` lists several members, which one tag cannot name.
  */
 export const promoteJavaSourceMoves = (
     golden: JavaSourceGolden,
@@ -464,7 +465,14 @@ export const promoteJavaSourceMoves = (
         moves[other] = { ...moves[other], [spelling]: keys.length === 1 ? key : keys };
     };
     const retags = new Map<string, string>();
-    for (const [spelling, key] of Object.entries(moved)) {
+    for (const [spelling, move] of Object.entries(moved)) {
+        // A list is an older release's record of spellings a later promotion merged; as the default
+        // the spelling would name several members, so a reviewer has to split the tags first.
+        if (typeof move !== 'string')
+            throw new Error(
+                `${release} moves ${spelling} to several members (${move.join(', ')}); give each its own tag before promoting ${release}`
+            );
+        const key = move;
         const next = spell(spelling, key);
         const previous = golden.names[spelling];
         delete names[spelling];

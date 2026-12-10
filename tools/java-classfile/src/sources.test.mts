@@ -281,6 +281,15 @@ describe('promoteJavaSourceMoves', () => {
     it('leaves a golden with no moves for the release as it is', () => {
         expect(promoteJavaSourceMoves(golden, '26.5', spell)).toEqual({ golden, retags: new Map() });
     });
+
+    it('refuses to promote a release whose move lists several members, which one tag cannot name', () => {
+        const merged = {
+            names: golden.names,
+            sources: golden.sources,
+            moves: { '26.3': { 'DropBlock.spawnAfterBreak': ['net/example/A.x()V', 'net/example/B.x()V'] } }
+        };
+        expect(() => promoteJavaSourceMoves(merged, '26.3', spell)).toThrow(/several members/);
+    });
 });
 
 describe('retagJavaLines', () => {
