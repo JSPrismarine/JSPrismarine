@@ -35,7 +35,8 @@ const isDoorway = (name: string): boolean => name.endsWith('_door') && !name.end
  * The shape depends on the state and not only on the name for exactly the blocks you would
  * expect: which half a slab fills, how deep the snow is, whether the gate is open. The runtime id
  * is how a state is named to the capture, and resolving one is memoised, so asking twice about
- * the same block costs a map lookup.
+ * the same block costs a map lookup. A block newer than the capture borrows another block's
+ * shape, whose heights its runtime ids cannot name, so the properties name the state instead.
  * @param {string} name - The block's state name.
  * @param {Readonly<Record<string, BlockStateValue>>} [properties] - Its state properties.
  * @returns {number} `0` for something walked through, up to 1.5 for a fence. A block outside the
@@ -45,7 +46,7 @@ export const collisionTopOf = (name: string, properties: Readonly<Record<string,
     if (isDoorway(name)) return PASSABLE;
 
     const runtimeId = BlockRuntimeIds.tryGetByState(name, properties);
-    return bedrockCollisionTopOf(name, runtimeId ?? undefined) ?? FULL_BLOCK;
+    return bedrockCollisionTopOf(name, runtimeId ?? undefined, properties) ?? FULL_BLOCK;
 };
 
 export default collisionTopOf;
