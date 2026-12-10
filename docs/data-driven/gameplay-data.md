@@ -20,8 +20,8 @@ pack formats at once, read [architecture.md](architecture.md) first;
 
 Mojang publishes Java Edition's gameplay rules as data a server reads at load time. Bedrock keeps
 much of the same material in the engine. The vanilla behavior pack that Bedrock Dedicated Server
-<!-- fact:bds.version -->1.26.70.3<!-- /fact --> ships, composed the way the server loads it, carries <!-- fact:bedrock.lootTables.entities -->122<!-- /fact --> entity loot tables and
-<!-- fact:bedrock.lootTables.chests -->61<!-- /fact --> chest tables, but only <!-- fact:bedrock.lootTables.blocks -->99<!-- /fact --> block tables, and 96 of those are the colored concrete and wool slabs and stairs. Every other block's drops are
+<!-- fact:bds.version -->1.26.70.3<!-- /fact --> ships, composed the way the server loads it, carries <!-- fact:bedrock.lootTables.entities -->124<!-- /fact --> entity loot tables and
+<!-- fact:bedrock.lootTables.chests -->61<!-- /fact --> chest tables, but only <!-- fact:bedrock.lootTables.blocks -->126<!-- /fact --> block tables, and 96 of those are the colored concrete and wool slabs and stairs. Every other block's drops are
 compiled in, and nothing in those packs is an advancement or an enchantment definition. Java
 publishes all of it as data.
 
@@ -86,7 +86,7 @@ overlay, its entity overlay, the Java vanilla datapack, then your `content-world
 
 ## Loot
 
-`@jsprismarine/loot` parses the <!-- fact:java.datapack.lootTables -->1447<!-- /fact --> vanilla tables once into closures and rolls them against a
+`@jsprismarine/loot` parses the <!-- fact:java.datapack.lootTables -->1473<!-- /fact --> vanilla tables once into closures and rolls them against a
 context. It owns the table grammar only: pools, entries, rolls and the order the three levels of
 modifier apply in. Every condition and item modifier inside a table is compiled by
 `@jsprismarine/predicates`, so the two packages share one grammar with advancements and
@@ -174,7 +174,7 @@ arrive under a name the Bedrock item registry does not have.
 
 ## Recipes
 
-`@jsprismarine/recipes` reads Java's <!-- fact:java.datapack.recipes -->2042<!-- /fact --> recipe files and implements all 22 serializers that
+`@jsprismarine/recipes` reads Java's <!-- fact:java.datapack.recipes -->2107<!-- /fact --> recipe files and implements all 22 serializers that
 `RecipeSerializers` registers in the 26.3 jar. Vanilla uses every one of them. Eight of the 22 are
 the `crafting_special_*` serializers whose logic is Java code rather than fields in the file, and
 four more (`crafting_transmute`, `crafting_dye`, `crafting_imbue`, `crafting_decorated_pot`) are
@@ -256,8 +256,8 @@ of the settings it only reports each book's filter, which the record keeps for b
 
 ## Advancements
 
-`@jsprismarine/advancements` parses the <!-- fact:java.datapack.advancements -->1866<!-- /fact --> vanilla files into a tree with their rewards and
-requirements, and implements all 58 registered trigger types. Vanilla uses <!-- fact:java.datapack.advancements.triggers -->54<!-- /fact --> of them across <!-- fact:java.datapack.advancements.criteria -->4045<!-- /fact -->
+`@jsprismarine/advancements` parses the <!-- fact:java.datapack.advancements -->1919<!-- /fact --> vanilla files into a tree with their rewards and
+requirements, and implements all 58 registered trigger types. Vanilla uses <!-- fact:java.datapack.advancements.triggers -->54<!-- /fact --> of them across <!-- fact:java.datapack.advancements.criteria -->4153<!-- /fact -->
 criteria. `requirements` is read as conjunctive normal form, so every group must hold at least one
 completed criterion, and a file with no `requirements` completes when every criterion does.
 
@@ -275,8 +275,8 @@ world, and a function is there only when something calls it. The nineteen it rai
 `started_riding` and `ride_entity_in_lava`. The twentieth, `recipe_unlocked`, is raised by the recipe book in
 `packages/prismarine/src/crafting/recipeBook.ts` for each recipe a player unlocks.
 
-Those twenty cover 3917 of vanilla's <!-- fact:java.datapack.advancements.criteria -->4045<!-- /fact --> criteria, and because a recipe advancement completes
-on either of its two criteria, 1810 of the <!-- fact:java.datapack.advancements -->1866<!-- /fact --> files have at least one path to completion that a
+Those twenty cover 3917 of vanilla's <!-- fact:java.datapack.advancements.criteria -->4153<!-- /fact --> criteria, and because a recipe advancement completes
+on either of its two criteria, 1810 of the <!-- fact:java.datapack.advancements -->1919<!-- /fact --> files have at least one path to completion that a
 wired trigger can take. The remaining 56 have a requirement group with no wired criterion in it,
 so nothing can finish them. `adventure/sleep_in_bed`, `adventure/hero_of_the_village`,
 `adventure/bullseye`, `husbandry/breed_an_animal`, `husbandry/tame_an_animal`,
@@ -447,7 +447,7 @@ To add a datapack, point `content-datapacks` at its directory:
 }
 ```
 
-Its `pack.mcmeta` has to cover the data pack format of the Java release the server runs, <!-- fact:java.dataPackFormat -->121.0<!-- /fact --> for
+Its `pack.mcmeta` has to cover the data pack format of the Java release the server runs, <!-- fact:java.dataPackFormat -->129.0<!-- /fact --> for
 the default release, <!-- fact:java.version -->26.4<!-- /fact -->. [Java versions](../guide/java-versions.md) explains how to pick another. Both the
 current and the legacy spellings parse:
 
@@ -603,7 +603,7 @@ rather than letting the client compute it.
 for an `EffectSink`; nothing in the server supplies one. `armor_effectiveness` is excluded on
 purpose, as described above.
 
-**41 of the 58 advancement triggers never fire.** The `recipes` reward on <!-- fact:java.datapack.advancements.recipeRewards -->1739<!-- /fact --> files is never paid
+**41 of the 58 advancement triggers never fire.** The `recipes` reward on <!-- fact:java.datapack.advancements.recipeRewards -->1791<!-- /fact --> files is never paid
 either. See the advancements section for which triggers are wired and why the rest are not.
 
 **Cooking recipes are held back from the wire.** Protocol 2193's `CraftingDataPacket` has no list

@@ -381,8 +381,8 @@ runner here is the vanilla dispatcher, joined to it in
 
 Know one thing before you invest in it. Vanilla ships zero functions in either edition, so running
 them buys no parity with either Minecraft. The Java 26.3 server jar has 9884 files under `data/minecraft/` and
-none of them is an `.mcfunction`; it has <!-- fact:java.datapack.tags -->883<!-- /fact --> tag files and none tags the function registry.
-`Mojang/bedrock-samples` at <!-- fact:samples.tag -->v1.26.70.3<!-- /fact --> has <!-- fact:samples.files -->22327<!-- /fact --> files, no `.mcfunction` and no `tick.json`. Both
+none of them is an `.mcfunction`; it has <!-- fact:java.datapack.tags -->917<!-- /fact --> tag files and none tags the function registry.
+`Mojang/bedrock-samples` at <!-- fact:samples.tag -->v1.26.70.3<!-- /fact --> has <!-- fact:samples.files -->23159<!-- /fact --> files, no `.mcfunction` and no `tick.json`. Both
 editions have a function runtime and neither uses it for vanilla gameplay. This one exists because
 datapack authors expect it, and because it is a place to write server behavior as data rather than
 as TypeScript.
@@ -543,7 +543,7 @@ worlds/world/datapacks/greeter/
 ```
 
 `pack.mcmeta` declares the format range. The loader targets the format of the Java release the server runs,
-<!-- fact:java.dataPackFormat -->121.0<!-- /fact --> for the default release, <!-- fact:java.version -->26.4<!-- /fact -->:
+<!-- fact:java.dataPackFormat -->129.0<!-- /fact --> for the default release, <!-- fact:java.version -->26.4<!-- /fact -->:
 
 ```json
 { "pack": { "description": "greeter", "min_format": 121, "max_format": 121 } }

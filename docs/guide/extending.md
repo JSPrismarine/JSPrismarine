@@ -318,12 +318,12 @@ inside `try`, and the same pack still loads on BDS, where the import rejects.
 List the packs in `config.json` and restart the server:
 
 <!-- fact:config.contentTable -->
-| Setting                | What it does                                                                                                               |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `content-strict`       | Whether a pack that reports an error stops the server instead of loading short.                                            |
-| `content-world-packs`  | Extra behavior pack directories this world loads, after the vanilla ones.                                                  |
-| `content-datapacks`    | Java datapack directories this world loads, after the vanilla one.                                                         |
-| `content-java-version` | The pinned Java release whose datapack, world generation and data version the server runs. Empty runs the default release. |
+| Setting                | What it does                                                                                                                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `content-strict`       | Whether a pack that reports an error stops the server instead of loading short.                                                                                                                  |
+| `content-world-packs`  | Extra behavior pack directories this world loads, after the vanilla ones.                                                                                                                        |
+| `content-datapacks`    | Java datapack directories this world loads, after the vanilla one.                                                                                                                               |
+| `content-java-version` | The pinned Java release whose datapack, world generation and data version the server runs, with the blocks, items and mobs of the Bedrock release it pairs with. Empty runs the default release. |
 <!-- /fact -->
 
 ```jsonc

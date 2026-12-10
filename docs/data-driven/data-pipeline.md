@@ -65,16 +65,16 @@ This runs Mojang's data generator (`net.minecraft.data.Main --server --reports -
 fetched Java server jar, whose sha1 it re-checks against `sources.json` before executing it. One
 run writes both halves of the Java data, into the same cache the fetch stage uses:
 
-- `node_modules/.cache/jsprismarine/vanilla-datapack/<version>/`, the vanilla datapack, <!-- fact:java.datapack.files -->8372<!-- /fact --> files.
+- `node_modules/.cache/jsprismarine/vanilla-datapack/<version>/`, the vanilla datapack, <!-- fact:java.datapack.files -->8771<!-- /fact --> files.
   `@jsprismarine/packs` loads it as the Java member of the pack stack, the overworld generator
   reads its `worldgen/*` registries and block tags, and the loot, advancement, predicate,
   enchantment and feature corpus suites read it.
 - `node_modules/.cache/jsprismarine/java-reports/<version>/generated/reports/`, the data reports,
-  <!-- fact:java.reports.files -->1666<!-- /fact --> files. The mapping and item table generators read them, and the overworld generator reads
-  `biome_parameters` from them, the <!-- fact:java.reports.climateBoxes -->7594<!-- /fact --> climate boxes that exist nowhere else.
+  <!-- fact:java.reports.files -->1695<!-- /fact --> files. The mapping and item table generators read them, and the overworld generator reads
+  `biome_parameters` from them, the <!-- fact:java.reports.climateBoxes -->7595<!-- /fact --> climate boxes that exist nowhere else.
 
 The generator writes no `pack.mcmeta`, so the step writes one from the `pack_version` the jar
-declares in its `version.json` (<!-- fact:java.dataPackFormat -->121.0<!-- /fact --> for <!-- fact:java.version -->26.4<!-- /fact -->). That file is what marks the directory as a
+declares in its `version.json` (<!-- fact:java.dataPackFormat -->129.0<!-- /fact --> for <!-- fact:java.version -->26.4<!-- /fact -->). That file is what marks the directory as a
 loadable datapack for every reader above. Beside it, the step writes its own `version.json` with
 the release id, the JDK, the data pack format and the data version the jar declares, which
 `readGeneratedJavaVersion` in `@jsprismarine/bedrock-data/sources` reads. `ensure:worldgen` writes

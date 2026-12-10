@@ -148,7 +148,7 @@ item, potion or trim pattern Java does not have is left out with a `recipe.inval
 ## Datapack specifics
 
 The Java side targets the data pack format of the Java release the server runs, and only that
-format. The release is the default pinned one, Java <!-- fact:java.version -->26.4<!-- /fact --> at data pack format <!-- fact:java.dataPackFormat -->121.0<!-- /fact -->, unless
+format. The release is the default pinned one, Java <!-- fact:java.version -->26.4<!-- /fact --> at data pack format <!-- fact:java.dataPackFormat -->129.0<!-- /fact -->, unless
 `content-java-version` in `config.json` names another pinned release. The server stops at startup
 when that setting names a release it cannot load. A release `sources.json` does not pin stops it
 with [`PRISMARINE_UNKNOWN_JAVA_RELEASE`](../errors/prismarine/content.md#prismarine-unknown-java-release), which lists the pinned releases; set the key to one of them or leave it
