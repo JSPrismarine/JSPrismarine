@@ -133,6 +133,74 @@
             "pack": "feedback",
             "seq": 17,
             "tick": 0,
+            "event": "aimassist set for a player whose client reported nothing",
+            "value": [
+                1,
+                null
+            ]
+        },
+        {
+            "pack": "feedback",
+            "seq": 18,
+            "tick": 0,
+            "event": "aimassist set with an unknown preset",
+            "value": 0
+        },
+        {
+            "pack": "feedback",
+            "seq": 19,
+            "tick": 0,
+            "event": "aimassist set with a narrow angle",
+            "value": 0
+        },
+        {
+            "pack": "feedback",
+            "seq": 20,
+            "tick": 0,
+            "event": "aimassist clear after a script set",
+            "value": [
+                {
+                    "distance": 8.5,
+                    "viewAngle": {
+                        "y": 50,
+                        "x": 50
+                    },
+                    "targetMode": "Angle",
+                    "presetId": "minecraft:aim_assist_default"
+                },
+                1,
+                null
+            ]
+        },
+        {
+            "pack": "feedback",
+            "seq": 21,
+            "tick": 0,
+            "event": "aimassist set after a script set",
+            "value": [
+                1,
+                {
+                    "distance": 3,
+                    "viewAngle": {
+                        "y": 50,
+                        "x": 50
+                    },
+                    "targetMode": "Angle",
+                    "presetId": "minecraft:aim_assist_default"
+                }
+            ]
+        },
+        {
+            "pack": "feedback",
+            "seq": 22,
+            "tick": 0,
+            "event": "aim assist script clear",
+            "value": null
+        },
+        {
+            "pack": "feedback",
+            "seq": 23,
+            "tick": 0,
             "event": "world.beforeEvents.itemUse",
             "value": {
                 "item": {
@@ -145,14 +213,14 @@
         },
         {
             "pack": "feedback",
-            "seq": 18,
+            "seq": 24,
             "tick": 0,
             "event": "useItem",
             "value": true
         },
         {
             "pack": "feedback",
-            "seq": 19,
+            "seq": 25,
             "tick": 0,
             "event": "world.afterEvents.itemUse",
             "value": {
@@ -165,28 +233,28 @@
         },
         {
             "pack": "feedback",
-            "seq": 20,
+            "seq": 26,
             "tick": 2,
             "event": "set isSneaking a tick later",
             "value": true
         },
         {
             "pack": "feedback",
-            "seq": 21,
+            "seq": 27,
             "tick": 4,
             "event": "breakBlock",
             "value": true
         },
         {
             "pack": "feedback",
-            "seq": 22,
+            "seq": 28,
             "tick": 4,
             "event": "block right after breakBlock",
             "value": "minecraft:stone"
         },
         {
             "pack": "feedback",
-            "seq": 23,
+            "seq": 29,
             "tick": 5,
             "event": "world.beforeEvents.playerBreakBlock",
             "value": {
@@ -199,7 +267,7 @@
         },
         {
             "pack": "feedback",
-            "seq": 24,
+            "seq": 30,
             "tick": 6,
             "event": "world.beforeEvents.playerBreakBlock",
             "value": {
@@ -212,7 +280,7 @@
         },
         {
             "pack": "feedback",
-            "seq": 25,
+            "seq": 31,
             "tick": 6,
             "event": "world.afterEvents.playerBreakBlock",
             "value": {
@@ -226,27 +294,27 @@
         },
         {
             "pack": "feedback",
-            "seq": 26,
+            "seq": 32,
             "tick": 8,
             "event": "block 4 ticks after breakBlock",
             "value": "minecraft:air"
         },
         {
             "pack": "feedback",
-            "seq": 27,
+            "seq": 33,
             "tick": 8,
             "event": "removing"
         },
         {
             "pack": "feedback",
-            "seq": 28,
+            "seq": 34,
             "tick": 8,
             "event": "onScreenDisplay isValid after removal",
             "value": false
         },
         {
             "pack": "feedback",
-            "seq": 29,
+            "seq": 35,
             "tick": 8,
             "event": "setTitle after removal",
             "error": "InvalidEntityError: Failed to call function 'Player' due to Entity being invalid (has the Entity been removed?)."

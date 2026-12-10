@@ -1,7 +1,8 @@
 /**
  * The `player-feedback` scenario: what a script tells a player, and what a player does that a
  * script sees. A simulated player gets titles, an action bar and sounds through
- * `onScreenDisplay` and `playSound`, effects and sneaking, then uses items and breaks a block
+ * `onScreenDisplay` and `playSound`, effects and sneaking, and aim assist from `/aimassist` beside
+ * `PlayerAimAssist`, then uses items and breaks a block
  * past `world.beforeEvents.itemUse` and `playerBreakBlock`. The break's before-event cancels the
  * first try, and a simulated player tries again the next tick. A simulated player's later
  * `useItem` calls return false on BDS, so the scenario uses one item.
@@ -124,6 +125,30 @@ register('jsp', 'feedback', (test) => {
             : { typeId: added.typeId, amplifier: added.amplifier, duration: added.duration };
     });
     attempt('getEffects', () => player.getEffects().map((each) => each.typeId));
+
+    const aimAssist = () => player.getAimAssist().settings ?? null;
+    attempt('aimassist set for a player whose client reported nothing', () => [
+        player.runCommand('aimassist @s set 20 30 4 distance').successCount,
+        aimAssist()
+    ]);
+    attempt(
+        'aimassist set with an unknown preset',
+        () => player.runCommand('aimassist @s set 20 30 4 angle jsp:nothing').successCount
+    );
+    attempt('aimassist set with a narrow angle', () => player.runCommand('aimassist @s set 5').successCount);
+    attempt('aimassist clear after a script set', () => {
+        player.getAimAssist().set({ presetId: 'minecraft:aim_assist_default' });
+        const before = aimAssist();
+        return [before, player.runCommand('aimassist @s clear').successCount, aimAssist()];
+    });
+    attempt('aimassist set after a script set', () => {
+        player.getAimAssist().set({ presetId: 'minecraft:aim_assist_default', distance: 3 });
+        return [player.runCommand('aimassist @s set 20 30 4 distance').successCount, aimAssist()];
+    });
+    attempt('aim assist script clear', () => {
+        player.getAimAssist().set();
+        return aimAssist();
+    });
 
     attempt('useItem', () => player.useItem(new ItemStack('minecraft:stick')));
 
