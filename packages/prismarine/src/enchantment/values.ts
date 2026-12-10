@@ -25,9 +25,10 @@ import type {
     EffectComponentType,
     EffectSink,
     EnchantmentRegistry,
-    EnchantmentTarget
+    EnchantmentTarget,
+    EquipmentSlotName
 } from '@jsprismarine/enchantments';
-import { enchantmentsOf } from '@jsprismarine/enchantments';
+import { enchantmentsOf, slotGroupContains } from '@jsprismarine/enchantments';
 import type {
     DamageSource as PredicateDamageSource,
     RandomSource,
@@ -161,3 +162,35 @@ export const knockbackBonusOf = (
     weapon: PredicateItemStack,
     context: EnchantedDamageContext
 ): number => foldEnchantedValue(registry, 'knockback', 0, [weapon], context);
+
+/**
+ * Whether an enchantment on anything the entity has equipped makes it immune to a blow, Java's
+ * `EnchantmentHelper.isImmuneToDamage`: each slot's enchantments that apply in that slot are
+ * asked, and the first `damage_immunity` entry whose requirements match the blow decides. Frost
+ * Walker's spares its wearer the `#minecraft:burn_from_stepping` damage of a magma block.
+ *
+ * @param equipped - Each equipment slot with the stack in it.
+ * @param random - What a `random_chance` requirement draws from; Java's damage context rolls
+ *   the level's random.
+ * @javaSource EnchantmentHelper.isImmuneToDamage
+ * @javaSee Enchantment.isImmuneToDamage
+ */
+export const isImmuneToDamage = (
+    registry: EnchantmentRegistry,
+    equipped: Iterable<readonly [EquipmentSlotName, PredicateItemStack]>,
+    context: EnchantedDamageContext,
+    random?: RandomSource
+): boolean => {
+    const options = { ...parametersOf(context), ...(random === undefined ? {} : { random }) };
+    for (const [slot, stack] of equipped) {
+        // `runIterationOnItem` visits only the enchantments whose `matchingSlot` is this slot.
+        const enchantments = new Map(
+            [...enchantmentsOf(stack)].filter(
+                ([id]) => registry.get(id)?.slots.some((group) => slotGroupContains(group, slot)) === true
+            )
+        );
+        if (enchantments.size > 0 && registry.markerApplies('damage_immunity', { enchantments, context: options }))
+            return true;
+    }
+    return false;
+};

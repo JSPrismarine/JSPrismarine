@@ -1561,6 +1561,7 @@ export class EntityRuntime implements EntityScene {
             gameRule: (rule: PlayerDamageRule) => ruleIsOn(this.world.level, PLAYER_DAMAGE_RULE_IDS[rule]),
             grace: (id: number) => this.hitGraces.get(id),
             mitigation: (target: DataEntity, intent: DamageIntent) => this.host.damageMitigation?.(target, intent),
+            immune: (target: DataEntity, intent: DamageIntent) => this.host.damageImmunity?.(target, intent) === true,
             canAttack: (attacker: DataEntity, target: DataEntity) =>
                 canEntityAttack(attacker.instance, target.instance),
             resists: (target: DataEntity, cause: string) =>

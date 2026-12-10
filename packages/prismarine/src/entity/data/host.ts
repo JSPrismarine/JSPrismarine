@@ -389,6 +389,13 @@ export interface EntityHostFacts {
     /** What a data-driven entity wears against one blow: armor points, toughness and protection. */
     damageMitigation?(target: DataEntity, intent: DamageIntent): DamageMitigation | undefined;
     /**
+     * Whether an enchantment on what a data-driven entity has equipped makes it immune to one
+     * blow, as a `damage_immunity` effect declares. Left out, nothing is.
+     *
+     * @javaSee EnchantmentHelper.isImmuneToDamage
+     */
+    damageImmunity?(target: DataEntity, intent: DamageIntent): boolean;
+    /**
      * Hears every committed blow on a data-driven entity, after its health changed and before a
      * death it caused removes it. The host raises its damage and death events and its advancement
      * triggers from here.

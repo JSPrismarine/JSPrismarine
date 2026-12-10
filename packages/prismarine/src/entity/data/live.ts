@@ -93,7 +93,7 @@ import ExplosionEvent from '../../events/other/ExplosionEvent';
 import ExplodedEvent from '../../events/other/ExplodedEvent';
 import EntityHealedEvent from '../../events/entity/EntityHealedEvent';
 import EntityHealthChangedEvent from '../../events/entity/EntityHealthChangedEvent';
-import { enchantmentProtection } from '../../enchantment/mitigation';
+import { enchantmentImmunity, enchantmentProtection } from '../../enchantment/mitigation';
 import { wornArmorOf } from '../equipment';
 import { PASS, VETO, replaceAmount } from './damagePipeline';
 import type { DamageOutcome, DamageRoute } from './damagePipeline';
@@ -445,6 +445,10 @@ export const reportKill = (
     void Promise.all(sends).catch((error: unknown) => report(String(error)));
 };
 
+/** What a data-driven entity has equipped. A store player wears what its inventory holds. */
+const equipmentOf = (players: StorePlayers, target: DataEntity) =>
+    players.of(target.id)?.getInventory().getEquipment() ?? target.body.inventory.getEquipment();
+
 /** The host facts over one live world. */
 const liveHost = (
     options: LiveEntityOptions,
@@ -464,8 +468,7 @@ const liveHost = (
         const world = options.liveWorld();
         if (world === undefined) return undefined;
         const content = world.getServer().getContent();
-        // A store player wears what its inventory holds, which the store does not model yet.
-        const equipment = players.of(target.id)?.getInventory().getEquipment() ?? target.body.inventory.getEquipment();
+        const equipment = equipmentOf(players, target);
         const worn = wornArmorOf(equipment);
         const enchantment =
             intent.source.bypassesEnchantments === true
@@ -477,6 +480,20 @@ const liveHost = (
                       source: legacySourceOfIntent(world, intent)
                   });
         return { ...worn, enchantmentProtection: enchantment };
+    },
+    damageImmunity: (target, intent) => {
+        const world = options.liveWorld();
+        if (world === undefined) return false;
+        const draw = world.getServer().getRandom();
+        return enchantmentImmunity(
+            {
+                content: world.getServer().getContent(),
+                victim: viewableDataEntity(target),
+                equipment: equipmentOf(players, target),
+                source: legacySourceOfIntent(world, intent)
+            },
+            { nextFloat: draw, nextInt: (bound) => Math.floor(draw() * bound) }
+        );
     },
     damageCommitted: (commit) => {
         const world = options.liveWorld();
