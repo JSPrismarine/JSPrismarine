@@ -182,7 +182,7 @@ A release can ship before cinnabar has a build that speaks it. Its protocol then
 
 ```json
 "pending": {
-    "2259": { "reason": "cinnabar has no build that speaks 1.26.70 yet", "issue": 4246 }
+    "<protocol>": { "reason": "cinnabar has no build that speaks this release yet", "issue": <issue number> }
 }
 ```
 
