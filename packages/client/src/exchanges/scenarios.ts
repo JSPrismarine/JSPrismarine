@@ -2004,6 +2004,21 @@ const clearMounts = async (driver: ExchangeDriver, type: string): Promise<void> 
     await driver.command(`clear ${driver.name}`);
 };
 
+/**
+ * Teleports the player to where its client says it stands, and waits until the client has been
+ * sent the teleport. The capture's client does not move its player with a vehicle, so a mount
+ * that carried its rider off, as a camel's dash does, leaves the server's player where the mount
+ * set it down while the client goes on reporting and building from where it mounted. The next
+ * scenario would then summon its mount and click it from a player the server has out of reach.
+ */
+const returnToClientPosition = async (driver: ExchangeDriver): Promise<void> => {
+    const eyes = driver.world.getPosition();
+    if (eyes === undefined) throw new ClientErrors.ExchangeWithoutPosition({ action: 'return to' });
+    const teleports = driver.world.getTeleportCount();
+    await driver.command(`tp ${driver.name} ${eyes.x} ${eyes.y - EYE_HEIGHT} ${eyes.z}`);
+    await driver.until(() => driver.world.getTeleportCount() > teleports, 'the player was never teleported back');
+};
+
 /** How long a jump scenario holds jump before it lets go, in ticks. */
 const JUMP_TICKS = 10;
 
@@ -2273,6 +2288,7 @@ const rearHorse: ExchangeScenario = {
             ridden = undefined;
         }
         await clearMounts(driver, 'horse');
+        await returnToClientPosition(driver);
     }
 };
 
@@ -2317,6 +2333,7 @@ const dashCamel: ExchangeScenario = {
             ridden = undefined;
         }
         await clearMounts(driver, 'camel');
+        await returnToClientPosition(driver);
     }
 };
 
