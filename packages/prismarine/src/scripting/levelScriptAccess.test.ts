@@ -66,9 +66,10 @@ describe('levelScriptAccess', () => {
         access.runCommand('effect @a[r=10] speed', { dimension: 'minecraft:nether' });
 
         // The level's name rides along with the dimension, as a player's command there carries it.
+        // A call with no pack names no engine version.
         expect(ran).toEqual([
-            ['effect @a[r=10] speed', { dimension: 'minecraft:overworld@skyblock' }],
-            ['effect @a[r=10] speed', { dimension: 'minecraft:the_nether@skyblock' }]
+            ['effect @a[r=10] speed', { dimension: 'minecraft:overworld@skyblock' }, undefined],
+            ['effect @a[r=10] speed', { dimension: 'minecraft:the_nether@skyblock' }, undefined]
         ]);
     });
 
