@@ -1,3 +1,5 @@
+import { BLOCK_FACES } from '@jsprismarine/blocks';
+import { FACE_OFFSETS } from '@jsprismarine/item-behaviors/behaviors/placement';
 import { Gametype } from '@jsprismarine/minecraft';
 import { Vector3 } from '@jsprismarine/math';
 
@@ -34,6 +36,21 @@ export default class UseItemOnBlockHandler implements IntentHandler<'useItemOnBl
         // Only in a chunk the world already holds, as ADR 0014 has an input do.
         if (session.getWorld().getLoadedChunk(position.x >> 4, position.z >> 4) === null) {
             log.verbose(`Dropped a use on a block in a chunk that is not loaded from ${session.identity.name}`);
+            return;
+        }
+        // No block outside the world border is used or built on, Java's `ServerLevel.mayInteract`.
+        // Java checks the clicked block alone, so a block placed against the face of one inside
+        // goes down even where that face looks out past the border. The client is told what
+        // stands at the block it clicked and the one beside it, where its own prediction may have
+        // put a block, and what its hand holds, which that prediction already spent.
+        const world = session.getWorld();
+        if (!world.getWorldBorder().isWithinBounds(position.x, position.z)) {
+            log.verbose(`Refused a use on a block outside the world border from ${session.identity.name}`);
+            const side = BLOCK_FACES[face];
+            const [dx, dy, dz] = side === undefined ? [0, 0, 0] : FACE_OFFSETS[side];
+            world.resendBlock(position.x, position.y, position.z);
+            world.resendBlock(position.x + dx, position.y + dy, position.z + dz);
+            step.output(session.sendInventory());
             return;
         }
         // The block's and the item's behavior families get the click, and the block in hand goes

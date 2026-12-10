@@ -77,6 +77,26 @@ export default class MineBlockHandler implements IntentHandler<'mineBlock'> {
             return;
         }
 
+        // A player touches no block outside the world border, Java's `ServerLevel.mayInteract`.
+        // The client is told the block is still there, as Java answers each refused action. An
+        // abort only stops mining, which Java allows anywhere, so it passes.
+        if (
+            miningStep !== 'abort' &&
+            !world.getWorldBorder().isWithinBounds(blockPosition.getX(), blockPosition.getZ())
+        ) {
+            log.verbose(`Refused mining step ${miningStep} from ${session.identity.name} outside the world border`);
+            // A refused break ends the mining of that block, so the player systems neither crack
+            // it on nor hand the same break back every tick for a block the border has passed.
+            const mining = blockMiningOf(player.getComponents().get('mining.block'));
+            if (miningStep === 'finish' && mining?.position.equals(blockPosition) === true) {
+                world.stopBlockCracking(mining.position);
+                inputs.setPlayerMining(player, null);
+            }
+            if (miningStep !== 'swing')
+                world.resendBlock(blockPosition.getX(), blockPosition.getY(), blockPosition.getZ());
+            return;
+        }
+
         if (miningStep === 'start' || miningStep === 'abort') {
             const face = BLOCK_FACES[blockFace];
             const x = blockPosition.getX();

@@ -15,7 +15,7 @@
  * @javaSee PortalForcer.createPortal
  */
 import { portalCreationSite, writeNetherPortal } from '@jsprismarine/block-behaviors';
-import type { PortalAxis, PortalCreationBounds, WorldActions } from '@jsprismarine/block-behaviors';
+import type { PortalAxis, PortalCreationBounds, PortalWorldBorder, WorldActions } from '@jsprismarine/block-behaviors';
 import type { BlockPosition } from '@jsprismarine/blocks';
 import { Vector3 } from '@jsprismarine/math';
 
@@ -41,11 +41,12 @@ export interface CreatedPortal {
 /**
  * The vertical range a portal may be created in: from the dimension's floor to one past its
  * ceiling, where the ceiling is the lower of the client's height and Java's `logical_height`,
- * which is 128 for the Nether either way.
+ * which is 128 for the Nether either way. A border, when given, keeps the search inside it.
  */
-export const creationBounds = (dimension: DimensionType): PortalCreationBounds => ({
+export const creationBounds = (dimension: DimensionType, border?: PortalWorldBorder): PortalCreationBounds => ({
     minY: dimension.minY,
-    maxY: dimension.minY + Math.min(dimension.height, dimension.java.logicalHeight)
+    maxY: dimension.minY + Math.min(dimension.height, dimension.java.logicalHeight),
+    ...(border === undefined ? {} : { border })
 });
 
 /**
@@ -54,6 +55,8 @@ export const creationBounds = (dimension: DimensionType): PortalCreationBounds =
  * @param world - The destination dimension, with the chunks around `target` loaded.
  * @param target - The scaled arrival block, from `scalePosition`.
  * @param axis - The source portal's axis, which the new portal keeps.
+ * @param dimension - The destination dimension's type, for the heights a portal may take.
+ * @param border - The destination's world border, whose columns outside it the search skips.
  * @returns The written interior and whether it was forced, or undefined when the dimension is
  *   too short for a forced portal and nothing fits, where Java builds nothing either.
  */
@@ -61,9 +64,10 @@ export const createNetherPortal = (
     world: WorldActions,
     target: BlockPosition,
     axis: PortalAxis,
-    dimension: DimensionType
+    dimension: DimensionType,
+    border?: PortalWorldBorder
 ): CreatedPortal | undefined => {
-    const site = portalCreationSite(world, target, axis, creationBounds(dimension));
+    const site = portalCreationSite(world, target, axis, creationBounds(dimension, border));
     if (site === undefined) return undefined;
     writeNetherPortal(world, site.at, axis, site.forced);
     return {

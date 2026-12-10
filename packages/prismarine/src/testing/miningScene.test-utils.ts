@@ -1,4 +1,5 @@
 import type { Gametype } from '@jsprismarine/minecraft';
+import { WorldBorder } from '../world/WorldBorder';
 import type { Vector3 } from '@jsprismarine/math';
 import type { Logger } from '@jsprismarine/logger';
 import { Attributes } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
@@ -37,7 +38,7 @@ export const PICKAXE = new Item({ name: 'minecraft:iron_pickaxe' });
  */
 export const miningScene = (
     gamemode: Gametype,
-    { serverAuthoritativeBreaking = false, chunksLoaded = true, breakSeconds = 1 } = {}
+    { serverAuthoritativeBreaking = false, chunksLoaded = true, breakSeconds = 1, border = new WorldBorder() } = {}
 ) => {
     const broken: BlockPosition[] = [];
     const hit: BlockPosition[] = [];
@@ -81,6 +82,7 @@ export const miningScene = (
             strikers.push(striker);
         },
         resendBlock: (x, y, z) => void resent.push(new BlockPosition(x, y, z)),
+        getWorldBorder: () => border,
         // Every chunk near the player is loaded unless the test says otherwise, and every
         // block in it is stone.
         getLoadedChunk: () => (chunksLoaded ? stub<Chunk>({}) : null),

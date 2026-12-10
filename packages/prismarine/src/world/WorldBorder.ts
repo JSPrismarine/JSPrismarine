@@ -23,8 +23,8 @@ export const WORLD_BORDER_MAX_SIZE = 59_999_968;
 export const WORLD_BORDER_MAX_CENTER = 29_999_984;
 
 /**
- * Java's `1.0E-5F`, widened to a double, which `isWithinBounds(AABB)` takes off a box's far edges
- * so a box touching the border from inside counts as inside.
+ * Java's `1.0E-5F`, widened to a double, which the border takes off a box's far edges so a box
+ * touching the border from inside counts as inside, and off a far edge a point is clamped to.
  */
 const BOX_EPSILON = 9.999999747378752e-6;
 
@@ -420,6 +420,21 @@ export class WorldBorder {
             this.isWithinBounds(box.minX, box.minZ) &&
             this.isWithinBounds(box.maxX - BOX_EPSILON, box.maxZ - BOX_EPSILON)
         );
+    }
+
+    /**
+     * The block a point is held to inside the border: each horizontal coordinate kept from the
+     * near edge to a hair short of the far one, then floored.
+     *
+     * @javaSource WorldBorder.clampToBounds(DDD)Lnet/minecraft/core/BlockPos;
+     * @javaSource WorldBorder.clampVec3ToBound(DDD)Lnet/minecraft/world/phys/Vec3;
+     */
+    public clampToBounds(x: number, y: number, z: number): { x: number; y: number; z: number } {
+        return {
+            x: Math.floor(clamp(x, this.getMinX(), this.getMaxX() - BOX_EPSILON)),
+            y: Math.floor(y),
+            z: Math.floor(clamp(z, this.getMinZ(), this.getMaxZ() - BOX_EPSILON))
+        };
     }
 
     /**

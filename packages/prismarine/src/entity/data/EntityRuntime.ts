@@ -758,6 +758,9 @@ export const THORNS_HIT_SOUND = 'minecraft:enchant.thorns.hit';
 /** The damage type whose blow plays {@link THORNS_HIT_SOUND}. */
 const THORNS_DAMAGE_TYPE = 'minecraft:thorns';
 
+/** The damage type of a player hurt outside the world border. */
+const OUTSIDE_BORDER = 'minecraft:outside_border';
+
 /**
  * 26.4 slows a body that powder snow's cold has reached whether or not it stands on anything:
  * `LivingEntity.updateFrozenEffectMovementSpeedPenalty` puts the `minecraft:powder_snow` modifier
@@ -3053,6 +3056,7 @@ export class EntityRuntime implements EntityScene {
         this.tickFireContact(entity);
         this.tickVoid(entity);
         if (entity.removed !== undefined) return;
+        this.tickWorldBorder(entity);
         this.tickFreezing(entity, tick);
         if (entity.removed !== undefined) return;
         this.tickFrostSlowdown(entity);
@@ -8668,6 +8672,23 @@ export class EntityRuntime implements EntityScene {
         }
         if (this.world.level.gameTime() % VOID_INTERVAL !== 0) return;
         this.hurt(entity, undefined, 'void', VOID_DAMAGE, { route: 'void' });
+    }
+
+    /**
+     * Hurts a player outside the world border, past its buffer, with a `minecraft:outside_border`
+     * blow each tick. Java tries a hurt for being in a wall first and skips this one when it does;
+     * the server hurts no player for being in a wall, so this always runs.
+     *
+     * @javaSee LivingEntity.baseTick
+     */
+    private tickWorldBorder(entity: DataEntity): void {
+        if (!clientOwnsMovement(entity.identifier) || this.dying.has(entity.id)) return;
+        const border = this.host.worldBorder?.();
+        if (border === undefined) return;
+        const { x, z } = entity.position;
+        const half = entity.facts.box.width / 2;
+        const amount = border.damageAt({ minX: x - half, minZ: z - half, maxX: x + half, maxZ: z + half }, x, z);
+        if (amount > 0) this.hurtByDamageType(entity.id, amount, OUTSIDE_BORDER);
     }
 
     /** Activates a newly spawned or restored fuse without spending its first tick. */

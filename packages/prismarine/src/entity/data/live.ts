@@ -456,6 +456,7 @@ const liveHost = (
     runtime: () => EntityRuntime,
     players: StorePlayers
 ): EntityHostFacts => ({
+    worldBorder: () => options.liveWorld()?.getWorldBorder(),
     ...storePlayerHostFacts(
         players,
         (player) => finishMeal(options, player.id),
