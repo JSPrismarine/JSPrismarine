@@ -710,6 +710,8 @@ const JAVA_SPAWN_GEAR: ReadonlyMap<string, JavaGearRule> = new Map([
     ['minecraft:wither_skeleton', alwaysHolds('WitherSkeleton', 'minecraft:stone_sword')],
     ['minecraft:zombie', ZOMBIE_GEAR],
     ['minecraft:husk', ZOMBIE_GEAR],
+    // `nextFloat() > 0.75` gives an ice ball; the override never calls Zombie's.
+    ['minecraft:frostbite', { owner: 'Frostbite', gear: () => ({ mainhand: { 'minecraft:ice_ball': 0.25 } }) }],
     [
         'minecraft:drowned',
         {

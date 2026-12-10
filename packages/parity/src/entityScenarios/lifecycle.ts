@@ -309,6 +309,10 @@ const JAVA_TIMERS: Readonly<Record<string, { readonly ticks: readonly [number, n
         ticks: [600, 600],
         java: "Zombie's drowning ConversionTracker (InWaterTime 600)"
     },
+    'minecraft:convert_to_frostbite': {
+        ticks: [140, 140],
+        java: "Zombie's freezing ConversionTracker (FreezingTime 140), which Husk inherits"
+    },
     'minecraft:clear_add_raid_omen': {
         ticks: [0, 0],
         java: 'MobEffects.BAD_OMEN, which turns into the raid omen at once'
@@ -337,6 +341,20 @@ const JAVA_TIMERS: Readonly<Record<string, { readonly ticks: readonly [number, n
         java: 'Evoker$EvokerSummonSpellGoal, setLimitedLife(20 * (30 + nextInt(90)))'
     },
     'minecraft:start_despawn': { ticks: [48000, 48000], java: 'WanderingTraderSpawner.spawn, setDespawnDelay(48000)' }
+};
+
+/**
+ * Java's wait for a timer whose event one type fires for another cause than the rest, by Java
+ * entity type and then event. A drowned's `minecraft:convert_to_zombie` counts its time in powder
+ * snow, where a husk's and a frostbite's count their time under water.
+ */
+const JAVA_TYPE_TIMERS: Readonly<Record<string, typeof JAVA_TIMERS>> = {
+    'minecraft:drowned': {
+        'minecraft:convert_to_zombie': {
+            ticks: [140, 140],
+            java: "Zombie's freezing ConversionTracker (FreezingTime 140), which Drowned.convertsToWhenFreezing turns into a zombie"
+        }
+    }
 };
 
 /** The shortest and longest clock a timer body starts, drawn with the lowest and highest random value. */
@@ -790,6 +808,11 @@ const TARGET_RANGES: Readonly<
     'minecraft:guardian': {
         start: { event: 'minecraft:target_too_close', holds: (distance) => distance <= 3 },
         java: 'Guardian$GuardianAttackGoal.canContinueToUse: stops at distanceToSqr 9 or nearer'
+    },
+    'minecraft:frostbite': {
+        start: { event: 'minecraft:switch_to_melee', holds: (distance) => distance <= 3 },
+        stop: { event: 'minecraft:switch_to_ranged', holds: (distance) => distance > 5 },
+        java: 'RangedZombie.shouldDoRangedAttack: a ranged zombie throws while distanceToSqr stays above 9, and one in melee goes back to throwing past 25'
     },
     'minecraft:drowned': {
         start: { event: 'minecraft:switch_to_melee', holds: () => false },
@@ -1412,7 +1435,7 @@ export const lifecycleScenarios: readonly BehaviorScenario<EntitySubject>[] = [
                     differences.push(`the ${where} timer fires no event`);
                     continue;
                 }
-                const java = JAVA_TIMERS[body.event];
+                const java = JAVA_TYPE_TIMERS[subject.javaId]?.[body.event] ?? JAVA_TIMERS[body.event];
                 if (java === undefined) {
                     differences.push(`the ${where} timer fires ${body.event}, which no Java countdown is known for`);
                     continue;
@@ -1656,7 +1679,7 @@ export const lifecycleScenarios: readonly BehaviorScenario<EntitySubject>[] = [
         name: 'target-range',
         java: "A mob that acts on its target's distance starts and stops at Java's distances.",
         reference:
-            'Java SwellGoal (creeper), Blaze$BlazeAttackGoal.tick, Guardian$GuardianAttackGoal.canContinueToUse and the Drowned goal setup (DrownedTridentAttackGoal before DrownedAttackGoal); issues #3129 (creeper) and #3158',
+            'Java SwellGoal (creeper), Blaze$BlazeAttackGoal.tick, Guardian$GuardianAttackGoal.canContinueToUse, RangedZombie.shouldDoRangedAttack (frostbite) and the Drowned goal setup (DrownedTridentAttackGoal before DrownedAttackGoal); issues #3129 (creeper) and #3158',
         subjects: () => entitiesDeclaring('minecraft:target_nearby_sensor'),
         idOf: (subject) => subject.javaId,
         aspects: () => ['minecraft:target_nearby_sensor'],

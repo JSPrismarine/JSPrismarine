@@ -1903,16 +1903,6 @@
             "reason": "The player's client moves its own body in both editions and the server accepts the result (exclusion 3 of the parity claim: client-predicted simulation).",
             "reference": "Java LivingEntity.onClimbable (block tag minecraft:climbable) and handleOnClimbable (fall clamped to -0.15)"
         },
-        "cobweb-slowdown:immune/minecraft:frostbite": {
-            "kind": "defect",
-            "reason": "A cobweb slows a mob that walks through it to a quarter of its speed, except a spider, which crosses it unslowed. Observed: a cobweb cut its walk to 0.129 of its open-ground distance, where Java's spider ignores cobwebs.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
-        },
-        "death-experience:minecraft:frostbite": {
-            "kind": "defect",
-            "reason": "A mob a player killed drops Java's experience for it, and a mob no player hurt drops none. Observed: a kill dropped 0 experience, which Java never drops for it (5); a kill dropped 0 experience, which Java never drops for it (6, 7, 8); a kill dropped 0 experience, which Java never drops for it (12); no kill dropped 5 experience, which Java often drops; it dropped 0.00 experience a kill, where Java drops 5.63.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
-        },
         "despawn-distance:minecraft:armadillo": {
             "kind": "intentional",
             "reason": "Spawn and cap model (category 7 of docs/data-driven/parity.md): the server despawns this mob by Bedrock's own minecraft:despawn distances, which every Bedrock mob farm is built around. it despawned with a player 136 blocks away, where Java keeps it (as Bedrock's minecraft:despawn declares, past 128 blocks)",
@@ -2088,11 +2078,6 @@
             "reason": "A mount's chest is the minecraft:is_chested component group, which a slot write does not switch yet.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3608"
         },
-        "falls-under-gravity:minecraft:ice_ball": {
-            "kind": "defect",
-            "reason": "A body in open air falls by its Java gravity: a living one moves by its velocity before gravity and the 0.98 drag apply, a hovering flyer stays put, and a non-living one gains its class's default gravity on the first tick. Observed: no Java class is known for minecraft:ice_ball.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
-        },
         "goal-controlled_by_player:minecraft:pig": {
             "kind": "intentional",
             "reason": "A ridden pig or strider is a driven vehicle: the Bedrock client simulates the steering and reports the movement, which docs/data-driven/parity.md excludes as client-predicted simulation (category 3), so the server's goal does not move it.",
@@ -2213,16 +2198,6 @@
             "reason": "Input handling (category 2 of docs/data-driven/parity.md): which entity a crosshair inside a box picks follows the player's device, not the server. Java decides it only in the client: Entity.canBePickedFromInside is read by ProjectileUtil.getEntityHitResult(Entity, Vec3, Vec3, AABB, Predicate, double), which no class of the pinned 26.3 server jar calls (the client's GameRenderer.pick does), and the server takes a blow from a player standing inside the box at reach 0 either way.",
             "reference": "Java Entity.canBePickedFromInside and SulfurCube.canBePickedFromInside (!hasBodyItem), read only by ProjectileUtil.getEntityHitResult(..., double), whose caller is the client GameRenderer.pick; ServerGamePacketListenerImpl.handleInteract measures reach to the bounding box"
         },
-        "projectile-hits-block:minecraft:ice_ball": {
-            "kind": "defect",
-            "reason": "A projectile that flies into a wall sticks, breaks or explodes as Java's class does. Observed: no Java block hit is recorded for minecraft:ice_ball.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
-        },
-        "projectile-hits-entity:minecraft:ice_ball": {
-            "kind": "defect",
-            "reason": "A projectile that hits a mob deals Java's blow, push, effect and fire for its class, leaves its cloud or experience, takes its thrower along, and is discarded or stays as Java's is. Observed: no Java hit is recorded for minecraft:ice_ball.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
-        },
         "schedules:minecraft:fox": {
             "kind": "intentional",
             "reason": "The fox's scheduler only moves it between its sleeping, night and normal ambient sound groups. Which ambient sound plays is sound selection, rendered presentation in category 1 of docs/data-driven/parity.md.",
@@ -2238,11 +2213,6 @@
             "reason": "The parrot's sensor only switches where a perched parrot looks. A Java parrot on a shoulder is part of the player and is drawn by the client, so where it looks is rendered presentation, category 1 of docs/data-driven/parity.md.",
             "reference": "Java Armadillo (inflate 7, 2, 7), Pufferfish$PufferfishPuffGoal (inflate 2) and HappyGhast.scanPlayerAboveGhast (getBoundingBox, 1 past each side, maxY to maxY + getYsize() / 2); issue #3158"
         },
-        "shoots-projectile:minecraft:frostbite": {
-            "kind": "defect",
-            "reason": "A ranged mob fires the projectile Java creates for it. Observed: no Java shooter is recorded for minecraft:frostbite.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
-        },
         "spawn-flying_speed:minecraft:bee": {
             "kind": "intentional",
             "reason": "Same as movement speed. The flying move controls scale the attribute differently in the two editions, and the happy ghast is ridden.",
@@ -2257,11 +2227,6 @@
             "kind": "intentional",
             "reason": "Same as movement speed. The flying move controls scale the attribute differently in the two editions, and the happy ghast is ridden.",
             "reference": "Java minecraft:flying_speed in each type's createAttributes (packages/bedrock-data/src/jsp/java/26.3/entity_attributes.json); docs/adr/0001-entity-stat-authority.md"
-        },
-        "spawn-gear:minecraft:frostbite": {
-            "kind": "defect",
-            "reason": "A freshly spawned mob holds and wears what Java gives it: a skeleton its bow, a piglin a crossbow or a golden sword, a zombie a rare iron tool. Observed: no Java spawn gear rule is listed for minecraft:frostbite.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
         },
         "spawn-health:minecraft:donkey": {
             "kind": "intentional",
@@ -2528,35 +2493,10 @@
             "reason": "A sulfur cube that absorbs a block takes that archetype's bounciness, friction and air drag, floats when the archetype is buoyant, drags uniformly while it holds the block, and bounces off the floor by Java's restitution. Observed: it bounced off the floor at 0 where Java bounces it at 0.0239.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
         },
-        "summoned-baby:minecraft:frostbite": {
-            "kind": "defect",
-            "reason": "A mob summoned with the tag its class reads its age from, `Age` below zero or `IsBaby`, is a baby; the other tag makes none. Observed: Age makes minecraft:frostbite a baby, where Java's reads only IsBaby.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
-        },
         "summoned-baby:minecraft:wandering_trader": {
             "kind": "deferred",
             "reason": "Java's minecraft:wandering_trader can be a baby, but Bedrock's minecraft:wandering_trader has no minecraft:entity_born event and no baby group to give it.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4169"
-        },
-        "target-range:minecraft:frostbite": {
-            "kind": "defect",
-            "reason": "A mob that acts on its target's distance starts and stops at Java's distances. Observed: no Java distance rule is known for this sensor.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
-        },
-        "timer-durations:minecraft:drowned": {
-            "kind": "defect",
-            "reason": "Each Bedrock timer stands in for a Java countdown and runs as long as Java's, from its shortest draw to its longest. Observed: the minecraft:convert_to_zombie timer runs 140 to 140 ticks, where Zombie's drowning ConversionTracker (InWaterTime 600), which Husk inherits gives 600 to 600.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
-        },
-        "timer-durations:minecraft:husk": {
-            "kind": "defect",
-            "reason": "Each Bedrock timer stands in for a Java countdown and runs as long as Java's, from its shortest draw to its longest. Observed: the minecraft:start_frostbite_transformation timer fires minecraft:convert_to_frostbite, which no Java countdown is known for.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
-        },
-        "timer-durations:minecraft:zombie": {
-            "kind": "defect",
-            "reason": "Each Bedrock timer stands in for a Java countdown and runs as long as Java's, from its shortest draw to its longest. Observed: the minecraft:start_frostbite_transformation timer fires minecraft:convert_to_frostbite, which no Java countdown is known for.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
         },
         "warden-heartbeat:minecraft:warden": {
             "kind": "intentional",
@@ -4169,11 +4109,6 @@
             "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
         },
-        "jukebox-plays-disc:minecraft:music_disc_flurry": {
-            "kind": "defect",
-            "reason": "A music disc used on an empty jukebox goes in, one of the stack spent, and plays the song its minecraft:jukebox_playable names; using the jukebox again pops it out. Observed: it plays record.flurry, Java's minecraft:music_disc.flurry is undefined.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
-        },
         "map-marks-banners:minecraft:abandoned_camp_map": {
             "kind": "defect",
             "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
@@ -4293,11 +4228,6 @@
             "kind": "defect",
             "reason": "The server reads none of a spear's own components, so it fights as a plain melee weapon.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4015"
-        },
-        "throws-like-java:minecraft:ice_ball": {
-            "kind": "defect",
-            "reason": "A throwable leaves the hand at its own speed, spread and tilt above the view, and spends one. Observed: using it throws nothing.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4254"
         }
     },
     "java.transcriptions": {},

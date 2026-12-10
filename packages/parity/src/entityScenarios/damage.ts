@@ -550,6 +550,7 @@ const JAVA_SHOOTER_PROJECTILES: Readonly<Record<string, readonly [string, string
     'minecraft:bogged': ['minecraft:arrow', 'AbstractSkeleton.performRangedAttack (Bogged.getArrow tips it)'],
     'minecraft:drowned': ['minecraft:trident', 'Drowned.performRangedAttack'],
     'minecraft:ender_dragon': ['minecraft:dragon_fireball', 'DragonStrafePlayerPhase.doServerTick'],
+    'minecraft:frostbite': ['minecraft:ice_ball', 'RangedZombie.performRangedAttack (Frostbite.getProjectile)'],
     'minecraft:ghast': ['minecraft:fireball', 'Ghast$GhastShootFireballGoal.tick (LargeFireball)'],
     'minecraft:llama': ['minecraft:llama_spit', 'Llama.spit'],
     'minecraft:parched': ['minecraft:arrow', 'AbstractSkeleton.performRangedAttack'],

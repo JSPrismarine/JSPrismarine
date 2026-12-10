@@ -16,7 +16,7 @@ import { unpackVanillaDatapack } from '../javaDatapack.ts';
 import { realStack, serverContent } from '../serverStack.ts';
 import type { RealStack } from '../serverStack.ts';
 import type { EntitySubject } from './subjects.ts';
-import { entitiesDeclaring, field, mappedEntity } from './subjects.ts';
+import { componentValues, entitiesDeclaring, field, mappedEntity, stringList } from './subjects.ts';
 
 /**
  * Scenarios for how a body moves: gravity and drag, pushing, climbing, jumping, stepping,
@@ -58,6 +58,7 @@ const NON_LIVING_CLASS: Readonly<Record<string, string>> = {
     'minecraft:fireball': 'projectile/hurtingprojectile/LargeFireball',
     'minecraft:firework_rocket': 'projectile/FireworkRocketEntity',
     'minecraft:fishing_bobber': 'projectile/FishingHook',
+    'minecraft:ice_ball': 'projectile/throwableitemprojectile/IceBall',
     'minecraft:lingering_potion': 'projectile/throwableitemprojectile/ThrownLingeringPotion',
     'minecraft:llama_spit': 'projectile/LlamaSpit',
     'minecraft:shulker_bullet': 'projectile/ShulkerBullet',
@@ -833,16 +834,25 @@ export const physicsScenarios: readonly BehaviorScenario<EntitySubject>[] = [
         name: 'cobweb-slowdown',
         java: 'A cobweb slows a mob that walks through it to a quarter of its speed, except a spider, which crosses it unslowed.',
         reference:
-            'Java WebBlock.entityInside (makeStuckInBlock with 0.25 horizontally) and Spider.makeStuckInBlock, which ignores the cobweb',
+            'Java WebBlock.entityInside (makeStuckInBlock with 0.25 horizontally), Spider.makeStuckInBlock, which ignores the cobweb, and Frostbite.makeStuckInBlock, which ignores only powder snow',
+        // A type whose immunity lists other blocks, such as the frostbite's powder snow, is slowed
+        // by a cobweb like any other mob.
         subjects: () => [
             ...entitiesDeclaring('minecraft:block_movement_slowdown_immunity').map((subject) => ({
                 ...subject,
-                tag: 'immune'
+                tag: componentValues(subject.bedrock, 'minecraft:block_movement_slowdown_immunity').some((immunity) =>
+                    stringList(field(immunity, 'blocks')).includes('minecraft:web')
+                )
+                    ? 'immune'
+                    : 'slowed'
             })),
             ...['minecraft:zombie'].flatMap((javaId) => mappedEntity(javaId, 'slowed') ?? [])
         ],
         idOf: (subject) => `${subject.tag}/${subject.javaId}`,
-        covers: (subject) => (subject.tag === 'immune' ? subject.javaId : undefined),
+        covers: (subject) =>
+            componentValues(subject.bedrock, 'minecraft:block_movement_slowdown_immunity').length > 0
+                ? subject.javaId
+                : undefined,
         aspects: () => ['minecraft:block_movement_slowdown_immunity'],
         run: (subject) => {
             const stride = (bedrock: string, web: boolean): number => {
