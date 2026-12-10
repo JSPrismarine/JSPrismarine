@@ -360,6 +360,7 @@ const spellJava = (name: string, properties: Readonly<Record<string, string>>): 
 /** The families whose own placement hooks copy a `getStateForPlacement`, by the Java class. */
 const FAMILIES: Readonly<Record<string, BlockFamily>> = {
     ChestBlock: containerFamily,
+    IcicleBlock: dripstoneFamily,
     LanternBlock: lanternFamily,
     SpeleothemBlock: dripstoneFamily,
     TrapDoorBlock: trapdoorFamily
