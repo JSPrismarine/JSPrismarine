@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { findJdkHome } from '../../../bedrock-data/utils/java/jdk.ts';
 import { readJarVersion, resolveJavaRelease } from '../../../bedrock-data/utils/java/release.ts';
+import { fillSuperArguments } from '../../../bedrock-data/utils/java/superArguments.ts';
 import { scanRepository } from '../../../../tools/java-classfile/src/sources.mts';
 
 /**
@@ -39,14 +40,14 @@ for (const required of [bundlerJar, serverJar, librariesDir]) {
 
 // The dumper compiles against the server classes, so it needs the JDK the jar declares it was built for.
 const { java_version: requiredJdkMajor } = await readJarVersion(bundlerJar);
-const jdkHome = findJdkHome({ minimumMajor: requiredJdkMajor, binaries: ['java', 'javac'] });
+const jdkHome = findJdkHome({ minimumMajor: requiredJdkMajor, binaries: ['java', 'javac', 'javap', 'jar'] });
 const classpath = [serverJar, path.join(librariesDir, '*')].join(path.delimiter);
 /**
  * The block classes whose `getStateForPlacement` this package tags with `@javaSource`, which are
  * the classes the placement dumper records.
  */
 const packagePrefix = `${path.relative(repoRoot, packageRoot).split(path.sep).join('/')}/src/`;
-const placementClasses = [
+const taggedPlacementClasses = [
     ...new Set(
         [...scanRepository(repoRoot).values()]
             .flatMap((scan) => scan.tags)
@@ -55,6 +56,21 @@ const placementClasses = [
             .filter((name) => name !== undefined)
     )
 ].sort();
+/**
+ * The top-level classes this release's jar holds, by simple name. A tag can name a class only a
+ * newer release has, such as 26.4's `AbstractCrystalClusterBlock`, and an older release's run
+ * leaves it out rather than failing to find a block that runs it.
+ */
+const jarClasses = new Set(
+    execFileSync(path.join(jdkHome, 'bin/jar'), ['tf', serverJar], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+        .split('\n')
+        .filter((entry) => entry.endsWith('.class') && !entry.includes('$'))
+        .map((entry) => entry.slice(entry.lastIndexOf('/') + 1, -'.class'.length))
+);
+const placementClasses = taggedPlacementClasses.filter((name) => jarClasses.has(name));
+const absentClasses = taggedPlacementClasses.filter((name) => !jarClasses.has(name));
+if (absentClasses.length > 0)
+    console.log(`${javaVersion} has no ${absentClasses.join(', ')}, which the placement dumper skips`);
 
 /**
  * Each dumper: its Java class, beside this script, the vectors file it writes, whether it takes
@@ -90,7 +106,27 @@ if (only !== undefined && !DUMPERS.some(({ name }) => name === only)) {
 }
 
 const classesDir = path.join(cacheDir, 'block-behaviors-vector-classes');
+const sourceDir = path.join(cacheDir, 'block-behaviors-vector-source');
 const outputDir = path.join(cacheDir, 'block-behaviors-vector-out');
+
+/**
+ * The placeholders a dumper's `super(...)` calls name, each filled in from the constructor of its
+ * class in this release's jar, so one source compiles against every pinned release.
+ */
+const SUPER_PLACEHOLDERS = {
+    JSP_SUPER_ARGUMENTS_SERVER_LEVEL: 'net.minecraft.server.level.ServerLevel',
+    JSP_SUPER_ARGUMENTS_LEVEL: 'net.minecraft.world.level.Level'
+};
+
+fs.rmSync(sourceDir, { recursive: true, force: true });
+fs.mkdirSync(sourceDir, { recursive: true });
+for (const { className } of DUMPERS) {
+    const source = fs.readFileSync(path.join(here, `${className}.java`), 'utf8');
+    fs.writeFileSync(
+        path.join(sourceDir, `${className}.java`),
+        fillSuperArguments(jdkHome, serverJar, source, SUPER_PLACEHOLDERS)
+    );
+}
 
 console.log('Compiling the vector dumpers...');
 execFileSync(
@@ -101,7 +137,7 @@ execFileSync(
         classpath,
         '-d',
         classesDir,
-        ...DUMPERS.map(({ className }) => path.join(here, `${className}.java`))
+        ...DUMPERS.map(({ className }) => path.join(sourceDir, `${className}.java`))
     ],
     { stdio: 'inherit' }
 );

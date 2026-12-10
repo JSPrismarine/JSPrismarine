@@ -89,7 +89,9 @@ public final class DumpFluidSpreadVectors {
 
         /** Never called; it exists because the compiler needs a constructor to chain to. */
         private LayoutLevel() {
-            super(null, null, null, null, null, null, false, 0L, null, false);
+            // run.mjs fills the arguments in from this release's constructor; see
+            // packages/bedrock-data/utils/java/superArguments.ts.
+            super(JSP_SUPER_ARGUMENTS_SERVER_LEVEL);
         }
 
         @Override
@@ -245,7 +247,7 @@ public final class DumpFluidSpreadVectors {
                 throw new IllegalStateException(layout.name() + ": the origin would settle to " + settled);
             }
         }
-        int amount = originFluid.getValue(FlowingFluid.FALLING) ? 7 : originFluid.getAmount() - (int) getDropOff.invoke(fluid, level);
+        int amount = isFalling(originFluid) ? 7 : originFluid.getAmount() - (int) getDropOff.invoke(fluid, level);
         if (amount <= 0) throw new IllegalStateException(layout.name() + ": the origin has nothing to pass on");
     }
 
@@ -405,9 +407,28 @@ public final class DumpFluidSpreadVectors {
         return "[" + at[0] + "," + at[1] + "," + at[2] + "]";
     }
 
+    /**
+     * Whether a fluid state is falling. 26.3 keeps it in the `FlowingFluid.FALLING` property; 26.4
+     * dropped the property for `FluidState.isFalling`, so this reaches whichever the jar has.
+     */
+    private static boolean isFalling(final FluidState state) {
+        try {
+            try {
+                return (boolean) FluidState.class.getMethod("isFalling").invoke(state);
+            } catch (NoSuchMethodException absent) {
+                Field falling = FlowingFluid.class.getField("FALLING");
+                return state.getValue((net.minecraft.world.level.block.state.properties.BooleanProperty) falling.get(null));
+            }
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("Cannot read whether a fluid falls", failure);
+        }
+    }
+
     private static String fluidJson(final FluidState state) {
-        String kind = state.getType().isSame(Fluids.WATER) ? "water" : "lava";
+        // 26.3 registers water and flowing_water, and 26.4 one water with a source property, so the
+        // registry name says which kind on both where Fluid.isSame (gone in 26.4) cannot.
+        String kind = BuiltInRegistries.FLUID.getKey(state.getType()).getPath().endsWith("water") ? "water" : "lava";
         return "{\"kind\":\"" + kind + "\",\"amount\":" + state.getAmount()
-            + ",\"falling\":" + state.getValue(FlowingFluid.FALLING) + ",\"source\":" + state.isSource() + "}";
+            + ",\"falling\":" + isFalling(state) + ",\"source\":" + state.isSource() + "}";
     }
 }

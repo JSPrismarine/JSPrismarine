@@ -527,7 +527,9 @@ public final class DumpPlacementVectors {
         private static final WorldBorder BORDER = new WorldBorder();
 
         protected MapLevel() {
-            super(null, null, null, null, false, false, 0L, 0);
+            // run.mjs fills the arguments in from this release's constructor; see
+            // packages/bedrock-data/utils/java/superArguments.ts.
+            super(JSP_SUPER_ARGUMENTS_LEVEL);
         }
 
         @Override
@@ -571,7 +573,8 @@ public final class DumpPlacementVectors {
         @Override public net.minecraft.world.flag.FeatureFlagSet enabledFeatures() { return net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS; }
         @Override public void explode(Entity source, DamageSource damage, net.minecraft.world.level.ExplosionDamageCalculator calculator, double x, double y, double z, float radius, boolean fire, Level.ExplosionInteraction interaction, net.minecraft.core.particles.ParticleOptions small, net.minecraft.core.particles.ParticleOptions large, net.minecraft.util.random.WeightedList<net.minecraft.core.particles.ExplosionParticleInfo> particles, Holder<SoundEvent> sound) { throw unreached(); }
         @Override public void gameEvent(Holder<net.minecraft.world.level.gameevent.GameEvent> event, Vec3 position, net.minecraft.world.level.gameevent.GameEvent.Context context) { throw unreached(); }
-        @Override public String gatherChunkSourceStats() { throw unreached(); }
+        // 26.3's Level declares this and 26.4's does not, so it carries no @Override.
+        public String gatherChunkSourceStats() { throw unreached(); }
         @Override public net.minecraft.world.ticks.LevelTickAccess<Block> getBlockTicks() { throw unreached(); }
         @Override public net.minecraft.world.level.chunk.ChunkSource getChunkSource() { throw unreached(); }
         @Override protected net.minecraft.world.level.entity.LevelEntityGetter<Entity> getEntities() { throw unreached(); }
@@ -581,7 +584,10 @@ public final class DumpPlacementVectors {
         @Override public net.minecraft.world.level.storage.LevelData.RespawnData getRespawnData() { throw unreached(); }
         @Override public net.minecraft.world.scores.Scoreboard getScoreboard() { throw unreached(); }
         @Override public int getSeaLevel() { return 63; }
-        @Override public Holder<net.minecraft.world.level.biome.Biome> getUncachedNoiseBiome(int x, int y, int z) { throw unreached(); }
+        // 26.4 renamed LevelReader.getUncachedNoiseBiome to getUncachedBiome. Each release
+        // overrides its own and sees the other as a plain method, so neither carries @Override.
+        public Holder<net.minecraft.world.level.biome.Biome> getUncachedNoiseBiome(int x, int y, int z) { throw unreached(); }
+        public Holder<net.minecraft.world.level.biome.Biome> getUncachedBiome(int x, int y, int z) { throw unreached(); }
         @Override public void levelEvent(Entity source, int type, BlockPos pos, int data) { throw unreached(); }
         @Override public void playSeededSound(Entity except, Entity source, Holder<SoundEvent> sound, SoundSource category, float volume, float pitch, long seed) { throw unreached(); }
         @Override public void playSeededSound(Entity except, double x, double y, double z, Holder<SoundEvent> sound, SoundSource category, float volume, float pitch, long seed) { throw unreached(); }
