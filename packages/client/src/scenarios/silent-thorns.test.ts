@@ -4,7 +4,7 @@
  * A silent mob, and the sound a blow of Thorns makes: `/data` makes a pig silent, which a Bedrock
  * client is shown as the `SILENT` actor flag and a Java client as `Entity.DATA_SILENT`, and a blow
  * of the thorns damage type plays Java's thorns sound where the pig stands unless, from 26.4 on,
- * the pig is silent.
+ * the pig is silent. The pig is the Bedrock pack's, so the file is tagged `real-data`.
  */
 import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
 import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDataPacket';
@@ -26,7 +26,7 @@ const PIG = '@e[type=minecraft:pig,limit=1]';
 /** Ticks enough for the pig's grace period after a blow to run out, so the next blow is fresh. */
 const PAST_GRACE = 20;
 
-describe('a silent pig hurt by Thorns', () => {
+describe('a silent pig hurt by Thorns', { tags: ['real-data'] }, () => {
     let loopback: LoopbackServer;
     let steve: LoopbackPlayer;
     let alex: JavaClient;
