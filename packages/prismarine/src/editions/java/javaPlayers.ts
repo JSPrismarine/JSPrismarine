@@ -297,7 +297,7 @@ export const javaPlayersOf = (
             found = {
                 blocks,
                 items: javaItemTranslation(release.tables),
-                columns: new JavaChunkTranslator(blocks, javaBiomeTranslation(release.tables), release.tables)
+                columns: new JavaChunkTranslator(blocks, javaBiomeTranslation(release.tables), release)
             };
             translations.set(release, found);
         }

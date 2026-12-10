@@ -11,9 +11,10 @@ import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import type { BlockEntity } from '../../blockentity/BlockEntity';
 import { stub } from '../../testing/stub.test.helper';
 import Chunk from '../../world/chunk/Chunk';
-import { javaBiomesOf } from './editionTranslation';
+import { bedrockBiomeIdOf } from '../../world/generators/datadriven/javaTranslation';
+import { javaBiomesOf, javaBiomeTranslation } from './editionTranslation';
 import { JavaChunkTranslator, javaSectionKindsOf } from './javaChunk';
-import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
+import { JAVA_RELEASES, NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 
 /** A chunk of a default flat world: bedrock, two dirt and grass, from the bottom of the overworld. */
 const flatChunk = (): Chunk => {
@@ -52,6 +53,23 @@ describe('JavaChunkTranslator', () => {
         // A new chunk's biome is plains, as vanilla's flat world's is.
         expect(new Set(Array.from(bottom.biomes))).toEqual(new Set([javaBiomesOf().indexOf('minecraft:plains')]));
         expect(new Set(unpackHeightmap(read.heightmaps[0]!.data, 384))).toEqual(new Set([4]));
+    });
+
+    it("sends a 26.4 client a biome a block, and an older one the biome at each cell's corner", () => {
+        const chunk = flatChunk();
+        chunk.setBiome(5, -63, 7, bedrockBiomeIdOf('minecraft:desert'));
+        chunk.setBiome(4, -60, 8, bedrockBiomeIdOf('minecraft:desert'));
+        const biomesAt = (release: (typeof JAVA_RELEASES)[number]) => {
+            const translator = new JavaChunkTranslator(undefined, javaBiomeTranslation(release.tables), release);
+            const [bottom] = decodeSections(translator.columnOf(chunk).data, 24, javaSectionKindsOf(release));
+            const desert = javaBiomesOf(release.tables).indexOf('minecraft:desert');
+            return Array.from(bottom!.biomes).flatMap((biome, index) => (biome === desert ? [index] : []));
+        };
+
+        expect(biomesAt(NEWEST_JAVA_RELEASE)).toEqual([1 * 256 + 7 * 16 + 5, 4 * 256 + 8 * 16 + 4]);
+        const older = JAVA_RELEASES.find((release) => release.protocolVersion < NEWEST_JAVA_RELEASE.protocolVersion)!;
+        // The cell at x 4, y -60, z 8 has its corner there; the block at x 5 is inside another cell's.
+        expect(biomesAt(older)).toEqual([1 * 16 + 2 * 4 + 1]);
     });
 
     it('sends a block with water in its second layer as its waterlogged state, and counts it a fluid', () => {

@@ -18,7 +18,7 @@ import { registryEntry } from '../packet/registryCodecs';
 import type { PalettedContainerKind } from './palettedContainer';
 import { readPalettedContainer, writePalettedContainer } from './palettedContainer';
 
-/** One chunk section: 16 by 16 by 16 blocks and 4 by 4 by 4 biomes. */
+/** One chunk section: 16 by 16 by 16 blocks, and its biomes as the release keeps them. */
 export interface JavaChunkSection {
     /** How many of its blocks are not air. */
     readonly blockCount: number;
@@ -26,7 +26,10 @@ export interface JavaChunkSection {
     readonly fluidCount: number;
     /** Each block's state id, y slowest, then z, then x. */
     readonly blocks: ArrayLike<number>;
-    /** Each 4-block cell's biome id, in the same order. */
+    /**
+     * Each biome id, in the same order: one a block from 26.4, and one a 4-block cell before it.
+     * `biomesKind` gives a release's count.
+     */
     readonly biomes: ArrayLike<number>;
 }
 
