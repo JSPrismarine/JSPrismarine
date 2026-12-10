@@ -11,6 +11,7 @@ import type { BlockFace, BlockStateValue, FaceLocation } from '@jsprismarine/blo
 import { facingFromYaw, opposite } from '@jsprismarine/block-behaviors';
 import type { PlacementInput } from '@jsprismarine/block-behaviors/rules/javaPlacement';
 import {
+    orderedByNearest,
     placedStateOf,
     stackedStateOf,
     stacksOnto,
@@ -20,12 +21,23 @@ import { bedrockBlockStates } from '@jsprismarine/mapping';
 
 import type { ServerContent } from '../content/ServerContent';
 
+/**
+ * The Java facing a piston goes down with: away from the direction nearest the look.
+ *
+ * @javaSource PistonBaseBlock.getStateForPlacement
+ * @param dataVersion - The data version of the Java release the world runs, which picks the sine
+ *   table that settles a look exactly between two directions; undefined runs the oldest release's.
+ */
+export const pistonPlacementFacing = (yaw: number, pitch: number, dataVersion?: number): BlockFace =>
+    opposite(orderedByNearest(yaw, pitch, dataVersion)[0] ?? 'south');
+
 /** The block's default states, with placement-facing states set from the player's view. */
 const placementStatesOf = (
     content: ServerContent,
     identifier: string,
     rotation: { readonly yaw: number; readonly pitch: number },
-    face: BlockFace
+    face: BlockFace,
+    dataVersion: number | undefined
 ): Record<string, BlockStateValue> => {
     const type = content.blocks.types.get(identifier);
     if (type === undefined) return {};
@@ -42,10 +54,14 @@ const placementStatesOf = (
     const facing = Math.abs(rotation.pitch) > 45 ? (rotation.pitch < 0 ? 'up' : 'down') : facingFromYaw(yaw);
 
     if (identifier === 'minecraft:piston' || identifier === 'minecraft:sticky_piston') {
-        // Java pistons point opposite the nearest direction the player looks. Convert that
-        // Java-facing state through the block-specific table; Bedrock's legacy piston values
-        // reverse horizontal directions but keep up and down as written.
-        Object.assign(states, bedrockBlockStates(identifier, { facing_direction: opposite(facing) }));
+        // Convert the Java-facing state through the block-specific table; Bedrock's legacy piston
+        // values reverse horizontal directions but keep up and down as written.
+        Object.assign(
+            states,
+            bedrockBlockStates(identifier, {
+                facing_direction: pistonPlacementFacing(rotation.yaw, rotation.pitch, dataVersion)
+            })
+        );
     } else {
         if (
             enabledStates.has('minecraft:cardinal_direction') ||
@@ -90,15 +106,16 @@ export const placementStateOf = (
         if (stacked !== undefined) return stacked;
     }
     const rotation = { yaw: input.yaw, pitch: input.pitch };
+    const dataVersion = input.world.javaDataVersion?.();
     // Java's `getStateForPlacement`: which way the block faces, whether it goes on a wall, and
     // whether it can go here at all. A block no rule there decides keeps the states the trait
     // and the special cases above give it.
-    const decided = placedStateOf(held, placementStatesOf(content, held, rotation, input.face), input);
+    const decided = placedStateOf(held, placementStatesOf(content, held, rotation, input.face, dataVersion), input);
     if (decided === null) return null;
     return {
         identifier: decided?.identifier ?? held,
         states: withClickedHalf(
-            decided?.states ?? placementStatesOf(content, held, rotation, input.face),
+            decided?.states ?? placementStatesOf(content, held, rotation, input.face, dataVersion),
             input.face,
             input.faceLocation
         )
