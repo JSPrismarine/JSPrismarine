@@ -16,7 +16,7 @@
  */
 import type { BlockStateValue } from './blockStates';
 import { BEDROCK_TARGET_STATE_COUNT, bedrockPaletteIndexOf, javaStateSourceAt } from './blockMapping';
-import blockSupportJson from './tables/26.3/blockSupport.json';
+import blockSupportJson from './tables/26.4/blockSupport.json';
 
 /** A face of a block, in Java's `Direction` order as the table lists them. */
 export type BlockSupportFace = 'down' | 'up' | 'north' | 'south' | 'west' | 'east';

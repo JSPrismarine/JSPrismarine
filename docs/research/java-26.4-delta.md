@@ -7,6 +7,13 @@ to 26.4 was worked out against the previews, in [the Pre-Release 1 note](java-26
 and [the Release Candidate 1 note](java-26.4-rc-1-delta.md). This note records what the release
 adds to them and what making it the default changed.
 
+> **Update, 2026-12-10.** Later in the same change the Bedrock default moved to protocol 2259, the
+> pair 26.4 keeps, and the mapping and item type tables the packages export moved to 26.4's. The
+> statements below that the server's Bedrock content is 2225's, that the exported tables stay 26.3's
+> and that 26.4's new blocks and items reach no client describe the state when this note was
+> written. #4230 is done: a server loads the vanilla pack of the protocol its Java release pairs
+> with, and the item and block tables still follow the default protocol (#4264).
+
 ## Which release this is
 
 | Key              | 26.3        | 26.4 Release Candidate 1 | 26.4        |

@@ -109,7 +109,7 @@ describe("Java's solid flag and sturdy faces", () => {
     it("answers a sturdy top from Java's facts, not the full cube estimate (#3794)", () => {
         expect(hasSturdyTopFace(block('minecraft:red_stained_glass'))).toBe(true);
         expect(hasSturdyTopFace(block('minecraft:undyed_shulker_box'))).toBe(true);
-        expect(hasSturdyTopFace(block('minecraft:honey_block'))).toBe(false);
+        expect(hasSturdyTopFace(block('minecraft:farmland'))).toBe(false);
         const openUpsideDownTrapdoor = block('minecraft:trapdoor', { direction: 3, open_bit: 1, upside_down_bit: 1 });
         expect(hasSturdyTopFace(openUpsideDownTrapdoor)).toBe(false);
         expect(hasSturdyTopFace(block('minecraft:stone'))).toBe(true);

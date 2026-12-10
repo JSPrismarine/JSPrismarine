@@ -18,6 +18,7 @@
  */
 import { readFileSync } from 'node:fs';
 
+import { compareJavaReleases } from '../../bedrock-data/utils/fetch/manifest';
 import { entity_identifiers, item_table } from '@jsprismarine/bedrock-data';
 import { blockPaletteSnapshotPath } from '@jsprismarine/minecraft/datagen/paths';
 import { describe, expect, it } from 'vitest';
@@ -56,6 +57,11 @@ interface PaletteFile {
 }
 // The repository's own BDS capture is parsed JSON.
 const bedrockPalette = JSON.parse(readFileSync(blockPaletteSnapshotPath(), 'utf8')) as PaletteFile;
+
+/** The inverse biome losses the exported tables carry: those of a release older than their `javaSince`. */
+const exportedBiomeLosses = BEDROCK_BIOME_LOSSES.filter(
+    (loss) => !('javaSince' in loss) || compareJavaReleases(blocksTable.javaVersion, loss.javaSince) < 0
+);
 
 const normalize = (value: string | number | boolean): string | number =>
     typeof value === 'boolean' ? Number(value) : value;
@@ -135,7 +141,7 @@ describe('property 1: every Java palette entry maps', () => {
             if (bedrockBiomeToJava(identifier).kind === 'loss') losses.push(identifier);
         }
         // Both directions, as the other loss lists do: every listed loss occurs, and nothing else does.
-        expect(losses.sort()).toEqual(BEDROCK_BIOME_LOSSES.map((loss) => loss.bedrockId).sort());
+        expect(losses.sort()).toEqual(exportedBiomeLosses.map((loss) => loss.bedrockId).sort());
     });
 
     it('refuses an id and an identifier the pinned Bedrock data does not have', () => {
@@ -460,7 +466,7 @@ describe('property 4: every output identifier exists in the real Bedrock data fo
         }
     });
 
-    it('the inverse names only Java 26.3 biomes, and numbers every Bedrock biome once', () => {
+    it("the inverse names only the paired Java release's biomes, and numbers every Bedrock biome once", () => {
         const ids = new Set<number>();
         for (const [identifier, entry] of Object.entries(registriesTable.bedrockBiomes)) {
             expect(ids.has(entry.id), identifier).toBe(false);
@@ -468,8 +474,8 @@ describe('property 4: every output identifier exists in the real Bedrock data fo
             if (entry.java === undefined) continue;
             expect(registriesTable.biome, entry.java).toHaveProperty(entry.java);
         }
-        // Every reviewed inverse loss is a real Bedrock biome with no Java source.
-        for (const loss of BEDROCK_BIOME_LOSSES) {
+        // Every reviewed inverse loss of this release is a real Bedrock biome with no Java source.
+        for (const loss of exportedBiomeLosses) {
             expect(registriesTable.bedrockBiomes[loss.bedrockId], loss.bedrockId).toBeDefined();
             expect(registriesTable.bedrockBiomes[loss.bedrockId]?.java, loss.bedrockId).toBeUndefined();
         }

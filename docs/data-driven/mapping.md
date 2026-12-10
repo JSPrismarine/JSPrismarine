@@ -137,7 +137,7 @@ switch (result.kind) {
     case 'unknown':
         // Not an identifier the pinned Java version has. This is a content error:
         // report it, do not guess a fallback.
-        throw new Error(`${result.javaId} is not a Java 26.3 identifier`);
+        throw new Error(`${result.javaId} is not an identifier of the pinned Java release`);
 }
 ```
 
@@ -191,7 +191,7 @@ against the full generated tables on every test run:
    Biomes round-trip through the generated inverse both ways rather than through an index the
    test builds.
 4. Every output identifier exists in the real Bedrock <!-- fact:bds.minecraft -->1.26.60<!-- /fact --> data: the block palette, the item
-   table, the actor identifier list, and the pinned name sets. The inverse names only Java 26.3
+   table, the actor identifier list, and the pinned name sets. The inverse names only Java <!-- fact:java.version -->26.4<!-- /fact -->
    biomes, and numbers every Bedrock biome exactly once.
 5. Every output state value is inside that state's real domain in the <!-- fact:bds.minecraft -->1.26.60<!-- /fact --> palette.
 
