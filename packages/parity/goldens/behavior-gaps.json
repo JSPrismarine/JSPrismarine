@@ -1365,30 +1365,10 @@
             "reason": "A piston moves a block together with its block entity, as Bedrock's does; Java's piston refuses any block with a block entity.",
             "reference": "Java PistonBaseBlock.isPushable and PistonStructureResolver"
         },
-        "placement-vectors:minecraft:icicle": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 4608 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java minecraft:icicle {\"attached_bit\":1,\"dripstone_thickness\":\"tip\",\"hanging\":1}, port minecraft:icicle {\"attached_bit\":0,\"dripstone_thickness\":\"tip\",\"hanging\":1}.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4253"
-        },
-        "pops-without-support:minecraft:icicle": {
-            "kind": "defect",
-            "reason": "The server's family for this block has no support rule for where Java's canSurvive keeps it, so it stays in thin air.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4253"
-        },
-        "projectile-hit-reactions:minecraft:icicle": {
-            "kind": "defect",
-            "reason": "A burning projectile lights a candle and a campfire and primes TNT; a fast thrown trident breaks pointed dripstone; a projectile that may break blocks breaks a chorus flower; a projectile rings a bell and amethyst and tips a big dripleaf over. Observed: a fast trident did not break it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4253"
-        },
         "shape-vectors:minecraft:cave_vines_plant": {
             "kind": "intentional",
             "reason": "Every difference starts from a body with none of its plant beyond it, which no Java world reaches: a body is only ever made with more of the plant there. Bedrock keeps head and body as one block, so that body reads as a head and keeps its age. A body whose plant beyond it is cut away becomes the head at a fresh age, which the growing-plant-body-cut row compares.",
             "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:icicle": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 4 of 48 updates differ, first minecraft:icicle[attached=false,thickness=tip,vertical_direction=up,waterlogged=false] with air around, the up neighbor becoming self: Java minecraft:icicle {\"attached_bit\":0,\"dripstone_thickness\":\"frustum\",\"hanging\":0}, port minecraft:icicle {\"attached_bit\":0,\"dripstone_thickness\":\"tip\",\"hanging\":0}.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4253"
         },
         "shape-vectors:minecraft:kelp_plant": {
             "kind": "intentional",
@@ -1424,16 +1404,6 @@
             "kind": "defect",
             "reason": "A redstone source gives the weak and strong signal Java's getSignal and getDirectSignal give toward each direction, in each of its states, and a block is a signal source where Java's isSignalSource says so. Observed: 15 states differ, first minecraft:target[power=1]: weak down 0, Java 1, weak up 0, Java 1, weak north 0, Java 1, weak south 0, Java 1, weak west 0, Java 1, weak east 0, Java 1.",
             "reference": "packages/block-behaviors/vectors/26.3/signal.json, Java's getSignal, getDirectSignal and isSignalSource run against the pinned server jar; issue #4004"
-        },
-        "speleothem-placement:minecraft:icicle": {
-            "kind": "defect",
-            "reason": "Pointed dripstone points away from where its placer looks, or the other way when only that way has support, and takes the column's thickness: base, middle, frustum and tip, or a merged tip where two tips meet. Observed: looking up under a ceiling with a floor below, its hanging is 0, Java's is 1.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4253"
-        },
-        "stalactite-falls:minecraft:icicle": {
-            "kind": "defect",
-            "reason": "A stalactite whose ceiling goes becomes falling blocks on a scheduled tick, one per segment down to its tip, each carrying its state and breaking into its item where it lands; the tip hurts what it lands in by the column's length, at least 6, per block fallen, up to 40. Observed: it scheduled no tick to fall on.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4253"
         },
         "waterlogged-light-dampening:minecraft:lantern[hanging=true,waterlogged=true]": {
             "kind": "deferred",
