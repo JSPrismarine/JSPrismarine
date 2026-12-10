@@ -128,7 +128,7 @@ export const blockTranslationBetween = (world: BlockSchemaCatalog, session: Bloc
 
 /**
  * The captured catalog of each release, the world's own included so it can be found. A release
- * newer than the world's is sent the world's ids.
+ * on either side of the world's is translated to its own catalog.
  */
 const catalogs = new Map<number, BlockSchemaCatalog>([
     [protocol2193, blockSchemas2193],
