@@ -63,6 +63,18 @@ const tick = (instance: EntityInstance, times: number): void => {
 };
 
 describe('minecraft:timer state', () => {
+    it('counts down a time written as a min and max object, as 1.26.70 writes it', () => {
+        const ranged = entity('test:ranged', {
+            'minecraft:timer': {
+                looping: false,
+                time: { min: 2, max: 2 },
+                time_down_event: { event: 'test:rang', target: 'self' }
+            }
+        });
+
+        expect(slotOf(spawn(ranged, 'test:ranged'))).toEqual({ 'minecraft:timer': { remaining: 40 } });
+    });
+
     it('counts down through the slot, fires once and leaves no state behind', () => {
         const writes: ComponentStateWrite[] = [];
         const instance = spawn(alarm, 'test:alarm', observing(writes));
