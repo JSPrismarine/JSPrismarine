@@ -4,7 +4,7 @@ import type { AllowListEntry } from '../allowlist.ts';
 import { ALL_FAMILIES, FAMILIES } from '../families.ts';
 import type { ParityMeasurement } from '../progress.ts';
 import type { VitestJsonReport } from './render.ts';
-import { familiesWithoutTests, renderDashboard, statusOf } from './render.ts';
+import { familiesWithoutTests, filesThatFailedToLoad, renderDashboard, statusOf } from './render.ts';
 
 const fixtureReport: VitestJsonReport = {
     testResults: [
@@ -78,6 +78,28 @@ describe('dashboard renderer', () => {
 
         expect(missing).not.toContain(FAMILIES.registryBlocks);
         expect(missing).toContain(FAMILIES.integrationTags);
+    });
+
+    it('names a file that failed to load, whose families would otherwise only show no tests', () => {
+        const report: VitestJsonReport = {
+            testResults: [
+                {
+                    name: 'packages/parity/src/blocks.behavior.test.ts',
+                    assertionResults: [],
+                    message: 'names no aspect'
+                },
+                {
+                    name: 'packages/parity/src/registry.blocks.test.ts',
+                    assertionResults: [
+                        { ancestorTitles: [FAMILIES.registryBlocks], status: 'passed', title: 'resolves' }
+                    ]
+                }
+            ]
+        };
+
+        expect(filesThatFailedToLoad(report)).toEqual([
+            { name: 'packages/parity/src/blocks.behavior.test.ts', message: 'names no aspect' }
+        ]);
     });
 
     it('counts passed, failed, not-measured, intentional, deferred, and defect columns separately', () => {

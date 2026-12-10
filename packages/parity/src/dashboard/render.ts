@@ -19,12 +19,23 @@ export interface ReportedFile {
     /** File path as reported by Vitest. */
     name: string;
     assertionResults: ReportedTest[];
+    /** Why the file failed, which Vitest gives when it could not collect the file's tests. */
+    message?: string;
 }
 
 /** The part of a `vitest run --reporter=json` report the dashboard reads. */
 export interface VitestJsonReport {
     testResults: ReportedFile[];
 }
+
+/**
+ * The files Vitest could not collect, with why: an error while the file loads reports no tests,
+ * so its families would otherwise show only as rows with no tests.
+ */
+export const filesThatFailedToLoad = (report: VitestJsonReport): readonly { name: string; message: string }[] =>
+    report.testResults.flatMap((file) =>
+        file.assertionResults.length === 0 && file.message ? [{ name: file.name, message: file.message }] : []
+    );
 
 /** Returns declared dashboard rows that have no Vitest assertion under their family describe. */
 export const familiesWithoutTests = (report: VitestJsonReport): readonly string[] => {

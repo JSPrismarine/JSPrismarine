@@ -30,7 +30,7 @@ import { parseArgs } from 'node:util';
 
 import type { DashboardInputs } from '../src/dashboard/inputs.ts';
 import { mergeInputs, overlayInputs, readInputs, writeInputs } from '../src/dashboard/inputs.ts';
-import { familiesWithoutTests, renderDashboard } from '../src/dashboard/render.ts';
+import { familiesWithoutTests, filesThatFailedToLoad, renderDashboard } from '../src/dashboard/render.ts';
 import { buildTrackerData } from '../src/dashboard/tracker.ts';
 
 /**
@@ -170,6 +170,10 @@ console.log(markdown);
 console.error(`Dashboard written to ${outputPath}`);
 
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${markdown}\n`);
+
+const unloaded = filesThatFailedToLoad(report);
+for (const { name, message } of unloaded) console.error(`${name} failed to load, so it reported no tests: ${message}`);
+if (unloaded.length > 0) process.exitCode = 1;
 
 if (missingFamilies.length > 0) {
     console.error(`Parity dashboard families have no tests: ${missingFamilies.join(', ')}`);
