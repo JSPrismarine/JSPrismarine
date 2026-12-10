@@ -1,48 +1,48 @@
 {
     "$comment": "Written by the publish job of the package's native library workflow (scripts/native/write-manifest.mts). `build` is the hash of the native sources the builds were made from (src/nativeHash.ts), and `baseUrl` the GitHub release that holds them.",
-    "build": "f3f56a0a29acdf5d",
-    "baseUrl": "https://github.com/JSPrismarine/JSPrismarine/releases/download/script-host-build-f3f56a0a29acdf5d",
+    "build": "18b4e9882b9370f1",
+    "baseUrl": "https://github.com/JSPrismarine/JSPrismarine/releases/download/script-host-build-18b4e9882b9370f1",
     "platforms": {
         "darwin-arm64": {
             "shared": {
                 "file": "darwin-arm64-libjsp_script_host.dylib",
                 "bytes": 866136,
-                "sha256": "b661b5c60d147c148481d771bd81ca8171ea60c60ccffdf0c322f52f3f9a270b"
+                "sha256": "5595cc71519566cb13ca48a7bdd5fecd9c9a507ee37d7b080bee5b13c4b550d9"
             }
         },
         "linux-arm64-gnu": {
             "shared": {
                 "file": "linux-arm64-gnu-libjsp_script_host.so",
                 "bytes": 919392,
-                "sha256": "9ce53038fd3469b2b120e7d016ceee86fa67fe7f244da23339afac916c7aee51"
+                "sha256": "159eb6dc5fbfe5305e93fd10a55b0aa5a9c614d3b926f87e38ac4e57aa5c6feb"
             }
         },
         "linux-arm64-musl": {
             "shared": {
                 "file": "linux-arm64-musl-libjsp_script_host.so",
                 "bytes": 984768,
-                "sha256": "4957300572f0844f3e869c68b03c2e3bc32c911dca9cff7a36ca5afdec0cefc0"
+                "sha256": "375e5dc3c587ad22946c84d8b0bd195b7c8efa9ae767e1003b5b23f097c575c0"
             }
         },
         "linux-x64-gnu": {
             "shared": {
                 "file": "linux-x64-gnu-libjsp_script_host.so",
                 "bytes": 960432,
-                "sha256": "e18b566b6516400a00449095d8da1c7c37cff23a1da5aae1d46e63b91af36dee"
+                "sha256": "0c2fdabbb15a9934e607c7a909f685201dba1a5af7e7dfff758af7161522ccdc"
             }
         },
         "linux-x64-musl": {
             "shared": {
                 "file": "linux-x64-musl-libjsp_script_host.so",
                 "bytes": 1025816,
-                "sha256": "0a7f64e45a2ba5d0297a21e6f412a128104fb501a479e59bc1221efc566c7748"
+                "sha256": "4702eb73f974b565ddce6c35f73bc586f484cd015fc18fde95ab20fd12f1d375"
             }
         },
         "win32-x64": {
             "shared": {
                 "file": "win32-x64-libjsp_script_host.dll",
-                "bytes": 1132544,
-                "sha256": "a92938975c81d593fbcb295f5ae6b5e97e68db04f768afd2e973813ba569fe25"
+                "bytes": 1132032,
+                "sha256": "d610f1981569aa94e8c57ed5ca714b43de59e9b17e3af86aeb9a634ee1e665a2"
             }
         }
     }
