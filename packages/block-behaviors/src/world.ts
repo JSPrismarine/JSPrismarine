@@ -448,6 +448,14 @@ export interface WorldActions {
      */
     isLivingEntity?(identifier: string): boolean;
     /**
+     * Hurts an entity, by the runtime id its {@link HookActor.entityId} carries, with a blow of a
+     * Java damage type that no entity dealt, such as magma's `minecraft:hot_floor`. Absent where
+     * the host deals no damage.
+     *
+     * @returns Whether the blow took health off it.
+     */
+    hurtEntity?(entity: number, amount: number, damageType: string): boolean;
+    /**
      * Whether an entity type is in a Java entity type tag, such as
      * `minecraft:does_not_break_brittle_ice`. Absent on a world that cannot tell, where no entity
      * is in any tag.

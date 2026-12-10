@@ -613,6 +613,16 @@ const absorbWater = (world: WorldActions, block: { position: BlockPosition; iden
     if (soakUpWater(world, block.position)) world.setBlock(block.position, 'minecraft:wet_sponge');
 };
 
+/** The damage type magma deals what stands on it. */
+export const HOT_FLOOR = 'minecraft:hot_floor';
+
+/**
+ * How much magma hurts what stands on it each time.
+ *
+ * @javaSee MagmaBlock.stepOn
+ */
+export const MAGMA_DAMAGE = 1;
+
 /**
  * The workstations, the beacon, the conduit, the spawners and the sticky and
  * damaging blocks.
@@ -657,6 +667,19 @@ export const utilityFamily = defineFamily(
         onStepOn: (event, world) => {
             if (bareName(event.block.identifier) !== 'magma') return;
             world.spawnParticle(event.entity.position, 'minecraft:basic_flame_particle');
+        },
+        /**
+         * Magma burns a living entity standing on it for one point of `minecraft:hot_floor`,
+         * unless it steps carefully. The damage type's tags spare a fire-immune mob.
+         *
+         * @javaSource MagmaBlock.stepOn
+         */
+        onStandOn: (event, world) => {
+            if (bareName(event.block.identifier) !== 'magma' || event.entity.sneaking === true) return;
+            if (world.isLivingEntity?.(event.entity.identifier) === false) return;
+            const id = Number(event.entity.entityId);
+            if (event.entity.entityId === undefined || !Number.isInteger(id)) return;
+            world.hurtEntity?.(id, MAGMA_DAMAGE, HOT_FLOOR);
         },
         onEntityFallOn: (event, world) => {
             if (!isFallingBlock(event.block.identifier)) return;

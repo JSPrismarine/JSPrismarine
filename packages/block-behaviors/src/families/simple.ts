@@ -196,7 +196,7 @@ const lightRedstoneOre = (world: WorldActions, block: HookBlock): void => {
 /** Ores, which drop an item and some experience rather than themselves. */
 export const oreFamily = defineFamily(
     'jsprismarine:ore',
-    'Drops the ore item and its experience, an unlisted ore drops itself, and a redstone ore lights when used or stepped on and goes dark on a random tick.',
+    'Drops the ore item and its experience, an unlisted ore drops itself, and a redstone ore lights when used or stood on by anything but a sneaking player and goes dark on a random tick.',
     {
         // The ore lights and the click goes on, so a block in hand still goes against it, as
         // Java's `useItemOn` answers `TRY_WITH_EMPTY_HAND` for a placeable block.
@@ -204,7 +204,14 @@ export const oreFamily = defineFamily(
             lightRedstoneOre(world, event.block);
             return undefined;
         },
-        onStepOn: (event, world) => {
+        /**
+         * Something standing on a redstone ore lights it, unless it steps carefully. Java runs this
+         * from `stepOn`, so an entity walking into the block's space hears nothing.
+         *
+         * @javaSource RedStoneOreBlock.stepOn
+         */
+        onStandOn: (event, world) => {
+            if (event.entity.sneaking === true) return;
             lightRedstoneOre(world, event.block);
         },
         onRandomTick: (event, world) => {
