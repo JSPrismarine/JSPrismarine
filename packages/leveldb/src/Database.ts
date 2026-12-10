@@ -145,7 +145,14 @@ export class Database {
     public static async open(directory: string, options: DatabaseOptions = {}): Promise<Database> {
         const resolved = resolveOptions(options);
         const database = new Database(directory, resolved);
-        await database.recover();
+        try {
+            await database.recover();
+        } catch (error) {
+            // A recovery that took the lock and then failed would otherwise hold it, with the
+            // files and the table worker it opened, for the life of the process.
+            await database.release();
+            throw error;
+        }
         return database;
     }
 
@@ -278,28 +285,65 @@ export class Database {
 
         // Flushed before the door shuts, not after: `flush` refuses to run on a closed database.
         // After a manifest failure the log keeps what the memtable holds, and replays it on open.
-        if (!this.options.readOnly) {
-            if (this.manifestFailure === null) await this.flush();
-            await this.settleCommits();
-            this.log?.sync();
+        // A flush that fails still closes, so the directory is not left locked, and its error is
+        // the one the caller hears.
+        let failure: { readonly error: unknown } | undefined;
+        try {
+            if (!this.options.readOnly) {
+                if (this.manifestFailure === null) await this.flush();
+                await this.settleCommits();
+                this.log?.sync();
+            }
+        } catch (error) {
+            failure = { error };
+            // A commit still appending would make closing the log throw. Its own caller hears
+            // how it went.
+            await this.settleCommits().catch(() => {});
         }
+        try {
+            await this.release();
+        } catch (error) {
+            failure ??= { error };
+        }
+        if (failure !== undefined) throw failure.error;
+    }
 
-        await this.stopTableWorker();
-
+    /**
+     * Stops the table worker, closes every file and releases the directory lock. Each step runs
+     * even when one before it throws, since a held lock keeps the world from opening again and a
+     * file left open leaks its descriptor.
+     * @throws {Error} The first step's failure, once the lock is released.
+     */
+    private async release(): Promise<void> {
         this.closed = true;
+        const failures: unknown[] = [];
+        const attempt = async (step: () => unknown): Promise<void> => {
+            try {
+                await step();
+            } catch (error) {
+                failures.push(error);
+            }
+        };
 
-        this.log?.close();
-        this.log = null;
+        await attempt(() => this.stopTableWorker());
+        await attempt(() => {
+            const log = this.log;
+            this.log = null;
+            log?.close();
+        });
         this.closeManifest();
-
         // A scan abandoned without being finished never releases what it held.
         this.activeScans = 0;
-        this.retireTables([]);
-        for (const { file } of this.tables.values()) file.close();
+        await attempt(() => this.retireTables([]));
+        for (const { file } of this.tables.values()) await attempt(() => file.close());
         this.tables.clear();
+        await attempt(() => {
+            const lock = this.lock;
+            this.lock = null;
+            lock?.release();
+        });
 
-        this.lock?.release();
-        this.lock = null;
+        if (failures.length > 0) throw failures[0];
     }
 
     private assertOpen(): void {
@@ -574,9 +618,16 @@ export class Database {
         // loses silently, and callers have no way to know which writes made it.
         const sequence = this.versions.lastSequence + 1n;
         const framed = frameLogRecord(batch.encode(sequence), this.log!.length);
-        this.log!.append(framed.parts);
-        this.bytesWritten += framed.length;
-        if (options.sync ?? this.options.sync) this.log!.sync();
+        try {
+            this.log!.append(framed.parts);
+            this.bytesWritten += framed.length;
+            if (options.sync ?? this.options.sync) this.log!.sync();
+        } catch (error) {
+            // Part of the record may be in the log, so a record after it would be framed at the
+            // wrong offset and the replay would drop it, as a failed commit's would be.
+            this.commitFailure ??= asError(error);
+            throw error;
+        }
 
         this.apply(sequence, batch);
     }

@@ -457,6 +457,31 @@ describe('leveldb', () => {
                 await db.close();
             });
 
+            it('refuses every write after a write to the log failed', async () => {
+                const directory = scratch();
+                const db = await Database.open(directory);
+                db.put(key('before'), key('kept'));
+                // A write that fails may leave part of its record in the log, so any record after
+                // it would be framed at the wrong offset.
+                const log = Reflect.get(db, 'log');
+                const descriptor: unknown = Reflect.get(log, 'descriptor');
+                Reflect.set(log, 'descriptor', -1);
+                try {
+                    expect(() => db.put(key('torn'), key('v'))).toThrow();
+                } finally {
+                    Reflect.set(log, 'descriptor', descriptor);
+                }
+
+                expect(() => db.put(key('later'), key('v'))).toThrow(/refuses further writes/);
+                await expect(db.commit(new WriteBatch().put(key('later'), key('v')))).rejects.toThrow(
+                    /refuses further writes/
+                );
+                await db.close();
+                const reopened = await Database.open(directory, { readOnly: true });
+                expect(reopened.get(key('before'))).toEqual(key('kept'));
+                await reopened.close();
+            });
+
             it('fails a commit queued behind one whose append failed, and its sync with it', async () => {
                 const directory = scratch();
                 const db = await Database.open(directory);
@@ -1159,6 +1184,77 @@ describe('leveldb', () => {
                 const second = await Database.open(directory);
                 expect(second.stats.totalFiles).toBe(0);
                 await second.close();
+            });
+
+            it('releases the lock when an open fails, so the repaired store opens', async () => {
+                const directory = scratch();
+                const db = await Database.open(directory);
+                db.put(key('k'), key('v'));
+                await db.close();
+                const current = path.join(directory, 'CURRENT');
+                const name = fs.readFileSync(current);
+                fs.writeFileSync(current, '');
+
+                await expect(Database.open(directory)).rejects.toThrow(/CURRENT/);
+                fs.writeFileSync(current, name);
+
+                const repaired = await Database.open(directory);
+                expect(repaired.get(key('k'))).toEqual(key('v'));
+                await repaired.close();
+            });
+
+            it('releases the lock when the flush on close fails', async () => {
+                const directory = scratch();
+                const db = await Database.open(directory);
+                db.put(key('k'), key('v'));
+                db.flush = () => Promise.reject(new Error('flush failed'));
+
+                await expect(db.close()).rejects.toThrow('flush failed');
+                expect(() => db.get(key('k'))).toThrow();
+
+                const reopened = await Database.open(directory);
+                expect(reopened.get(key('k'))).toEqual(key('v'));
+                await reopened.close();
+            });
+
+            it('lets a commit still appending land when the flush on close fails', async () => {
+                const directory = scratch();
+                const db = await Database.open(directory);
+                db.flush = () => Promise.reject(new Error('flush failed'));
+
+                const committing = db.commit(new WriteBatch().put(key('k'), key('v')));
+                await expect(db.close()).rejects.toThrow('flush failed');
+                await committing;
+
+                const reopened = await Database.open(directory);
+                expect(reopened.get(key('k'))).toEqual(key('v'));
+                await reopened.close();
+            });
+
+            it('closes every file and releases the lock when closing the log throws', async () => {
+                const directory = scratch();
+                const db = await Database.open(directory);
+                db.put(key('k'), key('v'));
+                // Flushed now, so the close writes no table of its own.
+                await db.flush();
+                // A descriptor the log does not own makes its sync on close throw, and then its close.
+                const log = Reflect.get(db, 'log');
+                const descriptor = Reflect.get(log, 'descriptor');
+                if (typeof descriptor !== 'number') throw new Error('Database log descriptor is unavailable');
+                Reflect.set(log, 'descriptor', -1);
+                const closeSync = vi.spyOn(fs, 'closeSync');
+                try {
+                    await expect(db.close()).rejects.toThrow();
+                    // The log that threw, then the manifest and the lock after it.
+                    expect(closeSync).toHaveBeenCalledTimes(3);
+                } finally {
+                    closeSync.mockRestore();
+                    fs.closeSync(descriptor);
+                }
+
+                const reopened = await Database.open(directory);
+                expect(reopened.get(key('k'))).toEqual(key('v'));
+                await reopened.close();
             });
 
             it('reopens after a hard kill, and still has what reached the log', async () => {
