@@ -1,4 +1,4 @@
-import { biome_definitions_network } from '@jsprismarine/bedrock-data';
+import { biome_definitions_network } from '@jsprismarine/bedrock-data/v2193';
 import { netIdFor } from '@jsprismarine/protocol/bedrock/wire/versions/v2193';
 import { packetIds as packetIds2225 } from '@jsprismarine/protocol/bedrock/wire/versions/v2225';
 import BinaryStream from '@jsprismarine/binaryutils';

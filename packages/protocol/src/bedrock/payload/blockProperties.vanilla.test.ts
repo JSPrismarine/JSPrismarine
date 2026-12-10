@@ -1,8 +1,8 @@
 /**
  * The generated `Block Properties` against a real server's.
  *
- * `@jsprismarine/bedrock-data` publishes the 98 definitions a Bedrock
- * Dedicated Server 1.26.51.1 sent, and the cache that
+ * `@jsprismarine/bedrock-data` publishes the definitions a Bedrock
+ * Dedicated Server sent at the default protocol, and the cache that
  * `pnpm --filter @jsprismarine/bedrock-data run fetch:sources` populates
  * holds the behavior pack those definitions were generated from. With both
  * in hand the comparison is exact, so this file reports agreement per field
@@ -13,6 +13,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { block_definitions } from '@jsprismarine/bedrock-data';
+import { bedrockSamplesCacheFolder } from '@jsprismarine/bedrock-data/sources';
 import { resolveBlocks, vanillaBlockPalette } from '@jsprismarine/blocks';
 import { load } from '@jsprismarine/packs';
 import { describe, expect, it } from 'vitest';
@@ -27,17 +28,16 @@ const enabled = !!process.env.JSP_VANILLA_BLOCKS;
 
 const cacheRoot = join(import.meta.dirname, '..', '..', '..', '..', '..', 'node_modules', '.cache', 'jsprismarine');
 
+/** The behavior pack of the pinned `bedrock-samples` release, which other cached releases may sit beside. */
 const vanillaBehaviorPack = (): string => {
-    const root = join(cacheRoot, 'bedrock-samples');
-    for (const version of readdirSync(root)) {
-        const unpacked = join(root, version, 'unpacked');
-        if (!existsSync(unpacked)) continue;
+    const unpacked = join(cacheRoot, 'bedrock-samples', bedrockSamplesCacheFolder, 'unpacked');
+    if (existsSync(unpacked)) {
         for (const checkout of readdirSync(unpacked)) {
             const pack = join(unpacked, checkout, 'behavior_pack');
             if (existsSync(join(pack, 'blocks'))) return pack;
         }
     }
-    throw new Error(`no bedrock-samples behavior pack under ${root}; run the bedrock-data fetch:sources script`);
+    throw new Error(`no bedrock-samples behavior pack under ${unpacked}; run the bedrock-data fetch:sources script`);
 };
 
 const isObject = (value: PlainNbt): value is Record<string, PlainNbt> =>
@@ -76,7 +76,7 @@ describe.skipIf(!enabled)('the data driven vanilla blocks against the captured s
         return result;
     };
 
-    it('declares the same 98 blocks', { timeout: 60_000 }, () => {
+    it('declares the same blocks', { timeout: 60_000 }, () => {
         const result = built();
 
         expect(result.properties.map((entry) => entry.name)).toEqual(block_definitions.map((entry) => entry.name));

@@ -5,8 +5,8 @@
         "Written by `pnpm --filter @jsprismarine/parity run capture:pack-blocks`; never edit by hand."
     ],
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "actors": {
         "parity:plain_actor": {
