@@ -201,7 +201,8 @@ straight to a pack's JavaScript without a translation table:
 | `onBlockStateChange` | `BlockStateChangeEvent` | `void` |
 
 Every event carries `block: HookBlock`, which is the identifier, the position, the dimension and
-the state values. `onPlayerInteract` is the one hook with a return value: `true` means the handler
+the state values. `onStepOn` carries Java's two kinds of contact: an entity whose box moved into
+the block, and, with `standing` set, an entity on the ground on top of it, every tick it stays. `onPlayerInteract` is the one hook with a return value: `true` means the handler
 consumed the interaction, which stops the later handlers under `dispatchFirst`. A handler whose
 interaction costs the player the held item answers `{ consumed: true, consumesHeldItem: true }`
 instead, and the host that dispatched the click takes the item out of the hand, outside creative.
