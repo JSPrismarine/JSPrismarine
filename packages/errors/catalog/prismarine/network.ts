@@ -21,6 +21,11 @@ export const PrismarineNetworkErrors = defineErrors('prismarine/network', {
      * A packet reached its handler without the decoded body the handler reads. This is a bug in the
      * server; report it with the stack trace.
      */
+    ClientCameraAimAssistNotDecoded: 'Cannot handle a ClientCameraAimAssistPacket without decoded data',
+    /**
+     * A packet reached its handler without the decoded body the handler reads. This is a bug in the
+     * server; report it with the stack trace.
+     */
     BookEditNotDecoded: 'BookEditPacket has no payload after validation',
     /**
      * The server tried to send a batch larger than one NetherNet message can carry. This is a bug

@@ -120,6 +120,42 @@ class EmptyBlockChangeSubChunk extends JSPrismarineError {
  * A packet reached its handler without the decoded body the handler reads. This is a bug in the
  * server; report it with the stack trace.
  */
+class ClientCameraAimAssistNotDecoded extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_CLIENT_CAMERA_AIM_ASSIST_NOT_DECODED' {
+        return 'PRISMARINE_CLIENT_CAMERA_AIM_ASSIST_NOT_DECODED';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'network' {
+        return 'network';
+    }
+    public static get template(): 'Cannot handle a ClientCameraAimAssistPacket without decoded data' {
+        return 'Cannot handle a ClientCameraAimAssistPacket without decoded data';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/network#prismarine-client-camera-aim-assist-not-decoded' {
+        return 'https://jsprismarine.dev/errors/prismarine/network#prismarine-client-camera-aim-assist-not-decoded';
+    }
+
+    public override readonly code = 'PRISMARINE_CLIENT_CAMERA_AIM_ASSIST_NOT_DECODED';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/network#prismarine-client-camera-aim-assist-not-decoded';
+    readonly #params: Readonly<Record<string, unknown>> = {};
+
+    public constructor(options?: ErrorOptions) {
+        super('Cannot handle a ClientCameraAimAssistPacket without decoded data', options);
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A packet reached its handler without the decoded body the handler reads. This is a bug in the
+ * server; report it with the stack trace.
+ */
 class BookEditNotDecoded extends JSPrismarineError {
     public static get code(): 'PRISMARINE_BOOK_EDIT_NOT_DECODED' {
         return 'PRISMARINE_BOOK_EDIT_NOT_DECODED';
@@ -3311,6 +3347,7 @@ export const PrismarineNetworkErrors = Object.freeze({
     DumpFolderOwnedByOtherUser,
     EmptyBlockChangeBatch,
     EmptyBlockChangeSubChunk,
+    ClientCameraAimAssistNotDecoded,
     BookEditNotDecoded,
     FrameTooLargeForNethernet,
     DumpFolderWritableByOthers,
