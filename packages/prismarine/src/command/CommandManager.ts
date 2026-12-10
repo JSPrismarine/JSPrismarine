@@ -309,11 +309,15 @@ export class CommandManager implements Service {
      * for the command typed and for every command nested in it through `execute ... run` or a
      * function. The typed command is also checked up front, with a message; this gate is what
      * stops a nested one from running on the typed command's node alone, or above the player's
-     * level. The console, a script and a function the server runs type nothing and pass. A
-     * script's custom command asks {@link CommandManager.mayRunScriptCommand}.
+     * level. A source nobody typed for, such as a command block, a script or a function the
+     * server runs, is held to its own level alone: a command block's game director level keeps
+     * it from `/op` and `/stop`, and the console and functions run at the internal level, which
+     * passes every command. A script's custom command asks {@link CommandManager.mayRunScriptCommand}.
      */
     private readonly mayUse = (name: string, source: CommandSource): boolean => {
-        if (source.caller === undefined) return true;
+        const level =
+            this.vanillaRegistry(source.dialect).getMetadata(name)?.permissionLevel ?? CommandPermissionLevel.ANY;
+        if (source.caller === undefined) return level <= source.permissionLevel;
         // The caller's session by its runtime id among the online players, not through the world
         // that views it: a Java player is sent its command tree as it joins, before any world
         // views it, and a lookup through the world would find no session and refuse every node.
@@ -322,8 +326,6 @@ export class CommandManager implements Service {
         if (this.isScriptCommand(name)) {
             return session !== null && this.mayRunScriptCommand(session, name, source.permissionLevel);
         }
-        const level =
-            this.vanillaRegistry(source.dialect).getMetadata(name)?.permissionLevel ?? CommandPermissionLevel.ANY;
         if (level > source.permissionLevel) return false;
         return session !== null && this.server.getPermissionManager().can(session).execute(commandPermissionOf(name));
     };
@@ -1236,6 +1238,12 @@ export class CommandManager implements Service {
             dialect: 'bedrock',
             onError: (message) => errors.push(message)
         });
+        // A command above the game directors' level succeeds 0 times on BDS, without an error.
+        const registry = this.vanillaRegistry(commandSource.dialect);
+        const [typed = ''] = input.trimStart().replace(/^\//, '').split(/\s/, 1);
+        const name = registry.getAliasOwner(typed) ?? typed;
+        const required = registry.getMetadata(name)?.permissionLevel ?? CommandPermissionLevel.ANY;
+        if (required > commandSource.permissionLevel) return { successCount: 0 };
         try {
             let results: unknown;
             const started = collectAsyncCommands(() => {
@@ -1250,7 +1258,15 @@ export class CommandManager implements Service {
             const [error] = errors;
             return total === 0 && error !== undefined ? { error } : { successCount: total };
         } catch (error: unknown) {
-            if (error instanceof CommandSyntaxException) return { error: error.getMessage() };
+            if (error instanceof CommandSyntaxException) {
+                // A line that does not parse fails with BDS's syntax error, worded as the console
+                // words it but without the slash and ending in a newline, as the scripting
+                // records `world-basics` and `custom-command-errors` hold. A command that parsed
+                // and then failed, such as `/setblock` of the block already there, succeeds 0
+                // times without an error.
+                const syntax = bedrockSyntaxError(error, '');
+                return syntax === undefined ? { successCount: 0 } : { error: `${syntax}\n` };
+            }
             return { error: error instanceof globalThis.Error ? error.message : String(error) };
         }
     }

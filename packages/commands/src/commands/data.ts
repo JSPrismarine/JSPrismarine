@@ -40,7 +40,19 @@ import type {
 import type { CommandRegistry, ContentRegistryIds } from '../tree';
 import { buildScoreboard } from './scoreboard';
 import type { Context } from './support';
-import { arg, command, lit, refuse, report, resolvePosition, select, selectOne, source, value } from './support';
+import {
+    answer,
+    arg,
+    command,
+    lit,
+    refuse,
+    report,
+    resolvePosition,
+    select,
+    selectOne,
+    source,
+    value
+} from './support';
 
 const CHEATS = {
     permissionLevel: CommandPermissionLevel.GAME_DIRECTORS,
@@ -130,7 +142,7 @@ export const registerDataCommands = (registry: CommandRegistry<CommandSource>): 
                     command((context) => {
                         const current = source(context);
                         const outcome = current.host.data.runFunction(value(context, 'name'), current);
-                        return report(current, outcome.result, `Ran the function`);
+                        return answer(current, outcome.result, `Ran the function`);
                     })
                 )
                 .then(
@@ -142,7 +154,7 @@ export const registerDataCommands = (registry: CommandRegistry<CommandSource>): 
                                 current,
                                 value(context, 'arguments')
                             );
-                            return report(current, outcome.result, `Ran the function`);
+                            return answer(current, outcome.result, `Ran the function`);
                         })
                     )
                 )
@@ -444,7 +456,7 @@ const runFunctionWith = (context: Context, kind: DataKind, path: string | undefi
     // A compound's SNBT, and nothing else's, starts with `{`: a string is printed quoted.
     if (!found.snbt.startsWith('{')) refuse(`Invalid argument type: ${found.snbt}, expected a compound`);
     const outcome = current.host.data.runFunction(value(context, 'name'), current, found.snbt, true);
-    return report(current, outcome.result, `Ran the function`);
+    return answer(current, outcome.result, `Ran the function`);
 };
 
 /** The two kinds of thing with item slots, which `/item` and `/loot replace` address. */
@@ -646,7 +658,7 @@ const buildLoot = () => {
                     kind: 'give',
                     players: select(current, value(context, 'players'))
                 });
-                return report(current, dropped, `Gave ${dropped} items`);
+                return answer(current, dropped, `Gave ${dropped} items`);
             })
         )
     );
@@ -661,7 +673,7 @@ const buildLoot = () => {
                         dimension: current.dimension,
                         position: resolvePosition(value(context, 'targetPos'), current)
                     });
-                    return report(current, dropped, `Produced ${dropped} items`);
+                    return answer(current, dropped, `Produced ${dropped} items`);
                 })
             )
         );
@@ -680,7 +692,7 @@ const buildLoot = () => {
             // One roll for every target, which Java hands to each of them.
             const targets = slotTargetsOf(context, kind, kind === 'block' ? 'targetPos' : 'targets');
             const placed = current.host.data.runLoot(loot, current, { kind: 'replace', targets, slot });
-            return report(current, placed, `Replaced ${placed} items`);
+            return answer(current, placed, `Replaced ${placed} items`);
         };
 
         const slot = withSources(arg<unknown>('slot', stringArgument()), (context, loot) =>

@@ -51,6 +51,7 @@ import {
     anchorArgument,
     command,
     dimensionArgument,
+    fail,
     report,
     resolvePosition,
     resolveRotation,
@@ -65,6 +66,7 @@ import type { CommandRegistry } from '../tree';
 import type { CommandExecutor, CommandNode, LegacyExecutor, LegacyPathPart } from './legacyRoutes';
 import { bindRoute, legacyArgumentShape, legacyParts } from './legacyRoutes';
 import { CommandsErrors } from '@jsprismarine/errors/commands';
+import { CommandPermissionLevel } from '@jsprismarine/minecraft';
 
 interface JavaCommandNodeData {
     readonly type: 'root' | 'literal' | 'argument';
@@ -73,6 +75,11 @@ interface JavaCommandNodeData {
     readonly parser?: string;
     readonly properties?: Readonly<Record<string, unknown>>;
     readonly redirect?: readonly string[];
+    /** The requirement on the node, which the report writes as a command level. */
+    readonly permissions?: {
+        readonly type: string;
+        readonly permission?: { readonly type: string; readonly level?: string };
+    };
 }
 
 interface JavaPathPart {
@@ -97,6 +104,34 @@ const CLONE_MODES: readonly string[] = ['force', 'move', 'normal'];
 const DATA_COMMAND_NAMES: Readonly<Record<string, string>> = {
     tell: 'msg',
     xp: 'experience'
+};
+
+/**
+ * Java's command levels, by the name the report gives each, on this server's scale. Java runs a
+ * command block at `gamemasters` and this server runs one at the game directors level; Java's
+ * `admins` hold `/op` as Bedrock's admins do, and both editions keep `/stop` for `owners`.
+ */
+const JAVA_COMMAND_LEVELS: Readonly<Record<string, CommandPermissionLevel>> = {
+    all: CommandPermissionLevel.ANY,
+    moderators: CommandPermissionLevel.GAME_DIRECTORS,
+    gamemasters: CommandPermissionLevel.GAME_DIRECTORS,
+    admins: CommandPermissionLevel.ADMIN,
+    owners: CommandPermissionLevel.OWNER
+};
+
+/**
+ * The level Java's command report asks of a command at its root, on this server's scale. A root
+ * with no requirement, such as `/list`'s, is open to all. A requirement the table maps no level to
+ * is owners'.
+ *
+ * @param name - The command's name in this server's tree, such as `tell` for Java's `msg`.
+ * @returns The level, or undefined when the report has no such command.
+ */
+export const javaCommandPermissionLevel = (name: string): CommandPermissionLevel | undefined => {
+    const node = javaCommandTree.children[DATA_COMMAND_NAMES[name] ?? name];
+    if (node === undefined) return undefined;
+    if (node.permissions === undefined) return CommandPermissionLevel.ANY;
+    return JAVA_COMMAND_LEVELS[node.permissions.permission?.level ?? ''] ?? CommandPermissionLevel.OWNER;
 };
 
 const INVALID: (reader: StringReader, message: string) => never = (reader, message) => {
@@ -610,8 +645,7 @@ const cloneFilteredExecutor = (path: readonly JavaPathPart[]): CommandExecutor |
     return command((context) => {
         const predicate = value<string>(context, 'filter');
         if (predicate.startsWith('#')) {
-            source(context).sendError('/clone filtered does not support block tags');
-            return 0;
+            fail('/clone filtered does not support block tags');
         }
         const suffixStart = predicate.search(/[[{]/);
         const states = suffixStart < 0 ? '' : predicate.slice(suffixStart);
@@ -638,7 +672,9 @@ const gameRuleExecutor = (path: readonly JavaPathPart[]): CommandExecutor | unde
 
         const raw = value<string | number | boolean>(context, 'value');
         const changed = current.host.world.setGameRule(ruleName, raw);
-        return report(current, changed ? 1 : 0, `${ruleName} = ${String(raw)}`);
+        // BDS's `commands.gamerule.norule`, for a rule this server does not keep.
+        if (!changed) fail(`No game rule called '${ruleName}' is available`);
+        return report(current, 1, `${ruleName} = ${String(raw)}`);
     });
 };
 
@@ -665,13 +701,8 @@ const buildDataNode = (
     const executor = data.executable === true ? findLegacyExecutor(commandName, nextPath, executors) : undefined;
     const fallback =
         data.executable === true && executor === undefined
-            ? command((context) => {
-                  const current = source(context);
-                  current.sendError(
-                      `The Java form '/${commandName} ${routeName(nextPath)}' has no host implementation.`
-                  );
-                  return 0;
-              })
+            ? // Fails rather than returning 0, which a command block would count as a success.
+              command(() => fail(`The Java form '/${commandName} ${routeName(nextPath)}' has no host implementation.`))
             : undefined;
     const run = executor ?? fallback;
     const redirect = data.redirect === undefined ? undefined : resolveRedirect(data.redirect, registry);

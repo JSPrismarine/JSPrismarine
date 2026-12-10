@@ -46,6 +46,7 @@ import {
     command,
     dimensionArgument,
     dimensionSuggestions,
+    fail,
     lit,
     resolvePosition,
     resolveRotation,
@@ -57,6 +58,21 @@ import {
     toDimensionId,
     value
 } from './support';
+
+/** Java's `commands.execute.conditional.fail`, what a condition run on its own that does not hold says. */
+const TEST_FAILED = 'Test failed';
+
+/**
+ * The Java id of a dimension a command names, refusing one the host does not have, as Java's
+ * `argument.dimension.invalid` does, rather than letting the host fall back on the Overworld.
+ * @throws {CommandSyntaxException} When the host has no such dimension.
+ * @javaSee DimensionArgument.getDimension
+ */
+const knownDimension = (current: CommandSource, name: string): string => {
+    const named = toDimensionId(name);
+    if (!current.host.world.dimensions().includes(named)) fail(`Unknown dimension '${named}'`);
+    return named;
+};
 
 /** The eight relationships `execute on` walks. */
 export const EXECUTE_ON_RELATIONS: readonly EntityRelation[] = [
@@ -230,7 +246,7 @@ export const registerExecute = (registry: CommandRegistry<CommandSource>) => {
                     .redirect(root, {
                         apply: (context) => {
                             const current = source(context);
-                            const named = toDimensionId(value(context, 'dimension'));
+                            const named = knownDimension(current, value(context, 'dimension'));
                             return current.withDimension(
                                 current.host.world.dimensionIn?.(current.dimension, named) ?? named
                             );
@@ -461,10 +477,17 @@ const buildConditions = (
      * `execute if entity @e` runs on its own and `execute if entity @e run ...`
      * continues, so the node needs an executor and a redirect. The executor
      * goes on first: a node with a redirect refuses children, and `fork`
-     * installs the redirect.
+     * installs the redirect. Run on its own, a condition that does not hold fails the command,
+     * as Java's `commands.execute.conditional.fail` does.
      */
     const attach = (builder: ConditionTerminal, condition: Condition): ConditionTerminal => {
-        builder.executes(command((context) => (condition(context) === positive ? 1 : 0)));
+        builder.executes(
+            command((context) => {
+                if (condition(context) !== positive) fail(TEST_FAILED);
+                source(context).sendFeedback('Test passed');
+                return 1;
+            })
+        );
         return builder.fork(root, {
             apply: (context) => (condition(context) === positive ? [source(context)] : [])
         });
@@ -507,7 +530,7 @@ const buildConditions = (
                                         positionAt(context, 'end'),
                                         positionAt(context, 'destination'),
                                         value<string>(context, 'scanMode') === 'masked'
-                                    ) > 0
+                                    ) !== undefined
                                 );
                             }
                         )
@@ -573,7 +596,7 @@ const buildConditions = (
         lit('dimension').then(
             attach(arg('dimension', dimensionArgument()).suggests(dimensionSuggestions), (context) => {
                 const current = source(context);
-                const named = toDimensionId(value(context, 'dimension'));
+                const named = knownDimension(current, value(context, 'dimension'));
                 return current.dimension === (current.host.world.dimensionIn?.(current.dimension, named) ?? named);
             })
         )
@@ -655,14 +678,23 @@ const buildConditions = (
 
     /**
      * Wires a condition that counts, which is Java's `createNumericConditionalHandler`: run on its
-     * own, `if` returns the count and `unless` returns 1 when it is zero.
+     * own, `if` returns the count and `unless` returns 1 when it is zero, and a count on the
+     * wrong side of zero fails the command.
+     * @javaSee net/minecraft/server/commands/ExecuteCommand.createNumericConditionalHandler
      */
     const attachCount = (builder: ConditionTerminal, count: (context: Context) => number): ConditionTerminal => {
         builder.executes(
             command((context) => {
                 const found = count(context);
-                if (positive) return found;
-                return found === 0 ? 1 : 0;
+                const current = source(context);
+                if (positive) {
+                    if (found <= 0) fail(TEST_FAILED);
+                    current.sendFeedback(`Test passed. Count: ${found}`);
+                    return found;
+                }
+                if (found !== 0) fail(`Test failed. Count: ${found}`);
+                current.sendFeedback('Test passed');
+                return 1;
             })
         );
         return builder.fork(root, {

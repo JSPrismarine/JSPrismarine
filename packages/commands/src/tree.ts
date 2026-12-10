@@ -102,6 +102,13 @@ export interface CommandRegistryOptions<S = unknown> {
      * source use every command; the requirement a builder carries still applies.
      */
     readonly canUse?: (name: string, source: S) => boolean;
+    /**
+     * The level a command needs as its edition's published data records it, asked by name as the
+     * command registers. An answer takes the place of the level `register` is given, so a command
+     * this server writes by hand needs the level Mojang's server asks for it. Answer `undefined`
+     * for a command the data does not list, which keeps its hand-written level.
+     */
+    readonly permissionLevelOf?: (name: string) => CommandPermissionLevel | undefined;
 }
 
 /**
@@ -122,6 +129,7 @@ export class CommandRegistry<S> {
     private readonly otherEdition = new Set<string>();
     private readonly include: (name: string) => boolean;
     private readonly canUse: ((name: string, source: S) => boolean) | undefined;
+    private readonly permissionLevelOf: (name: string) => CommandPermissionLevel | undefined;
 
     private readonly content: ContentRegistryIds;
 
@@ -131,6 +139,7 @@ export class CommandRegistry<S> {
     public constructor(options: CommandRegistryOptions<S> = {}) {
         this.include = options.include ?? (() => true);
         this.canUse = options.canUse;
+        this.permissionLevelOf = options.permissionLevelOf ?? (() => undefined);
         this.content = options.content ?? {};
     }
 
@@ -201,7 +210,7 @@ export class CommandRegistry<S> {
         const resolved: CommandMetadata = {
             description: metadata.description ?? `commands.${name}.description`,
             aliases: metadata.aliases ?? [],
-            permissionLevel: metadata.permissionLevel ?? CommandPermissionLevel.ANY,
+            permissionLevel: this.permissionLevelOf(name) ?? metadata.permissionLevel ?? CommandPermissionLevel.ANY,
             flags: metadata.flags ?? 0,
             requiresCheats: metadata.requiresCheats ?? false
         };

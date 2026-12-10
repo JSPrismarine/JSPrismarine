@@ -203,15 +203,25 @@ export const command = (run: (context: CommandContext<CommandSource>) => number)
     run as unknown as CommandExecutor;
 
 /**
- * Reports a count back to the source and returns it as the command result.
+ * Reports a count back to the source and returns it as the command result, or fails the command
+ * with the message when the count is 0 or less.
  *
  * A command's return value is what `execute store result` captures, so it has
- * to be the count rather than a plain success flag.
+ * to be the count rather than a plain success flag. A count of 0 fails through {@link fail},
+ * so a command block, `execute store success` and a script's `runCommand` count no success. A
+ * command whose 0 is a success, such as `/time add` landing on tick 0, sends its own feedback.
+ * @throws {CommandSyntaxException} When the count is 0 or less.
  */
 export const report = (source: CommandSource, count: number, message: string): number => {
-    if (count > 0) source.sendFeedback(message);
-    else source.sendError(message);
+    if (count <= 0) fail(message);
+    source.sendFeedback(message);
     return count;
+};
+
+/** Sends a command's feedback and returns its result, which counts as a success even when it is 0. */
+export const answer = (source: CommandSource, result: number, message: string): number => {
+    source.sendFeedback(message);
+    return result;
 };
 
 /** The Bedrock spellings of the three vanilla dimensions, which is what the client's `Dimension` enum holds. */

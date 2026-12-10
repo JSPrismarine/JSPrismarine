@@ -4856,18 +4856,12 @@
             "reference": "issue #3317"
         }
     },
-    "scripting.commands": {
-        "bds-record:custom-command-errors": {
-            "kind": "defect",
-            "reason": "A custom command's argument that does not parse, and a command name the tree does not hold, fail with Brigadier's message on JSPrismarine, such as \"Expected integer at position 10\" and \"Unknown command at position 0\", where BDS words them \"Syntax error: Unexpected \\\"seven\\\": at \\\"jsp:count >>seven<<\\\"\". Every command that parses runs as on BDS, as the custom-commands scenario records.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4267"
-        }
-    },
+    "scripting.commands": {},
     "scripting.components": {
         "bds-record:custom-components": {
             "kind": "defect",
-            "reason": "/setblock of the block already standing there counts one success on JSPrismarine, where BDS counts none. Every registration, error and hook, with its event, parameters and tick, matches BDS.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4268"
+            "reason": "A hook that is not a function is refused with the TypeError worded on one line, \"Native type conversion failed. Interface property ['onPlace'] expected type: … (failed parsing interface to Function argument [1]).\", where BDS names the interface and the function across three lines (issue #4258). /setblock of the block already standing there counts no success, as on BDS, and every registration, other error and hook, with its event, parameters and tick, matches BDS.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4258"
         }
     },
     "scripting.debug": {
@@ -4973,7 +4967,7 @@
         },
         "bds-record:world-basics": {
             "kind": "defect",
-            "reason": "A command a script runs fails with Brigadier's message on JSPrismarine, such as \"Unknown command at position 0: <--[HERE]\", where BDS words it \"Syntax error: Unexpected \\\"jspnosuchcommand\\\": at \\\">>jspnosuchcommand<<\\\"\", and JSPrismarine's /time set takes \"nonsense\" where BDS refuses it. The players, dimensions, success counts and the scriptEventReceive event match BDS.",
+            "reason": "A script's Dimension.runCommand(\"time set nonsense\") counts no success on JSPrismarine, where BDS throws its syntax error \"Syntax error: Unexpected \\\"nonsense\\\": at \\\"time set >>nonsense<<\\\"\" although its console answers the same line with \"Cannot find time marker 'nonsense' on 'minecraft:overworld'\". An unknown command fails with BDS's syntax error, and the players, dimensions, success counts and the scriptEventReceive event match BDS.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4267"
         },
         "bds-record:world-pending": {

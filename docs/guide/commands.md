@@ -25,8 +25,11 @@ ending in `.*` grants a whole scope, so `minecraft.command.*` grants every vanil
 leading `-` takes a node away. The node of a command is checked for the player who typed the
 line, and so is the node of every command the line reaches through `/execute ... run` or a
 function, so holding `minecraft.command.execute` does not stand in for the node of the command it
-runs. A command the server runs for a behavior pack script or a function tag has no typing player,
-and runs with the level a game director has.
+runs. A command block and a command a behavior pack script runs have no typing player and run
+with the level a game director has, so neither reaches a command above level 1, such as `/op` or
+`/stop`, even through `/execute ... run`. Both reach `/kick` and `/reload`, which Bedrock Dedicated
+Server and Java Edition give that level. A script's command above that level succeeds 0 times, as
+on Bedrock Dedicated Server. A function tag runs at the console's level.
 
 A command an addon's script registers, such as `/jsp:tpsbar`, is not in the table. Its node is its
 full name, `jsp:tpsbar`. When no entry names that node, the level the script asked for decides, as
@@ -39,7 +42,10 @@ list when the addon's listing records no commands: a version published before li
 them, or one whose scripts the build could not run, keeps that listing until its author publishes a
 new version.
 
-The **level** column is the command's permission level, which follows Java Edition. A player runs
+The **level** column is the command's permission level, which follows the edition the line is
+written in: the level Bedrock Dedicated Server gives the command for a Bedrock line, and the level
+Java Edition's command report gives it for a Java line, with Java's game masters at level 1 and its
+admins at level 2. A player runs
 at level 0 unless a `level` meta in `permissions.json` raises it, an operator at 4 and the console
 at 5, so a command at level 1 or above needs an operator or a `level` even when a permission node
 allows it. A command at level 5 runs on the console only: no

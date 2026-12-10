@@ -131,6 +131,46 @@ const refuseTooManyBlocks = (region: ReturnType<typeof regionOf>): void => {
     }
 };
 
+/**
+ * Compares the blocks of the region between `begin` and `end` with the region of the same size
+ * whose lowest corner is `destination`, as `execute if blocks` and `/testforblocks` do. Walks z,
+ * then y, then x, and stops at the first block that differs. Block entities are not compared.
+ *
+ * @param read - The block at a position, or undefined where none is loaded.
+ * @param masked - Whether air in the source region is skipped rather than compared.
+ * @returns How many blocks were compared, or undefined when one differs.
+ * @throws {CommandSyntaxException} When the region holds more blocks than one command may touch.
+ * @javaSee net/minecraft/server/commands/ExecuteCommand.checkRegions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Z)Ljava/util/OptionalInt;
+ */
+export const compareBlockRegions = (
+    read: (x: number, y: number, z: number) => BlockRef | undefined,
+    begin: HostVector,
+    end: HostVector,
+    destination: HostVector,
+    masked: boolean
+): number | undefined => {
+    const region = regionOf(begin, end);
+    refuseTooManyBlocks(region);
+    const offset = blockPositionOf(destination);
+    let compared = 0;
+    for (let z = region.minZ; z <= region.maxZ; z += 1) {
+        for (let y = region.minY; y <= region.maxY; y += 1) {
+            for (let x = region.minX; x <= region.maxX; x += 1) {
+                const source = read(x, y, z);
+                if (masked && source?.identifier === 'minecraft:air') continue;
+                const target = read(
+                    offset.getX() + (x - region.minX),
+                    offset.getY() + (y - region.minY),
+                    offset.getZ() + (z - region.minZ)
+                );
+                if (!sameBlock(source, target)) return undefined;
+                compared += 1;
+            }
+        }
+    }
+    return compared;
+};
+
 /** Whether a position sits on the shell of a region, which is what `hollow` and `outline` keep. */
 const onShell = (region: ReturnType<typeof regionOf>, x: number, y: number, z: number): boolean =>
     x === region.minX ||
@@ -222,7 +262,9 @@ export const worldCommandHost = (
         // onto a chest facing the same way changes no block, but the copy still brings its items.
         const landed = written || (blockEntity !== undefined && sameBlock(readBlock(world, x, y, z), block));
         if (landed) placeBlockEntity(world, x, y, z, block.identifier, blockEntity);
-        return written;
+        // Counted as a change, so that `/clone` does not fail for a copy that only moved a block
+        // entity: Java's clone writes a barrier before each block, so every copy changes it.
+        return landed;
     };
 
     /**
@@ -401,26 +443,7 @@ export const worldCommandHost = (
 
         compareRegions: (dimension, begin, end, destination, masked) => {
             const world = worldIn(dimension);
-            const region = regionOf(begin, end);
-            const offset = blockPositionOf(destination);
-            let matching = 0;
-
-            for (let x = region.minX; x <= region.maxX; x += 1) {
-                for (let y = region.minY; y <= region.maxY; y += 1) {
-                    for (let z = region.minZ; z <= region.maxZ; z += 1) {
-                        const source = readBlock(world, x, y, z);
-                        if (masked && source?.identifier === 'minecraft:air') continue;
-                        const target = readBlock(
-                            world,
-                            offset.getX() + (x - region.minX),
-                            offset.getY() + (y - region.minY),
-                            offset.getZ() + (z - region.minZ)
-                        );
-                        if (sameBlock(source, target)) matching += 1;
-                    }
-                }
-            }
-            return matching;
+            return compareBlockRegions((x, y, z) => readBlock(world, x, y, z), begin, end, destination, masked);
         },
 
         getTime: () => levelWorld().getDayTime(),

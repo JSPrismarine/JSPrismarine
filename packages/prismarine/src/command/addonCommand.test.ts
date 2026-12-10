@@ -263,7 +263,10 @@ describe('addon', () => {
     it("does not run from a script's command", async () => {
         const { commands, listed } = await setUp();
 
-        expect(commands.runScriptCommand('addon list', { dimension: 'minecraft:overworld' })).toHaveProperty('error');
+        // Above a script's game director level, so it succeeds 0 times, as BDS answers such a command.
+        expect(commands.runScriptCommand('addon list', { dimension: 'minecraft:overworld' })).toEqual({
+            successCount: 0
+        });
         expect(listed).toEqual([]);
     });
 });

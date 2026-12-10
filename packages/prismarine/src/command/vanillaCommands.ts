@@ -15,7 +15,7 @@
  * what the package implements.
  */
 import type { CommandRegistryOptions, CommandSource, ContentRegistryIds } from '@jsprismarine/commands';
-import { CommandRegistry, registerVanillaCommands } from '@jsprismarine/commands';
+import { CommandRegistry, publishedPermissionLevel, registerVanillaCommands } from '@jsprismarine/commands';
 import type { SelectorDialect } from '@jsprismarine/commands/selector';
 import type { Registry } from '@jsprismarine/content';
 import type { EntityType } from '@jsprismarine/entities';
@@ -117,6 +117,9 @@ export const buildVanillaCommands = (
         dialect,
         new CommandRegistry<CommandSource>({
             include: (name) => !Object.hasOwn(UNWIRED_COMMANDS, name),
+            // Each command needs the level its edition's own server asks for it, this server's
+            // own commands registered into the same tree included.
+            permissionLevelOf: (name) => publishedPermissionLevel(dialect, name),
             ...(content === undefined ? {} : { content }),
             ...(canUse === undefined ? {} : { canUse })
         })

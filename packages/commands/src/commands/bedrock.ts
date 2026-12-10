@@ -46,7 +46,7 @@ import { registerTitleRaw } from './server';
 import { registerAllowList } from './allowlist';
 import { registerTickingArea } from './tickingarea';
 import type { Context } from './support';
-import { arg, command, lit, report, resolvePosition, select, source, value } from './support';
+import { answer, arg, command, lit, report, resolvePosition, select, source, value } from './support';
 import { parseBlockStates } from './world';
 
 const CHEATS = {
@@ -393,7 +393,10 @@ const testForBlocks = (context: Context, masked: boolean): number => {
         resolvePosition(value(context, 'destination'), current),
         masked
     );
-    return report(current, matching, `${matching} blocks match`);
+    if (matching === undefined) return report(current, 0, 'Source and destination are not identical');
+    // A masked comparison of an all-air source compares nothing and still passes, as
+    // `execute if blocks ... masked` does.
+    return answer(current, matching, `${matching} blocks compared`);
 };
 
 const daylock = (context: Context, lock: boolean): number => {

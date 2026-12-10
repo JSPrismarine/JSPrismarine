@@ -195,4 +195,27 @@ describe('matchSelector', () => {
             matchSelector(selector, sourceAt(0, 0, 0), { candidates: [zombie, pig], facts }).map((entity) => entity.id)
         ).toEqual(['zombie']);
     });
+
+    it('keeps a selector with a position, distance or volume to the source dimension, as Java does', () => {
+        const nether = createCommandSource({
+            host: testCommandHost(),
+            position: { x: 0, y: 64, z: 0 },
+            dimension: 'minecraft:the_nether'
+        });
+        const overworld = at(0, 64, 0, { id: 'overworld', isPlayer: true, dimension: 'minecraft:overworld' });
+        const there = at(1, 64, 0, { id: 'nether', isPlayer: true, dimension: 'minecraft:the_nether' });
+        const ids = (input: string) => resolve(input, [overworld, there], nether).map((entity) => entity.id);
+
+        for (const input of ['@a[distance=..5]', '@a[x=0]', '@a[dx=3]', '@e[distance=..5]']) {
+            expect(ids(input), input).toEqual(['nether']);
+        }
+        // Without one, @a still names every player wherever they are.
+        expect(ids('@a')).toEqual(['overworld', 'nether']);
+        // Bedrock's `r` is Java's `distance`.
+        expect(
+            matchSelector(parseSelector('@a[r=5]', 'bedrock').selector, nether, { candidates: [overworld, there] }).map(
+                (entity) => entity.id
+            )
+        ).toEqual(['nether']);
+    });
 });

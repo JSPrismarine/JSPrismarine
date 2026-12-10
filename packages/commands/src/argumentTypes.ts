@@ -397,6 +397,11 @@ export const integerRangeArgument = (): BedrockDescribedType<IntegerRange> =>
         const low = token.slice(0, separator);
         const high = token.slice(separator + 2);
         if (low.length === 0 && high.length === 0) fail(reader, 'A range needs at least one bound');
+        // A bound that is not a whole number, such as the `abc` of `1..abc`, would compare as NaN.
+        for (const bound of [low, high]) {
+            if (bound.length > 0 && !Number.isInteger(Number(bound)))
+                fail(reader, `'${token}' is not an integer range`);
+        }
         return {
             ...(low.length > 0 ? { min: Number(low) } : {}),
             ...(high.length > 0 ? { max: Number(high) } : {})

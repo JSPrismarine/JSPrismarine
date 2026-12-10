@@ -1560,6 +1560,11 @@
                 "import": "./dist/command/host/support.js",
                 "module": "./dist/command/host/support.js"
             },
+            "./command/host/world": {
+                "types": "./dist/command/host/world.d.ts",
+                "import": "./dist/command/host/world.js",
+                "module": "./dist/command/host/world.js"
+            },
             "./editions/bedrock/LoginIdentity": {
                 "types": "./dist/editions/bedrock/LoginIdentity.d.ts",
                 "import": "./dist/editions/bedrock/LoginIdentity.js",
@@ -3246,6 +3251,10 @@
         "./command/host/support": {
             "jsprismarine:dist": "./dist/command/host/support.js",
             "default": "./src/command/host/support.ts"
+        },
+        "./command/host/world": {
+            "jsprismarine:dist": "./dist/command/host/world.js",
+            "default": "./src/command/host/world.ts"
         },
         "./command/host/summonedBaby": {
             "jsprismarine:dist": "./dist/command/host/summonedBaby.js",

@@ -4,7 +4,8 @@ import {
     SHARED_COMMAND_NAMES,
     createCommandSource,
     registerVanillaCommands,
-    testCommandHost
+    testCommandHost,
+    testEntity
 } from '@jsprismarine/commands';
 import { describe, expect, it } from 'vitest';
 import { reportProgress } from '../../../../.test/reportProgress';
@@ -176,7 +177,11 @@ describe('the vanilla command set this server runs', () => {
     it('refuses at parse a type the pack marks not summonable', () => {
         // Mojang's `EntityType` enum has no `fishing_hook` and no `inert_actor`, and the pack's
         // list no longer adds them, so the line fails before it reaches the host.
-        const source = createCommandSource({ host: testCommandHost(), permissionLevel: 4 });
+        // A host that summons, so a line that passes the parse also succeeds.
+        const source = createCommandSource({
+            host: testCommandHost({ entities: { summon: () => testEntity() } }),
+            permissionLevel: 4
+        });
         const registry = stub<Registry<EntityType>>({
             entries: () => entityEntries({ 'minecraft:fishing_hook': false, 'jsprismarine:inert_actor': false })
         });
@@ -191,7 +196,11 @@ describe('the vanilla command set this server runs', () => {
     it('lets a pack entity through the parse gate it used to fail at', () => {
         // The registry argument validated against Mojang's frozen enum, so
         // `/summon mypack:dragon` was refused before it reached the host.
-        const source = createCommandSource({ host: testCommandHost(), permissionLevel: 4 });
+        // A host that summons, so a line that passes the parse also succeeds.
+        const source = createCommandSource({
+            host: testCommandHost({ entities: { summon: () => testEntity() } }),
+            permissionLevel: 4
+        });
         const withPack = buildVanillaCommands('java', { entityTypes: ['mypack:dragon'] });
 
         expect(() => withPack.getDispatcher().execute('summon mypack:dragon 0 0 0', source)).not.toThrow();

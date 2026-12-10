@@ -94,6 +94,12 @@ for, a description, an alias list, a permission level and a flags word. An alias
 literal that redirects to the real root and shares its executor, so `/tp` and `/teleport` parse the
 same arguments and run the same code.
 
+`registerVanillaCommands(dialect)` gives each command the permission level its edition's own data
+records, which `publishedPermissionLevel(dialect, name)` reads: the Bedrock table's level for the
+Bedrock tree, and the level Java's commands report gives the command for the Java tree, with Java's
+`gamemasters` as level 1 and `admins` as level 2. A registry built with the `permissionLevelOf`
+option takes its levels the same way, for every command registered into it.
+
 `buildAvailableCommands(registry, options)` returns the packet's eight fields as values plus the
 flattener's report. Pass `source` to filter by `CommandNode.canUse` the way Java does, so a player
 is only told about the commands they may run. As a Bedrock Dedicated Server does, it lists every

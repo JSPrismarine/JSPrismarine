@@ -1,3 +1,4 @@
+import { CommandSyntaxException } from '@jsprismarine/brigadier';
 import { describe, expect, it } from 'vitest';
 
 import type {
@@ -16,7 +17,10 @@ import type { TestCommandHostOverrides } from '../testing';
 import { testCommandHost, testEntity } from '../testing';
 import { registerVanillaCommands } from './vanilla';
 
-/** Runs one command line and returns what every executed branch produced. */
+/**
+ * Runs one command line and returns what every executed branch produced: nothing when the
+ * command failed, whose message goes to `errors` as the console would say it.
+ */
 const run = (
     line: string,
     overrides: TestCommandHostOverrides = {},
@@ -30,7 +34,14 @@ const run = (
         onFeedback: (message) => extra.feedback?.push(message),
         onError: (message) => extra.errors?.push(message)
     });
-    return registerVanillaCommands('bedrock').getDispatcher().execute(line, source);
+    try {
+        return registerVanillaCommands('bedrock').getDispatcher().execute(line, source);
+    } catch (error) {
+        // A line that does not parse points into it, and still throws.
+        if (!(error instanceof CommandSyntaxException) || error.getInput() !== null) throw error;
+        extra.errors?.push(error.getMessage());
+        return [];
+    }
 };
 
 const pig = testEntity({ id: 'pig-1', type: 'minecraft:pig', name: 'Pig', isPlayer: false });
@@ -43,7 +54,7 @@ describe('the Bedrock-only commands', () => {
         });
 
         it('answers zero when nothing matched', () => {
-            expect(run('testfor @e[type=cow]', { entities: { select: () => [] } })).toEqual([0]);
+            expect(run('testfor @e[type=cow]', { entities: { select: () => [] } })).toEqual([]);
         });
     });
 
@@ -55,11 +66,11 @@ describe('the Bedrock-only commands', () => {
         });
 
         it('fails on a different block', () => {
-            expect(run('testforblock 1 2 3 minecraft:dirt', { world: { getBlock: () => stone } })).toEqual([0]);
+            expect(run('testforblock 1 2 3 minecraft:dirt', { world: { getBlock: () => stone } })).toEqual([]);
         });
 
         it('fails when the chunk is not loaded', () => {
-            expect(run('testforblock 1 2 3 minecraft:stone', { world: { getBlock: () => undefined } })).toEqual([0]);
+            expect(run('testforblock 1 2 3 minecraft:stone', { world: { getBlock: () => undefined } })).toEqual([]);
         });
 
         it('compares only the states the line names', () => {
@@ -71,7 +82,7 @@ describe('the Bedrock-only commands', () => {
 
             expect(run('testforblock 1 2 3 minecraft:oak_stairs', { world })).toEqual([1]);
             expect(run('testforblock 1 2 3 minecraft:oak_stairs ["weirdo_direction"=2]', { world })).toEqual([1]);
-            expect(run('testforblock 1 2 3 minecraft:oak_stairs ["weirdo_direction"=3]', { world })).toEqual([0]);
+            expect(run('testforblock 1 2 3 minecraft:oak_stairs ["weirdo_direction"=3]', { world })).toEqual([]);
         });
 
         it('resolves a relative position against the source', () => {
@@ -96,6 +107,17 @@ describe('the Bedrock-only commands', () => {
     describe('/testforblocks', () => {
         it('returns how many blocks matched', () => {
             expect(run('testforblocks 0 0 0 1 1 1 10 0 10', { world: { compareRegions: () => 8 } })).toEqual([8]);
+        });
+
+        it('passes a masked comparison of an all-air source, which compared nothing, and fails a mismatch', () => {
+            expect(run('testforblocks 0 0 0 1 1 1 10 0 10 masked', { world: { compareRegions: () => 0 } })).toEqual([
+                0
+            ]);
+            const errors: string[] = [];
+            expect(
+                run('testforblocks 0 0 0 1 1 1 10 0 10', { world: { compareRegions: () => undefined } }, { errors })
+            ).toEqual([]);
+            expect(errors).toEqual(['Source and destination are not identical']);
         });
 
         it('passes the masked flag only for the masked mode', () => {
@@ -148,7 +170,7 @@ describe('the Bedrock-only commands', () => {
         });
 
         it('reports a failure when the world refused the rule', () => {
-            expect(run('daylock', { world: { setGameRule: () => false } })).toEqual([0]);
+            expect(run('daylock', { world: { setGameRule: () => false } })).toEqual([]);
         });
     });
 
@@ -319,13 +341,13 @@ describe('the Bedrock-only commands', () => {
         it('answers zero when no target has the event', () => {
             expect(
                 run('event entity @e minecraft:nothing', { entities: { select: () => [pig], fireEvent: () => false } })
-            ).toEqual([0]);
+            ).toEqual([]);
         });
 
         it('answers zero on a host that cannot fire events', () => {
-            expect(run('event entity @e minecraft:become_unskilled', { entities: { select: () => [pig] } })).toEqual([
-                0
-            ]);
+            expect(run('event entity @e minecraft:become_unskilled', { entities: { select: () => [pig] } })).toEqual(
+                []
+            );
         });
     });
 
@@ -357,7 +379,7 @@ describe('the Bedrock-only commands', () => {
         });
 
         it('reports zero when no stack changed', () => {
-            expect(run('fog @a pop nothing', { entities: { select: () => [steve] } })).toEqual([0]);
+            expect(run('fog @a pop nothing', { entities: { select: () => [steve] } })).toEqual([]);
         });
     });
 

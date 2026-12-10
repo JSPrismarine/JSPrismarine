@@ -8,6 +8,9 @@
  * one or more calls into the injected `CommandHost`, so the package holds no
  * world state.
  */
+import type { CommandPermissionLevel } from '@jsprismarine/minecraft';
+
+import { bedrockCommand } from '../bedrockTable';
 import type { CommandSource } from '../host';
 import type { SelectorDialect } from '../selector';
 import { CommandRegistry } from '../tree';
@@ -16,7 +19,7 @@ import { rebuildFromBedrockCommandData } from './bedrockSchema';
 import { registerDataCommands } from './data';
 import { registerEntityCommands } from './entities';
 import { registerExecute, storeCommandResults } from './execute';
-import { extendWithJavaCommandData } from './javaSchema';
+import { extendWithJavaCommandData, javaCommandPermissionLevel } from './javaSchema';
 import { registerServerCommands } from './server';
 import { registerWorldCommands } from './world';
 
@@ -103,6 +106,26 @@ export const BEDROCK_ONLY_COMMAND_NAMES: readonly string[] = [
     'titleraw'
 ];
 
+/**
+ * The level a command needs in one edition's tree, as that edition's published data records it:
+ * the pinned Bedrock table's level for a Bedrock command, and the level Java's command report asks
+ * for a vanilla Java command, on this server's scale. A command that is not the edition's own, such
+ * as this server's `/debug` in the Java tree, has no published level.
+ *
+ * @param dialect - The edition whose tree the command is in.
+ * @param name - The command's name.
+ * @returns The level, or undefined to keep the level the command registers with.
+ */
+export const publishedPermissionLevel = (
+    dialect: SelectorDialect,
+    name: string
+): CommandPermissionLevel | undefined => {
+    if (dialect === 'bedrock') return bedrockCommand(name)?.permissionLevel;
+    return SHARED_COMMAND_NAMES.includes(name) || JAVA_ONLY_COMMAND_NAMES.includes(name)
+        ? javaCommandPermissionLevel(name)
+        : undefined;
+};
+
 /** Registers the hand-written commands, the ones whose executors call the host. */
 const registerHandlers = (registry: CommandRegistry<CommandSource>): void => {
     registerExecute(registry);
@@ -127,12 +150,15 @@ const registerHandlers = (registry: CommandRegistry<CommandSource>): void => {
  * returned.
  *
  * @param dialect - The edition whose commands to build.
- * @param registry - The registry to fill; a new one by default.
+ * @param registry - The registry to fill; by default a new one whose commands need the levels
+ *   {@link publishedPermissionLevel} gives.
  * @returns The registry, ready to dispatch and, for Bedrock, to flatten into a packet.
  */
 export const registerVanillaCommands = (
     dialect: SelectorDialect,
-    registry: CommandRegistry<CommandSource> = new CommandRegistry<CommandSource>()
+    registry: CommandRegistry<CommandSource> = new CommandRegistry<CommandSource>({
+        permissionLevelOf: (name) => publishedPermissionLevel(dialect, name)
+    })
 ): CommandRegistry<CommandSource> => {
     const leftOut = dialect === 'java' ? BEDROCK_ONLY_COMMAND_NAMES : JAVA_ONLY_COMMAND_NAMES;
     for (const name of leftOut) registry.exclude(name);

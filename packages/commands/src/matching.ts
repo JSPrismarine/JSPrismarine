@@ -198,8 +198,23 @@ export const matchSelector = (
                     (candidate) => candidate.id === selector.literal || candidate.name === selector.literal
                 );
 
+    // Java's `setWorldLimited`: a selector that names a position, a distance or a volume reaches
+    // only the source's dimension, so `@a[distance=..5]` in the Nether skips an Overworld player
+    // at the same coordinates. The source's own entity is not filtered.
+    const worldLimited =
+        selector.base !== '@s' &&
+        selector.base !== '@initiator' &&
+        (selector.distance !== undefined ||
+            selector.x !== undefined ||
+            selector.y !== undefined ||
+            selector.z !== undefined ||
+            selector.dx !== undefined ||
+            selector.dy !== undefined ||
+            selector.dz !== undefined);
+
     const matches = pool.filter((entity) => {
         if (PLAYER_ONLY.includes(selector.base) && !entity.isPlayer) return false;
+        if (worldLimited && entity.dimension !== source.dimension) return false;
         if (!passesTests(selector.type, (type) => sameIdentifier(entity.type, type))) return false;
         if (!passesTests(selector.name, (name) => entity.name === name)) return false;
 

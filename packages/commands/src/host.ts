@@ -270,8 +270,18 @@ export interface WorldCommandHost {
         mode: CloneMode,
         filter?: BlockRef
     ): number;
-    /** @returns How many blocks of the region match the other region. */
-    compareRegions(dimension: string, begin: Vector3, end: Vector3, destination: Vector3, masked: boolean): number;
+    /**
+     * Compares a region with the one of the same size at `destination`, block by block, skipping
+     * air in the source when `masked`.
+     * @returns How many blocks were compared, or undefined at the first block that differs.
+     */
+    compareRegions(
+        dimension: string,
+        begin: Vector3,
+        end: Vector3,
+        destination: Vector3,
+        masked: boolean
+    ): number | undefined;
     /** The time of day in ticks, which stands still while the day cycle is off. */
     getTime(): number;
     /** The game clock in ticks, which never stops. */

@@ -28,6 +28,7 @@ import {
     gameModeArgument,
     lit,
     fail,
+    answer,
     report,
     resolvePosition,
     resolveRotation,
@@ -82,9 +83,8 @@ const dismount = (current: CommandSource, rider: EntityRef): number => {
 
 /** Reports a `/summon`, naming the failure when the host could not create the entity. */
 const reportSummon = (current: CommandSource, summoned: unknown): number => {
-    if (summoned !== undefined) return report(current, 1, 'Summoned new entity');
-    current.sendError('Unable to summon entity');
-    return 0;
+    if (summoned === undefined) fail('Unable to summon entity');
+    return report(current, 1, 'Summoned new entity');
 };
 
 /**
@@ -655,7 +655,7 @@ export const registerEntityCommands = (registry: CommandRegistry<CommandSource>)
                                     current.host.entities.listTags(entity)
                                 )
                             );
-                            return report(current, tags.size, `The entities have ${tags.size} tags`);
+                            return answer(current, tags.size, `The entities have ${tags.size} tags`);
                         })
                     )
                 )

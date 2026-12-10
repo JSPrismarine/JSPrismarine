@@ -12,10 +12,24 @@ import { registerVanillaCommands } from './vanilla';
 const bedrock = registerVanillaCommands('bedrock');
 const java = registerVanillaCommands('java');
 
-const run = (line: string, overrides: TestCommandHostOverrides = {}, dialect: SelectorDialect = 'bedrock'): unknown[] =>
-    (dialect === 'bedrock' ? bedrock : java)
-        .getDispatcher()
-        .execute(line, createCommandSource({ host: testCommandHost(overrides), permissionLevel: 4, dialect }));
+/**
+ * Runs a line through one edition's tree. A line that parsed and then failed, as `/kill` does on
+ * a host with nobody to kill, returns nothing; a line that does not parse throws.
+ */
+const run = (
+    line: string,
+    overrides: TestCommandHostOverrides = {},
+    dialect: SelectorDialect = 'bedrock'
+): unknown[] => {
+    try {
+        return (dialect === 'bedrock' ? bedrock : java)
+            .getDispatcher()
+            .execute(line, createCommandSource({ host: testCommandHost(overrides), permissionLevel: 4, dialect }));
+    } catch (error) {
+        if (!(error instanceof CommandSyntaxException) || error.getInput() !== null) throw error;
+        return [];
+    }
+};
 
 const signature = (parameters: readonly { readonly name: string }[]): string =>
     parameters.map((parameter) => parameter.name).join(' ');

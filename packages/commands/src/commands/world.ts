@@ -32,10 +32,11 @@ import { suggestFromData } from '../suggestions';
 import type { CommandRegistry, ContentRegistryIds } from '../tree';
 import type { Context } from './support';
 import {
-    FAILED,
+    answer,
     arg,
     command,
     dimensionArgument,
+    fail,
     lit,
     report,
     resolvePosition,
@@ -76,8 +77,7 @@ const TIME_SPEC_TICKS: Record<TimeSpec, number> = {
 const setTime = (context: Context, ticks: number): number => {
     const current = source(context);
     if (ticks < 0) {
-        current.sendError('Cannot set time to before 0 ticks, the number must be at least 0');
-        return FAILED;
+        fail('Cannot set time to before 0 ticks, the number must be at least 0');
     }
     current.host.world.setTime(ticks);
     current.sendFeedback(`Set the time of '${toBedrockDimensionName(current.dimension)}' to ${ticks}`);
@@ -322,7 +322,9 @@ const gameRuleNode = (spelling: string, rule: Pick<GameRule, 'name' | 'type' | '
                     const current = source(context);
                     const raw = value<string | number>(context, 'value');
                     const set = current.host.world.setGameRule(rule.name, takesBoolean ? raw === 'true' : raw);
-                    return report(current, set ? 1 : 0, `${rule.name} = ${String(raw)}`);
+                    // BDS's `commands.gamerule.norule`, for a rule this server does not keep.
+                    if (!set) fail(`No game rule called '${rule.name}' is available`);
+                    return report(current, 1, `${rule.name} = ${String(raw)}`);
                 })
             )
         );
@@ -456,11 +458,9 @@ export const registerWorldCommands = (registry: CommandRegistry<CommandSource>):
                                 const spec = TIME_SPECS.find((name) => name === marker);
                                 if (spec !== undefined) return setTime(context, TIME_SPEC_TICKS[spec]);
                                 if (/^[-+.\d]/.test(word)) return unexpectedArgument(context, 'timemarker');
-                                const current = source(context);
-                                current.sendError(
-                                    `Cannot find time marker '${word}' on '${toBedrockDimensionName(current.dimension)}'`
+                                return fail(
+                                    `Cannot find time marker '${word}' on '${toBedrockDimensionName(source(context).dimension)}'`
                                 );
-                                return FAILED;
                             })
                         )
                     )
@@ -471,7 +471,7 @@ export const registerWorldCommands = (registry: CommandRegistry<CommandSource>):
                         command((context) => {
                             const current = source(context);
                             const ticks = current.host.world.addTime(value(context, 'amount'));
-                            return report(current, ticks, `The time is now ${ticks}`);
+                            return answer(current, ticks, `The time is now ${ticks}`);
                         })
                     )
                 )
@@ -665,7 +665,10 @@ const setBlock = (context: Context, statesKey: string | undefined, mode: string)
         blockAt(context, 'block', statesKey),
         mode === 'destroy' ? 'destroy' : mode === 'keep' ? 'keep' : 'replace'
     );
-    return report(current, placed ? 1 : 0, 'Placed the block');
+    // Java's `commands.setblock.failed` and BDS's `commands.setblock.noChange`, for a block that
+    // is already there or that `keep` leaves alone.
+    if (!placed) fail(current.dialect === 'bedrock' ? "The block couldn't be placed" : 'Could not set the block');
+    return report(current, 1, 'Placed the block');
 };
 
 /**

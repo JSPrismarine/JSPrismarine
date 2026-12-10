@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
+import type { CommandManager } from '../command/CommandManager';
 import type Server from '../Server';
 import { stub } from '../testing/stub.test.helper';
 import { Dimensions } from '../world/DimensionType';
 import type { Level } from '../world/Level';
 import type { World } from '../world/World';
+import type WorldManager from '../world/WorldManager';
 import { Item } from '../item/Item';
 import { levelScriptAccess, scriptItemOf } from './levelScriptAccess';
 
@@ -31,6 +33,42 @@ describe('levelScriptAccess', () => {
         expect(writes).toEqual([
             [1, -60, 2, BlockRuntimeIds.tryGetByState('minecraft:water', { liquid_depth: 0 })],
             [1, -60, 2, BlockRuntimeIds.getByName('minecraft:air')]
+        ]);
+    });
+
+    it("runs a script's dimension command in its own level, so a positional selector reaches that level's players", () => {
+        // Each command the command manager was asked to run, with where it runs.
+        const ran: Parameters<CommandManager['runScriptCommand']>[] = [];
+        const entry = stub<Level>({ name: 'world' });
+        const level: Level = stub<Level>({
+            name: 'skyblock',
+            worlds: () => [world].values(),
+            getScoreboard: () => stub()
+        });
+        const server: Server = stub<Server>({
+            getCommandManager: () =>
+                stub<CommandManager>({
+                    runScriptCommand: (...call) => {
+                        ran.push(call);
+                        return { successCount: 0 };
+                    }
+                }),
+            getWorldManager: () => stub<WorldManager>({ getEntryLevel: () => entry })
+        });
+        const world: World = stub<World>({
+            getDimension: () => Dimensions.Overworld,
+            getLevel: () => level,
+            getServer: () => server
+        });
+        const access = levelScriptAccess(server, level);
+
+        access.runCommand('effect @a[r=10] speed', { dimension: 'minecraft:overworld' });
+        access.runCommand('effect @a[r=10] speed', { dimension: 'minecraft:nether' });
+
+        // The level's name rides along with the dimension, as a player's command there carries it.
+        expect(ran).toEqual([
+            ['effect @a[r=10] speed', { dimension: 'minecraft:overworld@skyblock' }],
+            ['effect @a[r=10] speed', { dimension: 'minecraft:the_nether@skyblock' }]
         ]);
     });
 

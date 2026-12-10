@@ -49,6 +49,7 @@ import {
 } from '../world/dynamicProperties';
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
 import { blockContainerAt } from '../command/host/containers';
+import { dimensionIdOf, dimensionInLevel, javaDimensionIdOf } from '../command/host/support';
 import { bedrockMobEffectId, normalizeStatusEffectId } from '../entity/StatusEffect';
 import { damageSourceOfScript } from './scriptEntityEvents';
 import { itemOfScriptItem, levelActors, presentActor } from './levelActors';
@@ -267,6 +268,17 @@ export const levelScriptAccess = (server: Server, level: Level): ScriptLevelAcce
         dimension: actor.getWorld().getDimension().id
     });
     const javaDimension = (dimension: string): string => worldOf(dimension)?.getDimension().id ?? dimension;
+    /**
+     * The dimension a command the script runs carries, with this level's name after it when the
+     * level is not the entry level, as a player's command there carries it: a selector limited to
+     * the source's world compares it with each entity's.
+     */
+    const commandDimension = (dimension: string): string => {
+        const world = worldOf(dimension);
+        return world === undefined
+            ? dimensionInLevel(server, javaDimensionIdOf(dimension), level)
+            : dimensionIdOf(world);
+    };
     const stackOf = (item: ScriptItem) => itemOfScriptItem(server, item);
     /**
      * An entity's attribute. A mob whose definition leaves out one of the attributes BDS gives
@@ -641,7 +653,7 @@ export const levelScriptAccess = (server: Server, level: Level): ScriptLevelAcce
         runCommand: (command: string, source: ScriptCommandSource): ScriptCommandResult => {
             const manager = server.getCommandManager();
             if ('dimension' in source)
-                return manager.runScriptCommand(command, { dimension: javaDimension(source.dimension) });
+                return manager.runScriptCommand(command, { dimension: commandDimension(source.dimension) });
             const actor = actorOf(source.entity);
             if (actor === undefined) return { error: 'The entity is gone' };
             return manager.runScriptCommand(command, { entity: actor });
@@ -652,7 +664,7 @@ export const levelScriptAccess = (server: Server, level: Level): ScriptLevelAcce
             const manager = server.getCommandManager();
             const actor = player === undefined ? undefined : actorOf(player);
             const source =
-                actor === undefined ? { dimension: javaDimension('minecraft:overworld') } : { entity: actor };
+                actor === undefined ? { dimension: commandDimension('minecraft:overworld') } : { entity: actor };
             return manager.selectForScript(selector, source)?.map((entity) => entity.id);
         }
     };

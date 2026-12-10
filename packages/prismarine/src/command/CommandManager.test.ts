@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { bedrockCommandTable } from '@jsprismarine/commands';
 import type { Logger } from '@jsprismarine/logger';
 import { CommandPermissionLevel } from '@jsprismarine/minecraft';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -61,6 +62,18 @@ describe('command', () => {
             for (const name of Object.keys(JSPRISMARINE_COMMAND_PERMISSIONS)) expect(names).toContain(name);
             expect(names).toContain('teleport');
             expect(commandManager.vanillaName('about')).toBe('version');
+        });
+
+        it('needs, in the Bedrock tree, the level the pinned Bedrock table gives each command', async () => {
+            const commandManager = new CommandManager(server);
+            await commandManager.enable();
+            const registry = commandManager.getVanillaCommands('bedrock');
+
+            const registered = bedrockCommandTable.commands.filter(({ name }) => registry.getMetadata(name));
+            expect(registered.map(({ name }) => name)).toEqual(expect.arrayContaining(['kick', 'reload', 'gametest']));
+            for (const { name, permissionLevel } of registered) {
+                expect(registry.getMetadata(name)?.permissionLevel, name).toBe(permissionLevel);
+            }
         });
 
         it('gates each command by the permission node it has always used', () => {
@@ -187,6 +200,50 @@ describe('command', () => {
 
                 expect(run?.successCount).toBe(0);
                 expect(run?.output).toMatch(/Syntax error/);
+            });
+
+            it('runs no command above the game directors level, however it is nested', async () => {
+                const { world, commandManager } = commandBlockWorld();
+                await commandManager.enable();
+
+                for (const line of ['op @p', 'stop', 'execute run op @p', 'deop @p']) {
+                    const run = commandManager.runCommandBlock(world, { x: 0, y: 0, z: 0 }, line, '!', 'java');
+                    expect(run?.successCount, line).toBe(0);
+                    // Refused as the line is read, so the command's own body never runs.
+                    expect(run?.output, line).toMatch(/^Syntax error: Unexpected "(op|stop|deop)"/);
+                }
+            });
+
+            it("runs a command its edition's own server gives the command block level, such as /reload", async () => {
+                const { world, commandManager } = commandBlockWorld();
+                await commandManager.enable();
+
+                // Java gives /reload `gamemasters`, the level of a Java command block, and the
+                // pinned Bedrock table gives it level 1, a Bedrock command block's.
+                for (const dialect of ['java', 'bedrock'] as const) {
+                    const run = commandManager.runCommandBlock(world, { x: 0, y: 0, z: 0 }, 'reload', '!', dialect);
+                    expect(run, dialect).toEqual({ successCount: 1, output: 'Reloaded' });
+                }
+                for (const line of ['op @p', 'stop']) {
+                    const run = commandManager.runCommandBlock(world, { x: 0, y: 0, z: 0 }, line, '!', 'bedrock');
+                    expect(run?.output, line).toMatch(/^Syntax error: Unexpected "(op|stop)"/);
+                }
+            });
+
+            it('counts a condition that does not hold as no success, so a chain behind it does not fire', async () => {
+                const { world, commandManager } = commandBlockWorld();
+                await commandManager.enable();
+
+                const run = commandManager.runCommandBlock(
+                    world,
+                    { x: 0, y: 0, z: 0 },
+                    'execute if entity @a',
+                    '!',
+                    'java'
+                );
+
+                expect(run?.successCount).toBe(0);
+                expect(run?.output).toBe('Test failed');
             });
 
             it('runs nothing while the commandblocksenabled rule is off', async () => {
@@ -409,6 +466,25 @@ describe('command', () => {
             expect(sendMessage).toHaveBeenCalledWith(expect.stringContaining('minecraft:fall_damage = true'));
         });
 
+        it('lets the console reach a command above the game directors level through execute', async () => {
+            const { commandManager } = managerWithPermissionSpy();
+            await commandManager.enable();
+
+            /** The console, keeping what it is told. */
+            class RecordingConsole extends Console {
+                public readonly messages: string[] = [];
+                public override sendMessage(message: string): void {
+                    this.messages.push(message);
+                }
+            }
+            const console = new RecordingConsole(server);
+
+            // A command block's source is refused this node; the console's internal level is not.
+            await commandManager.dispatchCommand(console, console, '/execute run op Nobody');
+            expect(console.messages.length).toBeGreaterThan(0);
+            expect(console.messages.join('\n')).not.toMatch(/Unknown command|Syntax error/);
+        });
+
         it('should refuse a command that is not registered', async () => {
             const { commandManager } = managerWithPermissionSpy();
             await commandManager.enable();
@@ -442,8 +518,26 @@ describe('command', () => {
                 successCount: 1
             });
             expect(rules.get('fallDamage')?.[0]).toBe(false);
+            // BDS's syntax error, without the slash and ending in a newline.
             expect(commandManager.runScriptCommand('nope', { dimension: 'minecraft:overworld' })).toEqual({
-                error: expect.stringContaining('Unknown command')
+                error: 'Syntax error: Unexpected "nope": at ">>nope<<"\n'
+            });
+            expect(
+                commandManager.runScriptCommand('gamerule falldamage maybe', { dimension: 'minecraft:overworld' })
+            ).toEqual({ error: 'Syntax error: Unexpected "maybe": at "alldamage >>maybe<<"\n' });
+        });
+
+        it("counts no success, without an error, for a script's command that fails or is above its level", async () => {
+            const { commandManager } = managerWithPermissionSpy();
+            await commandManager.enable();
+            const overworld = { dimension: 'minecraft:overworld' };
+
+            // A script runs at the game directors level, which /op and /stop are above.
+            expect(commandManager.runScriptCommand('op Steve', overworld)).toEqual({ successCount: 0 });
+            expect(commandManager.runScriptCommand('stop', overworld)).toEqual({ successCount: 0 });
+            // A command that parsed and failed counts no success, as `execute if` that does not hold.
+            expect(commandManager.runScriptCommand('execute if entity @a', overworld)).toEqual({
+                successCount: 0
             });
         });
 
@@ -652,9 +746,14 @@ describe('command', () => {
                     }
                 };
                 // The command host and the operator change read who the target is off its session.
+                // The reasons the target was kicked for, in order.
+                const kicks: string[] = [];
                 const target: PlayerSession = sessionOnPrototype(
                     {
                         getName: () => 'Target',
+                        kick: async (reason = 'unknown reason') => {
+                            kicks.push(reason);
+                        },
                         sendAvailableCommands: async () => {},
                         announceSettings: async () => {},
                         getServer: () => server
@@ -683,7 +782,8 @@ describe('command', () => {
                 });
                 const connected = (): PlayerSession[] => [owner, target];
                 const world = stub<World>({
-                    getGameRuleManager: () => stub<GameRuleManager>({ getGameRule: () => [true, true] }),
+                    getGameRuleManager: () =>
+                        stub<GameRuleManager>({ getGameRule: () => [true, true], findGameRule: () => [true, true] }),
                     getDimension: () => Dimensions.Overworld,
                     getActors: () => connected().flatMap((session) => session.getActor() ?? []),
                     getActor: (runtimeId: bigint) =>
@@ -762,8 +862,31 @@ describe('command', () => {
                 );
                 const commandManager = new CommandManager(server);
                 await commandManager.enable();
-                return { commandManager, permissionManager, filfat, owner, received, sessionManager, logger };
+                return {
+                    commandManager,
+                    permissionManager,
+                    filfat,
+                    owner,
+                    kicks,
+                    world,
+                    received,
+                    sessionManager,
+                    logger
+                };
             };
+
+            it('lets a script and a Bedrock command block kick a player, as the level 1 the pinned Bedrock table gives /kick allows', async () => {
+                const { commandManager, kicks, world } = await integration();
+
+                expect(
+                    commandManager.runScriptCommand('kick Target cheating', { dimension: 'minecraft:overworld' })
+                ).toEqual({ successCount: 1 });
+                expect(
+                    commandManager.runCommandBlock(world, { x: 0, y: 0, z: 0 }, 'kick Target griefing', '!', 'bedrock')
+                        ?.successCount
+                ).toBe(1);
+                expect(kicks).toEqual(['cheating', 'griefing']);
+            });
 
             it('lets a player holding `*` run /op, and saves the target under their subject', async () => {
                 const { commandManager, permissionManager, owner, sessionManager, logger } = await integration();

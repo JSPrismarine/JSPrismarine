@@ -510,7 +510,7 @@ describe('the server command host', () => {
 
         it('keeps what is already there in keep mode', async () => {
             await fixture.run('setblock 4 4 4 minecraft:stone');
-            await expect(fixture.run('setblock 4 4 4 minecraft:dirt keep')).resolves.toBe(0);
+            await expect(fixture.run('setblock 4 4 4 minecraft:dirt keep')).rejects.toThrow('Could not set the block');
 
             expect(fixture.blocks.get(key(4, 4, 4))?.name).toBe('minecraft:stone');
         });
@@ -588,8 +588,8 @@ describe('the server command host', () => {
         it('changes nothing when the filter names the block it fills with', async () => {
             await fixture.run('fill 0 0 0 1 0 0 minecraft:obsidian');
 
-            await expect(fixture.run('fill 0 0 0 3 1 0 minecraft:obsidian replace minecraft:obsidian')).resolves.toBe(
-                0
+            await expect(fixture.run('fill 0 0 0 3 1 0 minecraft:obsidian replace minecraft:obsidian')).rejects.toThrow(
+                'Filled 0 blocks'
             );
             expect(fixture.blocks.size).toBe(2);
         });
@@ -633,7 +633,7 @@ describe('the server command host', () => {
 
             await expect(
                 fixture.run('fill 0 0 0 0 0 0 minecraft:stone replace minecraft:portal ["missing"="undefined"]')
-            ).resolves.toBe(0);
+            ).rejects.toThrow('Filled 0 blocks');
             expect(fixture.blocks.get(key(0, 0, 0))?.name).toBe('minecraft:portal');
         });
 
@@ -773,7 +773,7 @@ describe('the server command host', () => {
             const dying = mobAt(fixture, 7n, 'minecraft:pig', new Vector3(0, 0, 0));
             Object.defineProperty(dying.actor, 'isAlive', { value: () => false });
 
-            await expect(fixture.run('kill @e')).resolves.toBe(0);
+            await expect(fixture.run('kill @e')).rejects.toThrow('Killed 0 entities');
             expect(dying.kill).not.toHaveBeenCalled();
         });
 
@@ -795,7 +795,7 @@ describe('the server command host', () => {
                 );
             playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0), false);
 
-            await expect(fixture.run('kill @a')).resolves.toBe(0);
+            await expect(fixture.run('kill @a')).rejects.toThrow('Killed 0 entities');
             expect(remove).not.toHaveBeenCalled();
             expect(kill).not.toHaveBeenCalled();
             dataEntities.mockRestore();
@@ -895,7 +895,7 @@ describe('the server command host', () => {
             // no such item, which is the case the count has to report as zero.
             playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
 
-            await expect(fixture.run('give @a minecraft:diamond')).resolves.toBe(0);
+            await expect(fixture.run('give @a minecraft:diamond')).rejects.toThrow('Gave 0 items');
         });
 
         it('refuses an item id Bedrock does not publish', async () => {
@@ -939,7 +939,7 @@ describe('the server command host', () => {
             it('filters by item across every container', async () => {
                 const player = await dressed();
 
-                await expect(fixture.run('clear @a minecraft:dirt')).resolves.toBe(0);
+                await expect(fixture.run('clear @a minecraft:dirt')).rejects.toThrow('Removed 0 items');
                 expect(player.getInventory().container('armor').stacks()).toHaveLength(1);
 
                 await expect(fixture.run('clear @a minecraft:stone')).resolves.toBe(7);
@@ -1007,7 +1007,7 @@ describe('the server command host', () => {
             await expect(fixture.run('tag @e add winner')).resolves.toBe(1);
             expect(pig.actor.getTags()).toEqual(['winner']);
 
-            await expect(fixture.run('tag @e add winner')).resolves.toBe(0);
+            await expect(fixture.run('tag @e add winner')).rejects.toThrow('Added the tag on 0 entities');
             await expect(fixture.run('tag @e remove winner')).resolves.toBe(1);
             expect(pig.actor.getTags()).toEqual([]);
         });
@@ -1022,7 +1022,7 @@ describe('the server command host', () => {
         });
 
         it('refuses a type the data-driven runtime does not declare', async () => {
-            await expect(fixture.run('summon minecraft:tnt 5 6 7')).resolves.toBe(0);
+            await expect(fixture.run('summon minecraft:tnt 5 6 7')).rejects.toThrow('Unable to summon entity');
             expect(fixture.entities).toHaveLength(0);
         });
 
@@ -1030,7 +1030,7 @@ describe('the server command host', () => {
             // `minecraft:allay` is in Mojang's own `EntityType` enum, and this fixture has no
             // runtime behind it, so the line parses and the summon reports that it did nothing.
             // The identifier rename and the data path are covered in `data/live.test.ts`.
-            await expect(fixture.run('summon minecraft:allay')).resolves.toBe(0);
+            await expect(fixture.run('summon minecraft:allay')).rejects.toThrow('Unable to summon entity');
             expect(fixture.entities).toHaveLength(0);
         });
 
@@ -1138,7 +1138,9 @@ describe('the server command host', () => {
         });
 
         it('refuses a gamerule this server does not keep', async () => {
-            await expect(fixture.run('gamerule locator_bar true')).resolves.toBe(0);
+            await expect(fixture.run('gamerule locator_bar true')).rejects.toThrow(
+                "No game rule called 'minecraft:locator_bar' is available"
+            );
         });
 
         it('moves the world spawn', async () => {
@@ -1454,6 +1456,24 @@ describe('the server command host', () => {
             await expect(fixture.run('execute if block 0 0 0 minecraft:stone run time set 1')).resolves.toBe(1);
             await expect(fixture.run('execute if block 0 0 0 minecraft:dirt run time set 2')).resolves.toBe(0);
         });
+
+        it('passes `if blocks` only when every compared block matches', async () => {
+            await fixture.run('fill 0 0 0 1 0 1 minecraft:stone');
+            await fixture.run('fill 10 0 10 11 0 11 minecraft:stone');
+
+            await expect(fixture.run('execute if blocks 0 0 0 1 0 1 10 0 10 all run time set 1')).resolves.toBe(1);
+
+            // Three of the four blocks still match, which is still a mismatch.
+            await fixture.run('setblock 11 0 11 minecraft:dirt');
+            await expect(fixture.run('execute if blocks 0 0 0 1 0 1 10 0 10 all run time set 2')).resolves.toBe(0);
+            await expect(fixture.run('execute unless blocks 0 0 0 1 0 1 10 0 10 all run time set 3')).resolves.toBe(3);
+        });
+
+        it('refuses `if blocks` over more blocks than one command may check', async () => {
+            await expect(fixture.run('execute if blocks 0 0 0 199 0 199 0 10 0 all')).rejects.toThrow(
+                'Too many blocks in the specified area'
+            );
+        });
     });
 
     describe('the Bedrock-only commands', () => {
@@ -1469,7 +1489,9 @@ describe('the server command host', () => {
             await fixture.runBedrock('setblock 3 3 3 minecraft:stone');
 
             await expect(fixture.runBedrock('testforblock 3 3 3 minecraft:stone')).resolves.toBe(1);
-            await expect(fixture.runBedrock('testforblock 3 3 3 minecraft:dirt')).resolves.toBe(0);
+            await expect(fixture.runBedrock('testforblock 3 3 3 minecraft:dirt')).rejects.toThrow(
+                'The block is minecraft:stone'
+            );
         });
 
         it('compares two regions through /testforblocks', async () => {
@@ -1534,7 +1556,7 @@ describe('the server command host', () => {
 
             await expect(
                 fixture.runBedrock('replaceitem entity @a slot.hotbar 0 keep minecraft:stone 9')
-            ).resolves.toBe(0);
+            ).rejects.toThrow('There is already an item occupying');
             expect(player.getInventory().container('inventory').get(0)?.getAmount()).toBe(1);
         });
 
@@ -1741,7 +1763,9 @@ describe('the server command host', () => {
                 playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
                 fixture.useContent(modifierContent());
 
-                await expect(fixture.run('item modify entity @a weapon.mainhand mypack:triple')).resolves.toBe(0);
+                await expect(fixture.run('item modify entity @a weapon.mainhand mypack:triple')).rejects.toThrow(
+                    'Modified 0 slot(s) on Steve'
+                );
             });
 
             it('counts the matching items in the slots execute if items names', async () => {
@@ -1758,7 +1782,9 @@ describe('the server command host', () => {
 
                 await expect(fixture.run('execute if items entity @a hotbar.* minecraft:stone')).resolves.toBe(7);
                 await expect(fixture.run('execute if items entity @a hotbar.1 stone')).resolves.toBe(5);
-                await expect(fixture.run('execute if items entity @a hotbar.* minecraft:dirt')).resolves.toBe(0);
+                await expect(fixture.run('execute if items entity @a hotbar.* minecraft:dirt')).rejects.toThrow(
+                    'Test failed'
+                );
                 await expect(
                     fixture.runBedrock('execute unless items entity @a hotbar.* minecraft:dirt')
                 ).resolves.toBe(1);
@@ -1769,7 +1795,7 @@ describe('the server command host', () => {
                 ).resolves.toBe(1);
                 await expect(
                     fixture.run('execute if items entity @a weapon.mainhand *[!custom_name|custom_name="Dull"]')
-                ).resolves.toBe(0);
+                ).rejects.toThrow('Test failed');
                 await expect(fixture.run('execute if items entity @a weapon.mainhand * run say yes')).resolves.toBe(1);
             });
 
@@ -1788,7 +1814,7 @@ describe('the server command host', () => {
                         'execute if slots entity @a {type: "limit_slots", limit: 2, slot_source: [{type: "slot_range", slots: "hotbar.*"}, {type: "slot_range", slots: "armor.*"}]}'
                     )
                 ).resolves.toBe(2);
-                await expect(fixture.run('execute if slots entity @a {type: "empty"}')).resolves.toBe(0);
+                await expect(fixture.run('execute if slots entity @a {type: "empty"}')).rejects.toThrow('Test failed');
                 await expect(fixture.runBedrock('execute unless slots entity @a {type: "empty"}')).resolves.toBe(1);
                 await expect(fixture.run('execute if items entity @a mypack:hotbar_stone *')).resolves.toBe(5);
                 await expect(fixture.run('execute if slots entity @a mypack:nothing')).rejects.toThrow(
@@ -1836,7 +1862,7 @@ describe('the server command host', () => {
         it('changes nothing when /fog pops a layer nobody pushed', async () => {
             playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
 
-            await expect(fixture.runBedrock('fog @a pop nothing')).resolves.toBe(0);
+            await expect(fixture.runBedrock('fog @a pop nothing')).rejects.toThrow('Changed the fog for 0 players');
             expect(fixture.sent.filter((packet) => packet instanceof PlayerFogPacket)).toHaveLength(0);
         });
 
@@ -2306,7 +2332,7 @@ describe('the server command host', () => {
             fixture.useContent(recipeContent());
 
             await fixture.run('recipe give @a mypack:cake');
-            await expect(fixture.run('recipe give @a mypack:cake')).resolves.toBe(0);
+            await expect(fixture.run('recipe give @a mypack:cake')).rejects.toThrow('No new recipes were learned');
         });
 
         it('unlocks every recipe the player lacks for a star, and locks them again', async () => {

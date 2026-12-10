@@ -152,10 +152,12 @@ receives is filtered by these nodes, so a player who was granted nothing more se
 commands in their client. The [command reference](../guide/commands.md) lists every command with
 its node and level.
 
-The second is the command's own permission level, which is Java's. The console runs at level 5, an
-operator at 4 and everyone else at 0 unless a `level` meta raises it. Most of the set is declared at
-level 1, which is Java's "needs cheats", so a player without a level cannot run them even if a
-permission node says otherwise. `/op` and `/deop` sit higher still.
+The second is the command's own permission level, which comes from the edition's own data: the
+pinned Bedrock command table for a Bedrock line, and Java's command report for a Java line, where
+Java's `gamemasters` is level 1 and `admins` is level 2. The console runs at level 5, an operator at
+4 and everyone else at 0 unless a `level` meta raises it. Most of the set is at level 1, which a
+command block and a script also hold, so a player without a level cannot run them even if a
+permission node says otherwise. `/op` and `/deop` sit at level 2, and `/stop` higher still.
 
 ## What the server leaves out, and why
 
@@ -310,7 +312,11 @@ execute store result score #blocks totals run fill 0 70 0 7 70 7 minecraft:stone
 
 The second one captures `/fill`'s return value, which is the number of blocks it changed, so
 `#blocks` ends up holding 64. Every command returns a count rather than a success flag, which is
-what makes `execute store result` useful.
+what makes `execute store result` useful. A command that does nothing, such as a `/fill` that
+changes no block, a `/setblock` of the block already there or an `execute if` run on its own whose
+condition does not hold, fails instead of returning 0. So `execute store success` stores 0 for it, a
+command block counts no success and the conditional block behind it does not fire, and a script's
+`runCommand` reads a `successCount` of 0.
 
 ## Item slots
 
@@ -500,6 +506,11 @@ as a fork, so `execute as @e` matching five entities counts 5. Reaching either l
 run, records the reason and writes a diagnostic to the log. Nothing throws, and everything a call
 reaches shares one budget, so the whole tree below your entry point is covered.
 
+One command line is bounded on its own too, wherever it runs: when one step of `/execute` would
+fork into as many contexts as the `minecraft:max_command_forks` default, the command fails with
+Java's `Maximum number of contexts (…) reached` before it makes them, so `execute as @e as @e as @e`
+on a crowded server stops instead of building every combination.
+
 Mojang has never published either default. 65536 is corroborated by minecraft.wiki and by Pumpkin's
 extraction from the real 26.3 server jar, and it is in the `GameRules` class constant pool, but no
 Mojang document attributes it to either rule. Treat it as well corroborated rather than confirmed.
@@ -635,13 +646,15 @@ host, even though `@jsprismarine/predicates` compiles predicates for loot and ad
 **`execute if stopwatch` parses and always answers false.** `/stopwatch` is a 26.x Java command
 with no timer behind it here, and the command itself is not registered.
 
-**`/fill` and `/clone` cap at 32768 blocks.** They refuse a larger region, which matches Java's
-`minecraft:max_block_modifications` default.
+**`/fill`, `/clone` and `execute if blocks` cap at 32768 blocks.** They refuse a larger region
+before reading a block, which matches Java's `minecraft:max_block_modifications` default and the
+limit Java's `execute if blocks` has of its own. `execute if blocks` holds only when every block it
+compares matches, as in Java, and `/testforblocks` follows it.
 
 **`scoreboard players enable` refuses.** It marks an objective as one a player may `/trigger`, and
 there is no `/trigger` in this set, so recording the grant would set a flag nothing reads.
 
-**Some of Java's scoreboard subcommands answer that they have no host implementation.**
+**Some of Java's scoreboard subcommands fail, saying they have no host implementation.**
 `scoreboard objectives modify <objective> rendertype|numberformat|displayautoupdate` and
 `scoreboard players display` are tracked in
 [#3866](https://github.com/JSPrismarine/JSPrismarine/issues/3866).

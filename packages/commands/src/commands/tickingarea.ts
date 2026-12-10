@@ -18,6 +18,18 @@ import { arg, command, lit, report, resolvePosition, source, value } from './sup
 /** The most chunks out a circle reaches, as Bedrock's command takes it. */
 const MAX_CIRCLE_RADIUS = 4;
 
+/**
+ * The most chunks one area may cover, as Bedrock's command refuses a larger box with
+ * `commands.tickingarea-add.chunkfailure`.
+ */
+const MAX_AREA_CHUNKS = 100;
+
+/**
+ * How many chunk columns a block span from `from` to `to` touches, along one axis. Divides
+ * rather than shifts, so a coordinate past 32 bits does not wrap.
+ */
+const chunkSpan = (from: number, to: number): number => Math.abs(Math.floor(to / 16) - Math.floor(from / 16)) + 1;
+
 /** Runs a verb over the host's ticking areas, or fails where the host keeps none. */
 const withAreas = (current: CommandSource, run: (areas: TickingAreaCommandHost) => number): number => {
     const host = current.host.world.tickingAreas;
@@ -28,6 +40,14 @@ const add = (context: Context, from: Vector3, to: Vector3, named: boolean, prelo
     const current = source(context);
     const name = named ? value<string>(context, 'name') : undefined;
     const preload = preloadKey && value<string>(context, 'preload') === 'true';
+    // Checked before the host sees the box, which would otherwise walk every chunk in it.
+    if (chunkSpan(from.x, to.x) * chunkSpan(from.z, to.z) > MAX_AREA_CHUNKS) {
+        return report(
+            current,
+            0,
+            `Ticking area contains more than ${MAX_AREA_CHUNKS} chunks, ticking area is too large and cannot be created.`
+        );
+    }
     return withAreas(current, (areas) => {
         const added = areas.add(current.dimension, from, to, name, preload);
         if (added === 'in-use') return report(current, 0, `A ticking area named ${name ?? ''} already exists`);

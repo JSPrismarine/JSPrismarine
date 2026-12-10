@@ -1,3 +1,4 @@
+import { CommandSyntaxException } from '@jsprismarine/brigadier';
 import { describe, expect, it } from 'vitest';
 
 import type { CommandSource, CommandTickingArea, TickingAreaCommandHost, Vector3 } from '../host';
@@ -46,7 +47,13 @@ const run = (line: string, tickingAreas: TickingAreaCommandHost | undefined) => 
         onFeedback: (message) => said.push(message),
         onError: (message) => said.push(`error ${message}`)
     });
-    return { results: registerVanillaCommands('bedrock').getDispatcher().execute(line, source), said };
+    try {
+        return { results: registerVanillaCommands('bedrock').getDispatcher().execute(line, source), said };
+    } catch (error) {
+        // A command that fails throws, and the console says its message as an error.
+        if (!(error instanceof CommandSyntaxException) || error.getInput() !== null) throw error;
+        return { results: [], said: [...said, `error ${error.getMessage()}`] };
+    }
 };
 
 describe('/tickingarea', () => {
@@ -75,13 +82,29 @@ describe('/tickingarea', () => {
         ]);
     });
 
+    it('refuses a box of more than 100 chunks before asking the host', () => {
+        const { areas, host } = memoryAreas();
+        // 10 by 10 chunks is the most a box may cover.
+        expect(run('tickingarea add 0 0 0 159 0 159 full', host).results).toEqual([1]);
+        expect(run('tickingarea add 0 0 0 160 0 159 wide', host).said).toEqual([
+            'error Ticking area contains more than 100 chunks, ticking area is too large and cannot be created.'
+        ]);
+        expect(run('tickingarea add 0 0 0 30000000 0 30000000', host).said).toEqual([
+            'error Ticking area contains more than 100 chunks, ticking area is too large and cannot be created.'
+        ]);
+        expect(areas.map((area) => area.name)).toEqual(['full']);
+    });
+
     it('refuses a name in use, and removes by name, by position and all at once', () => {
         const { areas, host } = memoryAreas();
         run('tickingarea add 0 0 0 10 0 10 home', host);
         expect(run('tickingarea add 0 0 0 10 0 10 home', host).said).toEqual([
             'error A ticking area named home already exists'
         ]);
-        expect(run('tickingarea remove nowhere', host).results).toEqual([0]);
+        expect(run('tickingarea remove nowhere', host)).toEqual({
+            results: [],
+            said: ['error No ticking area matches']
+        });
         expect(run('tickingarea remove 5 0 5', host).results).toEqual([1]);
         run('tickingarea add 0 0 0 10 0 10 again', host);
         expect(run('tickingarea preload again false', host).results).toEqual([1]);
@@ -92,7 +115,7 @@ describe('/tickingarea', () => {
 
     it('fails on a host that keeps no ticking areas', () => {
         expect(run('tickingarea list', undefined)).toEqual({
-            results: [0],
+            results: [],
             said: ['error This server keeps no ticking areas']
         });
     });

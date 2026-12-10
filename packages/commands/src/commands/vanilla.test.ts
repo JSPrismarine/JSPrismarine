@@ -16,6 +16,9 @@ import { testCommandHost, testEntity } from '../testing';
 import type { ContentRegistryIds } from '../tree';
 import type { SelectorDialect } from '../selector';
 import { CommandRegistry } from '../tree';
+import { bedrockCommand } from '../bedrockTable';
+import javaCommandTreeJson from '../tables/javaCommands.json';
+import { javaCommandPermissionLevel } from './javaSchema';
 import { EXECUTE_CONDITIONS, EXECUTE_ON_RELATIONS, EXECUTE_STORE_TARGETS, EXECUTE_SUBCOMMANDS } from './execute';
 import {
     BEDROCK_ONLY_COMMAND_NAMES,
@@ -23,6 +26,13 @@ import {
     SHARED_COMMAND_NAMES,
     registerVanillaCommands
 } from './vanilla';
+
+/** The Java report's commands whose root asks for `gamemasters`, by this tree's names. */
+const javaGamemasterCommands: Readonly<Record<string, true>> = Object.fromEntries(
+    Object.entries(javaCommandTreeJson.children)
+        .filter(([, node]) => 'permissions' in node && node.permissions.permission.level === 'gamemasters')
+        .map(([name]) => [name === 'experience' ? 'xp' : name, true])
+);
 
 /** Runs one command line and returns what every executed branch produced. */
 const run = (
@@ -68,6 +78,24 @@ describe('the command set', () => {
         reportProgress(
             `${SHARED_COMMAND_NAMES.length} shared, ${JAVA_ONLY_COMMAND_NAMES.length} Java-only, and ${BEDROCK_ONLY_COMMAND_NAMES.length} Bedrock-only commands are declared.`
         );
+    });
+
+    it("needs, in each edition's tree, the level that edition's own data gives each command", () => {
+        const bedrock = registerVanillaCommands('bedrock');
+        for (const name of bedrock.getNames()) {
+            expect(bedrock.getMetadata(name)?.permissionLevel, name).toBe(bedrockCommand(name)?.permissionLevel);
+        }
+
+        const java = registerVanillaCommands('java');
+        for (const name of java.getNames()) {
+            const level = java.getMetadata(name)?.permissionLevel;
+            expect(level, name).toBe(javaCommandPermissionLevel(name));
+            // Java runs a command block at `gamemasters`, so what Java gives that level a Java
+            // command block here runs, and what it keeps for admins and owners it does not.
+            expect(level === CommandPermissionLevel.GAME_DIRECTORS, name).toBe(
+                Object.hasOwn(javaGamemasterCommands, name)
+            );
+        }
     });
 
     it('answers to the aliases Java gives the same command', () => {
@@ -139,7 +167,9 @@ describe('the command set', () => {
         // hand-written executor runs them.
         // The Bedrock command data then moved to bedrock-samples v1.26.70.3, whose enums list the
         // 1.26.70 blocks and items, and whose game rules add `invisiblearmor`.
-        expect(digest).toBe('e9f0106af51401d6252569d9b16fdea86702a051');
+        // Each command's permission level then came from the table, which puts `/kick` and
+        // `/reload` at 1, `/op` and `/place` at 2 and `/transfer` at 4.
+        expect(digest).toBe('8e39995de542e4fc59ebaf29213dbba7e00c1803');
     });
 
     it("keeps the Java command graph and usage strings at Java 26.3's baseline", () => {
@@ -341,9 +371,12 @@ describe('the entity commands', () => {
             onError: (message) => errors.push(message)
         });
 
-        expect(registry.getDispatcher().execute('summon minecraft:pig', source)).toEqual([0]);
+        // It fails, so a command block or `execute store success` counts no success.
+        expect(() => registry.getDispatcher().execute('summon minecraft:pig', source)).toThrow(
+            'Unable to summon entity'
+        );
         expect(feedback).toEqual([]);
-        expect(errors).toEqual(['Unable to summon entity']);
+        expect(errors).toEqual([]);
     });
 
     it("/summon takes Bedrock's rotation, spawn event and name tag", () => {
@@ -443,7 +476,10 @@ describe('the entity commands', () => {
         });
 
         it('reaches the block, item and enchantment arguments too', () => {
-            const withPlayer = { entities: { select: () => [testEntity()] } } satisfies TestCommandHostOverrides;
+            const withPlayer = {
+                entities: { select: () => [testEntity()], giveItem: () => 1, enchant: () => true },
+                world: { setBlock: () => true }
+            } satisfies TestCommandHostOverrides;
 
             // Each line is refused without the content and parses with it,
             // which is the whole of what threading the ids changes.
@@ -465,7 +501,14 @@ describe('the entity commands', () => {
                     }
                 }
             });
-            run('setblock 0 0 0 minecraft:stone');
+            run('setblock 0 0 0 minecraft:stone', {
+                world: {
+                    setBlock: (_dimension, _position, block) => {
+                        placed.push(block.identifier);
+                        return true;
+                    }
+                }
+            });
             run('give @a stick 1', {
                 entities: {
                     select: () => [testEntity()],
@@ -476,7 +519,7 @@ describe('the entity commands', () => {
                 }
             });
 
-            expect(placed).toEqual(['minecraft:stone']);
+            expect(placed).toEqual(['minecraft:stone', 'minecraft:stone']);
             expect(given).toEqual(['minecraft:stick']);
         });
 
@@ -523,9 +566,10 @@ describe('the entity commands', () => {
                 blocks: ['minecraft:stone', 'mypack:second_block']
             } satisfies ContentRegistryIds;
 
-            expect(() => run('setblock 0 0 0 mypack:first_block', {}, { content: first })).not.toThrow();
-            expect(() => run('setblock 0 0 0 mypack:second_block', {}, { content: second })).not.toThrow();
-            expect(() => run('setblock 0 0 0 mypack:first_block', {}, { content: second })).toThrow('registry');
+            const placing = { world: { setBlock: () => true } } satisfies TestCommandHostOverrides;
+            expect(() => run('setblock 0 0 0 mypack:first_block', placing, { content: first })).not.toThrow();
+            expect(() => run('setblock 0 0 0 mypack:second_block', placing, { content: second })).not.toThrow();
+            expect(() => run('setblock 0 0 0 mypack:first_block', placing, { content: second })).toThrow('registry');
         });
     });
 
@@ -587,9 +631,10 @@ describe('the entity commands', () => {
             onError: (message) => errors.push(message)
         });
 
-        expect(registry.getDispatcher().execute('clear @a minecraft:dirt 0', source)).toEqual([0]);
+        expect(() => registry.getDispatcher().execute('clear @a minecraft:dirt 0', source)).toThrow(
+            'Found 0 matching items'
+        );
         expect(feedback).toEqual([]);
-        expect(errors).toEqual(['Found 0 matching items']);
     });
 
     it('/clear with a positive max count still removes through clearItems', () => {
@@ -787,7 +832,7 @@ describe('the world commands', () => {
         const world: Partial<WorldCommandHost> = {
             fill: (_dimension, _from, _to, block, mode, filter) => {
                 seen.push({ block: block.identifier, mode, filter });
-                return 0;
+                return 1;
             }
         };
 
@@ -833,7 +878,7 @@ describe('the world commands', () => {
         const world: Partial<WorldCommandHost> = {
             clone: (_dimension, _begin, _end, _destination, maskMode, mode, filter) => {
                 seen.push({ maskMode, mode, filter });
-                return 0;
+                return 1;
             }
         };
 
@@ -904,10 +949,10 @@ describe('the world commands', () => {
         const errors: string[] = [];
         const world = { setTime: (ticks: number) => void set.push(ticks) };
 
-        const { results } = run('time set nonsense', { world }, { errors });
-
-        expect(results).toEqual([0]);
-        expect(errors).toEqual(["Cannot find time marker 'nonsense' on 'minecraft:overworld'"]);
+        // It fails rather than answering 0, which a command block would count as a success.
+        expect(() => run('time set nonsense', { world }, { errors })).toThrow(
+            "Cannot find time marker 'nonsense' on 'minecraft:overworld'"
+        );
         expect(set).toEqual([]);
     });
 
@@ -916,9 +961,9 @@ describe('the world commands', () => {
         const errors: string[] = [];
         const world = { setTime: (ticks: number) => void set.push(ticks) };
 
-        const { results } = run('time set -5', { world }, { errors });
-        expect(results).toEqual([0]);
-        expect(errors).toEqual(['Cannot set time to before 0 ticks, the number must be at least 0']);
+        expect(() => run('time set -5', { world }, { errors })).toThrow(
+            'Cannot set time to before 0 ticks, the number must be at least 0'
+        );
         expect(set).toEqual([]);
 
         expect(() => run('time set 1.5', { world })).toThrow(CommandSyntaxException);
@@ -1120,8 +1165,13 @@ describe('/locate', () => {
                 permissionLevel: 4,
                 onError: (message) => captured.push(message)
             });
-            const results = registry.getDispatcher().execute(line, source);
-            expect(results).toEqual([0]);
+            try {
+                registry.getDispatcher().execute(line, source);
+                expect.unreachable(`${line} did not fail`);
+            } catch (error) {
+                if (!(error instanceof CommandSyntaxException)) throw error;
+                captured.push(error.getMessage());
+            }
             errors[line] = captured;
         }
 
@@ -1422,13 +1472,15 @@ describe('the data-driven commands', () => {
 
         expect(run('execute if items block 1 2 3 container.* *[custom_name="a b"]', overrides).results).toEqual([3]);
         expect(run('execute if items entity @e armor.* #minecraft:trimmable_armor', overrides).results).toEqual([3]);
-        expect(run('execute unless items entity @e armor.* minecraft:stone', overrides).results).toEqual([0]);
+        expect(() => run('execute unless items entity @e armor.* minecraft:stone', overrides)).toThrow(
+            'Test failed. Count: 3'
+        );
         // The executor's own slots, which is all this older form reads.
         expect(run('execute if slots weapon.mainhand stone', overrides, { entity: pig }).results).toEqual([1]);
         expect(
             run('execute if slots entity @e {type: "limit_slots", limit: 1, slot_source: "armor.*"}', overrides).results
         ).toEqual([2]);
-        expect(run('execute unless slots block 1 2 3 mypack:hoppers', overrides).results).toEqual([0]);
+        expect(() => run('execute unless slots block 1 2 3 mypack:hoppers', overrides)).toThrow('Test failed. Count: ');
 
         expect(seen).toEqual([
             { sources: ['block'], slots: 'container.*', predicate: '*[custom_name="a b"]' },
@@ -2096,15 +2148,17 @@ describe('the chat and administration commands', () => {
                 }
             }
         });
-        // A selector that matches nobody is not a name to look up.
-        run('op @a', {
-            server: {
-                setOfflineOperator: (name) => {
-                    asked.push(name);
-                    return { kind: 'changed' };
+        // A selector that matches nobody is not a name to look up, and ops nobody.
+        expect(() =>
+            run('op @a', {
+                server: {
+                    setOfflineOperator: (name) => {
+                        asked.push(name);
+                        return { kind: 'changed' };
+                    }
                 }
-            }
-        });
+            })
+        ).toThrow(CommandSyntaxException);
 
         expect(results).toEqual([1]);
         expect(asked).toEqual([]);
@@ -2117,7 +2171,9 @@ describe('the chat and administration commands', () => {
                 server: { setOfflineOperator: () => ({ kind: 'ambiguous', accounts: ['xbox:1', 'java:2'] }) }
             })
         ).toThrow(CommandSyntaxException);
-        expect(run('op Steve', { server: { setOfflineOperator: () => ({ kind: 'unchanged' }) } }).results).toEqual([0]);
+        expect(() => run('op Steve', { server: { setOfflineOperator: () => ({ kind: 'unchanged' }) } })).toThrow(
+            CommandSyntaxException
+        );
     });
 
     it('/stop asks the host to stop', () => {
@@ -2222,6 +2278,7 @@ describe('/execute as a real subcommand chain', () => {
         for (const dimension of ['minecraft:the_nether', 'mypack:skylands']) {
             run(`execute in ${dimension} run setblock 0 0 0 minecraft:stone`, {
                 world: {
+                    dimensions: () => ['minecraft:overworld', 'minecraft:the_nether', 'mypack:skylands'],
                     setBlock: (dimension) => {
                         seen.push(dimension);
                         return true;
@@ -2274,9 +2331,14 @@ describe('/execute as a real subcommand chain', () => {
         expect(said).toEqual(['[Server] yes']);
     });
 
-    it('runs `if entity` on its own and returns 1 or 0', () => {
-        expect(run('execute if entity @e', { entities: { select: () => [testEntity()] } }).results).toEqual([1]);
-        expect(run('execute unless entity @e', { entities: { select: () => [testEntity()] } }).results).toEqual([0]);
+    it('runs `if entity` on its own, returning 1 or failing as Java does', () => {
+        const feedback: string[] = [];
+        const found = { entities: { select: () => [testEntity()] } } satisfies TestCommandHostOverrides;
+        expect(run('execute if entity @e', found, { feedback }).results).toEqual([1]);
+        expect(feedback).toEqual(['Test passed']);
+        // Java's `commands.execute.conditional.fail`, so a command block counts no success.
+        expect(() => run('execute unless entity @e', found)).toThrow('Test failed');
+        expect(() => run('execute if entity @e', { entities: { select: () => [] } })).toThrow('Test failed');
     });
 
     it('matches `if function` on the return value, not on the lines that ran', () => {
@@ -2289,7 +2351,7 @@ describe('/execute as a real subcommand chain', () => {
             data: { runFunction: () => ({ result: 1, matched: true }) }
         } satisfies TestCommandHostOverrides;
 
-        expect(run('execute if function mypack:work', ran).results).toEqual([0]);
+        expect(() => run('execute if function mypack:work', ran)).toThrow('Test failed');
         expect(run('execute if function mypack:work', returned).results).toEqual([1]);
         expect(run('execute unless function mypack:work', ran).results).toEqual([1]);
     });
@@ -2464,12 +2526,17 @@ describe('/recipe', () => {
     const recipe = (line: string, changes: readonly { player: string; recipes: number }[]) => {
         const feedback: string[] = [];
         const errors: string[] = [];
-        const { results } = run(
-            line,
-            { server: { recipes: () => changes } },
-            { entity: testEntity({ name: 'Steve' }), feedback, errors }
-        );
-        return { results, feedback, errors };
+        try {
+            const { results } = run(
+                line,
+                { server: { recipes: () => changes } },
+                { entity: testEntity({ name: 'Steve' }), feedback, errors }
+            );
+            return { results, feedback, errors };
+        } catch (error) {
+            if (!(error instanceof CommandSyntaxException)) throw error;
+            return { results: [], feedback, errors: [...errors, error.getMessage()] };
+        }
     };
 
     it("counts recipes and names the player when one player's book changed", () => {
@@ -2495,5 +2562,52 @@ describe('/recipe', () => {
             'No new recipes were learned'
         ]);
         expect(recipe('recipe take @s minecraft:torch', []).errors).toEqual(['No recipes could be forgotten']);
+    });
+});
+
+describe('a Java form the host has no executor for', () => {
+    it('fails, so a command block or `execute store success` counts no success', () => {
+        const errors: string[] = [];
+        expect(() =>
+            run('scoreboard players display name @s goals', { entities: { select: () => [testEntity()] } }, { errors })
+        ).toThrow("The Java form '/scoreboard players display name <targets> <objective>' has no host implementation.");
+        expect(errors).toEqual([]);
+    });
+});
+
+describe('/setblock that places nothing', () => {
+    it("fails with Java's commands.setblock.failed in Java's tree", () => {
+        const feedback: string[] = [];
+        expect(() => run('setblock 0 0 0 minecraft:air', { world: { setBlock: () => false } }, { feedback })).toThrow(
+            'Could not set the block'
+        );
+        expect(feedback).toEqual([]);
+    });
+
+    it("fails with BDS's commands.setblock.noChange in Bedrock's tree", () => {
+        expect(() => run('setblock 0 0 0 air', { world: { setBlock: () => false } }, { dialect: 'bedrock' })).toThrow(
+            "The block couldn't be placed"
+        );
+    });
+});
+
+describe('/execute in a dimension the host does not have', () => {
+    it("fails with Java's argument.dimension.invalid instead of running in the Overworld", () => {
+        const said: string[] = [];
+        const say = {
+            server: {
+                listPlayers: () => [testEntity()],
+                sendMessage: (_t: unknown, _k: unknown, text: string) => said.push(text)
+            }
+        };
+        expect(() => run('execute in minecraft:overword run say hi', say)).toThrow(
+            "Unknown dimension 'minecraft:overword'"
+        );
+        expect(() => run('execute if dimension minecraft:overword', say)).toThrow(
+            "Unknown dimension 'minecraft:overword'"
+        );
+        expect(said).toEqual([]);
+        run('execute in minecraft:the_nether run say hi', say);
+        expect(said).toHaveLength(1);
     });
 });
