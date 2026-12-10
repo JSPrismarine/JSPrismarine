@@ -202,7 +202,8 @@ static double lattice_corner(Program *p, Lattice *l, int32_t input, int32_t cx, 
 
 /*
  * An interpolated node sampled per block: compile.ts's sampleAt, which interpolates the cell's
- * corners along x, then y, then z with weights step / size. The cell walk's buffers use
+ * corners along x, then y, then z with weights step / size, or in 26.4's `upscale` weights when
+ * the record's fifth word is set. The cell walk's buffers use
  * fillCell's order instead, which can differ in the last bits, so the TypeScript keeps a
  * sampler whose context has buffers on on its closure.
  */
@@ -235,6 +236,17 @@ static double interpolated(Program *p, const int32_t *r, double x, double y, dou
         l->cell_z = cz;
     }
     const double *k = l->corners;
+    if (r[4]) {
+        /* 26.4's `upscale`, PolymorphicUpscaler.upscaleValue: x, then z, then y, each weighed. */
+        const double ax = F((double)x_in / size_xz), bx = F(1 - ax);
+        const double az = F((double)z_in / size_xz), bz = F(1 - az);
+        const double ay = F((double)y_in / size_y), by = F(1 - ay);
+        const double y0z0 = weigh_f(bx, ax, k[0], k[1]);
+        const double y1z0 = weigh_f(bx, ax, k[2], k[3]);
+        const double y0z1 = weigh_f(bx, ax, k[4], k[5]);
+        const double y1z1 = weigh_f(bx, ax, k[6], k[7]);
+        return weigh_f(by, ay, weigh_f(bz, az, y0z0, y0z1), weigh_f(bz, az, y1z0, y1z1));
+    }
     const double alpha_x = F((double)x_in / size_xz);
     const double p0 = F(k[0] + F(alpha_x * F(k[1] - k[0])));
     const double p1 = F(k[2] + F(alpha_x * F(k[3] - k[2])));
@@ -453,7 +465,7 @@ static int validate(const Program *p) {
             case OP_BLEND_DENSITY: ok = node_ok(p, r[1]); break;
             case OP_INTERPOLATED:
                 ok = node_ok(p, r[1]) && constants_ok(p, r[2], 2) && cache_ok(p, r[3]) && p->constants[r[2]] >= 1 &&
-                     p->constants[r[2] + 1] >= 1;
+                     p->constants[r[2] + 1] >= 1 && (r[4] == 0 || r[4] == 1);
                 break;
             default: ok = 0;
         }

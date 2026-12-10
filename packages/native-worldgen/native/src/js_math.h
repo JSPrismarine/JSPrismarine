@@ -10,6 +10,14 @@
 
 #define F(v) ((double)(float)(v))
 
+/*
+ * Java 26.4's Upscaler.Coefficients.Linear.multiply, math.ts's weighF: (1 - a) * from + a * to with
+ * each product rounded to a float, given 1 - a and a. It can differ from a lerp in the last bit.
+ */
+static inline double weigh_f(double weight_from, double weight_to, double from, double to) {
+    return F(F(weight_from * from) + F(weight_to * to));
+}
+
 /* JavaScript's Math.min: NaN wins, and -0 is below +0. */
 static inline double js_min(double a, double b) {
     if (a != a || b != b) return NAN;

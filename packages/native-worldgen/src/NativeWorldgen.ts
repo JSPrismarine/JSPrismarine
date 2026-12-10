@@ -6,7 +6,7 @@ import { NativeWorldgenErrors } from '@jsprismarine/errors/native-worldgen';
 import { locateLibrary } from './library';
 
 /** The interface version this binding speaks; it must equal the library's `JWG_ABI_VERSION`. */
-export const ABI_VERSION = 2;
+export const ABI_VERSION = 3;
 
 /** The doubles each layer takes in the parameters `jwg_stack_create` reads. */
 const LAYER_PARAMS = 6;

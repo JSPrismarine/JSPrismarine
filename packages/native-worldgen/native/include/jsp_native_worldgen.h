@@ -88,7 +88,7 @@ JWG_EXPORT double jwg_climate_find(
 #endif
 
 /* The interface version; the binding refuses a library that answers another. */
-#define JWG_ABI_VERSION 2
+#define JWG_ABI_VERSION 3
 
 /*
  * The number of doubles per layer in jwg_stack_create's params: x, y and z offsets, frequency,
