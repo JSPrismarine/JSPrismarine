@@ -19,6 +19,15 @@ import sources from '../sources.json' with { type: 'json' };
  */
 export const defaultProtocolVersion: number = sources.bds.defaultProtocolVersion;
 
+/** What `sources.json` pins for each Bedrock Dedicated Server, read through the field every entry has. */
+const pinnedBds: Readonly<Record<string, { readonly minecraftVersion: string }>> = sources.bds.versions;
+
+/**
+ * The game version of the default protocol's Bedrock Dedicated Server, such as `1.26.70`, which a
+ * server of the default protocol reports itself as.
+ */
+export const defaultMinecraftVersion: string = pinnedBds[String(defaultProtocolVersion)]?.minecraftVersion ?? '';
+
 /** The `bds/` cache folder of the default Bedrock Dedicated Server, such as `v2225`. */
 export const defaultBdsCacheFolder: string = `v${defaultProtocolVersion}`;
 

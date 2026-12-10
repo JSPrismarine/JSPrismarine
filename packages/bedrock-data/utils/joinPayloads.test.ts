@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { creative_groups, creativeitems, entity_identifiers, item_components, item_table } from '../src/index.ts';
 import { entity_identifiers as entity_identifiers_2193, item_table as item_table_2193 } from '../src/v2193.ts';
-import { entity_identifiers as entity_identifiers_2259 } from '../src/v2259.ts';
+import { entity_identifiers as entity_identifiers_2225 } from '../src/v2225.ts';
 import {
     assertActorIdentifiers,
     JOIN_PACKET_IDS,
@@ -102,7 +102,7 @@ describe('the tables generated from the default capture', () => {
 
     it.each([
         ['v2193', entity_identifiers_2193],
-        ['v2259', entity_identifiers_2259]
+        ['v2225', entity_identifiers_2225]
     ])('replay the actor list the %s server sent, not the default one', (version, published) => {
         const captured = readWirePayload(join(jsp, version), JOIN_PACKET_IDS.availableActorIdentifiers);
 

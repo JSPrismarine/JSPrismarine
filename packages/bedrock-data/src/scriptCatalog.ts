@@ -8,19 +8,19 @@
  * Each table is a capture under `src/jsp/v<protocol>/bedrock/`, written by
  * `pnpm --filter @jsprismarine/bedrock-data run dump:bedrock --pass dump`.
  */
-import blockFactsTable from './jsp/v2225/bedrock/block-facts.json';
-import blockLiquidFlowTable from './jsp/v2225/bedrock/block-liquid-flow.json';
-import blockStatesTable from './jsp/v2225/bedrock/block-states.json';
-import blockTypesTable from './jsp/v2225/bedrock/block-types.json';
-import effectsTable from './jsp/v2225/bedrock/effects.json';
-import enchantmentConflictsTable from './jsp/v2225/bedrock/enchantment-conflicts.json';
-import enchantmentItemsTable from './jsp/v2225/bedrock/enchantment-items.json';
-import enchantmentsTable from './jsp/v2225/bedrock/enchantments.json';
-import itemsTable from './jsp/v2225/bedrock/items.json';
-import potionDataTable from './jsp/v2225/bedrock/potion-data.json';
-import potionDeliveriesTable from './jsp/v2225/bedrock/potion-deliveries.json';
-import potionStacksTable from './jsp/v2225/bedrock/potion-stacks.json';
-import potionsTable from './jsp/v2225/bedrock/potions.json';
+import blockFactsTable from './jsp/v2259/bedrock/block-facts.json';
+import blockLiquidFlowTable from './jsp/v2259/bedrock/block-liquid-flow.json';
+import blockStatesTable from './jsp/v2259/bedrock/block-states.json';
+import blockTypesTable from './jsp/v2259/bedrock/block-types.json';
+import effectsTable from './jsp/v2259/bedrock/effects.json';
+import enchantmentConflictsTable from './jsp/v2259/bedrock/enchantment-conflicts.json';
+import enchantmentItemsTable from './jsp/v2259/bedrock/enchantment-items.json';
+import enchantmentsTable from './jsp/v2259/bedrock/enchantments.json';
+import itemsTable from './jsp/v2259/bedrock/items.json';
+import potionDataTable from './jsp/v2259/bedrock/potion-data.json';
+import potionDeliveriesTable from './jsp/v2259/bedrock/potion-deliveries.json';
+import potionStacksTable from './jsp/v2259/bedrock/potion-stacks.json';
+import potionsTable from './jsp/v2259/bedrock/potions.json';
 
 /** A block state's value, as the Script API gives one. */
 export type ScriptStateValue = string | number | boolean;
