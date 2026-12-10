@@ -530,6 +530,8 @@
         "DriedGhastBlock.getStateForPlacement": "net/minecraft/world/level/block/DriedGhastBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "DropExperienceEntityBlock.spawnAfterBreak": "net/minecraft/world/level/block/DropExperienceEntityBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;ZLnet/minecraft/world/entity/Entity;)V",
         "Drowned.finalizeSpawn": "net/minecraft/world/entity/monster/zombie/Drowned.finalizeSpawn(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;Lnet/minecraft/world/entity/SpawnGroupData;)Lnet/minecraft/world/entity/SpawnGroupData;",
+        "Drowned$DrownedGoToBeachGoal.canUse": "net/minecraft/world/entity/monster/zombie/Drowned$DrownedGoToBeachGoal.canUse()Z",
+        "Drowned$DrownedGoToBeachGoal.isValidTarget": "net/minecraft/world/entity/monster/zombie/Drowned$DrownedGoToBeachGoal.isValidTarget(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "DyeColor.$VALUES": "net/minecraft/world/item/DyeColor.$VALUES",
         "DyeColor.BLACK": "net/minecraft/world/item/DyeColor.BLACK",
         "DyeItem.tryApplyToSign": "net/minecraft/world/item/DyeItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z",
@@ -737,6 +739,7 @@
         "HugeMushroomBlock.getStateForPlacement": "net/minecraft/world/level/block/HugeMushroomBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "HugeMushroomBlock.updateShape": "net/minecraft/world/level/block/HugeMushroomBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "HurtBySensor.doTick": "net/minecraft/world/entity/ai/sensing/HurtBySensor.doTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;)V",
+        "IcicleBlock.getStateForPlacement": "net/minecraft/world/level/block/IcicleBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Identifier.bySeparator": "net/minecraft/resources/Identifier.bySeparator(Ljava/lang/String;C)Lnet/minecraft/resources/Identifier;",
         "Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;": "net/minecraft/resources/Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;",
         "IglooPieces$IglooPiece.postProcess": "net/minecraft/world/level/levelgen/structure/structures/IglooPieces$IglooPiece.postProcess(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/core/BlockPos;)V",
@@ -911,6 +914,7 @@
         "Mob.createMobAttributes": "net/minecraft/world/entity/Mob.createMobAttributes()Lnet/minecraft/world/entity/ai/attributes/AttributeSupplier$Builder;",
         "Mob.getControllingPassenger": "net/minecraft/world/entity/Mob.getControllingPassenger()Lnet/minecraft/world/entity/LivingEntity;",
         "Mob.getMaxHeadYRot": "net/minecraft/world/entity/Mob.getMaxHeadYRot()I",
+        "Mob.isWithinHome(Lnet/minecraft/core/BlockPos;)Z": "net/minecraft/world/entity/Mob.isWithinHome(Lnet/minecraft/core/BlockPos;)Z",
         "Mob.updateControlFlags": "net/minecraft/world/entity/Mob.updateControlFlags()V",
         "MobEffectInstance.endsWithin": "net/minecraft/world/effect/MobEffectInstance.endsWithin(I)Z",
         "MobEffectInstance.STREAM_CODEC": "net/minecraft/world/effect/MobEffectInstance.STREAM_CODEC",
@@ -918,7 +922,16 @@
         "MossyCarpetBlock.canSupportAtFace": "net/minecraft/world/level/block/MossyCarpetBlock.canSupportAtFace(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
         "MossyCarpetBlock.getStateForPlacement": "net/minecraft/world/level/block/MossyCarpetBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "MossyCarpetBlock.getUpdatedState": "net/minecraft/world/level/block/MossyCarpetBlock.getUpdatedState(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Z)Lnet/minecraft/world/level/block/state/BlockState;",
+        "MoveToBlockGoal.acceptedDistance": "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.acceptedDistance()D",
+        "MoveToBlockGoal.canContinueToUse": "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.canContinueToUse()Z",
+        "MoveToBlockGoal.canUse": "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.canUse()Z",
+        "MoveToBlockGoal.findNearestBlock": "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.findNearestBlock()Z",
+        "MoveToBlockGoal.GIVE_UP_TICKS": "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.GIVE_UP_TICKS",
         "MoveToBlockGoal.nextStartTick(Lnet/minecraft/world/entity/PathfinderMob;)I": "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.nextStartTick(Lnet/minecraft/world/entity/PathfinderMob;)I",
+        "MoveToBlockGoal.shouldRecalculatePath": "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.shouldRecalculatePath()Z",
+        "MoveToBlockGoal.start": "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.start()V",
+        "MoveToBlockGoal.STAY_TICKS": "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.STAY_TICKS",
+        "MoveToBlockGoal.tick": "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.tick()V",
         "MoveToSkySeeingSpot.hasNoBlocksAbove": "net/minecraft/world/entity/ai/behavior/MoveToSkySeeingSpot.hasNoBlocksAbove(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/core/BlockPos;)Z",
         "MoveToTargetSink.MAX_COOLDOWN_BEFORE_RETRYING": "net/minecraft/world/entity/ai/behavior/MoveToTargetSink.MAX_COOLDOWN_BEFORE_RETRYING",
         "MoveToTargetSink.tryComputePath": "net/minecraft/world/entity/ai/behavior/MoveToTargetSink.tryComputePath(Lnet/minecraft/world/entity/Mob;Lnet/minecraft/world/entity/ai/memory/WalkTarget;J)Z",
@@ -1350,6 +1363,7 @@
         "SpeleothemBlock.isFreeHangingStalactite": "net/minecraft/world/level/block/SpeleothemBlock.isFreeHangingStalactite(Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "SpeleothemBlock.isSpeleothemWithDirection": "net/minecraft/world/level/block/SpeleothemBlock.isSpeleothemWithDirection(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;)Z",
         "SpeleothemBlock.isStalactiteStartPos": "net/minecraft/world/level/block/SpeleothemBlock.isStalactiteStartPos(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "SpeleothemBlock.isStalagmiteStartPos": "net/minecraft/world/level/block/SpeleothemBlock.isStalagmiteStartPos(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "SpeleothemBlock.isUnmergedTipWithDirection": "net/minecraft/world/level/block/SpeleothemBlock.isUnmergedTipWithDirection(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;)Z",
         "SpeleothemBlock.isValidSpeleothemPlacement": "net/minecraft/world/level/block/SpeleothemBlock.isValidSpeleothemPlacement(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
         "SpeleothemBlock.onProjectileHit": "net/minecraft/world/level/block/SpeleothemBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
@@ -3448,9 +3462,36 @@
             "26.3": "sha256:a678189ab229ac5e25b0390282269381c66afde6b4808d08e12fca41007648f1",
             "26.4": "sha256:a678189ab229ac5e25b0390282269381c66afde6b4808d08e12fca41007648f1"
         },
+        "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.acceptedDistance()D": {
+            "26.4": "sha256:f1e48ae85cfe005a476b2ab67d1b866a3a7af8dba803dca6c92188607b4a9ca4"
+        },
+        "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.canContinueToUse()Z": {
+            "26.4": "sha256:e743b4b3ee54edea98ec039630365cda40da53f85c9c4b4185630cd7e28b829e"
+        },
+        "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.canUse()Z": {
+            "26.4": "sha256:e48906a10635ccd28c2ca0f24e60752b9a14c0314454b1f78bd411a91e0eb719"
+        },
+        "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.findNearestBlock()Z": {
+            "26.4": "sha256:f4aba6f40a68ba2ee072e11f96664dd749a9ebcacd7e8822209eb2e685bc98c7"
+        },
+        "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.GIVE_UP_TICKS": {
+            "26.4": "sha256:db3320913a17928c7895d86484c4033d30cc862a959b0dc78591bb2369ef1a8e"
+        },
         "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.nextStartTick(Lnet/minecraft/world/entity/PathfinderMob;)I": {
             "26.3": "sha256:a0ed13b3ccc2ec2e194667d6bff34fb0be8f53d3efc2280f7fbb008cc4aa70bb",
             "26.4": "sha256:a0ed13b3ccc2ec2e194667d6bff34fb0be8f53d3efc2280f7fbb008cc4aa70bb"
+        },
+        "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.shouldRecalculatePath()Z": {
+            "26.4": "sha256:39cf767a2f3406f19e0d738011a6fb35434c2681261012f0622f425916be80c5"
+        },
+        "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.start()V": {
+            "26.4": "sha256:c07763f04559c0630fdfc5dad66a0f75f1ea0e1390149484afd9b7e66faba93c"
+        },
+        "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.STAY_TICKS": {
+            "26.4": "sha256:32b5cc1c94a4d44e0b7ceae9657cd5c02019f55494646bbb194aa0bd97003a82"
+        },
+        "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.tick()V": {
+            "26.4": "sha256:8e372dce1cddbaf310592919707fccda172c61dc0ee0edd66680708dd14ddd72"
         },
         "net/minecraft/world/entity/ai/goal/OfferFlowerGoal.canUse()Z": {
             "26.3": "sha256:7aac50765aade450658e99deb2c0a53e10dec21a1a12fc078c519fa98b12da8d",
@@ -4419,6 +4460,9 @@
             "26.3": "sha256:19095805e9d3e757c953003a26eb3fc6f8d52aab6c75f9e4ede45319acfae76e",
             "26.4": "sha256:19095805e9d3e757c953003a26eb3fc6f8d52aab6c75f9e4ede45319acfae76e"
         },
+        "net/minecraft/world/entity/Mob.isWithinHome(Lnet/minecraft/core/BlockPos;)Z": {
+            "26.4": "sha256:3d471b5b3db909da97b39d3a267391a52cb68c9250c84832807c1d982d1869ea"
+        },
         "net/minecraft/world/entity/Mob.updateControlFlags()V": {
             "26.3": "sha256:f0465679dac7df579bbe70b6d1dfb7ca9d34d909ec21d0798bdfae97f720d3fd",
             "26.4": "sha256:f0465679dac7df579bbe70b6d1dfb7ca9d34d909ec21d0798bdfae97f720d3fd"
@@ -4762,6 +4806,12 @@
         "net/minecraft/world/entity/monster/zombie/Drowned.finalizeSpawn(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;Lnet/minecraft/world/entity/SpawnGroupData;)Lnet/minecraft/world/entity/SpawnGroupData;": {
             "26.3": "sha256:1677527a4f0f968b337903a867d32a3373617094bc3db74fb3fc9dd4e97c45d1",
             "26.4": "sha256:1677527a4f0f968b337903a867d32a3373617094bc3db74fb3fc9dd4e97c45d1"
+        },
+        "net/minecraft/world/entity/monster/zombie/Drowned$DrownedGoToBeachGoal.canUse()Z": {
+            "26.4": "sha256:738421c4958fb4620a1f14abcb84952d0114f4d01429f0a984452f8e40607a9f"
+        },
+        "net/minecraft/world/entity/monster/zombie/Drowned$DrownedGoToBeachGoal.isValidTarget(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.4": "sha256:f324ac94d0efc44949d1c4f7ad7e1fc0420fb85e05a7b03ebd2a3ec82ca9f47c"
         },
         "net/minecraft/world/entity/monster/zombie/Zombie.canBreakDoors()Z": {
             "26.3": "sha256:86db9571d0dc26a14c24192c780f5945ec1b2ef934a793a9e29f4f6591a642ae",
@@ -6309,6 +6359,9 @@
             "26.3": "sha256:0cc7d0d70da0bc31b85f194cbc00c63be07ff57381730a8d672469bf6fa17374",
             "26.4": "sha256:0cc7d0d70da0bc31b85f194cbc00c63be07ff57381730a8d672469bf6fa17374"
         },
+        "net/minecraft/world/level/block/IcicleBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.4": "sha256:bc9ac89a13b939b85f492b2af7ce55fd976f1fd04e65ffd6b6729272b9975a72"
+        },
         "net/minecraft/world/level/block/InfestedBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V": {
             "26.3": "sha256:b836160da0b0f98d860e243ca9b4bfd552e74b07efe378e6ff18c8b4eac77116"
         },
@@ -6812,6 +6865,9 @@
         "net/minecraft/world/level/block/SpeleothemBlock.isStalactiteStartPos(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:bb30f32b40e51e8a754a5525b3a4ab11035ac0dfc096f1bf6de7ccc313126278",
             "26.4": "sha256:bb30f32b40e51e8a754a5525b3a4ab11035ac0dfc096f1bf6de7ccc313126278"
+        },
+        "net/minecraft/world/level/block/SpeleothemBlock.isStalagmiteStartPos(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.4": "sha256:9bd5400687602334df4ea55caa3c92c5c8c9b14cbcb7860f2604f50e9757c95a"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.isUnmergedTipWithDirection(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;)Z": {
             "26.3": "sha256:1ecf956705ee22841e2ea8dcc71d3cdb54d36b836c38ecd288a35efa35b29451",
