@@ -23,6 +23,7 @@ import {
     ChatSessionUpdate,
     ChangeGameMode,
     ChangeDifficultyServerbound,
+    LockDifficulty,
     ClientCommand,
     ContainerButtonClick,
     ContainerSlotStateChanged,
@@ -450,6 +451,10 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
         kind: 'setDifficulty',
         difficulty: ((difficulty % JAVA_DIFFICULTIES) + JAVA_DIFFICULTIES) % JAVA_DIFFICULTIES
     })),
+    // The options screen's difficulty lock, which the handler applies only for a player who may
+    // run `/difficulty`.
+    // @javaSee ServerGamePacketListenerImpl.handleLockDifficulty
+    intentHandler(LockDifficulty, ({ locked }) => ({ kind: 'lockDifficulty', locked })),
     intentHandler(SetCarriedItem, ({ slot }) => javaHotbarIntentOf(slot)),
     intentHandler(SetCreativeModeSlot, (stack, { connection, services }) =>
         javaCreativeSlotIntentOf(stack, services.itemsOf(connection.protocol), services.options.customItems)

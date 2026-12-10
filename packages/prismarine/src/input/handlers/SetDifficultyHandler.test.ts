@@ -30,7 +30,8 @@ const setup = (permissions: string[]) => {
         log: stub<HandlerLog>({ debug: (...message) => void logged.push(String(message[0] ?? '')) }),
         config: {
             getDifficulty: () => Difficulty.NORMAL,
-            setDifficulty: (difficulty) => void set.push(difficulty)
+            setDifficulty: (difficulty) => void set.push(difficulty),
+            isDifficultyLocked: () => false
         },
         services: {
             permissions: stub<PermissionManager>({ can: canExecute }),

@@ -2755,9 +2755,9 @@ export class JavaPresenter implements SessionPresenter {
         this.send(GameEvent, { event: THUNDER_LEVEL_CHANGE, value: to === 'thunder' ? 1 : 0 });
     }
 
-    /** Sends `Change Difficulty`; Bedrock numbers the difficulties as Java does, and none is locked. */
-    public async showDifficulty(difficulty: Difficulty): Promise<void> {
-        this.send(ChangeDifficulty, { difficulty, locked: false });
+    /** Sends `Change Difficulty`; Bedrock numbers the difficulties as Java does. */
+    public async showDifficulty(difficulty: Difficulty, locked: boolean): Promise<void> {
+        this.send(ChangeDifficulty, { difficulty, locked });
     }
 
     /** Sends `Set Default Spawn Position`, which the client's compass points to. */

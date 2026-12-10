@@ -246,7 +246,7 @@ export const showLevelState = async (server: Server, session: PlayerSession): Pr
     const control = server.getTickControl();
     const spawn = await overworldSpawnOf(world);
     await Promise.all([
-        session.presenter.showDifficulty(server.getConfig().getDifficulty()),
+        session.presenter.showDifficulty(server.getConfig().getDifficulty(), server.getConfig().isDifficultyLocked()),
         session.presenter.showWorldSpawn({
             dimension: { id: Dimensions.Overworld.id, bedrockId: Dimensions.Overworld.bedrockId },
             position: { x: Math.floor(spawn.getX()), y: Math.floor(spawn.getY()), z: Math.floor(spawn.getZ()) },

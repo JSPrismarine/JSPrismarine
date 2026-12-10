@@ -665,6 +665,15 @@ describe('config', () => {
             expect(reopened.getMotd()).toBe('Written first');
         });
 
+        it('writes the difficulty an options screen picked along with its lock', async () => {
+            config.setDifficulty(Difficulty.HARD);
+            await config.setDifficultyLocked(true);
+
+            const reopened = new Config();
+            await reopened.enable();
+            expect([reopened.getDifficulty(), reopened.isDifficultyLocked()]).toEqual([Difficulty.HARD, true]);
+        });
+
         it('finishes a queued write before it is disabled', async () => {
             void config.setGamemode(Gametype.ADVENTURE, true);
             await config.disable();

@@ -172,6 +172,8 @@ export interface ConfigFile {
     gamemode?: string;
     /** How dangerous the monsters are. */
     difficulty?: ConfigDifficulty;
+    /** Whether the difficulty is locked, so a player's options screen cannot change it. `/difficulty` still can. */
+    'difficulty-locked'?: boolean;
     /** The message shown in the server list. */
     motd?: string;
     /** How far players see, in chunks. @minimum 0 */
@@ -363,6 +365,7 @@ export const CONFIG_KEY_ORDER = [
     'max-players',
     'gamemode',
     'difficulty',
+    'difficulty-locked',
     'motd',
     'view-distance',
     'preload-radius',

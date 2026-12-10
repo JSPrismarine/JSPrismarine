@@ -147,6 +147,8 @@ export interface IntentPayloads {
     readonly setViewDistance: { readonly radius: number; readonly maxRadius: number };
     /** The player picked the server's difficulty, as a `Difficulty` id or any number a client sent. */
     readonly setDifficulty: { readonly difficulty: number };
+    /** The player locked the server's difficulty from its options screen, or asked to unlock it. */
+    readonly lockDifficulty: { readonly locked: boolean };
     /** The player picked a game mode for itself, as a `Gametype` id or any number a client sent. */
     readonly changeGameMode: { readonly gamemode: number };
     /**
@@ -545,6 +547,8 @@ export const Intents = {
     changeGameMode: { lane: 'input' },
     // Writes the server's difficulty, which every player is shown.
     setDifficulty: { lane: 'input' },
+    // Writes the difficulty's lock, which every player is shown.
+    lockDifficulty: { lane: 'input' },
     requestAbility: { lane: 'input' },
     // Completes a held world change.
     finishCredits: { lane: 'input' },
