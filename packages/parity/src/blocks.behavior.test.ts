@@ -38,7 +38,12 @@ import { blockProperties } from '@jsprismarine/blocks/components';
 import { faceOccludesIn } from '@jsprismarine/blocks/geometry';
 import { behaviorFor } from '@jsprismarine/blocks';
 import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
-import { bedrockBlockEntityDyeIndexOf, bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
+import {
+    bedrockBlockEntityDyeIndexOf,
+    bedrockBlockStateToJava,
+    javaBlockStateToBedrock,
+    javaEntityTypeToBedrock
+} from '@jsprismarine/mapping';
 import type { SupportType } from '@jsprismarine/mapping';
 import { blocksTable } from '@jsprismarine/mapping/tables';
 import { blockLootTableOf } from '@jsprismarine/prismarine/block/blockLoot';
@@ -810,6 +815,74 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
             if (left('minecraft:ravager', true)) return 'a ravager walked through it and left it';
             if (!left('minecraft:zombie', true)) return 'a zombie broke it';
             return left('minecraft:ravager', false) ? undefined : 'a ravager broke it with mobGriefing off';
+        }
+    },
+    {
+        name: 'brittle-ice-cracks',
+        java: 'Brittle ice cracks a stage under an entity standing on it, at most once per 24-tick tick it schedules, with the crack sound, then breaks into air with no drop and cracks the brittle ice around it. A player always cracks it, a living entity in #minecraft:does_not_break_brittle_ice never does, and anything else only while mobGriefing holds. Walking into it is not standing on it.',
+        reference:
+            'Java BrittleIceBlock.stepOn, shouldEntityIncreaseCracking, melt and getTickDelay, CrackingIceBlock.slightlyMelt and propagateMelting, and the does_not_break_brittle_ice entity type tag; issue #4270',
+        subjects: () => named('minecraft:brittle_ice'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const content = serverContent();
+            const holdsUp = new Set(
+                content.tags.members('entity_type', 'minecraft:does_not_break_brittle_ice').flatMap((javaId) => {
+                    const mapping = javaEntityTypeToBedrock(javaId);
+                    return mapping.kind === 'mapped' || mapping.kind === 'passthrough' ? [mapping.bedrock] : [];
+                })
+            );
+            const [heldUp] = [...holdsUp];
+            if (heldUp === undefined) return 'Java tags no entity the server runs as one brittle ice holds up';
+            const east = { ...ORIGIN, x: ORIGIN.x + 1 };
+            const ice = (griefing: boolean) => {
+                const harness = bind(subject);
+                const queued = new Set<string>();
+                const keyOf = ({ x, y, z }: BlockPosition) => `${x},${y},${z}`;
+                const scheduleTick = harness.dimension.scheduleTick.bind(harness.dimension);
+                Object.assign(harness.dimension, {
+                    mobGriefing: () => griefing,
+                    isLivingEntity: (identifier: string) => isJavaLivingEntity(identifier, content.entities.javaStats),
+                    hasEntityTag: (identifier: string, tag: string) =>
+                        tag === 'minecraft:does_not_break_brittle_ice' && holdsUp.has(identifier),
+                    hasScheduledTick: (at: BlockPosition) => queued.has(keyOf(at)),
+                    scheduleTick: (at: BlockPosition, delay: number) => {
+                        queued.add(keyOf(at));
+                        scheduleTick(at, delay);
+                    }
+                });
+                harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+                return { harness, runTicks: () => queued.clear() };
+            };
+            const age = (harness: FamilyHarness, at: BlockPosition = ORIGIN) => harness.dimension.stateAt(at, 'age');
+            const on = (identifier: string) => ({ identifier, position: ORIGIN });
+
+            const { harness, runTicks } = ice(false);
+            harness.dimension.set(east, subject.bedrock, subject.states);
+            harness.stepOn(ORIGIN);
+            if (age(harness) !== 0) return 'a player walking into it cracked it';
+            harness.standOn(ORIGIN, on(heldUp));
+            if (age(harness) !== 0) return `${heldUp} standing on it cracked it`;
+            harness.standOn(ORIGIN, on('minecraft:zombie'));
+            if (age(harness) !== 0) return 'a zombie cracked it with mobGriefing off';
+            for (const stage of [1, 2, 3]) {
+                harness.standOn(ORIGIN);
+                if (age(harness) !== stage) return `a player standing on it did not crack it to age ${stage}`;
+                if (harness.dimension.scheduled.at(-1)?.delay !== 24) return 'its crack scheduled no 24-tick tick';
+                harness.standOn(ORIGIN);
+                if (age(harness) !== stage) return 'it cracked again before its scheduled tick ran';
+                runTicks();
+            }
+            if (harness.dimension.sounds.filter((sound) => sound.name === 'block.brittle_ice.crack').length !== 3)
+                return 'its three cracks did not each play block.brittle_ice.crack';
+            harness.standOn(ORIGIN);
+            if (harness.dimension.identifierAt(ORIGIN) !== 'minecraft:air') return 'it held after its last stage';
+            if (harness.dimension.drops.length > 0) return 'it dropped something as it broke';
+            if (age(harness, east) !== 1) return 'it broke without cracking the brittle ice beside it';
+
+            const griefed = ice(true).harness;
+            griefed.standOn(ORIGIN, on('minecraft:zombie'));
+            return age(griefed) === 1 ? undefined : 'a zombie did not crack it with mobGriefing on';
         }
     },
     {
@@ -3212,6 +3285,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'pressure-plate-trigger': ['entity-contact', 'scheduled-tick'],
     'arrow-holds-button': ['entity-contact'],
     'ravager-tramples-crops': ['entity-contact'],
+    'brittle-ice-cracks': ['entity-contact', 'scheduled-tick', 'drops'],
     'pressure-plate-sensitivity': ['entity-contact'],
     'pressure-plate-needs-ground': ['support'],
     'detector-rail-trigger': ['entity-contact', 'scheduled-tick'],
