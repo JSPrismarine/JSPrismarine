@@ -31,7 +31,14 @@ import {
     torchFamily
 } from './furniture';
 import { commandBlockFamily } from './commandBlock';
-import { concretePowderFamily, dripstoneFamily, iceFamily, snowFamily, soilFamily } from './ground';
+import {
+    brittleIceFamily,
+    concretePowderFamily,
+    dripstoneFamily,
+    iceFamily,
+    snowFamily,
+    soilFamily
+} from './ground';
 import { doorFamily, fenceGateFamily, trapdoorFamily } from './openable';
 import {
     bambooFamily,
@@ -93,6 +100,7 @@ export const VANILLA_BLOCK_FAMILIES: readonly BlockFamily[] = [
     soilFamily,
     concretePowderFamily,
     iceFamily,
+    brittleIceFamily,
     snowFamily,
     dripstoneFamily,
     containerFamily,

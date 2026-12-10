@@ -37,10 +37,14 @@ describe('behaviorFor', () => {
         expect(behaviorFor('minecraft:frosted_ice')).toBe('jsprismarine:ice');
     });
 
-    it('breaks packed, blue and brittle ice as glass breaks, with no water left behind', () => {
-        for (const name of ['packed_ice', 'blue_ice', 'brittle_ice']) {
+    it('breaks packed and blue ice as glass breaks, with no water left behind', () => {
+        for (const name of ['packed_ice', 'blue_ice']) {
             expect(behaviorFor(`minecraft:${name}`)).toBe(behaviorFor('minecraft:glass'));
         }
+    });
+
+    it('gives brittle ice a family of its own, apart from ice that melts to water', () => {
+        expect(behaviorFor('minecraft:brittle_ice')).toBe('jsprismarine:brittle_ice');
     });
 
     it('gives the ice crystal the amethyst cluster family', () => {

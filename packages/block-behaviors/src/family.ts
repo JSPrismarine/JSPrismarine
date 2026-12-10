@@ -68,7 +68,13 @@ export interface FamilyHandlers {
         world: WorldActions,
         context: FamilyContext
     ) => boolean | BlockInteractResult | undefined;
+    /** An entity's box moved into the block, Java's `entityInside`. */
     readonly onStepOn?: (event: BlockStepOnEvent, world: WorldActions, context: FamilyContext) => void;
+    /**
+     * An entity on the ground stands on top of the block, each tick it stays there, Java's
+     * `Block.stepOn`. It arrives as an `onStepOn` event whose `standing` is true.
+     */
+    readonly onStandOn?: (event: BlockStepOnEvent, world: WorldActions, context: FamilyContext) => void;
     readonly onEntityFallOn?: (event: BlockEntityFallOnEvent, world: WorldActions, context: FamilyContext) => void;
     readonly onEntity?: (event: BlockEntityEvent, world: WorldActions, context: FamilyContext) => void;
     readonly onRedstoneUpdate?: (event: BlockRedstoneUpdateEvent, world: WorldActions, context: FamilyContext) => void;
@@ -108,10 +114,11 @@ export const defineFamily = (name: string, summary: string, handlers: FamilyHand
  * Whether a family implements a hook. Its placement survival check is no handler of its own: it
  * comes from the family's `onPlace` and neighbor rules.
  */
-const implementsHook = (handlers: FamilyHandlers, hook: BlockHookName): boolean =>
-    hook === 'survivesPlacement'
-        ? handlers.onNeighborChanged !== undefined || handlers.onPlace !== undefined
-        : handlers[hook] !== undefined;
+const implementsHook = (handlers: FamilyHandlers, hook: BlockHookName): boolean => {
+    if (hook === 'survivesPlacement') return handlers.onNeighborChanged !== undefined || handlers.onPlace !== undefined;
+    if (hook === 'onStepOn') return handlers.onStepOn !== undefined || handlers.onStandOn !== undefined;
+    return handlers[hook] !== undefined;
+};
 
 /** Every hook a family implements, in {@link BLOCK_HOOK_NAMES} order. */
 export const familyHooks = (family: BlockFamily): readonly BlockHookName[] =>
@@ -175,6 +182,7 @@ const bindHandlers = (handlers: FamilyHandlers, context: FamilyContext): Partial
         onTick,
         onPlayerInteract,
         onStepOn,
+        onStandOn,
         onEntityFallOn,
         onEntity,
         onRedstoneUpdate,
@@ -204,7 +212,14 @@ const bindHandlers = (handlers: FamilyHandlers, context: FamilyContext): Partial
     if (onPlayerInteract !== undefined) {
         bound.onPlayerInteract = (event) => onPlayerInteract(event, actions(event), context);
     }
-    if (onStepOn !== undefined) bound.onStepOn = (event) => onStepOn(event, actions(event), context);
+    // One Bedrock hook carries both of Java's: a box moving into the block and a body standing
+    // on it, which only the families that answer the second hear.
+    if (onStepOn !== undefined || onStandOn !== undefined) {
+        bound.onStepOn = (event) => {
+            const handler = event.standing === true ? onStandOn : onStepOn;
+            handler?.(event, actions(event), context);
+        };
+    }
     if (onEntityFallOn !== undefined) bound.onEntityFallOn = (event) => onEntityFallOn(event, actions(event), context);
     if (onEntity !== undefined) bound.onEntity = (event) => onEntity(event, actions(event), context);
     if (onRedstoneUpdate !== undefined) {

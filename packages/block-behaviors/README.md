@@ -118,7 +118,7 @@ are what lets a block behavior answer a question about the hand rather than defe
 | --- | --- |
 | Honeycomb waxes copper, an axe scrapes it | `copper`, `slab`, `double_slab`, `stairs`, `fence`, `lantern`, `door`, `trapdoor` |
 | Honeycomb seals a sign against edits | `sign` |
-| Silk touch takes glass and ice whole | `glass`, `ice` |
+| Silk touch takes glass and ice whole | `glass`, `ice`, `brittle_ice` |
 | Shears or silk touch take leaves, vines and lichens whole | `leaves`, `climbing` |
 | A bucket or a bottle fills and empties | `cauldron` |
 | Flint and steel lights it | `candle`, `furnace` (the campfire), `redstone` (TNT) |
@@ -347,8 +347,11 @@ fails when a name in `BLOCK_BEHAVIOR_NAMES` has no behavior, so the table cannot
 
 The entity runtime runs `onStepOn` on each block a body's box moves into, as Java's
 `Entity.checkInsideBlocks` calls `entityInside`, so pressure plates, detector rails and portals
-learn what is in them. A full block an entity stands on top of, such as magma, is not in its box
-and is not told.
+learn what is in them. It also runs `onStepOn` with `standing` set, every tick, on the block 0.2
+under the feet of a body on the ground, as Java's `Entity.applyEffectsFromBlocks` calls
+`Block.stepOn`. A family hears those through its `onStandOn` handler rather than `onStepOn`. Only
+`brittle_ice` has one so far, so magma, redstone ore and the sculk sensor still hear nothing from
+an entity standing on them.
 
 Every family also places: a block with a `pillar_axis` state lies along the axis of the face it was
 placed against before its family's own `onPlace` runs, as Java's `RotatedPillarBlock` does, so
@@ -393,6 +396,7 @@ basalt, deepslate, bone blocks, chains and froglights turn like logs whatever fa
 | `head` | <!-- fact:blockBehaviors.blocks.head -->7<!-- /fact --> | <!-- fact:blockBehaviors.hooks.head -->onPlace, onBreak, onNeighborChanged, survivesPlacement<!-- /fact --> | Turns a standing head toward its placer in its block entity's rotation, keeps its profile there, and pops when the block it sits on goes. |
 | `portal` | <!-- fact:blockBehaviors.blocks.portal -->6<!-- /fact --> | <!-- fact:blockBehaviors.hooks.portal -->onPlace, onNeighborChanged, onRandomTick, onTick, onPlayerInteract, onStepOn, survivesPlacement<!-- /fact --> | Lights a nether portal when fire appears inside a frame, collapses it when a frame block goes, fills a complete end portal ring, rolls the zombified piglin spawn, counts an entity down to a trip, and ages fire out. The end gateway is claimed here and has no hook; the server's travel teleports through it. Travel is the server's. |
 | `chemistry` | <!-- fact:blockBehaviors.blocks.chemistry -->5<!-- /fact --> | <!-- fact:blockBehaviors.hooks.chemistry -->none<!-- /fact --> | No hooks. The chemistry workbenches open Education Edition screens a vanilla server does not implement. |
+| `brittle_ice` | <!-- fact:blockBehaviors.blocks.brittle_ice -->1<!-- /fact --> | <!-- fact:blockBehaviors.hooks.brittle_ice -->onBreak, onStepOn<!-- /fact --> | Cracks a stage under an entity standing on it at most once every 24 ticks, breaks into air after the third and cracks the brittle ice around it, and drops itself only to a silk touch tool. |
 | `ice` | <!-- fact:blockBehaviors.blocks.ice -->2<!-- /fact --> | <!-- fact:blockBehaviors.hooks.ice -->onBreak, onRandomTick<!-- /fact --> | Melts to water on a random tick above light 12, frosted ice ages through its four stages first, and a silk touch tool takes the block itself instead of leaving water. |
 | `liquid` | <!-- fact:blockBehaviors.blocks.liquid -->5<!-- /fact --> | <!-- fact:blockBehaviors.hooks.liquid -->onPlace, onNeighborChanged, onTick, onStepOn, survivesPlacement<!-- /fact --> | Spreads on a scheduled tick at the rate its dimension sets, turns to rock where water meets lava, and shows the flame of what stands in lava. A bucket or a bottle that fills from a source is the item's behavior in `@jsprismarine/item-behaviors`. A bubble column drags down over magma, pushes up over soul sand, and turns back into water over anything else. |
 | `rail` | <!-- fact:blockBehaviors.blocks.rail -->4<!-- /fact --> | <!-- fact:blockBehaviors.hooks.rail -->onPlace, onBreak, onNeighborChanged, onTick, onStepOn, onRedstoneUpdate, onRemove, survivesPlacement<!-- /fact --> | Joins and curves into the rails around it, rises onto a rail one block higher, pops without a block below, sets rail_data_bit on the powered rails from the signal reaching them, and on a detector rail while a minecart is on it. |

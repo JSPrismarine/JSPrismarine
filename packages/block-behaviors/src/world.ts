@@ -448,6 +448,12 @@ export interface WorldActions {
      */
     isLivingEntity?(identifier: string): boolean;
     /**
+     * Whether an entity type is in a Java entity type tag, such as
+     * `minecraft:does_not_break_brittle_ice`. Absent on a world that cannot tell, where no entity
+     * is in any tag.
+     */
+    hasEntityTag?(identifier: string, tag: string): boolean;
+    /**
      * Moves an entity by an offset, as a piston carries one in front of the blocks it pushes.
      * Absent on a world that cannot move its entities, where a push leaves them standing.
      */
@@ -490,6 +496,11 @@ export interface WorldActions {
     scheduleTick(position: BlockPosition, delay: number, kind?: 'block' | 'fluid', priority?: BlockTickPriority): void;
     /** Whether this block's scheduled tick is due in the batch currently running. */
     willTickThisTick?(position: BlockPosition): boolean;
+    /**
+     * Whether a block tick is already queued at a position for the block standing there, Java's
+     * `LevelTicks.hasScheduledTick`. Absent on a world that cannot tell, where none is.
+     */
+    hasScheduledTick?(position: BlockPosition): boolean;
     /** A random integer in `[0, bound)`, using the host's world random when available. */
     randomInt?(bound: number): number;
     /** A random float in `[0, 1)`, using the host's world random when available. */

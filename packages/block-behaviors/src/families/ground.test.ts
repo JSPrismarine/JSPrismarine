@@ -5,7 +5,11 @@ import { AIR } from '../identifiers';
 import { FALL_DELAY } from '../rules/gravity';
 import { createVoxelWorld } from '../voxelWorld';
 import {
+    BRITTLE_ICE_CRACK_SOUND,
+    BRITTLE_ICE_TICK_DELAY,
+    brittleIceFamily,
     concretePowderFamily,
+    DOES_NOT_BREAK_BRITTLE_ICE_TAG,
     dripstoneFamily,
     iceFamily,
     MAINTAINS_FARMLAND_TAG,
@@ -413,6 +417,122 @@ describe('iceFamily', () => {
         harness.randomTick(origin);
 
         expect(harness.dimension.identifierAt(origin)).toBe('minecraft:water');
+    });
+});
+
+describe('brittleIceFamily', () => {
+    const BRITTLE_ICE = 'minecraft:brittle_ice';
+    const ZOMBIE = { identifier: 'minecraft:zombie', position: origin };
+
+    /** Brittle ice at the origin, in a world whose ticks the test keeps track of. */
+    const brittleIce = (age = 0) => {
+        const harness = bindFamily(brittleIceFamily, BRITTLE_ICE);
+        const queued = new Set<string>();
+        Object.assign(harness.dimension, {
+            hasScheduledTick: ({ x, y, z }: { x: number; y: number; z: number }) => queued.has(`${x},${y},${z}`)
+        });
+        harness.dimension.set(origin, BRITTLE_ICE, { age });
+        /** Runs the queued tick at a position, which takes it off the queue. */
+        const runTick = ({ x, y, z } = origin) => queued.delete(`${x},${y},${z}`);
+        const scheduleTick = harness.dimension.scheduleTick.bind(harness.dimension);
+        Object.assign(harness.dimension, {
+            scheduleTick: (position: { x: number; y: number; z: number }, delay: number) => {
+                queued.add(`${position.x},${position.y},${position.z}`);
+                scheduleTick(position, delay);
+            }
+        });
+        return { harness, runTick };
+    };
+
+    it('cracks a stage under a player, with the crack sound, and waits out its tick before the next', () => {
+        const { harness, runTick } = brittleIce();
+
+        harness.standOn(origin);
+        expect(harness.dimension.stateAt(origin, 'age')).toBe(1);
+        expect(harness.dimension.sounds.map((sound) => sound.name)).toEqual([BRITTLE_ICE_CRACK_SOUND]);
+        expect(harness.dimension.scheduled).toEqual([{ position: origin, delay: BRITTLE_ICE_TICK_DELAY }]);
+        // Neighbors hear nothing of a crack, which Java writes for the clients alone.
+        expect(harness.dimension.notified).toEqual([]);
+
+        harness.standOn(origin);
+        expect(harness.dimension.stateAt(origin, 'age')).toBe(1);
+
+        runTick();
+        harness.standOn(origin);
+        expect(harness.dimension.stateAt(origin, 'age')).toBe(2);
+    });
+
+    it('breaks into air with no drop after its last stage, and cracks the brittle ice beside it', () => {
+        const { harness } = brittleIce(3);
+        const east = { ...origin, x: origin.x + 1 };
+        const below = { ...origin, y: origin.y - 1 };
+        harness.dimension.set(east, BRITTLE_ICE, { age: 0 });
+        harness.dimension.set(below, BRITTLE_ICE, { age: 3 });
+
+        harness.standOn(origin);
+
+        expect(harness.dimension.identifierAt(origin)).toBe(AIR);
+        expect(harness.dimension.drops).toEqual([]);
+        expect(harness.dimension.stateAt(east, 'age')).toBe(1);
+        // A neighbor at its last stage breaks too, but breaks nothing further.
+        expect(harness.dimension.identifierAt(below)).toBe(AIR);
+        expect(harness.dimension.scheduled).toEqual([
+            { position: east, delay: BRITTLE_ICE_TICK_DELAY },
+            { position: origin, delay: BRITTLE_ICE_TICK_DELAY }
+        ]);
+    });
+
+    it('takes no crack from an entity walking into it, only from one standing on it', () => {
+        const { harness } = brittleIce();
+
+        harness.stepOn(origin);
+
+        expect(harness.dimension.stateAt(origin, 'age')).toBe(0);
+    });
+
+    it('cracks under a mob only while mobGriefing holds', () => {
+        for (const griefing of [true, false]) {
+            const { harness } = brittleIce();
+            Object.assign(harness.dimension, { mobGriefing: () => griefing });
+
+            harness.standOn(origin, ZOMBIE);
+
+            expect(harness.dimension.stateAt(origin, 'age')).toBe(griefing ? 1 : 0);
+        }
+    });
+
+    it('cracks under a player whatever mobGriefing says', () => {
+        const { harness } = brittleIce();
+        Object.assign(harness.dimension, { mobGriefing: () => false });
+
+        harness.standOn(origin);
+
+        expect(harness.dimension.stateAt(origin, 'age')).toBe(1);
+    });
+
+    it('holds up a living entity in #minecraft:does_not_break_brittle_ice', () => {
+        const { harness } = brittleIce();
+        Object.assign(harness.dimension, {
+            hasEntityTag: (identifier: string, tag: string) =>
+                tag === DOES_NOT_BREAK_BRITTLE_ICE_TAG && identifier === 'minecraft:stray'
+        });
+
+        harness.standOn(origin, { identifier: 'minecraft:stray', position: origin });
+        expect(harness.dimension.stateAt(origin, 'age')).toBe(0);
+
+        harness.standOn(origin, ZOMBIE);
+        expect(harness.dimension.stateAt(origin, 'age')).toBe(1);
+    });
+
+    it('drops itself only to a silk touch tool', () => {
+        const { harness } = brittleIce();
+        harness.breakBlock(origin, { itemStack: heldItem('minecraft:diamond_pickaxe') });
+        expect(harness.dimension.identifierAt(origin)).toBe(AIR);
+        expect(harness.dimension.drops).toEqual([]);
+
+        harness.dimension.set(origin, BRITTLE_ICE);
+        harness.breakBlock(origin, { itemStack: silkTouchTool() });
+        expect(harness.dimension.drops.map((entry) => entry.drop)).toEqual([{ identifier: BRITTLE_ICE, count: 1 }]);
     });
 });
 

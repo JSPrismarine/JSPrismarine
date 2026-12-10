@@ -314,9 +314,14 @@ export class FamilyHarness {
         });
     }
 
-    /** Dispatches `onStepOn`. */
+    /** Dispatches `onStepOn`, for an entity whose box moved into the block. */
     public stepOn(position: BlockPosition, entity: HookActor = TEST_PLAYER): void {
         this.handlers.onStepOn?.({ block: this.block(position), entity });
+    }
+
+    /** Dispatches `onStepOn` with `standing`, for an entity on the ground on top of the block. */
+    public standOn(position: BlockPosition, entity: HookActor = TEST_PLAYER): void {
+        this.handlers.onStepOn?.({ block: this.block(position), entity, standing: true });
     }
 
     /** Dispatches `onEntityFallOn`. */

@@ -1,8 +1,8 @@
 /**
- * The ground families: soil and the blocks that fall, ice, snow and the
+ * The ground families: soil and the blocks that fall, ice, brittle ice, snow and the
  * dripstone and amethyst cluster.
  */
-import type { BlockFace, BlockPlaceEvent, BlockPosition, HookBlock } from '@jsprismarine/blocks';
+import type { BlockFace, BlockPlaceEvent, BlockPosition, HookActor, HookBlock } from '@jsprismarine/blocks';
 import { BLOCK_FACES } from '@jsprismarine/blocks';
 
 import { defineFamily } from '../family';
@@ -27,7 +27,7 @@ import { dampensLightMoreThan } from '../rules/light';
 import { placementLookingVertical } from '../rules/placement';
 import { snowLayerSurvives } from '../rules/precipitation';
 import { breakBlock, isSolidSupport, multifaceAttachesTo, popBlock, popWithoutAttachment } from '../rules/support';
-import { bareName, hasState, setStates, sibling, stateNumber, stateString } from '../state';
+import { bareName, hasState, patchStates, setStates, sibling, stateNumber, stateString } from '../state';
 import type { WorldActions } from '../world';
 import { dropSelf } from './shared';
 
@@ -361,6 +361,106 @@ export const iceFamily = defineFamily(
                 return;
             }
             world.setBlock(event.brokenBlock.position, WATER, { liquid_depth: 0 });
+        }
+    }
+);
+
+/** Java's `#minecraft:does_not_break_brittle_ice`, the living entities brittle ice holds up. */
+export const DOES_NOT_BREAK_BRITTLE_ICE_TAG = 'minecraft:does_not_break_brittle_ice';
+
+/** Brittle ice's last crack stage, the top of its `age`; one more crack breaks it. */
+const BRITTLE_ICE_LAST_AGE = 3;
+
+/**
+ * Game ticks from one crack of a brittle ice block to when it can crack again.
+ *
+ * @javaSource BrittleIceBlock.getTickDelay
+ */
+export const BRITTLE_ICE_TICK_DELAY = 24;
+
+/**
+ * The sound brittle ice makes as it cracks a stage.
+ *
+ * @javaSource BrittleIceBlock.getCrackingIceSound
+ */
+export const BRITTLE_ICE_CRACK_SOUND = 'block.brittle_ice.crack';
+
+/**
+ * Whether an entity standing on brittle ice cracks it. A living entity in
+ * {@link DOES_NOT_BREAK_BRITTLE_ICE_TAG} never does. A player always does: Java spares one
+ * inside spawn protection, which this server does not have. Anything else cracks it only while
+ * `mobGriefing` holds.
+ *
+ * @javaSource BrittleIceBlock.shouldEntityIncreaseCracking
+ */
+const cracksBrittleIce = (world: WorldActions, entity: HookActor): boolean => {
+    const living = world.isLivingEntity?.(entity.identifier) ?? true;
+    if (living && world.hasEntityTag?.(entity.identifier, DOES_NOT_BREAK_BRITTLE_ICE_TAG) === true) return false;
+    if (bareName(entity.identifier) === 'player') return true;
+    return world.mobGriefing?.() !== false;
+};
+
+/**
+ * Breaks brittle ice into air with nothing dropped, as it melts into air.
+ *
+ * @javaSource BrittleIceBlock.melt
+ */
+const meltBrittleIce = (world: WorldActions, block: HookBlock): void => {
+    world.destroyBlock?.(block.position, { drops: false });
+    breakBlock(world, block);
+};
+
+/**
+ * Cracks brittle ice one stage and plays the crack, or breaks it once it is at its last stage.
+ * The new stage tells no neighbor, as Java writes it with `UPDATE_CLIENTS` alone.
+ *
+ * @returns Whether the block broke.
+ * @javaSource CrackingIceBlock.slightlyMelt
+ */
+const crackBrittleIce = (world: WorldActions, block: HookBlock): boolean => {
+    const age = stateNumber(block, 'age');
+    if (age >= BRITTLE_ICE_LAST_AGE) {
+        meltBrittleIce(world, block);
+        return true;
+    }
+    world.setBlock(block.position, block.identifier, patchStates(block, { age: age + 1 }), false);
+    world.playSound(block.position, BRITTLE_ICE_CRACK_SOUND);
+    return false;
+};
+
+/**
+ * Cracks the brittle ice on each of a broken block's six sides, and gives each one that held
+ * its next tick.
+ *
+ * @javaSource CrackingIceBlock.propagateMelting
+ */
+const crackBrittleIceAround = (world: WorldActions, broken: HookBlock): void => {
+    for (const face of BLOCK_FACES) {
+        const neighbor = world.getBlock(offset(broken.position, face));
+        if (neighbor === undefined || neighbor.identifier !== broken.identifier) continue;
+        if (!crackBrittleIce(world, neighbor)) world.scheduleTick(neighbor.position, BRITTLE_ICE_TICK_DELAY);
+    }
+};
+
+/** 26.4's brittle ice, which cracks under what stands on it and breaks after its last stage. */
+export const brittleIceFamily = defineFamily(
+    'jsprismarine:brittle_ice',
+    'Cracks a stage under an entity standing on it at most once every 24 ticks, breaks into air after the third and cracks the brittle ice around it, and drops itself only to a silk touch tool.',
+    {
+        /**
+         * A crack waits out the tick the last one scheduled, so a body standing still cracks the
+         * block once every {@link BRITTLE_ICE_TICK_DELAY} ticks.
+         *
+         * @javaSource BrittleIceBlock.stepOn
+         */
+        onStandOn: (event, world) => {
+            if (!cracksBrittleIce(world, event.entity)) return;
+            if (world.hasScheduledTick?.(event.block.position) === true) return;
+            if (crackBrittleIce(world, event.block)) crackBrittleIceAround(world, event.block);
+            world.scheduleTick(event.block.position, BRITTLE_ICE_TICK_DELAY);
+        },
+        onBreak: (event, world) => {
+            if (hasSilkTouch(event.itemStack)) dropSelf(world, event.brokenBlock);
         }
     }
 );
