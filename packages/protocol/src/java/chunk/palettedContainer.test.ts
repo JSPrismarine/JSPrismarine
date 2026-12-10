@@ -1,10 +1,13 @@
 import BinaryStream from '@jsprismarine/binaryutils';
 import { describe, expect, it } from 'vitest';
 
+import { RELEASE as RELEASE_26_3 } from '../versions/26.3/release';
+import { RELEASE as RELEASE_26_4 } from '../versions/26.4/release';
 import { biomesKind, blockStatesKind, readPalettedContainer, writePalettedContainer } from './palettedContainer';
 
 const blocks = blockStatesKind(35_723);
-const biomes = biomesKind(67);
+const biomes = biomesKind(67, RELEASE_26_3.protocolVersion);
+const blockBiomes = biomesKind(67, RELEASE_26_4.protocolVersion);
 
 /** Writes `values`, and returns the bits byte and what reading the bytes back gives. */
 const roundTrip = (values: number[], kind = blocks) => {
@@ -44,5 +47,12 @@ describe('paletted containers', () => {
         ).toBe(1);
         const many = Array.from({ length: 64 }, (_, i) => i % 9);
         expect(roundTrip(many, biomes)).toMatchObject({ bits: 7, read: many });
+    });
+
+    it('packs a 26.4 section a biome a block, at one to eight bits', () => {
+        const two = Array.from({ length: 4096 }, (_, i) => i % 2);
+        expect(roundTrip(two, blockBiomes)).toMatchObject({ bits: 1, read: two, byteLength: 1 + 1 + 2 + 64 * 8 });
+        const many = Array.from({ length: 4096 }, (_, i) => i % 9);
+        expect(roundTrip(many, blockBiomes)).toMatchObject({ bits: 4, read: many });
     });
 });

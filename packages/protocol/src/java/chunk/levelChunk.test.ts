@@ -22,7 +22,10 @@ const vanilla = Buffer.from(
 );
 
 const biomeIds = CONFIGURATION.registries.find(({ registry }) => registry === 'minecraft:worldgen/biome')!.entries;
-const kinds = { blocks: blockStatesKind(BLOCK_STATES.size), biomes: biomesKind(biomeIds.length) };
+const kinds = {
+    blocks: blockStatesKind(BLOCK_STATES.size),
+    biomes: biomesKind(biomeIds.length, RELEASE.protocolVersion)
+};
 
 /** The fixture read through the packet definition. */
 const read = () => {
