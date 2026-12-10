@@ -371,6 +371,29 @@ describe('buildServerContent', () => {
         expect(content.tags.registries).toEqual([]);
     });
 
+    it('resolves a block sound set tag against the loaded sound sets', () => {
+        const definitions = definitionsOf({
+            ...emptyDefinitions(),
+            blockSoundSets: new Map([
+                ['minecraft:wood', definitionOf('blockSoundSets', 'minecraft:wood', { volume: 1, pitch: 1 })]
+            ]),
+            tags: new Map([
+                [
+                    'block_sound_set/minecraft:sounds_wooden',
+                    definitionOf('tags', 'block_sound_set/minecraft:sounds_wooden', {
+                        values: ['minecraft:wood', 'minecraft:not_a_sound_set']
+                    })
+                ]
+            ])
+        });
+        const content = buildServerContent(fixtureContentOptions({ load: () => ({ definitions, diagnostics: [] }) }));
+
+        expect(content.tags.members('block_sound_set', 'minecraft:sounds_wooden')).toEqual(['minecraft:wood']);
+        const unknown = content.diagnostics.filter(({ code }) => code === 'tag.unknown-member');
+        expect(unknown).toHaveLength(1);
+        expect(unknown[0]?.message).toContain('minecraft:not_a_sound_set');
+    });
+
     it('attaches the vanilla block behavior families to the blocks they cover', () => {
         const content = buildServerContent(fixtureContentOptions());
         const behaviorNames = [...content.blocks.behaviors.names()].sort();
