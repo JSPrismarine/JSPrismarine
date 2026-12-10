@@ -71,8 +71,11 @@ export const dragonPathNodes = (surfaceY: (x: number, z: number) => number | und
                   ? [40, f(Math.PI / 8), index - 12, 15]
                   : [20, f(Math.PI / 4), index - 20, 5];
         const angle = f(2 * f(f(-Math.PI) + f(step * around)));
-        const x = Math.floor(f(radius * trig.cos(angle)));
-        const z = Math.floor(f(radius * trig.sin(angle)));
+        // Java's `Mth.floor` returns an int, which has no -0. 26.4's rounding `Mth.sin` mirrors a
+        // negative angle, so the first node's `sin(-2π)` is -0, and `| 0` keeps it from reaching
+        // the node's z.
+        const x = Math.floor(f(radius * trig.cos(angle))) | 0;
+        const z = Math.floor(f(radius * trig.sin(angle))) | 0;
         nodes.push({ x, y: Math.max(LOWEST_NODE, (surfaceY(x, z) ?? LOWEST_NODE) + lift), z });
     }
     return nodes;

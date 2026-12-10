@@ -244,17 +244,20 @@ writes, and shows which goal holds each flag as a player comes into range.
 ### The ender dragon against Java
 
 The dragon's phase goals run a copy of Java's phase manager, which flies the dragon by
-Java's `EnderDragon.aiStep`. `vectors/26.3/` holds what Java's own code computes for it, and
-`src/goals/dragonPhases.vectors.test.ts` compares the copy with it:
+Java's `EnderDragon.aiStep`. `vectors/<release>/` holds what each pinned release's own code
+computes for it, and `src/goals/dragonPhases.vectors.test.ts` compares the copy with the release
+a run plays, the one `JSP_JAVA_RELEASE` names or the default:
 
-- `dragon-nodes.json`: the path nodes over a fixed heightmap, the closest node to a grid of
+- `dragon-nodes.json`: the release's data version, the path nodes over a fixed heightmap, the closest node to a grid of
   points, and the path between every pair of nodes, with crystals standing and with none.
 - `dragon-fights.json`: seeded fights with the phase, position, yaw and wall contact on every
   tick, each target the dragon flew toward, each fireball and breath cloud, each block it broke,
   each push and blow its wings and head dealt, each blow it took and the velocity a blow knocked
   it back to, each line of sight it checked, and every draw from the dragon's random source. The
   test hands the copy Java's draws, and the velocity a knockback left, which the server works
-  out, and fails on the first tick where anything differs.
+  out, and fails on the first tick where anything differs. One 26.4 fight still differs, at a
+  wing's blow just after a mob forgets its attacker
+  ([#4259](https://github.com/JSPrismarine/JSPrismarine/issues/4259)).
 - `dragon-walls.json`: Java's `checkWalls` on its own over boxes of water, lava, waterlogged
   blocks, kelp and other blocks, with `mobGriefing` on and off: the blocks `removeBlock` was
   called on and what it answered, the blocks it left, whether the box was a wall, and the draws.
@@ -270,8 +273,9 @@ arrows on the dragon's head and body, in flight and while it sits until it takes
 centered away from the world's origin. The fights hold no fluids: an entity's tick asks a loaded
 chunk whether it stands in one, and the oracle's level has none, so the walls file records
 `checkWalls` alone, which reads only blocks, fluids, tags and the game rule.
-Regenerate them after a Java bump with
-`pnpm --filter @jsprismarine/entity-goals run vectors`, which fetches the pinned server jar if the
+The oracle heals each standing entity after every blow, since a long 26.4 fight would otherwise
+kill a player. Regenerate them after a Java bump with
+`pnpm --filter @jsprismarine/entity-goals run vectors -- --java <release>`, which fetches the pinned server jar if the
 cache lacks it and needs a JDK the jar can run on.
 
 ## What is left to the server

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { findJdkHome } from '../../../bedrock-data/utils/java/jdk.ts';
 import { readJarVersion, resolveJavaRelease } from '../../../bedrock-data/utils/java/release.ts';
+import { fillSuperArguments } from '../../../bedrock-data/utils/java/superArguments.ts';
 
 /**
  * Compiles and runs the ender dragon vector dumper against a pinned Java Edition server jar, then
@@ -38,17 +39,28 @@ for (const required of [bundlerJar, serverJar, librariesDir]) {
 
 // The dumper compiles against the server classes, so it needs the JDK the jar declares it was built for.
 const { java_version: requiredJdkMajor } = await readJarVersion(bundlerJar);
-const jdkHome = findJdkHome({ minimumMajor: requiredJdkMajor, binaries: ['java', 'javac'] });
+const jdkHome = findJdkHome({ minimumMajor: requiredJdkMajor, binaries: ['java', 'javac', 'javap'] });
 const classpath = [serverJar, path.join(librariesDir, '*')].join(path.delimiter);
 const classesDir = path.join(cacheDir, 'dragon-vector-classes');
+const sourceDir = path.join(cacheDir, 'dragon-vector-source');
 const outputDir = path.join(cacheDir, 'dragon-vector-out');
 
-console.log('Compiling the vector dumper...');
-execFileSync(
-    path.join(jdkHome, 'bin/javac'),
-    ['-nowarn', '-cp', classpath, '-d', classesDir, path.join(here, 'DumpDragonVectors.java')],
-    { stdio: 'inherit' }
+// The dumper's level probe chains to `ServerLevel`'s constructor, which changes shape between
+// releases, so its `super(...)` arguments are filled in from this release's jar.
+fs.rmSync(sourceDir, { recursive: true, force: true });
+fs.mkdirSync(sourceDir, { recursive: true });
+const dumperSource = path.join(sourceDir, 'DumpDragonVectors.java');
+fs.writeFileSync(
+    dumperSource,
+    fillSuperArguments(jdkHome, serverJar, fs.readFileSync(path.join(here, 'DumpDragonVectors.java'), 'utf8'), {
+        JSP_SUPER_ARGUMENTS_SERVER_LEVEL: 'net.minecraft.server.level.ServerLevel'
+    })
 );
+
+console.log('Compiling the vector dumper...');
+execFileSync(path.join(jdkHome, 'bin/javac'), ['-nowarn', '-cp', classpath, '-d', classesDir, dumperSource], {
+    stdio: 'inherit'
+});
 
 console.log('Running the vector dumper...');
 fs.mkdirSync(outputDir, { recursive: true });
