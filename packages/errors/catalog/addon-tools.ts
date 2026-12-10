@@ -111,6 +111,12 @@ export const AddonToolsErrors = defineErrors('addon-tools', {
      * yet and is not an error.
      */
     PublishedIndexUnavailable: { message: 'could not download the published index {url}: {status}' },
+    /**
+     * A built addon's version is already published with another hash, and its published pack or
+     * README could not be downloaded to check whether only its docs-fact values differ: the
+     * release answered with an error or did not answer. Check the URL and try again.
+     */
+    PublishedFileUnavailable: { message: 'could not download the published file {url}: {status}' },
     /** The URL a release's files download from must be an `https:` URL. */
     InvalidBaseUrl: { message: 'the base URL {url} is not an https URL', base: TypeError },
     /** The `jsp-addon` command line was given arguments it does not take. Run `jsp-addon --help`. */
