@@ -3,6 +3,94 @@
     "addons": [
         {
             "repository": "JSPrismarine/JSPrismarine",
+            "name": "hub",
+            "entry": {
+                "name": "hub",
+                "version": "1.0.1",
+                "description": "A lobby with a destination selector and /hub, which other addons and the config file add destinations to.",
+                "minServer": "0.28.1",
+                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/hub-1.0.1.mcpack",
+                "sha256": "ac72b3c93ac0750504ed073f406e70b6efb88ad2b127ae0bab693e74e969142d"
+            },
+            "listing": {
+                "title": "Hub",
+                "license": "(MIT OR MPL-2.0)",
+                "tags": [
+                    "gameplay",
+                    "world"
+                ],
+                "authors": [
+                    "JSPrismarine"
+                ],
+                "commands": [
+                    {
+                        "name": "jsp:hub",
+                        "description": "Opens the destination selector. Operators also change the destinations.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "jsp:hub_section",
+                                "type": "Enum",
+                                "optional": true,
+                                "values": [
+                                    "destination"
+                                ]
+                            },
+                            {
+                                "name": "jsp:hub_action",
+                                "type": "Enum",
+                                "optional": true,
+                                "values": [
+                                    "list",
+                                    "add",
+                                    "remove",
+                                    "edit",
+                                    "move",
+                                    "reset"
+                                ]
+                            },
+                            {
+                                "name": "id",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "field",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "value",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    }
+                ],
+                "readme": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/hub-1.0.1.md",
+                    "sha256": "4c63ea6214fadcc102970ee6c8ea8a1ef992b7f08c69cf162441980678334486"
+                },
+                "screenshots": []
+            },
+            "versions": [
+                {
+                    "version": "1.0.1",
+                    "minServer": "0.28.1",
+                    "sha256": "ac72b3c93ac0750504ed073f406e70b6efb88ad2b127ae0bab693e74e969142d",
+                    "published": "2026-12-10"
+                },
+                {
+                    "version": "1.0.0",
+                    "minServer": "0.28.1",
+                    "sha256": "356b699c9328f7be821f39dee09a6c0616502c61761e37943c84c853a4dc2cd8",
+                    "published": "2026-12-09"
+                }
+            ]
+        },
+        {
+            "repository": "JSPrismarine/JSPrismarine",
             "name": "motd",
             "entry": {
                 "name": "motd",
@@ -37,24 +125,73 @@
             "name": "multiverse",
             "entry": {
                 "name": "multiverse",
-                "version": "1.0.0",
+                "version": "1.0.1",
                 "description": "Creates worlds, each a level of its own, and moves players between them, with per-world game mode and access.",
                 "minServer": "0.25.0",
-                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.0.0.mcpack",
-                "sha256": "27f9490d38352664c8c7b35740b3cf82875566b95566d0febdd84e0d1007c7f9"
+                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.0.1.mcpack",
+                "sha256": "babdd1afd3db8008bb5b3f43b899c9c1dd97211b39384cf8fe67ab2e3cf5b219"
             },
             "listing": {
                 "title": "Multiverse",
                 "license": "(MIT OR MPL-2.0)",
                 "tags": [],
                 "authors": [],
+                "commands": [
+                    {
+                        "name": "jsp:mv",
+                        "description": "Lists the worlds, moves between them, and for operators creates, loads and changes them.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "jsp:mv_action",
+                                "type": "Enum",
+                                "optional": false,
+                                "values": [
+                                    "list",
+                                    "info",
+                                    "tp",
+                                    "spawn",
+                                    "who",
+                                    "coords",
+                                    "create",
+                                    "load",
+                                    "unload",
+                                    "setspawn",
+                                    "modify"
+                                ]
+                            },
+                            {
+                                "name": "world",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "name",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "value",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    }
+                ],
                 "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.0.0.md",
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.0.1.md",
                     "sha256": "34f55fc3f3e16f1e943aae0ed563560a3e78c7a94953a253f8d339c6c9caa19b"
                 },
                 "screenshots": []
             },
             "versions": [
+                {
+                    "version": "1.0.1",
+                    "minServer": "0.25.0",
+                    "sha256": "babdd1afd3db8008bb5b3f43b899c9c1dd97211b39384cf8fe67ab2e3cf5b219",
+                    "published": "2026-12-10"
+                },
                 {
                     "version": "1.0.0",
                     "minServer": "0.25.0",
