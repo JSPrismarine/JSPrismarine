@@ -236,9 +236,17 @@ export interface BlockPlayerInteractEvent extends BlockEvent {
     readonly itemStack: HookItem | undefined;
 }
 
-/** An entity walked onto the block. */
+/** An entity walked onto the block, or stands on it. */
 export interface BlockStepOnEvent extends BlockEvent {
     readonly entity: HookActor;
+    /**
+     * True when the entity stands on top of the block, which runs every tick it stays there on
+     * the ground, as Java's `Block.stepOn` does. Absent when the entity's box has just moved into
+     * the block, as Java's `Block.entityInside` hears it.
+     *
+     * @javaSee Entity.applyEffectsFromBlocks(Ljava/util/List;Z)V
+     */
+    readonly standing?: boolean;
 }
 
 /** An entity landed on the block after falling at least the component's distance. */
