@@ -170,10 +170,15 @@ const CONTINUATION_INDENT = '    ';
  * otherwise put a line break and a fake `[12:00:00] [INFO]` header into a book
  * title or a name and have it read as a record the server wrote. A lone carriage
  * return counts as a line break, so it cannot hide text in front of it either.
+ *
+ * A file that cannot be opened or written, such as one on a full disk, is reported once on
+ * stderr, and the transport writes nothing after that.
  */
 export class FileTransport implements LogTransport {
     private stream: fs.WriteStream;
     private readonly level: LogLevel;
+    /** Whether the stream failed, after which nothing more is written. */
+    private failed = false;
 
     /**
      * @param options - Where to write and how verbose to be.
@@ -184,10 +189,17 @@ export class FileTransport implements LogTransport {
         this.level = options.level ?? 'debug';
         fs.mkdirSync(path.dirname(options.filename), { recursive: true });
         this.stream = fs.createWriteStream(options.filename, { flags: 'a' });
+        // A full disk or an unwritable path would otherwise be an uncaught exception that stops
+        // the server. The log file is not worth that: the console still shows every record.
+        this.stream.on('error', (error) => {
+            if (this.failed) return;
+            this.failed = true;
+            process.stderr.write(`JSPrismarine stopped writing ${options.filename}: ${error.message}\n`);
+        });
     }
 
     public log(record: LogRecord): void {
-        if (!isAtLeastLevel(record.level, this.level)) return;
+        if (this.failed || !isAtLeastLevel(record.level, this.level)) return;
 
         const namespace = record.namespace ? ` [${record.namespace}]` : '';
         const line = `[${record.timestamp}] [${record.level.toUpperCase()}]${namespace}: ${record.message}`;

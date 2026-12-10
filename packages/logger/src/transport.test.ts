@@ -166,6 +166,26 @@ describe('FileTransport', () => {
         ]);
         expect(lines.filter((line) => line.startsWith('['))).toHaveLength(1);
     });
+
+    it('reports a file it cannot write once on stderr and stops writing, rather than throwing', async () => {
+        // Observed only, so the report still reaches the terminal running the tests.
+        const stderr = vi.spyOn(process.stderr, 'write');
+        // A directory: opening it for append fails with EISDIR, as a full disk fails a write.
+        const transport = new FileTransport({ filename: directory });
+
+        transport.log({ ...record('first'), level: 'info' });
+        await new Promise<void>((resolve) => transport['stream'].once('close', resolve));
+        transport.log({ ...record('second'), level: 'info' });
+        transport.close();
+
+        const reports = stderr.mock.calls
+            .map(([chunk]) => String(chunk))
+            .filter((chunk) => chunk.includes('stopped writing'));
+        stderr.mockRestore();
+        expect(reports).toHaveLength(1);
+        expect(reports[0]).toContain(directory);
+        expect(reports[0]).toContain('EISDIR');
+    });
 });
 
 describe('RecentLogTransport', () => {
