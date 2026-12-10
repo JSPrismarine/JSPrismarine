@@ -98,6 +98,9 @@ describe('networkTransport', () => {
         server = undefined;
     });
 
+    /** The body limit the limit test gives its transport, which the server's fixed bodies sit at and past. */
+    const BODY_LIMIT = 1024;
+
     /** Starts a loopback server that echoes each request and answers `/redirect` with a 302. */
     const listen = async (): Promise<string> => {
         server = createServer((incoming, response) => {
@@ -105,9 +108,12 @@ describe('networkTransport', () => {
             incoming.on('data', (chunk: Buffer) => chunks.push(chunk));
             incoming.on('end', () => {
                 if (incoming.url === '/slow') return;
-                const size = /^\/bytes\/(\d+)$/.exec(incoming.url ?? '')?.[1];
-                if (size !== undefined) {
-                    response.end('x'.repeat(Number(size)));
+                if (incoming.url === '/over-limit') {
+                    response.end('x'.repeat(BODY_LIMIT + 1));
+                    return;
+                }
+                if (incoming.url === '/at-limit') {
+                    response.end('x'.repeat(BODY_LIMIT));
                     return;
                 }
                 const status = incoming.url === '/redirect' ? 302 : 200;
@@ -180,10 +186,10 @@ describe('networkTransport', () => {
 
     it('reads a body up to its byte limit, and ends one past it with E_FAIL', async () => {
         const base = await listen();
-        const transport = createNetworkTransport({ maxBodyBytes: 1024 });
-        const fits = await transport(request(`${base}/bytes/1024`), signal());
-        expect('body' in fits && fits.body.length).toBe(1024);
-        expect(await transport(request(`${base}/bytes/4096`), signal())).toEqual({ errorCode: HTTP_E_FAIL });
+        const transport = createNetworkTransport({ maxBodyBytes: BODY_LIMIT });
+        const fits = await transport(request(`${base}/at-limit`), signal());
+        expect('body' in fits && fits.body.length).toBe(BODY_LIMIT);
+        expect(await transport(request(`${base}/over-limit`), signal())).toEqual({ errorCode: HTTP_E_FAIL });
     });
 
     it('ends a request with no timeout of its own at the default timeout', async () => {
