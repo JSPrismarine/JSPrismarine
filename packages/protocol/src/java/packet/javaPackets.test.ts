@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 
-import { LevelChunkWithLight, JavaHeightmapType, LightUpdate } from '../chunk/levelChunk';
+import { ChunksBiomes, LevelChunkWithLight, JavaHeightmapType, LightUpdate } from '../chunk/levelChunk';
 import { JAVA_PREVIEW_RELEASE, JAVA_RELEASES, NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
 import { SINCE_26_4, UNTIL_26_4 } from '../wire/javaGates';
 import type { JavaProtocol } from '../versions/javaRelease';
@@ -1581,7 +1581,8 @@ const SAMPLES: readonly Sample[] = [
         emptyBlockMask: [5],
         skyLight: [Buffer.alloc(2048, 0x0f)],
         blockLight: []
-    })
+    }),
+    sample(ChunksBiomes, { chunks: [{ z: -3, x: 4, data: Buffer.from([0, 1, 1, 0]) }] }, { chunks: [] })
 ];
 
 describe('every Java packet goes both ways', () => {
