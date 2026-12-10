@@ -14,6 +14,7 @@ import { LevelSoundEventName } from '@jsprismarine/minecraft';
 import BlockRuntimeIds from '@jsprismarine/prismarine/block/state/BlockRuntimeIds';
 import { PlayerActionPacket, PlayerActionType, PlayerAuthInputData, UpdateBlockPacket } from '@jsprismarine/protocol';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
+import PlaySoundPacket from '@jsprismarine/protocol/bedrock/packet/PlaySoundPacket';
 import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDataPacket';
 import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
 import UpdateSubChunkBlocksPacket from '@jsprismarine/protocol/bedrock/packet/UpdateSubChunkBlocksPacket';
@@ -681,6 +682,48 @@ describe('block-toggle-sounds', { tags: ['real-data'] }, () => {
         expect(heard).toEqual(['button.click_on minecraft:stone_button', 'button.click_off minecraft:stone_button']);
 
         await jsp.command(`setblock ${AT.x} ${AT.y} ${AT.z} minecraft:air`);
+        player.leave();
+        await jsp.tick();
+    });
+});
+
+describe('brittle-ice-cracks', { tags: ['real-data'] }, () => {
+    const STAND = { x: 240.5, y: -60, z: 240.5 };
+    const ICE = { x: 240, y: -61, z: 240 };
+    /** Three cracks 24 ticks apart and the break after them, with room to spare. */
+    const BREAK_TICKS = 120;
+
+    it('cracks under a player standing on it, with the crack sound, and breaks into air', async () => {
+        const player = await jsp.join('IceWalker');
+        const shown = showBlocks(player);
+        const cracks: string[] = [];
+        player.client.on('packet', ({ packet }: DecodedPacket) => {
+            if (packet instanceof PlaySoundPacket && packet.name === 'block.brittle_ice.crack')
+                cracks.push(packet.name);
+        });
+        await jsp.command(`gamemode survival ${player.name}`);
+        await standAt(player, STAND);
+        await clearItems(player);
+        await place(ICE, 'minecraft:brittle_ice');
+
+        const ages: number[] = [];
+        for (let tick = 0; serverBlockName(ICE) === 'minecraft:brittle_ice'; tick++) {
+            if (tick >= BREAK_TICKS) throw new Error(`the ice still stood after ${BREAK_TICKS} ticks`);
+            const runtimeId = overworld().loadedBlockRuntimeIdAt(ICE.x, ICE.y, ICE.z);
+            const age = runtimeId === undefined ? undefined : BlockRuntimeIds.getState(runtimeId)?.get('age');
+            if (typeof age === 'number' && ages.at(-1) !== age) ages.push(age);
+            await player.input({ position: { ...STAND, y: STAND.y + EYE_HEIGHT } });
+            await jsp.tick();
+        }
+
+        expect(ages, 'the ice went through each crack stage').toEqual([0, 1, 2, 3]);
+        expect(serverBlockName(ICE)).toBe('minecraft:air');
+        expect(shown.at(ICE), 'the client was sent the air').toBe(serverRuntimeId(ICE));
+        expect(cracks, 'the client heard each crack').toHaveLength(3);
+        await jsp.tick();
+        expect(player.world.actorsOfType('minecraft:item'), 'the ice dropped nothing').toHaveLength(0);
+
+        await jsp.command(`setblock ${ICE.x} ${ICE.y} ${ICE.z} minecraft:grass_block`);
         player.leave();
         await jsp.tick();
     });
