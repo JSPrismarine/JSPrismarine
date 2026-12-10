@@ -2,6 +2,7 @@ import type { Diagnostic } from '@jsprismarine/entities';
 import type { Filter } from '@jsprismarine/packs';
 import { parseFilter } from '@jsprismarine/packs';
 import { FilterParseError } from '@jsprismarine/errors/packs';
+import { isRecord } from './isRecord';
 
 /**
  * The spawn rule grammar.
@@ -185,9 +186,6 @@ export interface SpawnRuleParseOptions {
     readonly path?: string;
     readonly report?: (diagnostic: Diagnostic) => void;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const KNOWN_COMPONENTS: ReadonlySet<string> = new Set(SPAWN_RULE_COMPONENTS);
 
