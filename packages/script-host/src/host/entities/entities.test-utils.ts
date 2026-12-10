@@ -15,6 +15,7 @@ import type {
     ScriptEntityStatus,
     ScriptEntitySystems,
     ScriptExperience,
+    ScriptPlayerAimAssist,
     ScriptRotation
 } from './world';
 
@@ -314,6 +315,17 @@ export class MemoryEntitySystems implements ScriptEntitySystems {
                     liquidTargetingItems: []
                 }
             ]
+        };
+    }
+
+    public aimAssistSettings(id: string): ScriptPlayerAimAssist | undefined {
+        const last = this.sent.findLast((each) => each.player === id && each.message.kind === 'aimAssist')?.message;
+        if (last?.kind !== 'aimAssist' || last.preset === undefined) return undefined;
+        return {
+            presetId: last.preset,
+            targetMode: last.targetMode,
+            viewAngle: last.viewAngle,
+            distance: last.distance
         };
     }
 

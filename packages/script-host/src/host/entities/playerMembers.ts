@@ -109,7 +109,6 @@ interface PlayerScriptState {
     namePrefix?: string;
     nameSuffix?: string;
     messagePrefix?: string;
-    aimAssist?: Readonly<Record<string, unknown>>;
 }
 
 const playerStates = new WeakMap<object, Map<string, PlayerScriptState>>();
@@ -527,17 +526,15 @@ export const implementPlayerMembers = (implementations: ScriptApiImplementations
         })
         .implement(SERVER, 'PlayerAimAssist', 'settings', {
             get: (call) => {
-                const settings = stateOf(present(call, 'get', 'settings')).aimAssist;
+                const settings = systems()?.aimAssistSettings(present(call, 'get', 'settings'));
                 return settings === undefined ? undefined : JSON.stringify(settings);
             }
         })
         .implement(SERVER, 'PlayerAimAssist', 'set', (call) => {
             const id = live(call, 'call', 'set');
-            const state = stateOf(id);
             const options = call.args[0] === undefined || call.args[0] === null ? undefined : optionsOf(call, 0);
             if (options === undefined) {
-                delete state.aimAssist;
-                send(id, { kind: 'aimAssist', targetMode: 'Angle', viewAngle: { x: 50, y: 50 }, distance: 8 });
+                send(id, { kind: 'aimAssist', targetMode: 'Angle', viewAngle: { x: 50, y: 50 }, distance: 8.5 });
                 return undefined;
             }
             const presetId = String(options.presetId);
@@ -551,12 +548,11 @@ export const implementPlayerMembers = (implementations: ScriptApiImplementations
             }
             const viewAngle = isRecord(options.viewAngle) ? options.viewAngle : { x: 50, y: 50 };
             const settings = {
-                distance: typeof options.distance === 'number' ? options.distance : 8,
+                distance: typeof options.distance === 'number' ? options.distance : 8.5,
                 presetId,
                 targetMode: options.targetMode === 'Distance' ? 'Distance' : 'Angle',
                 viewAngle: { x: Number(viewAngle.x ?? 50), y: Number(viewAngle.y ?? 50) }
             } as const;
-            state.aimAssist = settings;
             send(id, { kind: 'aimAssist', preset: presetId, ...settings });
             return undefined;
         });
