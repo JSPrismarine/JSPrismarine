@@ -222,7 +222,8 @@ describe('command-syntax-error', () => {
         await player.runCommand('/time set 1.5');
         await jsp.tick();
 
-        // What Bedrock Dedicated Server 1.26.60.6 answers `/time set 1.5` with.
+        // What the default protocol's pinned Bedrock Dedicated Server answers `/time set 1.5` with,
+        // as `command_answers.json` records it.
         const lines = player.world.chat().map((text) => text.message);
         expect(lines).toContain('§cSyntax error: Unexpected "1.5": at "/time set >>1.5<<"');
         player.leave();
