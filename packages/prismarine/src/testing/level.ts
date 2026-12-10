@@ -12,7 +12,6 @@
  * Both are ordinary source rather than test files, so `tsc` checks their members against the
  * real `Level` and the next member a world reaches for is added in one place.
  */
-import { randomUUID } from 'node:crypto';
 
 import type { Vector3 } from '@jsprismarine/math';
 import type { DimensionDefinitionFields } from '@jsprismarine/protocol';
@@ -242,9 +241,18 @@ export const testWorld = (options: TestWorldOptions = {}): World => {
     });
 };
 
+/**
+ * The id a test level gets unless the test names one. Its autosave phase is mid-interval, so a
+ * test that ticks a level from tick 1 reaches no autosave until it means to.
+ */
+export const TEST_LEVEL_ID = '00000000-0000-4000-8000-000000000000';
+
 /** What a test says about a real level over a real provider. */
 export interface TestLevelOptions {
-    /** The level's UUID. Defaults to a new one. */
+    /**
+     * The level's UUID. Defaults to {@link TEST_LEVEL_ID}, so the tick its autosave cuts on, which
+     * the id decides, is the same on every run.
+     */
     readonly id?: string;
     readonly name: string;
     /** The level folder, where the legacy `level.json` and the fallback player records live. */
@@ -283,7 +291,7 @@ export const testLevel = (options: TestLevelOptions): Level => {
         generator: { type: TEST_GENERATOR_KIND, settings: undefined }
     };
     const level = new Level({
-        id: options.id ?? randomUUID(),
+        id: options.id ?? TEST_LEVEL_ID,
         name: options.name,
         path: options.path,
         server: options.server,

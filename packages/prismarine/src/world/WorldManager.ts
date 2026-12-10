@@ -124,6 +124,10 @@ export default class WorldManager implements Service {
     private entry: { readonly level: Level; readonly world: World } | undefined;
     /** Settles once {@link entry} is set; {@link whenEntryWorld} hands it out. */
     private readonly entryNamed = Promise.withResolvers<World>();
+    /** Settles when {@link disable} begins, which ends an evacuation's wait for ticks that stop. */
+    private readonly stopping = Promise.withResolvers<void>();
+    /** Set when {@link disable} begins, after which the shutdown, not a detach, closes each level. */
+    private shuttingDown = false;
     /** The generator kinds, Java worldgen data and terrain cache every level builds from. */
     private readonly worldgen: WorldgenCatalog;
     /** The provider classes a level's entry can name. */
@@ -405,6 +409,18 @@ export default class WorldManager implements Service {
      * @group Lifecycle
      */
     public async disable(): Promise<void> {
+        this.shuttingDown = true;
+        this.stopping.resolve();
+        // The levels loaded now close at once rather than behind the queue: an attach waiting
+        // for a start region's generation waits until its level closes, which stops it.
+        await this.unloadAll();
+        // Then behind every create, attach and detach queued before this, for the levels they
+        // registered after the first pass.
+        await this.operations.run(async () => this.unloadAll());
+    }
+
+    /** Unloads every loaded level. */
+    private async unloadAll(): Promise<void> {
         await Promise.all([...this.levels.values()].map(async (level) => this.unloadWorld(level.name)));
     }
 
@@ -448,7 +464,18 @@ export default class WorldManager implements Service {
         try {
             await enabling;
         } catch (error: unknown) {
+            // Out of the manager before it closes, so the shutdown does not close it again; and
+            // closed without a save, since it never read back what its save holds.
+            this.levels.delete(level.id);
             this.states.delete(level.id);
+            this.origins.delete(level.id);
+            try {
+                await level.disable();
+            } catch (closeError: unknown) {
+                this.server.getLogger().error(`Failed to close level ${level.name} after it failed to load`);
+                this.server.getLogger().error(closeError);
+            }
+            if (this.server.hasEntityRuntime()) this.server.getContentWorld().closeLevel(level.name);
             throw error;
         }
         // A save keeps the stems it was generated with from its first load on, so a later config
@@ -772,6 +799,9 @@ export default class WorldManager implements Service {
         const events = this.server.getKernel().events;
         await events.emit('levelDetaching', new LevelDetachingEvent(level));
         await this.evacuate(level);
+        // A shutdown that began meanwhile closes the level itself, and the level stays attached
+        // for the next start rather than recorded as detached by a detach that did not close it.
+        if (this.shuttingDown || this.levels.get(level.id) !== level) return;
         await this.unloadWorld(level.name);
         const record = this.registry.get(level.id);
         if (record !== undefined) await this.registry.put({ ...record, state: 'detached' });
@@ -798,16 +828,21 @@ export default class WorldManager implements Service {
         }
         if (inLevel().length === 0) return;
 
+        // Or until the server stops, whose ticks stop with it.
         const events = this.server.getKernel().events;
-        await new Promise<void>((resolve) => {
-            let ticks = 0;
-            const stop = events.on('tick', () => {
-                ticks++;
-                if (inLevel().length > 0 && ticks < EVACUATION_TICKS) return;
-                stop();
-                resolve();
-            });
-        });
+        let stop = () => {};
+        await Promise.race([
+            new Promise<void>((resolve) => {
+                let ticks = 0;
+                stop = events.on('tick', () => {
+                    ticks++;
+                    if (inLevel().length > 0 && ticks < EVACUATION_TICKS) return;
+                    resolve();
+                });
+            }),
+            this.stopping.promise
+        ]);
+        stop();
         for (const session of inLevel()) {
             await session.kick(`The level ${level.name} was detached.`);
         }

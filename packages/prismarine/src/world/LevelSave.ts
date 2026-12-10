@@ -1,4 +1,5 @@
 import type { Logger } from '@jsprismarine/logger';
+import { fnv1a32 } from '@jsprismarine/protocol';
 
 import type { WorldPlayerData } from '../config/JsonConfigTypes';
 import type BaseProvider from './providers/BaseProvider';
@@ -8,6 +9,16 @@ import type { WorldPersistenceData } from './WorldPersistence';
 
 /** Two minutes at the server's twenty ticks per second. */
 export const AUTO_SAVE_INTERVAL_TICKS = 20 * 120;
+
+/**
+ * The server tick within each {@link AUTO_SAVE_INTERVAL_TICKS} on which a level cuts its
+ * autosave, derived from the level's id. Every level counts the same server tick, so without a
+ * phase of its own each would cut on the same tick.
+ * @param levelId - The level's UUID, which stays the same across restarts.
+ * @returns A whole number from 0 to one less than the interval.
+ */
+export const autoSavePhase = (levelId: string): number =>
+    (fnv1a32(Buffer.from(levelId, 'utf8')) >>> 0) % AUTO_SAVE_INTERVAL_TICKS;
 
 /**
  * Sub chunks an autosave encodes each tick after its cut.
@@ -68,6 +79,8 @@ export interface LevelSaveOptions {
     readonly savePlayers?: (records: ReadonlyMap<string, WorldPlayerData>, requireSuccess: boolean) => Promise<void>;
     /** Hears each pass that committed, with what it wrote. */
     readonly onCommitted?: (stats: SavePassStats) => void;
+    /** The tick within each interval on which the autosave cuts; see {@link autoSavePhase}. Defaults to 0. */
+    readonly phase?: number;
 }
 
 /** One pass from its cut until its commit. */
@@ -125,7 +138,7 @@ export class LevelSave {
      * the next one picks it up. Writes made outside a pass are held rather than queued, so a
      * stream of chunk unloads no longer delays it.
      *
-     * @param tick - The level's clock after this tick.
+     * @param tick - The server tick, which keeps counting while the server is frozen.
      * @param worlds - The worlds the level ticked.
      */
     public tick(tick: number, worlds: readonly SavedWorld[]): void {
@@ -134,7 +147,7 @@ export class LevelSave {
             return;
         }
         if (this.queue !== null) return;
-        if (tick % AUTO_SAVE_INTERVAL_TICKS !== 0) {
+        if (tick % AUTO_SAVE_INTERVAL_TICKS !== (this.options.phase ?? 0)) {
             // Fresh chunks are written on their own, a budget a tick, so a pass holds only what
             // gameplay changed. Their writes are held like any other outside one.
             let budget = SAVE_ENCODE_BUDGET;

@@ -25,7 +25,7 @@ import { Dimensions } from './DimensionType';
 import type { DimensionType } from './DimensionType';
 import type { Generator } from './Generator';
 import type { Level } from './Level';
-import { AUTO_SAVE_INTERVAL_TICKS, HELD_WRITE_LIMIT, LevelSave, SAVE_ENCODE_BUDGET } from './LevelSave';
+import { AUTO_SAVE_INTERVAL_TICKS, HELD_WRITE_LIMIT, LevelSave, SAVE_ENCODE_BUDGET, autoSavePhase } from './LevelSave';
 import { DimensionTravel } from './portal/DimensionTravel';
 import { ChunkTag, decodeChunkKey, encodeChunkKey, encodePlayerServerKey } from './providers/leveldb/LevelDBKeys';
 import LevelDB from './providers/leveldb/LevelDB';
@@ -155,9 +155,10 @@ const harness = async (name: string): Promise<Harness> => {
 
 /** Takes the autosave's cut at the end of the level's tick, as the ticker would. */
 const cutAutosave = (level: Level): number => {
-    level.setTicks(AUTO_SAVE_INTERVAL_TICKS - 1);
-    level.update(AUTO_SAVE_INTERVAL_TICKS);
-    return AUTO_SAVE_INTERVAL_TICKS;
+    const due = AUTO_SAVE_INTERVAL_TICKS + autoSavePhase(level.id);
+    level.setTicks(due - 1);
+    level.update(due);
+    return due;
 };
 
 /** Every block of a chunk's first layer, in a fixed order. */
@@ -201,7 +202,8 @@ describe('a level save pass', () => {
         const written = watchDatabase(provider);
         const passes = watchPasses(provider);
 
-        let tick = cutAutosave(level);
+        const cut = cutAutosave(level);
+        let tick = cut;
         expect(passes).toHaveLength(1);
         const [pass] = passes;
         // Each tick encodes its share and returns; nothing reached the database in a tick.
@@ -221,7 +223,7 @@ describe('a level save pass', () => {
         // Overworld sections plus Nether sections, encoded a budget a tick.
         const sections = CHUNKS * (subChunkCount(Dimensions.Overworld) + subChunkCount(Dimensions.Nether));
         expect(pass!.stats.subChunkEncodes).toBe(sections);
-        expect(tick - AUTO_SAVE_INTERVAL_TICKS).toBe(Math.ceil(sections / SAVE_ENCODE_BUDGET) - 1);
+        expect(tick - cut).toBe(Math.ceil(sections / SAVE_ENCODE_BUDGET) - 1);
         reportProgress(
             `One pass over ${CHUNKS * 2} fresh chunks in two dimensions: ${pass!.stats.keys} keys, ${pass!.stats.bytes} bytes`,
             'Save pass bytes'
@@ -752,5 +754,49 @@ describe('a pass whose encode fails', () => {
 
         expect(passes).toEqual(['abandoned', 'committed']);
         expect(errors).not.toEqual([]);
+    });
+});
+
+describe('the autosave phase', () => {
+    /** The server ticks of one interval on which a level save with this phase cuts its autosave. */
+    const cutTicks = (phase: number): number[] => {
+        const cuts: number[] = [];
+        let tick = 0;
+        const provider = stubOf(BaseProvider, {
+            holdOutsideWrites: () => {},
+            heldWriteBytes: () => 0,
+            beginSavePass: () => {
+                cuts.push(tick);
+                return stub<ProviderSavePass>({ pendingEncodes: 0 });
+            }
+        });
+        const saves = new LevelSave({
+            name: 'phased',
+            provider: () => provider,
+            logger: () => stub<Logger>({ error: () => {}, verbose: () => {} }),
+            phase
+        });
+        // The cut's commit is queued and never runs here, so leave a fresh save for each interval.
+        for (tick = 1; tick <= AUTO_SAVE_INTERVAL_TICKS; tick++) saves.tick(tick, []);
+        return cuts;
+    };
+
+    it('cuts each level on the tick of its own phase within the interval', () => {
+        expect(cutTicks(0)).toEqual([AUTO_SAVE_INTERVAL_TICKS]);
+        expect(cutTicks(17)).toEqual([17]);
+    });
+
+    it('derives a stable phase within the interval from the level id', () => {
+        const ids = Array.from({ length: 8 }, (_, index) => `00000000-0000-4000-8000-00000000000${index}`);
+        const phases = ids.map(autoSavePhase);
+
+        for (const phase of phases) {
+            expect(Number.isInteger(phase)).toBe(true);
+            expect(phase).toBeGreaterThanOrEqual(0);
+            expect(phase).toBeLessThan(AUTO_SAVE_INTERVAL_TICKS);
+        }
+        expect(ids.map(autoSavePhase)).toEqual(phases);
+        // Spread, not one shared tick.
+        expect(new Set(phases).size).toBeGreaterThan(1);
     });
 });

@@ -44,7 +44,7 @@ import type BaseProvider from './providers/BaseProvider';
 import { WorldWeather } from './Weather';
 import { World } from './World';
 import { PlayerPersistence } from './PlayerPersistence';
-import { LevelSave } from './LevelSave';
+import { LevelSave, autoSavePhase } from './LevelSave';
 import { profileSpanStarter } from '../profiling/ServerProfiler';
 import type { LevelDataAtCut } from './LevelSave';
 import { assertJavaDataVersionOpens } from './javaDataVersion';
@@ -299,6 +299,18 @@ export class Level {
     /** Set the moment a shutdown begins, which stops the tick. */
     private closing = false;
 
+    /** The close {@link Level.disable} started, or undefined before it is asked for. */
+    private disabling: Promise<void> | undefined;
+
+    /**
+     * The server tick the save last ran in, so {@link Level.closeTick} runs it only for a tick
+     * {@link Level.update} did not.
+     */
+    private savedTick: number | undefined;
+
+    /** Set once {@link Level.open} has put back what the save held; no save runs before. */
+    private restored = false;
+
     /** Set once the provider has gone, after which there is nothing left to read or write. */
     private closed = false;
 
@@ -314,6 +326,8 @@ export class Level {
         this.provider = options.provider;
         this.saves = new LevelSave({
             name: options.name,
+            // Spread across the interval, so the levels' passes do not all cut on one tick.
+            phase: autoSavePhase(options.id),
             provider: () => this.provider,
             logger: () => this.server.getLogger(),
             levelData: () => this.levelDataNow(),
@@ -1212,8 +1226,9 @@ export class Level {
             if (this.load.get(id) === 'eager') eager.push(this.world(id));
         }
 
-        await this.opened;
-        await Promise.all(eager);
+        // Together, so a failed open rejects once here rather than again, unhandled, through
+        // every eager world waiting on it.
+        await Promise.all([this.opened, ...eager]);
         // The saved ticking areas start loading their chunks, as BDS's do when its world opens.
         this.getTickingAreas();
     }
@@ -1281,6 +1296,7 @@ export class Level {
         if (stored.clockPaused !== undefined) this.setDayTimePaused(stored.clockPaused);
         if (stored.lastMapId !== undefined) this.lastMapId = stored.lastMapId;
         this.experiments = levelExperiments(this.config.experiments, levelDat?.experiments);
+        this.restored = true;
     }
 
     private async readLegacyLevelData(): Promise<WorldPersistenceData | null> {
@@ -1333,9 +1349,21 @@ export class Level {
 
         // After every world, so an autosave's cut is the state at the end of this tick in each
         // dimension (ADR 0018).
+        this.tickSave(tick, worlds);
+    }
+
+    /**
+     * Runs the save's share of a server tick. Paced by the server tick rather than the level
+     * clock, which stands still while the server is frozen: the save still has to commit what
+     * players change and the unload pass holds while it is.
+     */
+    private tickSave(tick: number, worlds: readonly World[]): void {
+        this.savedTick = tick;
+        // A level still opening, which the ticker already lists, would cut its defaults.
+        if (!this.restored) return;
         const endSaveProfile = profileSpanStarter(this.server)?.(`Level.save:${this.name}`);
         try {
-            this.saves.tick(this.getTicks(), worlds);
+            this.saves.tick(tick, worlds);
         } finally {
             endSaveProfile?.();
         }
@@ -1352,7 +1380,8 @@ export class Level {
     /**
      * Closes the tick of every world whose change log tick is still open, for a level the ticker
      * did not update, such as a frozen one. A world that throws is logged, and the worlds after
-     * it still close theirs.
+     * it still close theirs. For a tick {@link Level.update} did not run in, the save runs here,
+     * so a frozen level still autosaves and commits its held writes.
      *
      * @param tick - The server tick.
      */
@@ -1365,6 +1394,7 @@ export class Level {
                 this.server.getLogger().error(error);
             }
         }
+        if (!this.closing && this.savedTick !== tick) this.tickSave(tick, this.worldsInStemOrder());
     }
 
     /** The ready worlds in stem order, which is the order the level ticks them in. */
@@ -1382,6 +1412,7 @@ export class Level {
      * data. See `LevelSave.save`.
      */
     public async save(): Promise<void> {
+        if (!(await this.restoredOpen())) return;
         await this.saves.save([...this.worlds()]);
     }
 
@@ -1391,7 +1422,18 @@ export class Level {
      * @param worlds - The worlds, ready or not.
      */
     public async saveWorlds(worlds: readonly World[]): Promise<void> {
+        if (!(await this.restoredOpen())) return;
         await this.saves.save(worlds);
+    }
+
+    /**
+     * Waits for the open, which a level the manager has registered may still be running, and
+     * says whether it put back what the save held. A save pass before that, or after an open
+     * that failed, would write the defaults over the stored records.
+     */
+    private async restoredOpen(): Promise<boolean> {
+        await this.opened?.catch(() => {});
+        return this.restored;
     }
 
     /**
@@ -1564,7 +1606,13 @@ export class Level {
      * anything.
      * @group Lifecycle
      */
-    public async disable(): Promise<void> {
+    public disable(): Promise<void> {
+        // Once, however many callers ask: a detach and a shutdown can both close one level.
+        this.disabling ??= this.close();
+        return this.disabling;
+    }
+
+    private async close(): Promise<void> {
         this.closing = true;
 
         // Every built world, ready or not: a shutdown during a start region's generation is the
@@ -1572,11 +1620,16 @@ export class Level {
         // them all, with the level data.
         const worlds = [...this.builtWorlds()];
         await Promise.all(worlds.map(async (world) => world.stop()));
-        try {
-            await this.saves.save(worlds);
-        } catch (error: unknown) {
-            this.server.getLogger().error(`Failed to save level ${this.name}`);
-            this.server.getLogger().error(error);
+        // A level whose open failed never put back what its save held, so a save pass would
+        // write its defaults over the records it could not read: no scoreboard, no maps, the
+        // clock at zero. Its provider closes without one.
+        if (await this.restoredOpen()) {
+            try {
+                await this.saves.save(worlds);
+            } catch (error: unknown) {
+                this.server.getLogger().error(`Failed to save level ${this.name}`);
+                this.server.getLogger().error(error);
+            }
         }
         await this.provider.disable();
         this.closed = true;

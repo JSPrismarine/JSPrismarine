@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { Database } from '@jsprismarine/leveldb';
 import type { Logger } from '@jsprismarine/logger';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 import { load } from '@jsprismarine/packs';
@@ -794,5 +795,82 @@ describe('WorldManager', () => {
         expect(second.setWorld).not.toHaveBeenCalled();
 
         await second.manager.disable();
+    });
+
+    it('closes a level a create queued before the shutdown registered after it began', async () => {
+        const { manager } = buildManager('main', { main: entryOf() });
+        await manager.enable();
+
+        const creating = manager.createLevel('late', entryOf());
+        const disabling = manager.disable();
+        const late = await creating;
+        await disabling;
+
+        expect(late.isClosed()).toBe(true);
+        expect(manager.getLevels()).toEqual([]);
+    });
+
+    it('settles a detach waiting for its players to leave once the shutdown stops the ticks', async () => {
+        const { manager, sessions, logged, kernel } = buildManager('main', { main: entryOf() });
+        await manager.enable();
+        const other = await manager.createLevel('other', entryOf());
+        const world = other.loadedWorld(OVERWORLD_STEM_ID);
+        if (world === undefined) throw new Error('the other level has an Overworld');
+        // A player the transfer never moves, so the detach waits for ticks that never come.
+        let kicks = 0;
+        sessions.push(
+            stub<PlayerSession>({
+                getWorld: () => world,
+                setWorld: () => {},
+                kick: async () => {
+                    kicks++;
+                }
+            })
+        );
+        const detached = vi.fn();
+        kernel.events.on('levelDetached', detached);
+        logged.length = 0;
+
+        const detaching = manager.detachLevel('other');
+        await manager.disable();
+        await detaching;
+
+        expect(kicks).toBe(1);
+        expect(other.isClosed()).toBe(true);
+        // The shutdown closed the level, not the detach: it stays attached for the next start.
+        expect(logged.filter((line) => line.includes('Cannot unload'))).toEqual([]);
+        expect(detached).not.toHaveBeenCalled();
+        expect(manager.getRegisteredLevels().find(({ id }) => id === other.id)?.state).toBe('attached');
+    });
+
+    it('leaves a save whose records do not decode as it was, through the failed load and the shutdown', async () => {
+        const first = buildManager('main', { main: entryOf(), other: entryOf() });
+        await first.manager.enable();
+        await first.manager.disable();
+
+        // Bytes no NBT reader accepts, under the first record the level reads, and a second
+        // record behind it that a save pass of the never-restored defaults would delete.
+        const folder = withCwd('worlds', 'other');
+        const records = new Map([
+            ['DynamicProperties', Buffer.from([0xff, 0x00, 0x13, 0x37])],
+            ['scoreboard', Buffer.from([0x0a, 0x0b, 0x0c])]
+        ]);
+        const seeded = await Database.open(path.join(folder, 'db'));
+        for (const [key, value] of records) seeded.put(Buffer.from(key, 'ascii'), value);
+        await seeded.close();
+        const levelDat = fs.readFileSync(path.join(folder, 'level.dat'));
+
+        const second = buildManager('main', { main: entryOf(), other: entryOf() });
+        await expect(second.manager.enable()).rejects.toThrow();
+        expect(second.manager.getLevel('other')).toBeUndefined();
+        await second.manager.disable();
+
+        const stored = await Database.open(path.join(folder, 'db'));
+        try {
+            for (const [key, value] of records) expect(stored.get(Buffer.from(key, 'ascii'))).toEqual(value);
+        } finally {
+            await stored.close();
+        }
+        expect(fs.readFileSync(path.join(folder, 'level.dat'))).toEqual(levelDat);
     });
 });

@@ -27,6 +27,7 @@ import { Position } from './Position';
 import { OVERWORLD_STEM_ID } from '@jsprismarine/worldgen';
 import { testLevel } from '../testing/level';
 import { ChunkCompletionQueue } from './ChunkCompletionQueue';
+import { AUTO_SAVE_INTERVAL_TICKS, SAVE_ENCODE_BUDGET, autoSavePhase } from './LevelSave';
 import { testKernel } from '../testing/kernel.test.helper';
 
 /**
@@ -51,8 +52,7 @@ const GROUND = -60;
 /** Enough chunks for the save to take more than one batch of `SAVE_BATCH_SIZE`. */
 const CHUNK_COUNT = 20;
 
-/** Two minutes of ticks, which is `AUTO_SAVE_INTERVAL_TICKS` in `LevelSave.ts`. */
-const AUTO_SAVE_TICK = 20 * 120;
+const AUTO_SAVE_TICK = AUTO_SAVE_INTERVAL_TICKS;
 
 let scratch: string;
 let previousDirectory: string | undefined;
@@ -198,6 +198,16 @@ class GatedLevelDB extends LevelDB {
     }
 }
 
+/** A provider whose open waits until the test settles {@link OpeningLevelDB.opening}. */
+class OpeningLevelDB extends GatedLevelDB {
+    public readonly opening = Promise.withResolvers<void>();
+
+    public override async enable(): Promise<void> {
+        await this.opening.promise;
+        await super.enable();
+    }
+}
+
 /**
  * A world over a real LevelDB in a scratch folder, with `CHUNK_COUNT` dirty chunks loaded.
  *
@@ -217,6 +227,9 @@ const loadedWorld = async (name: string) => {
 
     return { world, provider, level };
 };
+
+/** The server tick of the level's `interval`th autosave, which its phase offsets. */
+const dueTick = (level: Level, interval = 1): number => AUTO_SAVE_TICK * interval + autoSavePhase(level.id);
 
 /** Runs level ticks until the autosave in progress has encoded its last sub chunk and asked to commit. */
 const tickUntilParked = async (level: Level, provider: GatedLevelDB, from: number): Promise<number> => {
@@ -249,14 +262,14 @@ describe('the autosave a tick starts', () => {
     it('cuts in the tick, encodes over the ticks after it and commits outside them', async () => {
         const { world, provider, level } = await loadedWorld('unblocked');
 
-        world.setTicks(AUTO_SAVE_TICK - 1);
+        world.setTicks(dueTick(level) - 1);
         // The tick returns at once: the cut is in it, and the commit is not.
-        expect(level.update(AUTO_SAVE_TICK)).toBeUndefined();
+        expect(level.update(dueTick(level))).toBeUndefined();
         expect(provider.passes).toBe(1);
         expect(provider.written).toBe(0);
 
         // The chunks' sections are encoded `SAVE_ENCODE_BUDGET` a tick, then the commit parks.
-        await tickUntilParked(level, provider, AUTO_SAVE_TICK + 1);
+        await tickUntilParked(level, provider, dueTick(level) + 1);
         expect(provider.written).toBe(0);
 
         provider.openGate();
@@ -267,13 +280,13 @@ describe('the autosave a tick starts', () => {
     it('does not start a second pass while the first is still running', async () => {
         const { world, provider, level } = await loadedWorld('no-overlap');
 
-        world.setTicks(AUTO_SAVE_TICK - 1);
-        level.update(AUTO_SAVE_TICK);
-        await tickUntilParked(level, provider, AUTO_SAVE_TICK + 1);
+        world.setTicks(dueTick(level) - 1);
+        level.update(dueTick(level));
+        await tickUntilParked(level, provider, dueTick(level) + 1);
 
         // Two minutes of ticks later the next autosave falls due, with the first still parked.
-        world.setTicks(AUTO_SAVE_TICK * 2 - 1);
-        level.update(AUTO_SAVE_TICK * 2);
+        world.setTicks(dueTick(level, 2) - 1);
+        level.update(dueTick(level, 2));
 
         expect(provider.passes).toBe(1);
 
@@ -284,9 +297,9 @@ describe('the autosave a tick starts', () => {
     it('queues an explicit save behind itself rather than writing beside it', async () => {
         const { world, provider, level } = await loadedWorld('explicit');
 
-        world.setTicks(AUTO_SAVE_TICK - 1);
-        level.update(AUTO_SAVE_TICK);
-        await tickUntilParked(level, provider, AUTO_SAVE_TICK + 1);
+        world.setTicks(dueTick(level) - 1);
+        level.update(dueTick(level));
+        await tickUntilParked(level, provider, dueTick(level) + 1);
 
         // What a plugin or a console command does, with the autosave still parked. It has to
         // happen - a caller that asks for a save gets one - but not at the same time.
@@ -310,8 +323,8 @@ describe('the autosave a tick starts', () => {
             for (const y of [0, 16, 32, 48]) chunk.setBlockRuntimeId(0, y, 0, dirt);
         }
 
-        world.setTicks(AUTO_SAVE_TICK - 1);
-        level.update(AUTO_SAVE_TICK);
+        world.setTicks(dueTick(level) - 1);
+        level.update(dueTick(level));
         expect(provider.lastPass?.pendingEncodes).toBeGreaterThan(0);
         // No more ticks: a shutdown stops them, so the encoding the ticks would have done is the
         // shutdown's to finish.
@@ -330,6 +343,56 @@ describe('the autosave a tick starts', () => {
         expect(shutDown).toBe(true);
         expect(provider.written).toBeGreaterThanOrEqual(CHUNK_COUNT);
         expect(provider.lastPass?.pendingEncodes).toBe(0);
+    });
+
+    it('runs the save once in a tick that both updates and closes the level', async () => {
+        const { world, provider, level } = await loadedWorld('update-and-close');
+        // A block in every section, so the cut holds more sub chunks than three ticks' encode
+        // budget and a second run in one tick would show.
+        const dirt = BlockRuntimeIds.getByName('minecraft:dirt');
+        for (let x = 0; x < CHUNK_COUNT; x++) {
+            const chunk = await world.getChunk(x, 0);
+            for (let y = -64; y < 320; y += 16) chunk.setBlockRuntimeId(0, y, 0, dirt);
+        }
+
+        const due = dueTick(level);
+        level.update(due);
+        level.closeTick(due);
+        const afterCut = provider.lastPass?.pendingEncodes ?? 0;
+        expect(afterCut).toBeGreaterThan(2 * SAVE_ENCODE_BUDGET);
+
+        level.update(due + 1);
+        level.closeTick(due + 1);
+        expect(provider.passes).toBe(1);
+        expect(provider.lastPass?.pendingEncodes).toBe(afterCut - SAVE_ENCODE_BUDGET);
+
+        provider.openGate();
+        await level.disable();
+    });
+
+    it('saves a frozen level on the server ticks, committing the writes held while it was frozen', async () => {
+        const { world, provider, level } = await loadedWorld('frozen');
+        provider.openGate();
+        // A chunk the unload pass writes, which the provider holds for the next pass.
+        await provider.writeChunk(await world.getChunk(CHUNK_COUNT, 0));
+        expect(provider.heldWriteBytes()).toBeGreaterThan(0);
+
+        // Frozen, the ticker closes the level's tick every server tick and never updates it, so
+        // the level clock stands still.
+        const clock = level.getTicks();
+        let tick = 1;
+        for (; tick <= AUTO_SAVE_TICK; tick++) level.closeTick(tick);
+        expect(level.getTicks()).toBe(clock);
+        expect(provider.passes).toBe(1);
+
+        for (; provider.heldWriteBytes() > 0 && tick < AUTO_SAVE_TICK + 200; tick++) {
+            level.closeTick(tick);
+            await new Promise((resolve) => setImmediate(resolve));
+        }
+        await level.pendingSave();
+        expect(provider.heldWriteBytes()).toBe(0);
+
+        await level.disable();
     });
 
     it('lets a tick finish while an unload write is pending, then round trips its entity', async () => {
@@ -382,6 +445,61 @@ describe('the autosave a tick starts', () => {
 
         await level.disable();
     });
+
+    it.each(['save', 'saveWorlds'] as const)(
+        'holds a %s asked for while the level opens until its records are restored',
+        async (method) => {
+            const server = testServer();
+            const folder = path.join(scratch, 'worlds', `opening-${method}`);
+            const provider = new OpeningLevelDB(folder, server);
+            provider.openGate();
+            const level = testLevel({
+                name: 'opening',
+                path: folder,
+                server,
+                provider,
+                generator,
+                spawn: new Vector3(0, GROUND, 0)
+            });
+            const enabling = level.enable();
+
+            // A management `save` while the level attaches.
+            const saving = method === 'save' ? level.save() : level.saveWorlds([]);
+            await new Promise((resolve) => setImmediate(resolve));
+            expect(provider.passes).toBe(0);
+
+            provider.opening.resolve();
+            await enabling;
+            await saving;
+            expect(provider.passes).toBe(1);
+
+            await level.disable();
+        }
+    );
+
+    it.each(['save', 'saveWorlds'] as const)('skips a %s of a level whose open failed', async (method) => {
+        const server = testServer();
+        const folder = path.join(scratch, 'worlds', `failed-${method}`);
+        const provider = new OpeningLevelDB(folder, server);
+        provider.openGate();
+        const level = testLevel({
+            name: 'failed',
+            path: folder,
+            server,
+            provider,
+            generator,
+            spawn: new Vector3(0, GROUND, 0)
+        });
+        const enabling = level.enable();
+        const saving = method === 'save' ? level.save() : level.saveWorlds([]);
+
+        provider.opening.reject(new Error('the save does not open'));
+        await expect(enabling).rejects.toThrow('the save does not open');
+        await saving;
+
+        expect(provider.passes).toBe(0);
+        await level.disable();
+    });
 });
 
 describe('what a backgrounded autosave writes', () => {
@@ -395,8 +513,8 @@ describe('what a backgrounded autosave writes', () => {
             Array.from({ length: CHUNK_COUNT }, async (_unused, i) => snapshot(await world.getChunk(i, 0)))
         );
 
-        world.setTicks(AUTO_SAVE_TICK - 1);
-        await level.update(AUTO_SAVE_TICK);
+        world.setTicks(dueTick(level) - 1);
+        await level.update(dueTick(level));
         provider.openGate();
         await level.disable();
 
