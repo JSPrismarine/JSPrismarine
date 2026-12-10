@@ -2,13 +2,16 @@ import type { BlockFace, BlockPosition, HookBlock, LiquidReaction } from '@jspri
 import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import { describe, expect, it } from 'vitest';
 
-import vectors from '../../vectors/26.3/fluid-spread.json' with { type: 'json' };
+import type fluidSpreadFile from '../../vectors/26.4/fluid-spread.json';
+import { readVectors } from '../../vectors/release';
 import { offset } from '../geometry';
 import type { HorizontalFace } from '../geometry';
 import { createVoxelWorld, OVERWORLD } from '../voxelWorld';
 import type { BlockStates } from '../world';
 import { liquidStateOf, NETHER, spreadLiquid } from './fluid';
 import type { LiquidState } from './fluid';
+
+const vectors = readVectors<typeof fluidSpreadFile>('fluid-spread.json');
 
 /** What a host knows about one Java block state, as the dumper recorded it from the jar. */
 interface StateFacts {

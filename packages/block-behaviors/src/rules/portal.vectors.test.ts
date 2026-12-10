@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import vectors from '../../vectors/26.3/portal-creation.json' with { type: 'json' };
+import type portalCreationFile from '../../vectors/26.4/portal-creation.json';
+import { readVectors, VECTOR_RELEASE } from '../../vectors/release';
 import { portalBlockRuleDifferences, replayPortalVector } from './portalVectors';
+
+const vectors = readVectors<typeof portalCreationFile>('portal-creation.json');
 
 /**
  * `portalCreationSite` and `writeNetherPortal` against Java's `PortalForcer.createPortal`, run by
- * `utils/oracle/DumpPortalVectors.java` in the layouts `vectors/26.3/portal-creation.json`
- * records.
+ * `utils/oracle/DumpPortalVectors.java` in the layouts `vectors/<release>/portal-creation.json`
+ * records for the release a run plays.
  */
 
 /**
@@ -24,7 +27,7 @@ const isForced = (vector: (typeof vectors.cases)[number]): boolean =>
 
 describe('portal creation against Java vectors', () => {
     it('covers found and forced portals, both axes, a border and a dimension too short to force one', () => {
-        expect(vectors.javaVersion).toBe('26.3');
+        expect(vectors.javaVersion).toBe(VECTOR_RELEASE);
         expect(vectors.cases.some(isForced)).toBe(true);
         expect(vectors.cases.some((vector) => vector.origin !== null && !isForced(vector))).toBe(true);
         expect(vectors.cases.some((vector) => vector.origin === null)).toBe(true);

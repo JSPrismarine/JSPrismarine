@@ -54,7 +54,8 @@ import { isJavaLiquidContainer } from '@jsprismarine/prismarine/content/world/fl
 import { expect, it } from 'vitest';
 
 import { dimensionPlayingParityRelease, measuresRelease } from './javaRelease.ts';
-import analogVectors from '../../block-behaviors/vectors/26.3/analog.json' with { type: 'json' };
+import type analogFile from '../../block-behaviors/vectors/26.4/analog.json';
+import { readVectors, VECTOR_RELEASE } from '../../block-behaviors/vectors/release.ts';
 import type { SignalGroup } from '../../block-behaviors/vectors/signal.ts';
 import { signalAnswerOf, signalStateFor, signalVectors } from '../../block-behaviors/vectors/signal.ts';
 import type { ShapeGroup, ShapeMismatch, ShapeRunner } from '../../block-behaviors/vectors/shape.ts';
@@ -87,6 +88,8 @@ import {
 import { describeFamily } from './measure.ts';
 import { REFERENCES } from './references.ts';
 import { serverContent } from './serverStack.ts';
+
+const analogVectors = readVectors<typeof analogFile>('analog.json');
 
 /** A Java block with the Bedrock block and default states the server represents it with. */
 interface BlockSubject {
@@ -2630,8 +2633,7 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
     {
         name: 'placement-vectors',
         java: "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision.",
-        reference:
-            "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997",
+        reference: `packages/block-behaviors/vectors/${VECTOR_RELEASE}/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997`,
         subjects: () =>
             measuresRelease(placementVectors.version)
                 ? [...PLACEMENT_VECTOR_BLOCKS.keys()].flatMap((javaId) => subjectOf(javaId) ?? [])
@@ -2659,8 +2661,7 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
     {
         name: 'shape-vectors',
         java: "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change.",
-        reference:
-            "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993",
+        reference: `packages/block-behaviors/vectors/${VECTOR_RELEASE}/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993`,
         subjects: () =>
             measuresRelease(shapeVectors.version)
                 ? [...SHAPE_VECTOR_BLOCKS.keys()].flatMap((javaId) => subjectOf(javaId) ?? [])
@@ -2702,8 +2703,7 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
     {
         name: 'signal-vectors',
         java: "A redstone source gives the weak and strong signal Java's getSignal and getDirectSignal give toward each direction, in each of its states, and a block is a signal source where Java's isSignalSource says so.",
-        reference:
-            "packages/block-behaviors/vectors/26.3/signal.json, Java's getSignal, getDirectSignal and isSignalSource run against the pinned server jar; issue #4004",
+        reference: `packages/block-behaviors/vectors/${VECTOR_RELEASE}/signal.json, Java's getSignal, getDirectSignal and isSignalSource run against the pinned server jar; issue #4004`,
         subjects: () =>
             measuresRelease(signalVectors.version)
                 ? [...SIGNAL_VECTOR_BLOCKS.keys()].flatMap((javaId) => subjectOf(javaId) ?? [])
@@ -2719,8 +2719,7 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
     {
         name: 'analog-vectors',
         java: "A comparator reads from a block what Java's getAnalogOutputSignal gives in each of its states: a cake's bites, a cauldron's level, a composter's fill, a hive's honey, an anchor's charges, an end portal frame's eye, a copper bulb's light, and 0 from an empty container.",
-        reference:
-            "packages/block-behaviors/vectors/26.3/analog.json, Java's getAnalogOutputSignal run against the pinned server jar; issue #4004",
+        reference: `packages/block-behaviors/vectors/${VECTOR_RELEASE}/analog.json, Java's getAnalogOutputSignal run against the pinned server jar; issue #4004`,
         subjects: () =>
             measuresRelease(analogVectors.version)
                 ? [...ANALOG_VECTOR_BLOCKS.keys()].flatMap((javaId) => subjectOf(javaId) ?? [])

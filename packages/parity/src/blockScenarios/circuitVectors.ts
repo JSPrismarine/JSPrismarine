@@ -1,5 +1,6 @@
 import { circuitStepsOf, circuitVectors } from '../../../block-behaviors/vectors/circuit.ts';
 import type { CircuitPosition, CircuitStep, CircuitVector } from '../../../block-behaviors/vectors/circuit.ts';
+import { VECTOR_RELEASE } from '../../../block-behaviors/vectors/release.ts';
 import { signalVectors } from '../../../block-behaviors/vectors/signal.ts';
 
 import { measuresRelease } from '../javaRelease.ts';
@@ -247,8 +248,7 @@ export const circuitScenarios: readonly BehaviorScenario<CircuitVector>[] = [
     {
         name: 'circuit-vectors',
         java: "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire.",
-        reference:
-            "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar",
+        reference: `packages/block-behaviors/vectors/${VECTOR_RELEASE}/circuit.json, Java's block classes run tick by tick against the pinned server jar`,
         subjects: circuitSubjects,
         idOf: (vector) => vector.name,
         // A circuit is a row of its own; it evidences no one block's behavior.
@@ -261,8 +261,7 @@ export const circuitScenarios: readonly BehaviorScenario<CircuitVector>[] = [
     {
         name: 'circuit-containers',
         java: "A container in a circuit holds, game tick by game tick, the slots Java's held with the same blocks set and the same stacks put in or dropped, and the same dropped stacks are left lying: a hopper takes a stack lying on it, through soul sand, a slab or a carpet but not out of a full block, pulls from the container above it and pushes into the one it faces one item every eight ticks, a furnace takes its input from above and its fuel from the side and gives up its result below, a shulker box refuses another shulker box, a double chest fills its right half first, and a powered hopper holds what it has.",
-        reference:
-            "packages/block-behaviors/vectors/26.3/circuit.json, Java's HopperBlockEntity and the containers it reaches run tick by tick against the pinned server jar",
+        reference: `packages/block-behaviors/vectors/${VECTOR_RELEASE}/circuit.json, Java's HopperBlockEntity and the containers it reaches run tick by tick against the pinned server jar`,
         subjects: circuitSubjects,
         idOf: (vector) => vector.name,
         covers: () => undefined,
@@ -272,8 +271,7 @@ export const circuitScenarios: readonly BehaviorScenario<CircuitVector>[] = [
     {
         name: 'circuit-sounds',
         java: "A redstone circuit plays, step by step, the sounds Java's components played: a lever's, a button's and a pressure plate's clicks, a door, trapdoor or fence gate opening and closing whether a player or power moved it, a comparator's click, a piston's, a copper bulb's, a tripwire hook's, an empty dispenser's and a torch burning out, each at Java's volume, and none for the player whose own client plays its use.",
-        reference:
-            "packages/block-behaviors/vectors/26.3/circuit.json, the sounds Java's block classes played in each circuit against the pinned server jar",
+        reference: `packages/block-behaviors/vectors/${VECTOR_RELEASE}/circuit.json, the sounds Java's block classes played in each circuit against the pinned server jar`,
         subjects: circuitSubjects,
         idOf: (vector) => vector.name,
         covers: () => undefined,

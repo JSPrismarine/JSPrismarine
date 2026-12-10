@@ -1,7 +1,7 @@
 /**
  * The port's answer to a neighbor changing against the state Java's own `updateShape` returns,
  * over the grid `utils/oracle/DumpShapeVectors.java` records from the pinned server jar in
- * `26.3/shape.json`. The parity suite's `shape-vectors` row compares through here.
+ * `<release>/shape.json`, of the release a run plays. The parity suite's `shape-vectors` row compares through here.
  *
  * Each update is rebuilt from its index: the block's state, the side that changed, what stands on
  * the other five sides, and what the changed neighbor became. The blocks go into a voxel world as
@@ -20,9 +20,11 @@ import type { BlockFamily } from '../src/family';
 import { offset } from '../src/geometry';
 import { bindFamily } from '../src/harness';
 import type { VoxelDimension } from '../src/voxelWorld';
-import { createVoxelWorld } from '../src/voxelWorld';
-import vectors from './26.3/shape.json' with { type: 'json' };
-import { bedrockOf, spellPlaced } from './placement';
+import type shapeFile from './26.4/shape.json';
+import { bedrockOf, spellPlaced, vectorWorld } from './placement';
+import { readVectors } from './release';
+
+const vectors = readVectors<typeof shapeFile>('shape.json');
 
 /** The recorded vectors. */
 export const shapeVectors = vectors;
@@ -107,7 +109,8 @@ const portAfter = (group: ShapeGroup, member: string, update: ShapeUpdate, runne
     const start = bedrockOf(update.state);
     const family = runner.familyOf(start.identifier);
     const harness = family === undefined ? undefined : bindFamily(family, start.identifier);
-    const dimension = harness?.dimension ?? createVoxelWorld().overworld;
+    const dimension = harness?.dimension ?? vectorWorld();
+    dimension.runsJavaDataVersion = vectors.dataVersion;
     const put = (position: BlockPosition, state: string): void => {
         const block = bedrockOf(state);
         dimension.set(position, block.identifier, block.states);
