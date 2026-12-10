@@ -160,7 +160,7 @@ reason, and `useDuration` carries how long it was held, which is the bow's whole
 
 **A behavior asks before it spends.** `perform` returns nothing, so a host that has not written the
 system behind a variant can only log the action and drop it. A behavior that spends its item on one
-action, which is the empty map, the knowledge book, the nine throwables, a loaded crossbow, a
+action, which is the empty map, the knowledge book, the ten throwables, a loaded crossbow, a
 firework rocket, shears on an entity and the fishing rod, calls `supports(kind)` first through `canPerform` in `behavior.ts`.
 When the host says no, the behavior performs nothing and returns `{}`: the click is taken and the
 stack is unchanged, the same answer an eye of ender gives when `locate` finds no stronghold. A host

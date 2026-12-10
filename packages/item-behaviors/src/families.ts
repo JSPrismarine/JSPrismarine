@@ -235,9 +235,10 @@ export const ITEM_FAMILIES = [
     },
     {
         name: 'throwable',
-        summary: 'Throw a projectile entity: snowballs, eggs, pearls, potions, bottles and charges.',
+        summary: 'Throw a projectile entity: snowballs, ice balls, eggs, pearls, potions, bottles and charges.',
         rule: named(
             'minecraft:snowball',
+            'minecraft:ice_ball',
             'minecraft:egg',
             'minecraft:blue_egg',
             'minecraft:brown_egg',

@@ -1,7 +1,7 @@
 /**
  * Launchers and throwables.
  *
- * The bow and the crossbow charge; the nine throwables go straight out. The
+ * The bow and the crossbow charge; the ten throwables go straight out. The
  * fishing rod is here too, because a cast hook is a projectile with a line on
  * it.
  *
@@ -31,6 +31,7 @@ export const THROWN_PROJECTILES: Readonly<
     Record<string, { readonly entity: string; readonly power: number; readonly pitchOffset?: number }>
 > = {
     'minecraft:snowball': { entity: 'minecraft:snowball', power: 1.5 },
+    'minecraft:ice_ball': { entity: 'minecraft:ice_ball', power: 1.5 },
     'minecraft:egg': { entity: 'minecraft:egg', power: 1.5 },
     'minecraft:blue_egg': { entity: 'minecraft:egg', power: 1.5 },
     'minecraft:brown_egg': { entity: 'minecraft:egg', power: 1.5 },
