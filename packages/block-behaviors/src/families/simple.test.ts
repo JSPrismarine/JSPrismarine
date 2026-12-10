@@ -105,9 +105,8 @@ describe('glassFamily', () => {
         ]);
     });
 
-    // Java's packed and blue ice are plain blocks, and 26.4's brittle ice melts into air, so
-    // none of them leaves water where it broke.
-    it.each(['minecraft:packed_ice', 'minecraft:blue_ice', 'minecraft:brittle_ice'])(
+    // Java's packed and blue ice are plain blocks, so neither leaves water where it broke.
+    it.each(['minecraft:packed_ice', 'minecraft:blue_ice'])(
         'leaves %s as air, and to silk touch as the block itself',
         (identifier) => {
             const harness = bindFamily(glassFamily, identifier);

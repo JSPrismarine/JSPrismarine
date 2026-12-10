@@ -250,9 +250,10 @@ export const BLOCK_FAMILIES: readonly BlockFamilyRule[] = [
     // cluster, so it grows from a face and pops without it, and never melts.
     { behavior: 'jsprismarine:dripstone', exact: ['ice_crystal'] },
     // Also ahead of ice, which only `IceBlock`'s melting fits. Java's packed and blue ice never
-    // melt, and 26.4's brittle ice melts into air and has no random tick. Each drops itself only
-    // to silk touch and leaves nothing otherwise, as glass does.
-    { behavior: 'jsprismarine:glass', exact: ['packed_ice', 'blue_ice', 'brittle_ice'] },
+    // melt, and drop themselves only to silk touch and leave nothing otherwise, as glass does.
+    { behavior: 'jsprismarine:glass', exact: ['packed_ice', 'blue_ice'] },
+    // 26.4's brittle ice has no random tick and melts into air: it cracks under what stands on it.
+    { behavior: 'jsprismarine:brittle_ice', exact: ['brittle_ice'] },
     { behavior: 'jsprismarine:ice', contains: ['ice'] },
     { behavior: 'jsprismarine:snow', contains: ['snow'] },
     {

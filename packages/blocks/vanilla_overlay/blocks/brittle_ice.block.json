@@ -18,7 +18,7 @@
                 "movement_type": "popped"
             },
             "minecraft:display_name": "tile.brittle_ice.name",
-            "jsprismarine:behavior": "jsprismarine:glass",
+            "jsprismarine:behavior": "jsprismarine:brittle_ice",
             "jsprismarine:block_properties": {
                 "friction": 0.98,
                 "random_tick": false,
