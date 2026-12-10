@@ -248,6 +248,8 @@ interface SulfurArchetype {
     readonly bounciness: number;
     readonly friction: number;
     readonly airDrag: number;
+    /** The `replace_disk` effects the archetype runs where it stands, as the datapack writes them. */
+    readonly disks: readonly unknown[];
 }
 
 const sulfurArchetypes = (): readonly SulfurArchetype[] => {
@@ -258,6 +260,7 @@ const sulfurArchetypes = (): readonly SulfurArchetype[] => {
             // Parsed JSON boundary; only the fields named below are read.
             const archetype: unknown = JSON.parse(readFileSync(join(directory, file), 'utf-8'));
             const modifiers = field(archetype, 'attribute_modifiers');
+            const effects = field(archetype, 'location_based_effects');
             // Java's base values (`LivingEntity.createLivingAttributes`): bounciness 0, the two modifiers 1.
             const values: Record<string, number> = {
                 'minecraft:bounciness': javaAttribute('minecraft:sulfur_cube', 'minecraft:bounciness') ?? 0,
@@ -286,9 +289,22 @@ const sulfurArchetypes = (): readonly SulfurArchetype[] => {
                 buoyant: field(archetype, 'buoyant') === true,
                 bounciness: values['minecraft:bounciness'] ?? 0,
                 friction: values['minecraft:friction_modifier'] ?? 1,
-                airDrag: values['minecraft:air_drag_modifier'] ?? 1
+                airDrag: values['minecraft:air_drag_modifier'] ?? 1,
+                disks: Array.isArray(effects)
+                    ? effects
+                          .map((entry: unknown) => field(entry, 'effect'))
+                          .filter((effect) => field(effect, 'type') === 'minecraft:replace_disk')
+                    : []
             };
         });
+};
+
+/** Whether a Java block predicate, or one an `all_of` holds, is `minecraft:unobstructed`. */
+const requiresClearance = (predicate: unknown): boolean => {
+    const type = field(predicate, 'type');
+    if (type === 'minecraft:unobstructed') return true;
+    const predicates = field(predicate, 'predicates');
+    return type === 'minecraft:all_of' && Array.isArray(predicates) && predicates.some(requiresClearance);
 };
 
 /** A number a component carries, either bare or under `value`. */
@@ -1000,6 +1016,52 @@ export const physicsScenarios: readonly BehaviorScenario<EntitySubject>[] = [
                 }
                 return differences.length === 0 ? undefined : differences.join('; ');
             });
+        }
+    },
+    {
+        name: 'sulfur-cube-disk-spares-entities',
+        java: "A cold sulfur cube's frosted ice disk leaves the water a mob swims in, since Java's replace_disk predicate ends with minecraft:unobstructed.",
+        reference:
+            'Java data/minecraft/sulfur_cube_archetype/cold.json (replace_disk predicate), ReplaceDisk.apply, UnobstructedPredicate.test and EntityGetter.isUnobstructed; issue #4316',
+        subjects: () =>
+            sulfurArchetypes()
+                .filter((archetype) => archetype.disks.length > 0)
+                .flatMap((archetype) => mappedEntity('minecraft:sulfur_cube', archetype.name) ?? []),
+        idOf: (subject) => `${subject.javaId}/${subject.tag}`,
+        covers: (subject) => subject.javaId,
+        aspects: () => ['minecraft:trail'],
+        run: (subject) => {
+            const archetype = sulfurArchetypes().find((candidate) => candidate.name === subject.tag);
+            if (archetype === undefined) return `Java has no ${subject.tag} archetype`;
+            const clearance = archetype.disks.some((disk) => requiresClearance(field(disk, 'predicate')));
+            const at = lane();
+            const { world } = realStack();
+            // A pool of still water in the floor around the cube's own block.
+            for (let dx = -2; dx <= 2; dx += 1)
+                for (let dz = -2; dz <= 2; dz += 1)
+                    if (dx !== 0 || dz !== 0)
+                        world.world.blocks.set(
+                            { x: at.x + dx, y: GROUND - 1, z: at.z + dz },
+                            { identifier: 'minecraft:water', states: { liquid_depth: 0 } },
+                            false
+                        );
+            const blockAt = (dx: number) =>
+                world.world.blocks.get({ x: at.x + dx, y: GROUND - 1, z: at.z })?.identifier;
+            // A pig swims in the water two blocks east of the cube.
+            const outcome = withEntity('minecraft:pig', { x: at.x + 2.5, y: GROUND - 0.95, z: at.z + 0.5 }, () =>
+                withEntity(subject.bedrock, { x: at.x + 0.5, y: GROUND, z: at.z + 0.5 }, (cube) => {
+                    cube.instance.fire(`minecraft:become_${archetype.name}`);
+                    tick();
+                    tick();
+                    return { occupied: blockAt(2), open: blockAt(-2) };
+                })
+            );
+            if (outcome.open !== 'minecraft:frosted_ice')
+                return 'it froze no water around it, where Java freezes the disk';
+            const spared = outcome.occupied === 'minecraft:water';
+            return spared === clearance
+                ? undefined
+                : `it ${spared ? 'left' : 'froze'} the water a pig swims in, where Java ${clearance ? 'leaves it' : 'freezes it'}`;
         }
     },
     {
