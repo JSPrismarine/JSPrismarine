@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { blockProperties, friction } from './components';
 import { BLOCK_BEHAVIOR_NAMES, behaviorFor } from './families';
 import { flattenBlockStates } from './flatten';
-import { bedrockStaticCollisionBoxesOf, collisionShapeOf } from './geometry';
+import { bedrockGeometrySourceOf, bedrockStaticCollisionBoxesOf, collisionShapeOf } from './geometry';
 import { JAVA_BLOCK_PROPERTIES } from './javaProperties';
 import { BEDROCK_FRICTION_CAP, generateVanillaOverlay } from './overlay';
 import { vanillaBlockPalette } from './state';
@@ -207,6 +207,50 @@ describe('the committed overlay pack', () => {
         }
 
         expect(asymmetric).toBeGreaterThan(0);
+    });
+
+    it('collides a block newer than the capture as the captured block it borrows from, in every state', () => {
+        const { definitions } = load([{ kind: 'directory', path: packDirectory }]);
+        const resolved = resolveBlocks(definitions.blocks.values());
+        const typeOf = (identifier: string) => {
+            const type = resolved.types.get(identifier);
+            if (type === undefined) throw new Error(`the vanilla overlay has no ${identifier} block`);
+            return type;
+        };
+        /** Each state of a block against the same state of another, by the state names both carry. */
+        const expectSameShapes = (identifier: string, source: string) => {
+            const lender = typeOf(source);
+            const lenderStates = new Set(lender.model.states.map((definition) => definition.name));
+            for (const state of typeOf(identifier).states) {
+                const shared = Object.fromEntries(
+                    Object.entries(state.values).filter(([name]) => lenderStates.has(name))
+                );
+                expect(collisionShapeOf(state), `${identifier} ${JSON.stringify(state.values)}`).toEqual(
+                    collisionShapeOf(lender.state(shared))
+                );
+            }
+        };
+
+        // The kinds the issue names, against the block each kind is known by.
+        expectSameShapes('minecraft:calcite_slab', 'minecraft:normal_stone_slab');
+        expectSameShapes('minecraft:snow_brick_double_slab', 'minecraft:normal_stone_double_slab');
+        expectSameShapes('minecraft:packed_ice_brick_stairs', 'minecraft:stone_stairs');
+        expectSameShapes('minecraft:polished_calcite_brick_wall', 'minecraft:cobblestone_wall');
+        expectSameShapes('minecraft:ice_crystal', 'minecraft:amethyst_cluster');
+        expectSameShapes('minecraft:icicle', 'minecraft:pointed_dripstone');
+
+        let borrowing = 0;
+        for (const identifier of identifiers()) {
+            const source = bedrockGeometrySourceOf(identifier);
+            if (source === undefined) continue;
+            borrowing += 1;
+            expectSameShapes(identifier, source);
+        }
+        expect(borrowing).toBeGreaterThan(0);
+
+        // A bottom slab is half a cell, a wall 1.5 blocks tall.
+        expect(collisionShapeOf(typeOf('minecraft:calcite_slab').state())).toEqual([[0, 0, 0, 1, 0.5, 1]]);
+        expect(Math.max(...collisionShapeOf(typeOf('minecraft:calcite_wall').state()).map((box) => box[4]))).toBe(1.5);
     });
 
     it('keeps the Java friction readable through the component that carries it', () => {
