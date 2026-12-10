@@ -137,7 +137,9 @@ describe('the command set', () => {
         // Bedrock's `CLOCK_TIMEMARKER_NAME` for a marker.
         // Each command's overloads then came from Mojang's Bedrock metadata, left out where no
         // hand-written executor runs them.
-        expect(digest).toBe('ac67d2042c44a82522362cd1bf1d7df21b846609');
+        // The Bedrock command data then moved to bedrock-samples v1.26.70.3, whose enums list the
+        // 1.26.70 blocks and items, and whose game rules add `invisiblearmor`.
+        expect(digest).toBe('e9f0106af51401d6252569d9b16fdea86702a051');
     });
 
     it("keeps the Java command graph and usage strings at Java 26.3's baseline", () => {
@@ -162,7 +164,9 @@ describe('the command set', () => {
 
         // Covers every node a Java client is sent, its parser and redirect, and the usage walk.
         // The hand-written `/summon` carries Bedrock's `<yRot> <xRot> [spawnEvent] [nameTag]` too.
-        expect(digest).toBe('a140a406815930986c9d15c406a2d545ebecffba');
+        // The Bedrock command data, which `/gamerule` and the shared argument enums read, then
+        // moved to bedrock-samples v1.26.70.3, which adds the `invisiblearmor` rule.
+        expect(digest).toBe('1843408b3a8ebe1f4c13d4f3e28be277ab0a6b20');
     });
 });
 

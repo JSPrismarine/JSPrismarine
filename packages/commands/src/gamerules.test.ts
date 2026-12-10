@@ -106,6 +106,7 @@ describe('the Bedrock gamerules', () => {
             'respawnblocksexplode',
             'showbordereffect',
             'showrecipemessages',
+            'invisiblearmor',
             'functioncommandlimit'
         ]);
     });
