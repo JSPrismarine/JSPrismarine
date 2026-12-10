@@ -6,7 +6,7 @@ import { NativeWorldgenErrors } from '@jsprismarine/errors/native-worldgen';
 import { locateLibrary } from './library';
 
 /** The interface version this binding speaks; it must equal the library's `JWG_ABI_VERSION`. */
-export const ABI_VERSION = 1;
+export const ABI_VERSION = 2;
 
 /** The doubles each layer takes in the parameters `jwg_stack_create` reads. */
 const LAYER_PARAMS = 6;
@@ -90,7 +90,8 @@ interface NativeSymbols {
         veinCount: number,
         stateCount: number,
         zoomHi: number,
-        zoomLo: number
+        zoomLo: number,
+        floorIsOpening: number
     ): number;
     jwg_surface_destroy(handle: number): void;
     jwg_surface_chunk(
@@ -126,7 +127,7 @@ const signatures: { readonly [Name in keyof NativeSymbols]: FfiSignature } = {
     jwg_aquifer_fill: ['i32', ['f64', 'buffer', 'buffer', 'buffer']],
     jwg_surface_create: [
         'f64',
-        ['buffer', 'i32', 'buffer', 'i32', 'buffer', 'i32', 'i32', 'buffer', 'i32', 'i32', 'f64', 'f64']
+        ['buffer', 'i32', 'buffer', 'i32', 'buffer', 'i32', 'i32', 'buffer', 'i32', 'i32', 'f64', 'f64', 'i32']
     ],
     jwg_surface_destroy: ['void', ['f64']],
     jwg_surface_chunk: ['i32', ['f64', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer']]
@@ -183,6 +184,12 @@ export interface NativeSurfaceSource {
     /** The density, richness and gap programs the vein records name, kept alive with the program. */
     readonly programs: readonly NativeDensityProgram[];
     readonly stateCount: number;
+    /**
+     * Whether a `stone_depth` ceiling counts the world's floor as an opening, as 26.3's surface
+     * pass does by looking one block below the world. 26.4's terrain pass stops at the lowest
+     * block, so false there. Absent counts it, as 26.3 does.
+     */
+    readonly floorIsOpening?: boolean;
     /** The biome jitter seed's unsigned high and low 32 bits. */
     readonly zoomSeed: readonly [number, number];
 }
@@ -518,7 +525,8 @@ export class NativeWorldgen {
             source.veins.length / NativeSurfaceLayout.veinDoubles,
             source.stateCount,
             source.zoomSeed[0],
-            source.zoomSeed[1]
+            source.zoomSeed[1],
+            source.floorIsOpening === false ? 0 : 1
         );
         if (handle === 0) throw new NativeWorldgenErrors.SurfaceNotCreated();
         const surface = new NativeSurface(symbols, handle, source.programs, () => this.surfaces.unregister(surface));

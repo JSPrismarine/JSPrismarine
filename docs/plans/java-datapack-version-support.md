@@ -30,7 +30,6 @@ Branch `docs/java-datapack-version-support`, 2026-11-19.
 
 Open follow-ups from the preview:
 [#4255](https://github.com/JSPrismarine/JSPrismarine/issues/4255) the climate search's exclusive 26.4 maximum,
-[#4256](https://github.com/JSPrismarine/JSPrismarine/issues/4256) a 26.4 `stone_depth` ceiling at the world's floor,
 [#4257](https://github.com/JSPrismarine/JSPrismarine/issues/4257) the native library's 26.4 `upscale` arithmetic,
 [#3287](https://github.com/JSPrismarine/JSPrismarine/issues/3287) the generators' data generator run, and
 [#3271](https://github.com/JSPrismarine/JSPrismarine/issues/3271) the vanilla-mcdoc pin.
