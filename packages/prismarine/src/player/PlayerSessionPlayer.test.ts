@@ -27,6 +27,7 @@ import { Position } from '../world/Position';
 import type { BlockMining } from '../world/BlockMining';
 import type { DimensionTravel } from '../world/portal/DimensionTravel';
 import type { World } from '../world/World';
+import { WorldBorder } from '../world/WorldBorder';
 import { respawnPointOf } from '../testing/respawnPoint.test.helper';
 import { Item } from '../item/Item';
 
@@ -1001,6 +1002,7 @@ describe("PlayerSession's player", () => {
                 getLevel: level,
                 getDimension: () => Dimensions.Nether,
                 getSeaLevel: () => 32,
+                getWorldBorder: () => new WorldBorder(),
                 getSpawnPosition: async () => new Vector3(8, 70, -3),
                 getKnownSpawnPosition: () => new Vector3(8, 70, -3),
                 addPlayer: async (arriving) => void (await store?.().addPlayer(arriving)),
@@ -1112,6 +1114,7 @@ describe("PlayerSession's player", () => {
                 getKnownSpawnPosition: () => new Vector3(0, 64, 0),
                 getDimension: () => Dimensions.Nether,
                 getSeaLevel: () => 32,
+                getWorldBorder: () => new WorldBorder(),
                 // A level object of its own: the move counts as one between levels.
                 getLevel: () => stub<Level>({})
             });
@@ -1190,6 +1193,7 @@ describe("PlayerSession's player", () => {
                 getKnownSpawnPosition: () => new Vector3(8.5, 70, -3.5),
                 getDimension: () => Dimensions.Nether,
                 getSeaLevel: () => 32,
+                getWorldBorder: () => new WorldBorder(),
                 // A level object of its own: the move counts as one between levels.
                 getLevel: () => stub<Level>({})
             });

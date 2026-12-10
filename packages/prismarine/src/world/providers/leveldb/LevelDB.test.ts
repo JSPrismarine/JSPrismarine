@@ -48,6 +48,7 @@ import type Server from '../../../Server';
 import type { World } from '../../World';
 import type { WorldPlayerData } from '../../World';
 import type { WorldPersistenceData } from '../../WorldPersistence';
+import { DEFAULT_WORLD_BORDER } from '../../WorldBorder';
 
 const directories: string[] = [];
 
@@ -443,6 +444,22 @@ describe('world', () => {
             const reopened = harness(worldPath);
             await reopened.provider.enable();
             expect(await reopened.provider.readWorldData()).toEqual(data);
+            await reopened.provider.disable();
+        });
+
+        it("keeps each dimension's world border across a restart", async () => {
+            const worldPath = scratch();
+            const { provider } = harness(worldPath);
+            const nether = { ...DEFAULT_WORLD_BORDER, centerX: 12.5, size: 300, lerpTime: 400, lerpTarget: 30 };
+            const data = { worldBorders: { 'minecraft:the_nether': nether } } satisfies WorldPersistenceData;
+
+            await provider.enable();
+            await provider.writeWorldData(data);
+            await provider.disable();
+
+            const reopened = harness(worldPath);
+            await reopened.provider.enable();
+            expect((await reopened.provider.readWorldData())?.worldBorders).toEqual(data.worldBorders);
             await reopened.provider.disable();
         });
 

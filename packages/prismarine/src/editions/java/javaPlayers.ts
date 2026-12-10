@@ -234,7 +234,7 @@ const accountOf = (profile: JavaProfile, verified: boolean): PlayerIdentity => (
 
 /**
  * Shows a joining Java player the state of the level it is in, as vanilla's join does before the
- * chunks: the difficulty, the world spawn a compass points to, the time, the weather under a sky,
+ * chunks: the world border of its dimension, the difficulty, the world spawn a compass points to, the time, the weather under a sky,
  * the tick rate and the scoreboard's display slots. A Bedrock client learns all but the last from
  * its start game packet.
  * @param server - The server.
@@ -246,6 +246,7 @@ export const showLevelState = async (server: Server, session: PlayerSession): Pr
     const control = server.getTickControl();
     const spawn = await overworldSpawnOf(world);
     await Promise.all([
+        session.presenter.showWorldBorder(world.getWorldBorder().shown()),
         session.presenter.showDifficulty(server.getConfig().getDifficulty(), server.getConfig().isDifficultyLocked()),
         session.presenter.showWorldSpawn({
             dimension: { id: Dimensions.Overworld.id, bedrockId: Dimensions.Overworld.bedrockId },

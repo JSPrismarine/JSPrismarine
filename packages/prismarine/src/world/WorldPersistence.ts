@@ -19,6 +19,8 @@ import type { SavedScriptSettings } from './LevelScriptSettings';
 import { savedScriptSettingsOf } from './LevelScriptSettings';
 import type { TickingArea } from './TickingAreas';
 import { savedTickingAreasOf } from './TickingAreas';
+import type { WorldBorderSettings } from './WorldBorder';
+import { worldBorderSettingsOf } from './WorldBorder';
 import { FIRST_CUSTOM_DIMENSION_ID } from './DimensionType';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 
@@ -123,6 +125,8 @@ export interface WorldPersistenceData {
     clockPaused?: boolean;
     /** The last `minecraft:map_id` the level handed out; see `Level.nextMapId`. */
     lastMapId?: number;
+    /** Each dimension's world border that moved from the default, by dimension id. */
+    worldBorders?: Record<string, WorldBorderSettings>;
 }
 
 /**
@@ -169,6 +173,7 @@ export const worldPersistenceDataOf = (value: unknown): WorldPersistenceData => 
     const clockPaused = typeof value['clockPaused'] === 'boolean' ? value['clockPaused'] : undefined;
     const storedMapId = value['lastMapId'];
     const lastMapId = typeof storedMapId === 'number' && Number.isSafeInteger(storedMapId) ? storedMapId : undefined;
+    const worldBorders = worldBordersOf(value['worldBorders']);
 
     return {
         ...(levelId === undefined ? {} : { levelId }),
@@ -183,8 +188,20 @@ export const worldPersistenceDataOf = (value: unknown): WorldPersistenceData => 
         ...(tickingAreas === undefined ? {} : { tickingAreas }),
         ...(scriptSettings === undefined ? {} : { scriptSettings }),
         ...(clockPaused === undefined ? {} : { clockPaused }),
-        ...(lastMapId === undefined ? {} : { lastMapId })
+        ...(lastMapId === undefined ? {} : { lastMapId }),
+        ...(worldBorders === undefined ? {} : { worldBorders })
     };
+};
+
+/** The saved borders by dimension id, each one that does not read dropped. */
+const worldBordersOf = (value: unknown): Record<string, WorldBorderSettings> | undefined => {
+    if (!isRecord(value)) return undefined;
+    const borders: Record<string, WorldBorderSettings> = {};
+    for (const [dimension, saved] of Object.entries(value)) {
+        const border = worldBorderSettingsOf(saved);
+        if (border !== undefined) borders[dimension] = border;
+    }
+    return borders;
 };
 
 /**

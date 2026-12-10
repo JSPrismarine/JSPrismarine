@@ -55,6 +55,7 @@ import { outsideTick } from './TickContext';
 import type { WorldData } from './World';
 import { byRuntimeId } from './runtimeIdOrder';
 import type { RaidRecord } from './raid/RaidManager';
+import type { WorldBorderSettings } from './WorldBorder';
 import type {
     DragonFightState,
     LegacyWorldEntity,
@@ -277,6 +278,8 @@ export class Level {
 
     /** The dragon fight the save held, handed to the End world's fight when it is created. */
     private storedDragonFight: DragonFightState | undefined;
+    /** The world borders the save held, by dimension id, each handed to its world's border. */
+    private storedWorldBorders: Readonly<Record<string, WorldBorderSettings>> = {};
     private savedRaids: SavedRaid[] = [];
     /** What the scripts set on the world that nothing else keeps, saved in the level's record. */
     private readonly scriptSettings = new LevelScriptSettings();
@@ -552,6 +555,10 @@ export class Level {
             this.server.getLogger().error(`Failed to save the ${typeId} dimension of level ${this.name}`);
             this.server.getLogger().error(error);
         } finally {
+            // The border outlives its world: a rebuild starts from it and later saves write it.
+            const border = entry.world.worldBorderSaveState();
+            if (border !== undefined)
+                this.storedWorldBorders = { ...this.storedWorldBorders, [entry.world.getDimension().id]: border };
             if (this.built.get(typeId) === entry) this.built.delete(typeId);
             this.readyByType.clear();
             this.retiring.delete(typeId);
@@ -1275,6 +1282,7 @@ export class Level {
         }
         if (stored.entities && this.provider.supportsChunkUnload !== true) this.legacy = stored.entities;
         this.storedDragonFight = stored.dragonFight;
+        this.storedWorldBorders = stored.worldBorders ?? {};
         this.savedRaids = stored.raids ?? [];
         this.storedTickingAreas = stored.tickingAreas ?? [];
         this.scriptSettings.restore(stored.scriptSettings);
@@ -1477,6 +1485,7 @@ export class Level {
         );
         const dragonFight = this.dragonFightState();
         const raids = this.raidState();
+        const worldBorders = this.worldBorderState();
         const position = spawn ? { x: spawn.getX(), y: spawn.getY(), z: spawn.getZ() } : undefined;
         return {
             record: {
@@ -1488,6 +1497,7 @@ export class Level {
                 worldGenSettings: { seed: this.seed.toString(), dimensions: stems },
                 ...(dragonFight === undefined ? {} : { dragonFight }),
                 ...(raids === undefined ? {} : { raids }),
+                ...(Object.keys(worldBorders).length === 0 ? {} : { worldBorders }),
                 // Written even when empty: the provider keeps a field left out, which would bring
                 // back the last area removed.
                 tickingAreas: this.tickingAreas?.all() ?? [...this.storedTickingAreas],
@@ -1546,6 +1556,29 @@ export class Level {
             if (records !== undefined) return records;
         }
         return this.savedRaids.length === 0 ? undefined : this.savedRaids;
+    }
+
+    /**
+     * The world border the save held for a dimension, which its world's border starts from, or
+     * undefined for a dimension whose border never moved from Java's default.
+     *
+     * @param dimension - The dimension id, such as `minecraft:the_nether`.
+     */
+    public storedWorldBorder(dimension: string): WorldBorderSettings | undefined {
+        return this.storedWorldBorders[dimension];
+    }
+
+    /**
+     * The borders to save: each loaded world's, over the ones the save held for worlds that never
+     * asked for theirs, so a border is not forgotten because its world never woke.
+     */
+    private worldBorderState(): Record<string, WorldBorderSettings> {
+        const borders = { ...this.storedWorldBorders };
+        for (const world of this.worlds()) {
+            const border = world.worldBorderSaveState();
+            if (border !== undefined) borders[world.getDimension().id] = border;
+        }
+        return borders;
     }
 
     /** The dragon fight the save held, which the End world's fight starts from. */

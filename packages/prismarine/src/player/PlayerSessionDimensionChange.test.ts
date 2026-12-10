@@ -41,6 +41,7 @@ import type { DimensionType } from '../world/DimensionType';
 import { Position } from '../world/Position';
 import type { Level } from '../world/Level';
 import type { World } from '../world/World';
+import { WorldBorder } from '../world/WorldBorder';
 import Chunk from '../world/chunk/Chunk';
 import Codec2193 from '../network/codec/Codec2193';
 import PlayerAuthInputHandler from '../editions/bedrock/handler/PlayerAuthInputHandler';
@@ -67,7 +68,8 @@ const worldOf = (dimension: DimensionType, roster: string[] = [], level: Level =
         broadcastMove: async () => {},
         getSpawnPosition: async () => new Vector3(8, 70, 8),
         getSeaLevel: () => 32,
-        getChunk: async (x, z) => new Chunk(x, z, new Map(), dimension)
+        getChunk: async (x, z) => new Chunk(x, z, new Map(), dimension),
+        getWorldBorder: () => new WorldBorder()
     });
 
 const arrivalIn = (world: World, extra: Partial<Arrival> = {}): Arrival => ({
