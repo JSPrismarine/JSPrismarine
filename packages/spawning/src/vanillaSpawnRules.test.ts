@@ -1,4 +1,5 @@
 import type { Diagnostic } from '@jsprismarine/entities';
+import { evaluateFilter } from '@jsprismarine/entities';
 import { parseLenientJson, readBrarchive } from '@jsprismarine/packs';
 import { seededRandom } from '@jsprismarine/predicates';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -7,7 +8,9 @@ import { describe, expect, it } from 'vitest';
 
 import { reportProgress } from '../../../.test/reportProgress';
 
+import { spawnFilterContext } from './conditions';
 import { SPAWN_CONSTANTS } from './constants';
+import { isRecord } from './isRecord';
 import type { SpawnRule } from './rules';
 import { SPAWN_RULE_COMPONENTS, parseSpawnRule } from './rules';
 import { Spawner } from './spawner';
@@ -30,12 +33,23 @@ const cacheRoot = join(import.meta.dirname, '..', '..', '..', 'node_modules', '.
 
 const decoder = new TextDecoder();
 
+/**
+ * The `behavior_packs` folders of each unpacked BDS in the cache. `JSP_VANILLA_BEHAVIOR_PACK`,
+ * which `scripts/real-data-env.mts` points at the default protocol's pinned server, comes first,
+ * so the suite reads the pack the server runs rather than whichever version sorts first.
+ */
+const bedrockServerPackFolders = (): readonly string[] => {
+    const root = join(cacheRoot, 'bds');
+    const cached = existsSync(root)
+        ? readdirSync(root).map((version) => join(root, version, 'unpacked', 'behavior_packs'))
+        : [];
+    const pinned = process.env.JSP_VANILLA_BEHAVIOR_PACK;
+    return pinned === undefined || pinned === '' ? cached : [pinned, ...cached];
+};
+
 /** The `vanilla*` layer folders of an unpacked BDS, in the order the engine composes them. */
 const bedrockServerLayers = (): readonly string[] => {
-    const root = join(cacheRoot, 'bds');
-    if (!existsSync(root)) return [];
-    for (const version of readdirSync(root)) {
-        const packs = join(root, version, 'unpacked', 'behavior_packs');
+    for (const packs of bedrockServerPackFolders()) {
         if (!existsSync(packs)) continue;
         const layers = readdirSync(packs)
             .filter((name) => name === 'vanilla' || name.startsWith('vanilla_'))
@@ -69,16 +83,16 @@ const bedrockSamplesPack = (): string | undefined => {
     return undefined;
 };
 
-/** Every `spawn_rules/*.json` of one layer, from its brarchive and from a loose folder. */
-const layerSpawnRuleFiles = (root: string): ReadonlyMap<string, Uint8Array> => {
+/** Every `<registry>/*.json` of one layer, from its brarchive and from a loose folder. */
+const layerFiles = (root: string, registry: 'spawn_rules' | 'biomes'): ReadonlyMap<string, Uint8Array> => {
     const files = new Map<string, Uint8Array>();
 
-    const archive = join(root, '__brarchive', 'spawn_rules.brarchive');
+    const archive = join(root, '__brarchive', `${registry}.brarchive`);
     if (existsSync(archive)) {
         for (const [member, bytes] of readBrarchive(readFileSync(archive))) files.set(basename(member), bytes);
     }
 
-    const loose = join(root, 'spawn_rules');
+    const loose = join(root, registry);
     if (existsSync(loose)) {
         for (const name of readdirSync(loose)) {
             if (name.endsWith('.json')) files.set(name, readFileSync(join(loose, name)));
@@ -94,14 +108,14 @@ interface ComposedRule {
     readonly pack: string;
 }
 
-/** Composes the vanilla spawn rules: a later layer replaces an earlier file of the same name. */
-const composeVanillaSpawnRules = (): readonly ComposedRule[] => {
+/** Composes one vanilla registry: a later layer replaces an earlier file of the same name. */
+const composeVanilla = (registry: 'spawn_rules' | 'biomes'): readonly ComposedRule[] => {
     const layers = bedrockServerLayers();
     const roots = layers.length > 0 ? layers : [bedrockSamplesPack()].filter((path) => path !== undefined);
     const files = new Map<string, ComposedRule>();
 
     for (const root of roots) {
-        for (const [name, bytes] of layerSpawnRuleFiles(root)) {
+        for (const [name, bytes] of layerFiles(root, registry)) {
             const text = decoder.decode(bytes);
             // The nine binary `\x7fMCB` trade files have no spawn rule
             // counterpart, but guard anyway so one unreadable file names itself.
@@ -111,6 +125,41 @@ const composeVanillaSpawnRules = (): readonly ComposedRule[] => {
     }
 
     return [...files.values()];
+};
+
+/** The entity overlay's spawn rules, which replace vanilla's files of the same name. */
+const overlaySpawnRules = join(import.meta.dirname, '..', '..', 'entities', 'vanilla_overlay', 'spawn_rules');
+
+interface BiomeTags {
+    readonly identifier: string;
+    readonly tags: readonly string[];
+}
+
+/** The identifier and `minecraft:tags` of one parsed biome definition. */
+const biomeTagsOf = (data: unknown): BiomeTags | undefined => {
+    const biome = isRecord(data) ? data['minecraft:biome'] : undefined;
+    if (!isRecord(biome)) return undefined;
+    const description = biome['description'];
+    const components = biome['components'];
+    const identifier = isRecord(description) ? description['identifier'] : undefined;
+    const component = isRecord(components) ? components['minecraft:tags'] : undefined;
+    const tags = isRecord(component) ? component['tags'] : undefined;
+    if (typeof identifier !== 'string' || !Array.isArray(tags)) return undefined;
+    return { identifier, tags: tags.filter((tag) => typeof tag === 'string') };
+};
+
+/** Whether any condition of a rule passes its biome filter in a biome, snow-covered or not. */
+const admits = (rule: SpawnRule, biome: BiomeTags, snowy: boolean): boolean => {
+    const world = {
+        ...permissiveWorld,
+        site: (flag: SpawnSiteFlag) => flag === 'snow_covered' && snowy,
+        biomeTags: () => biome.tags,
+        biome: () => biome.identifier
+    } satisfies SpawnWorld;
+    const context = spawnFilterContext(world, { x: 0, y: 0, z: 0 });
+    return rule.conditions.some(
+        (condition) => condition.biomeFilter === undefined || evaluateFilter(condition.biomeFilter, context)
+    );
 };
 
 /** A world that answers yes to everything, so the loop exercises every rule. */
@@ -135,7 +184,7 @@ const permissiveWorld = {
 } satisfies SpawnWorld;
 
 describe.runIf(enabled)('the vanilla spawn rules', { tags: ['real-data'] }, () => {
-    const files = composeVanillaSpawnRules();
+    const files = composeVanilla('spawn_rules');
     const diagnostics: Diagnostic[] = [];
     const rules: SpawnRule[] = [];
 
@@ -252,6 +301,38 @@ describe.runIf(enabled)('the vanilla spawn rules', { tags: ['real-data'] }, () =
         for (const pool of spawner.pools) spawner.cycle(pool, 0);
 
         expect([...new Set(unanswered)]).toEqual([]);
+    });
+
+    it("admits each overlay rule's mob in every vanilla biome the rule it replaces admits it in", () => {
+        const overlay = new Map<string, SpawnRule>();
+        for (const name of readdirSync(overlaySpawnRules)) {
+            const rule = parseSpawnRule(parseLenientJson(readFileSync(join(overlaySpawnRules, name), 'utf8')), {
+                pack: overlaySpawnRules,
+                path: `spawn_rules/${name}`,
+                report: (diagnostic) => diagnostics.push(diagnostic)
+            });
+            if (rule !== undefined) overlay.set(rule.identifier, rule);
+        }
+        const biomes = composeVanilla('biomes').flatMap((file) => {
+            const biome = biomeTagsOf(file.data);
+            return biome === undefined ? [] : [biome];
+        });
+        expect(overlay.size).toBeGreaterThan(0);
+        expect(biomes.length).toBeGreaterThan(0);
+
+        // The overlay copies Mojang's file and widens it. A copy taken from an older layer
+        // silently drops whatever a newer layer added, as when 1.26.70 put skeletons in the
+        // ice caves.
+        const narrowed: string[] = [];
+        for (const [identifier, replacement] of overlay) {
+            const vanilla = rules.find((rule) => rule.identifier === identifier);
+            if (vanilla === undefined) continue;
+            for (const biome of biomes)
+                for (const snowy of [false, true])
+                    if (admits(vanilla, biome, snowy) && !admits(replacement, biome, snowy))
+                        narrowed.push(`${identifier} in ${biome.identifier}${snowy ? ' under snow' : ''}`);
+        }
+        expect(narrowed).toEqual([]);
     });
 
     it('keeps the constants table honest about its provenance', () => {
