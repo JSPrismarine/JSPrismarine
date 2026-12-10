@@ -502,6 +502,8 @@ export class TestEntityWorld {
 
     /** Every block a body moved into, with the body, in the order the host heard them. */
     public readonly stepOns: { at: EntityPosition; entity: number }[] = [];
+    /** Every block a body on the ground stood on, with the body and whether it stepped carefully. */
+    public readonly standOns: { at: EntityPosition; entity: number; sneaking: boolean }[] = [];
     /** Every lightning strike the host was asked to work on the blocks, with whether it set fire. */
     public readonly strikes: { at: ContentPosition; fire: boolean }[] = [];
     /** Every block a blast that triggers blocks reached, in the order the host heard them. */
@@ -741,6 +743,7 @@ export class TestEntityWorld {
             startDeathAnimation: (id) => this.deathAnimations.push(id),
             showDeath: (id, stage) => this.deaths.push({ id, stage }),
             stepOn: (at, entity) => this.stepOns.push({ at, entity: entity.id }),
+            standOn: (at, entity, sneaking) => this.standOns.push({ at, entity: entity.id, sneaking }),
             explosionHit: (at) => this.explosionHits.push(at),
             lightningStruck: (at, fire) => this.strikes.push({ at, fire }),
             projectileHitBlock: (at, hit) => this.projectileHits.push({ at, hit }),

@@ -316,9 +316,10 @@ export interface EntityHostFacts {
      * `standing` set, as Java's `Entity.applyEffectsFromBlocks` calls `Block.stepOn` every tick.
      * @param at - The block's position, 0.2 under the body's feet.
      * @param entity - The body standing on it.
+     * @param sneaking - Whether the body steps carefully, a sneaking player.
      * @javaSee Entity.applyEffectsFromBlocks(Ljava/util/List;Z)V
      */
-    standOn?(at: EntityPosition, entity: DataEntity): void;
+    standOn?(at: EntityPosition, entity: DataEntity, sneaking: boolean): void;
     /**
      * Runs the `onExplosionHit` hook of the block at `at`, which a blast that triggers blocks
      * reached, as Java's `ServerExplosion.interactWithBlocks` does for a wind charge's burst.
