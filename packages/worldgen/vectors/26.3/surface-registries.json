@@ -1,4 +1,6 @@
 {
+    "dataPackFormat": 121,
+    "dataVersion": 5023,
     "materialRules": {
         "minecraft:bedrock_floor": "{\"type\":\"minecraft:condition\",\"if_true\":{\"type\":\"minecraft:vertical_gradient\",\"false_at_and_above\":{\"above_bottom\":5},\"random_name\":\"minecraft:bedrock_floor\",\"true_at_and_below\":{\"above_bottom\":0}},\"then_run\":{\"type\":\"minecraft:block\",\"result_state\":\"minecraft:bedrock\"}}",
         "minecraft:bedrock_roof": "{\"type\":\"minecraft:condition\",\"if_true\":{\"type\":\"minecraft:not\",\"invert\":{\"type\":\"minecraft:vertical_gradient\",\"false_at_and_above\":{\"below_top\":0},\"random_name\":\"minecraft:bedrock_roof\",\"true_at_and_below\":{\"below_top\":5}}},\"then_run\":{\"type\":\"minecraft:block\",\"result_state\":\"minecraft:bedrock\"}}",

@@ -66,7 +66,7 @@ public final class DumpClimateTies {
 
         NoiseGeneratorSettings settings = provider.lookupOrThrow(Registries.NOISE_SETTINGS)
             .getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
-        RandomState state = RandomState.create(provider.lookupOrThrow(Registries.NOISE), SEED, settings);
+        RandomState state = WorldgenCompat.randomState(provider.lookupOrThrow(Registries.NOISE), SEED, settings);
         Climate.Sampler sampler = state.createClimateSampler(SamplerContext.EMPTY_UNCACHED);
 
         List<String> cells = new ArrayList<>();

@@ -27,7 +27,6 @@ import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.NoiseChunk;
-import net.minecraft.world.level.levelgen.blending.Blender;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
 import net.minecraft.world.level.levelgen.densityfunction.DensitySampler;
 import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
@@ -273,14 +272,14 @@ public final class DumpWorldgenVectors {
         };
     }
 
-    private static String dumpDensity() {
+    private static String dumpDensity() throws ReflectiveOperationException {
         HolderLookup.Provider provider = VanillaRegistries.createWorldLookup();
         HolderLookup.RegistryLookup<NoiseGeneratorSettings> settingsLookup = provider.lookupOrThrow(Registries.NOISE_SETTINGS);
         List<String> dimensions = new ArrayList<>();
 
         for (ResourceKey<NoiseGeneratorSettings> key : allSettings()) {
             NoiseGeneratorSettings settings = settingsLookup.getOrThrow(key).value();
-            RandomState state = RandomState.create(provider.lookupOrThrow(Registries.NOISE), 1234L, settings);
+            RandomState state = WorldgenCompat.randomState(provider.lookupOrThrow(Registries.NOISE), 1234L, settings);
             List<String> slots = new ArrayList<>();
             slots.add(field("temperature", routerSamples(state, settings.noiseRouter().temperature())));
             slots.add(field("vegetation", routerSamples(state, settings.noiseRouter().vegetation())));
@@ -319,10 +318,10 @@ public final class DumpWorldgenVectors {
     }
 
     /** Samples the vanilla cache nodes the compiler can prove do not depend on y. */
-    private static String dumpYIndependentColumns(final HolderLookup.Provider provider) {
+    private static String dumpYIndependentColumns(final HolderLookup.Provider provider) throws ReflectiveOperationException {
         NoiseGeneratorSettings settings = provider.lookupOrThrow(Registries.NOISE_SETTINGS)
             .getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
-        RandomState state = RandomState.create(provider.lookupOrThrow(Registries.NOISE), 1234L, settings);
+        RandomState state = WorldgenCompat.randomState(provider.lookupOrThrow(Registries.NOISE), 1234L, settings);
         List<String> samples = new ArrayList<>();
         int[][] columns = { { 0, 0 }, { 16, -16 }, { -37, 119 } };
         int[] heights = { -64, 0, 128, 319 };
@@ -352,7 +351,7 @@ public final class DumpWorldgenVectors {
 
     // -------------------------------------------------------------- world spawn
 
-    private static String dumpSpawn() {
+    private static String dumpSpawn() throws ReflectiveOperationException {
         HolderLookup.Provider provider = VanillaRegistries.createWorldLookup();
         NoiseGeneratorSettings settings = provider.lookupOrThrow(Registries.NOISE_SETTINGS)
             .getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
@@ -360,7 +359,7 @@ public final class DumpWorldgenVectors {
         List<String> values = new ArrayList<>();
 
         for (long seed : seeds) {
-            RandomState state = RandomState.create(provider.lookupOrThrow(Registries.NOISE), seed, settings);
+            RandomState state = WorldgenCompat.randomState(provider.lookupOrThrow(Registries.NOISE), seed, settings);
             var context = SamplerContext.builder().enableCaches().build();
             var samplers = state.samplersWithContext(context);
             var position = NoiseSpawnFinder.findSpawnPosition(settings.spawnTarget(), samplers);
@@ -394,11 +393,11 @@ public final class DumpWorldgenVectors {
      * Dumps a few whole columns of the overworld, run through the real `NoiseChunk`, its
      * aquifer and the same global fluid picker `NoiseBasedChunkGenerator` builds.
      */
-    private static String dumpChunk() {
+    private static String dumpChunk() throws ReflectiveOperationException {
         HolderLookup.Provider provider = VanillaRegistries.createWorldLookup();
         NoiseGeneratorSettings settings = provider.lookupOrThrow(Registries.NOISE_SETTINGS)
             .getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
-        RandomState state = RandomState.create(provider.lookupOrThrow(Registries.NOISE), 1234L, settings);
+        RandomState state = WorldgenCompat.randomState(provider.lookupOrThrow(Registries.NOISE), 1234L, settings);
 
         Aquifer.FluidStatus lavaStatus = new Aquifer.FluidStatus(-54, Blocks.LAVA.defaultBlockState());
         Aquifer.FluidStatus seaStatus = new Aquifer.FluidStatus(settings.seaLevel(), settings.defaultFluid());
@@ -409,10 +408,10 @@ public final class DumpWorldgenVectors {
         DensityVolume volume = new DensityVolume(16, height, 16, CHUNK_X * 16, minY, CHUNK_Z * 16);
 
         List<String> columns = new ArrayList<>();
-        try (NoiseChunk noiseChunk = new NoiseChunk(state, null, settings, globalFluidPicker, Blender.empty(), volume)) {
+        try (NoiseChunk noiseChunk = WorldgenCompat.noiseChunk(state, settings, globalFluidPicker, volume)) {
             Aquifer aquifer = noiseChunk.aquifer();
             DensitySampler.Bound finalDensity = noiseChunk.cachingSamplers().get(settings.noiseRouter().finalDensity());
-            BlockState defaultBlock = settings.defaultBlock();
+            BlockState defaultBlock = WorldgenCompat.solidBlock(settings);
 
             for (int localZ : COLUMNS) {
                 for (int localX : COLUMNS) {
@@ -465,14 +464,14 @@ public final class DumpWorldgenVectors {
      * second, fresh `NoiseChunk`, which says whether Java's own two paths agree, and one column's
      * raw bits from the volume path are written in full.
      */
-    private static String dumpDensityVolumes() throws NoSuchAlgorithmException {
+    private static String dumpDensityVolumes() throws NoSuchAlgorithmException, ReflectiveOperationException {
         HolderLookup.Provider provider = VanillaRegistries.createWorldLookup();
         HolderLookup.RegistryLookup<NoiseGeneratorSettings> settingsLookup = provider.lookupOrThrow(Registries.NOISE_SETTINGS);
         List<String> chunks = new ArrayList<>();
 
         for (ResourceKey<NoiseGeneratorSettings> key : allSettings()) {
             NoiseGeneratorSettings settings = settingsLookup.getOrThrow(key).value();
-            RandomState state = RandomState.create(provider.lookupOrThrow(Registries.NOISE), 1234L, settings);
+            RandomState state = WorldgenCompat.randomState(provider.lookupOrThrow(Registries.NOISE), 1234L, settings);
             Aquifer.FluidStatus lavaStatus = new Aquifer.FluidStatus(-54, Blocks.LAVA.defaultBlockState());
             Aquifer.FluidStatus seaStatus = new Aquifer.FluidStatus(settings.seaLevel(), settings.defaultFluid());
             Aquifer.FluidPicker fluidPicker = (x, y, z) -> y < Math.min(-54, settings.seaLevel()) ? lavaStatus : seaStatus;
@@ -482,7 +481,7 @@ public final class DumpWorldgenVectors {
             for (int[] chunk : VOLUME_CHUNKS) {
                 DensityVolume volume = new DensityVolume(16, height, 16, chunk[0] * 16, minY, chunk[1] * 16);
                 float[] fromVolume = new float[16 * height * 16];
-                try (NoiseChunk noiseChunk = new NoiseChunk(state, null, settings, fluidPicker, Blender.empty(), volume)) {
+                try (NoiseChunk noiseChunk = WorldgenCompat.noiseChunk(state, settings, fluidPicker, volume)) {
                     DensitySampler.Bound finalDensity = noiseChunk.cachingSamplers().get(settings.noiseRouter().finalDensity());
                     try (ScopedDensityBuffer buffer = finalDensity.sampleVolume(noiseChunk.volume())) {
                         for (int y = 0; y < height; y++) {
@@ -496,7 +495,7 @@ public final class DumpWorldgenVectors {
                 }
 
                 float[] fromValues = new float[16 * height * 16];
-                try (NoiseChunk noiseChunk = new NoiseChunk(state, null, settings, fluidPicker, Blender.empty(), volume)) {
+                try (NoiseChunk noiseChunk = WorldgenCompat.noiseChunk(state, settings, fluidPicker, volume)) {
                     DensitySampler.Bound finalDensity = noiseChunk.cachingSamplers().get(settings.noiseRouter().finalDensity());
                     // Top down, as the column vectors and the server's chunk sampler walk.
                     for (int z = 0; z < 16; z++) {

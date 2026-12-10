@@ -31,7 +31,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
-import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.Climate;
@@ -55,9 +54,7 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
-import net.minecraft.world.level.levelgen.blending.Blender;
 import net.minecraft.world.level.levelgen.carver.WorldCarver;
 import net.minecraft.world.level.levelgen.densityfunction.DensitySampler;
 import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
@@ -75,7 +72,8 @@ import net.minecraft.world.level.chunk.CarvingMask;
  * <ul>
  *   <li>`surface-registries.json`: the raw `worldgen/material_rule` and
  *       `worldgen/material_condition` documents out of the jar, so the offline test suite can
- *       build the same rule trees without the jar.</li>
+ *       build the same rule trees without the jar, with the data pack format they parse at and
+ *       the data version the release's code is gated on.</li>
  *   <li>`surface-columns.json`: whole columns of three dimensions after `MaterialSystem.buildSurface`,
  *       plus one synthetic rule per condition type run over the same chunk.</li>
  *   <li>`biome-points.json`: the climate parameter lists, nearest-point lookups, the biome zoomer and
@@ -132,10 +130,19 @@ public final class DumpSurfaceVectors {
         Map<String, String> noises = new TreeMap<>();
         Map<String, String> noiseSettings = new TreeMap<>();
         Map<String, String> biomes = new TreeMap<>();
+        int dataPackFormat = -1;
+        int dataVersion = -1;
         try (ZipInputStream zip = new ZipInputStream(Files.newInputStream(jar))) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
                 String name = entry.getName();
+                if (name.equals("version.json")) {
+                    JsonObject version = JsonParser.parseString(new String(readAll(zip), StandardCharsets.UTF_8))
+                        .getAsJsonObject();
+                    dataPackFormat = version.getAsJsonObject("pack_version").get("data_major").getAsInt();
+                    dataVersion = version.get("world_version").getAsInt();
+                    continue;
+                }
                 if (!name.startsWith("data/minecraft/worldgen/") || !name.endsWith(".json")) continue;
                 String rest = name.substring("data/minecraft/worldgen/".length());
                 int slash = rest.indexOf('/');
@@ -155,7 +162,10 @@ public final class DumpSurfaceVectors {
                 target.put(id, new String(readAll(zip), StandardCharsets.UTF_8));
             }
         }
+        if (dataPackFormat < 0) throw new IllegalStateException("the jar has no version.json");
         return obj(
+            field("dataPackFormat", Integer.toString(dataPackFormat)),
+            field("dataVersion", Integer.toString(dataVersion)),
             field("materialRules", documents(rules)),
             field("materialConditions", documents(conditions)),
             field("carvers", documents(carvers)),
@@ -284,7 +294,7 @@ public final class DumpSurfaceVectors {
                 + "\"richness\":\"minecraft:overworld/ore_vein/richness\",\"filler_gap\":\"minecraft:overworld/ore_vein/gap\"}" }
     );
 
-    private static String dumpSurface(final HolderLookup.Provider provider) {
+    private static String dumpSurface(final HolderLookup.Provider provider) throws Exception {
         List<String> dimensions = new ArrayList<>();
         List<Dimension> dimensionList = dimensions();
         for (Dimension dimension : dimensionList) {
@@ -339,11 +349,11 @@ public final class DumpSurfaceVectors {
         final Dimension dimension,
         final NoiseGeneratorSettings settings,
         final MaterialRule rule
-    ) {
+    ) throws Exception {
         int minY = settings.noiseSettings().minY();
         int height = settings.noiseSettings().height();
         BiomeSource biomeSource = createBiomeSource(provider, dimension.biomeSource());
-        RandomState state = RandomState.create(provider.lookupOrThrow(Registries.NOISE), SEED, settings);
+        RandomState state = WorldgenCompat.randomState(provider.lookupOrThrow(Registries.NOISE), SEED, settings);
         ChunkGenerator generator = new NoiseBasedChunkGenerator(
             biomeSource, provider.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(dimension.key())
         );
@@ -360,15 +370,16 @@ public final class DumpSurfaceVectors {
         DensityVolume volume = new DensityVolume(16, height, 16, CHUNK_X * 16, minY, CHUNK_Z * 16);
 
         List<String> columns = new ArrayList<>();
-        try (NoiseChunk noiseChunk = new NoiseChunk(state, null, settings, fluidPicker, Blender.empty(), volume)) {
-            fill(chunk, noiseChunk, settings, volume);
-            BiomeResolver resolver = biomeSource.createResolver(
-                state.createClimateSampler(SamplerContext.EMPTY_UNCACHED)
-            );
+        try (NoiseChunk noiseChunk = WorldgenCompat.noiseChunk(state, settings, fluidPicker, volume)) {
+            // A BiomeResolver on 26.3 and a NoiseBiomeResolver on 26.4, the type each BiomeManager takes.
+            var resolver = biomeSource.createResolver(state.createClimateSampler(SamplerContext.EMPTY_UNCACHED));
             BiomeManager biomeManager = new BiomeManager(resolver, BiomeManager.obfuscateSeed(SEED));
-            WorldGenerationContext generationContext = new WorldGenerationContext(generator, heightAccessor);
-            state.surfaceSystem()
-                .buildSurface(state, biomeManager, generationContext, chunk, noiseChunk, rule, null);
+            if (WorldgenCompat.hasSurfaceSystem()) {
+                fill(chunk, noiseChunk, settings, volume);
+                WorldgenCompat.buildSurface(state, biomeManager, generator, heightAccessor, chunk, noiseChunk, rule);
+            } else {
+                WorldgenCompat.buildTerrain(state, generator, resolver, chunk, noiseChunk, rule);
+            }
 
             for (int localZ : COLUMNS) {
                 for (int localX : COLUMNS) {
@@ -408,13 +419,14 @@ public final class DumpSurfaceVectors {
         final NoiseChunk noiseChunk,
         final NoiseGeneratorSettings settings,
         final DensityVolume volume
-    ) {
+    ) throws ReflectiveOperationException {
         Heightmap oceanFloor = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
         Heightmap worldSurface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
         Aquifer aquifer = noiseChunk.aquifer();
         DensitySampler.Bound finalDensity =
             noiseChunk.cachingSamplers().get(settings.noiseRouter().finalDensity());
         BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState solid = WorldgenCompat.solidBlock(settings);
 
         for (int z = 0; z < volume.sizeZ(); z++) {
             int blockZ = volume.blockZ(z);
@@ -424,7 +436,7 @@ public final class DumpSurfaceVectors {
                     int blockY = volume.blockY(y);
                     float density = finalDensity.sampleValue(blockX, blockY, blockZ);
                     BlockState state = aquifer.computeSubstance(blockX, blockY, blockZ, density);
-                    if (state == null) state = settings.defaultBlock();
+                    if (state == null) state = solid;
                     if (state != air) {
                         LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(blockY));
                         section.setBlockState(x, blockY & 15, z, state, false);
@@ -474,21 +486,15 @@ public final class DumpSurfaceVectors {
     }
 
     /**
-     * The smallest container factory a {@link ProtoChunk} accepts. Only the block state palette
-     * is read here, so the two serialization codecs stay unset.
+     * The smallest container factory a {@link ProtoChunk} accepts, over every biome so 26.4's
+     * biome step can store whichever one the source answers. Nothing is saved, so the codecs stay
+     * unset.
      */
-    private static PalettedContainerFactory containerFactory(final HolderLookup.Provider provider) {
-        Holder<Biome> plains = provider.lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.PLAINS);
+    private static PalettedContainerFactory containerFactory(final HolderLookup.Provider provider) throws Exception {
+        HolderLookup.RegistryLookup<Biome> biomes = provider.lookupOrThrow(Registries.BIOME);
         IdMapper<Holder<Biome>> biomeIds = new IdMapper<>();
-        biomeIds.add(plains);
-        return new PalettedContainerFactory(
-            Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY),
-            Blocks.AIR.defaultBlockState(),
-            null,
-            Strategy.createForBiomes(biomeIds),
-            plains,
-            null
-        );
+        biomes.listElements().forEach(biomeIds::add);
+        return WorldgenCompat.containerFactory(biomeIds, biomes.getOrThrow(Biomes.PLAINS));
     }
 
     // ---------------------------------------------------------------- the biomes
@@ -504,13 +510,12 @@ public final class DumpSurfaceVectors {
         { -4500, 2500, 3000, -8000, 2000, -1000 }
     };
 
-    private static String dumpBiome(final HolderLookup.Provider provider) {
+    private static String dumpBiome(final HolderLookup.Provider provider) throws ReflectiveOperationException {
         List<String> lists = new ArrayList<>();
         lists.add(dumpParameterList(provider, "minecraft:overworld", MultiNoiseBiomeSourceParameterLists.OVERWORLD));
         lists.add(dumpParameterList(provider, "minecraft:nether", MultiNoiseBiomeSourceParameterLists.NETHER));
 
         List<String> zoomer = new ArrayList<>();
-        BiomeResolver countingResolver = (quartX, quartY, quartZ) -> null;
         long zoomSeed = BiomeManager.obfuscateSeed(SEED);
         for (int[] pos : new int[][] {
             { 0, 0, 0 }, { 1, 2, 3 }, { 16, 64, 32 }, { -37, -51, 119 }, { 1000, 200, -1000 }, { 12345, 7, -54321 }
@@ -522,9 +527,9 @@ public final class DumpSurfaceVectors {
         List<String> endSamples = new ArrayList<>();
         NoiseGeneratorSettings endSettings = provider.lookupOrThrow(Registries.NOISE_SETTINGS)
             .getOrThrow(NoiseGeneratorSettings.END).value();
-        RandomState endState = RandomState.create(provider.lookupOrThrow(Registries.NOISE), SEED, endSettings);
+        RandomState endState = WorldgenCompat.randomState(provider.lookupOrThrow(Registries.NOISE), SEED, endSettings);
         BiomeSource endSource = TheEndBiomeSource.create(provider.lookupOrThrow(Registries.BIOME));
-        BiomeResolver endResolver = endSource.createResolver(
+        var endResolver = endSource.createResolver(
             endState.createClimateSampler(SamplerContext.EMPTY_UNCACHED)
         );
         List<int[]> endPositions = new ArrayList<>();
@@ -637,15 +642,19 @@ public final class DumpSurfaceVectors {
     }
 
     /** Reproduces `BiomeManager.getBiome`'s cell choice by recording which quart it lands on. */
-    private static int[] biomeZoom(final long zoomSeed, final int x, final int y, final int z) {
+    private static int[] biomeZoom(final long zoomSeed, final int x, final int y, final int z)
+        throws ReflectiveOperationException {
         int[] chosen = new int[3];
-        BiomeResolver probe = (quartX, quartY, quartZ) -> {
+        Object probe = WorldgenCompat.noiseBiomeResolver((quartX, quartY, quartZ) -> {
             chosen[0] = quartX;
             chosen[1] = quartY;
             chosen[2] = quartZ;
             return null;
-        };
-        new BiomeManager(probe, zoomSeed).getBiome(new net.minecraft.core.BlockPos(x, y, z));
+        });
+        BiomeManager manager = (BiomeManager) BiomeManager.class
+            .getConstructor(WorldgenCompat.noiseBiomeResolverType(), long.class)
+            .newInstance(probe, zoomSeed);
+        manager.getBiome(new net.minecraft.core.BlockPos(x, y, z));
         return chosen;
     }
 
@@ -655,7 +664,8 @@ public final class DumpSurfaceVectors {
     /** The target chunks each carver vector covers. */
     private static final int[][] CARVED_CHUNKS = { { 3, -5 }, { 0, 0 }, { 12, 7 }, { -20, 33 }, { 41, -62 } };
 
-    private static String dumpCarver(final HolderLookup.Provider provider, final Path jar) {
+    private static String dumpCarver(final HolderLookup.Provider provider, final Path jar)
+        throws ReflectiveOperationException {
         NoiseGeneratorSettings settings = provider.lookupOrThrow(Registries.NOISE_SETTINGS)
             .getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
         int minY = settings.noiseSettings().minY();
@@ -665,7 +675,7 @@ public final class DumpSurfaceVectors {
         ChunkGenerator generator = new NoiseBasedChunkGenerator(
             biomeSource, provider.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD)
         );
-        WorldGenerationContext context = new WorldGenerationContext(generator, heightAccessor);
+        Object context = WorldgenCompat.carverContext(generator, heightAccessor);
 
         List<String> cases = new ArrayList<>();
         for (String carverName : CARVER_CASES) {
@@ -695,13 +705,13 @@ public final class DumpSurfaceVectors {
      * and returns the mask as the column segments `CarvingMask.visit` reports.
      */
     private static String carveBody(
-        final WorldGenerationContext context,
+        final Object context,
         final WorldCarver carver,
         final int minY,
         final int height,
         final int chunkX,
         final int chunkZ
-    ) {
+    ) throws ReflectiveOperationException {
         int maxY = minY + height - 1 - 7;
         CarvingMask mask = new CarvingMask(minY + 1, maxY);
         WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(0L));
@@ -714,13 +724,13 @@ public final class DumpSurfaceVectors {
                 random.setLargeFeatureSeed(SEED, sourcePos.x(), sourcePos.z());
                 if (carver.isStartChunk(random)) {
                     starts.add(ints(new int[] { sourcePos.x(), sourcePos.z() }));
-                    carver.carve(context, random, pos, sourcePos, mask);
+                    WorldgenCompat.carve(carver, context, random, pos, sourcePos, mask);
                 }
             }
         }
 
         List<String> segments = new ArrayList<>();
-        mask.visit((x, z, bottomY, topY) -> segments.add(ints(new int[] { x, z, bottomY, topY })));
+        for (int[] segment : WorldgenCompat.carvedSegments(mask)) segments.add(ints(segment));
         return obj(
             field("chunkX", Integer.toString(chunkX)),
             field("chunkZ", Integer.toString(chunkZ)),
