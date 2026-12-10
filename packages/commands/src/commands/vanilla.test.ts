@@ -200,8 +200,8 @@ describe('the command set', () => {
         // The hand-written `/summon` carries Bedrock's `<yRot> <xRot> [spawnEvent] [nameTag]` too.
         // The Bedrock command data, which `/gamerule` and the shared argument enums read, then
         // moved to bedrock-samples v1.26.70.3, which adds the `invisiblearmor` rule. `/fillbiome`
-        // then joined the Java-only commands.
-        expect(digest).toBe('3d9419d1d029716417a143fd706d0c474c26721e');
+        // and `/worldborder` then joined the Java-only commands.
+        expect(digest).toBe('66f7f014cdb32c849545464e21696d456478f321');
     });
 });
 

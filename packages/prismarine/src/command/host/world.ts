@@ -604,6 +604,8 @@ export const worldCommandHost = (
             );
         },
 
+        worldBorder: (dimension) => worldIn(dimension).getWorldBorder(),
+
         setWorldSpawn: (dimension, position, angle) => {
             const world = worldIn(dimension);
             const at = blockPositionOf(position);

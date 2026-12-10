@@ -3,7 +3,7 @@
  *
  * `registerVanillaCommands` builds one registry holding the 46 command names
  * Java and Bedrock share, the Java-only ones the datapack runtime needs -
- * `/data`, `/item`, `/attribute`, `/random`, `/return`, `/tick` and `/fillbiome` - and the
+ * `/data`, `/item`, `/attribute`, `/random`, `/return`, `/tick`, `/fillbiome` and `/worldborder` - and the
  * Bedrock-only ones a Bedrock operator reaches for. Every command's body is
  * one or more calls into the injected `CommandHost`, so the package holds no
  * world state.
@@ -22,6 +22,7 @@ import { registerExecute, storeCommandResults } from './execute';
 import { extendWithJavaCommandData, javaCommandPermissionLevel } from './javaSchema';
 import { registerServerCommands } from './server';
 import { registerWorldCommands } from './world';
+import { registerWorldBorder } from './worldBorder';
 
 /**
  * The 46 command names Java 26.3 and Bedrock 1.26.50 both have, from the
@@ -88,7 +89,8 @@ export const JAVA_ONLY_COMMAND_NAMES: readonly string[] = [
     'item',
     'random',
     'return',
-    'tick'
+    'tick',
+    'worldborder'
 ];
 
 /**
@@ -140,6 +142,7 @@ const registerHandlers = (registry: CommandRegistry<CommandSource>): void => {
     registerExecute(registry);
     registerEntityCommands(registry);
     registerWorldCommands(registry);
+    registerWorldBorder(registry);
     registerDataCommands(registry);
     registerServerCommands(registry);
     registerBedrockCommands(registry);

@@ -310,6 +310,8 @@ export interface WorldCommandHost {
     setGameRule(name: string, value: string | number | boolean): boolean;
     getDifficulty(): string;
     setDifficulty(difficulty: string): boolean;
+    /** The world border of a dimension, which `/worldborder` reads and changes. */
+    worldBorder(dimension: string): WorldBorderHost;
     setWorldSpawn(dimension: string, position: Vector3, angle: number): boolean;
     setSpawnPoint(player: EntityRef, dimension: string, position: Vector3, angle: number): boolean;
     /**
@@ -857,6 +859,31 @@ export interface DamageOrigin {
     readonly from?: EntityRef;
     /** `at`: the point the blow came from. */
     readonly at?: Vector3;
+}
+
+/**
+ * One dimension's world border, as Java's `WorldBorder` offers it to `/worldborder`. Each change
+ * goes out to the clients in the dimension. Times are in ticks.
+ */
+export interface WorldBorderHost {
+    getCenterX(): number;
+    getCenterZ(): number;
+    /** The size now, which a moving border reaches its target from. */
+    getSize(): number;
+    /** The ticks a size change has left, 0 when the border stands still. */
+    getLerpTime(): number;
+    getDamagePerBlock(): number;
+    getSafeZone(): number;
+    getWarningTime(): number;
+    getWarningBlocks(): number;
+    setCenter(x: number, z: number): void;
+    setSize(size: number): void;
+    /** Moves the border from one size to another over `ticks`. */
+    lerpSizeBetween(from: number, to: number, ticks: number): void;
+    setDamagePerBlock(damage: number): void;
+    setSafeZone(blocks: number): void;
+    setWarningTime(ticks: number): void;
+    setWarningBlocks(blocks: number): void;
 }
 
 /** Everything a command in this package can ask the server to do. */
