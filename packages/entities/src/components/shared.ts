@@ -4,19 +4,33 @@ import type { Filter } from '@jsprismarine/packs';
 import type { EventTarget } from '../events';
 import { parseEventTarget } from '../events';
 import type { ComponentRecord } from './schemas';
-import { isRecord, stringAt } from './schemas';
+import { isRecord, numberAt, stringAt } from './schemas';
 
 /** A countdown a component keeps per entity between repeats. */
 export interface IntervalState {
     remaining: number;
 }
 
-/** Reads a `[min, max]` range written as one number or a two-number list. */
+/**
+ * Reads a `[min, max]` range written as one number, a two-number list or a `{ min, max }` object.
+ * The object is the `FloatRange` form Bedrock's schemas declare; 1.26.70's vanilla entities write
+ * their timers that way, such as the piglin's `"time": { "min": 15, "max": 15 }`, and older files
+ * spell its keys `range_min` and `range_max`.
+ *
+ * A side the value leaves out reads the way a single number does: a missing `max` is the `min`, so
+ * `{ "min": 3 }` is `[3, 3]`, and a missing `min` is 0, so the `{ "max": 64 }` vanilla writes for a
+ * llama's `attack_range` is `[0, 64]`. `@jsprismarine/entity-goals` reads goal ranges the same way.
+ * `minecraft:attack`'s `damage` reads through it too, so a time and a damage agree on the form.
+ */
 export const parseTimeRange = (value: unknown): readonly [number, number] => {
     if (typeof value === 'number') return [value, value];
     if (Array.isArray(value)) {
         const parts = value.filter((part): part is number => typeof part === 'number');
         return [parts[0] ?? 0, parts[1] ?? parts[0] ?? 0];
+    }
+    if (isRecord(value)) {
+        const min = numberAt(value, 'min', numberAt(value, 'range_min', 0));
+        return [min, numberAt(value, 'max', numberAt(value, 'range_max', min))];
     }
     return [0, 0];
 };

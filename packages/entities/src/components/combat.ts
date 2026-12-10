@@ -14,23 +14,19 @@ import { booleanAt, isRecord, numberAt, parseFilterValue, stringAt } from './sch
 import type { SensorTrigger } from './shared';
 import { parseComponentTrigger, parseTimeRange } from './shared';
 
-/** A damage amount, which vanilla writes as a number, a `[min, max]` list or a `{range_min, range_max}` object. */
+/**
+ * A damage amount, which vanilla writes as a number, a `[min, max]` list, a `{range_min, range_max}`
+ * object or, from 1.26.70, a `{min, max}` object, as the zoglin's adult damage is.
+ */
 export interface DamageRange {
     readonly min: number;
     readonly max: number;
 }
 
+/** Reads `minecraft:attack`'s `damage`, which the hoglin and zoglin adults write as a list. */
 const parseDamageRange = (value: unknown): DamageRange => {
-    if (typeof value === 'number' || Array.isArray(value)) {
-        // The hoglin and zoglin adults write their damage as a list.
-        const [min, max] = parseTimeRange(value);
-        return { min, max };
-    }
-    if (isRecord(value)) {
-        const min = numberAt(value, 'range_min', 0);
-        return { min, max: numberAt(value, 'range_max', min) };
-    }
-    return { min: 0, max: 0 };
+    const [min, max] = parseTimeRange(value);
+    return { min, max };
 };
 
 /** What `minecraft:attack` declares. */
