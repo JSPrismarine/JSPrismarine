@@ -8,7 +8,8 @@ import {
     WorldgenRandom
 } from '@jsprismarine/features';
 import { javaEntityTypeToBedrock } from '@jsprismarine/mapping';
-import { boxOverlapsCell, respawnCrystalCells } from '@jsprismarine/prismarine/world/end/DragonFight';
+import { boxOverlapsCell } from '@jsprismarine/prismarine/entity/data/collision';
+import { respawnCrystalCells } from '@jsprismarine/prismarine/world/end/DragonFight';
 import { expect, it } from 'vitest';
 
 import { FAMILIES } from './families.ts';

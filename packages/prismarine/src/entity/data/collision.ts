@@ -1,3 +1,4 @@
+import type { BlockPosition } from '@jsprismarine/blocks';
 import type { BedrockCollisionBox } from '@jsprismarine/blocks/geometry';
 import { FULL_CUBE_SHAPE, isFullCubeShape } from '@jsprismarine/blocks/geometry';
 import type { NavigationView } from '@jsprismarine/entity-goals';
@@ -517,4 +518,26 @@ export const closestOpenFace = (point: EntityPosition, shape: CellShape): CellFa
         }
     }
     return best;
+};
+
+/**
+ * Whether an entity's box overlaps a block cell, as Java's `getEntitiesOfClass` over
+ * `new AABB(pos)` finds it. A box that only touches the cell's face does not count.
+ *
+ * @param feet - The entity's feet, the bottom center of its box.
+ */
+export const boxOverlapsCell = (
+    feet: EntityPosition,
+    box: { readonly width: number; readonly height: number },
+    cell: BlockPosition
+): boolean => {
+    const half = box.width / 2;
+    return (
+        feet.x - half < cell.x + 1 &&
+        feet.x + half > cell.x &&
+        feet.y < cell.y + 1 &&
+        feet.y + box.height > cell.y &&
+        feet.z - half < cell.z + 1 &&
+        feet.z + half > cell.z
+    );
 };

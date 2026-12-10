@@ -1000,6 +1000,11 @@
                 "import": "./dist/world/end/DragonFight.js",
                 "module": "./dist/world/end/DragonFight.js"
             },
+            "./entity/data/collision": {
+                "types": "./dist/entity/data/collision.d.ts",
+                "import": "./dist/entity/data/collision.js",
+                "module": "./dist/entity/data/collision.js"
+            },
             "./entity/data/entityIndex": {
                 "types": "./dist/entity/data/entityIndex.d.ts",
                 "import": "./dist/entity/data/entityIndex.js",
@@ -2855,6 +2860,10 @@
         "./world/BlockUpdateScheduler": {
             "jsprismarine:dist": "./dist/world/BlockUpdateScheduler.js",
             "default": "./src/world/BlockUpdateScheduler.ts"
+        },
+        "./entity/data/collision": {
+            "jsprismarine:dist": "./dist/entity/data/collision.js",
+            "default": "./src/entity/data/collision.ts"
         },
         "./entity/data/entityIndex": {
             "jsprismarine:dist": "./dist/entity/data/entityIndex.js",
