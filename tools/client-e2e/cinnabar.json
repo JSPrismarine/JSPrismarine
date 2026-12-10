@@ -8,12 +8,10 @@
         "2225": {
             "commit": "ae1c2073fc3bda1be7ce4a014acc080c6e31ecd5",
             "transports": ["raknet", "nethernet"]
-        }
-    },
-    "pending": {
+        },
         "2259": {
-            "reason": "cinnabar has no build that speaks 1.26.70 yet",
-            "issue": 4246
+            "commit": "5ff3903289d6114aa2b94bb403275c94c3351c60",
+            "transports": ["nethernet"]
         }
     }
 }
