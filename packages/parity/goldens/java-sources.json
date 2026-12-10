@@ -844,6 +844,7 @@
         "LivingEntity.tick": "net/minecraft/world/entity/LivingEntity.tick()V",
         "LivingEntity.tickDeath": "net/minecraft/world/entity/LivingEntity.tickDeath()V",
         "LivingEntity.travel": "net/minecraft/world/entity/LivingEntity.travel(Lnet/minecraft/world/phys/Vec3;)V",
+        "LivingEntity.updateFallFlying": "net/minecraft/world/entity/LivingEntity.updateFallFlying()V",
         "LivingEntity.updateFrozenEffectMovementSpeedPenalty": "net/minecraft/world/entity/LivingEntity.updateFrozenEffectMovementSpeedPenalty()V",
         "Llama.getInventoryColumns": "net/minecraft/world/entity/animal/equine/Llama.getInventoryColumns()I",
         "Llama.handleEating": "net/minecraft/world/entity/animal/equine/Llama.handleEating(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)Z",
@@ -4381,6 +4382,9 @@
         "net/minecraft/world/entity/LivingEntity.travel(Lnet/minecraft/world/phys/Vec3;)V": {
             "26.3": "sha256:ed919895c811ffcf8d4f1442aef55301b2c1fd4c90593501c36b00d39620d500",
             "26.4": "sha256:6fcf85b6e008b19a761adcda67730ffb56559ac771853660195770e8a23c1234"
+        },
+        "net/minecraft/world/entity/LivingEntity.updateFallFlying()V": {
+            "26.4": "sha256:174d80955a2d7a0e8d9f42d7053b06bee0211acc8b0cd1a1cb196c799f4fb91a"
         },
         "net/minecraft/world/entity/LivingEntity.updateFrozenEffectMovementSpeedPenalty()V": {
             "26.4": "sha256:c3573f089e1aac925a830ff065c69294f5202fadf779975871b0cf9fa8f89f5e"
