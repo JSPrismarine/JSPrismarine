@@ -30,7 +30,10 @@ export interface ProtocolPolicy {
     readonly releases: readonly ProtocolCodec[];
     /** Every codec a client may negotiate: the releases, and any preview this build has. */
     readonly accepted: readonly ProtocolCodec[];
-    /** The release whose content the world holds. */
+    /**
+     * The release whose content the world holds: the one `protocol-content` picks from the window,
+     * or the older release the content's Java release pairs with.
+     */
     readonly content: ProtocolCodec;
     /** The window the settings asked for, when the build has fewer releases than that. */
     readonly clampedFrom?: number;
@@ -46,24 +49,34 @@ export interface ProtocolPolicy {
  *
  * A window below 1 accepts the newest release only, and a window wider than the releases the
  * build has is clamped to them, so a newer build that dropped an old codec still starts.
+ *
+ * The content is never newer than the Bedrock release the server's Java release pairs with.
+ * Mojang ships one game drop to both editions, so a server on Java 26.3 holds 1.26.60's blocks,
+ * items and mobs even while it accepts 1.26.70 clients, as its vanilla behavior pack already is
+ * 1.26.60's. A paired release with no codec in this build leaves the content to the window.
  * @param settings - What `config.json` says.
  * @param codecs - The build's codecs, newest first. Defaults to the server's.
+ * @param pairedProtocol - The Bedrock protocol the content's Java release pairs with, as
+ *   `javaBedrockPair` reports it, or undefined when the release pairs with none.
  * @returns The policy the network and the content build read.
  */
 export const resolveProtocolPolicy = (
     settings: ProtocolSettings = DEFAULT_PROTOCOL_SETTINGS,
-    codecs: readonly ProtocolCodec[] = registeredCodecs
+    codecs: readonly ProtocolCodec[] = registeredCodecs,
+    pairedProtocol?: number
 ): ProtocolPolicy => {
     const releases = codecs.filter((codec) => codec.preview !== true);
     const previews = codecs.filter((codec) => codec.preview === true);
     const window = Math.max(1, Math.floor(settings.window));
     const accepted = releases.slice(0, window);
     const byProtocol = new Map([...previews, ...accepted].map((codec) => [codec.protocolVersion, codec]));
+    const windowed = settings.content === 'oldest' ? accepted.at(-1)! : accepted[0]!;
+    const paired = codecs.find((codec) => codec.protocolVersion === pairedProtocol);
 
     return {
         releases: accepted,
         accepted: [...byProtocol.values()].sort((a, b) => b.protocolVersion - a.protocolVersion),
-        content: settings.content === 'oldest' ? accepted.at(-1)! : accepted[0]!,
+        content: paired !== undefined && paired.protocolVersion < windowed.protocolVersion ? paired : windowed,
         ...(window > releases.length ? { clampedFrom: window } : {}),
         codecFor: (protocolVersion) => byProtocol.get(protocolVersion)
     };

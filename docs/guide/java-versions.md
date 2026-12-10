@@ -70,10 +70,10 @@ preview is pinned:
 <!-- /fact -->
 
 The datapack, world generation and data version all follow the setting together, and so does
-the vanilla Bedrock behavior pack: the server reads the pack of the Bedrock Dedicated Server whose
-protocol the release pairs with, so a 26.3 server runs 1.26.60's pack. The item and block tables
-stay the default protocol's for now
-([#4264](https://github.com/JSPrismarine/JSPrismarine/issues/4264)). A named release
+the Bedrock content: the server reads the vanilla behavior pack of the Bedrock Dedicated Server
+whose protocol the release pairs with, and leaves out the blocks, items and mobs that protocol
+lacks. A 26.3 server runs 1.26.60's pack and holds 1.26.60's blocks and items, so a 1.26.70 client
+that joins it is told about nothing 1.26.70 added. A named release
 must be pinned and its data generated, and the server stops at startup rather than fall back to
 the default, since that would generate a world for a release nobody asked for:
 
