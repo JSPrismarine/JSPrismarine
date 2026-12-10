@@ -344,11 +344,10 @@ describe.skipIf(!enabled)('/locate through the server command host', { tags: ['r
         it(
             'says so when a structure cannot generate in this dimension',
             async () => {
-                const { result, feedback, errors } = await fixture.run('locate structure minecraft:end_city');
-
-                expect(result).toBe(0);
-                expect(feedback).toEqual([]);
-                expect(errors).toEqual(['Could not find a structure of type "minecraft:end_city" nearby']);
+                // A locate that finds nothing fails, as Java's does.
+                await expect(fixture.run('locate structure minecraft:end_city')).rejects.toThrow(
+                    'Could not find a structure of type "minecraft:end_city" nearby'
+                );
             },
             TIMEOUT
         );
@@ -387,12 +386,9 @@ describe.skipIf(!enabled)('/locate through the server command host', { tags: ['r
         it(
             'says so when a biome is not in this dimension',
             async () => {
-                const { result, errors } = await fixture.run('locate biome minecraft:the_end');
-
-                expect(result).toBe(0);
-                expect(errors).toEqual([
+                await expect(fixture.run('locate biome minecraft:the_end')).rejects.toThrow(
                     'Could not find a biome of type "minecraft:the_end" within a reasonable distance'
-                ]);
+                );
             },
             TIMEOUT
         );

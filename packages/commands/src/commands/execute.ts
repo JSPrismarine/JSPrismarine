@@ -55,6 +55,7 @@ import {
     select,
     selectOne,
     source,
+    toBedrockDimensionName,
     toDimensionId,
     value
 } from './support';
@@ -70,7 +71,9 @@ const TEST_FAILED = 'Test failed';
  */
 const knownDimension = (current: CommandSource, name: string): string => {
     const named = toDimensionId(name);
-    if (!current.host.world.dimensions().includes(named)) fail(`Unknown dimension '${named}'`);
+    // Compared in Bedrock's spelling, so `minecraft:nether` names the host's `minecraft:the_nether`.
+    const known = current.host.world.dimensions().map(toBedrockDimensionName);
+    if (!known.includes(toBedrockDimensionName(named))) fail(`Unknown dimension '${named}'`);
     return named;
 };
 
