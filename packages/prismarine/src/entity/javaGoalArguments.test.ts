@@ -2,6 +2,7 @@ import { java_entity_attributes, java_entity_goals } from '@jsprismarine/bedrock
 import { describe, expect, it } from 'vitest';
 
 import type { ContentTags } from '../content/tags';
+import { isRecord } from '../utils/isRecord';
 import { familyFilter, javaGoalOverlay } from './javaGoalArguments';
 
 const family = (value: string) => ({ test: 'is_family', subject: 'other', operator: '==', value });
@@ -99,6 +100,105 @@ describe('javaGoalOverlay', () => {
         expect(pickup('minecraft:zombie')).toContain('"max_dist":1.425,"goal_radius":1.425');
         // A fox searches for items, so it walks to them as far as its file says.
         expect(pickup('minecraft:fox')).toContain('"max_dist":3,"goal_radius":2');
+    });
+
+    /** The goal components a rewritten file declares, in its base components or in one group. */
+    const goalsOf = (data: unknown, group?: string): readonly string[] => {
+        const entity = isRecord(data) ? data['minecraft:entity'] : undefined;
+        if (!isRecord(entity)) return [];
+        const groups = isRecord(entity['component_groups']) ? entity['component_groups'] : {};
+        const map = group === undefined ? entity['components'] : groups[group];
+        return isRecord(map) ? Object.keys(map).filter((name) => name.includes(':behavior.')) : [];
+    };
+
+    it("adds the goals Java's class registers and the file runs nothing for, in the base components", () => {
+        const endermite = overlay(entityFile('minecraft:endermite', { 'minecraft:behavior.float': { priority: 0 } }));
+        expect(goalsOf(endermite)).toEqual(
+            expect.arrayContaining([
+                'minecraft:behavior.look_at_player',
+                'minecraft:behavior.random_look_around',
+                'minecraft:behavior.hurt_by_target'
+            ])
+        );
+        // `Endermite.registerGoals` turns on its attacker with `setAlertOthers`.
+        expect(endermite).toMatchObject({
+            'minecraft:entity': { components: { 'minecraft:behavior.hurt_by_target': { alert_same_type: true } } }
+        });
+        expect(goalsOf(overlay(entityFile('minecraft:cod', {})))).toContain('minecraft:behavior.panic');
+    });
+
+    it("walks a zombie through a village at night, as Java's MoveThroughVillageGoal does", () => {
+        expect(overlay(zombie)).toMatchObject({
+            'minecraft:entity': {
+                components: {
+                    'minecraft:behavior.move_through_village': { priority: 6, speed_multiplier: 1, only_at_night: true }
+                }
+            }
+        });
+    });
+
+    it("sends a drowned to the beach at night with Java's search ranges", () => {
+        expect(overlay(entityFile('minecraft:drowned', {}))).toMatchObject({
+            'minecraft:entity': {
+                components: {
+                    'jsprismarine:behavior.drowned_go_to_beach': {
+                        priority: 5,
+                        speed_multiplier: 1,
+                        search_range: 8,
+                        search_height: 2
+                    }
+                }
+            }
+        });
+    });
+
+    it('holds a vindicator its ground only in the groups of a patrol, where Java holds it while patrolling', () => {
+        const vindicator = overlay({
+            format_version: '1.21.0',
+            'minecraft:entity': {
+                description: { identifier: 'minecraft:vindicator' },
+                components: {},
+                component_groups: {
+                    'minecraft:patrol_follower': { 'minecraft:behavior.follow_target_leader': { priority: 5 } },
+                    'minecraft:celebrate': { 'minecraft:behavior.celebrate': { priority: 5 } }
+                }
+            }
+        });
+        expect(goalsOf(vindicator)).not.toContain('minecraft:behavior.hold_ground');
+        expect(goalsOf(vindicator, 'minecraft:patrol_follower')).toContain('minecraft:behavior.hold_ground');
+        expect(goalsOf(vindicator, 'minecraft:celebrate')).not.toContain('minecraft:behavior.hold_ground');
+        expect(vindicator).toMatchObject({
+            'minecraft:entity': {
+                component_groups: {
+                    'minecraft:patrol_follower': { 'minecraft:behavior.hold_ground': { min_radius: 10 } }
+                }
+            }
+        });
+    });
+
+    it('adds no goal a file already runs under another name, nor one Java lists but never runs', () => {
+        // A fox picks its prey by priority, which stands for Java's nearest attackable target goals.
+        const fox = overlay(
+            entityFile('minecraft:fox', { 'minecraft:behavior.nearest_prioritized_attackable_target': {} })
+        );
+        expect(goalsOf(fox)).not.toContain('minecraft:behavior.nearest_attackable_target');
+        // Only The Killer Bunny runs a rabbit's attack goals, and a mule never mates.
+        const rabbit = goalsOf(overlay(entityFile('minecraft:rabbit', {})));
+        expect(rabbit).not.toContain('minecraft:behavior.melee_box_attack');
+        expect(rabbit).not.toContain('minecraft:behavior.hurt_by_target');
+        expect(goalsOf(overlay(entityFile('minecraft:mule', {})))).not.toContain('minecraft:behavior.breed');
+    });
+
+    it('takes every translated goal off a mob whose Java class registers none', () => {
+        const camel = overlay(
+            entityFile('minecraft:camel', {
+                'minecraft:behavior.float': { priority: 0 },
+                'minecraft:behavior.tempt': { priority: 5 },
+                'minecraft:behavior.player_ride_tamed': {}
+            })
+        );
+        expect(goalsOf(camel)).toEqual(['minecraft:behavior.player_ride_tamed']);
+        expect(goalsOf(overlay(entityFile('minecraft:bat', { 'minecraft:behavior.float': {} })))).toEqual([]);
     });
 
     it('leaves a file whose entity has no Java goals as it is', () => {

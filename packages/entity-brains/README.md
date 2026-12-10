@@ -40,7 +40,8 @@ Four of the twenty carry both systems. `Camel` and `HappyGhast` have a `register
 `brainProvider`, `CamelHusk` extends `Camel` and inherits both, and `Tadpole` inherits
 `AbstractFish.registerGoals`, so a server must run both schedulers for them. The camel husk is
 registered with its own food tag. `DUAL_SYSTEM_MOBS` reports that list, and
-`BrainMobDefinition.alsoRunsGoals` reports it per mob. The tadpole's Bedrock file declares other
+`BrainMobDefinition.alsoRunsGoals` reports it per mob. The camel's `registerGoals` is empty, so it
+runs only the Bedrock file's riding goals beside its brain. The tadpole's Bedrock file declares other
 goals than Java's, so its entry also carries Java's goals as Bedrock goal bodies in
 `BrainMobDefinition.goals`, for the server to run in place of the file's.
 

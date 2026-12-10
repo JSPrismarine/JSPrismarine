@@ -49,9 +49,11 @@ pack writes it:
   [parity claim](../data-driven/parity.md) names as client-predicted.
 - Sounds, events, `priority` and `control_flags`. Java's priorities number a different goal list,
   and an event is how a Bedrock definition changes its own component groups.
-- Which goals a mob runs at all. A Bedrock goal Java's class never registers is tracked in #3130.
-  A goal whose code differs from Java's, rather than its numbers, is a fix to that goal, such as
+- A goal whose code differs from Java's, rather than its numbers, is a fix to that goal, such as
   #3133 and #3134.
+
+Which goals a mob runs at all was left to the pack here. [ADR 0034](0034-java-decides-which-goals-a-mob-runs.md)
+gives that to Java too.
 
 ## How it is wired
 

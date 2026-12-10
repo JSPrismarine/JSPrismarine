@@ -1,24 +1,39 @@
 /**
- * Java's goal arguments, written into the goal bodies of each entity file as it loads.
+ * Java's goals, written into each entity file as it loads: which goals the mob runs, and the
+ * arguments each one takes.
  *
  * Java's mobs pass their goals their numbers in `registerGoals`: how far a zombie looks at a
  * player, what tempts a cow and how fast it follows, which classes a spider targets. Bedrock's pack
  * writes the same decisions as goal bodies, and many have drifted. The Bedrock client runs no mob
  * AI, so these numbers are the server's alone, and
  * [ADR 0024](../../../../docs/adr/0024-java-decides-server-decided-goal-parameters.md) gives them
- * to Java. `@jsprismarine/entity-goals` owns what each argument means for a body; this overlay finds
+ * to Java. [ADR 0034](../../../../docs/adr/0034-java-decides-which-goals-a-mob-runs.md) gives Java
+ * the goal list too: a goal Java's class does not register comes off the file, and one it
+ * registers that the file runs nothing for is added. `@jsprismarine/entity-goals` owns what each
+ * argument means for a body and which Bedrock goal runs each Java goal; this overlay finds
  * each file's Java mob and answers what the translation cannot: the mob's Java attributes, a filter
  * for a set of Java entity types, and the Bedrock items of a Java item predicate.
  */
 import type { JavaEntityAttributes, JavaEntityGoal } from '@jsprismarine/bedrock-data';
 import type { JavaGoalContext } from '@jsprismarine/entity-goals/javaArguments';
-import { JAVA_TRANSLATED_GOALS, javaGoalBody, matchingJavaGoals } from '@jsprismarine/entity-goals/javaArguments';
+import {
+    JAVA_TRANSLATED_GOALS,
+    javaGoalBody,
+    matchingJavaGoals,
+    missingJavaGoals
+} from '@jsprismarine/entity-goals/javaArguments';
 import type { GoalBody } from '@jsprismarine/entity-goals/params';
 import { javaEntityTypeToBedrock } from '@jsprismarine/mapping';
 
 import type { ContentTags } from '../content/tags';
 import { isRecord } from '../utils/isRecord';
-import { entityFileIdentifier, withComponentRewritten, withoutComponent } from './definitionOverlay';
+import {
+    declaredAnywhere,
+    entityFileIdentifier,
+    withComponentAdded,
+    withComponentRewritten,
+    withoutComponent
+} from './definitionOverlay';
 import { bedrockItemsOf } from './javaBreedingFood';
 
 /** What the overlay reads. */
@@ -54,6 +69,19 @@ const STAND_INS: Readonly<Record<string, readonly string[]>> = {
     'minecraft:behavior.avoid_mob_type': ['Phantom$PhantomSweepAttackGoal'],
     // The parrot's, which `withJavaGoals` swaps for the goal that runs `LandOnOwnersShoulderGoal`.
     'minecraft:behavior.find_mount': ['LandOnOwnersShoulderGoal']
+};
+
+/**
+ * Java goals the capture lists for a mob that never run on it, so the overlay adds no Bedrock goal
+ * for them, by Java entity type and Java goal class.
+ */
+const NEVER_RUN: Readonly<Record<string, readonly string[]>> = {
+    // `AbstractHorse.registerGoals` adds a `BreedGoal`, but these horses' `canMate` is always false.
+    'minecraft:mule': ['BreedGoal'],
+    'minecraft:skeleton_horse': ['BreedGoal'],
+    'minecraft:zombie_horse': ['BreedGoal'],
+    // `Rabbit.setVariant` adds these only to The Killer Bunny, its `EVIL` variant, which Bedrock has not.
+    'minecraft:rabbit': ['HurtByTargetGoal', 'MeleeAttackGoal', 'NearestAttackableTargetGoal']
 };
 
 /** Bedrock's goal that collects items, which Java runs without a goal unless the mob walks to them. */
@@ -243,9 +271,9 @@ export const familyFilter = (
  *
  * @param files - Every entity file the stack loads, whose families the entity filters read.
  * @param sources - Java's goals and attributes, and the stack's tags.
- * @returns A rewrite for one entity file: the same object when its entity has no Java mob with
- *   goals, otherwise a copy whose goal bodies carry Java's arguments, without the goals Java's
- *   class does not register.
+ * @returns A rewrite for one entity file: the same object when its entity is no Java mob,
+ *   otherwise a copy whose goal bodies carry Java's arguments, without the goals Java's class does
+ *   not register and with the ones it registers that the file runs nothing for.
  */
 export const javaGoalOverlay = (files: Iterable<unknown>, sources: JavaGoalSources): ((data: unknown) => unknown) => {
     const families = new Map<string, readonly string[]>();
@@ -292,13 +320,25 @@ export const javaGoalOverlay = (files: Iterable<unknown>, sources: JavaGoalSourc
                 ])
         };
         // A goal Java's class does not register comes off the file; the rest take Java's arguments.
-        const translated = JAVA_TRANSLATED_GOALS.reduce(
+        const rewritten = JAVA_TRANSLATED_GOALS.reduce(
             (file, component) =>
                 !keepsGoals && unregistered(component, goals)
                     ? withoutComponent(file, component)
                     : withComponentRewritten(file, component, (body) => javaGoalBody(component, body, goals, context)),
             data
         );
+        // A goal Java's class registers that the file runs nothing for is added with Java's arguments.
+        const never = NEVER_RUN[javaId] ?? [];
+        const translated = keepsGoals
+            ? rewritten
+            : missingJavaGoals(
+                  declaredAnywhere(rewritten),
+                  goals.filter((goal) => !never.includes(goal.goal)),
+                  context
+              ).reduce(
+                  (file, addition) => withComponentAdded(file, addition.component, addition.body, addition.beside),
+                  rewritten
+              );
         const width = sources.attributes[javaId]?.width;
         if (
             keepsGoals ||
