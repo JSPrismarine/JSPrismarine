@@ -4,9 +4,6 @@
  * The vanilla `upscale`, linear on every axis with equal x and z cells, never reaches this module:
  * the parser reads it as `interpolated`, which keeps the chunk sampler's cell buffers. These
  * samplers serve every other shape a datapack can write.
- *
- * The default release's jar lacks these 26.4 classes, so the comments name the members they copy
- * in prose rather than with `@javaSource` tags.
  */
 import { ROUNDING_MTH_TRIG } from '@jsprismarine/math/javaMth';
 
@@ -15,7 +12,11 @@ import { cube, square } from './arithmetic';
 import type { DensitySampler } from './compile';
 import type { UpscaleAxis, UpscaleMode } from './DensityFunction';
 
-/** The largest `cell_size` 26.4's `UpscaleFunction.Axis.CODEC` accepts. The smallest is 1. */
+/**
+ * The largest `cell_size` 26.4's `UpscaleFunction.Axis.CODEC` accepts. The smallest is 1.
+ *
+ * @javaSource UpscaleFunction$Axis.CODEC
+ */
 export const MAX_UPSCALE_CELL_SIZE = 64;
 
 /** Which input samples a mode reads around a block, from 26.4's `UpscaleFunction.Mode`. */
@@ -28,7 +29,11 @@ interface UpscaleModeShape {
     readonly exactOnVertex: boolean;
 }
 
-/** Every `upscale` mode, with the samples it reads, as 26.4's `UpscaleFunction.Mode` lists them. */
+/**
+ * Every `upscale` mode, with the samples it reads, as 26.4's `UpscaleFunction.Mode` lists them.
+ *
+ * @javaSource UpscaleFunction$Mode.CODEC
+ */
 export const UPSCALE_MODES: Readonly<Record<UpscaleMode, UpscaleModeShape>> = {
     nearest_neighbor: { before: 0, after: 0, exactOnVertex: true },
     interpolate_linear: { before: 0, after: 1, exactOnVertex: true },
@@ -45,12 +50,18 @@ const PI_F = f32(Math.PI);
 /**
  * 26.4's `Ease.inOutSine`, which reads `Mth.cos`'s table. `upscale` exists only from 26.4 on, so
  * it always takes 26.4's rounding lookup.
+ *
+ * @javaSource Ease.inOutSine
  */
 const inOutSine = (alpha: number): number => f32(-f32(ROUNDING_MTH_TRIG.cos(f32(PI_F * alpha)) - 1) / 2);
 
 /**
  * The weights one mode gives its samples at `alpha` through a cell, in 26.4's
  * `Upscaler.Coefficients.compute` arithmetic, each step rounded to `float`.
+ *
+ * @javaSource Upscaler$Coefficients.compute
+ * @javaSource Upscaler$Coefficients.interpolateCubic
+ * @javaSource Upscaler$Coefficients.cubicBSpline
  */
 const weightsAt = (mode: UpscaleMode, alpha: number): number[] => {
     switch (mode) {
@@ -89,6 +100,8 @@ const weightsAt = (mode: UpscaleMode, alpha: number): number[] => {
  * The weights of every block offset through a cell, flattened: offset `i`'s weights start at
  * `i * sampleCount(mode)`. 26.4's `Upscaler.Coefficients.computeTable` takes `alpha` as
  * `(float) i / cellSize`.
+ *
+ * @javaSource Upscaler$Coefficients.computeTable
  */
 const weightTable = (axis: UpscaleAxis): Float64Array => {
     const rows: number[] = [];
@@ -100,6 +113,10 @@ const weightTable = (axis: UpscaleAxis): Float64Array => {
 /**
  * One weighted sum of 26.4's `Upscaler.Coefficients.multiply`: `count` weights from `table` at
  * `row`, against `samples` from `start`, `stride` apart, summed left to right in `float`.
+ *
+ * @javaSource Upscaler$Coefficients$Nearest.multiply
+ * @javaSource Upscaler$Coefficients$Linear.multiply
+ * @javaSource Upscaler$Coefficients$Cubic.multiply
  */
 const weigh = (
     table: Float64Array,
@@ -134,8 +151,15 @@ const weigh = (
  * fill's arithmetic. Both paths read the input samples as a volume, as `sampleValue` does through
  * `input.sampleVolume`, so a nested `upscale` or `interpolated` input gives its fill's values
  * there. Outside a fill, a block on a sample of every exact axis reads the input at that block, and
- * any other block takes `sampleValue`'s weighted
- * value. These samplers follow the per-block value.
+ * any other block takes `sampleValue`'s weighted value.
+ *
+ * @javaSource UpscaleFunction$NearestNeighborSampler.sampleValue
+ * @javaSource UpscaleFunction$Sampler.sampleValue
+ * @javaSource PolymorphicUpscaler.upscaleValue
+ * @javaSource PolymorphicUpscaler.fillCellZy
+ * @javaSource PolymorphicUpscaler.fillCellY
+ * @javaSee PolymorphicUpscaler.doUpscale
+ * @javaVerified vectors
  */
 export const upscaleSampler = (
     input: DensitySampler,
@@ -269,6 +293,11 @@ export type DomainWarpOffsets =
  * Java compiles three constant offsets into `ConstOffsetSampler`, and an input that ignores y
  * into `FlatXzSampler`, which never samples `offset_y` and reads the input at y 0. Both give the
  * same values as the general sampler; {@link DomainWarpOffsets} carries which one applies.
+ *
+ * @javaSource DomainWarpFunction$Sampler.sampleValue
+ * @javaSource DomainWarpFunction$FlatXzSampler.sampleValue
+ * @javaSource DomainWarpFunction$ConstOffsetSampler.sampleValue
+ * @javaVerified vectors
  */
 export const domainWarpSampler = (input: DensitySampler, offsets: DomainWarpOffsets): DensitySampler => {
     if (offsets.kind === 'constant') {

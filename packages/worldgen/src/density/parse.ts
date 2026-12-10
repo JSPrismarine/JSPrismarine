@@ -304,9 +304,13 @@ export const parseDensityFunction = (
             }
             const offset = (field: string): DensityFunctionNode =>
                 raw[field] === undefined ? ZERO : parse(raw[field], `${path}.${field}`);
-            // Java's codec refuses three offsets equal to `DensityFunctions.zero()`, a constant
-            // float +0. A reference never equals it, since Java keeps it as a holder, and neither
-            // does -0, since a record compares floats by their bits.
+            /**
+             * Java's codec refuses three offsets equal to `DensityFunctions.zero()`, a constant
+             * float +0. A reference never equals it, since Java keeps it as a holder, and neither
+             * does -0, since a record compares floats by their bits.
+             *
+             * @javaSource DomainWarpFunction.validate
+             */
             const isZero = (field: string, node: DensityFunctionNode): boolean =>
                 typeof raw[field] !== 'string' && node.type === 'constant' && Object.is(f32(node.value), 0);
             const offsetX = offset('offset_x');

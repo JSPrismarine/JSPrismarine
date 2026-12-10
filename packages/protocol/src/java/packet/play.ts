@@ -2900,6 +2900,7 @@ export const SetEntityMotion = defineJavaPacket('Set Entity Velocity', 'play/cli
  * pushes, the push 26.3 sent inside `Explosion`. This server pushes a player with
  * `Set Entity Velocity` on every release, explosions included, so it sends none; the client
  * package reads it.
+ * @javaSee ServerExplosion.hurtEntities
  * @javaSource ClientboundAddEntityMotionPacket.STREAM_CODEC
  */
 export const AddEntityMotion = defineJavaPacket('Add Entity Velocity', 'play/clientbound/add_entity_motion', {

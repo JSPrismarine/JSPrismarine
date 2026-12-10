@@ -823,17 +823,24 @@ export class DensityFunctionCompiler {
                 // the division produced.
                 const alphaXz = Float64Array.from({ length: cellSizeXz }, (_, step) => f32(step / cellSizeXz));
                 const alphaY = Float64Array.from({ length: cellSizeY }, (_, step) => f32(step / cellSizeY));
-                // 26.4's vanilla `upscale` keeps these cells but weighs each axis's two samples
-                // as `Upscaler.Coefficients.Linear` does, `(1 - a) * s0 + a * s1` from the
-                // table `Coefficients.computeTable` builds with `a = (float) i / cellSize`, the
-                // same `a` as above. 26.3's `interpolated` lerps instead, and the two differ in
-                // the last bit at some blocks (#4247).
+                /**
+                 * 26.4's vanilla `upscale` keeps these cells but weighs each axis's two samples
+                 * as `Upscaler.Coefficients.Linear` does, `(1 - a) * s0 + a * s1` from the
+                 * table `Coefficients.computeTable` builds with `a = (float) i / cellSize`, the
+                 * same `a` as above. 26.3's `interpolated` lerps instead, and the two differ in
+                 * the last bit at some blocks (#4247).
+                 *
+                 * @javaSource Upscaler$Coefficients$Linear.multiply
+                 * @javaSource Upscaler$Coefficients.computeTable
+                 */
                 const upscale = node.upscale === true;
                 const oneMinusAlphaXz = alphaXz.map((alpha) => f32(1 - alpha));
                 const oneMinusAlphaY = alphaY.map((alpha) => f32(1 - alpha));
                 /**
                  * 26.4's per-block value, `PolymorphicUpscaler.upscaleValue`: x, then z, then y.
                  * The corners are in {@link InterpolatedCell.corners}'s order.
+                 *
+                 * @javaSource PolymorphicUpscaler.upscaleValue
                  */
                 const upscaleAt = (
                     corners: Float64Array,
@@ -1017,9 +1024,13 @@ export class DensityFunctionCompiler {
                     const c011 = corners[base + 6] ?? 0;
                     const c111 = corners[base + 7] ?? 0;
                     if (upscale) {
-                        // 26.4's `PolymorphicUpscaler.fillCell`: x first, then z, then y as
-                        // `v0 + step * y` from the cell's bottom, where 26.3 ran z first and
-                        // added the step once per block.
+                        /**
+                         * 26.4's `PolymorphicUpscaler.fillCell`: x first, then z, then y as
+                         * `v0 + step * y` from the cell's bottom, where 26.3 ran z first and
+                         * added the step once per block.
+                         *
+                         * @javaSource PolymorphicUpscaler.fillCell
+                         */
                         for (let localX = 0; localX < cellSizeXz; localX++) {
                             const ax = alphaXz[localX] ?? 0;
                             const bx = oneMinusAlphaXz[localX] ?? 1;

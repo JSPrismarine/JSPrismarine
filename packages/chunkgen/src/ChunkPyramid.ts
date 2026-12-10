@@ -95,6 +95,8 @@ export const GENERATION_PYRAMID = new ChunkPyramid(GENERATION_STEPS);
  * `noise_biomes`, which it upscales from, where 26.3's read `structure_starts` out to 8. `terrain`
  * no longer declares `biomes` at 1, and `spawn` reads `features` at 1 where 26.3's read `biomes`.
  * `full` carries the same deviation as {@link GENERATION_STEPS}.
+ *
+ * @javaSource ChunkPyramid.GENERATION_PYRAMID
  */
 const NOISE_BIOMES_GENERATION_STEPS: Readonly<Record<ChunkStatus, StepDeclaration>> = {
     empty: (step) => step,
