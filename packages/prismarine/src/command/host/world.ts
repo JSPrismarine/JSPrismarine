@@ -17,16 +17,21 @@ import type {
 import { gameRule } from '@jsprismarine/commands';
 import { Vector3 } from '@jsprismarine/math';
 
-import { bedrockBiomeToJava } from '@jsprismarine/mapping';
+import { bedrockBiomeToJava, javaIdentifierToBedrock } from '@jsprismarine/mapping';
+import { namespaced } from '@jsprismarine/predicates';
 import { Types } from '@jsprismarine/nbt';
 import type { NBTTagCompound } from '@jsprismarine/nbt';
 
 import type Server from '../../Server';
+import type { ServerContent } from '../../content/ServerContent';
 import { bedrockBlockEntityIdOf } from '../../blockentity/bedrockBlockEntityIds';
 import { writeBlockEntity } from '../../blockentity/blockEntityWrite';
 import { blockEntityCompound } from '../../blockentity/contentRecord';
 import { DIFFICULTIES, difficultyName } from '../../config/Config';
 import { changeDifficulty } from '../../world/difficultyChange';
+import { bedrockBiomeIdIn } from '../../content/packBiomes';
+import { fillBiome } from '../../world/biomeFill';
+import { bedrockBiomeIdOf } from '../../world/generators/datadriven/javaTranslation';
 import PlaySoundPacket from '@jsprismarine/protocol/bedrock/packet/PlaySoundPacket';
 import SetSpawnPositionPacket, {
     SpawnPositionType
@@ -61,6 +66,16 @@ import assert from 'node:assert';
  * nobody asked for.
  */
 const MAX_BLOCK_MODIFICATIONS = 32_768;
+
+/**
+ * How far from the origin a block may be on x and z, past which Java's commands call a position
+ * out of the world.
+ * @javaSee Level.isInWorldBoundsHorizontal
+ */
+const HORIZONTAL_WORLD_LIMIT = 30_000_000;
+
+/** The biome registry Java's biome arguments name in their messages. */
+const BIOME_REGISTRY = 'minecraft:worldgen/biome';
 
 /**
  * How many random points `/spreadplayers` tries before giving up on one player.
@@ -211,6 +226,46 @@ const matchesFilter = (block: BlockRef | undefined, filter: BlockRef | undefined
             Object.hasOwn(block.states, key) &&
             String(storedStateValue(block.states[key])) === String(storedStateValue(wanted))
     );
+};
+
+/**
+ * The biome id chunks store for a Java biome a command names: a vanilla biome through the edition
+ * mapping, a pack's biome by its own id, and another biome the world's generator has as the
+ * generator stores it. Undefined for a name none of them has.
+ * @param world - The world the command runs in.
+ * @param content - The server's content biomes, which hold the packs' own.
+ * @param id - The namespaced biome id.
+ */
+const biomeIdNamed = (world: World, content: ServerContent['biomes'], id: string): number | undefined => {
+    // Another namespace passes through the mapping, so only a vanilla id is answered by it.
+    if (id.startsWith('minecraft:') && javaIdentifierToBedrock('biome', id).kind !== 'unknown') {
+        return bedrockBiomeIdOf(id);
+    }
+    const pack = bedrockBiomeIdIn(content, id);
+    if (pack !== undefined) return pack;
+    return world.getGenerator().locatableNames?.('biome').includes(id) ? bedrockBiomeIdOf(id) : undefined;
+};
+
+/**
+ * Refuses a corner of a region that Java's `getLoadedBlockPos` refuses: one in a chunk the world
+ * has not loaded, then one outside the world.
+ * @param world - The world the command runs in.
+ * @param at - The corner.
+ * @throws {CommandSyntaxException} With Java's `argument.pos.unloaded` or `argument.pos.outofworld`.
+ * @javaSee BlockPosArgument.getLoadedBlockPos(Lcom/mojang/brigadier/context/CommandContext;Lnet/minecraft/server/level/ServerLevel;Ljava/lang/String;)Lnet/minecraft/core/BlockPos;
+ * @javaSee Level.isInWorldBounds
+ */
+const refuseUnloadedCorner = (world: World, at: Vector3): void => {
+    if (world.getLoadedChunk(at.getX() >> 4, at.getZ() >> 4) === null) refuse('That position is not loaded');
+    const { minY, height } = world.getDimension();
+    const inside =
+        at.getY() >= minY &&
+        at.getY() < minY + height &&
+        at.getX() >= -HORIZONTAL_WORLD_LIMIT &&
+        at.getZ() >= -HORIZONTAL_WORLD_LIMIT &&
+        at.getX() < HORIZONTAL_WORLD_LIMIT &&
+        at.getZ() < HORIZONTAL_WORLD_LIMIT;
+    if (!inside) refuse('That position is out of this world!');
 };
 
 /**
@@ -384,6 +439,60 @@ export const worldCommandHost = (
                 }
             }
             return changed;
+        },
+
+        // Java's `/fillbiome`: the corners first, then the biome and the filter, then the fill, whose
+        // outcome is Java's message or the chunks its viewers are shown.
+        fillBiome: (dimension, from, to, biome, filter) => {
+            const world = worldIn(dimension);
+            const low = blockPositionOf(from);
+            const high = blockPositionOf(to);
+            refuseUnloadedCorner(world, low);
+            refuseUnloadedCorner(world, high);
+
+            const { biomes: content, tags } = server.getContent();
+            const notFound = (id: string): never => refuse(`Can't find element '${id}' of type '${BIOME_REGISTRY}'`);
+            const biomeName = namespaced(biome.toLowerCase());
+            const biomeId = biomeIdNamed(world, content, biomeName) ?? notFound(biomeName);
+
+            let replaces: (current: number) => boolean = () => true;
+            if (filter !== undefined) {
+                const tag = filter.startsWith('#') ? namespaced(filter.slice(1).toLowerCase()) : undefined;
+                // A tag comes from the loaded packs, whatever generates the world: a flat world's
+                // generator knows no biome tags. A generator's own tags are the fallback, for one
+                // the packs do not define.
+                const named =
+                    tag === undefined
+                        ? [namespaced(filter.toLowerCase())]
+                        : tags.has('worldgen/biome', tag)
+                          ? tags.members('worldgen/biome', tag)
+                          : (world.getGenerator().membersOfTag?.('worldgen/biome', tag) ??
+                            refuse(`Can't find tag '${tag}' of type '${BIOME_REGISTRY}'`));
+                // A tag member this server stores no id for is skipped.
+                const ids = new Set(
+                    [...named].flatMap((id) => {
+                        const found = biomeIdNamed(world, content, id);
+                        if (found === undefined && tag === undefined) notFound(id);
+                        return found === undefined ? [] : [found];
+                    })
+                );
+                replaces = (current) => ids.has(current);
+            }
+
+            const outcome = fillBiome(world, regionOf(from, to), biomeId, replaces, MAX_BLOCK_MODIFICATIONS);
+            switch (outcome.kind) {
+                case 'too-big':
+                    return refuse(
+                        `Too many blocks in the specified volume (maximum ${outcome.limit}, but specified ${outcome.volume})`
+                    );
+                case 'not-loaded':
+                    return refuse('That position is not loaded');
+                case 'no-changes':
+                    return refuse('No biome entries were changed');
+                case 'filled':
+                    server.getWorldReplicators().for(world).showBiomes(outcome.chunks);
+                    return outcome.count;
+            }
         },
 
         clone: (dimension, begin, end, destination, maskMode, mode, filter) => {
