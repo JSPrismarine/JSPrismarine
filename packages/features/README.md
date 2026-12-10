@@ -149,9 +149,10 @@ Two layers, verified two different ways.
 
 The layer below the features is checked against Java itself. `utils/oracle/DumpFeatureVectors.java`
 compiles against a pinned server jar and writes `vectors/<release>/features.json`, and the tests
-compare exactly, not within a tolerance. `pnpm --filter @jsprismarine/features run vectors --java
-<release>` writes one release's file; it builds against every pinned release. The tests read the
-file of the release a run plays: the default release, or the one `JSP_JAVA_RELEASE` names.
+compare exactly, not within a tolerance.
+`pnpm --filter @jsprismarine/features run vectors --java <release>` writes one release's file; it
+builds against every pinned release. The tests read the file of the release a run plays: the
+default release, or the one `JSP_JAVA_RELEASE` names.
 
 | Stage | Vectors | Result |
 | --- | --- | --- |
