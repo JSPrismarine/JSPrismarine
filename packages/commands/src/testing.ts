@@ -63,6 +63,7 @@ const world = (): WorldCommandHost => ({
     getBlock: () => undefined,
     setBlock: () => false,
     fill: () => 0,
+    fillBiome: () => 0,
     clone: () => 0,
     compareRegions: () => 0,
     getTime: () => 0,

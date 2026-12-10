@@ -2,8 +2,8 @@
  * The vanilla command set as data-driven definitions over the Brigadier port.
  *
  * `registerVanillaCommands` builds one registry holding the 46 command names
- * Java and Bedrock share, the five Java-only ones the datapack runtime needs -
- * `/data`, `/item`, `/attribute`, `/random` and `/return` - and the nine
+ * Java and Bedrock share, the Java-only ones the datapack runtime needs -
+ * `/data`, `/item`, `/attribute`, `/random`, `/return`, `/tick` and `/fillbiome` - and the
  * Bedrock-only ones a Bedrock operator reaches for. Every command's body is
  * one or more calls into the injected `CommandHost`, so the package holds no
  * world state.
@@ -81,7 +81,15 @@ export const SHARED_COMMAND_NAMES: readonly string[] = [
  * runtime cannot work without them. Bedrock has no parameter type for most of
  * their arguments, so the flattener degrades those to a string and says so.
  */
-export const JAVA_ONLY_COMMAND_NAMES: readonly string[] = ['attribute', 'data', 'item', 'random', 'return', 'tick'];
+export const JAVA_ONLY_COMMAND_NAMES: readonly string[] = [
+    'attribute',
+    'data',
+    'fillbiome',
+    'item',
+    'random',
+    'return',
+    'tick'
+];
 
 /**
  * The Bedrock commands Java has no counterpart for that this package

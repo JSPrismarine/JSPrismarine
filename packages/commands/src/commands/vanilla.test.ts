@@ -199,8 +199,9 @@ describe('the command set', () => {
         // Covers every node a Java client is sent, its parser and redirect, and the usage walk.
         // The hand-written `/summon` carries Bedrock's `<yRot> <xRot> [spawnEvent] [nameTag]` too.
         // The Bedrock command data, which `/gamerule` and the shared argument enums read, then
-        // moved to bedrock-samples v1.26.70.3, which adds the `invisiblearmor` rule.
-        expect(digest).toBe('1843408b3a8ebe1f4c13d4f3e28be277ab0a6b20');
+        // moved to bedrock-samples v1.26.70.3, which adds the `invisiblearmor` rule. `/fillbiome`
+        // then joined the Java-only commands.
+        expect(digest).toBe('3d9419d1d029716417a143fd706d0c474c26721e');
     });
 });
 
@@ -912,6 +913,32 @@ describe('the world commands', () => {
         expect(() => run('clone 0 0 0 1 1 1 10 10 10 filtered normal', { world })).toThrow();
         expect(() => run('clone 0 0 0 1 1 1 10 10 10 masked minecraft:stone', { world })).toThrow();
         expect(() => run('clone 0 0 0 1 1 1 10 10 10 replace minecraft:stone', { world })).toThrow();
+    });
+
+    it('/fillbiome passes the biome and the filter as written and reports the corners, lowest first', () => {
+        const seen: unknown[] = [];
+        const feedback: string[] = [];
+        const world: Partial<WorldCommandHost> = {
+            fillBiome: (_dimension, from, to, biome, filter) => {
+                seen.push({ from, to, biome, filter });
+                return 12;
+            }
+        };
+
+        const { results } = run('fillbiome 4 70 -1 1 64 2 minecraft:desert', { world }, { feedback });
+        run('fillbiome 0 0 0 1 1 1 cherry_grove replace #minecraft:is_forest', { world });
+
+        expect(results).toEqual([12]);
+        expect(feedback).toEqual(['12 biome entry/entries set between 1, 64, -1 and 4, 70, 2']);
+        expect(seen).toMatchObject([
+            { biome: 'minecraft:desert', filter: undefined },
+            { biome: 'cherry_grove', filter: '#minecraft:is_forest' }
+        ]);
+    });
+
+    it('/fillbiome is in Java’s tree alone', () => {
+        expect(registerVanillaCommands('java').getNames()).toContain('fillbiome');
+        expect(registerVanillaCommands('bedrock').getNames()).not.toContain('fillbiome');
     });
 
     it('/time query daytime wraps the tick count', () => {

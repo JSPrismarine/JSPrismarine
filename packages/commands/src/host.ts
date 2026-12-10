@@ -263,6 +263,18 @@ export interface WorldCommandHost {
         mode: BlockPlacementMode,
         filter?: BlockRef
     ): number;
+    /**
+     * Sets the biome of every block of a region, as Java's `/fillbiome` does, and shows the
+     * players that hold the chunks it changed.
+     * @param biome - The biome's id, with or without its namespace.
+     * @param filter - With `replace`, the only biomes to replace: a biome's id or a `#tag`.
+     *   Absent, every biome is replaced.
+     * @returns How many blocks changed biome, at least one.
+     * @throws {CommandSyntaxException} With Java's message, for a region too big, a corner not
+     *   loaded or outside the world, a biome or tag the server does not have, or a fill that
+     *   changed nothing.
+     */
+    fillBiome(dimension: string, from: Vector3, to: Vector3, biome: string, filter?: string): number;
     /** @returns How many blocks were copied. */
     clone(
         dimension: string,
