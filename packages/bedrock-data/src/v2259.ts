@@ -2,8 +2,9 @@
  * What protocol 2259's pinned Bedrock Dedicated Server sends a joining client, for a session speaking
  * protocol 2259.
  *
- * Published beside the unversioned exports, as `v2193` is, so a client of 1.26.70 is sent the
- * numbering and the lists its own version knows while the default version stays older.
+ * Protocol 2259 is the version `sources.json` names as the default, so the unversioned exports
+ * carry the same data. This module names the version outright, the way `v2193` and `v2225` do,
+ * for a session that picks its tables by the protocol it negotiated.
  */
 import biome_definitions_network_data from './generated/v2259/biome_definitions_network.json';
 import aim_assist_presets_data from './generated/v2259/aim_assist_presets.json';

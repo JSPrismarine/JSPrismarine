@@ -54,18 +54,18 @@
         }
     },
     "bedrock-samples": {
-        "version": "v1.26.60.5",
+        "version": "v1.26.70.3",
         "entries": {
             ".github": "9e53b9adc7bd587e04c42d6759e7f715e3cad7e6b6a565fcc8063d5cbd69b04c",
             ".gitignore": "4d543c33deebd0bf72554a02c2f286cb48a134a4fa2a8c754a31d9fdeeab910a",
             "CONTRIBUTING.md": "7dd6105e0871bd28be7b87f520b6c44279f72e312ab19b78c154a9ab7b14ee22",
             "LICENSE.md": "ca18c0dede68ce24ea1cd6f9df0813579b6f9f979787983a50baec99345f975d",
             "README.md": "80622dcc831dfcd7fa2c44b524169ec0cfd6e6a0a00a66ff4b30c4b42670a438",
-            "behavior_pack": "cec186af3d2b503f0795ae3112c0312ffaaf472fbee1b2fbd155525f128d0805",
-            "documentation": "0eb3c405640545e36cb107cec8a5b223fec5ea6f08f6821931fb8ccb13b21f5a",
-            "metadata": "18671acfa40c53d66de2cf208a8749652f0a4dfe84483d7fec3edbcc187b8fe6",
-            "resource_pack": "9ac0bb90fd02cfd786c2c94eb3da857196d3064feb4d6e39b7dcfb4e8da9daac",
-            "version.json": "56463def52d8856253790d80c4b6332908292de550949b8af5929e526d15eae7"
+            "behavior_pack": "38df9eddd69dcff3398192cca87cc8d492e494a331d0598f76ec943158cffe18",
+            "documentation": "58571292e8567a2451f1850ba58f9f57b9800b476e315b13f0df4374c9dda83d",
+            "metadata": "1c12b375d22c1e192a5ff4ab7597e2d7d767232dc3e194c6637f769aaf8e7ced",
+            "resource_pack": "e9817d5accb0a649d6cec57f0d1de2638e7c595c3fb57db11b35fa54a47ac20c",
+            "version.json": "214f61bfb7a452a9289b32a4e0aefdd5cb51f162639cabd111ba01d7731b9706"
         }
     },
     "geyser-mappings": {
