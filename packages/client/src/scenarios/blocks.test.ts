@@ -860,6 +860,61 @@ describe('redstone-ore-stood-on', { tags: ['real-data'] }, () => {
     });
 });
 
+describe('frost-walker-on-magma', { tags: ['real-data'] }, () => {
+    const STAND = { x: 300.5, y: -60, z: 300.5 };
+    const MAGMA = { x: 300, y: -61, z: 300 };
+    /** Ticks on the magma, which hurts every 10 ticks a body stands on it, with room to spare. */
+    const STAND_TICKS = 30;
+
+    it("spares a player whose boots carry Frost Walker, as its damage_immunity says, and hurts one whose boots don't", async () => {
+        const player = await jsp.join('MagmaWalker');
+        await jsp.command(`gamemode survival ${player.name}`);
+        await standAt(player, STAND);
+        await clearItems(player);
+        await place(MAGMA, 'minecraft:magma');
+        const health = () => player.session()?.getPlayer().getHealth() ?? 0;
+        const feet = () => player.session()?.getInventory().equipment('feet')?.getName();
+        const standFor = async (ticks: number) => {
+            for (let tick = 0; tick < ticks; tick++) {
+                await player.input({ position: { ...STAND, y: STAND.y + EYE_HEIGHT } });
+                await jsp.tick();
+            }
+        };
+
+        // Enchanted in hand, as `/enchant` does, then moved onto the feet.
+        await jsp.command(
+            `replaceitem entity ${player.name} slot.weapon.mainhand 0 minecraft:diamond_boots 1`,
+            'bedrock'
+        );
+        const held = () => player.session()?.getInventory().equipment('mainhand')?.getName();
+        await jsp.until(() => held() === 'minecraft:diamond_boots', `${player.name} was never handed the boots`);
+        expect((await jsp.command(`enchant ${player.name} frost_walker 1`, 'java')).ran).toBe(true);
+        expect(
+            (
+                await jsp.command(
+                    `item replace entity ${player.name} armor.feet from entity ${player.name} weapon.mainhand`,
+                    'java'
+                )
+            ).ran
+        ).toBe(true);
+        await jsp.until(() => feet() === 'minecraft:diamond_boots', `${player.name} never wore the boots`);
+        const before = health();
+        await standFor(STAND_TICKS);
+        expect(health(), 'Frost Walker spared its wearer the magma').toBe(before);
+
+        expect(
+            (await jsp.command(`item replace entity ${player.name} armor.feet with minecraft:air`, 'java')).ran
+        ).toBe(true);
+        await jsp.until(() => feet() === undefined, `${player.name} never took the boots off`);
+        await standFor(STAND_TICKS);
+        expect(health(), 'the magma hurt the player without the boots').toBeLessThan(before);
+
+        await jsp.command(`setblock ${MAGMA.x} ${MAGMA.y} ${MAGMA.z} minecraft:grass_block`);
+        player.leave();
+        await jsp.tick();
+    });
+});
+
 describe('bucket-pickup-place', { tags: ['real-data'] }, () => {
     /** A spot on the flat surface, clear of what the other scenarios build. */
     const STAND = { x: 160.5, y: -60, z: 160.5 };
