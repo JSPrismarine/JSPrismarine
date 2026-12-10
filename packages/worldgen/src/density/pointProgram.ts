@@ -372,7 +372,9 @@ class Encoder {
                 ];
             case 'interpolated': {
                 // A nested one would interpolate the corners of corners, which no vanilla tree does.
-                if (this.underInterpolated) throw new NotNative();
+                // The native library lerps as 26.3 did, so 26.4's `upscale` arithmetic stays in
+                // TypeScript (#4257).
+                if (this.underInterpolated || node.upscale === true) throw new NotNative();
                 this.hooks.interpolated = true;
                 this.underInterpolated = true;
                 let input: number;

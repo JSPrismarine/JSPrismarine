@@ -286,14 +286,15 @@ export const parseDensityFunction = (
             const z = axis('z');
             const input = parse(raw['input'], `${path}.input`);
             // Every vanilla `upscale` interpolates linearly with equal x and z cells, which is
-            // the `interpolated` node the chunk sampler already fills cell by cell.
+            // the `interpolated` node the chunk sampler already fills cell by cell, in 26.4's
+            // arithmetic rather than 26.3's.
             if (
                 x.mode === LINEAR_UPSCALE_MODE &&
                 y.mode === LINEAR_UPSCALE_MODE &&
                 z.mode === LINEAR_UPSCALE_MODE &&
                 x.cellSize === z.cellSize
             ) {
-                return { type: 'interpolated', input, cellSizeXz: x.cellSize, cellSizeY: y.cellSize };
+                return { type: 'interpolated', input, cellSizeXz: x.cellSize, cellSizeY: y.cellSize, upscale: true };
             }
             return { type: 'upscale', input, x, y, z };
         }

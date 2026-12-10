@@ -1,4 +1,4 @@
-import { clamp, f32, floor, floorDiv, floorMod, javaIntCast, lerpF } from '../math';
+import { clamp, f32, floor, floorDiv, floorMod, javaIntCast, lerpF, weighF } from '../math';
 import {
     BLENDED_NOISE_SEED,
     blendedNoiseMultipliers,
@@ -175,6 +175,12 @@ export interface CellProgramRecords {
 
 /** Large datapack interpolation cells stay on the scalar path to avoid large per-context buffers. */
 const MAX_INTERPOLATION_BUFFER_VALUES = 4096;
+
+/**
+ * How far past its largest corner, relative to that corner, a 26.4 `upscale` cell's value can
+ * land: each of its three stages rounds two products and a sum, about 2^-24 relative error each.
+ */
+const UPSCALE_BOUND_MARGIN = 2 ** -20;
 
 const constantSampler = (value: number): DensitySampler => {
     const narrowed = f32(value);
@@ -817,6 +823,38 @@ export class DensityFunctionCompiler {
                 // the division produced.
                 const alphaXz = Float64Array.from({ length: cellSizeXz }, (_, step) => f32(step / cellSizeXz));
                 const alphaY = Float64Array.from({ length: cellSizeY }, (_, step) => f32(step / cellSizeY));
+                // 26.4's vanilla `upscale` keeps these cells but weighs each axis's two samples
+                // as `Upscaler.Coefficients.Linear` does, `(1 - a) * s0 + a * s1` from the
+                // table `Coefficients.computeTable` builds with `a = (float) i / cellSize`, the
+                // same `a` as above. 26.3's `interpolated` lerps instead, and the two differ in
+                // the last bit at some blocks (#4247).
+                const upscale = node.upscale === true;
+                const oneMinusAlphaXz = alphaXz.map((alpha) => f32(1 - alpha));
+                const oneMinusAlphaY = alphaY.map((alpha) => f32(1 - alpha));
+                /**
+                 * 26.4's per-block value, `PolymorphicUpscaler.upscaleValue`: x, then z, then y.
+                 * The corners are in {@link InterpolatedCell.corners}'s order.
+                 */
+                const upscaleAt = (
+                    corners: Float64Array,
+                    base: number,
+                    xInCell: number,
+                    yInCell: number,
+                    zInCell: number
+                ): number => {
+                    const ax = alphaXz[xInCell] ?? 0;
+                    const bx = oneMinusAlphaXz[xInCell] ?? 1;
+                    const az = alphaXz[zInCell] ?? 0;
+                    const bz = oneMinusAlphaXz[zInCell] ?? 1;
+                    // x first, at (y0, z0), (y1, z0), (y0, z1) and (y1, z1).
+                    const y0z0 = weighF(bx, ax, corners[base] ?? 0, corners[base + 1] ?? 0);
+                    const y1z0 = weighF(bx, ax, corners[base + 2] ?? 0, corners[base + 3] ?? 0);
+                    const y0z1 = weighF(bx, ax, corners[base + 4] ?? 0, corners[base + 5] ?? 0);
+                    const y1z1 = weighF(bx, ax, corners[base + 6] ?? 0, corners[base + 7] ?? 0);
+                    const y0 = weighF(bz, az, y0z0, y0z1);
+                    const y1 = weighF(bz, az, y1z0, y1z1);
+                    return weighF(oneMinusAlphaY[yInCell] ?? 1, alphaY[yInCell] ?? 0, y0, y1);
+                };
                 const sampleAt: DensitySampler = (context, x, y, z) => {
                     const xInCell = powerOfTwoXz ? x & maskXz : floorMod(x, cellSizeXz);
                     const yInCell = powerOfTwoY ? y & maskY : floorMod(y, cellSizeY);
@@ -852,6 +890,8 @@ export class DensityFunctionCompiler {
                         corners[base + 6] = cache.getOrCompute(context, input, cellX, cellY1, cellZ1, x0, y1, z1);
                         corners[base + 7] = cache.getOrCompute(context, input, cellX1, cellY1, cellZ1, x1, y1, z1);
                     }
+
+                    if (upscale) return upscaleAt(context.interpolationCorners, base, xInCell, yInCell, zInCell);
 
                     // `lerp3F` spelled out because V8 does not inline it here. Reuse its four
                     // x-stage values across samples at the same x offset; y and z remain per
@@ -976,6 +1016,31 @@ export class DensityFunctionCompiler {
                     const c101 = corners[base + 5] ?? 0;
                     const c011 = corners[base + 6] ?? 0;
                     const c111 = corners[base + 7] ?? 0;
+                    if (upscale) {
+                        // 26.4's `PolymorphicUpscaler.fillCell`: x first, then z, then y as
+                        // `v0 + step * y` from the cell's bottom, where 26.3 ran z first and
+                        // added the step once per block.
+                        for (let localX = 0; localX < cellSizeXz; localX++) {
+                            const ax = alphaXz[localX] ?? 0;
+                            const bx = oneMinusAlphaXz[localX] ?? 1;
+                            const y0z0 = weighF(bx, ax, c000, c100);
+                            const y1z0 = weighF(bx, ax, c010, c110);
+                            const y0z1 = weighF(bx, ax, c001, c101);
+                            const y1z1 = weighF(bx, ax, c011, c111);
+                            for (let localZ = 0; localZ < cellSizeXz; localZ++) {
+                                const az = alphaXz[localZ] ?? 0;
+                                const bz = oneMinusAlphaXz[localZ] ?? 1;
+                                const low = weighF(bz, az, y0z0, y0z1);
+                                const high = weighF(bz, az, y1z0, y1z1);
+                                const step = f32(f32(high - low) * inverseCellSizeY);
+                                const outputBase = (localX * cellSizeXz + localZ) * cellSizeY;
+                                for (let localY = 0; localY < cellSizeY; localY++) {
+                                    output[outputBase + localY] = f32(low + f32(step * localY));
+                                }
+                            }
+                        }
+                        return;
+                    }
                     for (let localZ = 0; localZ < cellSizeXz; localZ++) {
                         const alphaZ = volumeAlphaXz[localZ] ?? 0;
                         const e00 = f32(c000 + f32(alphaZ * f32(c001 - c000)));
@@ -1533,6 +1598,7 @@ export class DensityFunctionCompiler {
                 const input = this.withNativeProgram(node.input, this.compile(node.input));
                 const cellSizeXz = node.cellSizeXz;
                 const cellSizeY = node.cellSizeY;
+                const upscale = node.upscale === true;
                 return (context, box, out) => {
                     const cellX = floorDiv(box.minX, cellSizeXz);
                     const cellY = floorDiv(box.minY, cellSizeY);
@@ -1566,6 +1632,14 @@ export class DensityFunctionCompiler {
                         // Math.min and Math.max carry a NaN corner through, which leaves the range unbounded.
                         lo = Math.min(lo, value);
                         hi = Math.max(hi, value);
+                    }
+                    if (upscale) {
+                        // 26.4's weighted sum rounds each product, so unlike a lerp it can step
+                        // past its ends by a few units in the last place of the largest corner.
+                        // Three stages of at most three roundings each stay inside 2^-20 of it.
+                        const margin = Math.max(Math.abs(lo), Math.abs(hi)) * UPSCALE_BOUND_MARGIN;
+                        lo -= margin;
+                        hi += margin;
                     }
                     out.lo = lo;
                     out.hi = hi;

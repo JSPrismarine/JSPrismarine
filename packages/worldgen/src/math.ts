@@ -39,6 +39,14 @@ export const clamp = (value: number, min: number, max: number): number =>
 /** Single-precision linear interpolation, matching Java's `Mth.lerp(float, float, float)`. */
 export const lerpF = (alpha: number, from: number, to: number): number => f32(from + f32(alpha * f32(to - from)));
 
+/**
+ * Single-precision linear interpolation as 26.4's `Upscaler.Coefficients.Linear.multiply` weighs
+ * two samples: `weightFrom * from + weightTo * to`, each product rounded, where `weightFrom` is
+ * `1 - alpha` and `weightTo` is `alpha`. It can differ from {@link lerpF} in the last bit.
+ */
+export const weighF = (weightFrom: number, weightTo: number, from: number, to: number): number =>
+    f32(f32(weightFrom * from) + f32(weightTo * to));
+
 /** Single-precision bilinear interpolation over the four corners of a square. */
 export const lerp2F = (alphaX: number, alphaY: number, x00: number, x10: number, x01: number, x11: number): number =>
     lerpF(alphaY, lerpF(alphaX, x00, x10), lerpF(alphaX, x01, x11));

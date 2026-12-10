@@ -36,7 +36,7 @@ describe('the upscale gate', () => {
     });
 
     it('reads upscale from the change on and refuses interpolated', () => {
-        expect(parse26_4(upscale())).toEqual(expected);
+        expect(parse26_4(upscale())).toEqual({ ...expected, upscale: true });
         expect(() => parse26_4(interpolated)).toThrow(WorldgenErrors.UnknownDensityFunctionType);
     });
 
@@ -297,6 +297,48 @@ describe('upscale sampling against Java 26.4', () => {
         // A cubic mode reads one sample below a block's cell and two above, so blocks 0 to 7 read
         // lattice points -1 to 3 along each axis: five per axis.
         expect(calls()).toBe(5 * 5 * 5);
+    });
+});
+
+/** The vanilla `upscale` shape over {@link DISTANCE}: linear, 4 by 8 by 4 cells. */
+const VANILLA_UPSCALE = upscaleOf([4, 'interpolate_linear'], [8, 'interpolate_linear'], [4, 'interpolate_linear']);
+
+/** The same cells as 26.3's `interpolated`. */
+const VANILLA_INTERPOLATED = { type: 'minecraft:interpolated', cell_size_xz: 4, cell_size_y: 8, input: DISTANCE };
+
+/** Every block of the two cells either side of the origin on each axis. */
+const CELL_BLOCKS: readonly (readonly [number, number, number])[] = Array.from({ length: 8 * 16 * 8 }, (_, index) => [
+    (index >> 7) - 4,
+    ((index >> 3) & 15) - 8,
+    (index & 7) - 4
+]);
+
+const compileAt = (json: unknown, format: number) => {
+    const sampler = new DensityFunctionCompiler({
+        noise: () => countingNoise().noise,
+        random: () => new LegacyRandomSource(1234n),
+        endIslandRandom: () => new LegacyRandomSource(1234n)
+    }).compile(parseDensityFunction(json, noReferences, 'f', format));
+    const context = new SampleContext();
+    return (x: number, y: number, z: number): number => sampler(context, x, y, z);
+};
+
+// #4247: 26.4 weighs the vanilla `upscale`'s samples as `(1 - a) * s0 + a * s1`, where 26.3's
+// `interpolated` lerped them. The parser keeps both on the same cells.
+describe("the vanilla upscale's arithmetic", () => {
+    it('samples (1, 2, 3) as 26.4-rc-1 does, and as 26.3 did before it', () => {
+        expect(hexBits(compileAt(VANILLA_UPSCALE, SINCE_UPSCALE_DENSITY_FUNCTION)(1, 2, 3))).toBe('0x410c5ea6');
+        expect(hexBits(compileAt(VANILLA_INTERPOLATED, BEFORE)(1, 2, 3))).toBe('0x410c5ea5');
+    });
+
+    it('parts from 26.3 at some blocks of a cell and agrees at the rest', () => {
+        const before = compileAt(VANILLA_INTERPOLATED, BEFORE);
+        const after = compileAt(VANILLA_UPSCALE, SINCE_UPSCALE_DENSITY_FUNCTION);
+        const parted = CELL_BLOCKS.filter(([x, y, z]) => hexBits(before(x, y, z)) !== hexBits(after(x, y, z)));
+        expect(parted.length).toBeGreaterThan(0);
+        expect(parted.length).toBeLessThan(CELL_BLOCKS.length);
+        // Lattice points read the input itself under both.
+        expect(parted.some(([x, y, z]) => x % 4 === 0 && y % 8 === 0 && z % 4 === 0)).toBe(false);
     });
 });
 

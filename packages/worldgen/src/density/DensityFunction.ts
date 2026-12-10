@@ -129,6 +129,13 @@ export type DensityFunctionNode =
           readonly input: DensityFunctionNode;
           readonly cellSizeXz: number;
           readonly cellSizeY: number;
+          /**
+           * Set when the node is 26.4's vanilla `upscale` rather than 26.3's `interpolated`. It
+           * keeps the cells but weighs the two samples on an axis as `(1 - a) * s0 + a * s1`,
+           * x, then z, then y, where `interpolated` lerped `s0 + a * (s1 - s0)`; see
+           * the `interpolated` case of `DensityFunctionCompiler.build`.
+           */
+          readonly upscale?: true;
       }
     | {
           /**
