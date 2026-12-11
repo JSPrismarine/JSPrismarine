@@ -126,26 +126,29 @@ describe('PropertyScreens', () => {
 });
 
 describe('VariableScreens', () => {
-    it('flattens a property into the variables BDS 1.26.70.24 sends', () => {
+    // In the order the `data-driven-forms` golden records protocol 2259's pinned server sending
+    // them: within a control a list first, then the control's kind, its other fields, and
+    // `visible` last.
+    it("flattens a property into the variables protocol 2259's pinned server sends", () => {
         expect(variablesOf(FORM)).toEqual([
             ['title.__is_object', true],
             ['title', '{"rawtext":[{"text":"A"}]}\n'],
             ['style_id', 'modalForm'],
             ['top_close_button_visible', true],
             ['layout.length', 2],
+            ['layout[0].label_visible', true],
             ['layout[0].text', 'label a'],
             ['layout[0].visible', true],
-            ['layout[0].label_visible', true],
-            ['layout[1].label', 'd'],
-            ['layout[1].value', 2],
             ['layout[1].items.__is_array', true],
             ['layout[1].items', '[{"label":"label a","value":0,"description":"tip a"}]'],
-            ['layout[1].visible', true],
             ['layout[1].dropdown_visible', true],
+            ['layout[1].label', 'd'],
+            ['layout[1].value', 2],
+            ['layout[1].visible', true],
+            ['closeButton.button_visible', true],
             ['closeButton.label', 'Close'],
             ['closeButton.onClick', 0],
-            ['closeButton.visible', false],
-            ['closeButton.button_visible', true]
+            ['closeButton.visible', false]
         ]);
     });
 
