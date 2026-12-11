@@ -62,11 +62,12 @@ describe('a Java Edition client', () => {
         const look = java.next(PlayerLookAt);
         expect((await loopback.command('teleport Alex 0 -60 0 facing 4 -60 0')).ran).toBe(true);
 
+        // Java centers the whole-number x and z of the point on its block.
         expect(await arrival(look, 'Alex was never turned to the point')).toEqual({
             fromAnchor: JavaEntityAnchor.Feet,
-            x: 4,
+            x: 4.5,
             y: -60,
-            z: 0,
+            z: 0.5,
             entity: null
         });
     });

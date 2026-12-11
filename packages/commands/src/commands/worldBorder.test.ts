@@ -134,7 +134,7 @@ describe('/worldborder', () => {
     });
 
     it('centers the border, relative to the source when asked, and refuses the same center', () => {
-        const absolute = run('worldborder center 16.25 -8');
+        const absolute = run('worldborder center 16.25 -8.0');
         expect(absolute.state).toMatchObject({ centerX: 16.25, centerZ: -8 });
         expect(absolute.feedback).toEqual(['Set the center of the world border to 16.25, -8.00']);
         expect(absolute.result).toEqual([0]);
@@ -149,6 +149,12 @@ describe('/worldborder', () => {
         expect(run('worldborder center 30000000 0').failure).toBe(
             'World border cannot be further out than 2.9999984E7 blocks'
         );
+    });
+
+    it('moves a whole-number center to the middle of its block, as Java does', () => {
+        const centered = run('worldborder center 0 -8');
+        expect(centered.state).toMatchObject({ centerX: 0.5, centerZ: -7.5 });
+        expect(centered.feedback).toEqual(['Set the center of the world border to 0.50, -7.50']);
     });
 
     it('sets the damage and its buffer', () => {

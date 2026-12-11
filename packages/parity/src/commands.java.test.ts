@@ -137,6 +137,67 @@ const LINE_CASES: readonly LineCase[] = [
     { id: 'range-bound', line: 'execute if score @s goals matches 1..abc', java: 'refused', source: 'MinMaxBounds' }
 ];
 
+/** One Java line that names a place, and where Java puts what it moves. */
+interface PlaceCase {
+    readonly id: string;
+    readonly line: string;
+    /** Where Java lands: the x, y and z a teleport goes to, or the x and z of a border's center. */
+    readonly java: readonly number[];
+}
+
+/**
+ * Java moves an absolute whole-number x or z of a position or column to the middle of its block,
+ * and reads y, a number with a point and a relative coordinate as written. The source stands at
+ * the origin, and the border starts centered there.
+ */
+const PLACE_CASES: readonly PlaceCase[] = [
+    { id: 'tp-whole', line: 'tp 10 64 -3', java: [10.5, 64, -2.5] },
+    { id: 'tp-point', line: 'tp 10.0 64 -3.0', java: [10, 64, -3] },
+    { id: 'tp-relative', line: 'tp ~1 ~ ~-2', java: [1, 0, -2] },
+    { id: 'execute-positioned', line: 'execute positioned 3 4 5 run tp ~ ~ ~', java: [3.5, 4, 5.5] },
+    { id: 'worldborder-center', line: 'worldborder center 0 0', java: [0.5, 0.5] }
+];
+
+/** The Java tree the place cases share, built once: building it is most of what a case costs. */
+let placeTree: CommandRegistry<CommandSource> | undefined;
+
+/** Runs a {@link PlaceCase} through the Java tree, and says where it landed or why it failed. */
+const placeOf = ({ line }: PlaceCase): readonly number[] | string => {
+    placeTree ??= registerVanillaCommands('java');
+    const landed: number[][] = [];
+    const host = testCommandHost();
+    const overrides = {
+        entities: {
+            teleport: (_entity, position) => {
+                landed.push([position.x, position.y, position.z]);
+                return true;
+            }
+        },
+        world: {
+            worldBorder: (dimension) => ({
+                ...host.world.worldBorder(dimension),
+                setCenter: (x, z) => {
+                    landed.push([x, z]);
+                }
+            })
+        }
+    } satisfies TestCommandHostOverrides;
+    const origin = { x: 0, y: 0, z: 0 };
+    const source = createCommandSource({
+        host: testCommandHost(overrides),
+        entity: testEntity({ position: origin }),
+        permissionLevel: 4,
+        position: origin
+    });
+    try {
+        placeTree.getDispatcher().execute(line, source);
+    } catch (error) {
+        if (!(error instanceof CommandSyntaxException)) throw error;
+        return error.getMessage();
+    }
+    return landed.length === 1 ? (landed[0] ?? []) : `${landed.length} moves`;
+};
+
 /** One line a Java command block types, and whether Java's command block, at `gamemasters`, may run it. */
 interface CommandBlockCase {
     readonly line: string;
@@ -266,14 +327,34 @@ describeFamily(FAMILIES.commandsJava, [], () => {
         }
     };
 
+    const places: BehaviorScenario<PlaceCase> = {
+        name: 'position-centering',
+        java:
+            'An absolute whole-number x or z of a vec3 or vec2 argument reads as the middle of its block; ' +
+            'y, a number with a point and a relative coordinate read as written.',
+        reference: 'WorldCoordinate.parseDouble, Vec3Argument.parse and Vec2Argument.parse',
+        subjects: () => PLACE_CASES,
+        idOf: (subject) => subject.id,
+        covers: () => undefined,
+        run: (subject) => {
+            const actual = placeOf(subject);
+            return JSON.stringify(actual) === JSON.stringify(subject.java)
+                ? undefined
+                : `${JSON.stringify(actual)} where Java lands at ${JSON.stringify(subject.java)}`;
+        }
+    };
+
     it('runs Java command lines as Java does, or records the difference', () => {
         const rows = measureScenarios(
             FAMILIES.commandsJava,
             import.meta.filename,
             scenarioGroup([regions]),
             scenarioGroup([lines]),
-            scenarioGroup([commandBlock])
+            scenarioGroup([commandBlock]),
+            scenarioGroup([places])
         );
-        expect(rows.length).toBe(REGION_CASES.length + LINE_CASES.length + COMMAND_BLOCK_CASES.length);
+        expect(rows.length).toBe(
+            REGION_CASES.length + LINE_CASES.length + COMMAND_BLOCK_CASES.length + PLACE_CASES.length
+        );
     });
 });

@@ -323,7 +323,8 @@ describe('the entity commands', () => {
         it('carries the location of an `at` clause', () => {
             const [call] = damaged('damage @e 5 minecraft:generic at 1 64 2');
 
-            expect(call?.origin).toMatchObject({ at: { x: 1, y: 64, z: 2 } });
+            // Java centers a whole-number x and z on its block.
+            expect(call?.origin).toMatchObject({ at: { x: 1.5, y: 64, z: 2.5 } });
         });
 
         it('refuses a `by` selector that matches more than one entity', () => {
@@ -730,7 +731,8 @@ describe('the entity commands', () => {
     it('/teleport ... facing turns each target toward the point and hands the host the look', () => {
         const moves: unknown[] = [];
         const steve = testEntity();
-        const { results } = run('teleport @s 0 64 0 facing -10 74 0', {
+        // Written with points, which Java reads as written rather than centered on the block.
+        const { results } = run('teleport @s 0.0 64 0.0 facing -10.0 74 0.0', {
             entities: {
                 select: () => [steve],
                 teleport: (entity, position, rotation, dimension, facing) => {
@@ -765,8 +767,8 @@ describe('the entity commands', () => {
                 }
             }
         };
-        run('teleport Steve 0 64 0 facing entity Alex', host);
-        run('teleport Steve 0 64 0 facing entity Alex eyes', host);
+        run('teleport Steve 0.0 64 0.0 facing entity Alex', host);
+        run('teleport Steve 0.0 64 0.0 facing entity Alex eyes', host);
 
         expect(facings).toEqual([
             {
@@ -1667,10 +1669,11 @@ describe('the data-driven commands', () => {
                     position: { x: 4, y: 5, z: 6 },
                     tool: 'minecraft:diamond_pickaxe'
                 },
+                // The spawn point is a vec3, which Java centers; the mined block is a block position.
                 destination: {
                     kind: 'spawn',
                     dimension: 'minecraft:overworld',
-                    position: { x: 1, y: 2, z: 3 }
+                    position: { x: 1.5, y: 2, z: 3.5 }
                 }
             }
         ]);
@@ -2654,5 +2657,42 @@ describe('/execute in a dimension the host does not have', () => {
         expect(said).toEqual([]);
         run('execute in minecraft:the_nether run say hi', say);
         expect(said).toHaveLength(1);
+    });
+});
+
+describe('position arguments', () => {
+    /** The value of each coordinate an argument of a parsed line holds. */
+    const coordinates = (registry: CommandRegistry<CommandSource>, line: string, name: string): unknown => {
+        const source = createCommandSource({ host: testCommandHost(), permissionLevel: 4 });
+        const parsed = registry.getDispatcher().parse(line, source);
+        expect(parsed.getReader().getRemaining()).toBe('');
+        const result: unknown = parsed.getContext().getArguments().get(name)?.getResult();
+        return Array.isArray(result) ? result.map((coordinate: { value: number }) => coordinate.value) : result;
+    };
+
+    it("centers /particle's pos in the Java tree, and leaves its delta as written, as Java does", () => {
+        const java = registerVanillaCommands('java');
+        const line = 'particle minecraft:flame 1 2 3 4 5 6 0.1 1';
+        expect(coordinates(java, line, 'pos')).toEqual([1.5, 2, 3.5]);
+        expect(coordinates(java, line, 'delta')).toEqual([4, 5, 6]);
+    });
+
+    it('teleports to a whole-number position as written in the Bedrock tree', () => {
+        const landed: unknown[] = [];
+        const source = createCommandSource({
+            host: testCommandHost({
+                entities: {
+                    teleport: (_entity, position) => {
+                        landed.push(position);
+                        return true;
+                    }
+                }
+            }),
+            entity: testEntity(),
+            permissionLevel: 4,
+            dialect: 'bedrock'
+        });
+        registerVanillaCommands('bedrock').getDispatcher().execute('tp 10 64 -3', source);
+        expect(landed).toEqual([{ x: 10, y: 64, z: -3 }]);
     });
 });
