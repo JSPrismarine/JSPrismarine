@@ -103,7 +103,9 @@ import { jumpBoostFallAllowance, land, trackFall } from '@jsprismarine/prismarin
 import { luckOf } from '@jsprismarine/prismarine/entity/luck';
 import type { ServerContent } from '@jsprismarine/prismarine/content/ServerContent';
 import { anvilPreview } from '@jsprismarine/prismarine/enchantment/anvil';
-import { costAt, enchantmentsOf } from '@jsprismarine/enchantments';
+import { EnchantmentRegistry, costAt, enchantmentsOf, parseEnchantment } from '@jsprismarine/enchantments';
+import { viewablePlayerState } from '@jsprismarine/prismarine/entity/predicateView';
+import type { ViewableEntity } from '@jsprismarine/prismarine/entity/predicateView';
 import { grindstoneExperience, grindstoneResult } from '@jsprismarine/enchantments/grindstone';
 import { enchantingRows } from '@jsprismarine/prismarine/enchantment/enchantingTable';
 import { breathe } from '@jsprismarine/prismarine/entity/playerBreath';
@@ -2603,6 +2605,97 @@ const lootingScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+/** The entity an `enchanted_damage` requirement can name, which `Enchantment.damageContext` fills. */
+const DAMAGE_CONTEXT_ENTITIES = ['this', 'attacker', 'direct_attacker'] as const;
+
+const enchantmentDamageContextScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'enchantment-damage-context-player-flags',
+    java: "A requirement in an enchantment's enchanted_damage context reads the entity hit, the attacker and the direct attacker as the entities themselves, so a minecraft:flags is_sneaking check matches a sneaking player in each of those places and not a standing one.",
+    reference: 'Java Enchantment.damageContext and EntityFlagsPredicate.matches; issue #4324',
+    subjects: () => [subject('mechanic', 'enchantment-damage-context')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    run: () => {
+        const content = serverContent();
+        const java = javaEnchantmentLinear('minecraft:protection', 'minecraft:damage_protection');
+        if (java === undefined) return 'the vanilla protection file gives no linear protection';
+        const vanilla = loadJavaEnchantment('minecraft:protection');
+        const entries = field(field(vanilla, 'effects'), 'minecraft:damage_protection');
+        if (!isRecord(vanilla) || !Array.isArray(entries))
+            return 'the vanilla protection file has no damage_protection';
+
+        const stack = realStack();
+        const people = [enteredStorePlayer(stack), enteredStorePlayer(stack)];
+        const [hit, hitter] = people.map(({ player }) => {
+            const view: ViewableEntity = {
+                getType: () => 'minecraft:player',
+                getPosition: () => player.getPosition(),
+                getPlayerState: () => viewablePlayerState(player)
+            };
+            return { player, view };
+        });
+        if (hit === undefined || hitter === undefined) return 'the stack entered no store players';
+        try {
+            for (const entity of DAMAGE_CONTEXT_ENTITIES) {
+                // Vanilla Protection, with each entry also asking that `entity` sneaks: a datapack
+                // edit, since no vanilla enchantment reads a player flag on a blow.
+                const sneaky = {
+                    ...vanilla,
+                    effects: {
+                        'minecraft:damage_protection': entries.map((entry: unknown) => ({
+                            effect: field(entry, 'effect'),
+                            requirements: {
+                                type: 'minecraft:all_of',
+                                terms: [
+                                    field(entry, 'requirements'),
+                                    {
+                                        type: 'minecraft:entity_properties',
+                                        entity,
+                                        predicate: { 'minecraft:flags': { is_sneaking: true } }
+                                    }
+                                ]
+                            }
+                        }))
+                    }
+                };
+                const parsed = parseEnchantment('minecraft:protection', sneaky);
+                if (parsed.value === undefined) return `the edited protection file does not parse for ${entity}`;
+                const sneakyContent = {
+                    ...content,
+                    enchantments: new EnchantmentRegistry({
+                        definitions: [parsed.value],
+                        items: content.enchantments.items
+                    })
+                };
+                const sneaker = entity === 'this' ? hit.player : hitter.player;
+                for (const sneaking of [true, false]) {
+                    sneaker.getComponents().set('movement.sneaking', sneaking);
+                    const protection = enchantmentProtection({
+                        content: sneakyContent,
+                        victim: hit.view,
+                        equipment: {
+                            chest: new Item({
+                                name: 'minecraft:diamond_chestplate',
+                                enchantments: { 'minecraft:protection': 4 }
+                            })
+                        },
+                        source: { cause: DamageCause.Attack, attacker: hitter.view, projectile: null }
+                    });
+                    const expected = sneaking ? java(4) : 0;
+                    if (Math.abs(protection - expected) > 1e-6)
+                        return `a ${sneaking ? 'sneaking' : 'standing'} ${entity} gets ${protection} protection from an is_sneaking requirement, Java ${expected}`;
+                }
+                sneaker.getComponents().set('movement.sneaking', false);
+            }
+            return undefined;
+        } finally {
+            for (const { entity } of people)
+                if (entity.removed === undefined)
+                    stack.runtime.remove(entity.id, 'parity damage context scenario complete');
+        }
+    }
+};
+
 const postAttackScenario: BehaviorScenario<GameplaySubject> = {
     name: 'post-attack-enchantments',
     java: "A landed blow from a Fire Aspect weapon sets the victim alight for its file's 4 seconds a level, and Thorns on the victim's armor hurts the attacker for 1 to 5 at a chance of 15 percent a level.",
@@ -3016,6 +3109,7 @@ describeFamily(
                 scenarioGroup([enchantmentEffectScenario]),
                 scenarioGroup([enchantmentAttributeScenario]),
                 scenarioGroup([enchantmentImmunityScenario]),
+                scenarioGroup([enchantmentDamageContextScenario]),
                 scenarioGroup([unbreakingScenario]),
                 scenarioGroup([lootEnchantmentScenario]),
                 scenarioGroup([lootingScenario]),
