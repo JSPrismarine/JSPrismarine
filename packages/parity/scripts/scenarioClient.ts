@@ -98,7 +98,9 @@ export const joinScenarioClient = async (
         displayName: 'FormClient',
         loginTimeoutMs: 120_000,
         network: target.network,
-        protocolVersion: target.protocolVersion
+        protocolVersion: target.protocolVersion,
+        // The scenario decides which closes it reports, as `FormClientScript.screenClosed` says.
+        answersScreenCloses: false
     });
     let left = false;
     const leave = (): void => {
