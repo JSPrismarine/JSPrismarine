@@ -142,6 +142,13 @@ const CLOSED_REASONS: Readonly<Record<Exclude<DataDrivenCloseReason, 'invalidfor
 /** The screen BDS opens for each form kind. */
 const SCREEN_IDS = { custom: 'minecraft:custom_form', message: 'minecraft:message_box' } as const;
 
+/** Where a message box button's field goes in BDS's order: the label, the tooltip, then the click. */
+const BUTTON_FIELDS = ['label', 'tooltip', 'onClick'];
+const buttonFieldRank = (key: string): number => {
+    const rank = BUTTON_FIELDS.indexOf(key);
+    return rank < 0 ? BUTTON_FIELDS.length : rank;
+};
+
 /** The start of the data store property each form kind is shown in, before its instance number. */
 const PROPERTY_PREFIXES = { custom: 'custom_form_data_', message: 'message_box_data_' } as const;
 
@@ -846,13 +853,16 @@ export class DataDrivenUi<Owner> {
                 layout: indexed(form.controls.map((control, index) => record(`layout[${index}].`, control.fields)))
             };
         } else {
+            // A button's fields in BDS's order, which a 2259 client is sent one variable at a time.
             const button = (key: 'button1' | 'button2'): DataDrivenRecord => ({
                 ...record(
                     `${key}.`,
-                    form.buttons.get(key) ?? [
-                        ['label', { value: '' }],
-                        ['onClick', { value: 0 }]
-                    ]
+                    [
+                        ...(form.buttons.get(key) ?? [
+                            ['label', { value: '' }],
+                            ['onClick', { value: 0 }]
+                        ])
+                    ].sort(([a], [b]) => buttonFieldRank(a) - buttonFieldRank(b))
                 ),
                 visible: true
             });
@@ -860,8 +870,8 @@ export class DataDrivenUi<Owner> {
                 title,
                 style_id: STYLE_ID,
                 body: resolve('body', form.body ?? { value: '' }),
-                is_vertical: true,
                 is_horizontal: false,
+                is_vertical: true,
                 button1: button('button1'),
                 button2: button('button2'),
                 button3: { label: '', onClick: 0, visible: false }

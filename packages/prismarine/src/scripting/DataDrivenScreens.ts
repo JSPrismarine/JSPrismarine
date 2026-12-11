@@ -217,6 +217,9 @@ const showScreen = (formId: number, screen: DataDrivenScreen): ClientboundDataDr
 /** The maps of a property that protocol 2259 flattens into variables of their own, rather than JSON. */
 const GROUPS = new Set(['closeButton', 'button1', 'button2', 'button3']);
 
+/** An image control's fields that the pinned BDS sends after the image's `visible`, in its order. */
+const IMAGE_INTERACTION: readonly string[] = ['image_tooltip', 'image_onClick', 'image_clickable'];
+
 /** The list of a custom form's controls, which protocol 2259 flattens one control at a time. */
 const LAYOUT = 'layout';
 
@@ -268,8 +271,22 @@ export const variablesOf = (screen: DataDrivenScreen): [string, DataDrivenLeaf][
             variables.push([`${path}.__is_array`, true], [path, JSON.stringify(jsonOf(map))]);
         else variables.push([`${path}.__is_object`, true], [path, `${JSON.stringify(jsonOf(value))}\n`]);
     };
+    // Within a control the pinned BDS sends a list first, such as a dropdown's `items`, then the
+    // flag naming the control's kind, such as `button_visible`, then the other fields, and
+    // `visible`, as the `data-driven-forms` scripting golden records. A stable sort keeps the
+    // other fields in the order the screen holds them.
+    const rank = ([key, value]: [string, DataDrivenValue]): number => {
+        const map = recordOf(value);
+        if (map !== undefined && isIndexed(map)) return 0;
+        if (key === 'visible') return 3;
+        // An image's tooltip, click and whether it takes one come after its `visible`.
+        const after = IMAGE_INTERACTION.indexOf(key);
+        if (after >= 0) return 4 + after;
+        return key.endsWith('_visible') ? 1 : 2;
+    };
     const group = (prefix: string, record: DataDrivenRecord): void => {
-        for (const [key, value] of Object.entries(record)) leaf(`${prefix}.${key}`, value);
+        const fields = Object.entries(record).sort((a, b) => rank(a) - rank(b));
+        for (const [key, value] of fields) leaf(`${prefix}.${key}`, value);
     };
     const groups: [string, DataDrivenRecord][] = [];
     for (const [key, value] of Object.entries(screen.value)) {
