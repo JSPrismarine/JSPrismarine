@@ -831,6 +831,48 @@ describe('redstone-dust', { tags: ['real-data'] }, () => {
     });
 });
 
+describe('sculk-sensor-stood-on', { tags: ['real-data'] }, () => {
+    const STAND = { x: 316.5, y: -60, z: 316.5 };
+    const SENSOR = { x: 316, y: -61, z: 316 };
+    /** Ticks to wait for each phase change, with room to spare over Java's 30 active ticks. */
+    const PHASE_TICKS = 50;
+
+    it('stays active for SculkSensorBlock.getActiveTicks under a player, then cools down', async () => {
+        const player = await jsp.join('SensorWalker');
+        const shown = showBlocks(player);
+        await jsp.command(`gamemode survival ${player.name}`);
+        await standAt(player, STAND);
+        await place(SENSOR, 'minecraft:sculk_sensor');
+        const phase = () => overworld().loadedBlockAt(SENSOR.x, SENSOR.y, SENSOR.z)?.states['sculk_sensor_phase'];
+        /** Stands on the sensor until its phase leaves `from`, and says how many ticks that took. */
+        const ticksIn = async (from: number): Promise<number> => {
+            let tick = 0;
+            for (; tick < PHASE_TICKS && phase() === from; tick++) {
+                await player.input({ position: { ...STAND, y: STAND.y + EYE_HEIGHT } });
+                await jsp.tick();
+            }
+            return tick;
+        };
+
+        await ticksIn(0);
+        expect(phase(), 'the sensor heard the player stand on it').toBe(1);
+        await jsp.tick();
+        expect(shown.at(SENSOR), 'the client was sent the active sensor').toBe(serverRuntimeId(SENSOR));
+
+        const active = await ticksIn(1);
+        expect(phase(), 'the sensor cooled down').toBe(2);
+        // Java keeps it active 30 ticks; the old 40 would overrun this bound.
+        expect(active).toBeGreaterThan(20);
+        expect(active).toBeLessThanOrEqual(30);
+        await jsp.tick();
+        expect(shown.at(SENSOR), 'the client was sent the cooling sensor').toBe(serverRuntimeId(SENSOR));
+
+        await jsp.command(`setblock ${SENSOR.x} ${SENSOR.y} ${SENSOR.z} minecraft:grass_block`);
+        player.leave();
+        await jsp.tick();
+    });
+});
+
 describe('redstone-ore-stood-on', { tags: ['real-data'] }, () => {
     const STAND = { x: 236.5, y: -60, z: 240.5 };
     const ORE = { x: 236, y: -61, z: 240 };
