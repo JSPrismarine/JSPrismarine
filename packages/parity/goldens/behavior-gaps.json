@@ -1818,6 +1818,11 @@
         }
     },
     "entities.behavior": {
+        "breaks-doors:minecraft:husk": {
+            "kind": "defect",
+            "reason": "A zombie that breaks doors keeps beating on the door until it breaks, 480 game ticks after BreakDoorGoal starts, since Java's NearestAttackableTargetGoal checks line of sight and never picks the player behind the closed door again. Observed: the husk drops the player behind the door, picks them again and paths toward them, steps back out of the goal's 2-block reach and starts the break over, so in the full run the door still stands after 560 ticks.",
+            "reference": "Java BreakDoorGoal.canContinueToUse, TargetGoal.canContinueToUse (unseenMemoryTicks) and NearestAttackableTargetGoal (TargetingConditions.forCombat), read from the pinned jar; issue #4332"
+        },
         "breeze-ground-sound:minecraft:breeze": {
             "kind": "intentional",
             "reason": "The sensor only picks the idle ground sound, which is sound selection: rendered presentation, category 1 of docs/data-driven/parity.md.",
