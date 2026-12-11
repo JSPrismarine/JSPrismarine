@@ -1,48 +1,48 @@
 {
     "$comment": "Written by the publish job of the package's native library workflow (scripts/native/write-manifest.mts). `build` is the hash of the native sources the builds were made from (src/nativeHash.ts), and `baseUrl` the GitHub release that holds them.",
-    "build": "406bf9a083c8b800",
-    "baseUrl": "https://github.com/JSPrismarine/JSPrismarine/releases/download/native-worldgen-build-406bf9a083c8b800",
+    "build": "cef53fb3e00b38a2",
+    "baseUrl": "https://github.com/JSPrismarine/JSPrismarine/releases/download/native-worldgen-build-cef53fb3e00b38a2",
     "platforms": {
         "darwin-arm64": {
             "shared": {
                 "file": "darwin-arm64-libjsp_native_worldgen.dylib",
-                "bytes": 51312,
-                "sha256": "bcb64e83ee053b4f6bbf46da0f4716b88447e2c3af60741254afdeb84904d931"
+                "bytes": 51440,
+                "sha256": "af7b2288d2e61d4d4891fd4ff799da46793ab6431b59ae4c33970d615c970d63"
             }
         },
         "linux-arm64-gnu": {
             "shared": {
                 "file": "linux-arm64-gnu-libjsp_native_worldgen.so",
                 "bytes": 67336,
-                "sha256": "bc188d47f3ace1758983b205f548ff1cf107b46fa5d4cb4f6dc2cc4293403e6b"
+                "sha256": "9b5c2670853bf072981d0e3a33707f3bd1db888b15f0d5ff7dcdaac60f71c38e"
             }
         },
         "linux-arm64-musl": {
             "shared": {
                 "file": "linux-arm64-musl-libjsp_native_worldgen.so",
                 "bytes": 67168,
-                "sha256": "8a73b2ad93a2a1bb01c5fbc25d2ca27a60f55fe9ba350e7dfa5fb9a5f3c00a56"
+                "sha256": "91bb85c367f901c6ab037d166b4244e079080b4dfae17b0e0ad63da0e68d9332"
             }
         },
         "linux-x64-gnu": {
             "shared": {
                 "file": "linux-x64-gnu-libjsp_native_worldgen.so",
-                "bytes": 51016,
-                "sha256": "565d3c25fcd49c760ec2ccc0fc650504dcc4f43ce2011ebc2e934c2d9fcff554"
+                "bytes": 55112,
+                "sha256": "d039be4ffa27b62d89412983eef9725877aced47620a888883e93271a59ff7d1"
             }
         },
         "linux-x64-musl": {
             "shared": {
                 "file": "linux-x64-musl-libjsp_native_worldgen.so",
                 "bytes": 54960,
-                "sha256": "948967bfddcddf8e2a7a0e5f36af9b97bcf2b5a4a8d2cfba01e085a66dca0b89"
+                "sha256": "550403f379464b4d17cdce50e991408a8e286c4050a15ca1ac996659301bdc89"
             }
         },
         "win32-x64": {
             "shared": {
                 "file": "win32-x64-libjsp_native_worldgen.dll",
-                "bytes": 50176,
-                "sha256": "55e55489bee8c867cf89d985e67f27840bead0bdcb55b20c8664fd7658e8b816"
+                "bytes": 51200,
+                "sha256": "99a16cdf35cdf66fb6ec508a8d72737e65fefe81614f8e2210aa9b2cd5db625c"
             }
         }
     }
