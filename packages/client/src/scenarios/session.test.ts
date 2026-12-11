@@ -189,12 +189,13 @@ describe('teleport', () => {
         await player.input();
         await jsp.tick();
 
+        // The console reads Java's grammar, which centers a whole-number x and z on the block.
         const position = player.world.getPosition();
-        expect(position?.x).toBeCloseTo(24, 0);
-        expect(position?.z).toBeCloseTo(24, 0);
+        expect(position?.x).toBeCloseTo(24.5, 1);
+        expect(position?.z).toBeCloseTo(24.5, 1);
         const server = player.session()?.getPlayer().getPosition();
-        expect(server?.getX()).toBeCloseTo(24, 0);
-        expect(server?.getZ()).toBeCloseTo(24, 0);
+        expect(server?.getX()).toBeCloseTo(24.5, 1);
+        expect(server?.getZ()).toBeCloseTo(24.5, 1);
         player.leave();
         await jsp.tick();
     });

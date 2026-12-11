@@ -210,7 +210,7 @@ const defaultArgumentType = (parameter: BedrockCommandParameter): ArgumentType<u
         case 'POSITION':
             return blockPositionArgument();
         case 'POSITION_FLOAT':
-            return positionArgument();
+            return positionArgument({ dialect: 'bedrock' });
         case 'MESSAGE_ROOT':
             return messageArgument();
         case 'RAWTEXT':
@@ -232,7 +232,7 @@ const defaultArgumentType = (parameter: BedrockCommandParameter): ArgumentType<u
     }
 };
 
-/** The argument type with its selectors read in Bedrock's grammar. */
+/** The argument type read in Bedrock's grammar, for its selectors and positions. */
 const inBedrock = <T>(type: ArgumentType<T>): ArgumentType<T> => {
     const described: ArgumentType<T> & Partial<Pick<BedrockDescribedType<T>, 'inDialect'>> = type;
     return described.inDialect?.('bedrock') ?? type;
@@ -476,8 +476,8 @@ const rebuildCommand = (name: string, executors: readonly LegacyExecutor[]): Reb
 const routeText = (path: readonly BedrockRoutePart[]): string =>
     path.map((part) => (part.kind === 'literal' ? part.name : `<${part.name}>`)).join(' ');
 
-/** Gives every selector argument left in the tree Bedrock's grammar. */
-const readSelectorsInBedrock = (registry: CommandRegistry<CommandSource>): void => {
+/** Gives every selector and position argument left in the tree Bedrock's grammar. */
+const readArgumentsInBedrock = (registry: CommandRegistry<CommandSource>): void => {
     const seen = new Set<CommandNode<CommandSource>>();
     const visit = (node: CommandNode<CommandSource>): void => {
         if (seen.has(node)) return;
@@ -492,8 +492,8 @@ const readSelectorsInBedrock = (registry: CommandRegistry<CommandSource>): void 
 };
 
 /**
- * Rebuilds each named command's tree from Bedrock's metadata, and has every selector in the
- * registry read Bedrock's grammar.
+ * Rebuilds each named command's tree from Bedrock's metadata, and has every selector and position
+ * in the registry read Bedrock's grammar.
  *
  * @param registry - Bedrock's registry, with the hand-written commands registered.
  * @param names - The commands to rebuild. A command keeps its hand-written tree when Mojang's
@@ -517,5 +517,5 @@ export const rebuildFromBedrockCommandData = (
         for (const child of rebuilt.children) root.addChild(child);
         registry.publishOverloads(name, rebuilt.overloads);
     }
-    readSelectorsInBedrock(registry);
+    readArgumentsInBedrock(registry);
 };

@@ -824,9 +824,9 @@ describe('the server command host', () => {
             await expect(fixture.run('tp @a 10 70 10')).resolves.toBe(1);
             // Java reads `/tp` coordinates as feet; a player's stored position is their eyes,
             // 1.62 up, like the world change below. Written in raw, the player would stand
-            // 1.62 blocks down in the floor.
+            // 1.62 blocks down in the floor. Java centers the whole-number x and z on the block.
             expect(player.setPlayerPosition).toHaveBeenCalledWith(
-                expect.objectContaining({ position: expect.objectContaining({ x: 10, y: 71.62, z: 10 }) })
+                expect.objectContaining({ position: expect.objectContaining({ x: 10.5, y: 71.62, z: 10.5 }) })
             );
         });
 
@@ -834,7 +834,7 @@ describe('the server command host', () => {
             const pig = mobAt(fixture, 1n, 'minecraft:pig', new Vector3(0, 64, 0));
 
             await expect(fixture.run('tp @e 10 70 10')).resolves.toBe(1);
-            expect(pig.teleportTo).toHaveBeenCalledWith({ x: 10, y: 70, z: 10 });
+            expect(pig.teleportTo).toHaveBeenCalledWith({ x: 10.5, y: 70, z: 10.5 });
         });
 
         it('teleports a store entity in the store, which owns where it stands', async () => {
@@ -853,7 +853,7 @@ describe('the server command host', () => {
 
             await expect(fixture.run('tp @e 10 70 10')).resolves.toBe(1);
 
-            expect(teleportTo).toHaveBeenCalledWith({ x: 10, y: 70, z: 10 });
+            expect(teleportTo).toHaveBeenCalledWith({ x: 10.5, y: 70, z: 10.5 });
         });
 
         it('moves a player into another dimension at the requested position, in one move', async () => {
@@ -872,7 +872,7 @@ describe('the server command host', () => {
             expect(player.changeWorld).toHaveBeenCalledWith(
                 {
                     world: fixture.nether,
-                    position: new Vector3(10, 70, 10),
+                    position: new Vector3(10.5, 70, 10.5),
                     yaw: 0,
                     pitch: 0
                 },
@@ -888,7 +888,7 @@ describe('the server command host', () => {
             fixture.travel.admit();
 
             expect(player.changeWorld).toHaveBeenCalledWith(
-                expect.objectContaining({ world: fixture.nether, position: new Vector3(10, 70, 10) }),
+                expect.objectContaining({ world: fixture.nether, position: new Vector3(10.5, 70, 10.5) }),
                 { then: expect.any(Function) }
             );
         });

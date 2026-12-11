@@ -33,9 +33,10 @@ export interface BedrockDescribedType<T> extends ArgumentType<T> {
     /** How many space-separated words the argument reads; unset is one. See {@link argumentWords}. */
     readonly words?: ArgumentWords;
     /**
-     * The same argument reading selectors in another edition's grammar, set on the arguments that
-     * read one. A tree declares its arguments without knowing its edition, so the edition's tree
-     * builder asks each argument for its own copy.
+     * The same argument read in another edition's grammar, set on the arguments the editions read
+     * differently: selectors, and positions, which Java centers. A tree declares its arguments
+     * without knowing its edition, so the edition's tree builder asks each argument for its own
+     * copy.
      */
     readonly inDialect?: (dialect: SelectorDialect) => BedrockDescribedType<T>;
 }
@@ -162,7 +163,20 @@ const readSelector = (reader: StringReader, dialect: SelectorDialect): SelectorM
     return selector;
 };
 
-const readCoordinate = (reader: StringReader): Coordinate => {
+/**
+ * Reads one coordinate: a number, or `~` or `^` with an optional offset.
+ *
+ * With `center` set, an absolute whole number moves to the middle of its block, so `10` reads as
+ * `10.5`. A number written with a `.`, such as `10.0`, and a relative or local coordinate read as
+ * written.
+ *
+ * @param reader - The reader, at the coordinate.
+ * @param center - Whether to center an absolute whole number, as Java does for the x and z of a
+ *   position.
+ * @returns The coordinate.
+ * @javaSource WorldCoordinate.parseDouble
+ */
+const readCoordinate = (reader: StringReader, center = false): Coordinate => {
     const token = readToken(reader);
     if (token.length === 0) fail(reader, 'Expected a coordinate');
     const prefix = token[0];
@@ -174,15 +188,16 @@ const readCoordinate = (reader: StringReader): Coordinate => {
     }
     const value = Number(token);
     if (!Number.isFinite(value)) fail(reader, `'${token}' is not a coordinate`);
-    return { value, mode: 'absolute' };
+    return { value: center && !token.includes('.') ? value + 0.5 : value, mode: 'absolute' };
 };
 
-const readTriple = (reader: StringReader): CoordinateTriple => {
-    const x = readCoordinate(reader);
+/** Reads three coordinates. `center` applies to x and z; y is always read as written. */
+const readTriple = (reader: StringReader, center = false): CoordinateTriple => {
+    const x = readCoordinate(reader, center);
     reader.skipWhitespace();
     const y = readCoordinate(reader);
     reader.skipWhitespace();
-    const z = readCoordinate(reader);
+    const z = readCoordinate(reader, center);
     return [x, y, z];
 };
 
@@ -246,26 +261,62 @@ export const scoreHolderArgument = (
 /** A block position, three integer-or-relative coordinates. */
 export const blockPositionArgument = (): BedrockDescribedType<CoordinateTriple> => basic('POSITION', readTriple, 3);
 
-/** A float position, three decimal-or-relative coordinates. */
-export const positionArgument = (): BedrockDescribedType<CoordinateTriple> => basic('POSITION_FLOAT', readTriple, 3);
+/** How a decimal position argument reads its coordinates. */
+export interface PositionOptions {
+    /**
+     * The edition whose grammar reads it; Java's unless set. Java moves an absolute whole-number x
+     * or z to the middle of its block, so `10 64 10` reads as `10.5 64 10.5`. Bedrock's reads each
+     * coordinate as written: no capture of a pinned Bedrock Dedicated Server shows it centering.
+     */
+    readonly dialect?: SelectorDialect;
+    /**
+     * Whether Java's grammar centers it; true unless set false. `/particle`'s `delta` is a spread,
+     * not a place, and Java reads it as written.
+     */
+    readonly center?: boolean;
+}
+
+/** Whether a position argument with these options centers a whole-number x and z. */
+const centers = (options: PositionOptions): boolean => options.dialect !== 'bedrock' && options.center !== false;
+
+/**
+ * A decimal position, three decimal-or-relative coordinates: Java's `minecraft:vec3` and Bedrock's
+ * `POSITION_FLOAT`.
+ *
+ * @param options - The grammar it is read in, and whether Java's centers it.
+ * @javaSource Vec3Argument.parse
+ * @javaSee Vec3Argument.vec3(Z)Lcom/mojang/brigadier/arguments/ArgumentType;
+ */
+export const positionArgument = (options: PositionOptions = {}): BedrockDescribedType<CoordinateTriple> => ({
+    parse: (reader) => readTriple(reader, centers(options)),
+    describeBedrock: () => ({ kind: 'basic', type: 'POSITION_FLOAT' }),
+    words: 3,
+    inDialect: (dialect) => positionArgument({ ...options, dialect })
+});
 
 /** One signed decimal that may be written relative, the `RVAL` type. */
 export const relativeValueArgument = (): BedrockDescribedType<Coordinate> => basic('RVAL', readCoordinate);
 
 /**
  * A column, two decimal-or-relative coordinates: Java's `minecraft:vec2`, which no Bedrock
- * parameter type expresses.
+ * parameter type expresses. Java's grammar centers a whole-number x and z as a position's.
+ *
+ * @param options - The grammar it is read in, and whether Java's centers it.
+ * @javaSource Vec2Argument.parse
  */
-export const columnArgument = (): BedrockDescribedType<readonly [Coordinate, Coordinate]> => ({
+export const columnArgument = (
+    options: PositionOptions = {}
+): BedrockDescribedType<readonly [Coordinate, Coordinate]> => ({
     parse: (reader) => {
-        const x = readCoordinate(reader);
+        const x = readCoordinate(reader, centers(options));
         reader.skipWhitespace();
-        const z = readCoordinate(reader);
+        const z = readCoordinate(reader, centers(options));
         return [x, z] as const;
     },
     describeBedrock: () => undefined,
     bedrockGap: 'Java two-dimensional positions are not a Bedrock parameter type',
-    words: 2
+    words: 2,
+    inDialect: (dialect) => columnArgument({ ...options, dialect })
 });
 
 /** A decimal, the `VAL` type. */

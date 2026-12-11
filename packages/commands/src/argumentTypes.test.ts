@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
     argumentWords,
     blockPositionArgument,
+    columnArgument,
     commandArgument,
     entityArgument,
     jsonArgument,
@@ -15,6 +16,14 @@ import {
 } from './argumentTypes';
 
 const NO_SOURCE = { getSource: () => undefined };
+
+/** Parses `line` with `type`, which must read all of it. */
+function parseAll<T>(type: { parse(reader: StringReader, context: typeof NO_SOURCE): T }, line: string): T {
+    const reader = new StringReader(line);
+    const value = type.parse(reader, NO_SOURCE);
+    expect(reader.getRemaining()).toBe('');
+    return value;
+}
 
 /** How many words `type` consumes from a line that has more than it needs. */
 function wordsRead(type: { parse(reader: StringReader, context: typeof NO_SOURCE): unknown }, line: string) {
@@ -97,5 +106,71 @@ describe('entityArgument', () => {
 
     it('reads a player name as one word', () => {
         expect(read('Steve 1').selector.literal).toBe('Steve');
+    });
+});
+
+describe('positionArgument', () => {
+    const at = (line: string, type = positionArgument()) => parseAll(type, line);
+
+    it("centers an absolute whole-number x and z in Java's grammar, and leaves y on the block", () => {
+        expect(at('10 64 -3')).toEqual([
+            { value: 10.5, mode: 'absolute' },
+            { value: 64, mode: 'absolute' },
+            { value: -2.5, mode: 'absolute' }
+        ]);
+    });
+
+    it('reads a number written with a point as written', () => {
+        expect(at('10.0 64.5 -3.25')).toEqual([
+            { value: 10, mode: 'absolute' },
+            { value: 64.5, mode: 'absolute' },
+            { value: -3.25, mode: 'absolute' }
+        ]);
+    });
+
+    it('reads relative and local coordinates as written', () => {
+        expect(at('~ ~1 ~-2')).toEqual([
+            { value: 0, mode: 'relative' },
+            { value: 1, mode: 'relative' },
+            { value: -2, mode: 'relative' }
+        ]);
+        expect(at('^1 ^ ^2')).toEqual([
+            { value: 1, mode: 'local' },
+            { value: 0, mode: 'local' },
+            { value: 2, mode: 'local' }
+        ]);
+    });
+
+    it('centers only the absolute coordinates of a mixed position', () => {
+        expect(at('~ 64 7').map(({ value }) => value)).toEqual([0, 64, 7.5]);
+    });
+
+    it("reads every coordinate as written in Bedrock's grammar, or where Java does not center", () => {
+        const written = [10, 64, -3];
+        expect(at('10 64 -3', positionArgument({ dialect: 'bedrock' })).map(({ value }) => value)).toEqual(written);
+        expect(at('10 64 -3', positionArgument().inDialect?.('bedrock')).map(({ value }) => value)).toEqual(written);
+        expect(at('10 64 -3', positionArgument({ center: false })).map(({ value }) => value)).toEqual(written);
+    });
+
+    it('never centers a block position', () => {
+        expect(at('10 64 -3', blockPositionArgument()).map(({ value }) => value)).toEqual([10, 64, -3]);
+    });
+});
+
+describe('columnArgument', () => {
+    it("centers an absolute whole-number x and z in Java's grammar", () => {
+        expect(parseAll(columnArgument(), '0 -7')).toEqual([
+            { value: 0.5, mode: 'absolute' },
+            { value: -6.5, mode: 'absolute' }
+        ]);
+    });
+
+    it('reads a number with a point, and a relative or local coordinate, as written', () => {
+        expect(parseAll(columnArgument(), '0.0 ~3').map(({ value }) => value)).toEqual([0, 3]);
+        expect(parseAll(columnArgument(), '^ ^1').map(({ value }) => value)).toEqual([0, 1]);
+    });
+
+    it("reads a whole number as written in Bedrock's grammar", () => {
+        expect(parseAll(columnArgument({ dialect: 'bedrock' }), '0 -7').map(({ value }) => value)).toEqual([0, -7]);
     });
 });

@@ -271,13 +271,13 @@ describe('the command layer on a booted server', () => {
     });
 
     it('summons a baby when the tag says so, reading the tag the type reads', async () => {
-        /** The store entity standing at a column. */
+        /** The store entity standing in a block column, wherever in the block Java centered it. */
         const entityAt = (x: number) =>
             world
                 .dataEntities()
                 ?.runtime.entities()
                 .toArray()
-                .find((entity) => entity.position.x === x);
+                .find((entity) => Math.floor(entity.position.x) === x);
         const isBaby = (x: number) => entityAt(x)?.instance.hasComponent('minecraft:is_baby');
 
         await expect(run('/summon minecraft:zombie 20 70 20 {IsBaby:1b}')).resolves.toBe(true);
