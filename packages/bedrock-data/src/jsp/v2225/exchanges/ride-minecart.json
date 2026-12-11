@@ -6,10 +6,12 @@
         {
             "name": "SetActorDataPacket",
             "fields": {
-                "metadata.57": 0,
-                "metadata.58": 181,
-                "metadata.59": 0,
-                "metadata.60": 0
+                "metadata.56": {
+                    "x": 0,
+                    "y": 1.020009994506836,
+                    "z": 0
+                },
+                "metadata.58": 181
             }
         },
         {
