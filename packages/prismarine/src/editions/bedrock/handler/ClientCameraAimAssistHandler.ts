@@ -1,8 +1,8 @@
 import { PrismarineNetworkErrors } from '@jsprismarine/errors/prismarine/network';
 import { ClientCameraAimAssistAction } from '@jsprismarine/protocol/bedrock/packet/ClientCameraAimAssistPacket';
 import type ClientCameraAimAssistPacket from '@jsprismarine/protocol/bedrock/packet/ClientCameraAimAssistPacket';
-import type { SessionContext } from '../../../player/context/HandlerContext';
-import type { ConnectionLaneHandler } from '../../../player/context/SessionHandler';
+import type { InputContext } from '../../../player/context/HandlerContext';
+import type { InputLaneHandler } from '../../../player/context/SessionHandler';
 import { reportAimAssist } from '../aimAssist';
 
 /**
@@ -14,13 +14,14 @@ import { reportAimAssist } from '../aimAssist';
  * the other action is not answered. The camera preset the report names changes neither.
  * @bdsSee aim-assist
  */
-export default class ClientCameraAimAssistHandler implements ConnectionLaneHandler<ClientCameraAimAssistPacket> {
+export default class ClientCameraAimAssistHandler implements InputLaneHandler<ClientCameraAimAssistPacket> {
     public static PacketName = 'ClientCameraAimAssistPacket';
     public readonly phases = ['play'] as const;
-    public readonly lane = 'connection';
+    // Writes whether the player's camera allows aim assist, which `/aimassist` reads in the tick.
+    public readonly lane = 'input';
 
     /** Records the flag and sends the answer a `CLEAR` report gets. */
-    public handle(packet: ClientCameraAimAssistPacket, { session }: SessionContext): void {
+    public handle(packet: ClientCameraAimAssistPacket, { session, step }: InputContext): undefined {
         const data = packet.getPacketData();
         if (data === null) throw new PrismarineNetworkErrors.ClientCameraAimAssistNotDecoded();
 
@@ -28,6 +29,6 @@ export default class ClientCameraAimAssistHandler implements ConnectionLaneHandl
             clear: data.action === ClientCameraAimAssistAction.CLEAR,
             allowed: data.allowAimAssist
         });
-        if (answer !== undefined) session.released(session.send(answer));
+        if (answer !== undefined) step.output(session.send(answer));
     }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Logger } from '@jsprismarine/logger';
-import { sessionContext } from '../../../testing/handlerContext.test.helper';
+import { inputContext } from '../../../testing/handlerContext.test.helper';
 import { stub } from '../../../testing/stub.test.helper';
 import type PlayerSession from '../../../player/PlayerSession';
 import ClientCameraAimAssistPacket, {
@@ -29,14 +29,13 @@ describe('ClientCameraAimAssistPacket', () => {
         stub<PlayerSession>({
             send: async (packet) => {
                 sent.push(packet);
-            },
-            released: () => {}
+            }
         });
 
     const report = (session: PlayerSession, action: ClientCameraAimAssistAction, allowAimAssist: boolean): void =>
         new ClientCameraAimAssistHandler().handle(
             new ClientCameraAimAssistPacket({ cameraPresetId: 'minecraft:third_person', action, allowAimAssist }),
-            sessionContext(session)
+            inputContext(session).context
         );
 
     it('records whether the client allows aim assist and sends nothing for a set report', () => {
