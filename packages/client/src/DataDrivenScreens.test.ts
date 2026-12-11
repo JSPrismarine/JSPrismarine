@@ -17,13 +17,13 @@ import ClientSession from './net/ClientSession';
 import { FakeTransport } from './testing/fakeTransport.test.helper';
 
 /** A client at protocol 2259, whose server sends each value of a screen as a variable. */
-const newScreens = () => {
+const newScreens = (answersCloses = true) => {
     const transport = new FakeTransport();
     const registry = new ClientPacketRegistry(2259);
     registry.registerAll([...DataDrivenScreens.PACKETS]);
     const session = new ClientSession(transport, registry, new Logger('error'));
     session.setPhase('play');
-    const screens = new DataDrivenScreens(session, 2259);
+    const screens = new DataDrivenScreens(session, 2259, answersCloses);
     /** Delivers packets encoded at 2259, as that server writes them. */
     const deliver = async (...packets: NetworkPacket<unknown>[]): Promise<void> => {
         for (const packet of packets) packet.codecProtocol = 2259;
@@ -97,5 +97,25 @@ describe('DataDrivenScreens at protocol 2259', () => {
         expect(await sent(ServerboundDataDrivenScreenClosedPacket)).toEqual([
             { formId: 2, closeReason: 'programmaticcloseall' }
         ]);
+    });
+
+    it('closes a screen the server closes, without reporting it, when it is told not to answer', async () => {
+        const { screens, deliver, sent } = newScreens(false);
+        await deliver(
+            new ClientboundDataDrivenUIShowScreenPacket({
+                screenId: 'minecraft:custom_form',
+                formId: 2,
+                dataInstanceId: 5
+            })
+        );
+        const closed: number[] = [];
+        screens.on('close', (formId: number) => closed.push(formId));
+        await deliver(new ClientboundDataDrivenUICloseScreenPacket({ formId: 2 }));
+        expect(await sent(ServerboundDataDrivenScreenClosedPacket)).toEqual([]);
+        // Closed on the client all the same: gone from the open screens, and no longer written to.
+        expect(closed).toEqual([2]);
+        expect(screens.screens()).toEqual([]);
+        await screens.write(2, 'layout[0].value', 6);
+        expect(await sent(ServerboundDataStorePacket)).toEqual([]);
     });
 });

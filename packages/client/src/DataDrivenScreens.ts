@@ -123,10 +123,12 @@ export default class DataDrivenScreens extends EventEmitter {
      * Registers the screen handlers on the session, for the life of the session.
      * @param session - The session whose screens this follows and answers.
      * @param protocolVersion - The protocol the client speaks, which decides the data store layout.
+     * @param answersCloses - Whether a screen the server closes is reported closed.
      */
     public constructor(
         private readonly session: ClientSession,
-        protocolVersion: number
+        protocolVersion: number,
+        answersCloses = true
     ) {
         super();
         this.variables = !UNTIL_2259.includedAt(protocolVersion);
@@ -152,9 +154,16 @@ export default class DataDrivenScreens extends EventEmitter {
                     formId === undefined
                         ? DataDrivenScreenClosedReason.ProgrammaticCloseAll
                         : DataDrivenScreenClosedReason.ProgrammaticClose;
-                await Promise.all(
-                    closing.filter((each) => this.open.has(each)).map((each) => this.close(each, reason))
-                );
+                const open = closing.filter((each) => this.open.has(each));
+                if (answersCloses) {
+                    await Promise.all(open.map((each) => this.close(each, reason)));
+                    return;
+                }
+                // Closed here all the same, with the report left to the caller.
+                for (const each of open) {
+                    this.open.delete(each);
+                    this.emit('close', each);
+                }
             }
         });
     }

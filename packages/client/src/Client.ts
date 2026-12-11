@@ -105,6 +105,12 @@ export interface ClientOptions {
      * @throws Error from the constructor when the version has no layout here.
      */
     readonly protocolVersion?: number;
+    /**
+     * Whether the client reports each data-driven screen the server closes as closed, as a
+     * player's client does. True by default; a caller that scripts its own reports, such as the
+     * scripting capture's client, turns it off.
+     */
+    readonly answersScreenCloses?: boolean;
 }
 
 /**
@@ -246,7 +252,7 @@ export default class Client extends EventEmitter {
         this.credits.on('finished', (credits: ShowCreditsPayload) => this.emit('credits', credits));
 
         // Follows the data-driven screens a behavior pack shows, and answers the server closing one.
-        this.screens = new DataDrivenScreens(this.session, this.protocolVersion);
+        this.screens = new DataDrivenScreens(this.session, this.protocolVersion, options.answersScreenCloses ?? true);
 
         // Answers the server's keep-alive pings, so a server that drops a silent client keeps
         // this one.
