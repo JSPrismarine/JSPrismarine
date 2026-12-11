@@ -1379,7 +1379,7 @@ const BEHAVIORS: readonly Behavior[] = [
     {
         id: 'sounds',
         area: 'world',
-        java: 'A client hears sounds at positions and from entities, and `/stopsound` stops them.',
+        java: 'A client hears sounds at positions and from entities, the steps of mobs and other players, and `/stopsound` stops them.',
         needs: [
             shown('play/clientbound/sound', 'a sound at a point', (presenter) =>
                 presenter.playSound({
@@ -1402,6 +1402,36 @@ const BEHAVIORS: readonly Behavior[] = [
                     z: 1,
                     entity: 9n
                 })
+            ),
+            // `Entity.playStepSound` and its overrides run on a Java server, so a Java client is
+            // sent every step it hears: the block's, quieter, or a class's own.
+            shown(
+                'play/clientbound/sound',
+                "another player's step on stone",
+                (presenter) =>
+                    presenter.playSound({
+                        kind: 'step',
+                        entityType: 'minecraft:player',
+                        sound: { kind: 'block', block: BlockRuntimeIds.getByName('minecraft:stone'), muffled: false },
+                        x: 1,
+                        y: 64,
+                        z: 1
+                    }),
+                carriesFields({ source: 'player', volume: 0.15 })
+            ),
+            shown(
+                'play/clientbound/sound',
+                "a zombie's own step",
+                (presenter) =>
+                    presenter.playSound({
+                        kind: 'step',
+                        entityType: 'minecraft:zombie',
+                        sound: { kind: 'own', event: 'minecraft:entity.zombie.step', volume: 0.15, pitch: 1 },
+                        x: 1,
+                        y: 64,
+                        z: 1
+                    }),
+                carriesFields({ source: 'hostile', volume: 0.15 })
             ),
             shown('play/clientbound/stop_sound', '`/stopsound` with no sound', (presenter) =>
                 presenter.stopSound(undefined)
