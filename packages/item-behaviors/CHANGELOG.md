@@ -1,5 +1,24 @@
 # @jsprismarine/item-behaviors
 
+## 0.29.0
+
+### Patch Changes
+
+- [#4226](https://github.com/JSPrismarine/JSPrismarine/pull/4226) [`8981544`](https://github.com/JSPrismarine/JSPrismarine/commit/8981544a1c934d26a50971998ad827fb04620e1b) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4244](https://github.com/JSPrismarine/JSPrismarine/pull/4244) [`5c91d85`](https://github.com/JSPrismarine/JSPrismarine/commit/5c91d854e3f5f02af6838a04383ee93c03282983) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4305](https://github.com/JSPrismarine/JSPrismarine/pull/4305) [`f6d1d43`](https://github.com/JSPrismarine/JSPrismarine/commit/f6d1d437c666cd6efa42961f63ec13e3dd677720) Thanks [@filiphsps](https://github.com/filiphsps)! - Using an ice ball throws one, at the same speed and spread as Java 26.4's `IceBallItem.use`, and spends one from the stack.
+
+- [#4275](https://github.com/JSPrismarine/JSPrismarine/pull/4275) [`b45de7e`](https://github.com/JSPrismarine/JSPrismarine/commit/b45de7e960cb83323e7b22b2149eb545d238a2ca) Thanks [@filiphsps](https://github.com/filiphsps)! - A boat, raft or minecart placed from Java 26.4 data goes down along the view or on a rail again. 26.4 gives these items a `minecraft:entity_data` component naming their entity, which attached the spawn egg behavior to them, so a boat spawned as the Java entity its data named.
+
+- [#4155](https://github.com/JSPrismarine/JSPrismarine/pull/4155) [`f1fd5c6`](https://github.com/JSPrismarine/JSPrismarine/commit/f1fd5c67f7f5a10875d75f20837484538feec9a3) Thanks [@filiphsps](https://github.com/filiphsps)! - Java Edition clients hear sounds that follow an entity, and `/playsound` and `/stopsound`. A goat horn and a trident's riptide play from the player, so a Java client that holds the player hears the sound move with it. `/playsound`, `/stopsound` and the scripts' `stopSound` now reach Java clients, which they skipped before. An item behavior's `play-sound` action can name the entity its sound `follows` and the player whose client plays it itself (`madeBy`). The protocol package defines `Stop Sound`.
+
+- [#4214](https://github.com/JSPrismarine/JSPrismarine/pull/4214) [`46fbdbd`](https://github.com/JSPrismarine/JSPrismarine/commit/46fbdbd78bb8321445c0516d51c6a3a8e0a34782) Thanks [@filiphsps](https://github.com/filiphsps)! - A wild horse refuses a saddle or horse armor. It grows angry, lets nobody on, and the player keeps the item; before, the saddle left the player's hand and was lost. `minecraft:tamemount` reads `auto_reject_items`, and `rejectsMountItem` says whether a mount refuses an item. `WorldActions` gains an optional `equipOnTarget`, which says whether the entity a use landed on took the item; `minecraft:equippable`'s `equip_on_interact` keeps the item when it did not.
+- Updated dependencies [[`febd73b`](https://github.com/JSPrismarine/JSPrismarine/commit/febd73b8d3305583da41c7305f8a45f4a939142d), [`8981544`](https://github.com/JSPrismarine/JSPrismarine/commit/8981544a1c934d26a50971998ad827fb04620e1b), [`5c91d85`](https://github.com/JSPrismarine/JSPrismarine/commit/5c91d854e3f5f02af6838a04383ee93c03282983), [`6b54271`](https://github.com/JSPrismarine/JSPrismarine/commit/6b54271357d6ee006ad0a40cc60504475d39ce10), [`7861081`](https://github.com/JSPrismarine/JSPrismarine/commit/78610819ce27d9298aba41521ee55c6db13df1ed), [`d54e12a`](https://github.com/JSPrismarine/JSPrismarine/commit/d54e12a1713acb99aa0d5857365c03de4f483c53), [`f41f29b`](https://github.com/JSPrismarine/JSPrismarine/commit/f41f29bc33b2f9f06d7b8b08ad605d9e973cd6fa)]:
+  - @jsprismarine/items@0.29.0
+  - @jsprismarine/content@0.29.0
+
 ## 0.28.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/nbt",
-    "version": "0.28.0",
+    "version": "0.29.0",
     "description": "NBT reader and writer for Minecraft: Bedrock Edition",
     "sideEffects": false,
     "publishConfig": {

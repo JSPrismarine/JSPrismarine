@@ -1,5 +1,15 @@
 # @jsprismarine/parity
 
+## 0.29.0
+
+### Patch Changes
+
+- [#4244](https://github.com/JSPrismarine/JSPrismarine/pull/4244) [`5c91d85`](https://github.com/JSPrismarine/JSPrismarine/commit/5c91d854e3f5f02af6838a04383ee93c03282983) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4263](https://github.com/JSPrismarine/JSPrismarine/pull/4263) [`002b951`](https://github.com/JSPrismarine/JSPrismarine/commit/002b95154fe0868fbeda9ca1c30b6c8e5e7a0fa8) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+- Updated dependencies [[`8981544`](https://github.com/JSPrismarine/JSPrismarine/commit/8981544a1c934d26a50971998ad827fb04620e1b), [`5c91d85`](https://github.com/JSPrismarine/JSPrismarine/commit/5c91d854e3f5f02af6838a04383ee93c03282983), [`002b951`](https://github.com/JSPrismarine/JSPrismarine/commit/002b95154fe0868fbeda9ca1c30b6c8e5e7a0fa8), [`7861081`](https://github.com/JSPrismarine/JSPrismarine/commit/78610819ce27d9298aba41521ee55c6db13df1ed), [`20f6d53`](https://github.com/JSPrismarine/JSPrismarine/commit/20f6d5323e19f3a98a8f756ab13f566a7fe70991)]:
+  - @jsprismarine/management-protocol@0.29.0
+
 ## 0.28.0
 
 ### Patch Changes

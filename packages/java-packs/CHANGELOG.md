@@ -1,5 +1,17 @@
 # @jsprismarine/java-packs
 
+## 0.29.0
+
+### Patch Changes
+
+- [#4226](https://github.com/JSPrismarine/JSPrismarine/pull/4226) [`8981544`](https://github.com/JSPrismarine/JSPrismarine/commit/8981544a1c934d26a50971998ad827fb04620e1b) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4244](https://github.com/JSPrismarine/JSPrismarine/pull/4244) [`5c91d85`](https://github.com/JSPrismarine/JSPrismarine/commit/5c91d854e3f5f02af6838a04383ee93c03282983) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [`7861081`](https://github.com/JSPrismarine/JSPrismarine/commit/78610819ce27d9298aba41521ee55c6db13df1ed) Thanks [@filiphsps](https://github.com/filiphsps)! - Java 26.4 is now the default release, in place of 26.3, which stays pinned. A server with no `content-java-version` runs 26.4, and no Java preview is pinned. A server speaks Java 26.4 and 26.3 clients, newest first. `GENERATION_DATA_VERSION` is 5136 and `OLD_GENERATION_BELOW_DATA_VERSION` 5122, 26.4's, so chunks a 26.3 world saved blend into new terrain. The item component catalog registers 26.4's `minecraft:dispense_behavior`. A server loads the vanilla Bedrock behavior pack of the protocol its Java release pairs with, so one whose `content-java-version` is 26.3 runs 1.26.60's pack, protocol 2225, rather than the default's.
+- Updated dependencies [[`8981544`](https://github.com/JSPrismarine/JSPrismarine/commit/8981544a1c934d26a50971998ad827fb04620e1b), [`5c91d85`](https://github.com/JSPrismarine/JSPrismarine/commit/5c91d854e3f5f02af6838a04383ee93c03282983), [`7861081`](https://github.com/JSPrismarine/JSPrismarine/commit/78610819ce27d9298aba41521ee55c6db13df1ed)]:
+  - @jsprismarine/packs@0.29.0
+
 ## 0.28.0
 
 ### Patch Changes
