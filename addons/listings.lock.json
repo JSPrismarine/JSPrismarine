@@ -22,6 +22,11 @@
                 "authors": [
                     "JSPrismarine"
                 ],
+                "readme": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/hub-1.0.1.md",
+                    "sha256": "4c63ea6214fadcc102970ee6c8ea8a1ef992b7f08c69cf162441980678334486"
+                },
+                "screenshots": [],
                 "commands": [
                     {
                         "name": "jsp:hub",
@@ -67,12 +72,7 @@
                             }
                         ]
                     }
-                ],
-                "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/hub-1.0.1.md",
-                    "sha256": "4c63ea6214fadcc102970ee6c8ea8a1ef992b7f08c69cf162441980678334486"
-                },
-                "screenshots": []
+                ]
             },
             "versions": [
                 {
@@ -136,6 +136,11 @@
                 "license": "(MIT OR MPL-2.0)",
                 "tags": [],
                 "authors": [],
+                "readme": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.0.1.md",
+                    "sha256": "34f55fc3f3e16f1e943aae0ed563560a3e78c7a94953a253f8d339c6c9caa19b"
+                },
+                "screenshots": [],
                 "commands": [
                     {
                         "name": "jsp:mv",
@@ -178,12 +183,7 @@
                             }
                         ]
                     }
-                ],
-                "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.0.1.md",
-                    "sha256": "34f55fc3f3e16f1e943aae0ed563560a3e78c7a94953a253f8d339c6c9caa19b"
-                },
-                "screenshots": []
+                ]
             },
             "versions": [
                 {
