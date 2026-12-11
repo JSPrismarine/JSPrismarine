@@ -4586,13 +4586,7 @@
             "reference": "docs/adr/0020-scripts-run-in-quickjs-on-the-world-thread.md"
         }
     },
-    "scripting.net": {
-        "bds-record:net-http": {
-            "kind": "defect",
-            "reason": "The net-http golden still records protocol 2225's pinned server, which words a conversion error on one line without the argument's name or the function, such as \"Native type conversion failed. Function argument [0] expected type: HttpRequestMethod\", where the host now writes protocol 2259's wording. Every request, header, response and refusal matches the golden.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4296"
-        }
-    },
+    "scripting.net": {},
     "scripting.ui": {},
     "scripting.world": {
         "bds-record:custom-dimensions": {

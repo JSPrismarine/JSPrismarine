@@ -8,8 +8,8 @@
     "family": "scripting.net",
     "scenario": "net-http",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -224,14 +224,14 @@
             "seq": 18,
             "tick": 0,
             "event": "a method out of the enum",
-            "error": "TypeError: Native type conversion failed. Function argument [0] expected type: HttpRequestMethod"
+            "error": "TypeError: Native type conversion failed.\nFunction argument [0] ('method') in function 'HttpRequest::setMethod' expected type: HttpRequestMethod."
         },
         {
             "pack": "http",
             "seq": 19,
             "tick": 0,
             "event": "a body that is an object",
-            "error": "TypeError: Native variant type conversion failed. Function argument [0] expected type: string | ISerializable"
+            "error": "TypeError: Native variant type conversion failed.\nFunction argument [0] ('body') in function 'HttpRequest::setBody' expected type: string | ISerializable."
         },
         {
             "pack": "http",
