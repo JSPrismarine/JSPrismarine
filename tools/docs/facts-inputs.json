@@ -1008,6 +1008,7 @@
         "packages/prismarine/src/utils/envSwitch.ts",
         "packages/prismarine/src/utils/errorMessage.ts",
         "packages/prismarine/src/utils/hasErrorCode.ts",
+        "packages/prismarine/src/utils/isPosition.ts",
         "packages/prismarine/src/utils/isRecord.ts",
         "packages/prismarine/src/utils/isStringList.ts",
         "packages/prismarine/src/utils/isTestRunner.ts",

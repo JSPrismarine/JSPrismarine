@@ -85,6 +85,18 @@ Thrown as `ClientErrors.DuplicatePacketId`, which extends `Error`.
 
 Two packet classes were registered under the same id.
 
+## `CLIENT_EXCHANGE_LEFTOVER`
+
+`{scenario} started recording with {what} left by an earlier scenario`
+
+Thrown as `ClientErrors.ExchangeLeftover`, which extends `Error`.
+
+An exchange scenario started recording while the player still carried state an earlier
+scenario left, such as a ride's seat or a spawn point of its own. A server keeps that state
+and sends only what changes, so the capture would depend on the scenarios before it. Reset
+it in the scenario's setup or in the teardown of the one that left it: a rejoin gives the
+player a fresh entity, and `clearspawnpoint` clears a spawn point.
+
 ## `CLIENT_EXCHANGE_NEVER_HAPPENED`
 
 `{what}, after {ticks} ticks`
