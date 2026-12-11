@@ -78,6 +78,11 @@ export const JAVA_MECHANICS: readonly JavaMechanic[] = [
     { id: 'suffocation', description: 'damage inside a solid block (LivingEntity.baseTick)' },
     { id: 'void-damage', description: 'damage below the world (Entity.onBelowWorld)' },
     { id: 'armor', description: 'armor and toughness reducing damage (CombatRules.getDamageAfterAbsorb)' },
+    {
+        id: 'enchantment-damage-context',
+        description:
+            "an enchantment's requirements on a blow reading the entity hit, the attacker and the direct attacker, a player's flags among them (Enchantment.damageContext)"
+    },
     { id: 'attack-cooldown', description: 'attack damage scaled by the attack strength recovered (Player.attack)' },
     { id: 'critical-hits', description: 'a falling attack dealing 1.5 times damage (Player.attack)' },
     { id: 'sweeping', description: "a sword's sweep hitting entities beside the target (Player.attack)" },
