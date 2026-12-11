@@ -69,7 +69,11 @@ afterEach(() => {
 interface SessionTicks {
     readonly digests: readonly string[];
     readonly weather: readonly string[];
-    /** Whether the script debugger's port took a connection once the server had started. */
+    /**
+     * Whether the script debugger's port took a connection once the server had started and stopped
+     * taking them once it shut down. Another process can take the free port the run picked, and it
+     * would answer either way.
+     */
     readonly debuggerListened: boolean;
 }
 
@@ -95,6 +99,18 @@ const accepts = (port: number): Promise<boolean> =>
         });
         socket.once('error', () => resolve(false));
     });
+
+/**
+ * Whether a loopback port stops taking connections within five seconds. The server does not wait
+ * for its debugger thread to stop when it shuts down, so the port closes a little after.
+ */
+const stopsAccepting = async (port: number): Promise<boolean> => {
+    for (let attempt = 0; attempt < 50; attempt++) {
+        if (!(await accepts(port))) return true;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    return false;
+};
 
 /**
  * Runs a scripted server for {@link TICKS} ticks and returns each tick's world digest and weather.
@@ -152,7 +168,7 @@ const runSession = async (seed: string, wallClock: () => number, replay: boolean
     await server.bootstrap('127.0.0.1', 0);
     try {
         expect(server.getScripts()).toBeDefined();
-        const debuggerListened = await accepts(debuggerPort);
+        const acceptedWhileRunning = await accepts(debuggerPort);
         const world = server.getWorldManager().getEntryWorld();
         const digests: string[] = [];
         const weather: string[] = [];
@@ -161,9 +177,12 @@ const runSession = async (seed: string, wallClock: () => number, replay: boolean
             digests.push(world.replayStateDigest());
             weather.push(world.getWeather());
         }
-        return { digests, weather, debuggerListened };
-    } finally {
         await server.shutdown({ stayAlive: true });
+        const debuggerListened = acceptedWhileRunning && (await stopsAccepting(debuggerPort));
+        return { digests, weather, debuggerListened };
+    } catch (error) {
+        await server.shutdown({ stayAlive: true });
+        throw error;
     }
 };
 
