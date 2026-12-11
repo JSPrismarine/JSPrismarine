@@ -132,7 +132,7 @@
         "@spyglassmc/java-edition": "0.3.74",
         "@spyglassmc/json": "0.3.63",
         "@spyglassmc/mcdoc": "0.3.63",
-        "@types/node": "26.6.11",
+        "@types/node": "26.6.12",
         "glob": "15.0.3",
         "rimraf": "6.1.4",
         "typescript": "7.0.2",

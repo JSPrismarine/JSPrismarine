@@ -95,7 +95,7 @@
     },
     "homepage": "https://github.com/JSPrismarine/JSPrismarine/tree/master/packages/management-protocol",
     "devDependencies": {
-        "@types/node": "26.6.11",
+        "@types/node": "26.6.12",
         "@types/ws": "8.18.2",
         "glob": "15.0.3",
         "rimraf": "6.1.4",

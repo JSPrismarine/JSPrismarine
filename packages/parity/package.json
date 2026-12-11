@@ -60,7 +60,7 @@
         "@jsprismarine/script-host": "workspace:*",
         "@jsprismarine/spawning": "workspace:*",
         "@jsprismarine/worldgen": "workspace:*",
-        "@types/node": "26.6.11",
+        "@types/node": "26.6.12",
         "@types/ws": "8.18.2",
         "rimraf": "6.1.4",
         "tsx": "4.23.15",

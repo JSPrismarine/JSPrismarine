@@ -2158,7 +2158,7 @@
     "devDependencies": {
         "@jsprismarine/bedrock-data": "workspace:*",
         "@mtcute/wasm": "0.32.9",
-        "@types/node": "26.6.11",
+        "@types/node": "26.6.12",
         "glob": "15.0.3",
         "tsx": "4.23.15",
         "typescript": "7.0.2",

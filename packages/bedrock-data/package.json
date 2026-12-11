@@ -126,7 +126,7 @@
         "@jsprismarine/java-classfile": "workspace:*",
         "@jsprismarine/leveldb": "workspace:*",
         "@jsprismarine/nbt": "workspace:*",
-        "@types/node": "26.6.11",
+        "@types/node": "26.6.12",
         "glob": "15.0.3",
         "rimraf": "6.1.4",
         "tsx": "4.23.15",

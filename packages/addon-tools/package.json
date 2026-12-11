@@ -97,7 +97,7 @@
         "tsc-ts": "0.2.0"
     },
     "devDependencies": {
-        "@types/node": "26.6.11",
+        "@types/node": "26.6.12",
         "glob": "15.0.3",
         "rimraf": "6.1.4",
         "typescript": "7.0.2",
