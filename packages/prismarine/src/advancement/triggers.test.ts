@@ -299,7 +299,9 @@ const scene = (english: ReadonlyMap<string, string> = new Map()) => {
                 getPosition: position,
                 getWorld: () => world,
                 getEquipment: () => ({}),
-                getStatusEffects: () => []
+                getStatusEffects: () => [],
+                // The attacker view reads its flags, as an `enchanted_damage` requirement does.
+                isOnGround: () => true
             }
         }
     );
