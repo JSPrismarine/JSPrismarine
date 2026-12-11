@@ -1,0 +1,1460 @@
+{
+    "schema": 1,
+    "startedAt": "2026-12-11T19:49:58.982Z",
+    "finishedAt": "2026-12-11T20:17:01.405Z",
+    "command": "node tools/server-benchmark/src/run.mts --rounds 3 --servers jsprismarine-nethernet,bds,pumpkin --jsp-executable /home/runner/work/_temp/prismarine --work /home/runner/work/_temp/benchmark --out /home/runner/work/_temp/results/results.json",
+    "environment": {
+        "os": "Ubuntu 26.04.1 LTS",
+        "kernel": "7.0.0-1020-azure",
+        "arch": "x64",
+        "cpuModel": "Intel(R) Xeon(R) 6973P-C",
+        "logicalCpus": 4,
+        "memoryBytes": 16758394880,
+        "node": "v26.13.1",
+        "ci": {
+            "runUrl": "https://github.com/JSPrismarine/JSPrismarine/actions/runs/48861596366",
+            "runner": "GitHub Actions 1000113889 ubuntu26 20261129.15.1"
+        }
+    },
+    "protocol": {
+        "version": 2259,
+        "minecraftVersion": "1.26.70"
+    },
+    "inputs": "3710fbfcf4f1c8d971e1ff896a869b4325a598404edbd18c4c43f478da851196",
+    "servers": {
+        "jsprismarine-nethernet": {
+            "name": "JSPrismarine over NetherNet",
+            "transport": "nethernet",
+            "version": "0.29.0-benchmark+76ed37f",
+            "source": "commit 76ed37f72db39368e1ebe528d6c401b1c1404340",
+            "command": "JSP_DIR=<data dir> JSP_VANILLA_BEHAVIOR_PACK=node_modules/.cache/jsprismarine/bds/v2259/unpacked/behavior_packs /home/runner/work/_temp/prismarine --no-tui",
+            "settings": [
+                {
+                    "key": "online-mode",
+                    "value": "false",
+                    "default": "true",
+                    "reason": "The bots sign their own logins, as a client that is not signed in to Xbox Live does.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "worlds.world.seed",
+                    "value": "1",
+                    "default": "random",
+                    "reason": "The same seed on every server and in every round.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "worlds.world.preset",
+                    "value": "minecraft:flat",
+                    "default": "minecraft:normal",
+                    "reason": "The flat scenario measures ticking and chunk delivery without terrain generation.",
+                    "scenarios": [
+                        "flat"
+                    ]
+                },
+                {
+                    "key": "keep-alive-interval",
+                    "value": "0",
+                    "default": "15",
+                    "reason": "The benchmark measures ticking and chunk delivery, not the keep-alive; off, a bot that misses a ping under load stays measured.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "gamemode",
+                    "value": "creative",
+                    "default": "survival",
+                    "reason": "A bot teleported above the ground falls, and in survival mode it could die between steps.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "enable-server-public-ip-lookup",
+                    "value": "false",
+                    "default": "true",
+                    "reason": "A network call at startup that the benchmark does not need; the bots connect over loopback.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "stats.bstats.enabled",
+                    "value": "false",
+                    "default": "true",
+                    "reason": "A benchmark run should not count in the server project's usage statistics.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                }
+            ]
+        },
+        "bds": {
+            "name": "Bedrock Dedicated Server",
+            "transport": "raknet",
+            "version": "1.26.70.3",
+            "source": "bedrock-server-1.26.70.3.zip, pinned in packages/bedrock-data/sources.json",
+            "command": "LD_LIBRARY_PATH=. <data dir>/bedrock_server",
+            "settings": [
+                {
+                    "key": "transport",
+                    "value": "raknet",
+                    "default": "random",
+                    "reason": "The bots' NetherNet connections to this server fail within seconds (https://github.com/JSPrismarine/JSPrismarine/issues/3437). It is compared with JSPrismarine over RakNet.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "server-portv6",
+                    "value": "19133",
+                    "default": "random",
+                    "reason": "Another process on the benchmark host held the default port.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "online-mode",
+                    "value": "false",
+                    "default": "true",
+                    "reason": "The bots sign their own logins, as a client that is not signed in to Xbox Live does.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "allow-list",
+                    "value": "false",
+                    "default": "true",
+                    "reason": "The allow list would refuse the bots.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "level-seed",
+                    "value": "1",
+                    "default": "random",
+                    "reason": "The same seed on every server and in every round.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "level-type",
+                    "value": "FLAT",
+                    "default": "DEFAULT",
+                    "reason": "The flat scenario measures ticking and chunk delivery without terrain generation.",
+                    "scenarios": [
+                        "flat"
+                    ]
+                },
+                {
+                    "key": "view-distance",
+                    "value": "10",
+                    "default": "32",
+                    "reason": "The same view distance on every server; the bots ask for it too.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "tick-distance",
+                    "value": "10",
+                    "default": "4",
+                    "reason": "The same simulation distance on every server: JSPrismarine's is fixed at 10 and Pumpkin's default is 10.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "gamemode",
+                    "value": "creative",
+                    "default": "survival",
+                    "reason": "A bot teleported above the ground falls, and in survival mode it could die between steps.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                }
+            ]
+        },
+        "pumpkin": {
+            "name": "Pumpkin",
+            "transport": "nethernet",
+            "version": "0.2.2+26.3-26.60",
+            "source": "pumpkin-X64-Linux from the 0.2.2+26.3-26.60 GitHub release (commit eda69440e6369c5f8a05c3f69fc809c40dab93a6), sha256 3755df414cdece664223388a93421c5c674682f5b9264387416b8a9074cd8d59",
+            "command": "node_modules/.cache/jsprismarine/pumpkin/0.2.2+26.3-26.60/pumpkin-X64-Linux",
+            "settings": [
+                {
+                    "key": "networking.bedrock.online_mode",
+                    "value": "false",
+                    "default": "true",
+                    "reason": "The bots sign their own logins, as a client that is not signed in to Xbox Live does.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "seed",
+                    "value": "1",
+                    "default": "random",
+                    "reason": "The same seed on every server and in every round.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "world_gen_settings.dat overworld generator",
+                    "value": "minecraft:flat",
+                    "default": "minecraft:noise",
+                    "reason": "The flat scenario measures ticking and chunk delivery without terrain generation. Pumpkin has no setting for it: the harness starts the server once to create the world, stops it, and writes the generator into the world before the measured start.",
+                    "scenarios": [
+                        "flat"
+                    ]
+                },
+                {
+                    "key": "networking.bedrock.view_distance",
+                    "value": "10",
+                    "default": "16",
+                    "reason": "The same view distance on every server; the bots ask for it too.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "default_gamemode",
+                    "value": "Creative",
+                    "default": "Survival",
+                    "reason": "A bot teleported above the ground falls, and in survival mode it could die between steps.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "update_checker.enabled",
+                    "value": "false",
+                    "default": "true",
+                    "reason": "A network call at startup that the benchmark does not need; the bots connect over loopback.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                },
+                {
+                    "key": "telemetry.enabled",
+                    "value": "false",
+                    "default": "true",
+                    "reason": "A benchmark run should not count in the server project's usage statistics.",
+                    "scenarios": [
+                        "flat",
+                        "terrain"
+                    ]
+                }
+            ]
+        }
+    },
+    "scenarios": [
+        {
+            "id": "flat",
+            "worlds": {
+                "jsprismarine-nethernet": "minecraft:flat preset",
+                "bds": "level-type=FLAT",
+                "pumpkin": "minecraft:flat generator, classic flat"
+            },
+            "bots": 10,
+            "viewDistance": 10,
+            "simulationDistance": 10,
+            "steps": 6,
+            "stepBlocks": 64,
+            "teleportY": -60,
+            "idleMs": 20000,
+            "playMs": 40000,
+            "playBehaviors": [
+                "walk",
+                "look",
+                "break"
+            ],
+            "stepTimeoutMs": 60000
+        },
+        {
+            "id": "terrain",
+            "worlds": {
+                "jsprismarine-nethernet": "minecraft:normal preset, Java Edition terrain",
+                "bds": "level-type=DEFAULT, Bedrock Edition terrain",
+                "pumpkin": "minecraft:noise generator, Java Edition terrain"
+            },
+            "bots": 3,
+            "viewDistance": 10,
+            "simulationDistance": 10,
+            "steps": 6,
+            "stepBlocks": 64,
+            "teleportY": 200,
+            "idleMs": 20000,
+            "playMs": 40000,
+            "playBehaviors": [
+                "walk",
+                "look",
+                "break"
+            ],
+            "stepTimeoutMs": 300000
+        }
+    ],
+    "quietLoadLimit": 1,
+    "quietBusyLimit": 1,
+    "harness": {
+        "cooldownMaxMs": 180000,
+        "busyWindowMs": 2000,
+        "settleQuietMs": 3000,
+        "memorySampleMs": 250
+    },
+    "rounds": [
+        {
+            "round": 0,
+            "order": [
+                "jsprismarine-nethernet",
+                "bds",
+                "pumpkin"
+            ],
+            "load": {
+                "start": [
+                    5.14,
+                    1.76,
+                    0.63
+                ],
+                "end": [
+                    0.56,
+                    1.02,
+                    0.7
+                ]
+            },
+            "busy": {
+                "start": 0.05,
+                "end": 0
+            },
+            "quiet": true
+        },
+        {
+            "round": 1,
+            "order": [
+                "bds",
+                "pumpkin",
+                "jsprismarine-nethernet"
+            ],
+            "load": {
+                "start": [
+                    0.25,
+                    0.84,
+                    0.66
+                ],
+                "end": [
+                    1.26,
+                    1,
+                    0.77
+                ]
+            },
+            "busy": {
+                "start": 0.04,
+                "end": 0
+            },
+            "quiet": true
+        },
+        {
+            "round": 2,
+            "order": [
+                "pumpkin",
+                "jsprismarine-nethernet",
+                "bds"
+            ],
+            "load": {
+                "start": [
+                    1.26,
+                    1,
+                    0.77
+                ],
+                "end": [
+                    0.44,
+                    0.81,
+                    0.75
+                ]
+            },
+            "busy": {
+                "start": 0.01,
+                "end": 0
+            },
+            "quiet": true
+        }
+    ],
+    "runs": [
+        {
+            "server": "jsprismarine-nethernet",
+            "scenario": "flat",
+            "round": 0,
+            "position": 0,
+            "ok": true,
+            "startedAt": "2026-12-11T19:50:07.944Z",
+            "load": {
+                "before": [
+                    5.14,
+                    1.76,
+                    0.63
+                ],
+                "after": [
+                    1.25,
+                    1.38,
+                    0.61
+                ]
+            },
+            "busyBefore": 0.05,
+            "startupMs": 1855,
+            "startupCpuMs": 2230,
+            "phases": {
+                "join": {
+                    "wallMs": 10739,
+                    "cpuMs": 3440,
+                    "columns": 3170,
+                    "columnPackets": 3170,
+                    "sections": 3170,
+                    "bytesReceived": 2634143,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "travel": {
+                    "wallMs": 26142,
+                    "cpuMs": 14140,
+                    "columns": 4820,
+                    "columnPackets": 4820,
+                    "sections": 4820,
+                    "bytesReceived": 1566182,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "idle": {
+                    "wallMs": 20004,
+                    "cpuMs": 8930,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 219556,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "play": {
+                    "wallMs": 40004,
+                    "cpuMs": 21880,
+                    "columns": 696,
+                    "columnPackets": 2969,
+                    "sections": 2969,
+                    "bytesReceived": 810834,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 7986,
+                        "look": 800,
+                        "break": 200
+                    },
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                }
+            },
+            "peakRssBytes": 763314176,
+            "idleRssBytes": 591761408,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 10,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "bds",
+            "scenario": "flat",
+            "round": 0,
+            "position": 1,
+            "ok": false,
+            "error": "Connection to 127.0.0.1:19132 timed out",
+            "startedAt": "2026-12-11T19:51:51.400Z",
+            "load": {
+                "before": [
+                    1.23,
+                    1.38,
+                    0.61
+                ],
+                "after": [
+                    0.54,
+                    1.15,
+                    0.58
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": null,
+            "startupCpuMs": null,
+            "phases": null,
+            "peakRssBytes": 367972352,
+            "idleRssBytes": 0,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 0,
+                "grantedRadius": [],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "pumpkin",
+            "scenario": "flat",
+            "round": 0,
+            "position": 2,
+            "ok": false,
+            "error": "The server refused the login: the server is out of date",
+            "startedAt": "2026-12-11T19:52:56.114Z",
+            "load": {
+                "before": [
+                    0.5,
+                    1.13,
+                    0.58
+                ],
+                "after": [
+                    0.5,
+                    1.13,
+                    0.58
+                ]
+            },
+            "busyBefore": 0.02,
+            "startupMs": null,
+            "startupCpuMs": null,
+            "phases": null,
+            "peakRssBytes": 60657664,
+            "idleRssBytes": 0,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 0,
+                "grantedRadius": [],
+                "disconnects": [
+                    "Bot0: login failed"
+                ]
+            }
+        },
+        {
+            "server": "jsprismarine-nethernet",
+            "scenario": "terrain",
+            "round": 0,
+            "position": 0,
+            "ok": true,
+            "startedAt": "2026-12-11T19:52:58.954Z",
+            "load": {
+                "before": [
+                    0.32,
+                    0.96,
+                    0.55
+                ],
+                "after": [
+                    1.3,
+                    1.25,
+                    0.75
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 18272,
+            "startupCpuMs": 47720,
+            "phases": {
+                "join": {
+                    "wallMs": 28185,
+                    "cpuMs": 23460,
+                    "columns": 1725,
+                    "columnPackets": 1725,
+                    "sections": 14298,
+                    "bytesReceived": 7948068,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 20,
+                            "terrain": 307,
+                            "features": 267,
+                            "full": 227
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "travel": {
+                    "wallMs": 68742,
+                    "cpuMs": 115760,
+                    "columns": 1311,
+                    "columnPackets": 1429,
+                    "sections": 11738,
+                    "bytesReceived": 6336979,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 78,
+                            "terrain": 1679,
+                            "features": 1448,
+                            "full": 1257
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "idle": {
+                    "wallMs": 20004,
+                    "cpuMs": 6070,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 71832,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "play": {
+                    "wallMs": 40003,
+                    "cpuMs": 26140,
+                    "columns": 167,
+                    "columnPackets": 749,
+                    "sections": 6074,
+                    "bytesReceived": 3154975,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 2395,
+                        "look": 238,
+                        "break": 59
+                    },
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 10,
+                            "terrain": 307,
+                            "features": 222,
+                            "full": 165
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                }
+            },
+            "peakRssBytes": 2357903360,
+            "idleRssBytes": 1813745664,
+            "processes": 2,
+            "bots": {
+                "requested": 3,
+                "joined": 3,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "bds",
+            "scenario": "terrain",
+            "round": 0,
+            "position": 1,
+            "ok": false,
+            "error": "Connection to 127.0.0.1:19132 timed out",
+            "startedAt": "2026-12-11T19:57:01.254Z",
+            "load": {
+                "before": [
+                    1.19,
+                    1.23,
+                    0.75
+                ],
+                "after": [
+                    0.52,
+                    1.02,
+                    0.7
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": null,
+            "startupCpuMs": null,
+            "phases": null,
+            "peakRssBytes": 371642368,
+            "idleRssBytes": 0,
+            "processes": 1,
+            "bots": {
+                "requested": 3,
+                "joined": 0,
+                "grantedRadius": [],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "pumpkin",
+            "scenario": "terrain",
+            "round": 0,
+            "position": 2,
+            "ok": false,
+            "error": "The server refused the login: the server is out of date",
+            "startedAt": "2026-12-11T19:58:04.689Z",
+            "load": {
+                "before": [
+                    0.56,
+                    1.02,
+                    0.7
+                ],
+                "after": [
+                    0.56,
+                    1.02,
+                    0.7
+                ]
+            },
+            "busyBefore": 0.02,
+            "startupMs": null,
+            "startupCpuMs": null,
+            "phases": null,
+            "peakRssBytes": 61673472,
+            "idleRssBytes": 0,
+            "processes": 1,
+            "bots": {
+                "requested": 3,
+                "joined": 0,
+                "grantedRadius": [],
+                "disconnects": [
+                    "Bot0: login failed"
+                ]
+            }
+        },
+        {
+            "server": "bds",
+            "scenario": "flat",
+            "round": 1,
+            "position": 0,
+            "ok": false,
+            "error": "Connection to 127.0.0.1:19132 timed out",
+            "startedAt": "2026-12-11T19:58:09.324Z",
+            "load": {
+                "before": [
+                    0.25,
+                    0.84,
+                    0.66
+                ],
+                "after": [
+                    0.29,
+                    0.74,
+                    0.64
+                ]
+            },
+            "busyBefore": 0.04,
+            "startupMs": null,
+            "startupCpuMs": null,
+            "phases": null,
+            "peakRssBytes": 367521792,
+            "idleRssBytes": 0,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 0,
+                "grantedRadius": [],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "pumpkin",
+            "scenario": "flat",
+            "round": 1,
+            "position": 1,
+            "ok": false,
+            "error": "The server refused the login: the server is out of date",
+            "startedAt": "2026-12-11T20:00:13.184Z",
+            "load": {
+                "before": [
+                    0.29,
+                    0.74,
+                    0.64
+                ],
+                "after": [
+                    0.29,
+                    0.74,
+                    0.64
+                ]
+            },
+            "busyBefore": 0.02,
+            "startupMs": null,
+            "startupCpuMs": null,
+            "phases": null,
+            "peakRssBytes": 60514304,
+            "idleRssBytes": 0,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 0,
+                "grantedRadius": [],
+                "disconnects": [
+                    "Bot0: login failed"
+                ]
+            }
+        },
+        {
+            "server": "jsprismarine-nethernet",
+            "scenario": "flat",
+            "round": 1,
+            "position": 2,
+            "ok": true,
+            "startedAt": "2026-12-11T20:00:16.021Z",
+            "load": {
+                "before": [
+                    0.1,
+                    0.59,
+                    0.59
+                ],
+                "after": [
+                    0.68,
+                    0.7,
+                    0.64
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 1617,
+            "startupCpuMs": 2010,
+            "phases": {
+                "join": {
+                    "wallMs": 10611,
+                    "cpuMs": 2940,
+                    "columns": 3170,
+                    "columnPackets": 3170,
+                    "sections": 3170,
+                    "bytesReceived": 2611664,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "travel": {
+                    "wallMs": 25737,
+                    "cpuMs": 13290,
+                    "columns": 4820,
+                    "columnPackets": 4820,
+                    "sections": 4820,
+                    "bytesReceived": 1576460,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "idle": {
+                    "wallMs": 20003,
+                    "cpuMs": 8410,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 222707,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "play": {
+                    "wallMs": 40003,
+                    "cpuMs": 20550,
+                    "columns": 552,
+                    "columnPackets": 2688,
+                    "sections": 2688,
+                    "bytesReceived": 763740,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 7985,
+                        "look": 796,
+                        "break": 199
+                    },
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                }
+            },
+            "peakRssBytes": 647061504,
+            "idleRssBytes": 592338944,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 10,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "bds",
+            "scenario": "terrain",
+            "round": 1,
+            "position": 0,
+            "ok": false,
+            "error": "Connection to 127.0.0.1:19132 timed out",
+            "startedAt": "2026-12-11T20:02:57.782Z",
+            "load": {
+                "before": [
+                    0.68,
+                    0.7,
+                    0.64
+                ],
+                "after": [
+                    0.46,
+                    0.64,
+                    0.62
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": null,
+            "startupCpuMs": null,
+            "phases": null,
+            "peakRssBytes": 372346880,
+            "idleRssBytes": 0,
+            "processes": 1,
+            "bots": {
+                "requested": 3,
+                "joined": 0,
+                "grantedRadius": [],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "pumpkin",
+            "scenario": "terrain",
+            "round": 1,
+            "position": 1,
+            "ok": false,
+            "error": "The server refused the login: the server is out of date",
+            "startedAt": "2026-12-11T20:04:01.217Z",
+            "load": {
+                "before": [
+                    0.42,
+                    0.63,
+                    0.61
+                ],
+                "after": [
+                    0.42,
+                    0.63,
+                    0.61
+                ]
+            },
+            "busyBefore": 0.02,
+            "startupMs": null,
+            "startupCpuMs": null,
+            "phases": null,
+            "peakRssBytes": 62107648,
+            "idleRssBytes": 0,
+            "processes": 1,
+            "bots": {
+                "requested": 3,
+                "joined": 0,
+                "grantedRadius": [],
+                "disconnects": [
+                    "Bot0: login failed"
+                ]
+            }
+        },
+        {
+            "server": "jsprismarine-nethernet",
+            "scenario": "terrain",
+            "round": 1,
+            "position": 2,
+            "ok": true,
+            "startedAt": "2026-12-11T20:04:03.870Z",
+            "load": {
+                "before": [
+                    0.17,
+                    0.51,
+                    0.58
+                ],
+                "after": [
+                    1.26,
+                    1,
+                    0.77
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 17914,
+            "startupCpuMs": 47000,
+            "phases": {
+                "join": {
+                    "wallMs": 27011,
+                    "cpuMs": 21620,
+                    "columns": 1725,
+                    "columnPackets": 1725,
+                    "sections": 14298,
+                    "bytesReceived": 7949337,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 20,
+                            "terrain": 307,
+                            "features": 267,
+                            "full": 227
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "travel": {
+                    "wallMs": 68305,
+                    "cpuMs": 113510,
+                    "columns": 1311,
+                    "columnPackets": 1429,
+                    "sections": 11738,
+                    "bytesReceived": 6355842,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 78,
+                            "terrain": 1678,
+                            "features": 1448,
+                            "full": 1257
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "idle": {
+                    "wallMs": 20003,
+                    "cpuMs": 5550,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 81242,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "play": {
+                    "wallMs": 40004,
+                    "cpuMs": 32310,
+                    "columns": 202,
+                    "columnPackets": 860,
+                    "sections": 7017,
+                    "bytesReceived": 3709386,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 2394,
+                        "look": 240,
+                        "break": 60
+                    },
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 14,
+                            "terrain": 323,
+                            "features": 251,
+                            "full": 202
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                }
+            },
+            "peakRssBytes": 2293088256,
+            "idleRssBytes": 1716039680,
+            "processes": 2,
+            "bots": {
+                "requested": 3,
+                "joined": 3,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "pumpkin",
+            "scenario": "flat",
+            "round": 2,
+            "position": 0,
+            "ok": false,
+            "error": "The server refused the login: the server is out of date",
+            "startedAt": "2026-12-11T20:08:04.141Z",
+            "load": {
+                "before": [
+                    1.26,
+                    1,
+                    0.77
+                ],
+                "after": [
+                    1.16,
+                    0.99,
+                    0.76
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": null,
+            "startupCpuMs": null,
+            "phases": null,
+            "peakRssBytes": 60526592,
+            "idleRssBytes": 0,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 0,
+                "grantedRadius": [],
+                "disconnects": [
+                    "Bot0: login failed"
+                ]
+            }
+        },
+        {
+            "server": "jsprismarine-nethernet",
+            "scenario": "flat",
+            "round": 2,
+            "position": 1,
+            "ok": true,
+            "startedAt": "2026-12-11T20:08:06.987Z",
+            "load": {
+                "before": [
+                    0.42,
+                    0.8,
+                    0.71
+                ],
+                "after": [
+                    0.64,
+                    0.74,
+                    0.7
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 1880,
+            "startupCpuMs": 2310,
+            "phases": {
+                "join": {
+                    "wallMs": 10689,
+                    "cpuMs": 3240,
+                    "columns": 3170,
+                    "columnPackets": 3170,
+                    "sections": 3170,
+                    "bytesReceived": 2634378,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "travel": {
+                    "wallMs": 26037,
+                    "cpuMs": 13710,
+                    "columns": 4820,
+                    "columnPackets": 4820,
+                    "sections": 4820,
+                    "bytesReceived": 1514951,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "idle": {
+                    "wallMs": 20003,
+                    "cpuMs": 9200,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 225212,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "play": {
+                    "wallMs": 40003,
+                    "cpuMs": 22630,
+                    "columns": 682,
+                    "columnPackets": 2793,
+                    "sections": 2793,
+                    "bytesReceived": 835339,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 7985,
+                        "look": 796,
+                        "break": 199
+                    },
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                }
+            },
+            "peakRssBytes": 693903360,
+            "idleRssBytes": 524845056,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 10,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "bds",
+            "scenario": "flat",
+            "round": 2,
+            "position": 2,
+            "ok": false,
+            "error": "Connection to 127.0.0.1:19132 timed out",
+            "startedAt": "2026-12-11T20:10:49.508Z",
+            "load": {
+                "before": [
+                    0.64,
+                    0.74,
+                    0.7
+                ],
+                "after": [
+                    0.36,
+                    0.64,
+                    0.67
+                ]
+            },
+            "busyBefore": 0,
+            "startupMs": null,
+            "startupCpuMs": null,
+            "phases": null,
+            "peakRssBytes": 369295360,
+            "idleRssBytes": 0,
+            "processes": 1,
+            "bots": {
+                "requested": 10,
+                "joined": 0,
+                "grantedRadius": [],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "pumpkin",
+            "scenario": "terrain",
+            "round": 2,
+            "position": 0,
+            "ok": false,
+            "error": "The server refused the login: the server is out of date",
+            "startedAt": "2026-12-11T20:11:53.059Z",
+            "load": {
+                "before": [
+                    0.36,
+                    0.64,
+                    0.67
+                ],
+                "after": [
+                    0.36,
+                    0.64,
+                    0.67
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": null,
+            "startupCpuMs": null,
+            "phases": null,
+            "peakRssBytes": 62779392,
+            "idleRssBytes": 0,
+            "processes": 1,
+            "bots": {
+                "requested": 3,
+                "joined": 0,
+                "grantedRadius": [],
+                "disconnects": [
+                    "Bot0: login failed"
+                ]
+            }
+        },
+        {
+            "server": "jsprismarine-nethernet",
+            "scenario": "terrain",
+            "round": 2,
+            "position": 1,
+            "ok": true,
+            "startedAt": "2026-12-11T20:11:55.893Z",
+            "load": {
+                "before": [
+                    0.12,
+                    0.51,
+                    0.62
+                ],
+                "after": [
+                    1.31,
+                    1.01,
+                    0.81
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": 18185,
+            "startupCpuMs": 47270,
+            "phases": {
+                "join": {
+                    "wallMs": 28929,
+                    "cpuMs": 23690,
+                    "columns": 1725,
+                    "columnPackets": 1725,
+                    "sections": 14298,
+                    "bytesReceived": 7959731,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 20,
+                            "terrain": 307,
+                            "features": 267,
+                            "full": 227
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "travel": {
+                    "wallMs": 68945,
+                    "cpuMs": 117230,
+                    "columns": 1311,
+                    "columnPackets": 1429,
+                    "sections": 11738,
+                    "bytesReceived": 6344837,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 78,
+                            "terrain": 1679,
+                            "features": 1448,
+                            "full": 1257
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "idle": {
+                    "wallMs": 20003,
+                    "cpuMs": 5590,
+                    "columns": 0,
+                    "columnPackets": 0,
+                    "sections": 0,
+                    "bytesReceived": 72702,
+                    "stepsTimedOut": 0,
+                    "actions": {},
+                    "generation": {
+                        "tasks": {},
+                        "withoutNativeKernel": 0
+                    }
+                },
+                "play": {
+                    "wallMs": 40004,
+                    "cpuMs": 30750,
+                    "columns": 175,
+                    "columnPackets": 686,
+                    "sections": 5593,
+                    "bytesReceived": 3027713,
+                    "stepsTimedOut": 0,
+                    "actions": {
+                        "move": 2396,
+                        "look": 240,
+                        "break": 60
+                    },
+                    "generation": {
+                        "tasks": {
+                            "structure_starts": 16,
+                            "terrain": 301,
+                            "features": 225,
+                            "full": 175
+                        },
+                        "withoutNativeKernel": 0
+                    }
+                }
+            },
+            "peakRssBytes": 2273861632,
+            "idleRssBytes": 1721094144,
+            "processes": 2,
+            "bots": {
+                "requested": 3,
+                "joined": 3,
+                "grantedRadius": [
+                    8,
+                    10
+                ],
+                "disconnects": []
+            }
+        },
+        {
+            "server": "bds",
+            "scenario": "terrain",
+            "round": 2,
+            "position": 2,
+            "ok": false,
+            "error": "Connection to 127.0.0.1:19132 timed out",
+            "startedAt": "2026-12-11T20:15:55.970Z",
+            "load": {
+                "before": [
+                    1.2,
+                    1,
+                    0.81
+                ],
+                "after": [
+                    0.44,
+                    0.81,
+                    0.75
+                ]
+            },
+            "busyBefore": 0.01,
+            "startupMs": null,
+            "startupCpuMs": null,
+            "phases": null,
+            "peakRssBytes": 371646464,
+            "idleRssBytes": 0,
+            "processes": 1,
+            "bots": {
+                "requested": 3,
+                "joined": 0,
+                "grantedRadius": [],
+                "disconnects": []
+            }
+        }
+    ]
+}
