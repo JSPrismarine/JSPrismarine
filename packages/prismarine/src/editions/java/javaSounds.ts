@@ -15,6 +15,7 @@ import type { JavaSoundSource } from '@jsprismarine/protocol/java/packet/play';
 import { SOUND_EVENTS } from '@jsprismarine/protocol/java/versions/newest';
 
 import type { ShownSound } from '../../player/presenter/SessionPresenter';
+import type { StepSound } from '../../world/changelog/ChangeEntry';
 
 /** A sound as a Java client is sent it. */
 export interface JavaPlayedSound {
@@ -96,6 +97,13 @@ const BLOCK_EVENTS = {
     >
 >;
 
+/**
+ * How Java plays a muffled step, the block under a carpet or a thin snow layer or under a player
+ * in water.
+ * @javaSource Entity.playMuffledStepSound
+ */
+const MUFFLED_STEP = (type: JavaBlockSoundType) => ({ volume: type.volume * 0.05, pitch: type.pitch * 0.8 });
+
 /** One of the events {@link BLOCK_EVENTS} plays. */
 type BlockEvent = keyof typeof BLOCK_EVENTS;
 
@@ -103,12 +111,40 @@ const isBlockEvent = (event: string): event is BlockEvent => event in BLOCK_EVEN
 
 /** A block's level sound event as the event its Java block's sound type plays. */
 const blockSoundOf = (event: string, javaBlock: string | undefined): JavaPlayedSound | undefined => {
-    if (!isBlockEvent(event) || javaBlock === undefined) return undefined;
-    const typeName = java_sounds.blocks[javaBlock];
-    const type = typeName === undefined ? undefined : java_sounds.soundTypes[typeName];
+    if (!isBlockEvent(event)) return undefined;
+    const type = soundTypeOf(javaBlock);
     const id = type?.[event];
     if (type === undefined || id === undefined) return undefined;
     return { id, source: 'block', ...BLOCK_EVENTS[event](type) };
+};
+
+/** The Java block sound type of a Java block, or undefined for one the dumper read none for. */
+const soundTypeOf = (javaBlock: string | undefined): JavaBlockSoundType | undefined => {
+    const typeName = javaBlock === undefined ? undefined : java_sounds.blocks[javaBlock];
+    return typeName === undefined ? undefined : java_sounds.soundTypes[typeName];
+};
+
+/**
+ * One sound of an entity's step, in the entity's sound category, as `Entity.playSound` plays it:
+ * the block's step sound, muffled or with an event of the entity's own in its place, or the
+ * entity's own step sound.
+ * @javaSource Entity.playStepSound
+ * @javaSee Entity.playSound(Lnet/minecraft/sounds/SoundEvent;FF)V
+ */
+const stepSoundOf = (
+    sound: StepSound,
+    javaType: string | undefined,
+    blockOf: JavaSoundTranslations['blockOf']
+): JavaPlayedSound | undefined => {
+    const source = entitySourceOf(javaType);
+    if (sound.kind === 'own')
+        return registered(sound.event)
+            ? { id: sound.event, source, volume: sound.volume, pitch: sound.pitch }
+            : undefined;
+    const type = soundTypeOf(blockOf(sound.block));
+    const id = sound.event ?? type?.step;
+    if (type === undefined || id === undefined || !registered(id)) return undefined;
+    return { id, source, ...(sound.muffled ? MUFFLED_STEP(type) : BLOCK_EVENTS.step(type)) };
 };
 
 /**
@@ -203,6 +239,10 @@ export const javaSoundOf = (
             if (toggle !== undefined) return toggle;
             const event = LevelSoundEventName[sound.event];
             return event === undefined ? undefined : blockSoundOf(event, block);
+        }
+        case 'step': {
+            const javaType = sound.entityType === '' ? undefined : translations.entityTypeOf(sound.entityType);
+            return stepSoundOf(sound.sound, javaType, translations.blockOf);
         }
         case 'entity': {
             const event = LevelSoundEventName[sound.event];

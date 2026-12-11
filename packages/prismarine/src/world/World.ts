@@ -148,7 +148,7 @@ import type { ProviderSavePass } from './providers/SavePass';
 import { createChunkSaveContext } from './providers/ChunkSaveContext';
 import type { Level } from './Level';
 import type { EntityStore } from '../entity/data/EntityStore';
-import type { DeathStage, OccurrenceEntry, OccurrenceKinds, StateEntry } from './changelog/ChangeEntry';
+import type { DeathStage, OccurrenceEntry, OccurrenceKinds, StateEntry, StepSound } from './changelog/ChangeEntry';
 import { Position } from './Position';
 import type { SealedTick } from './changelog/ChangeLog';
 import type { TickHeader } from './changelog/TickHeader';
@@ -2793,6 +2793,30 @@ export class World implements Service {
                 z: position.getZ(),
                 sound,
                 type: entity.getType()
+            }
+        });
+    }
+
+    /**
+     * A step a walking entity made, which is a `step` occurrence in the change log at where the
+     * entity stands now. Replication sends it to the Java clients near it but the stepping
+     * player's own; a Bedrock client works the steps of what it sees out itself.
+     * @param entity - Who stepped.
+     * @param sounds - The sounds the step plays.
+     */
+    public sendStep(entity: ShownActor, sounds: readonly StepSound[]): void {
+        const position = entity.getPosition();
+        if (sounds.length === 0 || !this.isHere(position)) return;
+        this.occurred({
+            kind: 'occurrence',
+            occurrence: 'step',
+            data: {
+                entity: entity.getRuntimeId(),
+                x: position.getX(),
+                y: position.getY(),
+                z: position.getZ(),
+                type: entity.getType(),
+                sounds
             }
         });
     }

@@ -28,6 +28,7 @@ import type { OpenBlockContainer } from '../PlayerSession';
 import type { Item } from '../../item/Item';
 import type { StackAnswer } from '../../inventory/stackRequest';
 import type { ShownActor, ShownEntity } from '../../world/ShownActor';
+import type { StepSound } from '../../world/changelog/ChangeEntry';
 import type { NBTTagCompound } from '@jsprismarine/nbt';
 import type Skin from '@jsprismarine/protocol/bedrock/wire/structures/skin/Skin';
 import type { DimensionType } from '../../world/DimensionType';
@@ -307,6 +308,13 @@ export type ShownSound =
            * player stepped on, or undefined for none.
            */
           readonly block?: number;
+      })
+    | (ShownSoundAt & {
+          /** One sound of a walking entity's step, which only a Java client is sent. */
+          readonly kind: 'step';
+          /** The entity's Bedrock type, whose sound category the step plays in. */
+          readonly entityType: string;
+          readonly sound: StepSound;
       })
     | (ShownSoundAt & {
           readonly kind: 'block';

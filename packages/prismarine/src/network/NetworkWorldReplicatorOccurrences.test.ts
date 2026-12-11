@@ -687,6 +687,60 @@ describe('network', () => {
                 expect(bedrock.sent.filter((packet) => packet instanceof LevelSoundEventPacket)).toEqual([]);
             });
 
+            it("plays a step to the Java clients near the walker but the walker's own, and to no Bedrock client", async () => {
+                const bedrock = viewer(1n);
+                const walker = javaListener(2n);
+                const java = javaListener(3n);
+                const far = javaListener(4n, 10_000);
+                const replicator = replicatorOver([bedrock.session, walker.session, java.session, far.session]);
+                const carpet = { kind: 'block', block: 7, muffled: false } as const;
+                const under = { kind: 'block', block: 42, muffled: true } as const;
+
+                sealOccurrences(replicator, {
+                    kind: 'occurrence',
+                    occurrence: 'step',
+                    data: { entity: 2n, x: 1, y: 64, z: 1, type: 'minecraft:player', sounds: [carpet, under] }
+                });
+                await replicator.flushOccurrences();
+
+                expect(java.played).toEqual([
+                    { kind: 'step', entityType: 'minecraft:player', sound: carpet, x: 1, y: 64, z: 1 },
+                    { kind: 'step', entityType: 'minecraft:player', sound: under, x: 1, y: 64, z: 1 }
+                ]);
+                expect(walker.played).toEqual([]);
+                expect(far.played).toEqual([]);
+                expect(bedrock.frames).toHaveLength(0);
+            });
+
+            it("relays a Bedrock client's step to the Bedrock clients only, since a Java client is sent the server's", async () => {
+                const sender = viewer(1n);
+                const bedrock = viewer(2n);
+                const java = javaListener(3n);
+                const replicator = replicatorOver([sender.session, bedrock.session, java.session]);
+
+                sealOccurrences(replicator, {
+                    kind: 'occurrence',
+                    occurrence: 'relayed-sound',
+                    data: {
+                        sender: 1n,
+                        x: 0,
+                        y: 64,
+                        z: 0,
+                        sound: LevelSoundEvent.STEP,
+                        data: 42,
+                        type: 'minecraft:player',
+                        baby: false,
+                        global: false,
+                        actor: 1n,
+                        firedAt: null
+                    }
+                });
+                await replicator.flushOccurrences();
+
+                expect(bedrock.frames).toHaveLength(1);
+                expect(java.played).toEqual([]);
+            });
+
             it('tells a Java client who made a block sound, so its presenter can leave out its own', async () => {
                 const placer = javaListener(1n);
                 const replicator = replicatorOver([placer.session]);

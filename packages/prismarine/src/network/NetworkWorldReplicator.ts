@@ -547,6 +547,8 @@ export class NetworkWorldReplicator implements WorldChangeSink {
                     ?.sendMotion(new Vector3(entry.data.x, entry.data.y, entry.data.z));
             case 'relayed-sound':
                 return this.sendRelayedSound(entry.data);
+            case 'step':
+                return this.sendStep(entry.data);
             case 'emote':
                 return this.sendToTrackedEntity(entry.data.entity, () => [emotePacketOf(entry.data)]);
             case 'status-effect':
@@ -1076,8 +1078,9 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         const audience: AudienceOptions = { radius: SOUND_RADIUS, exclude: { getRuntimeId: () => relayed.sender } };
         this.sendAround(position, packet, audience);
         // Only a sound of the server's enum has a name to look up, and only a positive extra
-        // data can be the block a step or a placement is of.
-        if (relayed.sound < 0) return allSent([]);
+        // data can be the block a step or a placement is of. A Java client is sent the steps the
+        // server works out for every walker, `step` occurrences, rather than the client's own.
+        if (relayed.sound < 0 || relayed.sound === SoundEvent.STEP) return allSent([]);
         return this.playSoundAround(position, audience, {
             kind: 'entity',
             event: relayed.sound,
@@ -1087,6 +1090,19 @@ export class NetworkWorldReplicator implements WorldChangeSink {
             y: relayed.y,
             z: relayed.z
         });
+    }
+
+    /**
+     * A walking entity's step, to the clients of another edition near it but the stepping
+     * player's own, whose client plays it, as Java's `Player.playSound` leaves the player out. A
+     * Bedrock client works the steps of what it sees out itself.
+     * @javaSee Player.playSound(Lnet/minecraft/sounds/SoundEvent;FF)V
+     */
+    private sendStep({ entity, x, y, z, type, sounds }: OccurrenceKinds['step']): Promise<void> {
+        const audience: AudienceOptions = { radius: SOUND_RADIUS, exclude: { getRuntimeId: () => entity } };
+        return this.presentAround(new Vector3(x, y, z), audience, (presenter) =>
+            allSent(sounds.map((sound) => presenter.playSound({ kind: 'step', entityType: type, sound, x, y, z })))
+        );
     }
 
     /** An entity's noise, to the players near where it stood. */

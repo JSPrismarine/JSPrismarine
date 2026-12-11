@@ -20,11 +20,22 @@ import type { ServerContent } from '../ServerContent';
  * @returns Undefined when the loaded stack declares no such tag, which a rule should read as
  *   "unknown" rather than "not in it"; see `WorldActions.hasBlockTag`.
  */
-export const hasBlockTag = (content: ServerContent, block: HookBlock, tag: string): boolean | undefined => {
+export const hasBlockTag = (
+    content: ServerContent,
+    block: Pick<HookBlock, 'identifier' | 'states'>,
+    tag: string
+): boolean | undefined => {
     if (!content.tags.has('block', tag)) return undefined;
 
     if (content.tags.includes('block', tag, block.identifier)) return true;
+    return javaBlocksOf(block).some((identifier) => content.tags.includes('block', tag, identifier));
+};
+
+/**
+ * The Java blocks a Bedrock block can stand for: the one its states came from, or every Java block
+ * the mapping cannot tell apart by state.
+ */
+export const javaBlocksOf = (block: Pick<HookBlock, 'identifier' | 'states'>): readonly string[] => {
     const mapped = bedrockBlockStateToJava(block.identifier, block.states);
-    const javaIdentifiers = mapped.kind === 'mapped' ? [mapped.java.name] : bedrockBlockToJava(block.identifier);
-    return javaIdentifiers.some((identifier) => content.tags.includes('block', tag, identifier));
+    return mapped.kind === 'mapped' ? [mapped.java.name] : bedrockBlockToJava(block.identifier);
 };

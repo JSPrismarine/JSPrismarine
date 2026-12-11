@@ -748,6 +748,11 @@ const liveHost = (
         const target = actors.actorOf(id);
         if (world !== undefined && target !== undefined) world.sendActorSound(target, event);
     },
+    entityStep: (id, sounds) => {
+        const world = options.liveWorld();
+        const target = actors.actorOf(id);
+        if (world !== undefined && target !== undefined) world.sendStep(target, sounds);
+    },
     itemCooldown: (id, category, ticks) => {
         const session = options.liveWorld()?.viewerOf(BigInt(id));
         if (session === undefined) return;

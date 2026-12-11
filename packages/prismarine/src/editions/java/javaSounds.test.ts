@@ -5,6 +5,7 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 import type { ShownSound } from '../../player/presenter/SessionPresenter';
 import { javaSoundOf } from './javaSounds';
 import type { JavaSoundTranslations } from './javaSounds';
+import type { StepSound } from '../../world/changelog/ChangeEntry';
 
 /** Bedrock's names as Java's, the way the vanilla mapping names most entities and blocks. */
 const sameNames: JavaSoundTranslations = {
@@ -93,6 +94,55 @@ describe('javaSoundOf', () => {
                 ...at
             };
             expect(javaSoundOf(step, sameNames)?.id).toBe('minecraft:block.stone.place');
+        });
+    });
+
+    describe('a step', () => {
+        const step = (entityType: string, sound: StepSound): ShownSound => ({ kind: 'step', entityType, sound, ...at });
+
+        it("plays the block's step in the walker's own category, as `Entity.playSound` does", () => {
+            const onStone = { kind: 'block', block: 1, muffled: false } as const;
+            expect(javaSoundOf(step('minecraft:cow', onStone), sameNames)).toEqual({
+                id: 'minecraft:block.stone.step',
+                source: 'neutral',
+                volume: 0.15,
+                pitch: 1
+            });
+            expect(javaSoundOf(step('minecraft:player', onStone), sameNames)?.source).toBe('player');
+        });
+
+        it('plays a muffled step quieter and lower, as `Entity.playMuffledStepSound` does', () => {
+            expect(
+                javaSoundOf(step('minecraft:player', { kind: 'block', block: 1, muffled: true }), sameNames)
+            ).toEqual({ id: 'minecraft:block.stone.step', source: 'player', volume: 0.05, pitch: 0.8 });
+        });
+
+        it("plays an entity's own event at the block's step volume, as a horse's hooves on wood", () => {
+            const hooves = {
+                kind: 'block',
+                block: 1,
+                muffled: false,
+                event: 'minecraft:entity.horse.step_wood'
+            } as const;
+            expect(javaSoundOf(step('minecraft:horse', hooves), sameNames)).toEqual({
+                id: 'minecraft:entity.horse.step_wood',
+                source: 'neutral',
+                volume: 0.15,
+                pitch: 1
+            });
+        });
+
+        it("plays an entity's own step as it names it, and nothing for an event the release lacks", () => {
+            const own = { kind: 'own', event: 'minecraft:entity.zombie.step', volume: 0.15, pitch: 1 } as const;
+            expect(javaSoundOf(step('minecraft:zombie', own), sameNames)).toEqual({
+                id: 'minecraft:entity.zombie.step',
+                source: 'hostile',
+                volume: 0.15,
+                pitch: 1
+            });
+            expect(
+                javaSoundOf(step('minecraft:zombie', { ...own, event: 'minecraft:entity.zombie.tiptoe' }), sameNames)
+            ).toBeUndefined();
         });
     });
 
