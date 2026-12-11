@@ -8,8 +8,8 @@
     "family": "scripting.ui",
     "scenario": "data-driven-forms",
     "server": {
-        "protocolVersion": 2225,
-        "serverVersion": "1.26.60.6"
+        "protocolVersion": 2259,
+        "serverVersion": "1.26.70.3"
     },
     "observations": [
         {
@@ -256,393 +256,1232 @@
     ],
     "client": [
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_157019772",
-            "updateCount": 1,
-            "value": {
-                "closeButton": {
-                    "button_visible": true,
-                    "label": "Close",
-                    "onClick": 0,
-                    "visible": true
-                },
-                "layout": {
-                    "0": {
-                        "header_visible": true,
-                        "text": "A header",
-                        "visible": true
-                    },
-                    "1": {
-                        "label_visible": true,
-                        "text": {
-                            "rawtext": [
-                                {
-                                    "translate": "gui.ok"
-                                }
-                            ]
-                        },
-                        "visible": true
-                    },
-                    "2": {
-                        "divider_visible": true,
-                        "visible": true
-                    },
-                    "3": {
-                        "spacer_visible": true,
-                        "visible": true
-                    },
-                    "4": {
-                        "button_visible": true,
-                        "label": "Press",
-                        "onClick": 0,
-                        "tooltip": "tip",
-                        "visible": true
-                    },
-                    "5": {
-                        "button_visible": true,
-                        "disabled": true,
-                        "label": {
-                            "rawtext": [
-                                {
-                                    "text": "Raw"
-                                }
-                            ]
-                        },
-                        "onClick": 0,
-                        "visible": true
-                    },
-                    "6": {
-                        "description": "flip",
-                        "label": "On",
-                        "toggle_visible": true,
-                        "toggled": true,
-                        "visible": true
-                    },
-                    "7": {
-                        "label": "Amount",
-                        "maxValue": 10,
-                        "minValue": 0,
-                        "slider_visible": true,
-                        "step": 2,
-                        "value": 3,
-                        "visible": true
-                    },
-                    "8": {
-                        "dropdown_visible": true,
-                        "items": {
-                            "0": {
-                                "label": "a",
-                                "value": 0
-                            },
-                            "1": {
-                                "description": "bee",
-                                "label": "b",
-                                "value": 1
-                            },
-                            "length": {
-                                "$int64": "2"
-                            }
-                        },
-                        "label": "Pick",
-                        "value": 1,
-                        "visible": true
-                    },
-                    "9": {
-                        "description": "your name",
-                        "label": "Name",
-                        "text": "Steve",
-                        "textfield_visible": true,
-                        "visible": true
-                    },
-                    "length": {
-                        "$int64": "10"
-                    }
-                },
-                "style_id": "modalForm",
-                "title": "Bound title"
-            }
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.title",
+            "value": "Bound title",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.top_close_button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout.length",
+            "value": 10,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[0].header_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[0].text",
+            "value": "A header",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[0].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[1].label_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[1].text.__is_object",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[1].text",
+            "value": "{\"rawtext\":[{\"translate\":\"gui.ok\"}]}\n",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[1].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[2].divider_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[2].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[3].spacer_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[3].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[4].button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[4].label",
+            "value": "Press",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[4].onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[4].tooltip",
+            "value": "tip",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[4].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[5].button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[5].label.__is_object",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[5].label",
+            "value": "{\"rawtext\":[{\"text\":\"Raw\"}]}\n",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[5].onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[5].disabled",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[5].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[6].toggle_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[6].label",
+            "value": "On",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[6].toggled",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[6].description",
+            "value": "flip",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[6].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[7].slider_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[7].label",
+            "value": "Amount",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[7].value",
+            "value": 3,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[7].minValue",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[7].maxValue",
+            "value": 10,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[7].step",
+            "value": 2,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[7].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[8].items.__is_array",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[8].items",
+            "value": "[{\"value\":0.0,\"label\":\"a\"},{\"description\":\"bee\",\"value\":1.0,\"label\":\"b\"}]",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[8].dropdown_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[8].label",
+            "value": "Pick",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[8].value",
+            "value": 1,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[8].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[9].textfield_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[9].label",
+            "value": "Name",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[9].text",
+            "value": "Steve",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[9].description",
+            "value": "your name",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[9].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.closeButton.button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.closeButton.label",
+            "value": "Close",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.closeButton.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.closeButton.visible",
+            "value": true,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:custom_form",
             "formId": 1,
-            "instance": 157019772
+            "instance": 2207456619
         },
         {
-            "packet": "DataStoreUpdate",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_157019772",
-            "path": "title",
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.title",
             "value": "Changed title",
-            "propertyUpdateCount": 1,
-            "pathUpdateCount": 1
+            "updateCount": 2
         },
         {
-            "packet": "DataStoreUpdate",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_157019772",
-            "path": "layout[7].value",
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[7].value",
             "value": 4,
-            "propertyUpdateCount": 1,
-            "pathUpdateCount": 2
+            "updateCount": 3
         },
         {
             "packet": "CloseScreen",
             "formId": 1
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_157019772",
-            "updateCount": 2,
-            "value": null
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.closeButton.visible"
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_4223365310",
-            "updateCount": 1,
-            "value": {
-                "closeButton": {
-                    "button_visible": true,
-                    "label": "Close",
-                    "onClick": 0,
-                    "visible": false
-                },
-                "layout": {
-                    "0": {
-                        "label_visible": true,
-                        "text": "l",
-                        "visible": true
-                    },
-                    "1": {
-                        "header_visible": true,
-                        "text": "h",
-                        "visible": true
-                    },
-                    "2": {
-                        "button_visible": true,
-                        "label": "b",
-                        "onClick": 0,
-                        "visible": true
-                    },
-                    "3": {
-                        "label": "t",
-                        "toggle_visible": true,
-                        "toggled": false,
-                        "visible": true
-                    },
-                    "4": {
-                        "label": "s",
-                        "maxValue": 9,
-                        "minValue": 1,
-                        "slider_visible": true,
-                        "step": 1,
-                        "value": 5,
-                        "visible": true
-                    },
-                    "5": {
-                        "dropdown_visible": true,
-                        "items": {
-                            "0": {
-                                "label": "x",
-                                "value": 5
-                            },
-                            "length": {
-                                "$int64": "1"
-                            }
-                        },
-                        "label": "d",
-                        "value": 5,
-                        "visible": true
-                    },
-                    "6": {
-                        "label": "f",
-                        "text": "",
-                        "textfield_visible": true,
-                        "visible": true
-                    },
-                    "7": {
-                        "divider_visible": true,
-                        "visible": true
-                    },
-                    "8": {
-                        "spacer_visible": true,
-                        "visible": true
-                    },
-                    "length": {
-                        "$int64": "9"
-                    }
-                },
-                "style_id": "modalForm",
-                "title": "Defaults"
-            }
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.closeButton.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.closeButton.button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[9].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[9].text"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[8].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[8].value"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[7].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[7].step"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[8].dropdown_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[7].minValue"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[7].value"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[9].label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[6].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[6].description"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[2].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[8].items"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[7].maxValue"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[6].label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[9].description"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[1].label_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[5].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[7].slider_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[5].disabled"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[4].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[4].label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[7].label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[4].button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[5].label.__is_object"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.closeButton.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.top_close_button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[0].text"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[5].button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[3].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[1].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.title"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[5].label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[4].tooltip"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[8].items.__is_array"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[4].onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[5].onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[3].spacer_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[8].label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[1].text"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[9].textfield_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[6].toggle_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[0].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[1].text.__is_object"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[0].header_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[6].toggled"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.style_id"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout.length"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2207456619.layout[2].divider_visible"
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.title",
+            "value": "Defaults",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.top_close_button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout.length",
+            "value": 9,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[0].label_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[0].text",
+            "value": "l",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[0].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[1].header_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[1].text",
+            "value": "h",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[1].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[2].button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[2].label",
+            "value": "b",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[2].onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[2].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[3].toggle_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[3].label",
+            "value": "t",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[3].toggled",
+            "value": false,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[3].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[4].slider_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[4].label",
+            "value": "s",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[4].value",
+            "value": 5,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[4].minValue",
+            "value": 1,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[4].maxValue",
+            "value": 9,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[4].step",
+            "value": 1,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[4].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[5].items.__is_array",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[5].items",
+            "value": "[{\"value\":5.0,\"label\":\"x\"}]",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[5].dropdown_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[5].label",
+            "value": "d",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[5].value",
+            "value": 5,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[5].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[6].textfield_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[6].label",
+            "value": "f",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[6].text",
+            "value": "",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[6].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[7].divider_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[7].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[8].spacer_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[8].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.closeButton.button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.closeButton.label",
+            "value": "Close",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.closeButton.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1719588738.closeButton.visible",
+            "value": false,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:custom_form",
             "formId": 2,
-            "instance": 4223365310
+            "instance": 1719588738
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_4223365310",
-            "updateCount": 2,
-            "value": null
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[8].spacer_visible"
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_1896293521",
-            "updateCount": 1,
-            "value": {
-                "closeButton": {
-                    "button_visible": true,
-                    "label": "Close",
-                    "onClick": 0,
-                    "visible": false
-                },
-                "layout": {
-                    "0": {
-                        "label_visible": true,
-                        "text": "label a",
-                        "visible": true
-                    },
-                    "1": {
-                        "button_visible": true,
-                        "disabled": false,
-                        "label": "b",
-                        "onClick": 0,
-                        "tooltip": "tip a",
-                        "visible": true
-                    },
-                    "2": {
-                        "label": "s",
-                        "maxValue": 5,
-                        "minValue": 0,
-                        "slider_visible": true,
-                        "step": 1,
-                        "value": 2,
-                        "visible": true
-                    },
-                    "3": {
-                        "dropdown_visible": true,
-                        "items": {
-                            "0": {
-                                "description": "tip a",
-                                "label": "label a",
-                                "value": 0
-                            },
-                            "length": {
-                                "$int64": "1"
-                            }
-                        },
-                        "label": "d",
-                        "value": 2,
-                        "visible": true
-                    },
-                    "length": {
-                        "$int64": "4"
-                    }
-                },
-                "style_id": "modalForm",
-                "title": {
-                    "rawtext": [
-                        {
-                            "text": "A"
-                        }
-                    ]
-                }
-            }
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[7].visible"
         },
         {
-            "packet": "DataStoreUpdate",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_1896293521",
-            "path": "title",
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[7].divider_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[5].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.closeButton.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[5].value"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[5].label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[5].dropdown_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[5].items"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[5].items.__is_array"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[4].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[4].step"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[6].text"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[4].maxValue"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[4].slider_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.closeButton.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[0].text"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[3].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[4].label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[3].toggle_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[4].minValue"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.style_id"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[2].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[6].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[2].onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[6].label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[2].label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[1].text"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[4].value"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[6].textfield_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[3].toggled"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[0].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[2].button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[3].label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.top_close_button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.closeButton.button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[8].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[1].header_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.closeButton.visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout.length"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[0].label_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.layout[1].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1719588738.title"
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.title.__is_object",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.title",
             "value": "{\"rawtext\":[{\"text\":\"A\"}]}\n",
-            "propertyUpdateCount": 1,
-            "pathUpdateCount": 1
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.top_close_button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout.length",
+            "value": 4,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[0].label_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[0].text",
+            "value": "label a",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[0].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[1].button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[1].label",
+            "value": "b",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[1].onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[1].tooltip",
+            "value": "tip a",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[1].disabled",
+            "value": false,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[1].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[2].slider_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[2].label",
+            "value": "s",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[2].value",
+            "value": 2,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[2].minValue",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[2].maxValue",
+            "value": 5,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[2].step",
+            "value": 1,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[2].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[3].items.__is_array",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[3].items",
+            "value": "[{\"description\":\"tip a\",\"value\":0.0,\"label\":\"label a\"}]",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[3].dropdown_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[3].label",
+            "value": "d",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[3].value",
+            "value": 2,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[3].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.closeButton.button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.closeButton.label",
+            "value": "Close",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.closeButton.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.closeButton.visible",
+            "value": false,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:custom_form",
             "formId": 3,
-            "instance": 1896293521
+            "instance": 2009740649
         },
         {
-            "packet": "DataStoreUpdate",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_1896293521",
-            "path": "layout[0].visible",
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[0].visible",
             "value": false,
-            "propertyUpdateCount": 1,
-            "pathUpdateCount": 1
+            "updateCount": 2
         },
         {
-            "packet": "DataStoreUpdate",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_1896293521",
-            "path": "layout[1].visible",
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[1].visible",
             "value": false,
-            "propertyUpdateCount": 1,
-            "pathUpdateCount": 1
+            "updateCount": 2
         },
         {
-            "packet": "DataStoreUpdate",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_1896293521",
-            "path": "layout[1].disabled",
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[1].disabled",
             "value": true,
-            "propertyUpdateCount": 1,
-            "pathUpdateCount": 1
+            "updateCount": 2
         },
         {
-            "packet": "DataStoreUpdate",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_1896293521",
-            "path": "layout[1].tooltip",
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[1].tooltip",
             "value": "tip b",
-            "propertyUpdateCount": 1,
-            "pathUpdateCount": 1
+            "updateCount": 2
         },
         {
-            "packet": "DataStoreUpdate",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_1896293521",
-            "path": "layout[2].step",
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[2].step",
             "value": 3,
-            "propertyUpdateCount": 1,
-            "pathUpdateCount": 1
+            "updateCount": 2
         },
         {
-            "packet": "DataStoreUpdate",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_1896293521",
-            "path": "layout[2].maxValue",
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[2].maxValue",
             "value": 9,
-            "propertyUpdateCount": 1,
-            "pathUpdateCount": 1
+            "updateCount": 2
         },
         {
-            "packet": "DataStoreUpdate",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_1896293521",
-            "path": "title",
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.title",
             "value": "{\"rawtext\":[{\"text\":\"B\"}]}\n",
-            "propertyUpdateCount": 1,
-            "pathUpdateCount": 2
+            "updateCount": 2
         },
         {
-            "packet": "DataStoreUpdate",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_1896293521",
-            "path": "layout[0].text",
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[0].text",
             "value": "label b",
-            "propertyUpdateCount": 1,
-            "pathUpdateCount": 1
+            "updateCount": 2
         },
         {
             "packet": "CloseScreen",
@@ -653,472 +1492,1586 @@
             "formId": 3
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_1896293521",
-            "updateCount": 2,
-            "value": null
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.closeButton.visible"
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_3673882970",
-            "updateCount": 1,
-            "value": {
-                "closeButton": {
-                    "button_visible": true,
-                    "label": "Close",
-                    "onClick": 0,
-                    "visible": false
-                },
-                "layout": {
-                    "0": {
-                        "image_pack": "vanilla",
-                        "image_src": "textures/items/bread",
-                        "image_visible": true,
-                        "image_width": 1,
-                        "visible": true
-                    },
-                    "1": {
-                        "image_clickable": true,
-                        "image_onClick": 0,
-                        "image_pack": "vanilla",
-                        "image_src": "textures/items/apple",
-                        "image_tooltip": "an apple",
-                        "image_visible": true,
-                        "image_width": 20,
-                        "visible": true
-                    },
-                    "length": {
-                        "$int64": "2"
-                    }
-                },
-                "style_id": "modalForm",
-                "title": "Images"
-            }
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.closeButton.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.closeButton.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[3].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[3].value"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[3].label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.top_close_button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[3].items.__is_array"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[2].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[2].maxValue"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[2].label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[1].onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[0].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[1].disabled"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.closeButton.button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout.length"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[1].label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[2].slider_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[1].tooltip"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[1].button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[0].label_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[3].items"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[2].minValue"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[1].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.title"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.style_id"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[3].dropdown_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.title.__is_object"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[2].step"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[2].value"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2009740649.layout[0].text"
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.title",
+            "value": "Images",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.top_close_button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.layout.length",
+            "value": 2,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.layout[0].image_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.layout[0].image_src",
+            "value": "textures/items/bread",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.layout[0].image_pack",
+            "value": "vanilla",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.layout[0].image_width",
+            "value": 1,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.layout[0].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].image_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].image_src",
+            "value": "textures/items/apple",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].image_pack",
+            "value": "vanilla",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].image_width",
+            "value": 20,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].image_tooltip",
+            "value": "an apple",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].image_onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].image_clickable",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.closeButton.button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.closeButton.label",
+            "value": "Close",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.closeButton.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.closeButton.visible",
+            "value": false,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:custom_form",
             "formId": 4,
-            "instance": 3673882970
+            "instance": 488254259
         },
         {
-            "packet": "DataStoreUpdate",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_3673882970",
-            "path": "layout[1].image_src",
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].image_src",
             "value": "textures/items/carrot",
-            "propertyUpdateCount": 1,
-            "pathUpdateCount": 1
+            "updateCount": 2
         },
         {
-            "packet": "DataStoreUpdate",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_3673882970",
-            "path": "layout[1].image_width",
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].image_width",
             "value": 40,
-            "propertyUpdateCount": 1,
-            "pathUpdateCount": 1
+            "updateCount": 2
         },
         {
             "packet": "CloseScreen",
             "formId": 4
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_3673882970",
-            "updateCount": 2,
-            "value": null
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.closeButton.button_visible"
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_2807887435",
-            "updateCount": 1,
-            "value": {
-                "closeButton": {
-                    "button_visible": true,
-                    "label": "Close",
-                    "onClick": 0,
-                    "visible": false
-                },
-                "layout": {
-                    "0": {
-                        "button_visible": true,
-                        "label": "x",
-                        "onClick": 0,
-                        "visible": true
-                    },
-                    "length": {
-                        "$int64": "1"
-                    }
-                },
-                "style_id": "modalForm",
-                "title": "Client closes"
-            }
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].image_clickable"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.closeButton.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].image_onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].image_tooltip"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].image_width"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].image_pack"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.layout[0].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].image_src"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.layout[0].image_pack"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.layout[0].image_src"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.top_close_button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.layout[0].image_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.style_id"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.layout.length"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.closeButton.visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.layout[1].image_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.layout[0].image_width"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.closeButton.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_488254259.title"
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4080949697.title",
+            "value": "Client closes",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4080949697.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4080949697.top_close_button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4080949697.layout.length",
+            "value": 1,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4080949697.layout[0].button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4080949697.layout[0].label",
+            "value": "x",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4080949697.layout[0].onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4080949697.layout[0].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4080949697.closeButton.button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4080949697.closeButton.label",
+            "value": "Close",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4080949697.closeButton.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4080949697.closeButton.visible",
+            "value": false,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:custom_form",
             "formId": 5,
-            "instance": 2807887435
+            "instance": 4080949697
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_2807887435",
-            "updateCount": 2,
-            "value": null
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_4080949697.closeButton.visible"
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_4123852105",
-            "updateCount": 1,
-            "value": {
-                "closeButton": {
-                    "button_visible": true,
-                    "label": "Close",
-                    "onClick": 0,
-                    "visible": true
-                },
-                "layout": {
-                    "length": {
-                        "$int64": "0"
-                    }
-                },
-                "style_id": "modalForm",
-                "title": "Close button"
-            }
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_4080949697.layout[0].button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_4080949697.closeButton.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_4080949697.top_close_button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_4080949697.layout[0].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_4080949697.layout[0].label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_4080949697.layout[0].onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_4080949697.closeButton.button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_4080949697.layout.length"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_4080949697.style_id"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_4080949697.closeButton.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_4080949697.title"
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2055864859.title",
+            "value": "Close button",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2055864859.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2055864859.top_close_button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2055864859.layout.length",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2055864859.closeButton.button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2055864859.closeButton.label",
+            "value": "Close",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2055864859.closeButton.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_2055864859.closeButton.visible",
+            "value": true,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:custom_form",
             "formId": 6,
-            "instance": 4123852105
+            "instance": 2055864859
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_4123852105",
-            "updateCount": 2,
-            "value": null
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2055864859.closeButton.onClick"
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_3828669555",
-            "updateCount": 1,
-            "value": {
-                "closeButton": {
-                    "button_visible": true,
-                    "label": "Close",
-                    "onClick": 0,
-                    "visible": false
-                },
-                "layout": {
-                    "0": {
-                        "label_visible": true,
-                        "text": "l",
-                        "visible": true
-                    },
-                    "length": {
-                        "$int64": "1"
-                    }
-                },
-                "style_id": "modalForm",
-                "title": "Busy"
-            }
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2055864859.closeButton.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2055864859.title"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2055864859.closeButton.button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2055864859.layout.length"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2055864859.top_close_button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2055864859.closeButton.visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_2055864859.style_id"
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_199067538.title",
+            "value": "Busy",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_199067538.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_199067538.top_close_button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_199067538.layout.length",
+            "value": 1,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_199067538.layout[0].label_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_199067538.layout[0].text",
+            "value": "l",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_199067538.layout[0].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_199067538.closeButton.button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_199067538.closeButton.label",
+            "value": "Close",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_199067538.closeButton.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_199067538.closeButton.visible",
+            "value": false,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:custom_form",
             "formId": 7,
-            "instance": 3828669555
+            "instance": 199067538
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_3828669555",
-            "updateCount": 2,
-            "value": null
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_199067538.closeButton.visible"
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_164689230",
-            "updateCount": 1,
-            "value": {
-                "closeButton": {
-                    "button_visible": true,
-                    "label": "Close",
-                    "onClick": 0,
-                    "visible": false
-                },
-                "layout": {
-                    "0": {
-                        "label_visible": true,
-                        "text": "l",
-                        "visible": true
-                    },
-                    "length": {
-                        "$int64": "1"
-                    }
-                },
-                "style_id": "modalForm",
-                "title": "Invalid"
-            }
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_199067538.closeButton.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_199067538.closeButton.button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_199067538.layout[0].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_199067538.layout[0].label_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_199067538.layout.length"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_199067538.layout[0].text"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_199067538.style_id"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_199067538.top_close_button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_199067538.closeButton.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_199067538.title"
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1534703941.title",
+            "value": "Invalid",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1534703941.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1534703941.top_close_button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1534703941.layout.length",
+            "value": 1,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1534703941.layout[0].label_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1534703941.layout[0].text",
+            "value": "l",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1534703941.layout[0].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1534703941.closeButton.button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1534703941.closeButton.label",
+            "value": "Close",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1534703941.closeButton.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1534703941.closeButton.visible",
+            "value": false,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:custom_form",
             "formId": 8,
-            "instance": 164689230
+            "instance": 1534703941
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_164689230",
-            "updateCount": 2,
-            "value": null
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1534703941.closeButton.visible"
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_4191242507",
-            "updateCount": 1,
-            "value": {
-                "closeButton": {
-                    "button_visible": true,
-                    "label": "Close",
-                    "onClick": 0,
-                    "visible": false
-                },
-                "layout": {
-                    "0": {
-                        "label_visible": true,
-                        "text": "l",
-                        "visible": true
-                    },
-                    "length": {
-                        "$int64": "1"
-                    }
-                },
-                "style_id": "modalForm",
-                "title": "Every screen"
-            }
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1534703941.closeButton.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1534703941.closeButton.button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1534703941.layout[0].text"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1534703941.title"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1534703941.layout.length"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1534703941.closeButton.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1534703941.top_close_button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1534703941.layout[0].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1534703941.style_id"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_1534703941.layout[0].label_visible"
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_887149312.title",
+            "value": "Every screen",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_887149312.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_887149312.top_close_button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_887149312.layout.length",
+            "value": 1,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_887149312.layout[0].label_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_887149312.layout[0].text",
+            "value": "l",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_887149312.layout[0].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_887149312.closeButton.button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_887149312.closeButton.label",
+            "value": "Close",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_887149312.closeButton.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_887149312.closeButton.visible",
+            "value": false,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:custom_form",
             "formId": 9,
-            "instance": 4191242507
+            "instance": 887149312
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_4191242507",
-            "updateCount": 2,
-            "value": null
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_887149312.closeButton.onClick"
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "message_box_data_586751814",
-            "updateCount": 1,
-            "value": {
-                "body": "Pick one",
-                "button1": {
-                    "label": "Yes",
-                    "onClick": 0,
-                    "tooltip": "tip yes",
-                    "visible": true
-                },
-                "button2": {
-                    "label": "No",
-                    "onClick": 0,
-                    "visible": true
-                },
-                "button3": {
-                    "label": "",
-                    "onClick": 0,
-                    "visible": false
-                },
-                "is_horizontal": false,
-                "is_vertical": true,
-                "style_id": "modalForm",
-                "title": "Message"
-            }
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_887149312.closeButton.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_887149312.closeButton.button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_887149312.layout[0].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_887149312.layout.length"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_887149312.top_close_button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_887149312.layout[0].text"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_887149312.style_id"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_887149312.layout[0].label_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_887149312.closeButton.visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_887149312.title"
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_1590716028.title",
+            "value": "Message",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_1590716028.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_1590716028.body",
+            "value": "Pick one",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_1590716028.is_horizontal",
+            "value": false,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_1590716028.is_vertical",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_1590716028.button1.label",
+            "value": "Yes",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_1590716028.button1.tooltip",
+            "value": "tip yes",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_1590716028.button1.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_1590716028.button1.visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_1590716028.button2.label",
+            "value": "No",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_1590716028.button2.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_1590716028.button2.visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_1590716028.button3.label",
+            "value": "",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_1590716028.button3.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_1590716028.button3.visible",
+            "value": false,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:message_box",
             "formId": 10,
-            "instance": 586751814
+            "instance": 1590716028
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "message_box_data_586751814",
-            "updateCount": 2,
-            "value": null
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_1590716028.button3.onClick"
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "message_box_data_2475673042",
-            "updateCount": 1,
-            "value": {
-                "body": "Pick one",
-                "button1": {
-                    "label": "Yes",
-                    "onClick": 0,
-                    "visible": true
-                },
-                "button2": {
-                    "label": "No",
-                    "onClick": 0,
-                    "visible": true
-                },
-                "button3": {
-                    "label": "",
-                    "onClick": 0,
-                    "visible": false
-                },
-                "is_horizontal": false,
-                "is_vertical": true,
-                "style_id": "modalForm",
-                "title": "Message"
-            }
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_1590716028.button2.visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_1590716028.button3.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_1590716028.button1.visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_1590716028.button1.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_1590716028.button2.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_1590716028.button3.visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_1590716028.button2.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_1590716028.button1.tooltip"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_1590716028.button1.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_1590716028.body"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_1590716028.is_vertical"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_1590716028.is_horizontal"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_1590716028.style_id"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_1590716028.title"
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3199740438.title",
+            "value": "Message",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3199740438.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3199740438.body",
+            "value": "Pick one",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3199740438.is_horizontal",
+            "value": false,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3199740438.is_vertical",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3199740438.button1.label",
+            "value": "Yes",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3199740438.button1.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3199740438.button1.visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3199740438.button2.label",
+            "value": "No",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3199740438.button2.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3199740438.button2.visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3199740438.button3.label",
+            "value": "",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3199740438.button3.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3199740438.button3.visible",
+            "value": false,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:message_box",
             "formId": 11,
-            "instance": 2475673042
+            "instance": 3199740438
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "message_box_data_2475673042",
-            "updateCount": 2,
-            "value": null
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3199740438.button3.visible"
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "message_box_data_3614609119",
-            "updateCount": 1,
-            "value": {
-                "body": "",
-                "button1": {
-                    "label": "",
-                    "onClick": 0,
-                    "visible": true
-                },
-                "button2": {
-                    "label": "",
-                    "onClick": 0,
-                    "visible": true
-                },
-                "button3": {
-                    "label": "",
-                    "onClick": 0,
-                    "visible": false
-                },
-                "is_horizontal": false,
-                "is_vertical": true,
-                "style_id": "modalForm",
-                "title": "Empty"
-            }
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3199740438.button3.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3199740438.style_id"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3199740438.button2.visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3199740438.button1.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3199740438.button2.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3199740438.button2.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3199740438.button1.visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3199740438.button1.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3199740438.is_horizontal"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3199740438.is_vertical"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3199740438.title"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3199740438.button3.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3199740438.body"
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_455780065.title",
+            "value": "Empty",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_455780065.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_455780065.body",
+            "value": "",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_455780065.is_horizontal",
+            "value": false,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_455780065.is_vertical",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_455780065.button1.label",
+            "value": "",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_455780065.button1.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_455780065.button1.visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_455780065.button2.label",
+            "value": "",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_455780065.button2.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_455780065.button2.visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_455780065.button3.label",
+            "value": "",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_455780065.button3.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_455780065.button3.visible",
+            "value": false,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:message_box",
             "formId": 12,
-            "instance": 3614609119
+            "instance": 455780065
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "message_box_data_3614609119",
-            "updateCount": 2,
-            "value": null
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_455780065.button3.onClick"
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "message_box_data_2854909752",
-            "updateCount": 1,
-            "value": {
-                "body": "b",
-                "button1": {
-                    "label": "",
-                    "onClick": 0,
-                    "visible": true
-                },
-                "button2": {
-                    "label": "",
-                    "onClick": 0,
-                    "visible": true
-                },
-                "button3": {
-                    "label": "",
-                    "onClick": 0,
-                    "visible": false
-                },
-                "is_horizontal": false,
-                "is_vertical": true,
-                "style_id": "modalForm",
-                "title": "Busy"
-            }
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_455780065.button3.visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_455780065.button3.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_455780065.button2.visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_455780065.is_vertical"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_455780065.button1.visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_455780065.button2.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_455780065.button1.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_455780065.button1.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_455780065.is_horizontal"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_455780065.body"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_455780065.style_id"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_455780065.button2.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_455780065.title"
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3706516158.title",
+            "value": "Busy",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3706516158.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3706516158.body",
+            "value": "b",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3706516158.is_horizontal",
+            "value": false,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3706516158.is_vertical",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3706516158.button1.label",
+            "value": "",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3706516158.button1.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3706516158.button1.visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3706516158.button2.label",
+            "value": "",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3706516158.button2.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3706516158.button2.visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3706516158.button3.label",
+            "value": "",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3706516158.button3.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.message_box_data_3706516158.button3.visible",
+            "value": false,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:message_box",
             "formId": 13,
-            "instance": 2854909752
+            "instance": 3706516158
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "message_box_data_2854909752",
-            "updateCount": 2,
-            "value": null
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3706516158.button3.visible"
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_3611437101",
-            "updateCount": 1,
-            "value": {
-                "closeButton": {
-                    "button_visible": true,
-                    "label": "Close",
-                    "onClick": 0,
-                    "visible": false
-                },
-                "layout": {
-                    "0": {
-                        "label_visible": true,
-                        "text": "x",
-                        "visible": true
-                    },
-                    "length": {
-                        "$int64": "1"
-                    }
-                },
-                "style_id": "modalForm",
-                "title": "Untouched"
-            }
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3706516158.is_vertical"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3706516158.button2.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3706516158.button2.visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3706516158.button3.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3706516158.button1.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3706516158.button1.visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3706516158.button2.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3706516158.button1.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3706516158.button3.onClick"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3706516158.body"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3706516158.is_horizontal"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3706516158.style_id"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.message_box_data_3706516158.title"
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_675303793.title",
+            "value": "Untouched",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_675303793.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_675303793.top_close_button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_675303793.layout.length",
+            "value": 1,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_675303793.layout[0].label_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_675303793.layout[0].text",
+            "value": "x",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_675303793.layout[0].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_675303793.closeButton.button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_675303793.closeButton.label",
+            "value": "Close",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_675303793.closeButton.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_675303793.closeButton.visible",
+            "value": false,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:custom_form",
             "formId": 14,
-            "instance": 3611437101
+            "instance": 675303793
         },
         {
             "packet": "ClientboundCloseForm"
@@ -1128,111 +3081,268 @@
             "formId": 14
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_3611437101",
-            "updateCount": 2,
-            "value": null
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_675303793.closeButton.onClick"
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_790460320",
-            "updateCount": 1,
-            "value": {
-                "closeButton": {
-                    "button_visible": true,
-                    "label": "Close",
-                    "onClick": 0,
-                    "visible": false
-                },
-                "layout": {
-                    "0": {
-                        "label_visible": true,
-                        "text": "x",
-                        "visible": true
-                    },
-                    "length": {
-                        "$int64": "1"
-                    }
-                },
-                "style_id": "modalForm",
-                "title": "Unacknowledged"
-            }
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_675303793.closeButton.button_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_675303793.layout[0].visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_675303793.closeButton.visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_675303793.closeButton.label"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_675303793.layout[0].text"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_675303793.style_id"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_675303793.layout.length"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_675303793.title"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_675303793.layout[0].label_visible"
+        },
+        {
+            "packet": "DataStoreVariableRemoval",
+            "variableName": "minecraft.custom_form_data_675303793.top_close_button_visible"
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1041484149.title",
+            "value": "Unacknowledged",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1041484149.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1041484149.top_close_button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1041484149.layout.length",
+            "value": 1,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1041484149.layout[0].label_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1041484149.layout[0].text",
+            "value": "x",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1041484149.layout[0].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1041484149.closeButton.button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1041484149.closeButton.label",
+            "value": "Close",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1041484149.closeButton.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_1041484149.closeButton.visible",
+            "value": false,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:custom_form",
             "formId": 15,
-            "instance": 790460320
+            "instance": 1041484149
         },
         {
             "packet": "CloseScreen",
             "formId": 15
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_2199490304",
-            "updateCount": 1,
-            "value": {
-                "closeButton": {
-                    "button_visible": true,
-                    "label": "Close",
-                    "onClick": 0,
-                    "visible": false
-                },
-                "layout": {
-                    "0": {
-                        "label_visible": true,
-                        "text": "x",
-                        "visible": true
-                    },
-                    "length": {
-                        "$int64": "1"
-                    }
-                },
-                "style_id": "modalForm",
-                "title": "Second"
-            }
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4214190343.title",
+            "value": "Second",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4214190343.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4214190343.top_close_button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4214190343.layout.length",
+            "value": 1,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4214190343.layout[0].label_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4214190343.layout[0].text",
+            "value": "x",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4214190343.layout[0].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4214190343.closeButton.button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4214190343.closeButton.label",
+            "value": "Close",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4214190343.closeButton.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_4214190343.closeButton.visible",
+            "value": false,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:custom_form",
             "formId": 16,
-            "instance": 2199490304
+            "instance": 4214190343
         },
         {
-            "packet": "DataStoreChange",
-            "dataStore": "minecraft",
-            "property": "custom_form_data_466160054",
-            "updateCount": 1,
-            "value": {
-                "closeButton": {
-                    "button_visible": true,
-                    "label": "Close",
-                    "onClick": 0,
-                    "visible": false
-                },
-                "layout": {
-                    "0": {
-                        "label_visible": true,
-                        "text": "x",
-                        "visible": true
-                    },
-                    "length": {
-                        "$int64": "1"
-                    }
-                },
-                "style_id": "modalForm",
-                "title": "Goodbye"
-            }
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_455057831.title",
+            "value": "Goodbye",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_455057831.style_id",
+            "value": "modalForm",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_455057831.top_close_button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_455057831.layout.length",
+            "value": 1,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_455057831.layout[0].label_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_455057831.layout[0].text",
+            "value": "x",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_455057831.layout[0].visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_455057831.closeButton.button_visible",
+            "value": true,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_455057831.closeButton.label",
+            "value": "Close",
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_455057831.closeButton.onClick",
+            "value": 0,
+            "updateCount": 1
+        },
+        {
+            "packet": "DataStoreVariableChange",
+            "variableName": "minecraft.custom_form_data_455057831.closeButton.visible",
+            "value": false,
+            "updateCount": 1
         },
         {
             "packet": "ShowScreen",
             "screenId": "minecraft:custom_form",
             "formId": 17,
-            "instance": 466160054
+            "instance": 455057831
         }
     ]
 }
