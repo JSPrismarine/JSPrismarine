@@ -292,7 +292,11 @@ export const measureScenarioScope = (
             family,
             rows.filter((row) => row.difference !== undefined).map((row) => row.id)
         );
-        expect(verdict.unexpected).toEqual([]);
+        // Each unexpected row's own difference, so a failure in CI says what differed and not just where.
+        const differences = rows
+            .filter((row) => verdict.unexpected.includes(row.id))
+            .map((row) => `${row.id}: ${String(row.difference)}`);
+        expect(verdict.unexpected, differences.join('\n')).toEqual([]);
         expect(verdict.stale.filter(inScope)).toEqual([]);
         expect(gapKindMismatches(family, rows)).toEqual([]);
     }
