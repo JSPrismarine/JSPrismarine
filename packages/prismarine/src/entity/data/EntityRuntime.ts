@@ -21,7 +21,7 @@
  * `BrainMobDefinition.alsoRunsGoals` is for.
  */
 import type { EntitySpawnCause } from '../../events/entity/EntitySpawnEvent';
-import { legacy_item_aliases } from '@jsprismarine/bedrock-data';
+import { java_sounds, legacy_item_aliases } from '@jsprismarine/bedrock-data';
 import { javaDyeColorIndexOf } from '@jsprismarine/mapping';
 import { readsSince } from '@jsprismarine/packs/javaDataTarget';
 import type {
@@ -118,6 +118,8 @@ import type { Merchant, MerchantSnapshot } from '@jsprismarine/trading';
 import type { EntityView, ItemStack } from '@jsprismarine/predicates';
 
 import type { ContentEntity, ContentItemDrop } from '../../content/world/adapter';
+import { hasBlockTag, javaBlocksOf } from '../../content/world/blockTags';
+import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import { leashSnapDistance } from './leash';
 import {
     BLOCK_DROPS,
@@ -203,6 +205,8 @@ import type { FlappingHost } from './flapping';
 import type { MobBlockHost } from './mobBlockRules';
 import { BREAK_BLOCKS_COMPONENT, breakLeaves, leaveTrail } from './mobBlockRules';
 import { FLAP_EVENT, updateFlapping } from './flapping';
+import type { SteppingHost, SteppingMove } from './stepping';
+import { mobStepsAloud, playerStepsAloud, updateStepping } from './stepping';
 import { isCushion, updateCushion } from './cushionFire';
 import type { EntityFacts } from './facts';
 import {
@@ -1155,6 +1159,21 @@ export class EntityRuntime implements EntityScene {
         },
         isPassenger: (entity) => this.rides.vehicleOf(entity.id) !== undefined,
         emit: (entity) => this.world.effects.emitGameEvent(FLAP_EVENT, blockPositionOf(entity.position), entity.id)
+    };
+    /** What a walking body's steps read and where they go. */
+    private readonly steppingHost: SteppingHost = {
+        blockAt: (at) => this.world.blocks.get(at),
+        inTag: (block, tag) => hasBlockTag(this.content(), block, tag) === true,
+        soundSetIn: (block, tag) => {
+            const { tags } = this.content();
+            return javaBlocksOf(block).some((name) => {
+                const set = java_sounds.blocks[name];
+                return set !== undefined && tags.includes('block_sound_set', tag, set);
+            });
+        },
+        // The network's runtime id, which a client's presenter reads, not the content palette's.
+        runtimeIdOf: (block) => BlockRuntimeIds.tryGetByState(block.identifier, block.states) ?? undefined,
+        step: (entity, sounds) => this.host.entityStep?.(entity.id, sounds)
     };
     /** The entities whose coast this tick ran into a wall, as Java's `horizontalCollision` records. */
     private readonly horizontalCollisions = new Set<number>();
@@ -3095,6 +3114,7 @@ export class EntityRuntime implements EntityScene {
         this.updateMedium(entity);
         if (!driven) this.updateGrounded(entity);
         updateFlapping(entity, from, this.flappingHost);
+        if (!driven) this.walk(entity, from);
         if (entity.instance.hasComponent(BREAK_BLOCKS_COMPONENT) && this.collidedHorizontally(entity))
             breakLeaves(entity, this.mobBlockHost);
         leaveTrail(entity, this.mobBlockHost);
@@ -4634,7 +4654,36 @@ export class EntityRuntime implements EntityScene {
         if (movement.onGround) entity.body.conditions.add('on_ground');
         else entity.body.conditions.delete('on_ground');
         this.playerSystems.moved(entity, from, wasOnGround);
+        this.walk(entity, from);
         return true;
+    }
+
+    /**
+     * Adds a body's move to its walk, which plays its steps, unless it rides something, its class
+     * moves without a sound, or it is a player flying, sneaking on the ground or in spectator mode,
+     * whose spectator body Java moves without `Entity.move`.
+     *
+     * @javaSee Entity.move
+     */
+    private walk(entity: DataEntity, from: EntityPosition): void {
+        const to = entity.position;
+        if (to.x === from.x && to.y === from.y && to.z === from.z) return;
+        if (this.rides.vehicleOf(entity.id) !== undefined) return;
+        if (!isJavaLivingEntity(entity.identifier, this.content().entities.javaStats)) return;
+        const onGround = entity.body.conditions.has('on_ground');
+        const { water, lava } = this.contentsOf(entity);
+        const move: SteppingMove = { entity, from, onGround, inWater: water, inLava: lava };
+        if (clientOwnsMovement(entity.identifier)) {
+            const components = this.playerSystems.componentsOf(entity);
+            if (components.get('abilities.gamemode') === Gametype.SPECTATOR) return;
+            const sneaking = components.get('movement.sneaking');
+            if (!playerStepsAloud({ flying: components.get('abilities.flying'), sneaking, onGround })) return;
+            // Java's `Player.updateSwimming`: a sprint with the body in water.
+            updateStepping(
+                { ...move, player: { sneaking, swimming: water && components.get('movement.sprinting') } },
+                this.steppingHost
+            );
+        } else if (mobStepsAloud(entity.identifier)) updateStepping(move, this.steppingHost);
     }
 
     /**

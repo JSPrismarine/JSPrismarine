@@ -42,7 +42,7 @@ import { EntityRuntime } from './EntityRuntime';
 import { EYE_OF_ENDER_SIGNAL_COMPONENT } from './eyeOfEnderSignals';
 import { HANGING_COMPONENT } from './hangingEntities';
 import type { ContentItemEntity, DamageCommit, EntityHostFacts, EntityWorldFacts } from './host';
-import type { DeathStage } from '../../world/changelog/ChangeEntry';
+import type { DeathStage, StepSound } from '../../world/changelog/ChangeEntry';
 import { PrismarineEntityErrors } from '@jsprismarine/errors/prismarine/entity';
 
 /**
@@ -495,6 +495,9 @@ export class TestEntityWorld {
     /** Every level sound event played as an entity's own, in order. */
     public readonly entitySounds: { id: number; event: LevelSoundEvent }[] = [];
 
+    /** Every step a walking entity played, in order. */
+    public readonly entitySteps: { id: number; sounds: readonly StepSound[] }[] = [];
+
     /** Entities whose death animation the host was asked to announce. */
     public readonly deathAnimations: number[] = [];
 
@@ -747,6 +750,7 @@ export class TestEntityWorld {
             villagerRaidEffect: (id, effect) => this.villagerRaidEffects.push({ id, effect }),
             attackSound: (id) => this.attackSounds.push(id),
             entitySound: (id, event) => void this.entitySounds.push({ id, event }),
+            entityStep: (id, sounds) => void this.entitySteps.push({ id, sounds }),
             startDeathAnimation: (id) => this.deathAnimations.push(id),
             showDeath: (id, stage) => this.deaths.push({ id, stage }),
             stepOn: (at, entity) => this.stepOns.push({ at, entity: entity.id }),
