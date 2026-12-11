@@ -19,7 +19,8 @@ import type { LevelView } from '@jsprismarine/predicates';
 import type { VillagerRaidEffect, VillagerRaidState } from '@jsprismarine/entity-brains';
 import type { StatusEffectInput } from '../StatusEffect';
 import type { PlayerMining } from '../playerComponents';
-import type { DeathStage } from '../../world/changelog/ChangeEntry';
+import type { DeathStage, StepSound } from '../../world/changelog/ChangeEntry';
+import type { WorldBorder } from '../../world/WorldBorder';
 import type { ShownPlayerEvent } from '../../player/presenter/SessionPresenter';
 import type { DataEntity } from './DataEntity';
 import type { DamageIntent } from './damagePipeline';
@@ -90,6 +91,11 @@ export interface PlayerHands {
 export interface EntityHostFacts {
     /** Every player in the dimension. */
     players(): readonly ContentEntity[];
+    /**
+     * The world border of the dimension, which hurts a player outside it. Left out, nothing is
+     * hurt for standing anywhere.
+     */
+    worldBorder?(): Pick<WorldBorder, 'damageAt'> | undefined;
     /** One player in the dimension by runtime id, when the host can index players directly. */
     playerById?(id: number): ContentEntity | undefined;
     /** A live player's full entity-filter view, or undefined when the player has left. */
@@ -248,6 +254,13 @@ export interface EntityHostFacts {
      * @param event - The level sound event.
      */
     entitySound?(id: number, event: LevelSoundEvent): void;
+    /**
+     * Plays a step a walking entity made, which only a Java client is sent: a Bedrock client
+     * works the steps out itself, and a player's own client plays its own.
+     * @param id - The entity's runtime id.
+     * @param sounds - The sounds the step plays.
+     */
+    entityStep?(id: number, sounds: readonly StepSound[]): void;
     /** Applies a data-defined melee effect to a live entity or player. */
     applyStatusEffect?(id: number, effect: StatusEffectInput): void;
     /** Applies an effect and reports whether its active state changed. */

@@ -22,6 +22,8 @@ import { attachProfiler, ServerProfiler } from '../profiling/ServerProfiler';
 import type GameRuleManager from './GameRuleManager';
 import BaseProvider from './providers/BaseProvider';
 import { QUIET_TICK_HEADER } from '../testing/tickHeader.test.helper';
+import { DEFAULT_WORLD_BORDER } from './WorldBorder';
+import type { WorldBorderSettings } from './WorldBorder';
 
 /**
  * The order a tick reports what happened in it.
@@ -37,7 +39,8 @@ const worldTicking = ({
     currentTick = 20,
     entities = [],
     blockAt = () => ({ name: 'minecraft:air', states: {} }),
-    travel
+    travel,
+    worldBorders
 }: {
     trackingInterval?: number;
     currentTick?: number;
@@ -46,6 +49,8 @@ const worldTicking = ({
     blockAt?: (x: number, y: number, z: number) => SystemBlock | undefined;
     /** The travel service the world reports portal contacts to. */
     travel?: DimensionTravel;
+    /** The world borders the save held, by dimension id. */
+    worldBorders?: Record<string, WorldBorderSettings>;
 } = {}) => {
     const calls: string[] = [];
 
@@ -104,7 +109,8 @@ const worldTicking = ({
             level: fakeLevel({
                 ticks: currentTick,
                 gameRules: stub<GameRuleManager>({ getGameRule: () => [true, true] as const }),
-                provider: stubOf(BaseProvider, { supportsChunkUnload: false })
+                provider: stubOf(BaseProvider, { supportsChunkUnload: false }),
+                ...(worldBorders === undefined ? {} : { worldBorders })
             })
         }),
         {
@@ -578,6 +584,18 @@ describe('world', () => {
             // A visibility pass hides what the replica no longer holds, so it follows the departures.
             expect(calls.indexOf('flushDepartures')).toBeLessThan(calls.indexOf('reconcile'));
         });
+    });
+});
+
+describe('world border', () => {
+    it('moves a change the save held on each tick, before anybody asks for the border', async () => {
+        const shrinking = { ...DEFAULT_WORLD_BORDER, size: 100, lerpTarget: 50, lerpTime: 10 };
+        const { world } = worldTicking({ worldBorders: { 'minecraft:overworld': shrinking } });
+
+        for (let tick = 1; tick <= 4; tick += 1) await world.update(tick);
+
+        // A first joiner is shown the border four ticks into its change, not where it started.
+        expect(world.getWorldBorder().shown()).toMatchObject({ size: 80, lerpTarget: 50, lerpTime: 6 });
     });
 });
 

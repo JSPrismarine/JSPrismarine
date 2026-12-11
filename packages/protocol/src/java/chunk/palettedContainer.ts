@@ -10,11 +10,12 @@
 import type BinaryStream from '@jsprismarine/binaryutils';
 import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
 
+import { SINCE_26_4 } from '../wire/javaGates';
 import { varInt } from '../wire/javaTypes';
 
 /** How one kind of container sizes its palette. */
 export interface PalettedContainerKind {
-    /** How many entries a container holds: 4096 block states, or 64 biomes. */
+    /** How many entries a container holds: 4096 block states, or a release's biomes. */
     readonly entries: number;
     /** The fewest bits an indirect palette uses. */
     readonly minIndirectBits: number;
@@ -35,13 +36,19 @@ export const blockStatesKind = (stateCount: number): PalettedContainerKind => ({
     directBits: bitsFor(stateCount)
 });
 
-/** A section's biomes, a 4 by 4 by 4 grid: 1 to 3 bits indirect, then the biome registry's ids. */
-export const biomesKind = (biomeCount: number): PalettedContainerKind => ({
-    entries: 64,
-    minIndirectBits: 1,
-    maxIndirectBits: 3,
-    directBits: bitsFor(biomeCount)
-});
+/**
+ * A section's biomes in a release. From 26.4 a section keeps a biome a block, 4096 of them at 1 to
+ * 8 bits indirect; before it, a 4 by 4 by 4 grid at 1 to 3 bits. Past them, the biome registry's ids.
+ * @param biomeCount - How many biomes the release's registry holds.
+ * @param protocolVersion - The release's protocol number.
+ * @returns The kind.
+ * @javaSee Strategy.createForBiomes
+ * @javaSee Strategy$3.getConfigurationForBitCount
+ */
+export const biomesKind = (biomeCount: number, protocolVersion: number): PalettedContainerKind =>
+    SINCE_26_4.includedAt(protocolVersion)
+        ? { entries: 4096, minIndirectBits: 1, maxIndirectBits: 8, directBits: bitsFor(biomeCount) }
+        : { entries: 64, minIndirectBits: 1, maxIndirectBits: 3, directBits: bitsFor(biomeCount) };
 
 /** Packs `values` at `bits` each into longs, none spanning two, as the signed longs the wire carries. */
 const pack = (values: ArrayLike<number>, bits: number): bigint[] => {

@@ -97,7 +97,7 @@ const parameterKind = (
             };
         case 'Location':
             return {
-                type: positionArgument(),
+                type: positionArgument({ dialect: 'bedrock' }),
                 read: (context, name) => locationOf(value<CoordinateTriple>(context, name), source(context))
             };
         case 'EntitySelector':

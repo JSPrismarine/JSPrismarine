@@ -38,6 +38,7 @@ import { WorldWeather } from '../world/Weather';
 import { World } from '../world/World';
 import type { WorldExperiment } from '../world/WorldExperiments';
 import type { LegacyWorldEntity } from '../world/WorldPersistence';
+import type { WorldBorderSettings } from '../world/WorldBorder';
 import { structureReferenceKey } from '../world/WorldPersistence';
 import { newSavedMap } from '../world/savedMap';
 import type { SavedMap } from '../world/savedMap';
@@ -85,6 +86,8 @@ export interface FakeLevelOptions {
     readonly worlds?: () => readonly World[];
     /** The Bedrock experiments the level runs with. Defaults to none. */
     readonly experiments?: readonly WorldExperiment[];
+    /** The world borders the save held, by dimension id. Defaults to none, so each starts as Java's. */
+    readonly worldBorders?: Readonly<Record<string, WorldBorderSettings>>;
 }
 
 /**
@@ -181,6 +184,7 @@ export const fakeLevel = (options: FakeLevelOptions = {}): Level => {
         },
         legacyEntities: () => options.legacyEntities ?? [],
         storedDragonFightState: () => undefined,
+        storedWorldBorder: (dimension) => options.worldBorders?.[dimension],
         isClosed: () => false,
         loadedWorld: () => undefined,
         readyWorld: (dimensionId) => worlds().find((each) => each.getDimension().id === dimensionId),

@@ -20,6 +20,7 @@ import { CommandSyntaxException, LiteralCommandNode, ArgumentCommandNode } from 
 import type { ArgumentWords, BedrockDescribedType, Coordinate, CoordinateTriple, IntegerRange } from '../argumentTypes';
 import {
     blockPositionArgument,
+    columnArgument,
     entityArgument,
     enumArgument,
     filePathArgument,
@@ -234,10 +235,20 @@ const readResourceWithSuffix = (reader: StringReader, resourceParser: BedrockDes
     return `${resource}${suffix}`;
 };
 
+/**
+ * The `minecraft:vec3` arguments Java reads without centering a whole-number x and z, by command
+ * and route. The report gives them the same parser as every other position, so only the command's
+ * own registration tells them apart.
+ *
+ * @javaSee ParticleCommand.register
+ */
+const UNCENTERED_POSITIONS: ReadonlySet<string> = new Set(['particle <name> <pos> <delta>']);
+
 const javaArgumentType = (
     parser: string,
     properties: Readonly<Record<string, unknown>>,
-    commands: CommandRegistry<CommandSource>
+    commands: CommandRegistry<CommandSource>,
+    route: string
 ): JavaArgumentType => {
     const numberProperty = (name: string): number | undefined => {
         const property = properties[name];
@@ -273,20 +284,11 @@ const javaArgumentType = (
         case 'minecraft:score_holder':
             return scoreHolderArgument();
         case 'minecraft:vec3':
-            return positionArgument();
+            return positionArgument({ center: !UNCENTERED_POSITIONS.has(route) });
         case 'minecraft:block_pos':
             return blockPositionArgument();
         case 'minecraft:vec2':
-            return customType(
-                'Java two-dimensional positions are not a Bedrock parameter type',
-                (reader) => {
-                    const x = relativeValueArgument().parse(reader, EMPTY_PARSE_CONTEXT);
-                    reader.skipWhitespace();
-                    const z = relativeValueArgument().parse(reader, EMPTY_PARSE_CONTEXT);
-                    return [x, z] as const;
-                },
-                2
-            );
+            return columnArgument();
         case 'minecraft:rotation':
             return customType(
                 'Java rotations are not a Bedrock parameter type',
@@ -725,7 +727,13 @@ const buildDataNode = (
     const builder = argument<CommandSource, unknown>(
         name,
         // A Java client is told the report's own parser, whatever this server reads it with.
-        describeJavaParser(javaArgumentType(data.parser, properties, registry), { parser: data.parser, properties })
+        describeJavaParser(
+            javaArgumentType(data.parser, properties, registry, `${commandName} ${routeName(nextPath)}`),
+            {
+                parser: data.parser,
+                properties
+            }
+        )
     );
     if (redirect !== undefined) builder.redirect(redirect);
     else

@@ -115,6 +115,8 @@ const COMMENTS = {
     'max-players': 'How many players may be online at once.',
     gamemode: 'The default game mode for new players: survival, creative, adventure or spectator.',
     difficulty: 'How dangerous the monsters are: peaceful, easy, normal or hard.',
+    'difficulty-locked':
+        "Whether the difficulty is locked, so a player's options screen cannot change it. /difficulty still can.",
     motd: 'The message shown in the server list.',
     'view-distance': 'How far players see, in chunks.',
     'preload-radius': 'How many chunks around spawn to generate before accepting players. 0 skips it.',
@@ -349,6 +351,7 @@ const DEFAULTS = {
     'max-players': 20,
     gamemode: 'survival',
     difficulty: 'normal',
+    'difficulty-locked': false,
     motd: 'Another JSPrismarine server!',
     'view-distance': 10,
     'preload-radius': 10,
@@ -566,6 +569,7 @@ export class Config {
     private maxPlayers: number = DEFAULTS['max-players'];
     private gamemode: string = DEFAULTS.gamemode;
     private difficulty: string = DEFAULTS.difficulty;
+    private difficultyLocked: boolean = DEFAULTS['difficulty-locked'];
     private motd: string = DEFAULTS.motd;
     private viewDistance: number = DEFAULTS['view-distance'];
     private preloadRadius: number = DEFAULTS['preload-radius'];
@@ -754,6 +758,7 @@ export class Config {
         this.maxPlayers = read('max-players', DEFAULTS['max-players']);
         this.gamemode = read('gamemode', DEFAULTS.gamemode);
         this.difficulty = read('difficulty', DEFAULTS.difficulty);
+        this.difficultyLocked = read('difficulty-locked', DEFAULTS['difficulty-locked']);
         this.motd = read('motd', DEFAULTS.motd);
         this.viewDistance = read('view-distance', DEFAULTS['view-distance']);
         this.preloadRadius = read('preload-radius', DEFAULTS['preload-radius']);
@@ -1157,6 +1162,33 @@ export class Config {
         this.difficulty = difficultyName(difficulty);
 
         if (commit) this.configBuilder.set('difficulty', this.difficulty);
+    }
+
+    /**
+     * Whether the difficulty is locked, which Java keeps in its world data. A locked difficulty
+     * still changes through `/difficulty`, but not through a player's options screen.
+     *
+     * @returns Whether the difficulty is locked.
+     */
+    public isDifficultyLocked(): boolean {
+        return this.difficultyLocked;
+    }
+
+    /**
+     * Locks or unlocks the difficulty, and writes it to `config.json` with the difficulty it
+     * locks, since Java keeps both with the world. A difficulty an options screen picked is held
+     * in memory only, and a lock written without it would come back on a restart over the
+     * difficulty from before, which the options screen could then no longer change.
+     *
+     * @param locked - Whether the difficulty is locked.
+     * @returns Once the file holds both.
+     */
+    public async setDifficultyLocked(locked: boolean): Promise<void> {
+        this.difficultyLocked = locked;
+        await Promise.all([
+            this.writeLater('difficulty', this.difficulty),
+            this.writeLater('difficulty-locked', locked)
+        ]);
     }
 
     /**

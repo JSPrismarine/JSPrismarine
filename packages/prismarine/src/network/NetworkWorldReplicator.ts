@@ -65,6 +65,7 @@ import { PrismarineNetworkErrors } from '@jsprismarine/errors/prismarine/network
 import type {
     SessionPresenter,
     ShownAnimation,
+    ShownBiomeChunk,
     ShownBlockChange,
     ShownBlockCracks,
     ShownEntityEvent,
@@ -546,6 +547,8 @@ export class NetworkWorldReplicator implements WorldChangeSink {
                     ?.sendMotion(new Vector3(entry.data.x, entry.data.y, entry.data.z));
             case 'relayed-sound':
                 return this.sendRelayedSound(entry.data);
+            case 'step':
+                return this.sendStep(entry.data);
             case 'emote':
                 return this.sendToTrackedEntity(entry.data.entity, () => [emotePacketOf(entry.data)]);
             case 'status-effect':
@@ -931,6 +934,31 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         this.released(sends);
     }
 
+    /**
+     * Shows each player the chunks it holds of those whose biomes changed, in one call a player,
+     * as vanilla's chunk map does after `/fillbiome`. A player that holds none of them is shown
+     * nothing, and a chunk still queued for it carries its biomes when it is sent.
+     *
+     * A chunk on its way may have been read before the change, so it is sent again whole once it
+     * lands, rather than shown: a Java client drops the biomes of a chunk it does not have yet.
+     * @param chunks - The chunks whose biomes changed.
+     * @javaSee ChunkMap.resendBiomesForChunks
+     */
+    public showBiomes(chunks: readonly ShownBiomeChunk[]): void {
+        if (chunks.length === 0) return;
+        const sends: Promise<void>[] = [];
+        for (const session of this.world.getViewers()) {
+            const held: ShownBiomeChunk[] = [];
+            for (const chunk of chunks) {
+                const [x, z] = [chunk.getX(), chunk.getZ()];
+                if (session.holdsChunk(x, z)) held.push(chunk);
+                else if (session.sendingChunk(x, z)) session.resendChunk(x, z);
+            }
+            if (held.length > 0) sends.push(session.presenter.showBiomes(held));
+        }
+        this.released(sends);
+    }
+
     /** A block's noise, to the players near it but the one whose own client plays it. */
     private sendBlockSound({ x, y, z, sound, block, except, madeBy }: OccurrenceKinds['block-sound']): Promise<void> {
         const packetFor = (toClient: (runtimeId: number) => number): LevelSoundEventPacket => {
@@ -1050,8 +1078,9 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         const audience: AudienceOptions = { radius: SOUND_RADIUS, exclude: { getRuntimeId: () => relayed.sender } };
         this.sendAround(position, packet, audience);
         // Only a sound of the server's enum has a name to look up, and only a positive extra
-        // data can be the block a step or a placement is of.
-        if (relayed.sound < 0) return allSent([]);
+        // data can be the block a step or a placement is of. A Java client is sent the steps the
+        // server works out for every walker, `step` occurrences, rather than the client's own.
+        if (relayed.sound < 0 || relayed.sound === SoundEvent.STEP) return allSent([]);
         return this.playSoundAround(position, audience, {
             kind: 'entity',
             event: relayed.sound,
@@ -1061,6 +1090,19 @@ export class NetworkWorldReplicator implements WorldChangeSink {
             y: relayed.y,
             z: relayed.z
         });
+    }
+
+    /**
+     * A walking entity's step, to the clients of another edition near it but the stepping
+     * player's own, whose client plays it, as Java's `Player.playSound` leaves the player out. A
+     * Bedrock client works the steps of what it sees out itself.
+     * @javaSee Player.playSound(Lnet/minecraft/sounds/SoundEvent;FF)V
+     */
+    private sendStep({ entity, x, y, z, type, sounds }: OccurrenceKinds['step']): Promise<void> {
+        const audience: AudienceOptions = { radius: SOUND_RADIUS, exclude: { getRuntimeId: () => entity } };
+        return this.presentAround(new Vector3(x, y, z), audience, (presenter) =>
+            allSent(sounds.map((sound) => presenter.playSound({ kind: 'step', entityType: type, sound, x, y, z })))
+        );
     }
 
     /** An entity's noise, to the players near where it stood. */

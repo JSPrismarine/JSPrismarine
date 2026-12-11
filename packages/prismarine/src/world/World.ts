@@ -99,6 +99,8 @@ import type { EntitySpawn } from './EntitySpawn';
 import BlockStorage from './chunk/BlockStorage';
 import type { ReadonlyBlockStorage } from './chunk/BlockStorage';
 import { DragonFight } from './end/DragonFight';
+import { WorldBorder } from './WorldBorder';
+import type { WorldBorderSettings } from './WorldBorder';
 import { liquidOf } from './physics/BlockRules';
 import type { RaidHost, RaidRecord } from './raid/RaidManager';
 import { RaidManager } from './raid/RaidManager';
@@ -146,7 +148,7 @@ import type { ProviderSavePass } from './providers/SavePass';
 import { createChunkSaveContext } from './providers/ChunkSaveContext';
 import type { Level } from './Level';
 import type { EntityStore } from '../entity/data/EntityStore';
-import type { DeathStage, OccurrenceEntry, OccurrenceKinds, StateEntry } from './changelog/ChangeEntry';
+import type { DeathStage, OccurrenceEntry, OccurrenceKinds, StateEntry, StepSound } from './changelog/ChangeEntry';
 import { Position } from './Position';
 import type { SealedTick } from './changelog/ChangeLog';
 import type { TickHeader } from './changelog/TickHeader';
@@ -825,6 +827,8 @@ export class World implements Service {
 
     /** The End's dragon fight, created on the first ask in a dimension that has one. */
     private dragonFight: DragonFight | undefined;
+    /** This dimension's world border, created on the first ask over what the save held. */
+    private worldBorder: WorldBorder | undefined;
     private raidManager: RaidManager | undefined;
     private readonly physics: BlockPhysics;
 
@@ -1637,6 +1641,11 @@ export class World implements Service {
         if (this.closing) return;
 
         const startProfile = profileSpanStarter(this.server);
+
+        // First, as `ServerLevel.tick` ticks the border before the weather and everything else.
+        // Every tick of a ready world, so a change the save held moves on before anybody asks
+        // for the border, and the first player to arrive is shown where it has got to.
+        this.getWorldBorder().tick();
 
         // After the level's weather, as `ServerLevel.tick` skips the night once it has advanced
         // the weather cycle, and before the entities.
@@ -2784,6 +2793,30 @@ export class World implements Service {
                 z: position.getZ(),
                 sound,
                 type: entity.getType()
+            }
+        });
+    }
+
+    /**
+     * A step a walking entity made, which is a `step` occurrence in the change log at where the
+     * entity stands now. Replication sends it to the Java clients near it but the stepping
+     * player's own; a Bedrock client works the steps of what it sees out itself.
+     * @param entity - Who stepped.
+     * @param sounds - The sounds the step plays.
+     */
+    public sendStep(entity: ShownActor, sounds: readonly StepSound[]): void {
+        const position = entity.getPosition();
+        if (sounds.length === 0 || !this.isHere(position)) return;
+        this.occurred({
+            kind: 'occurrence',
+            occurrence: 'step',
+            data: {
+                entity: entity.getRuntimeId(),
+                x: position.getX(),
+                y: position.getY(),
+                z: position.getZ(),
+                type: entity.getType(),
+                sounds
             }
         });
     }
@@ -4059,6 +4092,26 @@ export class World implements Service {
             },
             raiderAlive: (identity) => this.dataEntities().runtime.isAliveByIdentity(identity)
         };
+    }
+
+    /**
+     * This dimension's world border, created on first ask over what the save held. Each change a
+     * client draws goes to the players in this world, as Java's `PlayerList` listener broadcasts
+     * it to the players in the border's dimension.
+     *
+     * @javaSee PlayerList.addWorldborderListener
+     */
+    public getWorldBorder(): WorldBorder {
+        return (this.worldBorder ??= new WorldBorder(this.level.storedWorldBorder(this.dimension.id), (change) => {
+            for (const session of this.getViewers()) {
+                session.released(session.presenter.showWorldBorderChange(change));
+            }
+        }));
+    }
+
+    /** The border's saved form, without creating a border that was never asked for. */
+    public worldBorderSaveState(): WorldBorderSettings | undefined {
+        return this.worldBorder?.settings();
     }
 
     /**

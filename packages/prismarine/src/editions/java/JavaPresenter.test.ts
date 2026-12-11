@@ -1885,10 +1885,10 @@ describe('the world state', () => {
         ]);
     });
 
-    it('sends the difficulty, the world spawn and the ticking state', async () => {
+    it('sends the difficulty with its lock, the world spawn and the ticking state', async () => {
         const { sent, java } = presenter();
 
-        await java.showDifficulty(Difficulty.HARD);
+        await java.showDifficulty(Difficulty.HARD, true);
         await java.showWorldSpawn({
             dimension: { id: 'minecraft:overworld', bedrockId: 0 },
             position: { x: 8, y: 64, z: -8 },
@@ -1898,7 +1898,7 @@ describe('the world state', () => {
         await java.showTickStep(40);
 
         expect(sent).toEqual([
-            { name: 'Change Difficulty', value: { difficulty: 3, locked: false } },
+            { name: 'Change Difficulty', value: { difficulty: 3, locked: true } },
             {
                 name: 'Set Default Spawn Position',
                 value: { dimension: 'minecraft:overworld', position: { x: 8, y: 64, z: -8 }, yaw: 90, pitch: 0 }

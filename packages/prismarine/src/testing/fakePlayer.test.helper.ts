@@ -28,6 +28,7 @@ import Chunk from '../world/chunk/Chunk';
 import { Dimensions } from '../world/DimensionType';
 import { RespawnRequests } from '../world/RespawnRequests';
 import { DimensionTravel } from '../world/portal/DimensionTravel';
+import { WorldBorder } from '../world/WorldBorder';
 import { enterStore, leaveStore } from '../entity/data/storePlayers';
 import { entityIds } from '../entity/entityIds';
 import { EYE_HEIGHT } from '../entity/playerEyes';
@@ -181,12 +182,15 @@ export const fakePlayer = ({
     const travel = new DimensionTravel(server);
 
     const blockName = underwater ? 'minecraft:water' : 'minecraft:air';
+    const border = new WorldBorder();
     const world: World = stub<World>({
         getName: () => 'test',
         getServer: () => server,
         getLevel: () => level,
         getPlayerData: async () => ({}),
         getDimension: () => Dimensions.Overworld,
+        // Java's default border, which no test player stands outside.
+        getWorldBorder: () => border,
         broadcastMove: async () => {},
         dataEntities: () => entities.entityRuntime(Dimensions.Overworld.name),
         getEntityStore: () => entities.entityRuntime(Dimensions.Overworld.name).runtime.store,

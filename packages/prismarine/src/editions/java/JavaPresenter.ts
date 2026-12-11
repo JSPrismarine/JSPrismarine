@@ -19,7 +19,7 @@ import type {
     JavaVillagerData,
     SectionBlock
 } from '@jsprismarine/protocol/java/packet/play';
-import { LevelChunkWithLight, LightUpdate } from '@jsprismarine/protocol/java/chunk/levelChunk';
+import { ChunksBiomes, LevelChunkWithLight, LightUpdate } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import {
     JavaAbilityFlag,
     PlayerAbilities,
@@ -56,6 +56,12 @@ import {
     ShowDialog,
     ClearDialog,
     TickingStep,
+    InitializeBorder,
+    SetBorderCenter,
+    SetBorderLerpSize,
+    SetBorderSize,
+    SetBorderWarningDelay,
+    SetBorderWarningDistance,
     ChunkBatchFinished,
     Commands,
     CommandSuggestions as CommandSuggestionsResponse,
@@ -181,6 +187,7 @@ import type {
     ShownExplosion,
     ShownHurt,
     ShownLevelEvent,
+    ShownBiomeChunk,
     ShownLight,
     ShownParticle,
     ShownPlayerEvent,
@@ -227,6 +234,7 @@ import type {
     ShownVehiclePose
 } from '../../player/presenter/SessionPresenter';
 import type { ShownEntity, ShownProfile } from '../../world/ShownActor';
+import type { ShownWorldBorder, WorldBorderChange } from '../../world/WorldBorder';
 import type { ChunkWire } from '../../player/ChunkView';
 import type { AbilityTarget } from '../../network/replica/firstSight';
 import { HOTBAR_SIZE } from '../../inventory/EntityInventory';
@@ -1995,6 +2003,18 @@ export class JavaPresenter implements SessionPresenter {
     }
 
     /**
+     * Sends `Chunk Biomes` with every chunk's biomes in one packet, as vanilla's chunk map sends
+     * each player the chunks it holds after `/fillbiome`.
+     * @javaSee ChunkMap.resendBiomesForChunks
+     */
+    public async showBiomes(chunks: readonly ShownBiomeChunk[]): Promise<void> {
+        if (chunks.length === 0) return;
+        this.send(ChunksBiomes, {
+            chunks: chunks.map((chunk) => ({ z: chunk.getZ(), x: chunk.getX(), data: this.columns.biomesOf(chunk) }))
+        });
+    }
+
+    /**
      * Sends `Explosion`, the large kind's particle for a blast that broke blocks with a radius of 2
      * or more, as `ServerExplosion.isSmall` decides. The push goes out as the player's own velocity,
      * and the sound as the blast's sound, so the packet carries neither.
@@ -2755,9 +2775,9 @@ export class JavaPresenter implements SessionPresenter {
         this.send(GameEvent, { event: THUNDER_LEVEL_CHANGE, value: to === 'thunder' ? 1 : 0 });
     }
 
-    /** Sends `Change Difficulty`; Bedrock numbers the difficulties as Java does, and none is locked. */
-    public async showDifficulty(difficulty: Difficulty): Promise<void> {
-        this.send(ChangeDifficulty, { difficulty, locked: false });
+    /** Sends `Change Difficulty`; Bedrock numbers the difficulties as Java does. */
+    public async showDifficulty(difficulty: Difficulty, locked: boolean): Promise<void> {
+        this.send(ChangeDifficulty, { difficulty, locked });
     }
 
     /** Sends `Set Default Spawn Position`, which the client's compass points to. */
@@ -2773,6 +2793,52 @@ export class JavaPresenter implements SessionPresenter {
     /** Sends `Step Tick`. */
     public async showTickStep(ticks: number): Promise<void> {
         this.send(TickingStep, { steps: ticks });
+    }
+
+    /**
+     * Sends `Initialize World Border`.
+     * @javaSee PlayerList.sendLevelInfo
+     */
+    public async showWorldBorder(border: ShownWorldBorder): Promise<void> {
+        this.send(InitializeBorder, {
+            newCenterX: border.centerX,
+            newCenterZ: border.centerZ,
+            oldSize: border.size,
+            newSize: border.lerpTarget,
+            lerpTime: BigInt(border.lerpTime),
+            newAbsoluteMaxSize: border.absoluteMaxSize,
+            warningBlocks: border.warningBlocks,
+            warningTime: border.warningTime
+        });
+    }
+
+    /**
+     * Sends the packet for one change: `Set Border Center`, `Set Border Lerp Size`,
+     * `Set Border Size`, `Set Border Warning Delay` or `Set Border Warning Distance`.
+     * @javaSee PlayerList.addWorldborderListener
+     */
+    public async showWorldBorderChange(change: WorldBorderChange): Promise<void> {
+        switch (change.kind) {
+            case 'center':
+                this.send(SetBorderCenter, { newCenterX: change.x, newCenterZ: change.z });
+                return;
+            case 'lerpSize':
+                this.send(SetBorderLerpSize, {
+                    oldSize: change.from,
+                    newSize: change.to,
+                    lerpTime: BigInt(change.ticks)
+                });
+                return;
+            case 'size':
+                this.send(SetBorderSize, { size: change.size });
+                return;
+            case 'warningTime':
+                this.send(SetBorderWarningDelay, { warningDelay: change.ticks });
+                return;
+            case 'warningBlocks':
+                this.send(SetBorderWarningDistance, { warningBlocks: change.blocks });
+                return;
+        }
     }
 
     /**

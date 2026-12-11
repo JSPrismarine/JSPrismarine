@@ -67,6 +67,7 @@ import {
     Punch,
     ChangeGameMode,
     ChangeDifficultyServerbound,
+    LockDifficulty,
     Interact,
     JavaHand,
     UseItem,
@@ -1011,7 +1012,11 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'biome-updates',
         area: 'world',
         java: 'A client is sent the biomes `/fillbiome` changed in chunks it holds.',
-        needs: [sent('play/clientbound/chunks_biomes')]
+        needs: [
+            shown('play/clientbound/chunks_biomes', 'chunks whose biomes a command changed', (presenter) =>
+                presenter.showBiomes([new Chunk(0, 0), new Chunk(1, -1)])
+            )
+        ]
     },
     {
         id: 'own-movement',
@@ -1223,8 +1228,11 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'world',
         java: 'A client is shown the difficulty, and an operator changes or locks it from the options screen.',
         needs: [
-            shown('play/clientbound/change_difficulty', 'the difficulty', (presenter) =>
-                presenter.showDifficulty(Difficulty.HARD)
+            shown(
+                'play/clientbound/change_difficulty',
+                'the locked difficulty',
+                (presenter) => presenter.showDifficulty(Difficulty.HARD, true),
+                (payload) => isRecord(payload) && payload['locked'] === true
             ),
             decoded(
                 ChangeDifficultyServerbound,
@@ -1232,7 +1240,7 @@ const BEHAVIORS: readonly Behavior[] = [
                 { difficulty: 3 },
                 { kind: 'setDifficulty', difficulty: 3 }
             ),
-            read('play/serverbound/lock_difficulty')
+            decoded(LockDifficulty, 'lock', { locked: true }, { kind: 'lockDifficulty', locked: true })
         ]
     },
     {
@@ -1371,7 +1379,7 @@ const BEHAVIORS: readonly Behavior[] = [
     {
         id: 'sounds',
         area: 'world',
-        java: 'A client hears sounds at positions and from entities, and `/stopsound` stops them.',
+        java: 'A client hears sounds at positions and from entities, the steps of mobs and other players, and `/stopsound` stops them.',
         needs: [
             shown('play/clientbound/sound', 'a sound at a point', (presenter) =>
                 presenter.playSound({
@@ -1394,6 +1402,36 @@ const BEHAVIORS: readonly Behavior[] = [
                     z: 1,
                     entity: 9n
                 })
+            ),
+            // `Entity.playStepSound` and its overrides run on a Java server, so a Java client is
+            // sent every step it hears: the block's, quieter, or a class's own.
+            shown(
+                'play/clientbound/sound',
+                "another player's step on stone",
+                (presenter) =>
+                    presenter.playSound({
+                        kind: 'step',
+                        entityType: 'minecraft:player',
+                        sound: { kind: 'block', block: BlockRuntimeIds.getByName('minecraft:stone'), muffled: false },
+                        x: 1,
+                        y: 64,
+                        z: 1
+                    }),
+                carriesFields({ source: 'player', volume: 0.15 })
+            ),
+            shown(
+                'play/clientbound/sound',
+                "a zombie's own step",
+                (presenter) =>
+                    presenter.playSound({
+                        kind: 'step',
+                        entityType: 'minecraft:zombie',
+                        sound: { kind: 'own', event: 'minecraft:entity.zombie.step', volume: 0.15, pitch: 1 },
+                        x: 1,
+                        y: 64,
+                        z: 1
+                    }),
+                carriesFields({ source: 'hostile', volume: 0.15 })
             ),
             shown('play/clientbound/stop_sound', '`/stopsound` with no sound', (presenter) =>
                 presenter.stopSound(undefined)
@@ -1534,12 +1572,33 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'world',
         java: 'A client is shown the world border, its center, size, growth and warnings.',
         needs: [
-            sent('play/clientbound/initialize_border'),
-            sent('play/clientbound/set_border_center'),
-            sent('play/clientbound/set_border_lerp_size'),
-            sent('play/clientbound/set_border_size'),
-            sent('play/clientbound/set_border_warning_delay'),
-            sent('play/clientbound/set_border_warning_distance')
+            shown('play/clientbound/initialize_border', 'the whole border, shrinking', (presenter) =>
+                presenter.showWorldBorder({
+                    centerX: 0.5,
+                    centerZ: -8,
+                    size: 200,
+                    lerpTarget: 50,
+                    lerpTime: 1200,
+                    absoluteMaxSize: 29_999_984,
+                    warningBlocks: 5,
+                    warningTime: 300
+                })
+            ),
+            shown('play/clientbound/set_border_center', 'a new center', (presenter) =>
+                presenter.showWorldBorderChange({ kind: 'center', x: 16, z: -16 })
+            ),
+            shown('play/clientbound/set_border_lerp_size', 'a size change over time', (presenter) =>
+                presenter.showWorldBorderChange({ kind: 'lerpSize', from: 100, to: 20, ticks: 200 })
+            ),
+            shown('play/clientbound/set_border_size', 'a size at once', (presenter) =>
+                presenter.showWorldBorderChange({ kind: 'size', size: 64 })
+            ),
+            shown('play/clientbound/set_border_warning_delay', 'a warning time', (presenter) =>
+                presenter.showWorldBorderChange({ kind: 'warningTime', ticks: 400 })
+            ),
+            shown('play/clientbound/set_border_warning_distance', 'a warning distance', (presenter) =>
+                presenter.showWorldBorderChange({ kind: 'warningBlocks', blocks: 12 })
+            )
         ]
     },
     {

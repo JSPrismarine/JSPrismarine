@@ -2,6 +2,7 @@ import AnimateHandler from './handlers/AnimateHandler';
 import AnswerFormHandler from './handlers/AnswerFormHandler';
 import AttackEntityHandler from './handlers/AttackEntityHandler';
 import ChangeGameModeHandler from './handlers/ChangeGameModeHandler';
+import LockDifficultyHandler from './handlers/LockDifficultyHandler';
 import SetDifficultyHandler from './handlers/SetDifficultyHandler';
 import ChatHandler from './handlers/ChatHandler';
 import ClickContainerHandler from './handlers/ClickContainerHandler';
@@ -97,6 +98,7 @@ export {
     AttackEntityHandler,
     ChangeGameModeHandler,
     SetDifficultyHandler,
+    LockDifficultyHandler,
     ChatHandler,
     ClickContainerHandler,
     MoveStacksHandler,

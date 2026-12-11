@@ -2301,6 +2301,14 @@ export const ChangeDifficultyServerbound = defineJavaPacket('Change Difficulty',
 });
 
 /**
+ * `Lock Difficulty` (serverbound): an operator locked the difficulty from the options screen.
+ * @javaSource ServerboundLockDifficultyPacket.<init>(Lnet/minecraft/network/FriendlyByteBuf;)V
+ */
+export const LockDifficulty = defineJavaPacket('Lock Difficulty', 'play/serverbound/lock_difficulty', {
+    locked: bool
+});
+
+/**
  * `Unload Chunk` (clientbound): a chunk the client drops. The position is vanilla's packed
  * `ChunkPos`, a long whose high half is z and low half x, so z comes first on the wire.
  * @javaSource ClientboundForgetLevelChunkPacket.STREAM_CODEC
@@ -2343,6 +2351,72 @@ export const TickingState = defineJavaPacket('Set Ticking State', 'play/clientbo
  * @javaSource ClientboundTickingStepPacket.STREAM_CODEC
  */
 export const TickingStep = defineJavaPacket('Step Tick', 'play/clientbound/ticking_step', { steps: varInt });
+
+/**
+ * `Initialize World Border`: the whole border of the client's dimension, sent at join and on a
+ * change of dimension. `lerpTime` is the ticks left of a size change from `oldSize` to `newSize`,
+ * 0 when the border stands still; `warningTime` is in ticks too.
+ * @javaSource ClientboundInitializeBorderPacket.write
+ */
+export const InitializeBorder = defineJavaPacket('Initialize World Border', 'play/clientbound/initialize_border', {
+    newCenterX: double,
+    newCenterZ: double,
+    oldSize: double,
+    newSize: double,
+    lerpTime: varLong,
+    newAbsoluteMaxSize: varInt,
+    warningBlocks: varInt,
+    warningTime: varInt
+});
+
+/**
+ * `Set Border Center`: the border's new center.
+ * @javaSource ClientboundSetBorderCenterPacket.write
+ */
+export const SetBorderCenter = defineJavaPacket('Set Border Center', 'play/clientbound/set_border_center', {
+    newCenterX: double,
+    newCenterZ: double
+});
+
+/**
+ * `Set Border Lerp Size`: the border starts moving from `oldSize` to `newSize` over `lerpTime`
+ * ticks.
+ * @javaSource ClientboundSetBorderLerpSizePacket.write
+ */
+export const SetBorderLerpSize = defineJavaPacket('Set Border Lerp Size', 'play/clientbound/set_border_lerp_size', {
+    oldSize: double,
+    newSize: double,
+    lerpTime: varLong
+});
+
+/**
+ * `Set Border Size`: the border jumps to a size and stops moving.
+ * @javaSource ClientboundSetBorderSizePacket.write
+ */
+export const SetBorderSize = defineJavaPacket('Set Border Size', 'play/clientbound/set_border_size', {
+    size: double
+});
+
+/**
+ * `Set Border Warning Delay`: how many ticks before a shrinking border arrives the client tints
+ * the screen.
+ * @javaSource ClientboundSetBorderWarningDelayPacket.write
+ */
+export const SetBorderWarningDelay = defineJavaPacket(
+    'Set Border Warning Delay',
+    'play/clientbound/set_border_warning_delay',
+    { warningDelay: varInt }
+);
+
+/**
+ * `Set Border Warning Distance`: how many blocks from the border the client tints the screen.
+ * @javaSource ClientboundSetBorderWarningDistancePacket.write
+ */
+export const SetBorderWarningDistance = defineJavaPacket(
+    'Set Border Warning Distance',
+    'play/clientbound/set_border_warning_distance',
+    { warningBlocks: varInt }
+);
 
 /**
  * `Add Resource Pack (play)`: a pack the client downloads and applies while it plays.

@@ -109,6 +109,12 @@ export class ChunkView {
     private readonly loading = new Map<number, ChunkCoord>();
     /** Failed batches by chunk hash since the chunk last reached the client: see {@link CHUNK_SEND_RETRIES}. */
     private readonly failedSends = new Map<number, number>();
+    /**
+     * Chunks {@link ChunkView.resend} asked for while they were on their way, by hash. Their wire
+     * may already hold the contents from before the change, so each is queued again once its send
+     * settles.
+     */
+    private readonly changedInFlight = new Set<number>();
     private currentEpoch = 0;
 
     /**
@@ -123,6 +129,14 @@ export class ChunkView {
     /** Whether the client holds a chunk. */
     public holds(x: number, z: number): boolean {
         return this.loaded.has(Chunk.packXZ(x, z));
+    }
+
+    /**
+     * Whether a chunk is on its way to the client: taken off the queue to be produced or sent, and
+     * not settled yet.
+     */
+    public isSending(x: number, z: number): boolean {
+        return this.loading.has(Chunk.packXZ(x, z)) && !this.sender.has(x, z);
     }
 
     /** Whether any chunk is queued or on its way, which the spawn and a respawn's answer wait for. */
@@ -186,6 +200,7 @@ export class ChunkView {
             if (outOfView(x, z)) {
                 this.loading.delete(hash);
                 this.failedSends.delete(hash);
+                this.changedInFlight.delete(hash);
 
                 // And out of the queue too, not only out of the bookkeeping.
                 //
@@ -213,7 +228,10 @@ export class ChunkView {
      * player walks away. Left loading, `need` would never ask for it again: a permanent hole.
      */
     public produceFailed(x: number, z: number): void {
-        if (!this.sender.has(x, z)) this.loading.delete(Chunk.packXZ(x, z));
+        const hash = Chunk.packXZ(x, z);
+        // Produced again, it is read as it is then.
+        this.changedInFlight.delete(hash);
+        if (!this.sender.has(x, z)) this.loading.delete(hash);
     }
 
     /**
@@ -223,15 +241,20 @@ export class ChunkView {
      * next `need` that covers it asks again, and queued again at once when it is still in view:
      * a `need` that ran while it was on its way skipped it as loading, so a player who came back
      * to it and stopped would never ask again.
+     *
+     * A kept chunk that changed while it was on its way is queued again at once, as
+     * {@link ChunkView.resend} does for a held one: what the client kept may predate the change.
      * @param kept - Whether the client kept it.
      * @param inView - Whether a chunk is inside the area around the player now.
      */
     public settle(x: number, z: number, kept: boolean, inView: (x: number, z: number) => boolean): void {
         const hash = Chunk.packXZ(x, z);
+        const changed = this.changedInFlight.delete(hash);
         if (kept) {
             this.loaded.set(hash, { x, z });
             this.loading.delete(hash);
             this.failedSends.delete(hash);
+            if (changed) this.resend(x, z);
         } else if (!this.sender.has(x, z)) {
             this.loading.delete(hash);
             if (inView(x, z)) this.enqueue(x, z);
@@ -249,6 +272,8 @@ export class ChunkView {
     public retry(x: number, z: number, inView: (x: number, z: number) => boolean): void {
         const hash = Chunk.packXZ(x, z);
         if (this.sender.has(x, z)) return;
+        // Queued again below, it is read as it is then.
+        this.changedInFlight.delete(hash);
         this.loading.delete(hash);
         if (!inView(x, z)) return;
         const failures = (this.failedSends.get(hash) ?? 0) + 1;
@@ -262,6 +287,23 @@ export class ChunkView {
     }
 
     /**
+     * Queues a chunk the client holds to be sent again, as a change to its contents that no other
+     * packet carries needs. A chunk still queued is left alone: it is read as it is when it is
+     * taken off the queue. A chunk on its way may have been read before the change, so it is queued
+     * again once its send settles. A chunk the client neither holds nor waits for is left alone.
+     */
+    public resend(x: number, z: number): void {
+        const hash = Chunk.packXZ(x, z);
+        if (this.isSending(x, z)) {
+            this.changedInFlight.add(hash);
+            return;
+        }
+        if (!this.loaded.has(hash) || this.loading.has(hash)) return;
+        this.loaded.delete(hash);
+        this.enqueue(x, z);
+    }
+
+    /**
      * Forgets every chunk, held or on its way, and everything still queued, as a change of world
      * does: they belong to the world being left.
      */
@@ -270,6 +312,7 @@ export class ChunkView {
         this.loaded.clear();
         this.loading.clear();
         this.failedSends.clear();
+        this.changedInFlight.clear();
         this.sender.clear();
     }
 }

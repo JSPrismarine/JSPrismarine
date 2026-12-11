@@ -609,6 +609,9 @@ export default class PlayerSession {
                     runtimeId: player.runtimeId,
                     lastInputTick: () => this.getLastInputTick(),
                     loadingScreens: { begin: () => this.beginLoadingScreen() },
+                    resendChunks: (chunks) => {
+                        for (const { x, z } of chunks) this.resendChunk(x, z);
+                    },
                     chunks: new BedrockChunkWire(connection, {
                         world: () => (this.isConnected() ? this.getWorld() : undefined),
                         holds: (x, z) => this.chunks.holds(x, z),
@@ -1046,6 +1049,19 @@ export default class PlayerSession {
     /** Whether the client holds a chunk, which it was sent and has not been told to forget. */
     public holdsChunk(x: number, z: number): boolean {
         return this.chunks.holds(x, z);
+    }
+
+    /** Whether a chunk is on its way to the client: taken off its queue and not settled yet. */
+    public sendingChunk(x: number, z: number): boolean {
+        return this.chunks.isSending(x, z);
+    }
+
+    /**
+     * Sends a chunk the client holds or waits for again, read as it is when it leaves the queue;
+     * one on its way is sent again once it lands.
+     */
+    public resendChunk(x: number, z: number): void {
+        this.chunks.resend(x, z);
     }
 
     /**
@@ -2488,6 +2504,8 @@ export default class PlayerSession {
             replacesWorld: left.id === target.id
         });
         sends.push(change.sent);
+        // Each dimension has its own border, which Java's `sendLevelInfo` sends on every change.
+        sends.push(this.presenter.showWorldBorder(world.getWorldBorder().shown()));
 
         // A client with no loading screen to close is in the new world already, and the change
         // is complete at once.
@@ -3778,6 +3796,9 @@ export default class PlayerSession {
                         replacesWorld: false
                     })
                 );
+                // It starts with the default border too, so the border goes again, as Java's
+                // respawn sends it with the rest of the level's state.
+                this.released(this.presenter.showWorldBorder(this.world.getWorldBorder().shown()));
                 // A client spawned again holds no chunks, so the view around it is sent afresh.
                 this.clearChunks();
             }

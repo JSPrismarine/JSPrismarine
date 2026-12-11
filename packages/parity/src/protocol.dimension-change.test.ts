@@ -42,14 +42,16 @@ import { parityCase, reportParityCases } from './trackerCases.ts';
 
 /**
  * A destination world of one dimension, whose chunks are empty and carry that dimension, in the
- * level the player is in, as a portal's destination is.
+ * level the player is in, as a portal's destination is. Its border is the one the player's world
+ * has, Java's default.
  */
-const worldOf = (dimension: DimensionType, level: Level): World =>
+const worldOf = (dimension: DimensionType, level: Level, border: ReturnType<World['getWorldBorder']>): World =>
     stub<World>({
         getName: () => `${dimension.name} world`,
         getDimension: () => dimension,
         getLevel: () => level,
         getSeaLevel: () => 63,
+        getWorldBorder: () => border,
         addPlayer: async () => {},
         broadcastMove: async () => {},
         getSpawnPosition: async () => new Position(8, 70, 8, target()),
@@ -68,8 +70,8 @@ const target = (): World => {
  */
 const captureSequence = async (dimension: DimensionType = Dimensions.Nether): Promise<NetworkPacket<unknown>[]> => {
     destination = undefined;
-    const { session, player, sent, level } = fakePlayer();
-    destination = worldOf(dimension, level);
+    const { session, player, sent, level, world } = fakePlayer();
+    destination = worldOf(dimension, level, world.getWorldBorder());
     // A tracked mob in the world being left, so the change has an actor to remove.
     await session.considerEntity(
         stub<ShownEntity>({

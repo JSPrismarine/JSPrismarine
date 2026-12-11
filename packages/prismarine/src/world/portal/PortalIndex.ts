@@ -13,6 +13,7 @@ import { Vector3 } from '@jsprismarine/math';
 
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import type Chunk from '../chunk/Chunk';
+import type { WorldBorder } from '../WorldBorder';
 
 /** The side of a sub chunk, in blocks. */
 const SUB_CHUNK_SIDE = 16;
@@ -56,10 +57,11 @@ export class PortalIndex {
      *
      * @param radius - In blocks, inclusive. Zero finds a portal block in the column of `to`
      *   and nothing else.
+     * @param border - The world border, when given, whose outside no candidate is taken from.
      * @returns The nearest portal block, or undefined when none is within the radius.
      * @javaSource PortalForcer.findClosestPortalPosition
      */
-    public closest(to: Vector3, radius: number): Vector3 | undefined {
+    public closest(to: Vector3, radius: number, border?: Pick<WorldBorder, 'isWithinBounds'>): Vector3 | undefined {
         let best: Vector3 | undefined;
         let bestDistance = Number.POSITIVE_INFINITY;
         for (const candidate of this.blocks.values()) {
@@ -67,6 +69,7 @@ export class PortalIndex {
             const dy = candidate.getY() - to.getY();
             const dz = candidate.getZ() - to.getZ();
             if (Math.abs(dx) > radius || Math.abs(dz) > radius) continue;
+            if (border !== undefined && !border.isWithinBounds(candidate.getX(), candidate.getZ())) continue;
 
             const distance = dx * dx + dy * dy + dz * dz;
             if (distance < bestDistance || (distance === bestDistance && best && candidate.getY() < best.getY())) {

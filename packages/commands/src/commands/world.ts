@@ -1,5 +1,5 @@
 /**
- * The world-side commands: `/setblock`, `/fill`, `/clone`, `/time`,
+ * The world-side commands: `/setblock`, `/fill`, `/clone`, `/fillbiome`, `/time`,
  * `/weather`, `/gamerule`, `/difficulty`, `/setworldspawn`, `/spawnpoint`,
  * `/locate`, `/place`, `/particle`, `/playsound`, `/stopsound` and
  * `/spreadplayers`.
@@ -430,6 +430,27 @@ export const registerWorldCommands = (registry: CommandRegistry<CommandSource>):
         { description: 'Copies a region of blocks.', ...CHEATS }
     );
 
+    // Java's alone, so only Java's tree has it. Java's report gives the biome and the filter its
+    // resource parsers when the tree merges.
+    registry.register(
+        lit('fillbiome').then(
+            arg('from', blockPositionArgument()).then(
+                arg('to', blockPositionArgument()).then(
+                    arg('biome', resourceArgument('minecraft:worldgen/biome'))
+                        .executes(command((context) => fillBiome(context, undefined)))
+                        .then(
+                            lit('replace').then(
+                                arg('filter', stringArgument()).executes(
+                                    command((context) => fillBiome(context, value(context, 'filter')))
+                                )
+                            )
+                        )
+                )
+            )
+        ),
+        { description: 'Sets the biome of a region.', ...CHEATS }
+    );
+
     registry.register(
         lit('time')
             .then(
@@ -720,6 +741,26 @@ const fill = (
         filterKey === undefined ? undefined : blockAt(context, filterKey, filterStatesKey)
     );
     return report(current, filled, `Filled ${filled} blocks`);
+};
+
+/**
+ * Sets the biome of a region, and reports Java's `commands.fillbiome.success.count` with the
+ * region's corners, lowest first.
+ * @param filter - With `replace`, the biome or `#tag` to replace.
+ * @javaSee FillBiomeCommand.fill(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Holder;Ljava/util/function/Predicate;Ljava/util/function/Consumer;)Lcom/mojang/datafixers/util/Either;
+ */
+const fillBiome = (context: Context, filter: string | undefined): number => {
+    const current = source(context);
+    const from = resolvePosition(value(context, 'from'), current);
+    const to = resolvePosition(value(context, 'to'), current);
+    const changed = current.host.world.fillBiome(current.dimension, from, to, value(context, 'biome'), filter);
+    const corner = (pick: (a: number, b: number) => number) =>
+        [pick(from.x, to.x), pick(from.y, to.y), pick(from.z, to.z)].map(Math.floor).join(', ');
+    return answer(
+        current,
+        changed,
+        `${changed} biome entry/entries set between ${corner(Math.min)} and ${corner(Math.max)}`
+    );
 };
 
 /**

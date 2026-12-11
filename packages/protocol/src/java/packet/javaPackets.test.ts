@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 
-import { LevelChunkWithLight, JavaHeightmapType, LightUpdate } from '../chunk/levelChunk';
+import { ChunksBiomes, LevelChunkWithLight, JavaHeightmapType, LightUpdate } from '../chunk/levelChunk';
 import { JAVA_PREVIEW_RELEASE, JAVA_RELEASES, NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
 import { SINCE_26_4, UNTIL_26_4 } from '../wire/javaGates';
 import type { JavaProtocol } from '../versions/javaRelease';
@@ -107,6 +107,7 @@ import {
     BlockEvent,
     LevelEvent,
     LevelParticles,
+    LockDifficulty,
     BlockEntityData,
     Explode,
     RemoveMobEffect,
@@ -200,6 +201,12 @@ import {
     SetTime,
     TickingState,
     TickingStep,
+    InitializeBorder,
+    SetBorderCenter,
+    SetBorderLerpSize,
+    SetBorderSize,
+    SetBorderWarningDelay,
+    SetBorderWarningDistance,
     TakeItemEntity,
     SetExperience,
     PlayClientInformation,
@@ -1396,11 +1403,27 @@ const SAMPLES: readonly Sample[] = [
     }),
     sample(ChangeDifficulty, { difficulty: JavaDifficulty.Hard, locked: true }),
     sample(ChangeDifficultyServerbound, { difficulty: JavaDifficulty.Hard }),
+    sample(LockDifficulty, { locked: true }),
     sample(ForgetLevelChunk, { z: -3, x: 4 }),
     sample(SetChunkCacheRadius, { radius: 10 }),
     sample(SetSimulationDistance, { distance: 8 }),
     sample(TickingState, { tickRate: 20, frozen: true }),
     sample(TickingStep, { steps: 5 }),
+    sample(InitializeBorder, {
+        newCenterX: 12.5,
+        newCenterZ: -40,
+        oldSize: 200,
+        newSize: 50,
+        lerpTime: 1_200n,
+        newAbsoluteMaxSize: 29_999_984,
+        warningBlocks: 5,
+        warningTime: 300
+    }),
+    sample(SetBorderCenter, { newCenterX: -8.25, newCenterZ: 100 }),
+    sample(SetBorderLerpSize, { oldSize: 59_999_968, newSize: 16, lerpTime: 400n }),
+    sample(SetBorderSize, { size: 128 }),
+    sample(SetBorderWarningDelay, { warningDelay: 200 }),
+    sample(SetBorderWarningDistance, { warningBlocks: 12 }),
     sample(TakeItemEntity, { itemId: 12, collectorId: 7, amount: 3 }),
     sample(SetExperience, { progress: 0.5, level: 30, total: 1_395 }),
     sample(ServerboundPluginMessage, { channel: 'minecraft:brand', data: brandPayload('vanilla') }),
@@ -1579,7 +1602,8 @@ const SAMPLES: readonly Sample[] = [
         emptyBlockMask: [5],
         skyLight: [Buffer.alloc(2048, 0x0f)],
         blockLight: []
-    })
+    }),
+    sample(ChunksBiomes, { chunks: [{ z: -3, x: 4, data: Buffer.from([0, 1, 1, 0]) }] }, { chunks: [] })
 ];
 
 describe('every Java packet goes both ways', () => {

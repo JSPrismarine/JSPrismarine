@@ -16,14 +16,23 @@ import { Dimensions } from '../../world/DimensionType';
 import type { Level } from '../../world/Level';
 import { Position } from '../../world/Position';
 import type { World } from '../../world/World';
+import { WorldBorder } from '../../world/WorldBorder';
 import type { Intent } from '../Intent';
 import { enderEyeEcho } from './eyeOfEnderEcho';
 import UseItemOnBlockHandler from './UseItemOnBlockHandler';
 
 /** A player at the origin whose world has its chunks loaded or not; every content lookup is counted. */
-const scene = (gamemode: Gametype, { loaded = true, held }: { loaded?: boolean; held?: Item } = {}) => {
+const scene = (
+    gamemode: Gametype,
+    { loaded = true, held, border = new WorldBorder() }: { loaded?: boolean; held?: Item; border?: WorldBorder } = {}
+) => {
     const offered: string[] = [];
+    const resent: string[] = [];
+    /** How many times the client was sent its inventory. */
+    const inventories: number[] = [];
     const world = stub<World>({
+        getWorldBorder: () => border,
+        resendBlock: (x, y, z) => void resent.push(`${x},${y},${z}`),
         getEntityStore: () => new EntityStore(),
         getLoadedChunk: () => (loaded ? stub<Chunk>({}) : null),
         getDimension: () => Dimensions.Overworld,
@@ -35,6 +44,7 @@ const scene = (gamemode: Gametype, { loaded = true, held }: { loaded?: boolean; 
         runtimeId: 7n,
         identity: identityNamed('tester'),
         getWorld: () => world,
+        sendInventory: async () => void inventories.push(1),
         getPlayer: () =>
             stubPlayerPort({
                 gamemode,
@@ -42,7 +52,7 @@ const scene = (gamemode: Gametype, { loaded = true, held }: { loaded?: boolean; 
                 getInventory: () => inventory
             })
     });
-    const use = (position: Intent<'useItemOnBlock'>['position']) => {
+    const use = (position: Intent<'useItemOnBlock'>['position'], face = 1) => {
         const { context } = inputContext(session, {
             log: stub<Logger>({ verbose: () => {}, error: () => {} }),
             services: {
@@ -55,11 +65,11 @@ const scene = (gamemode: Gametype, { loaded = true, held }: { loaded?: boolean; 
             }
         });
         new UseItemOnBlockHandler().handle(
-            { kind: 'useItemOnBlock', position, face: 1, faceLocation: { x: 0.5, y: 1, z: 0.5 } },
+            { kind: 'useItemOnBlock', position, face, faceLocation: { x: 0.5, y: 1, z: 0.5 } },
             context
         );
     };
-    return { offered, use, session };
+    return { offered, resent, inventories, use, session };
 };
 
 describe('UseItemOnBlockHandler', () => {
@@ -92,5 +102,32 @@ describe('UseItemOnBlockHandler', () => {
 
         expect(offered).toEqual(['1,-1,1']);
         expect(enderEyeEcho.isEcho(session.runtimeId, 0)).toBe(false);
+    });
+
+    it('uses nothing outside the world border, and puts back the block clicked and the one on its face', () => {
+        const border = new WorldBorder();
+        border.setSize(2);
+        const { offered, resent, inventories, use } = scene(Gametype.SURVIVAL, { border });
+
+        use({ x: 1, y: -1, z: 1 });
+
+        expect(offered).toEqual([]);
+        // Face 1 is the top, so the block a placement would have taken is the one above.
+        expect(resent).toEqual(['1,-1,1', '1,0,1']);
+        // The client's prediction took the block from its hand, so the hand goes back too.
+        expect(inventories).toEqual([1]);
+    });
+
+    it('offers a use on a block inside the border though its face looks out past it, as Java does', () => {
+        const border = new WorldBorder();
+        border.setSize(2);
+        const { offered, resent, inventories, use } = scene(Gametype.SURVIVAL, { border });
+
+        // Face 5 is east, so a block placed against it would go to x 1, outside the border.
+        use({ x: 0, y: -1, z: 0 }, 5);
+
+        expect(offered).toEqual(['0,-1,0']);
+        expect(resent).toEqual([]);
+        expect(inventories).toEqual([]);
     });
 });

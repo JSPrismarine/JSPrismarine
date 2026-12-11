@@ -10,7 +10,7 @@ import type {
     JavaChunkSection,
     JavaSectionKinds
 } from '@jsprismarine/protocol/java/chunk/levelChunk';
-import { encodeSections, JavaHeightmapType } from '@jsprismarine/protocol/java/chunk/levelChunk';
+import { encodeSectionBiomes, encodeSections, JavaHeightmapType } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import { biomesKind, blockStatesKind, packHeightmap } from '@jsprismarine/protocol/java/chunk/palettedContainer';
 import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
@@ -26,14 +26,18 @@ import { javaBiomesOf, javaBiomeTranslation, javaBlockTranslation, javaWaterlogg
 
 const JAVA_AIR = new Set(['minecraft:air', 'minecraft:cave_air', 'minecraft:void_air']);
 
+/** What a release's chunks are written against: its protocol number and its tables. */
+export type JavaChunkRelease = Pick<JavaProtocol, 'protocolVersion' | 'tables'>;
+
 /**
- * The registry sizes a section's containers are written against, which are a release's own.
- * @param tables - The release's tables.
- * @returns The sizes.
+ * The containers a release's sections are written as: the sizes of its registries, and how many
+ * biomes a section keeps.
+ * @param release - The release.
+ * @returns The kinds.
  */
-export const javaSectionKindsOf = (tables: JavaProtocol['tables'] = NEWEST_JAVA_RELEASE.tables): JavaSectionKinds => ({
-    blocks: blockStatesKind(tables.BLOCK_STATES.size),
-    biomes: biomesKind(javaBiomesOf(tables).length)
+export const javaSectionKindsOf = (release: JavaChunkRelease = NEWEST_JAVA_RELEASE): JavaSectionKinds => ({
+    blocks: blockStatesKind(release.tables.BLOCK_STATES.size),
+    biomes: biomesKind(javaBiomesOf(release.tables).length, release.protocolVersion)
 });
 
 /**
@@ -181,17 +185,57 @@ export class JavaChunkTranslator {
     /** The registry sizes the sections are written against. */
     private readonly kinds: JavaSectionKinds;
 
+    /** The tables of the release both translations give ids of. */
+    private readonly tables: JavaProtocol['tables'];
+
     /**
      * @param blocks - Bedrock runtime ids to Java state ids.
      * @param biomes - Bedrock biome ids to Java biome ids.
-     * @param tables - The tables of the release both translations give ids of.
+     * @param release - The release both translations give ids of.
      */
     public constructor(
         private readonly blocks: EditionTranslation<number, number> = javaBlockTranslation(),
         private readonly biomes: EditionTranslation<number, number> = javaBiomeTranslation(),
-        private readonly tables: JavaProtocol['tables'] = NEWEST_JAVA_RELEASE.tables
+        release: JavaChunkRelease = NEWEST_JAVA_RELEASE
     ) {
-        this.kinds = javaSectionKindsOf(tables);
+        this.tables = release.tables;
+        this.kinds = javaSectionKindsOf(release);
+    }
+
+    /**
+     * One section's biomes, in Java's ids, as many as the release keeps a section: one a block
+     * from 26.4, one a 4-block cell before it, y slowest, then z, then x.
+     * @param chunk - The world's chunk.
+     * @param baseY - The section's lowest block y.
+     * @returns The ids.
+     */
+    private sectionBiomes(chunk: Pick<Chunk, 'getBiome' | 'getDimension'>, baseY: number): number[] {
+        const dimension = chunk.getDimension();
+        // Above the world the chunk keeps, the top of it stands in.
+        const top = dimension.minY + dimension.height - 1;
+        if (this.kinds.biomes.entries === 4096) {
+            return Array.from({ length: 4096 }, (_, i) =>
+                this.biomes.toJava(chunk.getBiome(i & 15, Math.min(baseY + (i >> 8), top), (i >> 4) & 15))
+            );
+        }
+        return Array.from({ length: 64 }, (_, i) =>
+            this.biomes.toJava(chunk.getBiome((i & 3) * 4, Math.min(baseY + (i >> 4) * 4, top), ((i >> 2) & 3) * 4))
+        );
+    }
+
+    /**
+     * Every section's biomes, bottom first, as a column of `Chunk Biomes` carries them, over the
+     * height of the Java dimension the client was configured with.
+     * @param chunk - The world's chunk.
+     * @returns The bytes.
+     * @javaSee ClientboundChunksBiomesPacket$ChunkBiomeData.extractChunkData
+     */
+    public biomesOf(chunk: Pick<Chunk, 'getBiome' | 'getDimension'>): Buffer {
+        const { minY, height } = chunk.getDimension().java;
+        return encodeSectionBiomes(
+            Array.from({ length: height / 16 }, (_, section) => this.sectionBiomes(chunk, minY + section * 16)),
+            this.kinds.biomes
+        );
     }
 
     private factsOf(javaId: number): { readonly air: boolean; readonly fluid: boolean } {
@@ -291,11 +335,7 @@ export class JavaChunkTranslator {
                 if (!facts.air) blockCount += 1;
                 if (facts.fluid) fluidCount += 1;
             }
-            const biomes = Array.from({ length: 64 }, (_, i) => {
-                // Above the world the chunk keeps, the top of it stands in.
-                const y = Math.min(baseY + (i >> 4) * 4, dimension.minY + dimension.height - 1);
-                return this.biomes.toJava(chunk.getBiome((i & 3) * 4, y, ((i >> 2) & 3) * 4));
-            });
+            const biomes = this.sectionBiomes(chunk, baseY);
             sections.push({ blockCount, fluidCount, blocks, biomes });
 
             // Above every column's highest block, the sky is all there is.

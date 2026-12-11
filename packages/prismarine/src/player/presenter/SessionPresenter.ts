@@ -28,11 +28,14 @@ import type { OpenBlockContainer } from '../PlayerSession';
 import type { Item } from '../../item/Item';
 import type { StackAnswer } from '../../inventory/stackRequest';
 import type { ShownActor, ShownEntity } from '../../world/ShownActor';
+import type { StepSound } from '../../world/changelog/ChangeEntry';
 import type { NBTTagCompound } from '@jsprismarine/nbt';
 import type Skin from '@jsprismarine/protocol/bedrock/wire/structures/skin/Skin';
 import type { DimensionType } from '../../world/DimensionType';
+import type Chunk from '../../world/chunk/Chunk';
 import type { MapUpdate } from '../../world/mapCarriers';
 import type { SavedMap } from '../../world/savedMap';
+import type { ShownWorldBorder, WorldBorderChange } from '../../world/WorldBorder';
 import type { Attribute } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import type { GameRule } from '@jsprismarine/protocol/bedrock/wire/structures/GameRule';
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
@@ -267,6 +270,9 @@ export interface ShownLight {
     readonly block: ReadonlyMap<number, Uint8Array | undefined>;
 }
 
+/** A chunk whose biomes changed, as a client that holds it is shown them. */
+export type ShownBiomeChunk = Pick<Chunk, 'getX' | 'getZ' | 'getBiome' | 'getDimension'>;
+
 /** An explosion, as a client near it is shown it. */
 export interface ShownExplosion {
     readonly x: number;
@@ -302,6 +308,13 @@ export type ShownSound =
            * player stepped on, or undefined for none.
            */
           readonly block?: number;
+      })
+    | (ShownSoundAt & {
+          /** One sound of a walking entity's step, which only a Java client is sent. */
+          readonly kind: 'step';
+          /** The entity's Bedrock type, whose sound category the step plays in. */
+          readonly entityType: string;
+          readonly sound: StepSound;
       })
     | (ShownSoundAt & {
           readonly kind: 'block';
@@ -999,6 +1012,12 @@ export interface SessionPresenter {
     showLight(light: ShownLight): Promise<void>;
 
     /**
+     * Shows the biomes of chunks the client holds, after a command such as `/fillbiome` changed
+     * them. A chunk still on its way is not shown: the session sends it again once it lands.
+     */
+    showBiomes(chunks: readonly ShownBiomeChunk[]): Promise<void>;
+
+    /**
      * Shows the block a falling block the client tracks came to rest as, before the block change
      * reaches it, so the client draws no gap between the two. A Bedrock client has no such packet.
      *
@@ -1490,11 +1509,12 @@ export interface SessionPresenter {
     showWeather(from: Weather | undefined, to: Weather): Promise<void>;
 
     /**
-     * Shows the client the server's difficulty.
+     * Shows the client the server's difficulty, and whether its options screen may change it.
      *
      * @param difficulty - The difficulty.
+     * @param locked - Whether the difficulty is locked.
      */
-    showDifficulty(difficulty: Difficulty): Promise<void>;
+    showDifficulty(difficulty: Difficulty, locked: boolean): Promise<void>;
 
     /**
      * Shows the client a world's spawn, which its compass points to.
@@ -1517,6 +1537,21 @@ export interface SessionPresenter {
      * @param ticks - How many ticks it runs, or 0 when a step ends.
      */
     showTickStep(ticks: number): Promise<void>;
+
+    /**
+     * Shows the client the whole world border of the dimension it is in, at join and on a change
+     * of world.
+     *
+     * @param border - The border.
+     */
+    showWorldBorder(border: ShownWorldBorder): Promise<void>;
+
+    /**
+     * Shows the client a change to the world border of the dimension it is in.
+     *
+     * @param change - What changed.
+     */
+    showWorldBorderChange(change: WorldBorderChange): Promise<void>;
 
     /**
      * Shows the client a change to the player's recipe book.

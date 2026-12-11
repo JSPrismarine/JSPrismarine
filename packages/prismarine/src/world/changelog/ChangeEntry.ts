@@ -138,6 +138,25 @@ export type ChunkEntry = {
 export type DeathStage = 'dying' | 'gone' | 'revived';
 
 /**
+ * One sound of an entity's step: a block's step sound, or a sound of the entity's own.
+ *
+ * - `block`: the step sound of the block's sound set, by Bedrock runtime id, at the set's step
+ *   volume and pitch, or muffled, quieter and lower, as Java's `Entity.playMuffledStepSound`
+ *   plays it. `event` names a Java sound event played in place of the set's step sound at the
+ *   same volume and pitch, as a horse's hooves on wood.
+ * - `own`: a Java sound event of the entity's own, such as `minecraft:entity.zombie.step`.
+ * @javaSee Entity.playMuffledStepSound
+ */
+export type StepSound =
+    | {
+          readonly kind: 'block';
+          readonly block: number;
+          readonly muffled: boolean;
+          readonly event?: string;
+      }
+    | { readonly kind: 'own'; readonly event: string; readonly volume: number; readonly pitch: number };
+
+/**
  * The data of one occurrence kind, checked to be plain data where it is declared.
  */
 export type OccurrenceShape<Data extends PlainRecord> = Data;
@@ -294,6 +313,22 @@ export interface OccurrenceKinds {
         readonly sound: LevelSoundEvent;
         /** The entity's type, which tells a client whose sound to play. */
         readonly type: string;
+    }>;
+    /**
+     * A step an entity made as it walked, which a Bedrock client works out itself and a Java
+     * client is sent, as Java's `Entity.playStepSound` and its overrides play it. Never sent to
+     * the stepping player's own client, which plays its steps itself.
+     * @javaSee Entity.playStepSound
+     */
+    step: OccurrenceShape<{
+        readonly entity: EntityId;
+        readonly x: number;
+        readonly y: number;
+        readonly z: number;
+        /** The entity's type, which the step plays in the sound category of. */
+        readonly type: string;
+        /** The sounds the step plays, two for a player on a carpet or a thin snow layer. */
+        readonly sounds: readonly StepSound[];
     }>;
     /**
      * A sound a client reported making, passed on to the players near it with the fields the

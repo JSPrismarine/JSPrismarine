@@ -23,6 +23,7 @@ import type Server from '../../Server';
 import type { Config } from '../../config/Config';
 import { definitionsOf, definitionOf } from '../../content/ContentOptions';
 import type { ServerContent } from '../../content/ServerContent';
+import { buildContentTags } from '../../content/tags';
 import { AttributeIds, Attributes } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import { DamageCause } from '../../entity/DamageCause';
 import type { EntityRuntime } from '../../entity/data/EntityRuntime';
@@ -61,6 +62,8 @@ import { loadRecipes } from '@jsprismarine/recipes';
 import { RemoveObjectivePacket, SetDisplayObjectivePacket, SetScorePacket } from '@jsprismarine/protocol';
 import { writeBlockEntity } from '../../blockentity/blockEntityWrite';
 import Chunk from '../../world/chunk/Chunk';
+import type { Generator } from '../../world/Generator';
+import { bedrockBiomeIdOf } from '../../world/generators/datadriven/javaTranslation';
 import { CommandStorage } from '../../world/CommandStorage';
 import { Scoreboard } from '../../world/Scoreboard';
 import { Dimensions } from '../../world/DimensionType';
@@ -228,6 +231,13 @@ const buildFixture = (): Fixture => {
             return true;
         },
         getLoadedChunk: chunkAt,
+        // The one biome tag a `/fillbiome` filter here names.
+        getGenerator: () =>
+            stub<Generator>({
+                membersOfTag: (_registry: string, tag: string) =>
+                    tag === 'minecraft:is_forest' ? new Set(['minecraft:forest', 'minecraft:birch_forest']) : undefined,
+                locatableNames: () => []
+            }),
         blockEntityChanged: () => {},
         getSeed: () => 1n,
         // Inert, which declares no entity types for `/summon` to build.
@@ -294,6 +304,9 @@ const buildFixture = (): Fixture => {
                         },
                         sendAround: (_at: unknown, packet: unknown) => {
                             sent.push(packet);
+                        },
+                        showBiomes: (shown: readonly Chunk[]) => {
+                            sent.push({ biomesOf: shown.map((chunk) => [chunk.getX(), chunk.getZ()]) });
                         }
                     })
             }),
@@ -811,9 +824,9 @@ describe('the server command host', () => {
             await expect(fixture.run('tp @a 10 70 10')).resolves.toBe(1);
             // Java reads `/tp` coordinates as feet; a player's stored position is their eyes,
             // 1.62 up, like the world change below. Written in raw, the player would stand
-            // 1.62 blocks down in the floor.
+            // 1.62 blocks down in the floor. Java centers the whole-number x and z on the block.
             expect(player.setPlayerPosition).toHaveBeenCalledWith(
-                expect.objectContaining({ position: expect.objectContaining({ x: 10, y: 71.62, z: 10 }) })
+                expect.objectContaining({ position: expect.objectContaining({ x: 10.5, y: 71.62, z: 10.5 }) })
             );
         });
 
@@ -821,7 +834,7 @@ describe('the server command host', () => {
             const pig = mobAt(fixture, 1n, 'minecraft:pig', new Vector3(0, 64, 0));
 
             await expect(fixture.run('tp @e 10 70 10')).resolves.toBe(1);
-            expect(pig.teleportTo).toHaveBeenCalledWith({ x: 10, y: 70, z: 10 });
+            expect(pig.teleportTo).toHaveBeenCalledWith({ x: 10.5, y: 70, z: 10.5 });
         });
 
         it('teleports a store entity in the store, which owns where it stands', async () => {
@@ -840,7 +853,7 @@ describe('the server command host', () => {
 
             await expect(fixture.run('tp @e 10 70 10')).resolves.toBe(1);
 
-            expect(teleportTo).toHaveBeenCalledWith({ x: 10, y: 70, z: 10 });
+            expect(teleportTo).toHaveBeenCalledWith({ x: 10.5, y: 70, z: 10.5 });
         });
 
         it('moves a player into another dimension at the requested position, in one move', async () => {
@@ -859,7 +872,7 @@ describe('the server command host', () => {
             expect(player.changeWorld).toHaveBeenCalledWith(
                 {
                     world: fixture.nether,
-                    position: new Vector3(10, 70, 10),
+                    position: new Vector3(10.5, 70, 10.5),
                     yaw: 0,
                     pitch: 0
                 },
@@ -875,7 +888,7 @@ describe('the server command host', () => {
             fixture.travel.admit();
 
             expect(player.changeWorld).toHaveBeenCalledWith(
-                expect.objectContaining({ world: fixture.nether, position: new Vector3(10, 70, 10) }),
+                expect.objectContaining({ world: fixture.nether, position: new Vector3(10.5, 70, 10.5) }),
                 { then: expect.any(Function) }
             );
         });
@@ -1144,6 +1157,68 @@ describe('the server command host', () => {
         it('refuses a gamerule this server does not keep', async () => {
             await expect(fixture.run('gamerule locator_bar true')).rejects.toThrow(
                 "No game rule called 'minecraft:locator_bar' is available"
+            );
+        });
+
+        it('sets the biome of a region and shows the players the chunks it changed', async () => {
+            const desert = bedrockBiomeIdOf('minecraft:desert');
+
+            await expect(fixture.run('fillbiome 17 64 0 14 65 0 desert')).resolves.toBe(8);
+
+            expect([14, 15, 16, 17].map((x) => fixture.world.getLoadedChunk(x >> 4, 0)?.getBiome(x, 65, 0))).toEqual([
+                desert,
+                desert,
+                desert,
+                desert
+            ]);
+            expect(fixture.feedback).toContain('8 biome entry/entries set between 14, 64, 0 and 17, 65, 0');
+            expect(fixture.sent).toContainEqual({
+                biomesOf: [
+                    [0, 0],
+                    [1, 0]
+                ]
+            });
+        });
+
+        it('replaces only the biomes in the filter tag', async () => {
+            fixture.world.getLoadedChunk(0, 0)?.setBiome(2, 64, 0, bedrockBiomeIdOf('minecraft:forest'));
+
+            await expect(fixture.run('fillbiome 0 64 0 3 64 0 desert replace #minecraft:is_forest')).resolves.toBe(1);
+            await expect(fixture.run('fillbiome 0 64 0 3 64 0 desert replace #minecraft:nowhere')).rejects.toThrow(
+                "Can't find tag 'minecraft:nowhere' of type 'minecraft:worldgen/biome'"
+            );
+        });
+
+        it("reads the filter tag from the loaded packs in a world whose generator knows no tags, as a flat world's", async () => {
+            Object.assign(fixture.world, { getGenerator: () => stub<Generator>({}) });
+            const isForest = 'worldgen/biome/minecraft:is_forest';
+            fixture.useContent({
+                ...testContent(),
+                tags: buildContentTags(
+                    new Map([[isForest, definitionOf('tags', isForest, { values: ['minecraft:forest'] })]]),
+                    () => true
+                )
+            });
+            fixture.world.getLoadedChunk(0, 0)?.setBiome(2, 64, 0, bedrockBiomeIdOf('minecraft:forest'));
+
+            await expect(fixture.run('fillbiome 0 64 0 3 64 0 desert replace #minecraft:is_forest')).resolves.toBe(1);
+            await expect(fixture.run('fillbiome 0 64 0 3 64 0 desert replace #minecraft:nowhere')).rejects.toThrow(
+                "Can't find tag 'minecraft:nowhere' of type 'minecraft:worldgen/biome'"
+            );
+        });
+
+        it("refuses a fill as Java's /fillbiome does", async () => {
+            await expect(fixture.run('fillbiome 0 64 0 1 64 0 minecraft:nowhere')).rejects.toThrow(
+                "Can't find element 'minecraft:nowhere' of type 'minecraft:worldgen/biome'"
+            );
+            await expect(fixture.run('fillbiome 0 64 0 1 400 0 desert')).rejects.toThrow(
+                'That position is out of this world!'
+            );
+            await expect(fixture.run('fillbiome 0 0 0 40 40 40 desert')).rejects.toThrow(
+                'Too many blocks in the specified volume (maximum 32768, but specified 68921)'
+            );
+            await expect(fixture.run('fillbiome 0 64 0 1 64 0 plains')).rejects.toThrow(
+                'No biome entries were changed'
             );
         });
 

@@ -136,7 +136,8 @@ import type {
     ShownWorldSpawn,
     WorldChangeShown,
     StackAnswers,
-    ShownVehiclePose
+    ShownVehiclePose,
+    ShownBiomeChunk
 } from '../../../player/presenter/SessionPresenter';
 
 /**
@@ -226,6 +227,11 @@ export interface BedrockSessionState {
     readonly loadingScreens?: BedrockLoadingScreens;
     /** How the client is sent chunks. Absent for a presenter built without a session. */
     readonly chunks?: BedrockChunkWire;
+    /**
+     * Queues chunks the client holds to be sent again, through the session's chunk view. Absent
+     * for a presenter built without a session.
+     */
+    resendChunks?(chunks: readonly { readonly x: number; readonly z: number }[]): void;
 }
 
 /** The loading screens a Bedrock client shows through a change of dimension. */
@@ -958,6 +964,15 @@ export class BedrockPresenter implements SessionPresenter {
     /** Sends nothing: a Bedrock client works out its light from the blocks it holds. */
     public async showLight(): Promise<void> {}
 
+    /**
+     * Sends the chunks again, whose payload carries their biomes: Bedrock has no packet for the
+     * biomes alone. They go out through the session's chunk queue, after the chunks it already
+     * waits for.
+     */
+    public async showBiomes(chunks: readonly ShownBiomeChunk[]): Promise<void> {
+        this.state.resendChunks?.(chunks.map((chunk) => ({ x: chunk.getX(), z: chunk.getZ() })));
+    }
+
     /** Sends nothing: Bedrock has no transient block, and its client draws the landing from the block change. */
     public async showTransientBlock(): Promise<void> {}
 
@@ -1487,7 +1502,7 @@ export class BedrockPresenter implements SessionPresenter {
         await Promise.all(weatherPacketsOf(from, to).map((packet) => this.connection.sendDataPacket(packet)));
     }
 
-    /** Sends `SetDifficulty`. */
+    /** Sends `SetDifficulty`. Bedrock's options screen has no lock to show. */
     public async showDifficulty(difficulty: Difficulty): Promise<void> {
         await this.connection.sendDataPacket(new SetDifficultyPacket({ difficulty }));
     }
@@ -1510,6 +1525,12 @@ export class BedrockPresenter implements SessionPresenter {
 
     /** Not shown: a Bedrock client follows the server's ticks and has no tick rate of its own. */
     public async showTickStep(): Promise<void> {}
+
+    /** Not shown: Bedrock has no world border to draw. The server still enforces it. */
+    public async showWorldBorder(): Promise<void> {}
+
+    /** Not shown: Bedrock has no world border to draw. */
+    public async showWorldBorderChange(): Promise<void> {}
 
     /**
      * Sends `UnlockedRecipes` with the book entries of the recipes. A delta that names no entry
