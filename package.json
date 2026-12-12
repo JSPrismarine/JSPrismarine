@@ -6,7 +6,7 @@
     "sideEffects": false,
     "private": true,
     "type": "module",
-    "packageManager": "pnpm@12.28.0",
+    "packageManager": "pnpm@12.29.0",
     "engines": {
         "node": ">=26.4.0",
         "pnpm": ">=12"
@@ -113,7 +113,7 @@
     "devDependencies": {
         "@biomejs/biome": "2.6.10",
         "@changesets/changelog-github": "2.0.1",
-        "@changesets/cli": "3.1.0",
+        "@changesets/cli": "3.2.0",
         "@changesets/types": "7.1.0",
         "@codecov/vite-plugin": "2.0.1",
         "@commitlint/cli": "21.3.0",
