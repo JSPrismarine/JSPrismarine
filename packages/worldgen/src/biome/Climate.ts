@@ -329,7 +329,8 @@ const closestLeaf = (
     let returnedLeaf = -1;
     stack.nodes[0] = 0;
     stack.nextChildren[0] = tree.childStarts[0] ?? 0;
-    stack.minimumDistances[0] = candidate < 0 ? Number.POSITIVE_INFINITY : climateNodeDistance(tree, candidate, target, maximumBias);
+    stack.minimumDistances[0] =
+        candidate < 0 ? Number.POSITIVE_INFINITY : climateNodeDistance(tree, candidate, target, maximumBias);
     stack.closestLeaves[0] = candidate;
 
     for (;;) {
@@ -629,7 +630,8 @@ class LeafSearch {
     /** The leaf nearest the target. */
     public find(target: ClimateTargetPoint): number {
         if (this.native === undefined) {
-            this.native = nativeWorldgen()?.createClimate({
+            this.native =
+                nativeWorldgen()?.createClimate({
                     ...this.tree,
                     maxDepth: this.maxDepth,
                     exclusiveMaximum: this.maximumBias === 1
