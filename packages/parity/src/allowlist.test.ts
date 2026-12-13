@@ -45,11 +45,7 @@ describe('allow list', () => {
             allowList
                 .filter((entry) => entry.kind === 'deferred' && entry.trackedByCheck !== true)
                 .map((entry) => entry.id)
-        ).toEqual([
-            'untranslated:banner_pattern',
-            'untranslated:instrument',
-            'untranslated:painting_variant'
-        ]);
+        ).toEqual(['untranslated:banner_pattern', 'untranslated:instrument', 'untranslated:painting_variant']);
         for (const entry of allowList.filter((candidate) => candidate.trackedByCheck === true)) {
             expect(entry.reason, entry.id).not.toBe('');
             expect(entry.reference, entry.id).not.toBe('');
