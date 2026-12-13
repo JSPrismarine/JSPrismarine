@@ -106,7 +106,8 @@ const writeJson = (path: string, value: unknown): void => writeFileSync(path, `$
 
 const isTestFile = (file: string): boolean => /\.test(?:-d|-utils)?\.[cm]?tsx?$/.test(file);
 
-const GATE = /^[ \t]*(?:export[ \t]+)?const[ \t]+(SINCE_[A-Z0-9_]+)(?:[ \t]*:[ \t]*number)?[ \t]*=[ \t]*(\d[\d_]*)[ \t]*;/gm;
+const GATE =
+    /^[ \t]*(?:export[ \t]+)?const[ \t]+(SINCE_[A-Z0-9_]+)(?:[ \t]*:[ \t]*number)?[ \t]*=[ \t]*(\d[\d_]*)[ \t]*;/gm;
 
 /**
  * Every numeric `SINCE_` constant in the TypeScript sources that the oldest pinned release passes.

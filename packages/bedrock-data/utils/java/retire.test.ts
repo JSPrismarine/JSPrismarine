@@ -159,7 +159,8 @@ describe('planRetirement', () => {
     it('keeps the protocol directory while a module imports it by a relative path', () => {
         const retirement = plan(
             fixture(2000, {
-                'packages/protocol/src/java/chunk/levelChunk.test.ts': "import { TABLES } from '../versions/26.3/tables';\n"
+                'packages/protocol/src/java/chunk/levelChunk.test.ts':
+                    "import { TABLES } from '../versions/26.3/tables';\n"
             }),
             '26.3'
         );
@@ -181,7 +182,11 @@ describe('planRetirement', () => {
 
     it('reads a gate up to the newest pinned format major as a grammar gate, and the rest as behavior', () => {
         // The preview's format 140 makes 135 a grammar gate that 26.4, the oldest left, does not pass.
-        const root = fixture(2000, { 'packages/worldgen/src/gates.ts': 'export const SINCE_NEXT_FORMAT = 135;\n' }, true);
+        const root = fixture(
+            2000,
+            { 'packages/worldgen/src/gates.ts': 'export const SINCE_NEXT_FORMAT = 135;\n' },
+            true
+        );
 
         expect(plan(root, '26.3').gates.map(({ name }) => name)).toEqual(['SINCE_ROUNDED_MTH_TRIG', 'SINCE_UPSCALE']);
     });
@@ -189,7 +194,11 @@ describe('planRetirement', () => {
     it("keeps a retired preview's format among the grammar gates' bounds", () => {
         // 26.3 is left the oldest at format 101 and data version 4700. The gate 135 is a grammar
         // gate for the retired preview's format 140, so 26.3 does not pass it.
-        const root = fixture(2000, { 'packages/worldgen/src/gates.ts': 'export const SINCE_NEXT_FORMAT = 135;\n' }, true);
+        const root = fixture(
+            2000,
+            { 'packages/worldgen/src/gates.ts': 'export const SINCE_NEXT_FORMAT = 135;\n' },
+            true
+        );
 
         expect(plan(root, '26.5-pre-1', { dropPair: true }).gates).toEqual([]);
     });
