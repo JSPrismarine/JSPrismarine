@@ -367,8 +367,9 @@ describe('end-gateways', { tags: ['real-data'] }, () => {
         const gateway = { x: -10, y: GATEWAY.y, z: 10 };
         const java = await jsp.joinJava('GatewayJava');
         await jsp.command(`execute in minecraft:the_end run teleport GatewayJava -6 ${FLAT_FLOOR_Y + 1} 6`);
+        // Java centers the whole-number x on its block.
         await jsp.untilJava(
-            () => java.getLogin()?.dimension === 'minecraft:the_end' && java.getPose()?.x === -6,
+            () => java.getLogin()?.dimension === 'minecraft:the_end' && java.getPose()?.x === -5.5,
             'the Java client never arrived in the End'
         );
         await jsp.command(

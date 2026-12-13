@@ -149,8 +149,9 @@ describe('dragon-respawn', { tags: ['real-data'] }, () => {
         const java = await jsp.joinJava('RespawnWatcher');
         await jsp.command(`gamemode creative RespawnWatcher`);
         await jsp.command(`execute in minecraft:the_end run teleport RespawnWatcher -4 ${FLOOR_Y + 1} 4`);
+        // Java centers the whole-number x on its block.
         await jsp.untilJava(
-            () => java.getLogin()?.dimension === 'minecraft:the_end' && java.getPose()?.x === -4,
+            () => java.getLogin()?.dimension === 'minecraft:the_end' && java.getPose()?.x === -3.5,
             'the Java client never arrived in the End'
         );
 
