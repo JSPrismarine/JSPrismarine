@@ -3436,10 +3436,10 @@
         "@types/ws": "8.18.2",
         "ajv": "8.20.0",
         "glob": "15.0.3",
-        "rimraf": "6.1.4",
+        "rimraf": "6.1.5",
         "ts-json-schema-generator": "2.10.0",
         "tsc-ts": "0.2.0",
-        "tsx": "4.23.15",
+        "tsx": "4.23.16",
         "typescript": "7.0.2",
         "vite": "8.4.2",
         "vitest": "5.1.2",
@@ -3493,7 +3493,7 @@
         "@jsprismarine/worldgen": "workspace:*",
         "jose": "6.3.1",
         "jsonc-parser": "3.3.1",
-        "minimatch": "11.0.12"
+        "minimatch": "11.0.13"
     },
     "optionalDependencies": {
         "@jsprismarine/script-host": "workspace:*"
