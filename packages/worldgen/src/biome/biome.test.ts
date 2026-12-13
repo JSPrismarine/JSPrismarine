@@ -156,7 +156,9 @@ describe.each(biomeVectors.parameterLists)('the $name climate parameter list', (
             const target = targetOf(lookup.target);
             const found = narrow.find(target);
             const fitness = Math.min(
-                ...entries.filter((entry) => entry.value === found).map((entry) => climateFitness(entry.point, target, release.dataVersion))
+                ...entries
+                    .filter((entry) => entry.value === found)
+                    .map((entry) => climateFitness(entry.point, target, release.dataVersion))
             );
             expect(fitness).toBe(nearest(target));
             expect(wide.findBruteForce(target)).toBeTypeOf('string');
@@ -371,7 +373,11 @@ describe('the multi-noise biome source', () => {
     const nether = biomeVectors.parameterLists.find((list) => list.name === 'minecraft:nether');
     if (!nether) throw new Error('the vector file has no nether parameter list');
     const source = new MultiNoiseBiomeSource(
-        new ClimateParameterList(nether.points.map((row) => unpack(row, nether.biomes)), undefined, release)
+        new ClimateParameterList(
+            nether.points.map((row) => unpack(row, nether.biomes)),
+            undefined,
+            release
+        )
     );
 
     it('lists every biome its boxes name', () => {
