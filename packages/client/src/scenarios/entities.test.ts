@@ -294,7 +294,9 @@ describe('mob-leaves-block', { tags: ['real-data'] }, () => {
         const player = await joinWithChunks('Bait');
         await standAt(player, { x: 11.5, y: -60, z: 6.5 });
         await jsp.command(`fill ${PILLAR_X} -60 6 ${PILLAR_X} -58 6 minecraft:stone`);
-        await jsp.command(`summon minecraft:zombie ${ZOMBIE_X} -60 6.5`);
+        // Written with a point: the console reads Java's grammar, which centers a whole-number x
+        // on its block and would move the zombie out of the pillar.
+        await jsp.command(`summon minecraft:zombie ${ZOMBIE_X.toFixed(1)} -60 6.5`);
 
         expect(await zombieX(), 'the zombie stands where it was summoned').toBe(ZOMBIE_X);
         // A zombie targets a player within its follow range and walks at it, so it heads east,
