@@ -58,6 +58,13 @@ const fieldsOf = (entries: readonly ChangeEntry[]): string[] =>
         return entry.field;
     });
 
+/** The fields a walking player's tick writes. */
+const WALKING_FIELDS: ReadonlySet<string> = new Set([
+    'entity:position',
+    'entity:vitals.exhaustion',
+    'entity:component:jsprismarine:stepping'
+]);
+
 describe("a player's change log", () => {
     it('appends nothing while the player stands still with nothing to do', async () => {
         const { tick } = await loggedPlayer();
@@ -77,10 +84,9 @@ describe("a player's change log", () => {
             });
             const fields = fieldsOf(entries);
             expect(new Set(fields).size).toBe(fields.length);
-            // Walking writes where the player is and what the step cost, and nothing else.
-            expect(fields.every((field) => field === 'entity:position' || field === 'entity:vitals.exhaustion')).toBe(
-                true
-            );
+            // Walking writes where the player is, what the step cost and how far it is to the next
+            // step sound, and nothing else.
+            expect(fields.every((field) => WALKING_FIELDS.has(field))).toBe(true);
             exhausting += fields.filter((field) => field === 'entity:vitals.exhaustion').length;
         }
         expect(exhausting).toBe(40);
