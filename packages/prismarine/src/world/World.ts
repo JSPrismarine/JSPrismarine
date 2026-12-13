@@ -871,6 +871,21 @@ export class World implements Service {
      */
     private changes: WorldChangeSink = NULL_WORLD_CHANGE_SINK;
 
+    /**
+     * The day time, tick and advancing state last put on the wire by {@link syncTime}. The client
+     * keeps its own clock and runs its day cycle between updates, so sending the same time twice -
+     * once when a command or a night's skip changed it and once on the once-a-second cadence -
+     * tells the client nothing it did not already know. Keeping one value per world keeps a time
+     * change from being told twice on a single tick. The dedup is scoped to the tick so a command
+     * that sets the time again in a later tick still notifies viewers, even when the value matches
+     * the last broadcast. The advancing state is part of the key because pausing the clock changes
+     * the `isPaused` field of the outgoing `SyncWorldClocksPacket` even when the time stands still.
+     * @bdsSee sleep-through-night
+     */
+    private lastSyncedTime = -1;
+    private lastSyncedTick = -1;
+    private lastSyncedAdvancing = true;
+
     /** The sleep of this world's players, which the night's skip runs on. */
     private readonly sleep = new WorldSleep({
         sessions: () => this.players.values(),
@@ -4941,7 +4956,22 @@ export class World implements Service {
 
     /** Sends the time of day to all players in the world now, as `/time set` does. */
     public syncTime(): void {
-        this.changes.timeChanged(this.getDayTime());
+        const time = this.getDayTime();
+        const tick = this.getTicks();
+        const advancing = this.level.isDayTimeAdvancing();
+        // The client runs its own day cycle between updates, so a time the client already holds
+        // tells it nothing new. A night's skip and the once-a-second cadence can both land on the
+        // same tick, which would otherwise send the same `SyncWorldClocks` twice. The dedup is
+        // scoped to the tick, so a command that sets the time again in a later tick still
+        // notifies viewers, even when the value matches the last broadcast. The advancing state is
+        // compared too: pausing the clock changes the packet's `isPaused` field even when the time
+        // stands still, so a paused-then-set command still reaches the client.
+        if (time === this.lastSyncedTime && tick === this.lastSyncedTick && advancing === this.lastSyncedAdvancing)
+            return;
+        this.lastSyncedTime = time;
+        this.lastSyncedTick = tick;
+        this.lastSyncedAdvancing = advancing;
+        this.changes.timeChanged(time);
     }
 
     /**
