@@ -7,7 +7,7 @@ category: Guides
 
 # Command reference
 
-JSPrismarine answers <!-- fact:commands.server -->80<!-- /fact --> commands: the vanilla set it implements, plus a few of its own
+JSPrismarine answers <!-- fact:commands.server -->82<!-- /fact --> commands: the vanilla set it implements, plus a few of its own
 such as `/tps` and `/version`. The table below lists each one with its description, the permission
 node that gates it in `permissions.json` and the permission level it needs. It is generated from the
 commands the server registers, so it lists exactly what a server of this version accepts.
@@ -222,6 +222,7 @@ does the same thing.
 | `/event`                   | Triggers an event for the specified object(s)                                                             | `minecraft.command.event`           | 1     | Operators   |
 | `/execute`                 | Runs a command with a changed source, position, rotation or dimension.                                    | `minecraft.command.execute`         | 1     | Operators   |
 | `/fill`                    | Fills a region with a block.                                                                              | `minecraft.command.fill`            | 1     | Operators   |
+| `/fillbiome`               | Sets the biome of a region.                                                                               | `minecraft.command.fillbiome`       | 1     | Operators   |
 | `/fog`                     | Adds or removes fog settings.                                                                             | `minecraft.command.fog`             | 1     | Operators   |
 | `/function`                | Runs an mcfunction or a function tag.                                                                     | `minecraft.command.function`        | 1     | Operators   |
 | `/gamemode`                | Changes a player's game mode.                                                                             | `minecraft.command.gamemode`        | 1     | Operators   |
@@ -282,5 +283,6 @@ does the same thing.
 | `/version`, `/about`       | Displays general server information.                                                                      | `jsprismarine.command.version`      | 0     | Everyone    |
 | `/weather`                 | Changes the weather.                                                                                      | `minecraft.command.weather`         | 1     | Operators   |
 | `/world`                   | Lists, creates, attaches and detaches the server's levels, and moves players between them.                | `jsprismarine.command.world`        | 0     | Operators   |
+| `/worldborder`             | Manages the world border.                                                                                 | `minecraft.command.worldborder`     | 1     | Operators   |
 | `/xp`, `/experience`       | Adds, sets or queries experience.                                                                         | `minecraft.command.xp`              | 1     | Operators   |
 <!-- /fact -->
