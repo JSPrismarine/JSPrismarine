@@ -162,6 +162,11 @@ export const soundInstance = (host: PackHost, soundEventId: string, recipient?: 
     );
 };
 
+/**
+ * Registers the screen display, sound, particle and status effect members.
+ * @param implementations - The pack's implementations, which this adds to.
+ * @param host - The pack's view of the runtime and the world.
+ */
 export const implementFeedback = (implementations: ScriptApiImplementations, host: PackHost): void => {
     const { world } = host;
     /** The entity an object names, now, or BDS's error for one that is gone. */
