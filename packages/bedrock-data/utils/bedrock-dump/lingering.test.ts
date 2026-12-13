@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { timeWaitOn, waitForPortToClear } from './lingering.ts';
 
-const HEADER =
-    '  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode';
+const HEADER = '  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode';
 
 // 29152 is 0x71E0. Rows: a TIME_WAIT on the port, a LISTEN on it, a TIME_WAIT on another port.
 const TCP = [
