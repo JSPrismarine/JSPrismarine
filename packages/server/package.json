@@ -61,8 +61,8 @@
         "@types/yargs": "17.0.35",
         "cross-env": "10.1.0",
         "glob": "15.0.3",
-        "rimraf": "6.1.4",
-        "tsx": "4.23.15",
+        "rimraf": "6.1.5",
+        "tsx": "4.23.16",
         "typescript": "7.0.2",
         "vite": "8.4.2",
         "vitest": "5.1.2"

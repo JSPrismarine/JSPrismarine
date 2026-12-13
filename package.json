@@ -6,7 +6,7 @@
     "sideEffects": false,
     "private": true,
     "type": "module",
-    "packageManager": "pnpm@12.28.0",
+    "packageManager": "pnpm@12.29.0",
     "engines": {
         "node": ">=26.4.0",
         "pnpm": ">=12"
@@ -111,9 +111,9 @@
     },
     "homepage": "https://jsprismarine.dev/",
     "devDependencies": {
-        "@biomejs/biome": "2.6.10",
+        "@biomejs/biome": "2.6.11",
         "@changesets/changelog-github": "2.0.1",
-        "@changesets/cli": "3.1.0",
+        "@changesets/cli": "3.2.0",
         "@changesets/types": "7.1.0",
         "@codecov/vite-plugin": "2.0.1",
         "@commitlint/cli": "21.3.0",
@@ -136,7 +136,7 @@
         "scriptc": "0.5.2",
         "ts-mockito": "2.6.1",
         "tsc-ts": "0.2.0",
-        "tsx": "4.23.15",
+        "tsx": "4.23.16",
         "turbo": "2.11.14",
         "turbo-ignore": "2.11.14",
         "typescript": "7.0.2",
