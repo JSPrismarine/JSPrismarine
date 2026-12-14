@@ -1699,7 +1699,7 @@
         }
     },
     "type": "module",
-    "version": "0.28.0",
+    "version": "0.29.0",
     "description": "Dedicated Minecraft Bedrock Edition server written in TypeScript",
     "prettier": "@nordcom/prettier",
     "files": [
