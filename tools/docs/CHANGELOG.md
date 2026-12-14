@@ -1,5 +1,13 @@
 # @jsprismarine/docs
 
+## 0.29.0
+
+### Patch Changes
+
+- [#4336](https://github.com/JSPrismarine/JSPrismarine/pull/4336) [`07f9976`](https://github.com/JSPrismarine/JSPrismarine/commit/07f9976724ec64452e2a779db65863514000944a) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4347](https://github.com/JSPrismarine/JSPrismarine/pull/4347) [`b7a75a3`](https://github.com/JSPrismarine/JSPrismarine/commit/b7a75a313dd948332fd3675b8b85eae16c2a9381) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency satori to v0.65.0
+
 ## 0.28.0
 
 ### Patch Changes
