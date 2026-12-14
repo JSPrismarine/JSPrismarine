@@ -14,6 +14,7 @@ import type { DiscoveryPacket } from './protocol/Discovery';
 import { ErrorCode, SignalStructure, SignalType } from './protocol/Signal';
 import { randomUint64 } from './randomUint64';
 import type { DriverChannel, PeerConfig, WebRtcDriver } from './WebRtcDriver';
+import type { SignalingLogger } from './HttpSignaling';
 import { NethernetErrors } from '@jsprismarine/errors/nethernet';
 
 /**
@@ -49,6 +50,8 @@ export interface NetherNetServerOptions {
     readonly ports?: PortAllocator;
     /** How much each connection accepts and buffers; the protocol's limits when absent. */
     readonly connection?: ConnectionOptions;
+    /** Where LAN joins and failed negotiations are reported; nowhere when absent. */
+    readonly logger?: Pick<SignalingLogger, 'debug' | 'info' | 'warn'>;
 }
 
 /** A close reason with what went wrong, so the log line that reports it says why. */
@@ -102,6 +105,9 @@ export class NetherNetServer extends EventEmitter {
     ): Promise<void> {
         if (this.closed || this.connections.has(signal.connectionId)) return;
         const fail = (code: number, reason: string, connection?: Connection): void => {
+            this.options.logger?.warn(
+                `NetherNet connection ${signal.connectionId} (${via}) failed with error ${code}: ${reason}`
+            );
             try {
                 respond(
                     new SignalStructure(SignalType.ConnectError, signal.connectionId, String(code), signal.networkId)
@@ -255,11 +261,17 @@ export class NetherNetServer extends EventEmitter {
     private handleDiscovery(datagram: Buffer, from: dgram.RemoteInfo): void {
         // LAN discovery is for the local network. A host on the internet has no business here,
         // and a LAN offer proves no key, so one from outside could replay a recorded login.
-        if (isPublicAddress(from.address)) return;
+        const { logger } = this.options;
+        const sender = `${from.address}:${from.port}`;
+        if (isPublicAddress(from.address)) {
+            logger?.debug(`NetherNet LAN datagram from ${sender} ignored: the address is not on a local network`);
+            return;
+        }
         let packet: DiscoveryPacket;
         try {
             packet = decodeDiscoveryPacket(datagram);
-        } catch {
+        } catch (error: unknown) {
+            logger?.debug(withCause(`NetherNet LAN datagram from ${sender} ignored`, error));
             return;
         }
         const send = (reply: DiscoveryPacket): void => {
@@ -275,7 +287,8 @@ export class NetherNetServer extends EventEmitter {
         let signal: SignalStructure;
         try {
             signal = SignalStructure.fromString(packet.data);
-        } catch {
+        } catch (error: unknown) {
+            logger?.warn(withCause(`NetherNet LAN signal from ${sender} ignored`, error));
             return;
         }
         signal.networkId = packet.senderId;
@@ -288,12 +301,18 @@ export class NetherNetServer extends EventEmitter {
             });
         switch (signal.type) {
             case SignalType.ConnectRequest:
+                logger?.info(
+                    `NetherNet LAN join from ${sender} (network ${packet.senderId}) as connection ${signal.connectionId}`
+                );
                 void this.handleOffer(signal, respond, undefined, 'lan');
                 break;
             case SignalType.CandidateAdd:
                 this.handleCandidate(signal, respond);
                 break;
             case SignalType.ConnectError:
+                logger?.warn(
+                    `NetherNet LAN client ${sender} gave up on connection ${signal.connectionId} with error ${signal.data}`
+                );
                 this.connections.get(signal.connectionId)?.close(`connecterror:${signal.data}`);
                 break;
         }
