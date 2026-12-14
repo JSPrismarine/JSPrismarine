@@ -1,7 +1,8 @@
 /**
  * The play phase. Ids come from the release's generated table, and the layouts that changed in
- * 26.x were read off the vanilla server's own encoders: `Login (play)` gained `onlineMode`, and
- * `Confirm Teleportation` carries the position and rotation the client accepted.
+ * 26.x were read off the vanilla server's own encoders: `Login (play)` gained `onlineMode`,
+ * `Confirm Teleportation` carries the position and rotation the client accepted, and 26.4's
+ * spawn info leaves out the seed and the debug flag.
  */
 import BinaryStream from '@jsprismarine/binaryutils';
 import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
@@ -57,16 +58,20 @@ export const PlayDisconnect = defineJavaPacket('Disconnect (play)', 'play/client
     reason: textComponent
 });
 
-/** Vanilla's `CommonPlayerSpawnInfo`: the world a player spawns into, which a login and a respawn both carry. */
+/**
+ * Vanilla's `CommonPlayerSpawnInfo`: the world a player spawns into, which a login and a respawn
+ * both carry. 26.4 dropped the seed and the debug flag; writing either to a 26.4 client makes the
+ * packet nine bytes too long and disconnects it.
+ */
 const SPAWN_INFO = {
     /** The dimension type's network id: its index in the `minecraft:dimension_type` registry. */
     dimensionType: varInt,
     dimension: identifier,
-    hashedSeed: long,
+    hashedSeed: gated(UNTIL_26_4, long, 0n),
     gameMode: varInt,
     /** The game mode before the last change, or null for none. */
     previousGameMode: optionalVarInt,
-    isDebug: bool,
+    isDebug: gated(UNTIL_26_4, bool, false),
     isFlat: bool,
     deathLocation: optional(record({ dimension: identifier, position: long })),
     portalCooldown: varInt,

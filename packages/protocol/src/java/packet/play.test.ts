@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { JavaPacketDefinition, JavaPayload } from './JavaPacket';
 import { decodeJavaPacket, encodeJavaPacket, readJavaPacketId, javaPacketId } from './JavaPacket';
-import { NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
-import { SINCE_26_4 } from '../wire/javaGates';
+import { JAVA_RELEASES, NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
+import type { JavaProtocol } from '../versions/javaRelease';
+import { SINCE_26_4, UNTIL_26_4 } from '../wire/javaGates';
 import { DATA_COMPONENT_TYPES } from '../versions/newest';
 import {
     ConfigurationClientboundKeepAlive,
@@ -85,6 +86,9 @@ import type { JavaNumberFormat } from './play';
 /** What the vanilla 26.3 server sent an offline player joining its flat world, without packet ids. */
 const VANILLA = {
     login: '0000001f0003136d696e6563726166743a6f766572776f726c64116d696e6563726166743a7468655f656e64146d696e6563726166743a7468655f6e6574686572140a0a00010000136d696e6563726166743a6f766572776f726c64fa088e06aedc5c04000000010000c1ffffff0f0000',
+    /** The same spawn, with 26.4's `CommonPlayerSpawnInfo` seed and debug flag left out. */
+    login26_4:
+        '0000001f0003136d696e6563726166743a6f766572776f726c64116d696e6563726166743a7468655f656e64146d696e6563726166743a7468655f6e6574686572140a0a00010000136d696e6563726166743a6f766572776f726c640000010000c1ffffff0f0000',
     position:
         '014025000000000000c04e000000000000bfe0000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
     gameEvent: '0d00000000',
@@ -92,18 +96,30 @@ const VANILLA = {
     batchFinished: '09'
 };
 
-/** Reads `hex` as `definition`, and checks that writing the result gives the same bytes. */
-const readBack = <D extends JavaPacketDefinition>(definition: D, hex: string): JavaPayload<D> => {
-    const frame = Buffer.concat([idOf(definition), Buffer.from(hex, 'hex')]);
-    const value = decodeJavaPacket(NEWEST_JAVA_RELEASE, definition, readJavaPacketId(frame).body);
-    expect(encodeJavaPacket(NEWEST_JAVA_RELEASE, definition, value)).toEqual(frame);
+/** The oldest and newest releases pinned, whose spawn-info layouts the login fixtures use. */
+const BEFORE_26_4 = JAVA_RELEASES.find((release) => UNTIL_26_4.includedAt(release.protocolVersion))!;
+const FROM_26_4 = JAVA_RELEASES.find((release) => SINCE_26_4.includedAt(release.protocolVersion))!;
+
+/** Reads `hex` as `definition` at a release, and checks that writing the result gives the same bytes. */
+const readBackAt = <D extends JavaPacketDefinition>(
+    release: JavaProtocol,
+    definition: D,
+    hex: string
+): JavaPayload<D> => {
+    const frame = Buffer.concat([idOf(definition, release), Buffer.from(hex, 'hex')]);
+    const value = decodeJavaPacket(release, definition, readJavaPacketId(frame).body);
+    expect(encodeJavaPacket(release, definition, value)).toEqual(frame);
     return value;
 };
 
+/** Reads `hex` as `definition` at the newest release, and checks that writing it back gives the same bytes. */
+const readBack = <D extends JavaPacketDefinition>(definition: D, hex: string): JavaPayload<D> =>
+    readBackAt(NEWEST_JAVA_RELEASE, definition, hex);
+
 /** A packet id as the VarInt that starts a frame. */
-const idOf = (definition: JavaPacketDefinition): Buffer => {
+const idOf = (definition: JavaPacketDefinition, release: JavaProtocol = NEWEST_JAVA_RELEASE): Buffer => {
     const bytes: number[] = [];
-    let id = javaPacketId(NEWEST_JAVA_RELEASE, definition);
+    let id = javaPacketId(release, definition);
     do {
         bytes.push((id & 0x7f) | (id > 0x7f ? 0x80 : 0));
         id >>>= 7;
@@ -111,17 +127,40 @@ const idOf = (definition: JavaPacketDefinition): Buffer => {
     return Buffer.from(bytes);
 };
 
-describe('play packets against vanilla 26.3', () => {
-    it('reads the login vanilla sends a survival player in its flat overworld, and writes it back', () => {
-        expect(readBack(PlayLogin, VANILLA.login)).toMatchObject({
+describe('play packets against vanilla', () => {
+    it('reads the login 26.3 sends a survival player in its flat overworld, and writes it back', () => {
+        expect(readBackAt(BEFORE_26_4, PlayLogin, VANILLA.login)).toMatchObject({
             entityId: 31,
             dimensions: ['minecraft:overworld', 'minecraft:the_end', 'minecraft:the_nether'],
             maxPlayers: 20,
             viewDistance: 10,
             dimensionType: 0,
             dimension: 'minecraft:overworld',
+            hashedSeed: -429937605059257340n,
             gameMode: 0,
             previousGameMode: null,
+            isDebug: false,
+            isFlat: true,
+            deathLocation: null,
+            seaLevel: -63,
+            onlineMode: false,
+            enforcesSecureChat: false
+        });
+    });
+
+    it('reads the login 26.4 sends for the same spawn, nine bytes shorter without the seed and debug flag', () => {
+        expect(Buffer.from(VANILLA.login, 'hex').length - Buffer.from(VANILLA.login26_4, 'hex').length).toBe(9);
+        expect(readBackAt(FROM_26_4, PlayLogin, VANILLA.login26_4)).toMatchObject({
+            entityId: 31,
+            dimensions: ['minecraft:overworld', 'minecraft:the_end', 'minecraft:the_nether'],
+            maxPlayers: 20,
+            viewDistance: 10,
+            dimensionType: 0,
+            dimension: 'minecraft:overworld',
+            hashedSeed: 0n,
+            gameMode: 0,
+            previousGameMode: null,
+            isDebug: false,
             isFlat: true,
             deathLocation: null,
             seaLevel: -63,

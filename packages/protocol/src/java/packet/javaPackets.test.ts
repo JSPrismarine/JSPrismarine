@@ -439,6 +439,8 @@ const SPAWN_INFO = {
     portalCooldown: 0,
     seaLevel: -63
 };
+/** From 26.4 the seed and debug flag are not on the wire and read back as their fallbacks. */
+const SPAWN_INFO_FROM_26_4 = { ...SPAWN_INFO, hashedSeed: 0n };
 
 /**
  * A payload for every packet. A packet the server only reads still has to write, since the client
@@ -590,7 +592,7 @@ const SAMPLES: readonly Sample[] = [
         { reason: 'Kicked' },
         { reason: { translate: 'multiplayer.disconnect.kicked', with: ['Steve', { translate: 'gameMode.creative' }] } }
     ),
-    sample(PlayLogin, {
+    sampleAt(BEFORE_26_4, PlayLogin, {
         entityId: 7,
         hardcore: false,
         dimensions: ['minecraft:overworld', 'minecraft:the_nether'],
@@ -601,6 +603,20 @@ const SAMPLES: readonly Sample[] = [
         showDeathScreen: true,
         doLimitedCrafting: false,
         ...SPAWN_INFO,
+        onlineMode: true,
+        enforcesSecureChat: false
+    }),
+    sampleAt(FROM_26_4, PlayLogin, {
+        entityId: 7,
+        hardcore: false,
+        dimensions: ['minecraft:overworld', 'minecraft:the_nether'],
+        maxPlayers: 20,
+        viewDistance: 10,
+        simulationDistance: 8,
+        reducedDebugInfo: false,
+        showDeathScreen: true,
+        doLimitedCrafting: false,
+        ...SPAWN_INFO_FROM_26_4,
         onlineMode: true,
         enforcesSecureChat: false
     }),
@@ -1289,7 +1305,8 @@ const SAMPLES: readonly Sample[] = [
         ]
     }),
     sample(CustomChatCompletions, { action: JavaChatCompletionsAction.Set, entries: ['#general', 'Alex'] }),
-    sample(Respawn, { ...SPAWN_INFO, previousGameMode: 1, deathLocation: null, dataToKeep: 3 }),
+    sampleAt(BEFORE_26_4, Respawn, { ...SPAWN_INFO, previousGameMode: 1, deathLocation: null, dataToKeep: 3 }),
+    sampleAt(FROM_26_4, Respawn, { ...SPAWN_INFO_FROM_26_4, previousGameMode: 1, deathLocation: null, dataToKeep: 3 }),
     sample(SetEquipment, {
         entityId: 8,
         equipment: [
