@@ -167,6 +167,25 @@ describe('the Java recipe book displays', () => {
         ]);
     });
 
+    it('leaves out a stonecutter recipe whose ingredient the client has no item for', () => {
+        const { updateRecipes } = javaRecipeDisplaysOf(
+            loadRecipes([
+                [
+                    'minecraft:stone_slab_from_unknown_stonecutting',
+                    {
+                        type: 'minecraft:stonecutting',
+                        ingredient: 'minecraft:unknown_ore',
+                        result: { id: 'minecraft:stone_slab' }
+                    }
+                ]
+            ]).book,
+            ITEMS
+        );
+
+        // An empty ingredient makes the client throw "Ingredients can't be empty" on Update Recipes.
+        expect(updateRecipes.stonecutterRecipes).toEqual([]);
+    });
+
     it.runIf(JAVA_PREVIEW_RELEASE !== undefined && JAVA_PREVIEW_RELEASE !== NEWEST_JAVA_RELEASE)(
         'names a result by the item id of the release it is shown in, numbering the displays alike',
         () => {
