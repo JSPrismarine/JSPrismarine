@@ -198,13 +198,24 @@ jobs:
             # changesets may by then be released: when the release pull request merged meanwhile, the
             # steps below would open a new one for a version already published. A newer push has its
             # own run queued behind this one, which opens or updates the pull request from master's tip.
+            # A Regenerate commit says `[skip ci]` and starts no run of this workflow, so when only
+            # those followed this run's commit, this run is the last one and works from master's tip.
             - name: 🧭 Check master is still this run's commit
               id: tip
               if: ${{ !cancelled() && steps.plan.outputs.pending == 'true' }}
               run: |
                   tip="$(git ls-remote origin refs/heads/master | cut -f1)"
                   current=false
-                  if [ "$tip" = "$GITHUB_SHA" ]; then current=true; fi
+                  if [ "$tip" = "$GITHUB_SHA" ]; then
+                      current=true
+                  else
+                      git fetch --quiet --filter=blob:none origin "$tip"
+                      if git merge-base --is-ancestor "$GITHUB_SHA" "$tip" &&
+                          ! git log --format=%s "$GITHUB_SHA..$tip" | grep -qv '^chore(regenerate): .*\[skip ci\]$'; then
+                          git reset --hard "$tip"
+                          current=true
+                      fi
+                  fi
                   echo "master is at $tip, this run's commit is $GITHUB_SHA. Update the release pull request: $current."
                   echo "current=$current" >> "$GITHUB_OUTPUT"
 
