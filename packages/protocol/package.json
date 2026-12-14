@@ -2135,6 +2135,7 @@
     "funding": "https://github.com/sponsors/JSPrismarine",
     "scripts": {
         "build": "vite build && node ../../scripts/emit-dts.mts",
+        "build:watch": "vite build --watch",
         "bench:compression": "vitest bench benchmarks/compression.bench.ts",
         "bench:compression-variants": "vitest bench benchmarks/compression-variants.bench.ts",
         "bench:batch-codec": "node ../../scripts/run-ts.mjs benchmarks/batchCodec.bench.mjs",
