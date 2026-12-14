@@ -240,7 +240,10 @@ export const describeDiscoveryDatagram = (datagram: Buffer): string | undefined 
     try {
         const plain = decrypt(datagram.subarray(CHECKSUM_BYTES));
         if (plain.byteLength < HEADER_BYTES) return undefined;
-        return `type ${plain.readUInt16LE(2)}, version ${plain.readBigUInt64LE(12)}, declares ${plain.readUInt16LE(0)} of ${plain.byteLength} bytes`;
+        const type = plain.readUInt16LE(2);
+        // The first bytes of a reliable message or acknowledgment, whose layout is undocumented.
+        const head = type >= DiscoveryPacketType.Reliable ? `, starts ${plain.subarray(0, 96).toString('hex')}` : '';
+        return `type ${type}, version ${plain.readBigUInt64LE(12)}, declares ${plain.readUInt16LE(0)} of ${plain.byteLength} bytes${head}`;
     } catch {
         return undefined;
     }
