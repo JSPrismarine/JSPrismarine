@@ -1,7 +1,7 @@
 import { createPublicKey, generateKeyPairSync } from 'node:crypto';
 import dgram from 'node:dgram';
 import { once } from 'node:events';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { SEGMENT_BYTES } from './Connection';
 import type { Connection } from './Connection';
@@ -11,6 +11,13 @@ import { NetherNetClient } from './NetherNetClient';
 import { NetherNetIdentity } from './NetherNetIdentity';
 import { NetherNetServer } from './NetherNetServer';
 import { PortAllocator } from './PortAllocator';
+import {
+    DiscoveryPacketType,
+    LAN_PROTOCOL_RELIABLE,
+    decodeDiscoveryPacket,
+    encodeDiscoveryPacket
+} from './protocol/Discovery';
+import type { DiscoveryPacket } from './protocol/Discovery';
 import { SignalStructure, SignalType } from './protocol/Signal';
 import { fakePeer } from './testing/fakePeer.test-utils';
 import { loadDriver, nativeAvailable } from './testing/nativeDriver.test.helper';
@@ -234,6 +241,62 @@ describe.skipIf(!nativeAvailable())('NetherNet over the native driver', async ()
             client.close();
         } finally {
             discovery.close();
+            server.close();
+        }
+    });
+
+    it("acknowledges a 1.26.70 client's reliable signal, and answers it reliably until acknowledged", async () => {
+        const lanPort = await freePort();
+        const server = new NetherNetServer({ driver, peerConfig: () => LOOPBACK, host: '127.0.0.1', lanPort });
+        await server.listen();
+        const client = dgram.createSocket('udp4');
+        await new Promise<void>((resolve) => client.bind(0, '127.0.0.1', resolve));
+        const received: DiscoveryPacket[] = [];
+        client.on('message', (datagram) => received.push(decodeDiscoveryPacket(datagram)));
+        const send = (packet: DiscoveryPacket) => client.send(encodeDiscoveryPacket(packet), lanPort, '127.0.0.1');
+        try {
+            const offer: DiscoveryPacket = {
+                type: DiscoveryPacketType.Reliable,
+                senderId: 5n,
+                recipientId: server.networkId,
+                token: 9n,
+                sequence: 0n,
+                version: LAN_PROTOCOL_RELIABLE,
+                message: {
+                    type: DiscoveryPacketType.Message,
+                    senderId: 5n,
+                    recipientId: server.networkId,
+                    data: 'CONNECTREQUEST 77 not an offer',
+                    version: LAN_PROTOCOL_RELIABLE
+                }
+            };
+            // The repeat is acknowledged again but negotiated once.
+            send(offer);
+            send(offer);
+            await vi.waitFor(() => {
+                expect(received.filter((packet) => packet.type === DiscoveryPacketType.Ack)).toHaveLength(2);
+                expect(received.some((packet) => packet.type === DiscoveryPacketType.Reliable)).toBe(true);
+            });
+            const ack = received.find((packet) => packet.type === DiscoveryPacketType.Ack);
+            expect(ack).toMatchObject({ recipientId: 5n, token: 9n, sequence: 0n });
+            const answer = received.find((packet) => packet.type === DiscoveryPacketType.Reliable);
+            if (answer?.type !== DiscoveryPacketType.Reliable) throw new TypeError('no reliable answer');
+            expect(answer.message.data).toMatch(/^CONNECTERROR 77 /);
+
+            send({
+                type: DiscoveryPacketType.Ack,
+                senderId: 5n,
+                recipientId: server.networkId,
+                token: answer.token,
+                sequence: answer.sequence,
+                version: LAN_PROTOCOL_RELIABLE
+            });
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            const answered = received.length;
+            await new Promise((resolve) => setTimeout(resolve, 600));
+            expect(received.length).toBe(answered);
+        } finally {
+            client.close();
             server.close();
         }
     });

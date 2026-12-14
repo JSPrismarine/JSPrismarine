@@ -9,8 +9,14 @@ import { NETHERNET_LAN_PORT } from './NetherNetDefaults';
 import { identityProofOf } from './NetherNetIdentity';
 import type { IdentityProof } from './NetherNetIdentity';
 import { withoutIdentity } from './sdp';
-import { DiscoveryPacketType, decodeDiscoveryPacket, encodeDiscoveryPacket } from './protocol/Discovery';
-import type { DiscoveryPacket } from './protocol/Discovery';
+import {
+    DiscoveryPacketType,
+    LAN_PROTOCOL_RELIABLE,
+    decodeDiscoveryPacket,
+    describeDiscoveryDatagram,
+    encodeDiscoveryPacket
+} from './protocol/Discovery';
+import type { DiscoveryMessage, DiscoveryPacket } from './protocol/Discovery';
 import { ErrorCode, SignalStructure, SignalType } from './protocol/Signal';
 import { randomUint64 } from './randomUint64';
 import type { DriverChannel, PeerConfig, WebRtcDriver } from './WebRtcDriver';
@@ -24,6 +30,13 @@ import { NethernetErrors } from '@jsprismarine/errors/nethernet';
  * and the time the player takes counts against this.
  */
 export const DEFAULT_ACCEPT_TIMEOUT_MS = 10_000;
+
+/** How often an unacknowledged reliable LAN message is sent again, and how many times in all. */
+const RELIABLE_RESEND_MS = 250;
+const RELIABLE_ATTEMPTS = 40;
+
+/** How many handled reliable LAN messages are remembered to drop their repeats. */
+const MAX_RECEIVED_RELIABLE = 1024;
 
 /** The two channels a NetherNet client opens, and nothing else. */
 const EXPECTED_CHANNELS = ['ReliableDataChannel', 'UnreliableDataChannel'] as const;
@@ -76,6 +89,13 @@ export class NetherNetServer extends EventEmitter {
     private readonly acceptTimeoutMs: number;
     private socket: dgram.Socket | undefined;
     private advertisement: Buffer | undefined;
+    /** This server's token on reliable LAN messages, which acknowledgments name. */
+    private readonly reliableToken = randomUint64();
+    private nextSequence = 0n;
+    /** The resend timer of each reliable message not yet acknowledged, by sequence. */
+    private readonly unacknowledged = new Map<bigint, NodeJS.Timeout>();
+    /** The reliable messages already handled, as sender, token and sequence, so a repeat is not. */
+    private readonly receivedReliable = new Set<string>();
     private closed = false;
 
     /**
@@ -254,6 +274,8 @@ export class NetherNetServer extends EventEmitter {
         if (this.closed) return;
         this.closed = true;
         for (const connection of [...this.connections.values()]) connection.close(reason);
+        for (const timer of this.unacknowledged.values()) clearInterval(timer);
+        this.unacknowledged.clear();
         this.socket?.close();
         this.socket = undefined;
     }
@@ -263,6 +285,9 @@ export class NetherNetServer extends EventEmitter {
         // and a LAN offer proves no key, so one from outside could replay a recorded login.
         const { logger } = this.options;
         const sender = `${from.address}:${from.port}`;
+        logger?.debug(
+            `NetherNet LAN datagram of ${datagram.byteLength} bytes from ${sender}: ${describeDiscoveryDatagram(datagram) ?? 'undecryptable'}`
+        );
         if (isPublicAddress(from.address)) {
             logger?.debug(`NetherNet LAN datagram from ${sender} ignored: the address is not on a local network`);
             return;
@@ -275,34 +300,106 @@ export class NetherNetServer extends EventEmitter {
             return;
         }
         const send = (reply: DiscoveryPacket): void => {
-            this.socket?.send(encodeDiscoveryPacket(reply), from.port, from.address);
+            const datagram = encodeDiscoveryPacket(reply);
+            logger?.debug(
+                `NetherNet LAN datagram of ${datagram.byteLength} bytes to ${sender}: ${describeDiscoveryDatagram(datagram)}`
+            );
+            this.socket?.send(datagram, from.port, from.address);
         };
         if (packet.type === DiscoveryPacketType.Request) {
             if (this.advertisement === undefined) return;
-            send({ type: DiscoveryPacketType.Response, senderId: this.networkId, advertisement: this.advertisement });
+            send({
+                type: DiscoveryPacketType.Response,
+                senderId: this.networkId,
+                advertisement: this.advertisement,
+                ...(packet.version === undefined ? {} : { version: packet.version })
+            });
             return;
         }
-        if (packet.type !== DiscoveryPacketType.Message || packet.recipientId !== this.networkId) return;
-        if (packet.data === '' || packet.data === 'Ping') return;
+        if (packet.type === DiscoveryPacketType.Ack) {
+            if (packet.recipientId !== this.networkId || packet.token !== this.reliableToken) return;
+            const pending = this.unacknowledged.get(packet.sequence);
+            if (pending !== undefined) clearInterval(pending);
+            this.unacknowledged.delete(packet.sequence);
+            return;
+        }
+        let message: DiscoveryMessage;
+        let reliable = false;
+        if (packet.type === DiscoveryPacketType.Reliable) {
+            if (packet.recipientId !== this.networkId) return;
+            // Acknowledged every time, since a lost acknowledgment is what a repeat means; handled once.
+            send({
+                type: DiscoveryPacketType.Ack,
+                senderId: this.networkId,
+                recipientId: packet.senderId,
+                token: packet.token,
+                sequence: packet.sequence,
+                version: LAN_PROTOCOL_RELIABLE
+            });
+            const key = `${packet.senderId}:${packet.token}:${packet.sequence}`;
+            if (this.receivedReliable.has(key)) return;
+            this.receivedReliable.add(key);
+            if (this.receivedReliable.size > MAX_RECEIVED_RELIABLE) {
+                this.receivedReliable.delete(this.receivedReliable.values().next().value ?? key);
+            }
+            message = packet.message;
+            reliable = true;
+        } else if (packet.type === DiscoveryPacketType.Message) {
+            message = packet;
+        } else {
+            return;
+        }
+        if (message.recipientId !== this.networkId) return;
+        if (message.data === '' || message.data === 'Ping') return;
         let signal: SignalStructure;
         try {
-            signal = SignalStructure.fromString(packet.data);
+            signal = SignalStructure.fromString(message.data);
         } catch (error: unknown) {
             logger?.warn(withCause(`NetherNet LAN signal from ${sender} ignored`, error));
             return;
         }
         signal.networkId = packet.senderId;
-        const respond: SignalResponder = (reply) =>
-            send({
+        const respond: SignalResponder = (reply) => {
+            const text: DiscoveryMessage = {
                 type: DiscoveryPacketType.Message,
                 senderId: this.networkId,
                 recipientId: packet.senderId,
-                data: reply.toString()
-            });
+                data: reply.toString(),
+                ...(reliable ? { version: LAN_PROTOCOL_RELIABLE } : {})
+            };
+            if (!reliable) {
+                send(text);
+                return;
+            }
+            const sequence = this.nextSequence++;
+            const datagram: DiscoveryPacket = {
+                type: DiscoveryPacketType.Reliable,
+                senderId: this.networkId,
+                recipientId: packet.senderId,
+                token: this.reliableToken,
+                sequence,
+                message: text,
+                version: LAN_PROTOCOL_RELIABLE
+            };
+            send(datagram);
+            // Sent again until the client acknowledges it, as a 1.26.70 client does with its own.
+            let tries = 1;
+            const timer = setInterval(() => {
+                if (tries++ >= RELIABLE_ATTEMPTS || this.closed) {
+                    clearInterval(timer);
+                    this.unacknowledged.delete(sequence);
+                    if (!this.closed) logger?.warn(`NetherNet LAN client ${sender} never acknowledged message ${sequence}`);
+                    return;
+                }
+                send(datagram);
+            }, RELIABLE_RESEND_MS);
+            timer.unref();
+            this.unacknowledged.set(sequence, timer);
+        };
         switch (signal.type) {
             case SignalType.ConnectRequest:
                 logger?.info(
-                    `NetherNet LAN join from ${sender} (network ${packet.senderId}) as connection ${signal.connectionId}`
+                    `NetherNet LAN join from ${sender} (network ${packet.senderId}) as connection ${signal.connectionId}${reliable ? ', over reliable messages' : ''}`
                 );
                 void this.handleOffer(signal, respond, undefined, 'lan');
                 break;

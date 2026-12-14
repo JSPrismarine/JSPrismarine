@@ -157,6 +157,9 @@ export class HttpSignaling {
             },
             (request, response) => void this.route(request, response)
         );
+        this.server.on('connection', (socket: Socket) =>
+            this.options.logger.debug(`NetherNet signaling connection from ${socket.remoteAddress}:${socket.remotePort}`)
+        );
         this.server.on('clientError', (error: Error & { code?: string; rawPacket?: Buffer }, socket: Duplex) =>
             this.refuseUnparsed(error, socket)
         );
@@ -212,10 +215,16 @@ export class HttpSignaling {
         const path = (request.url ?? '').split('?')[0];
         // Read now: a socket is detached from its request once the client goes.
         const from = remoteOf(request);
+        this.options.logger.debug(
+            `NetherNet signaling ${request.method} ${JSON.stringify(request.url ?? '')} HTTP/${request.httpVersion} from ${from}, headers ${JSON.stringify(request.headers)}`
+        );
+        response.once('finish', () =>
+            this.options.logger.debug(`NetherNet signaling answered ${from} with ${response.statusCode}`)
+        );
         try {
             if (request.method === 'GET' && path === '/v1/join') {
                 this.options.logger.debug(`NetherNet status asked for by ${from}`);
-                response.writeHead(200, { 'Content-Type': 'application/json' }).end(this.options.status());
+                reply(response, 200, 'application/json', this.options.status());
                 return;
             }
             const networkId = /^\/v1\/join\/([^/]*)$/.exec(path ?? '')?.[1];
@@ -269,7 +278,7 @@ export class HttpSignaling {
                     `NetherNet join from ${from} was offered no public address, so the player cannot connect from outside this network. Set server-public-ip to the address players reach this server at.`
                 );
             }
-            response.writeHead(200, { 'Content-Type': 'application/sdp' }).end(answer);
+            reply(response, 200, 'application/sdp', answer);
             return;
         }
         if ('error' in result) {
@@ -423,8 +432,18 @@ export class HttpSignaling {
 const remoteOf = (request: IncomingMessage): string => `${request.socket.remoteAddress}:${request.socket.remotePort}`;
 
 /** Ends the response with a plain-text body, as Bedrock Dedicated Server does for its errors. */
-const text = (response: ServerResponse, status: number, body: string): void => {
-    response.writeHead(status, { 'Content-Type': 'text/plain' }).end(body);
+const text = (response: ServerResponse, status: number, body: string): void =>
+    reply(response, status, 'text/plain', body);
+
+/**
+ * Ends the response with its whole body behind a `Content-Length`. Node otherwise sends a body
+ * given to `writeHead(...).end()` chunked, and a console's HTTP stack can fail to read a chunked
+ * answer, which the client reports as a signaling delivery failure.
+ */
+const reply = (response: ServerResponse, status: number, type: string, body: string): void => {
+    response
+        .writeHead(status, { 'Content-Type': type, 'Content-Length': Buffer.byteLength(body, 'utf8') })
+        .end(body);
 };
 
 /**

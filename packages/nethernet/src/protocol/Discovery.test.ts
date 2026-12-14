@@ -11,7 +11,23 @@ const packets: DiscoveryPacket[] = [
         senderId: 0xffff_ffff_ffff_ffffn,
         advertisement: Buffer.from([0, 1, 2, 254, 255])
     },
-    { type: DiscoveryPacketType.Message, senderId: 2n, recipientId: 3n, data: 'CONNECTREQUEST 9 v=0\r\nö' }
+    { type: DiscoveryPacketType.Message, senderId: 2n, recipientId: 3n, data: 'CONNECTREQUEST 9 v=0\r\nö' },
+    {
+        type: DiscoveryPacketType.Reliable,
+        senderId: 2n,
+        recipientId: 3n,
+        token: 0xabcdn,
+        sequence: 7n,
+        message: {
+            type: DiscoveryPacketType.Message,
+            senderId: 2n,
+            recipientId: 3n,
+            data: 'CONNECTREQUEST 9 v=0',
+            version: 1n
+        },
+        version: 1n
+    },
+    { type: DiscoveryPacketType.Ack, senderId: 3n, recipientId: 2n, token: 0xabcdn, sequence: 7n, version: 1n }
 ];
 
 describe('LAN discovery packets', () => {

@@ -69,6 +69,19 @@ describe('HttpSignaling', () => {
         expect(await response.text()).toBe('{"name":"Test"}');
     });
 
+    it('sends each answer whole, behind a Content-Length, never chunked', async () => {
+        const { answerer } = fakeAnswerer((signal, respond) =>
+            respond(new SignalStructure(SignalType.ConnectResponse, signal.connectionId, 'v=0\r\n'))
+        );
+        const base = await start(answerer);
+
+        for (const response of [await fetch(`${base}/v1/join`), await post(`${base}/v1/join/1`, OFFER)]) {
+            const body = await response.text();
+            expect(response.headers.get('transfer-encoding')).toBeNull();
+            expect(response.headers.get('content-length')).toBe(String(Buffer.byteLength(body)));
+        }
+    });
+
     it('turns a posted offer into a signed answer', async () => {
         const { answerer, offers } = fakeAnswerer((signal, respond) => {
             // Candidates already sit in the answer; a later CANDIDATEADD changes nothing.
@@ -118,7 +131,7 @@ describe('HttpSignaling', () => {
         const response = await post(`${base}/v1/join/${segment}`, OFFER);
 
         expect(response.status).toBe(200);
-        expect(lines[0]).toContain(`(network ${logged})`);
+        expect(lines.find((line) => line.startsWith('NetherNet join from'))).toContain(`(network ${logged})`);
     });
 
     describe('the address a client dialed', () => {
