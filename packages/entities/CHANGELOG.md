@@ -1,5 +1,16 @@
 # @jsprismarine/entities
 
+## 0.29.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @jsprismarine/content@0.29.1
+  - @jsprismarine/errors@0.29.1
+  - @jsprismarine/mapping@0.29.1
+  - @jsprismarine/molang@0.29.1
+  - @jsprismarine/packs@0.29.1
+
 ## 0.29.0
 
 ### Patch Changes
