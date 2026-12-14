@@ -1,5 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
 import http from 'node:http';
+import { connect } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { SignalStructure, SignalType } from './protocol/Signal';
@@ -35,13 +36,14 @@ const running: HttpSignaling[] = [];
 const start = async (
     answerer: NetherNetOfferAnswerer,
     answerTimeoutMs?: number,
-    debug: (line: string) => void = () => {}
+    debug: (line: string) => void = () => {},
+    warn: (line: string) => void = () => {}
 ) => {
     const signaling = new HttpSignaling({
         answerer,
         status: () => '{"name":"Test"}',
         sign: (answer) => `${answer}a=identity:signed\r\n`,
-        logger: { debug, info: () => {}, warn: () => {}, error: () => {} },
+        logger: { debug, info: debug, warn, error: () => {} },
         answerTimeoutMs
     });
     running.push(signaling);
@@ -362,22 +364,70 @@ describe('HttpSignaling', () => {
         ['a network ID longer than one can be', `/v1/join/${'1'.repeat(129)}`, OFFER, 400],
         ['an empty offer', '/v1/join/1', '', 400],
         ['an offer too large to be one', '/v1/join/1', 'x'.repeat(64 * 1024 + 1), 413]
-    ])('refuses %s', async (_name, path, body, status) => {
+    ])('refuses %s, and says why in the log', async (_name, path, body, status) => {
         const { answerer, offers } = fakeAnswerer(() => {});
-        const base = await start(answerer);
+        const warnings: string[] = [];
+        const base = await start(answerer, undefined, undefined, (line) => warnings.push(line));
 
         const response = await post(`${base}${path}`, body);
 
         expect(response.status).toBe(status);
         expect(offers).toHaveLength(0);
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toContain('refused');
     });
 
-    it('answers anything else with 404, as Bedrock Dedicated Server does', async () => {
-        const base = await start(fakeAnswerer(() => {}).answerer);
+    it('answers anything else with 404, as Bedrock Dedicated Server does, and logs the route', async () => {
+        const warnings: string[] = [];
+        const base = await start(fakeAnswerer(() => {}).answerer, undefined, undefined, (line) => warnings.push(line));
 
         for (const response of [await fetch(`${base}/`), await post(`${base}/v1/join`, OFFER)]) {
             expect(response.status).toBe(404);
             expect(await response.text()).toBe('Not Found');
         }
+        expect(warnings).toStrictEqual([
+            expect.stringContaining('no route for GET "/"'),
+            expect.stringContaining('no route for POST "/v1/join"')
+        ]);
+    });
+
+    describe('a request the strict HTTP parser refuses', () => {
+        /** Writes raw bytes to signaling and resolves with everything it answers. */
+        const exchange = (base: string, bytes: string | Buffer) =>
+            new Promise<string>((resolve, reject) => {
+                const socket = connect(Number(new URL(base).port), '127.0.0.1');
+                let answer = '';
+                socket.on('data', (chunk) => (answer += chunk.toString('latin1')));
+                socket.on('end', () => resolve(answer));
+                socket.on('error', reject);
+                socket.write(bytes);
+            });
+
+        it('still answers an offer whose header breaks the strict grammar', async () => {
+            const { answerer, offers } = fakeAnswerer((signal, respond) =>
+                respond(new SignalStructure(SignalType.ConnectResponse, signal.connectionId, 'v=0\r\n'))
+            );
+            const base = await start(answerer);
+
+            const answer = await exchange(
+                base,
+                `POST /v1/join/1 HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Console: a\x7fb\r\nContent-Length: ${OFFER.length}\r\n\r\n${OFFER}`
+            );
+
+            expect(answer).toMatch(/^HTTP\/1\.1 200 /);
+            expect(offers).toHaveLength(1);
+        });
+
+        it('logs a client that opens TLS, which plain HTTP signaling cannot answer', async () => {
+            const warnings: string[] = [];
+            const base = await start(fakeAnswerer(() => {}).answerer, undefined, undefined, (line) =>
+                warnings.push(line)
+            );
+
+            const answer = await exchange(base, Buffer.from([0x16, 0x03, 0x01, 0x00, 0x05, 0x01, 0x00, 0x00, 0x01]));
+
+            expect(answer).toMatch(/^HTTP\/1\.1 400 /);
+            expect(warnings).toStrictEqual([expect.stringContaining('opened TLS (HTTPS)')]);
+        });
     });
 });

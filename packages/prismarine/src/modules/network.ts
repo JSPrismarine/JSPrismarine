@@ -767,6 +767,7 @@ export class ServerNetworking implements Networking {
             peerConfig: () => (wildcard ? {} : { bindAddress: address }),
             // A batch never inflates past this, so no message that carries one is longer.
             connection: { maxMessageBytes: DEFAULT_MAX_DECOMPRESSED_LENGTH },
+            logger,
             ...(ports === undefined ? {} : { ports })
         });
         if (ports !== undefined) {

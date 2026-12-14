@@ -1,7 +1,9 @@
 import { lookup } from 'node:dns/promises';
 import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { Socket } from 'node:net';
 import type { AddressInfo } from 'node:net';
+import type { Duplex } from 'node:stream';
 
 import { familyOf, isPublicAddress, unmapped } from './addresses';
 
@@ -18,6 +20,9 @@ import { NethernetErrors, RefusedRequest } from '@jsprismarine/errors/nethernet'
 
 /** The largest SDP offer accepted. A real offer with every candidate is a few kilobytes. */
 const MAX_OFFER_BYTES = 64 * 1024;
+
+/** The first byte of a TLS record carrying a handshake, which a ClientHello opens with. */
+const TLS_HANDSHAKE_RECORD = 0x16;
 
 /** How long an offer may wait for its answer; go-nethernet's handler allows the same. */
 const DEFAULT_ANSWER_TIMEOUT_MS = 15_000;
@@ -67,7 +72,8 @@ export interface NetherNetOfferAnswerer {
 
 /**
  * Where the signaling server reports what it does. `@jsprismarine/logger`'s `Logger` fits. Each
- * join's candidates and progress go to `debug`, and a join that fails to `warn`.
+ * join and the candidates it offers go to `info`, its progress to `debug`, and a join or request
+ * that fails to `warn`.
  */
 export interface SignalingLogger {
     debug(message: string): void;
@@ -138,10 +144,44 @@ export class HttpSignaling {
     public constructor(private readonly options: HttpSignalingOptions) {
         this.answerTimeoutMs = options.answerTimeoutMs ?? DEFAULT_ANSWER_TIMEOUT_MS;
         this.server = http.createServer(
-            // A client sends one request per attempt, so a connection that lingers is not a client.
-            { requestTimeout: 10_000, headersTimeout: 5_000, keepAliveTimeout: 0 },
+            {
+                // A client sends one request per attempt, so a connection that lingers is not a client.
+                requestTimeout: 10_000,
+                headersTimeout: 5_000,
+                keepAliveTimeout: 0,
+                // Console clients send requests Node's strict parser refuses before any route sees
+                // them, so the join fails with no trace. The lenient parser only risks request
+                // smuggling through a proxy that parses differently, and every connection here
+                // carries one request and closes.
+                insecureHTTPParser: true
+            },
             (request, response) => void this.route(request, response)
         );
+        this.server.on('clientError', (error: Error & { code?: string; rawPacket?: Buffer }, socket: Duplex) =>
+            this.refuseUnparsed(error, socket)
+        );
+    }
+
+    /**
+     * Answers a request Node could not parse with 400, as it does by default, and logs why, since
+     * nothing else would: a client whose signaling fails here sees a connection error and the
+     * server shows nothing.
+     */
+    private refuseUnparsed(error: Error & { code?: string; rawPacket?: Buffer }, socket: Duplex): void {
+        const from = socket instanceof Socket ? `${socket.remoteAddress}:${socket.remotePort}` : 'a client';
+        if (error.code === 'ECONNRESET' || !socket.writable) {
+            this.options.logger.debug(`NetherNet signaling connection from ${from} closed: ${error.message}`);
+            socket.destroy();
+            return;
+        }
+        const raw = error.rawPacket;
+        const tls = raw !== undefined && raw[0] === TLS_HANDSHAKE_RECORD;
+        this.options.logger.warn(
+            tls
+                ? `NetherNet signaling from ${from} refused: the client opened TLS (HTTPS), and signaling speaks plain HTTP`
+                : `NetherNet signaling from ${from} refused: the request could not be parsed (${error.code ?? error.message})${raw === undefined ? '' : `, starting ${JSON.stringify(raw.subarray(0, 64).toString('latin1'))}`}`
+        );
+        socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
     }
 
     /**
@@ -170,9 +210,11 @@ export class HttpSignaling {
     private async route(request: IncomingMessage, response: ServerResponse): Promise<void> {
         response.setHeader('Connection', 'close');
         const path = (request.url ?? '').split('?')[0];
+        // Read now: a socket is detached from its request once the client goes.
+        const from = remoteOf(request);
         try {
             if (request.method === 'GET' && path === '/v1/join') {
-                this.options.logger.debug(`NetherNet status asked for by ${remoteOf(request)}`);
+                this.options.logger.debug(`NetherNet status asked for by ${from}`);
                 response.writeHead(200, { 'Content-Type': 'application/json' }).end(this.options.status());
                 return;
             }
@@ -181,9 +223,15 @@ export class HttpSignaling {
                 await this.join(networkId, request, response);
                 return;
             }
+            this.options.logger.warn(
+                `NetherNet signaling from ${from} refused: no route for ${request.method} ${JSON.stringify(request.url ?? '')}`
+            );
             text(response, 404, 'Not Found');
         } catch (error: unknown) {
             if (error instanceof RefusedRequest) {
+                this.options.logger.warn(
+                    `NetherNet signaling from ${from} refused: ${request.method} ${JSON.stringify(request.url ?? '')}: ${error.message}`
+                );
                 text(response, error instanceof NethernetErrors.SdpOfferTooLarge ? 413 : 400, error.message);
                 return;
             }
@@ -197,9 +245,7 @@ export class HttpSignaling {
         const networkId = parseNetworkId(networkIdText);
         const offer = await readOffer(request);
         const from = `${remoteOf(request)} (network ${networkId})`;
-        logger.debug(
-            `NetherNet join from ${from}, offering ${describeCandidates(offer).join(', ') || 'no candidates'}`
-        );
+        logger.info(`NetherNet join from ${from}, offering ${describeCandidates(offer).join(', ') || 'no candidates'}`);
 
         const started = Date.now();
         const client = unmapped(request.socket.remoteAddress ?? '');
