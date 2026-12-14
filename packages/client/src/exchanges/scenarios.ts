@@ -33,6 +33,7 @@ import ClientCameraAimAssistPacket, {
 } from '@jsprismarine/protocol/bedrock/packet/ClientCameraAimAssistPacket';
 import ContainerClosePacket from '@jsprismarine/protocol/bedrock/packet/ContainerClosePacket';
 import EmoteListPacket from '@jsprismarine/protocol/bedrock/packet/EmoteListPacket';
+import EmotePacket from '@jsprismarine/protocol/bedrock/packet/EmotePacket';
 import InteractPacket, { InteractAction } from '@jsprismarine/protocol/bedrock/packet/InteractPacket';
 import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
@@ -2616,6 +2617,40 @@ const emoteLists: ExchangeScenario = {
     }
 };
 
+/** What the emote scenario compares, for the player and the watcher alike. */
+const EMOTE_SUBJECTS = { EmotePacket: ['emoteId', 'emoteLengthTicks', 'flags'] };
+
+/**
+ * An emote. The player equips a piece and plays it on itself. Whether Bedrock Dedicated Server
+ * sends the emote back to the player who played it, and with which flags, is what decides
+ * whether that player's own client shows it.
+ * @bdsSee emote
+ */
+const emote: ExchangeScenario = {
+    id: 'emote',
+    description: 'A player plays an emote while a watcher stands next to it.',
+    subjects: EMOTE_SUBJECTS,
+    watcher: { subjects: EMOTE_SUBJECTS },
+    settleTicks: 10,
+    run: async (driver) => {
+        const own = runtimeIdOf(driver.client);
+        await equipEmotes(driver.client, own, [30]);
+        await driver.wait(10);
+        driver.record();
+        await driver.client.getSession().send(
+            Object.assign(new EmotePacket(), {
+                actorRuntimeId: own,
+                emoteId: emotePiece(30),
+                emoteLengthTicks: 40,
+                xuid: '',
+                platformId: '',
+                flags: 0
+            })
+        );
+        await driver.wait(10);
+    }
+};
+
 /**
  * Equipped emotes across a restart. The player equips two pieces the other scenarios never use,
  * the server stops and starts again on the same world, both players join back, and the player
@@ -2852,6 +2887,7 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     chestLlama,
     emoteLists,
     emoteListsRestart,
+    emote,
     purchaseReceipts,
     aimAssist,
     toTheNether,
