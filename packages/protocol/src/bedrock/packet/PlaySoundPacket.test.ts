@@ -23,7 +23,7 @@ const float = (value: number): number[] => {
 
 describe('network', () => {
     describe('PlaySoundPacket', () => {
-        it('writes the position in eighths of a block and both new optionals as absent', () => {
+        it('writes the position in eighths of a block, plays the sound once by default, and both new optionals as absent', () => {
             const packet = Object.assign(new PlaySoundPacket(), {
                 name: 'random.pop',
                 position: new Vector3(1, 2, -1),
@@ -40,7 +40,7 @@ describe('network', () => {
                 15, // Z, ZigZag of -1 * 8.
                 ...float(1), // Volume.
                 ...float(1), // Pitch.
-                1, // Loop Count, ZigZag -1.
+                0, // Loop Count, 0: played once, not looped.
                 0, // Bypass Listener Range Check.
                 0, // Server Sound Handle, absent.
                 0 // Playback Position Seconds, absent.

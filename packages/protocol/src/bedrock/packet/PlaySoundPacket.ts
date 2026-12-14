@@ -94,8 +94,11 @@ export default class PlaySoundPacket extends FieldNetworkPacket {
     public position: Vector3 | null = null;
     public volume = 1;
     public pitch = 1;
-    /** How many times to loop; -1 plays once. */
-    public loopCount = -1;
+    /**
+     * How many more times the sound plays after the first: 0 plays it once and -1 loops it
+     * until something stops it, as the Script API's `loopCount` documents.
+     */
+    public loopCount = 0;
     /** Play it whatever the distance, rather than fading it out by the listener's range. */
     public bypassListenerRangeCheck = false;
     /** A handle the server may name in a later packet to stop this sound. */
