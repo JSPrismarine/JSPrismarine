@@ -26,7 +26,8 @@
  * a copy.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import type { Dirent } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -150,6 +151,40 @@ const writeFileAt = (root: string, relative: string, bytes: Uint8Array): void =>
 };
 
 /** Extracts the embedded bundle under `node_modules`, unless the marker says it already is. */
+/** The part of the bundle's layout that only the bundle writes, so a file there it lacks is stale. */
+const OWNED_PREFIX = '@jsprismarine/';
+
+/**
+ * Deletes the files an older build unpacked that this bundle no longer has, from each folder the
+ * bundle writes under {@link OWNED_PREFIX}. Unpacking only overwrites, so without this a block an
+ * older release defined, such as `minecraft:disc_press`, stays in the overlay pack after an
+ * upgrade and the content build defines a block the client lacks.
+ * @param modulesRoot - The `node_modules` folder the bundle unpacks into.
+ * @param relatives - Every file the bundle holds, relative to `modulesRoot` with `/` separators.
+ */
+export const pruneStaleBundleFiles = (modulesRoot: string, relatives: Iterable<string>): void => {
+    const wanted = new Set<string>();
+    const folders = new Set<string>();
+    for (const relative of relatives) {
+        if (!relative.startsWith(OWNED_PREFIX)) continue;
+        wanted.add(relative);
+        folders.add(path.posix.dirname(relative));
+    }
+    for (const folder of folders) {
+        let entries: Dirent[];
+        try {
+            entries = readdirSync(path.join(modulesRoot, folder), { withFileTypes: true });
+        } catch {
+            continue;
+        }
+        for (const entry of entries) {
+            if (entry.isFile() && !wanted.has(`${folder}/${entry.name}`)) {
+                rmSync(path.join(modulesRoot, folder, entry.name), { force: true });
+            }
+        }
+    }
+};
+
 const extractBundle = (
     modulesRoot: string,
     manifest: SeaDataManifest,
@@ -169,6 +204,7 @@ const extractBundle = (
 
     const files = decodeDataBundle(assets.bundle());
     log(`Unpacking ${files.size} embedded data files...`);
+    pruneStaleBundleFiles(modulesRoot, files.keys());
     for (const [relative, bytes] of files) writeFileAt(modulesRoot, relative, bytes);
 
     mkdirSync(path.dirname(marker), { recursive: true });

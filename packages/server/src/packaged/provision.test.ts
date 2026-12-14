@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { downloadVerified, provisionBehaviorPacks, provisionPackagedData } from './provision';
+import { downloadVerified, provisionBehaviorPacks, provisionPackagedData, pruneStaleBundleFiles } from './provision';
 
 /** A minimal one-file zip (stored, no compression) so the download has real bytes to verify. */
 const storedZip = (name: string, data: Buffer): Buffer => {
@@ -172,5 +172,29 @@ describe('provision', () => {
             expect(downloads).toBe(0);
             expect(process.env.JSP_VANILLA_BEHAVIOR_PACK).toBe('/somewhere/behavior_packs');
         });
+    });
+
+    it('deletes the overlay files an older bundle left that this one lacks, and nothing outside them', () => {
+        const root = mkdtempSync(path.join(os.tmpdir(), 'jsp-prune-'));
+        try {
+            const blocks = path.join(root, '@jsprismarine', 'blocks', 'vanilla_overlay', 'blocks');
+            const cache = path.join(root, '.cache', 'jsprismarine');
+            mkdirSync(blocks, { recursive: true });
+            mkdirSync(cache, { recursive: true });
+            for (const name of ['calcite_slab.block.json', 'disc_press.block.json']) {
+                writeFileSync(path.join(blocks, name), '{}');
+            }
+            writeFileSync(path.join(cache, 'downloaded.json'), '{}');
+
+            pruneStaleBundleFiles(root, [
+                '@jsprismarine/blocks/vanilla_overlay/blocks/calcite_slab.block.json',
+                '.cache/jsprismarine/other.json'
+            ]);
+
+            expect(readdirSync(blocks)).toStrictEqual(['calcite_slab.block.json']);
+            expect(readdirSync(cache)).toStrictEqual(['downloaded.json']);
+        } finally {
+            rmSync(root, { recursive: true, force: true });
+        }
     });
 });
