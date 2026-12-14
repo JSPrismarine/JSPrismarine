@@ -12,13 +12,11 @@ protocol `packages/bedrock-data/sources.json` names as the default. The bots sen
 tick and ask for sub chunks when a server streams terrain on request, as a retail client does.
 
 No one transport reaches all three servers. Pumpkin has no RakNet listener, so its bots join over
-NetherNet. Bedrock Dedicated Server defaults to NetherNet, but the bots' NetherNet connections to it
-fail within seconds ([#3437](https://github.com/JSPrismarine/JSPrismarine/issues/3437)), so it runs
-with `transport=raknet`. JSPrismarine listens on both, so the harness can run it once over each
+NetherNet. Bedrock Dedicated Server 1.26.70 removed `transport` and runs NetherNet alone, so its bots
+join over NetherNet too. JSPrismarine listens on both, so the harness can run it once over each
 transport. CI runs only the NetherNet one: one JSPrismarine process serves both transports, and a
-second JSPrismarine run would make each round a third longer. The page compares Pumpkin with the
-NetherNet run, and Bedrock Dedicated Server with the RakNet run when there is one and the NetherNet
-run otherwise.
+second JSPrismarine run would make each round a third longer. The page compares Pumpkin and Bedrock
+Dedicated Server with the NetherNet run.
 
 A run has five phases:
 

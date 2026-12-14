@@ -4,7 +4,20 @@ import BinaryStream from '@jsprismarine/binaryutils';
 import { ByteOrder, NBTTagCompound } from '@jsprismarine/nbt';
 import { describe, expect, it } from 'vitest';
 
-import { flatWorldGenSettings, setProperty } from './servers.mts';
+import { bdsPin, bdsTransport, flatWorldGenSettings, readPumpkinPin, SERVERS, setProperty } from './servers.mts';
+
+describe('the server pins', () => {
+    it('pins a Pumpkin release for the Bedrock protocol the bots speak', () => {
+        const suffix = readPumpkinPin().tag.split('+')[1]?.split('-')[1];
+        expect(suffix).toBe(bdsPin().minecraftVersion.replace(/^1\./, ''));
+    });
+
+    it('dials the pinned Bedrock server over the transport it still offers', () => {
+        expect(bdsTransport('1.26.60.6')).toBe('raknet');
+        expect(bdsTransport('1.26.70.3')).toBe('nethernet');
+        expect(SERVERS.bds.transport).toBe(bdsTransport(bdsPin().minecraftVersion));
+    });
+});
 
 describe('setProperty', () => {
     it('replaces a key in place and appends one the file lacks', () => {

@@ -1243,13 +1243,11 @@ const ratioCaption = (metric: MetricId) =>
                         three servers do.
                     </li>
                     <li>
-                        No one transport reaches all three servers. The Pumpkin release measured accepts Bedrock clients
-                        over NetherNet alone. Bedrock Dedicated Server takes NetherNet by default, but the bots'
-                        NetherNet connections to it fail within seconds (<a
-                            href="https://github.com/JSPrismarine/JSPrismarine/issues/3437"
-                            >#3437</a
-                        >), so it runs over RakNet. One JSPrismarine process serves both transports, and each other
-                        server is compared with JSPrismarine over its own transport when that run exists.
+                        No one transport reaches all three servers. Pumpkin accepts Bedrock clients over NetherNet
+                        alone. Bedrock Dedicated Server 1.26.70 removed <code>transport</code> and runs NetherNet alone
+                        too. JSPrismarine listens on both, so the harness can run it once over each transport; CI
+                        measures the NetherNet run, which is the one the page compares with Pumpkin and Bedrock
+                        Dedicated Server.
                     </li>
                     <li>
                         Tick times are missing. JSPrismarine reports each tick's duration and the other two do not, so
