@@ -246,14 +246,28 @@ describe.skipIf(!nativeAvailable())('NetherNet over the native driver', async ()
     });
 
     it("acknowledges a 1.26.70 client's reliable signal, and answers it reliably until acknowledged", async () => {
+        // The resends run on an interval, which the test moves; the sockets stay real.
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
         const lanPort = await freePort();
         const server = new NetherNetServer({ driver, peerConfig: () => LOOPBACK, host: '127.0.0.1', lanPort });
+        server.setAdvertisement(Buffer.from('advertisement'));
         await server.listen();
         const client = dgram.createSocket('udp4');
         await new Promise<void>((resolve) => client.bind(0, '127.0.0.1', resolve));
         const received: DiscoveryPacket[] = [];
         client.on('message', (datagram) => received.push(decodeDiscoveryPacket(datagram)));
         const send = (packet: DiscoveryPacket) => client.send(encodeDiscoveryPacket(packet), lanPort, '127.0.0.1');
+        const reliables = () => received.filter((packet) => packet.type === DiscoveryPacketType.Reliable).length;
+        const responses = () => received.filter((packet) => packet.type === DiscoveryPacketType.Response).length;
+        /**
+         * Waits until the server has handled everything sent before: it answers datagrams in the
+         * order they come, so the answer to a discovery request comes after theirs.
+         */
+        const settled = async () => {
+            const before = responses();
+            send({ type: DiscoveryPacketType.Request, senderId: 5n });
+            await vi.waitFor(() => expect(responses()).toBe(before + 1));
+        };
         try {
             const offer: DiscoveryPacket = {
                 type: DiscoveryPacketType.Reliable,
@@ -275,7 +289,7 @@ describe.skipIf(!nativeAvailable())('NetherNet over the native driver', async ()
             send(offer);
             await vi.waitFor(() => {
                 expect(received.filter((packet) => packet.type === DiscoveryPacketType.Ack)).toHaveLength(2);
-                expect(received.some((packet) => packet.type === DiscoveryPacketType.Reliable)).toBe(true);
+                expect(reliables()).toBe(1);
             });
             const ack = received.find((packet) => packet.type === DiscoveryPacketType.Ack);
             expect(ack).toMatchObject({ recipientId: 5n, token: 9n, sequence: 0n });
@@ -285,6 +299,11 @@ describe.skipIf(!nativeAvailable())('NetherNet over the native driver', async ()
             expect(answer.sequence).toBe(1n);
             expect(answer.message.data).toMatch(/^CONNECTERROR 77 /);
 
+            // Unacknowledged, it is sent again.
+            vi.advanceTimersByTime(250);
+            await settled();
+            expect(reliables()).toBe(2);
+
             send({
                 type: DiscoveryPacketType.Ack,
                 senderId: 5n,
@@ -293,11 +312,12 @@ describe.skipIf(!nativeAvailable())('NetherNet over the native driver', async ()
                 sequence: answer.sequence,
                 version: LAN_PROTOCOL_RELIABLE
             });
-            await new Promise((resolve) => setTimeout(resolve, 100));
-            const answered = received.length;
-            await new Promise((resolve) => setTimeout(resolve, 600));
-            expect(received.length).toBe(answered);
+            await settled();
+            vi.advanceTimersByTime(10_000);
+            await settled();
+            expect(reliables()).toBe(2);
         } finally {
+            vi.useRealTimers();
             client.close();
             server.close();
         }

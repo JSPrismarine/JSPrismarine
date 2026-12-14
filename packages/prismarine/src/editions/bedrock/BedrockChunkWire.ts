@@ -22,7 +22,6 @@ import type PlayerSession from '../../player/PlayerSession';
 import ChunkBatchCache from './ChunkBatchCache';
 import { ClientBlobCache } from './ClientBlobCache';
 
-
 /** One batch per chunk revision and codec, shared by every Bedrock session. */
 const chunkBatchCache = new ChunkBatchCache();
 

@@ -158,7 +158,9 @@ export class HttpSignaling {
             (request, response) => void this.route(request, response)
         );
         this.server.on('connection', (socket: Socket) =>
-            this.options.logger.debug(`NetherNet signaling connection from ${socket.remoteAddress}:${socket.remotePort}`)
+            this.options.logger.debug(
+                `NetherNet signaling connection from ${socket.remoteAddress}:${socket.remotePort}`
+            )
         );
         this.server.on('clientError', (error: Error & { code?: string; rawPacket?: Buffer }, socket: Duplex) =>
             this.refuseUnparsed(error, socket)
@@ -441,9 +443,7 @@ const text = (response: ServerResponse, status: number, body: string): void =>
  * answer, which the client reports as a signaling delivery failure.
  */
 const reply = (response: ServerResponse, status: number, type: string, body: string): void => {
-    response
-        .writeHead(status, { 'Content-Type': type, 'Content-Length': Buffer.byteLength(body, 'utf8') })
-        .end(body);
+    response.writeHead(status, { 'Content-Type': type, 'Content-Length': Buffer.byteLength(body, 'utf8') }).end(body);
 };
 
 /**

@@ -77,7 +77,8 @@ export interface DiscoveryAck extends Versioned {
 }
 
 /** Any discovery packet. */
-export type DiscoveryPacket = DiscoveryRequest | DiscoveryResponse | DiscoveryMessage | DiscoveryReliable | DiscoveryAck;
+export type DiscoveryPacket =
+    DiscoveryRequest | DiscoveryResponse | DiscoveryMessage | DiscoveryReliable | DiscoveryAck;
 
 const appId = Buffer.alloc(8);
 appId.writeBigUInt64LE(0xdeadbeefn);

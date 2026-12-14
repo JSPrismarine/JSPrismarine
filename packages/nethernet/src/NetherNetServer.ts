@@ -392,7 +392,8 @@ export class NetherNetServer extends EventEmitter {
                 if (tries++ >= RELIABLE_ATTEMPTS || this.closed) {
                     clearInterval(timer);
                     this.unacknowledged.delete(sequence);
-                    if (!this.closed) logger?.warn(`NetherNet LAN client ${sender} never acknowledged message ${sequence}`);
+                    if (!this.closed)
+                        logger?.warn(`NetherNet LAN client ${sender} never acknowledged message ${sequence}`);
                     return;
                 }
                 send(datagram);
