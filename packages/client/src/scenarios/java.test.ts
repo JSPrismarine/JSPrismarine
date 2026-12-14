@@ -205,6 +205,23 @@ describe('a Java Edition client', () => {
         }
     );
 
+    // `story/smelt_iron` comes from the Java vanilla datapack.
+    it(
+        'awards a Bedrock player the Xbox achievement of the advancement it earned',
+        { tags: ['real-data'] },
+        async () => {
+            const steve = await joinSteve();
+            // AwardAchievement, its achievement id a little-endian int32: Acquire Hardware is 122.
+            let awarded: number | undefined;
+            steve.client.getSession().on('raw', ({ id, buffer }: { id: number; buffer: Buffer }) => {
+                if (id === 0x135) awarded = buffer.readInt32LE(buffer.byteLength - 4);
+            });
+            expect((await loopback.command('give Steve iron_ingot')).ran).toBe(true);
+            await loopback.untilJava(() => awarded !== undefined, 'Steve was never awarded Acquire Hardware');
+            expect(awarded).toBe(122);
+        }
+    );
+
     it('is sent the chunks ahead of its player as it walks, after answering each batch', async () => {
         const pose = java.getPose()!;
         const ahead = { x: Math.floor(pose.x / 16) + 4, z: Math.floor(pose.z / 16) };

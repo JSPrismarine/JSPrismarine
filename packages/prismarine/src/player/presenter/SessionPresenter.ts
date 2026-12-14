@@ -1419,6 +1419,14 @@ export interface SessionPresenter {
     showAdvancementMade(made: ShownAdvancementMade): Promise<void>;
 
     /**
+     * Tells the player's own client that the player earned an advancement. A Bedrock client is
+     * awarded the Xbox achievement the advancement stands for, when it has one.
+     *
+     * @param id - The advancement's id, such as `minecraft:story/smelt_iron`.
+     */
+    showAdvancementEarned(id: string): Promise<void>;
+
+    /**
      * Tells the player how the night's sleep stands in its dimension, each time it changes while
      * somebody sleeps.
      *

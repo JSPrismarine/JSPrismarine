@@ -135,7 +135,8 @@ export const sessionOnPrototype = (
         presenter: stub<SessionPresenter>({
             edition: 'bedrock',
             showCombat: async () => {},
-            reportKill: async () => {}
+            reportKill: async () => {},
+            showAdvancementEarned: async () => {}
         })
     });
     const { position } = placed;
