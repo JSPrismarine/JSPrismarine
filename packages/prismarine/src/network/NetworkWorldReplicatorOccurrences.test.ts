@@ -248,6 +248,9 @@ describe('network', () => {
             const packet = one.sent[0];
             if (!(packet instanceof PlaySoundPacket)) throw new Error('expected a sound');
             expect(packet.name).toBe(bedrock);
+            // Played once: a loop count of -1 repeats it until the client leaves, which a chest's
+            // opening sound did.
+            expect(packet.loopCount).toBe(0);
         });
 
         it('sends nothing until the flush, and each occurrence once', async () => {
