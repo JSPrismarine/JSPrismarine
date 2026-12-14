@@ -43,6 +43,7 @@ export interface EnchantOffersViewer extends Pick<AdvancementPlayer, 'keyed'> {
  * stand in, the key its seed is kept under, and the experience a row costs.
  */
 export interface EnchantingPlayer extends AdvancementPlayer, EnchantOffersViewer {
+    readonly presenter: Pick<SessionPresenter, 'showEnchantOffers' | 'showAdvancementEarned'>;
     getWorld(): AnnouncingWorld & BookshelfWorld;
 }
 

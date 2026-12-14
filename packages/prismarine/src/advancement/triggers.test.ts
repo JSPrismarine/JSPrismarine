@@ -253,6 +253,7 @@ const scene = (english: ReadonlyMap<string, string> = new Map()) => {
     const announced: Array<{ player: string; frame: string; name: string }> = [];
     const inventory = new HumanInventory();
 
+    const earned: string[] = [];
     const server = stub<Server>({ getContent: () => built, getJavaEnglish: () => english });
     const gameRules = new GameRuleManager(server);
     const world = stub<World>({
@@ -288,6 +289,9 @@ const scene = (english: ReadonlyMap<string, string> = new Map()) => {
             presenter: stub<SessionPresenter>({
                 showAdvancementMade: async ({ player, display, name }) => {
                     announced.push({ player, frame: display.frame, name });
+                },
+                showAdvancementEarned: async (id) => {
+                    earned.push(id);
                 }
             })
         },
@@ -327,7 +331,7 @@ const scene = (english: ReadonlyMap<string, string> = new Map()) => {
         level: { ...unwiredWorld().level, gameTime: () => 0 }
     });
 
-    return { player, inventory, announced, gameRules, port, source, inUnit };
+    return { player, inventory, announced, earned, gameRules, port, source, inUnit };
 };
 
 const mob = (type: string): StoreActor =>
@@ -350,6 +354,12 @@ describe('earning vanilla advancements by playing', () => {
         expect(done(player, 'minecraft:story/mine_stone')).toBe(false);
         inventory.container('inventory').set(0, new Item({ name: 'minecraft:cobblestone' }));
         expect(done(player, 'minecraft:story/mine_stone')).toBe(true);
+    });
+
+    it("tells the player's own client what it earned", () => {
+        const { inventory, earned } = scene();
+        inventory.container('inventory').set(0, new Item({ name: 'minecraft:cobblestone' }));
+        expect(earned).toContain('minecraft:story/mine_stone');
     });
 
     it('does not earn it from something else landing in a slot', () => {

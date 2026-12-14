@@ -1,7 +1,13 @@
 import { Difficulty, Gametype, LevelEvent, TitleType } from '@jsprismarine/minecraft';
 import LevelEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelEventPacket';
 import TransferPacket from '@jsprismarine/protocol/bedrock/packet/TransferPacket';
-import { CommandOutputPacket, CommandOutputType, TakeItemActorPacket } from '@jsprismarine/protocol';
+import {
+    AchievementId,
+    AwardAchievementPacket,
+    CommandOutputPacket,
+    CommandOutputType,
+    TakeItemActorPacket
+} from '@jsprismarine/protocol';
 import CommandOriginType from '@jsprismarine/protocol/bedrock/wire/structures/CommandOriginType';
 import LegacyTelemetryEventPacket, {
     LegacyTelemetryEventType
@@ -241,6 +247,18 @@ describe('BedrockPresenter', () => {
             parameters: ['Steve', 'Stone Age'],
             needsTranslation: true
         });
+    });
+
+    it('awards the Xbox achievement an advancement stands for, and nothing for one without', async () => {
+        const { sent, presenter: bedrock } = presenter();
+
+        await bedrock.showAdvancementEarned('minecraft:story/smelt_iron');
+        await bedrock.showAdvancementEarned('minecraft:story/mine_stone');
+
+        expect(sent).toHaveLength(1);
+        const [packet] = sent;
+        if (!(packet instanceof AwardAchievementPacket)) throw new Error('expected AwardAchievementPacket');
+        expect(packet.getPacketData()).toStrictEqual({ achievementId: AchievementId.AcquireHardware });
     });
 
     it('announces an advancement under the achievement key, named by its English title', async () => {

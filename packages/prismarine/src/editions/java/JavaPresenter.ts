@@ -2565,6 +2565,9 @@ export class JavaPresenter implements SessionPresenter {
         });
     }
 
+    /** Nothing: a Java client earns no Xbox achievement. */
+    public async showAdvancementEarned(): Promise<void> {}
+
     /**
      * Sends the count over the hotbar, or that the night is passing once enough sleep.
      * @javaSee ServerLevel.announceSleepStatus

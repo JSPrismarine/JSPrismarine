@@ -1,4 +1,5 @@
 import type { Weather } from '@jsprismarine/engine-systems';
+import { BEDROCK_ACHIEVEMENTS } from '../bedrockAchievements';
 import { bedrockStackAnswers } from '../stackAnswers';
 import SyncWorldClocksPacket from '@jsprismarine/protocol/bedrock/packet/SyncWorldClocksPacket';
 import StopSoundPacket from '@jsprismarine/protocol/bedrock/packet/StopSoundPacket';
@@ -12,7 +13,7 @@ import PlayerStartItemCooldownPacket from '@jsprismarine/protocol/bedrock/packet
 import PlayerEnchantOptionsPacket from '@jsprismarine/protocol/bedrock/packet/PlayerEnchantOptionsPacket';
 import PlayerHotbarPacket from '@jsprismarine/protocol/bedrock/packet/PlayerHotbarPacket';
 import UpdateTradePacket from '@jsprismarine/protocol/bedrock/packet/UpdateTradePacket';
-import { UpdateEquipPacket } from '@jsprismarine/protocol';
+import { AwardAchievementPacket, UpdateEquipPacket } from '@jsprismarine/protocol';
 import { blockSlotName, clientSlotOrder, mountWindowOrder } from '../../../inventory/containerSlots';
 import type { OpenBlockContainer } from '../../../player/PlayerSession';
 import { deathAnimationPacket } from '../deathAnimation';
@@ -1377,6 +1378,13 @@ export class BedrockPresenter implements SessionPresenter {
             sourceName: '',
             xuid: ''
         });
+    }
+
+    /** Sends `AwardAchievement` for an advancement that stands for an Xbox achievement. */
+    public async showAdvancementEarned(id: string): Promise<void> {
+        const achievementId = BEDROCK_ACHIEVEMENTS.get(id);
+        if (achievementId === undefined) return;
+        await this.connection.sendDataPacket(new AwardAchievementPacket({ achievementId }));
     }
 
     /** Sends the bed's line that the spawn moved; see {@link bedNoticePacket}. */

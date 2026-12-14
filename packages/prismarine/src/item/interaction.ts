@@ -85,7 +85,12 @@ export interface InteractingPlayer
         Sleeper {
     readonly presenter: Pick<
         SessionPresenter,
-        'showEnchantOffers' | 'showBedNotice' | 'showSpawnSet' | 'showSleepStatus' | 'showStoodUp'
+        | 'showEnchantOffers'
+        | 'showBedNotice'
+        | 'showSpawnSet'
+        | 'showSleepStatus'
+        | 'showStoodUp'
+        | 'showAdvancementEarned'
     >;
     getRuntimeId(): bigint;
     getServer(): Server;

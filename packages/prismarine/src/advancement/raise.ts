@@ -44,6 +44,8 @@ export interface AnnouncingWorld {
 export interface RaisingPlayer extends KeyedPlayerHolder {
     getName(): string;
     getWorld(): AnnouncingWorld;
+    /** The player's own client, which is told what the player earned. */
+    readonly presenter: Pick<SessionPresenter, 'showAdvancementEarned'>;
 }
 
 /**
@@ -59,7 +61,11 @@ export const raiseAdvancement = <K extends TriggerName>(
 ): void => {
     const keyed = player.keyed();
     const completed = keyed.server.getContent().advancements.raise(trigger, event, advancementsOf(keyed));
-    for (const id of completed) void announce(player, keyed.server, id);
+    for (const id of completed) {
+        void announce(player, keyed.server, id);
+        // A client the join told that achievements are off ignores the award.
+        void player.presenter.showAdvancementEarned(id);
+    }
 };
 
 /**
