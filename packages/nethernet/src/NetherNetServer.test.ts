@@ -281,6 +281,8 @@ describe.skipIf(!nativeAvailable())('NetherNet over the native driver', async ()
             expect(ack).toMatchObject({ recipientId: 5n, token: 9n, sequence: 0n });
             const answer = received.find((packet) => packet.type === DiscoveryPacketType.Reliable);
             if (answer?.type !== DiscoveryPacketType.Reliable) throw new TypeError('no reliable answer');
+            // A retail client ignores sequence 0.
+            expect(answer.sequence).toBe(1n);
             expect(answer.message.data).toMatch(/^CONNECTERROR 77 /);
 
             send({

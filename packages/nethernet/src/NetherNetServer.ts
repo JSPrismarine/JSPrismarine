@@ -91,7 +91,11 @@ export class NetherNetServer extends EventEmitter {
     private advertisement: Buffer | undefined;
     /** This server's token on reliable LAN messages, which acknowledgments name. */
     private readonly reliableToken = randomUint64();
-    private nextSequence = 0n;
+    /**
+     * The sequence of the next reliable LAN message. A 1.26.70 client never acknowledges, or
+     * acts on, a message with sequence 0, so the count starts at 1, as the client's own does.
+     */
+    private nextSequence = 1n;
     /** The resend timer of each reliable message not yet acknowledged, by sequence. */
     private readonly unacknowledged = new Map<bigint, NodeJS.Timeout>();
     /** The reliable messages already handled, as sender, token and sequence, so a repeat is not. */
