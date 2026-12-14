@@ -368,7 +368,9 @@ const buildDisplays = (registry: RecipeRegistry, items: JavaRegistry): JavaRecip
                 for (const item of ingredient === undefined ? [] : itemsOf(ingredient)) properties.get(set)?.add(item);
             }
             if (recipe.type === 'minecraft:stonecutting') {
-                stonecutterRecipes.push({ input: itemsOf(recipe.ingredient), display: resultDisplay(recipe.result) });
+                const input = itemsOf(recipe.ingredient);
+                // An empty holder set reads back as an empty Ingredient, which the client refuses.
+                if (input.length > 0) stonecutterRecipes.push({ input, display: resultDisplay(recipe.result) });
             }
         }
 
