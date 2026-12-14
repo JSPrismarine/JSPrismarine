@@ -1,5 +1,23 @@
 # @jsprismarine/server
 
+## 0.29.1
+
+### Patch Changes
+
+- Updated dependencies [[`885c935`](https://github.com/JSPrismarine/JSPrismarine/commit/885c9359425b9812c87920958a64d9a1adfeae3a)]:
+  - @jsprismarine/prismarine@0.29.1
+  - @jsprismarine/chunkgen@0.29.1
+  - @jsprismarine/color-parser@0.29.1
+  - @jsprismarine/console-protocol@0.29.1
+  - @jsprismarine/errors@0.29.1
+  - @jsprismarine/logger@0.29.1
+  - @jsprismarine/minecraft@0.29.1
+  - @jsprismarine/native-network@0.29.1
+  - @jsprismarine/native-worldgen@0.29.1
+  - @jsprismarine/packs@0.29.1
+  - @jsprismarine/raknet@0.29.1
+  - @jsprismarine/script-host@0.29.1
+
 ## 0.29.0
 
 ### Patch Changes

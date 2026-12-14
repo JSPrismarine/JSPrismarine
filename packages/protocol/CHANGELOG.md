@@ -1,5 +1,21 @@
 # @jsprismarine/protocol
 
+## 0.29.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @jsprismarine/binaryutils@0.29.1
+  - @jsprismarine/blocks@0.29.1
+  - @jsprismarine/content@0.29.1
+  - @jsprismarine/errors@0.29.1
+  - @jsprismarine/items@0.29.1
+  - @jsprismarine/math@0.29.1
+  - @jsprismarine/minecraft@0.29.1
+  - @jsprismarine/nbt@0.29.1
+  - @jsprismarine/packs@0.29.1
+  - @jsprismarine/recipes@0.29.1
+
 ## 0.29.0
 
 ### Patch Changes

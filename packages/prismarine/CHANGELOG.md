@@ -1,5 +1,57 @@
 # @jsprismarine/prismarine
 
+## 0.29.1
+
+### Patch Changes
+
+- [#4357](https://github.com/JSPrismarine/JSPrismarine/pull/4357) [`885c935`](https://github.com/JSPrismarine/JSPrismarine/commit/885c9359425b9812c87920958a64d9a1adfeae3a) Thanks [@filiphsps](https://github.com/filiphsps)! - `server-udp-ports` takes a single port written as a number, such as `19132`, the way `server-port` is written. The server used to ignore it with a warning that it was not a string, and fell back to the default.
+- Updated dependencies []:
+  - @jsprismarine/addon-tools@0.29.1
+  - @jsprismarine/advancements@0.29.1
+  - @jsprismarine/auth@0.29.1
+  - @jsprismarine/bedrock-data@0.29.1
+  - @jsprismarine/binaryutils@0.29.1
+  - @jsprismarine/block-behaviors@0.29.1
+  - @jsprismarine/blocks@0.29.1
+  - @jsprismarine/brigadier@0.29.1
+  - @jsprismarine/chunkgen@0.29.1
+  - @jsprismarine/color-parser@0.29.1
+  - @jsprismarine/commands@0.29.1
+  - @jsprismarine/console-protocol@0.29.1
+  - @jsprismarine/content@0.29.1
+  - @jsprismarine/enchantments@0.29.1
+  - @jsprismarine/engine-systems@0.29.1
+  - @jsprismarine/entities@0.29.1
+  - @jsprismarine/entity-brains@0.29.1
+  - @jsprismarine/entity-goals@0.29.1
+  - @jsprismarine/errors@0.29.1
+  - @jsprismarine/features@0.29.1
+  - @jsprismarine/item-behaviors@0.29.1
+  - @jsprismarine/items@0.29.1
+  - @jsprismarine/java-packs@0.29.1
+  - @jsprismarine/kernel@0.29.1
+  - @jsprismarine/leveldb@0.29.1
+  - @jsprismarine/lighting@0.29.1
+  - @jsprismarine/logger@0.29.1
+  - @jsprismarine/loot@0.29.1
+  - @jsprismarine/management-protocol@0.29.1
+  - @jsprismarine/mapping@0.29.1
+  - @jsprismarine/math@0.29.1
+  - @jsprismarine/mcfunction@0.29.1
+  - @jsprismarine/minecraft@0.29.1
+  - @jsprismarine/native-network@0.29.1
+  - @jsprismarine/nbt@0.29.1
+  - @jsprismarine/nethernet@0.29.1
+  - @jsprismarine/packs@0.29.1
+  - @jsprismarine/predicates@0.29.1
+  - @jsprismarine/protocol@0.29.1
+  - @jsprismarine/raknet@0.29.1
+  - @jsprismarine/recipes@0.29.1
+  - @jsprismarine/spawning@0.29.1
+  - @jsprismarine/structures@0.29.1
+  - @jsprismarine/trading@0.29.1
+  - @jsprismarine/worldgen@0.29.1
+
 ## 0.29.0
 
 ### Patch Changes

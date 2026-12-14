@@ -1,5 +1,9 @@
 # @jsprismarine/color-parser
 
+## 0.29.1
+
+No changes in this release.
+
 ## 0.29.0
 
 ### Patch Changes

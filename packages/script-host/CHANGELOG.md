@@ -1,5 +1,13 @@
 # @jsprismarine/script-host
 
+## 0.29.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @jsprismarine/errors@0.29.1
+  - @jsprismarine/native-library@0.29.1
+
 ## 0.29.0
 
 ### Patch Changes

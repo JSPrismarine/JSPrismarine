@@ -1,5 +1,13 @@
 # @jsprismarine/raknet
 
+## 0.29.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @jsprismarine/binaryutils@0.29.1
+  - @jsprismarine/errors@0.29.1
+
 ## 0.29.0
 
 ### Patch Changes
