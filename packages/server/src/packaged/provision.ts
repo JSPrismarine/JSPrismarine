@@ -144,13 +144,21 @@ export interface SeaDataManifest {
 
 const MARKER_FILE = 'sea-data.json';
 
+/**
+ * What extraction does, recorded in the marker beside the bundle digest. Two builds can carry
+ * the same bundle, so a marker an older build wrote can match the digest while vouching for less:
+ * one written before extraction deleted stale files left `minecraft:disc_press` in the overlay
+ * pack. Raise this when extraction changes, and every directory such a build unpacked extracts
+ * once more.
+ */
+const EXTRACTION_FORMAT = 2;
+
 const writeFileAt = (root: string, relative: string, bytes: Uint8Array): void => {
     const absolute = path.join(root, ...relative.split('/'));
     mkdirSync(path.dirname(absolute), { recursive: true });
     writeFileSync(absolute, bytes);
 };
 
-/** Extracts the embedded bundle under `node_modules`, unless the marker says it already is. */
 /** The part of the bundle's layout that only the bundle writes, so a file there it lacks is stale. */
 const OWNED_PREFIX = '@jsprismarine/';
 
@@ -185,30 +193,41 @@ export const pruneStaleBundleFiles = (modulesRoot: string, relatives: Iterable<s
     }
 };
 
-const extractBundle = (
+/**
+ * Unpacks the embedded bundle under `modulesRoot`, unless its marker records this bundle and
+ * {@link EXTRACTION_FORMAT}.
+ * @param bundle - Reads the gzipped bundle; called only when extraction runs.
+ */
+export const extractBundle = (
     modulesRoot: string,
-    manifest: SeaDataManifest,
-    assets: PackagedAssets,
+    manifest: Pick<SeaDataManifest, 'bundleSha256'>,
+    bundle: () => Uint8Array,
     log: (line: string) => void
 ): void => {
     const marker = path.join(modulesRoot, '.cache', 'jsprismarine', MARKER_FILE);
     if (existsSync(marker)) {
         try {
             // Our own marker file; a hand-edited one only triggers a re-extraction.
-            const recorded: unknown = JSON.parse(readFileSync(marker, 'utf8'));
-            if ((recorded as { bundleSha256?: unknown }).bundleSha256 === manifest.bundleSha256) return;
+            const recorded = JSON.parse(readFileSync(marker, 'utf8')) as {
+                bundleSha256?: unknown;
+                format?: unknown;
+            };
+            if (recorded.bundleSha256 === manifest.bundleSha256 && recorded.format === EXTRACTION_FORMAT) return;
         } catch {
             // An unreadable marker means the extraction state is unknown; extract again.
         }
     }
 
-    const files = decodeDataBundle(assets.bundle());
+    const files = decodeDataBundle(bundle());
     log(`Unpacking ${files.size} embedded data files...`);
     pruneStaleBundleFiles(modulesRoot, files.keys());
     for (const [relative, bytes] of files) writeFileAt(modulesRoot, relative, bytes);
 
     mkdirSync(path.dirname(marker), { recursive: true });
-    writeFileSync(marker, `${JSON.stringify({ bundleSha256: manifest.bundleSha256 }, null, 4)}\n`);
+    writeFileSync(
+        marker,
+        `${JSON.stringify({ bundleSha256: manifest.bundleSha256, format: EXTRACTION_FORMAT }, null, 4)}\n`
+    );
 };
 
 /** Downloads one pinned zip, logging a line per ~10% and verifying the digest. */
@@ -384,7 +403,7 @@ export const provisionPackagedData = async (
     const manifest: SeaDataManifest = JSON.parse(assets.manifest);
     const modulesRoot = path.resolve(process.cwd(), 'node_modules');
 
-    extractBundle(modulesRoot, manifest, assets, log);
+    extractBundle(modulesRoot, manifest, assets.bundle, log);
     await provisionBehaviorPacks(modulesRoot, manifest.bds, log);
     const nativeLibrary = assets.nativeLibrary();
     if (nativeLibrary !== undefined) {

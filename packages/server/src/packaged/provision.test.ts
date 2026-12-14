@@ -6,7 +6,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { downloadVerified, provisionBehaviorPacks, provisionPackagedData, pruneStaleBundleFiles } from './provision';
+import { encodeDataBundle } from './dataBundle';
+import {
+    downloadVerified,
+    extractBundle,
+    provisionBehaviorPacks,
+    provisionPackagedData,
+    pruneStaleBundleFiles
+} from './provision';
 
 /** A minimal one-file zip (stored, no compression) so the download has real bytes to verify. */
 const storedZip = (name: string, data: Buffer): Buffer => {
@@ -172,6 +179,34 @@ describe('provision', () => {
             expect(downloads).toBe(0);
             expect(process.env.JSP_VANILLA_BEHAVIOR_PACK).toBe('/somewhere/behavior_packs');
         });
+    });
+
+    it('prunes a directory whose marker an older build wrote for the same bundle', () => {
+        const root = mkdtempSync(path.join(os.tmpdir(), 'jsp-extract-'));
+        try {
+            const blocks = path.join(root, '@jsprismarine', 'blocks', 'vanilla_overlay', 'blocks');
+            const cache = path.join(root, '.cache', 'jsprismarine');
+            mkdirSync(blocks, { recursive: true });
+            mkdirSync(cache, { recursive: true });
+            writeFileSync(path.join(blocks, 'disc_press.block.json'), '{}');
+            writeFileSync(path.join(cache, 'sea-data.json'), JSON.stringify({ bundleSha256: 'same' }));
+            const bundle = encodeDataBundle(
+                new Map([['@jsprismarine/blocks/vanilla_overlay/blocks/calcite_slab.block.json', Buffer.from('{}')]])
+            );
+            let reads = 0;
+            const read = (): Uint8Array => {
+                reads += 1;
+                return bundle;
+            };
+
+            extractBundle(root, { bundleSha256: 'same' }, read, () => {});
+            expect(readdirSync(blocks)).toStrictEqual(['calcite_slab.block.json']);
+
+            extractBundle(root, { bundleSha256: 'same' }, read, () => {});
+            expect(reads).toBe(1);
+        } finally {
+            rmSync(root, { recursive: true, force: true });
+        }
     });
 
     it('deletes the overlay files an older bundle left that this one lacks, and nothing outside them', () => {
