@@ -380,6 +380,25 @@ export const bdsPin = (): BdsPin => {
     };
 };
 
+/** The properties that select a BDS transport, or point NetherNet's advertised address at loopback. */
+const transportProperties = (transport: Transport, port: number): Array<[string, string, string]> =>
+    transport === 'nethernet'
+        ? [['server-public-ip', '127.0.0.1', 'The bots dial the NetherNet signaling port on loopback.']]
+        : [
+              ['transport', 'raknet', 'Earlier BDS releases serve the bots over RakNet.'],
+              ['server-portv6', String(port + 1), REASONS.port]
+          ];
+
+/**
+ * The transport the pinned BDS accepts. 1.26.70 removed `transport` and `server-portv6` and runs
+ * NetherNet alone ([the port note](../../../docs/research/bds-server-udp-ports.md)); older releases
+ * are staged with `transport=raknet`, which the bots used before the switch.
+ * @param minecraftVersion - The pinned server's game version, such as `1.26.70.3`.
+ * @returns The transport the bots dial it over.
+ */
+export const bdsTransport = (minecraftVersion: string): Transport =>
+    minecraftVersion.localeCompare('1.26.70', undefined, { numeric: true }) >= 0 ? 'nethernet' : 'raknet';
+
 const bdsDir = () => path.join(CACHE, 'bds', `v${bdsPin().protocol}`, 'unpacked');
 
 /**
@@ -410,7 +429,7 @@ const shippedProperty = (text: string, key: string): string =>
 const bds: ServerDefinition = {
     id: 'bds',
     name: 'Bedrock Dedicated Server',
-    transport: 'raknet',
+    transport: bdsTransport(bdsPin().minecraftVersion),
     unavailable: () => {
         if (process.platform !== 'linux' || process.arch !== 'x64') {
             return `Bedrock Dedicated Server ships for Linux x86-64 only, and this host is ${process.platform}-${process.arch}`;
@@ -440,14 +459,8 @@ const bds: ServerDefinition = {
         const levelType = request.scenario === 'flat' ? 'FLAT' : 'DEFAULT';
         const maxPlayers = Math.max(Number(shippedProperty(shipped, 'max-players')) || 10, request.maxPlayers);
         const values: Array<[string, string, string]> = [
-            [
-                'transport',
-                'raknet',
-                "The bots' NetherNet connections to this server fail within seconds " +
-                    '(https://github.com/JSPrismarine/JSPrismarine/issues/3437). It is compared with JSPrismarine over RakNet.'
-            ],
+            ...transportProperties(bds.transport, request.port),
             ['server-port', String(request.port), REASONS.port],
-            ['server-portv6', String(request.port + 1), REASONS.port],
             ['online-mode', 'false', REASONS.offline],
             ['allow-list', 'false', 'The allow list would refuse the bots.'],
             ['level-seed', String(request.seed), REASONS.seed],
@@ -495,7 +508,7 @@ interface PumpkinPin {
     readonly assets: Readonly<Record<string, PumpkinAsset>>;
 }
 
-const readPumpkinPin = (): PumpkinPin => {
+export const readPumpkinPin = (): PumpkinPin => {
     const pin: unknown = JSON.parse(readFileSync(path.join(import.meta.dirname, '..', 'pumpkin.json'), 'utf8'));
     if (!isRecord(pin) || typeof pin.tag !== 'string' || typeof pin.commit !== 'string' || !isRecord(pin.assets)) {
         throw new Error('tools/server-benchmark/pumpkin.json needs a tag, a commit and assets');

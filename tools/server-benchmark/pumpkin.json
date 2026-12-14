@@ -4,22 +4,24 @@
         "which is how Pumpkin's quick start tells people to run it. `sha256` is from the release's",
         "`checksums.sha256`, and the harness checks every download against it. `commit` is the commit",
         "the tag points at. Each asset is a release build; the plain x86-64 one is used rather than",
-        "`X64-v3`, because Node.js and Bedrock Dedicated Server ship one generic x86-64 build too."
+        "`X64-v3`, because Node.js and Bedrock Dedicated Server ship one generic x86-64 build too.",
+        "The tag names both the Java and the Bedrock release, so it has to stay paired with the",
+        "`bds.defaultProtocolVersion` the bots speak."
     ],
-    "tag": "0.2.2+26.3-26.60",
-    "commit": "eda69440e6369c5f8a05c3f69fc809c40dab93a6",
+    "tag": "0.3.0+26.4-26.70",
+    "commit": "6f6321a824462476d958f854b29c11bf005e6993",
     "assets": {
         "linux-x64": {
             "name": "pumpkin-X64-Linux",
-            "sha256": "3755df414cdece664223388a93421c5c674682f5b9264387416b8a9074cd8d59"
+            "sha256": "2faa9a85fe88d8d11769e2d9fd470ca16a649e9d96ca4efbc4be7f8ca9751739"
         },
         "linux-arm64": {
             "name": "pumpkin-ARM64-Linux",
-            "sha256": "9882aa350ee8674d12870ee7c9fa6eed387101c32c34a5f3071a9040b1c29fd3"
+            "sha256": "efc452c70f00671ea88db0ebb44d357ed977217578fd5500c4ceb9b56d81f155"
         },
         "darwin-arm64": {
             "name": "pumpkin-ARM64-macOS",
-            "sha256": "b9fc3db0dfd41867c60abedc901539ec08da54454d2e8550fbd8e43a1c3447e1"
+            "sha256": "ba76f70e864276bd841d472d328af48af127dfbf22448253d1733726a3d40844"
         }
     }
 }
