@@ -69,6 +69,18 @@ describe('config', () => {
             expect(reread.getServerUdpPorts()).toBe('19200');
         });
 
+        it('takes a server-udp-ports written as one port number, and reports no problem', async () => {
+            const file = path.join(configDirectory, 'config.json');
+            writeFileSync(file, `{ "schemaVersion": ${CONFIG_SCHEMA_VERSION}, "server-udp-ports": 19400 }\n`);
+            const reread = new Config();
+            await reread.enable();
+
+            expect(reread.getServerUdpPorts()).toBe('19400');
+            expect(reread.getProblems()).toEqual([]);
+            // The file keeps what its owner wrote.
+            expect(readFileSync(file, 'utf8')).toContain('"server-udp-ports": 19400');
+        });
+
         it('leaves server-udp-ports empty for a file whose server-port asks for any free port', async () => {
             const file = path.join(configDirectory, 'config.json');
             writeFileSync(file, `{ "schemaVersion": ${CONFIG_SCHEMA_VERSION}, "server-port": 0 }\n`);

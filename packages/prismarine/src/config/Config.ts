@@ -173,7 +173,7 @@ const COMMENTS = {
     'account-linking':
         'Whether a player can link their Java Edition and Xbox accounts with /link, so both play as one player with one record. Off, each account is its own player and links already made are kept but ignored.',
     'server-udp-ports':
-        "The UDP ports NetherNet players use, as Bedrock Dedicated Server's server-udp-ports. A single port, such as 19489, puts every player on it. A range, such as 19400-19500, spreads players over its ports and reuses a port once every port has a player. Either can be a public:local mapping for a server behind NAT or port forwarding, such as 29489:19489 or 21200-21300:19400-19500, with the same number of ports on each side. Commas join entries whose local ports form one continuous range. Unset or empty, it is server-port, shared with RakNet. A port that is also server-port or server-portv6 is shared with RakNet. Ignored when enable-nethernet is off.",
+        "The UDP ports NetherNet players use, as Bedrock Dedicated Server's server-udp-ports. A single port, such as 19489, written as a number or a string, puts every player on it. A range, such as 19400-19500, spreads players over its ports and reuses a port once every port has a player. Either can be a public:local mapping for a server behind NAT or port forwarding, such as 29489:19489 or 21200-21300:19400-19500, with the same number of ports on each side. Commas join entries whose local ports form one continuous range. Unset or empty, it is server-port, shared with RakNet. A port that is also server-port or server-portv6 is shared with RakNet. Ignored when enable-nethernet is off.",
     'server-public-ip':
         "The address NetherNet advertises to players, as Bedrock Dedicated Server's server-public-ip: set it when the server is behind NAT, a firewall or port forwarding. A raw IPv4 or a raw or [bracketed] IPv6, with no port or hostname. Empty advertises the host's own addresses and, to a player joining by address, the address that player typed. Ignored when enable-nethernet is off.",
     'enable-server-public-ip-lookup':
@@ -809,7 +809,12 @@ export class Config {
         // server-port follows a server port given at runtime. A server-port of 0, which asks the
         // system for a free port, is no port server-udp-ports takes, so the key is left empty
         // and NetherNet follows whichever port the server is given.
-        const fileUdpPorts = read('server-udp-ports', filePort > 0 ? String(filePort) : DEFAULTS['server-udp-ports']);
+        // A single port written as a number, as server-port is, means the same as the string.
+        const storedUdpPorts = config.get('server-udp-ports');
+        const fileUdpPorts =
+            typeof storedUdpPorts === 'number' && Number.isInteger(storedUdpPorts)
+                ? String(storedUdpPorts)
+                : read('server-udp-ports', filePort > 0 ? String(filePort) : DEFAULTS['server-udp-ports']);
         this.serverUdpPorts =
             this.serverPortOverride !== undefined && fileUdpPorts.trim() === String(filePort)
                 ? DEFAULTS['server-udp-ports']
