@@ -748,6 +748,39 @@ describe('network', () => {
             expect(reads).toEqual(['1,2']);
         });
 
+        it('answers an all-air sub chunk without the cache by its result alone', async () => {
+            // A Nintendo Switch, which turns the blob cache off, left with ClientDisconnection-90
+            // after the first answer that gave an all-air section a payload.
+            const chunk = new Chunk(1, 2, new Map(), Dimensions.Overworld);
+            const world = stub<World>({
+                getDimension: () => Dimensions.Overworld,
+                getLoadedChunk: () => chunk
+            });
+            const sent: NetworkPacket<unknown>[] = [];
+            const session = sessionFor(
+                server,
+                stub<ClientConnection>({
+                    codec: Codec2225,
+                    sendDataPacket: async (packet) => void sent.push(packet),
+                    sendPacketsAsync: async (packets) => void sent.push(...packets)
+                }),
+                stub<SessionPlayer>({}),
+                { world, joined: true }
+            );
+            const request = new SubChunkRequestPacket();
+            request.dimensionType = 0;
+            request.centerPos = { x: 1, y: 8, z: 2 };
+            request.offsets = [{ x: 0, y: 0, z: 0 }];
+            await bedrockChunksOf(session).answerSubChunkRequest(request);
+
+            const response = sent.at(-1);
+            if (!(response instanceof SubChunkPacket)) throw new Error('SubChunkPacket response was not sent');
+            const air = response.getPacketData()?.entries[0];
+            expect(air?.result).toBe(SubChunkRequestResult.SUCCESS_ALL_AIR);
+            expect(air?.serializedSubChunk).toBeUndefined();
+            expect(air?.blobId).toBeUndefined();
+        });
+
         it('answers a cached sub chunk with its hash and block entity payload, and its terrain on a miss', async () => {
             const chunk = new Chunk(1, 2, new Map(), Dimensions.Overworld);
             const world = stub<World>({

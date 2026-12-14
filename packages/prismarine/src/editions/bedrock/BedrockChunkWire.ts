@@ -22,6 +22,7 @@ import type PlayerSession from '../../player/PlayerSession';
 import ChunkBatchCache from './ChunkBatchCache';
 import { ClientBlobCache } from './ClientBlobCache';
 
+
 /** One batch per chunk revision and codec, shared by every Bedrock session. */
 const chunkBatchCache = new ChunkBatchCache();
 
@@ -325,19 +326,19 @@ export class BedrockChunkWire implements ChunkWire {
             entry.result = allAir ? SubChunkRequestResult.SUCCESS_ALL_AIR : SubChunkRequestResult.SUCCESS;
             entry.heightMaps = chunk.networkSubChunkHeightmaps(y);
 
+            // An all-air section is its result alone, whether or not the client caches: Mojang's
+            // sub chunk guide says the client "only needs this result code". A Nintendo Switch,
+            // which turns the cache off, left with ClientDisconnection-90 right after the first
+            // answer that gave an all-air section a payload, with no layers or with one of air.
+            if (allAir) {
+                entries.push(entry);
+                continue;
+            }
             if (!cacheEnabled) {
                 Object.assign(entry, { serializedSubChunk: data });
                 entries.push(entry);
                 continue;
             }
-            // Mojang's packet documentation: the payload is "absent when cache enabled and result
-            // is SuccessAllAir", and such a section queues no blob either. With the cache off the
-            // payload stays, which is why this check sits below the uncached branch.
-            if (allAir) {
-                entries.push(entry);
-                continue;
-            }
-
             // With the blob cache on, the terrain never travels in this packet. The entry names
             // its hash, the client answers which hashes it lacks, and those go out in a
             // ClientCacheMissResponse. The payload is still there and holds the section's block
