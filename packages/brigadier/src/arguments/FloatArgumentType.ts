@@ -33,18 +33,21 @@ export default class FloatArgumentType implements ArgumentType<number> {
     public parse(reader: StringReader): number {
         let start = reader.getCursor();
         let result = reader.readFloat();
-        if (result < this.minimum) {
+        // Java reads the value as a float and compares it against the bounds
+        // as floats, so a decimal that rounds to the bound is accepted.
+        let floatResult = Math.fround(result);
+        if (floatResult < Math.fround(this.minimum)) {
             reader.setCursor(start);
-            throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.integerTooLow().createWithContext(
+            throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.floatTooLow().createWithContext(
                 reader,
                 result,
                 this.minimum
             );
         }
 
-        if (result > this.maximum) {
+        if (floatResult > Math.fround(this.maximum)) {
             reader.setCursor(start);
-            throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.integerTooHigh().createWithContext(
+            throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.floatTooHigh().createWithContext(
                 reader,
                 result,
                 this.maximum
