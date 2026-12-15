@@ -40,17 +40,25 @@ describe('floatumentTypeTest', () => {
         assert.fail();
     });
 
-    it.todo('testEquals', () => {
-        /*testEquality(float(), float());
-        testEquality(float(-100, 100), float(-100, 100));
-        testEquality(float(-100, 50), float(-100, 50));
-        testEquality(float(-50, 100), float(-50, 100));*/
+    it('parse_tooBig_reportsFloat', async () => {
+        const reader = new StringReader('5');
+        try {
+            float(-100, 0).parse(reader);
+        } catch (ex: any) {
+            expect(ex.getMessage()).to.contain('Float must not be more than 0, found 5');
+            return;
+        }
+        assert.fail();
     });
 
-    it.todo('testToString', () => {
-        /*assert.equal(float() + '', 'float()');
-        assert.equal(float(-100) + '', 'float(-100)');
-        assert.equal(float(-100, 100) + '', 'float(-100, 100)');
-        assert.equal(float(Number.MIN_SAFE_INTEGER, 100) + '', 'float(-9007199254740991, 100)');*/
+    it('parse_tooSmall_reportsFloat', async () => {
+        const reader = new StringReader('-5');
+        try {
+            float(0, 100).parse(reader);
+        } catch (ex: any) {
+            expect(ex.getMessage()).to.contain('Float must not be less than 0, found -5');
+            return;
+        }
+        assert.fail();
     });
 });
