@@ -39,4 +39,26 @@ describe('floatumentTypeTest', () => {
         }
         assert.fail();
     });
+
+    it('parse_tooBig_reportsFloat', async () => {
+        const reader = new StringReader('5');
+        try {
+            float(-100, 0).parse(reader);
+        } catch (ex: any) {
+            expect(ex.getMessage()).to.contain('Float must not be more than 0, found 5');
+            return;
+        }
+        assert.fail();
+    });
+
+    it('parse_tooSmall_reportsFloat', async () => {
+        const reader = new StringReader('-5');
+        try {
+            float(0, 100).parse(reader);
+        } catch (ex: any) {
+            expect(ex.getMessage()).to.contain('Float must not be less than 0, found -5');
+            return;
+        }
+        assert.fail();
+    });
 });
