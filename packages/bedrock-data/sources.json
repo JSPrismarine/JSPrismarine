@@ -149,6 +149,18 @@
                     "sha256": "14299f656b8cd21c26192296a43617c345479f7223e7e58b5383c90e3c459bb3",
                     "sizeInBytes": 42626456
                 }
+            },
+            "26.4.1-rc-2": {
+                "$comment": [
+                    "Java Edition 26.4.1-rc-2, the preview, pinned by `java:track`.",
+                    "URLs, sha1s and sizes from the version's piston-meta package; sha256 measured on 2026-12-15.",
+                    "Replaced, not kept beside, when a later pre-release ships or the release does."
+                ],
+                "preview": true,
+                "url": "https://piston-data.mojang.com/v1/objects/72db0082fc470512032e6e8da67d56a2b3fee517/server.jar",
+                "sha1": "72db0082fc470512032e6e8da67d56a2b3fee517",
+                "sha256": "94e444204ab5725c0bdffe7e28c61434792934164e01509a0bdae1745cec9113",
+                "sizeInBytes": 64187207
             }
         }
     },
