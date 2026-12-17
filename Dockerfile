@@ -1,5 +1,5 @@
 # Builds the dedicated server as a Bun AOT executable, as the release workflow does, and runs it.
-FROM eclipse-temurin:25-jdk-jammy@sha256:43d6f1775a0660b561c1c42edfdf8538a89672a040961acb3730c3ccc53c53de AS temurin-jdk
+FROM eclipse-temurin:25-jdk-jammy@sha256:511b1bc3d37a73f53a66a5bb38f15ec4564214eb4db3ecc3dad364352e7429e5 AS temurin-jdk
 
 # Bun only compiles the executable; pnpm installs. The release workflow compiles with Bun's canary too.
 FROM oven/bun:canary@sha256:f0680216d62ecdd72723f99deacdba0e2717ccd6b6470b669fa2ca20adfc1227 AS bun
