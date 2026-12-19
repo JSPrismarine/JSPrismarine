@@ -244,12 +244,6 @@ const readResourceWithSuffix = (reader: StringReader, resourceParser: BedrockDes
  */
 const UNCENTERED_POSITIONS: ReadonlySet<string> = new Set(['particle <name> <pos> <delta>']);
 
-/**
- * The JDK's `Float.MAX_VALUE`. Java's `FloatArgumentType` bounds a float
- * argument to it when the command's schema gives no min or max.
- */
-const FLOAT_MAX = 3.4028234663852886e38;
-
 const javaArgumentType = (
     parser: string,
     properties: Readonly<Record<string, unknown>>,
@@ -275,7 +269,7 @@ const javaArgumentType = (
                 return value;
             });
         case 'brigadier:float':
-            return FloatArgumentType.float(numberProperty('min') ?? -FLOAT_MAX, numberProperty('max') ?? FLOAT_MAX);
+            return FloatArgumentType.float(numberProperty('min'), numberProperty('max'));
         case 'brigadier:integer':
             return IntegerArgumentType.integer(numberProperty('min') ?? -Infinity, numberProperty('max') ?? Infinity);
         case 'brigadier:string': {
