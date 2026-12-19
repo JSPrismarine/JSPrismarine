@@ -1,5 +1,17 @@
 # @jsprismarine/client
 
+## 0.29.2
+
+### Patch Changes
+
+- [#4361](https://github.com/JSPrismarine/JSPrismarine/pull/4361) [`2a3bd3b`](https://github.com/JSPrismarine/JSPrismarine/commit/2a3bd3b8d42d7fcb35e827dffd89a0e9d73b46fa) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4375](https://github.com/JSPrismarine/JSPrismarine/pull/4375) [`3dd786f`](https://github.com/JSPrismarine/JSPrismarine/commit/3dd786f7bc0183a617da017353da192fbd999002) Thanks [@filiphsps](https://github.com/filiphsps)! - `FloatArgumentType` uses finite binary32 bounds by default, rejects values that overflow to infinity, and formats bounds with Java's shortest float representation.
+
+- [#4364](https://github.com/JSPrismarine/JSPrismarine/pull/4364) [`ca1c361`](https://github.com/JSPrismarine/JSPrismarine/commit/ca1c3618fdfc78c0655e21ff8c94e0d33acc88ab) Thanks [@CloudCorpRecords](https://github.com/CloudCorpRecords)! - Java float command arguments now refuse values past `Float.MAX_VALUE`, as Java does. The Java schema builder bounded an argument with no min or max to infinity, so a value such as the `1e39` in the issue parsed and rounded to infinity. It now bounds to `Float.MAX_VALUE`. `FloatArgumentType` compares the value rounded to a float, as Java reads it, and reports a refusal with the float messages ("Float must not be more than ...") instead of the integer ones.
+- Updated dependencies [[`2a3bd3b`](https://github.com/JSPrismarine/JSPrismarine/commit/2a3bd3b8d42d7fcb35e827dffd89a0e9d73b46fa)]:
+  - @jsprismarine/errors@0.29.2
+
 ## 0.29.1
 
 ### Patch Changes

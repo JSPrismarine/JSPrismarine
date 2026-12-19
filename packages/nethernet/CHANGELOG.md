@@ -1,5 +1,16 @@
 # @jsprismarine/nethernet
 
+## 0.29.2
+
+### Patch Changes
+
+- [#4361](https://github.com/JSPrismarine/JSPrismarine/pull/4361) [`2a3bd3b`](https://github.com/JSPrismarine/JSPrismarine/commit/2a3bd3b8d42d7fcb35e827dffd89a0e9d73b46fa) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+- Updated dependencies [[`2a3bd3b`](https://github.com/JSPrismarine/JSPrismarine/commit/2a3bd3b8d42d7fcb35e827dffd89a0e9d73b46fa)]:
+  - @jsprismarine/binaryutils@0.29.2
+  - @jsprismarine/errors@0.29.2
+  - @jsprismarine/logger@0.29.2
+  - @jsprismarine/native-network@0.29.2
+
 ## 0.29.1
 
 ### Patch Changes
