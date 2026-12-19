@@ -1,4 +1,4 @@
-import { CommandSyntaxException } from '@jsprismarine/brigadier';
+import { CommandSyntaxException, FloatArgumentType, StringReader } from '@jsprismarine/brigadier';
 import {
     CommandRegistry,
     createCommandSource,
@@ -79,6 +79,45 @@ interface LineCase {
     /** The Java member the rule comes from. */
     readonly source: string;
 }
+
+/** One Java float argument and the value it reads or the error it reports. */
+interface FloatCase {
+    readonly id: string;
+    readonly input: string;
+    readonly minimum?: number;
+    readonly maximum?: number;
+    readonly java: number | { readonly error: string };
+}
+
+const FLOAT_MAX = FloatArgumentType.float().getMaximum();
+
+const FLOAT_CASES: readonly FloatCase[] = [
+    { id: 'rounds-to-single-precision', input: '1.23456789', java: 1.2345678806304932 },
+    {
+        id: 'default-bounds-refuse-overflow',
+        input: '1e39',
+        java: { error: 'Float must not be more than 3.4028235E38, found Infinity at position 0: <--[HERE]' }
+    },
+    {
+        id: 'rejects-overflow',
+        input: '1e39',
+        minimum: -FLOAT_MAX,
+        maximum: FLOAT_MAX,
+        java: { error: 'Float must not be more than 3.4028235E38, found Infinity at position 0: <--[HERE]' }
+    },
+    {
+        id: 'formats-smallest-subnormal-bound',
+        input: '0',
+        minimum: 1e-45,
+        java: { error: 'Float must not be less than 1.4E-45, found 0.0 at position 0: <--[HERE]' }
+    },
+    {
+        id: 'chooses-even-decimal-on-a-tie',
+        input: '0',
+        minimum: 0.000244140625,
+        java: { error: 'Float must not be less than 2.4414062E-4, found 0.0 at position 0: <--[HERE]' }
+    }
+];
 
 const pig = (id: string, dimension = 'minecraft:overworld'): EntityRef =>
     testEntity({ id, type: 'minecraft:pig', name: id, isPlayer: false, dimension, position: { x: 0, y: 0, z: 0 } });
@@ -260,6 +299,16 @@ const outcomeOf = ({ line, entities = [], dimension }: LineCase): LineCase['java
     }
 };
 
+/** Reads one float argument and returns its value or its parse error. */
+const floatOutcomeOf = ({ input, minimum, maximum }: FloatCase): FloatCase['java'] => {
+    try {
+        return FloatArgumentType.float(minimum, maximum).parse(new StringReader(input));
+    } catch (error) {
+        if (!(error instanceof CommandSyntaxException)) throw error;
+        return { error: error.getMessage() };
+    }
+};
+
 describeFamily(FAMILIES.commandsJava, [], () => {
     const regions: BehaviorScenario<RegionCase> = {
         name: 'execute-if-blocks',
@@ -312,6 +361,21 @@ describeFamily(FAMILIES.commandsJava, [], () => {
         }
     };
 
+    const floatArguments: BehaviorScenario<FloatCase> = {
+        name: 'float-arguments',
+        java: 'Float arguments round to single precision and refuse values above Float.MAX_VALUE.',
+        reference: 'FloatArgumentType.parse',
+        subjects: () => FLOAT_CASES,
+        idOf: (subject) => subject.id,
+        covers: () => undefined,
+        run: (subject) => {
+            const actual = floatOutcomeOf(subject);
+            return JSON.stringify(actual) === JSON.stringify(subject.java)
+                ? undefined
+                : `${JSON.stringify(actual)} where Java returns ${JSON.stringify(subject.java)}`;
+        }
+    };
+
     const commandBlock: BehaviorScenario<CommandBlockCase> = {
         name: 'command-block-level',
         java:
@@ -350,11 +414,16 @@ describeFamily(FAMILIES.commandsJava, [], () => {
             import.meta.filename,
             scenarioGroup([regions]),
             scenarioGroup([lines]),
+            scenarioGroup([floatArguments]),
             scenarioGroup([commandBlock]),
             scenarioGroup([places])
         );
         expect(rows.length).toBe(
-            REGION_CASES.length + LINE_CASES.length + COMMAND_BLOCK_CASES.length + PLACE_CASES.length
+            REGION_CASES.length +
+                LINE_CASES.length +
+                FLOAT_CASES.length +
+                COMMAND_BLOCK_CASES.length +
+                PLACE_CASES.length
         );
     });
 });

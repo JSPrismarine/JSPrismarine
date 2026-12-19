@@ -1,4 +1,4 @@
-import { CommandSyntaxException } from '@jsprismarine/brigadier';
+import { CommandSyntaxException, FloatArgumentType } from '@jsprismarine/brigadier';
 import { describe, expect, it } from 'vitest';
 
 import type { WorldBorderHost } from '../host';
@@ -9,7 +9,7 @@ import { registerVanillaCommands } from './vanilla';
 const java = registerVanillaCommands('java');
 
 /** The largest float, which Java's float argument allows at most. */
-const FLOAT_MAX = 3.4028234663852886e38;
+const FLOAT_MAX = FloatArgumentType.float().getMaximum();
 
 /** A border that keeps what it is set to, and the dimension each call named. */
 const fakeBorder = () => {

@@ -5,6 +5,10 @@ import type ArgumentType from './ArgumentType';
 
 const EXAMPLES = ['0', '1.2', '.5', '-1', '-.5', '-1234.56'];
 
+/** @javaSee FloatArgument.MAX */
+const FLOAT_MAX = 3.4028234663852886e38;
+const FLOAT_MIN = -FLOAT_MAX;
+
 export default class FloatArgumentType implements ArgumentType<number> {
     private minimum: number;
     private maximum: number;
@@ -14,7 +18,7 @@ export default class FloatArgumentType implements ArgumentType<number> {
         this.maximum = maximum;
     }
 
-    public static float(min: number = -Infinity, max: number = Infinity): FloatArgumentType {
+    public static float(min: number = FLOAT_MIN, max: number = FLOAT_MAX): FloatArgumentType {
         return new FloatArgumentType(min, max);
     }
 
@@ -35,26 +39,28 @@ export default class FloatArgumentType implements ArgumentType<number> {
         let result = reader.readFloat();
         // Java reads the value as a float and compares it against the bounds
         // as floats, so a decimal that rounds to the bound is accepted.
-        let floatResult = Math.fround(result);
-        if (floatResult < Math.fround(this.minimum)) {
+        const floatResult = Math.fround(result);
+        const floatMin = Math.max(FLOAT_MIN, Math.min(FLOAT_MAX, Math.fround(this.minimum)));
+        const floatMax = Math.max(FLOAT_MIN, Math.min(FLOAT_MAX, Math.fround(this.maximum)));
+        if (floatResult < floatMin) {
             reader.setCursor(start);
             throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.floatTooLow().createWithContext(
                 reader,
-                result,
-                this.minimum
+                floatResult,
+                floatMin
             );
         }
 
-        if (floatResult > Math.fround(this.maximum)) {
+        if (floatResult > floatMax) {
             reader.setCursor(start);
             throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.floatTooHigh().createWithContext(
                 reader,
-                result,
-                this.maximum
+                floatResult,
+                floatMax
             );
         }
 
-        return result;
+        return floatResult;
     }
 
     public equals(o: object): boolean {
@@ -66,7 +72,10 @@ export default class FloatArgumentType implements ArgumentType<number> {
     }
 
     public toString(): string {
-        if (this.minimum === -Infinity && this.maximum === Infinity) {
+        if (
+            (this.minimum === FLOAT_MIN && this.maximum === FLOAT_MAX) ||
+            (this.minimum === -Infinity && this.maximum === Infinity)
+        ) {
             return 'float()';
         } else if (this.maximum == Infinity) {
             return 'float(' + this.minimum + ')';
