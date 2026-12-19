@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { WorldChangeSink } from './WorldChangeSink';
+import { World } from './World';
 import { fakeLevel, testWorld } from '../testing/level';
 
 /** A change sink that records every `timeChanged` call with the time it was told. */
@@ -33,6 +34,7 @@ describe('World.syncTime', () => {
         const world = testWorld({ name: 'sync-time-test-world' });
         world.attachChangeSink(sink);
 
+        expect(world).toBeInstanceOf(World);
         world.setDayTime(1_000);
         world.syncTime();
         world.syncTime();
