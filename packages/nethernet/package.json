@@ -58,10 +58,10 @@
     },
     "devDependencies": {
         "@types/node": "26.6.12",
-        "glob": "15.0.3",
+        "glob": "15.0.8",
         "rimraf": "6.1.5",
-        "typescript": "7.0.2",
-        "vite": "8.4.2",
+        "typescript": "7.1.2",
+        "vite": "8.4.4",
         "vitest": "5.1.2"
     }
 }
