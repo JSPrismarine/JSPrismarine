@@ -19,7 +19,6 @@ import type { World } from './World';
 import { inertEntityRuntime } from '../testing/entityServer';
 import { fakeLevel, testWorld } from '../testing/level';
 import { attachProfiler, ServerProfiler } from '../profiling/ServerProfiler';
-import type GameRuleManager from './GameRuleManager';
 import BaseProvider from './providers/BaseProvider';
 import { QUIET_TICK_HEADER } from '../testing/tickHeader.test.helper';
 import { DEFAULT_WORLD_BORDER } from './WorldBorder';
@@ -108,7 +107,6 @@ const worldTicking = ({
             // is outside the phase ordering this fixture exercises.
             level: fakeLevel({
                 ticks: currentTick,
-                gameRules: stub<GameRuleManager>({ getGameRule: () => [true, true] as const }),
                 provider: stubOf(BaseProvider, { supportsChunkUnload: false }),
                 ...(worldBorders === undefined ? {} : { worldBorders })
             })
