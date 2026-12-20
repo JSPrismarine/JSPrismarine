@@ -1409,6 +1409,9 @@ export class DataDrivenGenerator implements Generator {
         const measure = this.options.completionQueue?.measure?.bind(this.options.completionQueue);
         return this.deferChunkCompletion(cx, cz, pipeline, () => {
             const payload = result.payload as GenerationRegionPayload;
+            if (payload.sections !== undefined && !isBedrockSections(payload.sections)) {
+                throw new PrismarineGenerationErrors.InvalidBlockPassResult({ cx, cz });
+            }
             // The two children break `worker-result` down; they are inside it, not beside it.
             const region =
                 measure === undefined
@@ -1418,7 +1421,7 @@ export class DataDrivenGenerator implements Generator {
                 this.toChunk(
                     cx,
                     cz,
-                    this.partsOf(region, pipeline, undefined, payload.light),
+                    this.partsOf(region, pipeline, payload.sections, payload.light),
                     pipeline,
                     region
                 );
@@ -1743,17 +1746,11 @@ export class DataDrivenGenerator implements Generator {
         const region = this.mergedHere(cx, cz, staged, pipeline);
 
         region.setBiomeSections(this.packBiomeSections(cx, cz, pipeline));
-        const light =
-            this.light.get(pipeline.dimension.id) === undefined
-                ? undefined
-                : this.firstLightOf(
-                      cx,
-                      cz,
-                      region,
-                      buildBedrockSections(this.sectionsInput(region, pipeline)),
-                      pipeline
-                  );
-        return region.transfer(light);
+        if (this.light.get(pipeline.dimension.id) === undefined) return region.transfer();
+
+        const sections = buildBedrockSections(this.sectionsInput(region, pipeline));
+        const light = this.firstLightOf(cx, cz, region, sections, pipeline);
+        return region.transfer(light, sections);
     }
 
     /**
