@@ -26,6 +26,8 @@ import { chunkLightBuffers } from '@jsprismarine/lighting/firstLight';
 import type { BedrockBlockState } from '@jsprismarine/structures';
 import type { CellFluids, SurfaceChunk } from '@jsprismarine/worldgen';
 
+import type { BedrockSection } from './bedrockSections';
+import { sectionBuffers } from './bedrockSections';
 import type { TemplateSource, TemplateTarget } from './javaTemplatePlacement';
 import { placeJavaTemplate } from './javaTemplatePlacement';
 import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/generation';
@@ -214,6 +216,8 @@ export interface GenerationRegionPayload {
     readonly cached?: true;
     /** First light computed with the chunk in a generation worker. */
     readonly light?: ChunkLight;
+    /** Bedrock sections already built by a whole-chunk worker. */
+    readonly sections?: readonly BedrockSection[];
 }
 
 /**
@@ -652,9 +656,10 @@ export class GenerationRegion {
      * arrays, which is 18 microseconds for a column against 76 structured-cloned.
      *
      * @param light - First light computed for the chunk, if the worker has a light table.
+     * @param sections - Bedrock sections already built by the worker.
      * @returns The payload and the buffers to pass as the transfer list.
      */
-    public transfer(light?: ChunkLight): GenerationRegionTransfer {
+    public transfer(light?: ChunkLight, sections?: readonly BedrockSection[]): GenerationRegionTransfer {
         this.directTerrainWriting = false;
         const biomeSections = this.biomeSectionIds;
         const biomeSectionOffsets = this.biomeSectionOffsets;
@@ -678,7 +683,8 @@ export class GenerationRegion {
             blockEntities: [...this.blockEntities],
             entitySpawns: this.entitySpawns,
             ...(this.fluidTicks.length === 0 ? {} : { fluidTicks: this.fluidTicks }),
-            ...(light === undefined ? {} : { light })
+            ...(light === undefined ? {} : { light }),
+            ...(sections === undefined ? {} : { sections })
         };
 
         const transferList = [this.states.buffer, this.highest.buffer];
@@ -687,6 +693,7 @@ export class GenerationRegion {
             transferList.push(biomeSections.buffer, biomeSectionOffsets.buffer);
         }
         if (light !== undefined) transferList.push(...chunkLightBuffers(light));
+        if (sections !== undefined) transferList.push(...sectionBuffers(sections));
 
         return { payload, transferList };
     }
