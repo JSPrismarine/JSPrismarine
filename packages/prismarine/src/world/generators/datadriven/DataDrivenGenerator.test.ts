@@ -372,9 +372,8 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
     );
 
     describe("a decorated chunk's first light from a stage worker", () => {
-        let chunk: Chunk | undefined;
         /** A world of the one chunk, which takes its first light from `takeFirstLight` when given. */
-        const worldOf = (takeFirstLight?: WorldSystemsView['takeFirstLight']) =>
+        const worldOf = (chunk: Chunk | undefined, takeFirstLight?: WorldSystemsView['takeFirstLight']) =>
             new WorldSystems({
                 view: {
                     dimension: Dimensions.Overworld,
@@ -388,6 +387,9 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
                 },
                 world: createTestWorld()
             });
+        let stageChunk: Chunk | undefined;
+        const stageLight = worldOf(undefined);
+
         beforeAll(async () => {
             const generator = new DataDrivenGenerator({
                 registries,
@@ -402,18 +404,18 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
             });
             overworld.useLightProperties?.(Dimensions.Overworld.id, {
                 hasSkyLight: true,
-                lightOf: (runtimeId) => scanned.lightPropertiesOfRuntimeId(runtimeId)
+                lightOf: (runtimeId) => stageLight.lightPropertiesOfRuntimeId(runtimeId)
             });
             try {
-                chunk = await overworld.generateChunk(0, 0, SEED);
+                stageChunk = await overworld.generateChunk(0, 0, SEED);
             } finally {
                 generator.stopGenerating();
             }
         }, CHUNK_TIMEOUT);
 
         it('arrives through forStem with the light a scan of the chunk gives', () => {
-            const scanned = worldOf();
-            const adopted = worldOf(() => chunk?.takeFirstLight());
+            const scanned = worldOf(stageChunk);
+            const adopted = worldOf(stageChunk, () => stageChunk?.takeFirstLight());
             scanned.onChunkLoaded(0, 0);
             adopted.onChunkLoaded(0, 0);
             scanned.lighting.flush();
@@ -423,78 +425,81 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
             expect(adopted.lighting.exportChunk(0, 0)).toEqual(scanned.lighting.exportChunk(0, 0));
         });
 
-        it(
-            'arrives through forStem with the light an inline completion computed',
-            async () => {
-                const generator = new DataDrivenGenerator({ registries });
-                const scanned = worldOf();
-                const overworld = generator.forStem({
-                    noiseSettings: 'minecraft:overworld',
-                    biomeSource: { type: 'minecraft:multi_noise', preset: 'minecraft:overworld' },
-                    dimension: Dimensions.Overworld
-                });
-                overworld.useLightProperties?.(Dimensions.Overworld.id, {
-                    hasSkyLight: true,
-                    lightOf: (runtimeId) => scanned.lightPropertiesOfRuntimeId(runtimeId)
-                });
+        let inlineChunk: Chunk | undefined;
+        const inlineLight = worldOf(undefined);
 
-                try {
-                    chunk = await overworld.generateChunk(0, 0, SEED);
-                    const adopted = worldOf(() => chunk?.takeFirstLight());
-                    scanned.onChunkLoaded(0, 0);
-                    adopted.onChunkLoaded(0, 0);
-                    scanned.lighting.flush();
-                    adopted.lighting.flush();
+        beforeAll(async () => {
+            const generator = new DataDrivenGenerator({ registries });
+            const overworld = generator.forStem({
+                noiseSettings: 'minecraft:overworld',
+                biomeSource: { type: 'minecraft:multi_noise', preset: 'minecraft:overworld' },
+                dimension: Dimensions.Overworld
+            });
+            overworld.useLightProperties?.(Dimensions.Overworld.id, {
+                hasSkyLight: true,
+                lightOf: (runtimeId) => inlineLight.lightPropertiesOfRuntimeId(runtimeId)
+            });
+            try {
+                inlineChunk = await overworld.generateChunk(0, 0, SEED);
+            } finally {
+                generator.stopGenerating();
+            }
+        }, CHUNK_TIMEOUT);
 
-                    expect(adopted.firstLightCounts).toEqual({ adopted: 1, scanned: 0 });
-                    expect(adopted.lighting.exportChunk(0, 0)).toEqual(scanned.lighting.exportChunk(0, 0));
-                } finally {
-                    generator.stopGenerating();
-                }
-            },
-            CHUNK_TIMEOUT
-        );
+        it('arrives through forStem with the light an inline completion computed', () => {
+            const scanned = worldOf(inlineChunk);
+            const adopted = worldOf(inlineChunk, () => inlineChunk?.takeFirstLight());
+            scanned.onChunkLoaded(0, 0);
+            adopted.onChunkLoaded(0, 0);
+            scanned.lighting.flush();
+            adopted.lighting.flush();
 
-        it(
-            'arrives through forStem with the light a whole-chunk worker computed',
-            async () => {
-                const generator = new DataDrivenGenerator({
-                    registries,
-                    chunks: {
-                        pipeline: defaultChunkPipeline(),
-                        workers: 1,
-                        onUnavailable: (reason) => {
-                            throw new Error(reason);
-                        }
+            expect(adopted.firstLightCounts).toEqual({ adopted: 1, scanned: 0 });
+            expect(adopted.lighting.exportChunk(0, 0)).toEqual(scanned.lighting.exportChunk(0, 0));
+        });
+
+        let workerChunk: Chunk | undefined;
+        const workerLight = worldOf(undefined);
+
+        beforeAll(async () => {
+            const generator = new DataDrivenGenerator({
+                registries,
+                chunks: {
+                    pipeline: defaultChunkPipeline(),
+                    workers: 1,
+                    onUnavailable: (reason) => {
+                        throw new Error(reason);
                     }
-                });
-                const scanned = worldOf();
-                const overworld = generator.forStem({
-                    noiseSettings: 'minecraft:overworld',
-                    biomeSource: { type: 'minecraft:multi_noise', preset: 'minecraft:overworld' },
-                    dimension: Dimensions.Overworld
-                });
-                overworld.useLightProperties?.(Dimensions.Overworld.id, {
-                    hasSkyLight: true,
-                    lightOf: (runtimeId) => scanned.lightPropertiesOfRuntimeId(runtimeId)
-                });
-
-                try {
-                    chunk = await overworld.generateChunk(0, 0, SEED);
-                    const adopted = worldOf(() => chunk?.takeFirstLight());
-                    scanned.onChunkLoaded(0, 0);
-                    adopted.onChunkLoaded(0, 0);
-                    scanned.lighting.flush();
-                    adopted.lighting.flush();
-
-                    expect(adopted.firstLightCounts).toEqual({ adopted: 1, scanned: 0 });
-                    expect(adopted.lighting.exportChunk(0, 0)).toEqual(scanned.lighting.exportChunk(0, 0));
-                } finally {
-                    generator.stopGenerating();
                 }
-            },
-            CHUNK_TIMEOUT
-        );
+            });
+            const overworld = generator.forStem({
+                noiseSettings: 'minecraft:overworld',
+                biomeSource: { type: 'minecraft:multi_noise', preset: 'minecraft:overworld' },
+                dimension: Dimensions.Overworld
+            });
+            overworld.useLightProperties?.(Dimensions.Overworld.id, {
+                hasSkyLight: true,
+                lightOf: (runtimeId) => workerLight.lightPropertiesOfRuntimeId(runtimeId)
+            });
+
+            try {
+                workerChunk = await overworld.generateChunk(0, 0, SEED);
+            } finally {
+                generator.stopGenerating();
+            }
+        }, CHUNK_TIMEOUT);
+
+        it('arrives through forStem with the light a whole-chunk worker computed', () => {
+            const scanned = worldOf(workerChunk);
+            const adopted = worldOf(workerChunk, () => workerChunk?.takeFirstLight());
+            scanned.onChunkLoaded(0, 0);
+            adopted.onChunkLoaded(0, 0);
+            scanned.lighting.flush();
+            adopted.lighting.flush();
+
+            expect(adopted.firstLightCounts).toEqual({ adopted: 1, scanned: 0 });
+            expect(adopted.lighting.exportChunk(0, 0)).toEqual(scanned.lighting.exportChunk(0, 0));
+        });
     });
 
     it("answers an explorer map's biome and structure lookups through forStem as itself", () => {
