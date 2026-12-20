@@ -17,6 +17,8 @@ import {
 } from '../../testing/storePlayer.test.helper';
 import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
 
+import { Item } from '../../item/Item';
+
 import { definitionOf } from '../../content/ContentOptions';
 import { moveStorePlayer, spawnStorePlayer, StorePlayers } from './storePlayers';
 import type { DataEntity } from './DataEntity';
@@ -190,6 +192,63 @@ describe('a store player', () => {
             expect(components.get('vitals.breathing')).toBe(false);
             expect(fieldsOf(entries, 'vitals.air')).toHaveLength(3);
             expect(fieldsOf(entries, 'vitals.breathing')).toHaveLength(1);
+        });
+
+        it('keeps air at the Respiration rate for a helmet worn on the store player', () => {
+            // The fixture stack carries no enchantments, so the test brings Java's own
+            // respiration definition, whose oxygen bonus is what the fix reads.
+            const fixture = storePlayerFixture(new TestEntityWorld({ random: [0.5] }), {
+                load: () => ({
+                    definitions: {
+                        ...entityFixtureStack(),
+                        enchantments: new Map([
+                            [
+                                'minecraft:respiration',
+                                definitionOf('enchantments', 'minecraft:respiration', {
+                                    anvil_cost: 2,
+                                    description: { translate: 'enchantment.minecraft.respiration' },
+                                    effects: {
+                                        'minecraft:attributes': [
+                                            {
+                                                amount: {
+                                                    type: 'minecraft:linear',
+                                                    base: 1.0,
+                                                    per_level_above_first: 1.0
+                                                },
+                                                attribute: 'minecraft:oxygen_bonus',
+                                                id: 'minecraft:enchantment.respiration',
+                                                operation: 'add_value'
+                                            }
+                                        ]
+                                    },
+                                    max_cost: { base: 60, per_level_above_first: 15 },
+                                    max_level: 3,
+                                    min_cost: { base: 10, per_level_above_first: 10 },
+                                    primary_items: '#minecraft:enchantable/head',
+                                    slots: ['head'],
+                                    supported_items: '#minecraft:enchantable/head',
+                                    weight: 2
+                                })
+                            ]
+                        ])
+                    },
+                    diagnostics: []
+                })
+            });
+            const { player, entity } = enteredStorePlayer(fixture);
+            fixture.world.setBlock(HEAD, 'minecraft:water');
+            player
+                .getInventory()
+                .setEquipment(
+                    'head',
+                    new Item({ name: 'minecraft:iron_helmet', enchantments: { 'minecraft:respiration': 3 } })
+                );
+            const components = fixture.runtime.playerSystems.componentsOf(entity);
+
+            ticks(fixture, 3);
+
+            expect(components.get('vitals.air')).toBe(components.maxAir());
+            expect(components.get('vitals.breathing')).toBe(false);
         });
 
         it('drowns an empty player two half-hearts a second, and once only', () => {

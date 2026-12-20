@@ -506,7 +506,7 @@ export class PlayerSystems {
         const registry = this.ports.content().enchantments;
         let bonus = 0;
         for (const slot of ARMOR_SLOTS) {
-            const worn = entity.body.inventory.equipment(slot);
+            const worn = this.equipmentOf(entity).equipment(slot);
             if (worn !== null)
                 bonus += attributeContributionOf(registry, worn.asPredicateStack(), OXYGEN_BONUS).addValue;
         }
