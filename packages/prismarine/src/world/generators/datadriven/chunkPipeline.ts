@@ -43,8 +43,8 @@ import type { OldChunkRecord } from './javaBlending';
 import { hasValidBlending } from './javaBlending';
 import type { PackedRegionChunkPatch } from './featurePatchWire';
 import { isPackedPatch, packFeaturePatches } from './featurePatchWire';
-import type { PaletteTranslation } from './mergedChunk';
-import { isPaletteTranslation } from './mergedChunk';
+import type { PaletteTranslation, WorkerLightTable } from './mergedChunk';
+import { isPaletteTranslation, isWorkerLightTable, workerGeneratorLightOf } from './mergedChunk';
 import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/generation';
 
 /**
@@ -82,6 +82,8 @@ export interface ChunkPipelineSetup {
 export interface ChunkTaskInput extends PipelineKey {
     /** The world seed as a decimal string, because a `bigint` does not survive every clone. */
     readonly seed: string;
+    /** Block-light properties for the dimension, when the world supplied them. */
+    readonly light?: WorkerLightTable;
 }
 
 /** Candidates a stable owner shard should build before a chunk task begins. */
@@ -150,7 +152,10 @@ const isSetup = (value: unknown): value is ChunkPipelineSetup =>
 
 /** Whether a task's input is a chunk task's, checked at the same boundary. */
 const isChunkInput = (value: unknown): value is ChunkTaskInput =>
-    isPipelineKey(value) && 'seed' in value && typeof value.seed === 'string';
+    isPipelineKey(value) &&
+    'seed' in value &&
+    typeof value.seed === 'string' &&
+    (!('light' in value) || isWorkerLightTable(value.light));
 
 const isStructureStartCandidate = (value: unknown): value is StructureStartCandidate =>
     typeof value === 'object' &&
@@ -325,6 +330,10 @@ export const createGenerationPipeline = (setup: unknown): WorkerPipeline => {
         // library; the server benchmark fails a run whose generation fell back to TypeScript.
         nativeKernel: nativeWorldgen() !== undefined,
         async run(task: GenerationTask): Promise<GenerationResult> {
+            if (isChunkInput(task.input) && task.input.light !== undefined) {
+                generator.useLightProperties(task.input.dimension.id, workerGeneratorLightOf(task.input.light));
+            }
+
             if (task.status === 'structure_starts') {
                 if (!isStructureStartTaskInput(task.input)) {
                     throw new PrismarineGenerationErrors.IncompleteStructureStartTask({

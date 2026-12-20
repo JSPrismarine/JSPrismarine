@@ -130,7 +130,14 @@ import type {
     RegionFluidTick
 } from './GenerationRegion';
 import type { MergedChunkParts } from './mergedChunk';
-import { isMergedChunkParts, mergeFeatureWrites, translatePalette, translateSlots } from './mergedChunk';
+import {
+    isMergedChunkParts,
+    mergeFeatureWrites,
+    translatePalette,
+    translateSlots,
+    workerLightTableOf
+} from './mergedChunk';
+import type { WorkerLightTable } from './mergedChunk';
 import { createJavaBlockOracle } from './javaBlockOracle';
 import { createBlockEntity, createEntitySpawn } from './javaGeneratedContent';
 import type { BeardJunction, BeardPiece } from './javaStructureBeard';
@@ -989,6 +996,8 @@ export class DataDrivenGenerator implements Generator {
      * worker that built it.
      */
     private readonly light = new Map<string, GeneratorLight>();
+    /** Worker-cloned block-light tables, rebuilt when a dimension supplies new properties. */
+    private readonly workerLightTables = new Map<string, WorkerLightTable>();
 
     /** The save's stored chunks per dimension, as the provider last handed them over. */
     private readonly storedChunks = new Map<string, StoredChunkReader>();
@@ -1507,6 +1516,7 @@ export class DataDrivenGenerator implements Generator {
     /** @inheritDoc */
     public useLightProperties(dimensionId: string, light: GeneratorLight): void {
         this.light.set(dimensionId, light);
+        this.workerLightTables.delete(dimensionId);
     }
 
     /**
@@ -1587,7 +1597,20 @@ export class DataDrivenGenerator implements Generator {
 
     /** What every task of a pipeline carries: its seed and the key the worker compiles from. */
     private taskInput(pipeline: SeededPipeline): ChunkTaskInput {
-        return { ...pipeline.key, seed: pipeline.randomState.seed.toString() };
+        const light = this.light.get(pipeline.dimension.id);
+        let workerLight: WorkerLightTable | undefined;
+        if (light !== undefined) {
+            workerLight = this.workerLightTables.get(pipeline.dimension.id);
+            if (workerLight === undefined) {
+                workerLight = workerLightTableOf(light);
+                this.workerLightTables.set(pipeline.dimension.id, workerLight);
+            }
+        }
+        return {
+            ...pipeline.key,
+            seed: pipeline.randomState.seed.toString(),
+            ...(workerLight === undefined ? {} : { light: workerLight })
+        };
     }
 
     /** The body of {@link DataDrivenGenerator.generateChunk}, once its urgency is recorded. */
@@ -1637,11 +1660,10 @@ export class DataDrivenGenerator implements Generator {
                     completion = this.deferChunkCompletion(cx, cz, pipeline, () => {
                         const resolvedSections =
                             sections ?? buildBedrockSections(this.sectionsInput(region, pipeline));
-                        const light = this.firstLightOf(cx, cz, region, resolvedSections, pipeline);
                         return this.toChunk(
                             cx,
                             cz,
-                            this.partsOf(region, pipeline, resolvedSections, light),
+                            this.partsOf(region, pipeline, resolvedSections),
                             pipeline,
                             staged.terrain
                         );
@@ -1721,8 +1743,16 @@ export class DataDrivenGenerator implements Generator {
         const region = this.mergedHere(cx, cz, staged, pipeline);
 
         region.setBiomeSections(this.packBiomeSections(cx, cz, pipeline));
-        const sections = buildBedrockSections(this.sectionsInput(region, pipeline));
-        const light = this.firstLightOf(cx, cz, region, sections, pipeline);
+        const light =
+            this.light.get(pipeline.dimension.id) === undefined
+                ? undefined
+                : this.firstLightOf(
+                      cx,
+                      cz,
+                      region,
+                      buildBedrockSections(this.sectionsInput(region, pipeline)),
+                      pipeline
+                  );
         return region.transfer(light);
     }
 

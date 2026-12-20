@@ -427,9 +427,16 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
         it(
             'arrives through forStem with the light a whole-chunk worker computed',
             async () => {
+                let unavailable: string | undefined;
                 const generator = new DataDrivenGenerator({
                     registries,
-                    chunks: { pipeline: defaultChunkPipeline(), workers: 1 }
+                    chunks: {
+                        pipeline: defaultChunkPipeline(),
+                        workers: 1,
+                        onUnavailable: (reason) => {
+                            unavailable = reason;
+                        }
+                    }
                 });
                 const scanned = worldOf();
                 const overworld = generator.forStem({
@@ -452,6 +459,7 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
 
                     expect(adopted.firstLightCounts).toEqual({ adopted: 1, scanned: 0 });
                     expect(adopted.lighting.exportChunk(0, 0)).toEqual(scanned.lighting.exportChunk(0, 0));
+                    expect(unavailable).toBeUndefined();
                 } finally {
                     generator.stopGenerating();
                 }
