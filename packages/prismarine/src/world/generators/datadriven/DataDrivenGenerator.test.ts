@@ -423,6 +423,41 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
             expect(adopted.firstLightCounts).toEqual({ adopted: 1, scanned: 0 });
             expect(adopted.lighting.exportChunk(0, 0)).toEqual(scanned.lighting.exportChunk(0, 0));
         });
+
+        it(
+            'arrives through forStem with the light a whole-chunk worker computed',
+            async () => {
+                const generator = new DataDrivenGenerator({
+                    registries,
+                    chunks: { pipeline: defaultChunkPipeline(), workers: 1 }
+                });
+                const scanned = worldOf();
+                const overworld = generator.forStem({
+                    noiseSettings: 'minecraft:overworld',
+                    biomeSource: { type: 'minecraft:multi_noise', preset: 'minecraft:overworld' },
+                    dimension: Dimensions.Overworld
+                });
+                overworld.useLightProperties?.(Dimensions.Overworld.id, {
+                    hasSkyLight: true,
+                    lightOf: (runtimeId) => scanned.lightPropertiesOfRuntimeId(runtimeId)
+                });
+
+                try {
+                    chunk = await overworld.generateChunk(0, 0, SEED);
+                    const adopted = worldOf(() => chunk?.takeFirstLight());
+                    scanned.onChunkLoaded(0, 0);
+                    adopted.onChunkLoaded(0, 0);
+                    scanned.lighting.flush();
+                    adopted.lighting.flush();
+
+                    expect(adopted.firstLightCounts).toEqual({ adopted: 1, scanned: 0 });
+                    expect(adopted.lighting.exportChunk(0, 0)).toEqual(scanned.lighting.exportChunk(0, 0));
+                } finally {
+                    generator.stopGenerating();
+                }
+            },
+            CHUNK_TIMEOUT
+        );
     });
 
     it("answers an explorer map's biome and structure lookups through forStem as itself", () => {

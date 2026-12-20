@@ -36,6 +36,7 @@ import {
     ShardedGenerationPool
 } from '@jsprismarine/chunkgen';
 import type { BlockOracle, BlockPos, FeatureWorld, PlacedFeature } from '@jsprismarine/features';
+import type { ChunkLight } from '@jsprismarine/lighting';
 import {
     DECORATION_STEPS,
     FeatureLoader,
@@ -1404,7 +1405,14 @@ export class DataDrivenGenerator implements Generator {
                 measure === undefined
                     ? this.adoptRegion(payload, pipeline)
                     : measure('worker-result/adopt', () => this.adoptRegion(payload, pipeline));
-            const translate = (): Chunk => this.toChunk(cx, cz, this.partsOf(region, pipeline), pipeline, region);
+            const translate = (): Chunk =>
+                this.toChunk(
+                    cx,
+                    cz,
+                    this.partsOf(region, pipeline, undefined, payload.light),
+                    pipeline,
+                    region
+                );
             return measure === undefined ? translate() : measure('worker-result/translate', translate);
         });
     }
@@ -1626,9 +1634,18 @@ export class DataDrivenGenerator implements Generator {
                             ? staged.terrain
                             : this.mergeFull(cx, cz, staged.terrain, inputs, pipeline);
                     const sections = await this.sectionsInWorker(cx, cz, region, pipeline);
-                    completion = this.deferChunkCompletion(cx, cz, pipeline, () =>
-                        this.toChunk(cx, cz, this.partsOf(region, pipeline, sections), pipeline, staged.terrain)
-                    );
+                    completion = this.deferChunkCompletion(cx, cz, pipeline, () => {
+                        const resolvedSections =
+                            sections ?? buildBedrockSections(this.sectionsInput(region, pipeline));
+                        const light = this.firstLightOf(cx, cz, region, resolvedSections, pipeline);
+                        return this.toChunk(
+                            cx,
+                            cz,
+                            this.partsOf(region, pipeline, resolvedSections, light),
+                            pipeline,
+                            staged.terrain
+                        );
+                    });
                 } else {
                     completion = this.deferChunkCompletion(cx, cz, pipeline, () =>
                         this.toChunk(cx, cz, merged, pipeline, staged.terrain)
@@ -1704,7 +1721,9 @@ export class DataDrivenGenerator implements Generator {
         const region = this.mergedHere(cx, cz, staged, pipeline);
 
         region.setBiomeSections(this.packBiomeSections(cx, cz, pipeline));
-        return region.transfer();
+        const sections = buildBedrockSections(this.sectionsInput(region, pipeline));
+        const light = this.firstLightOf(cx, cz, region, sections, pipeline);
+        return region.transfer(light);
     }
 
     /**
@@ -3394,14 +3413,35 @@ export class DataDrivenGenerator implements Generator {
     private partsOf(
         region: GenerationRegion,
         pipeline: SeededPipeline,
-        sections: readonly BedrockSection[] = buildBedrockSections(this.sectionsInput(region, pipeline))
+        sections: readonly BedrockSection[] = buildBedrockSections(this.sectionsInput(region, pipeline)),
+        light?: ChunkLight
     ): MergedChunkParts {
         return {
             sections,
             blockEntities: region.centerBlockEntities(),
             entitySpawns: region.centerEntitySpawns(),
-            fluidTicks: region.centerFluidTicks()
+            fluidTicks: region.centerFluidTicks(),
+            ...(light === undefined ? {} : { light })
         };
+    }
+
+    /** Computes a chunk's first light from the Bedrock sections it just finished. */
+    private firstLightOf(
+        cx: number,
+        cz: number,
+        region: GenerationRegion,
+        sections: readonly BedrockSection[],
+        pipeline: SeededPipeline
+    ): ChunkLight | undefined {
+        const { palette } = region.centerBlockSlots();
+        const air = BlockRuntimeIds.getByName('minecraft:air');
+        const translation = translatePalette(
+            palette,
+            (block) => this.bedrockOf(block, pipeline, air),
+            air,
+            this.light.get(pipeline.dimension.id)
+        );
+        return lightSections(cx, cz, sections, translation, pipeline.dimension);
     }
 
     /**
