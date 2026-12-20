@@ -1,5 +1,61 @@
 # @jsprismarine/prismarine
 
+## 0.29.2
+
+### Patch Changes
+
+- [#4361](https://github.com/JSPrismarine/JSPrismarine/pull/4361) [`2a3bd3b`](https://github.com/JSPrismarine/JSPrismarine/commit/2a3bd3b8d42d7fcb35e827dffd89a0e9d73b46fa) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4378](https://github.com/JSPrismarine/JSPrismarine/pull/4378) [`a272d3e`](https://github.com/JSPrismarine/JSPrismarine/commit/a272d3ed6a5cbd14efb007f2623f26d9dcf08751) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4344](https://github.com/JSPrismarine/JSPrismarine/pull/4344) [`c015e56`](https://github.com/JSPrismarine/JSPrismarine/commit/c015e56ca3ac78560ce152f57d116ad33fca3ec1) Thanks [@enricoangelon](https://github.com/enricoangelon)! - `World.syncTime` no longer sends the same day time twice on one tick. A night's skip and the once-a-second clock cadence can both land on the same tick, which previously sent a duplicate `SyncWorldClocksPacket` and made the `sleep-through-night` exchange replay differ from its capture under load.
+- Updated dependencies [[`2a3bd3b`](https://github.com/JSPrismarine/JSPrismarine/commit/2a3bd3b8d42d7fcb35e827dffd89a0e9d73b46fa), [`a272d3e`](https://github.com/JSPrismarine/JSPrismarine/commit/a272d3ed6a5cbd14efb007f2623f26d9dcf08751), [`3dd786f`](https://github.com/JSPrismarine/JSPrismarine/commit/3dd786f7bc0183a617da017353da192fbd999002), [`ca1c361`](https://github.com/JSPrismarine/JSPrismarine/commit/ca1c3618fdfc78c0655e21ff8c94e0d33acc88ab)]:
+  - @jsprismarine/addon-tools@0.29.2
+  - @jsprismarine/advancements@0.29.2
+  - @jsprismarine/auth@0.29.2
+  - @jsprismarine/bedrock-data@0.29.2
+  - @jsprismarine/binaryutils@0.29.2
+  - @jsprismarine/block-behaviors@0.29.2
+  - @jsprismarine/blocks@0.29.2
+  - @jsprismarine/brigadier@0.29.2
+  - @jsprismarine/chunkgen@0.29.2
+  - @jsprismarine/color-parser@0.29.2
+  - @jsprismarine/commands@0.29.2
+  - @jsprismarine/console-protocol@0.29.2
+  - @jsprismarine/content@0.29.2
+  - @jsprismarine/enchantments@0.29.2
+  - @jsprismarine/engine-systems@0.29.2
+  - @jsprismarine/entities@0.29.2
+  - @jsprismarine/entity-brains@0.29.2
+  - @jsprismarine/entity-goals@0.29.2
+  - @jsprismarine/errors@0.29.2
+  - @jsprismarine/features@0.29.2
+  - @jsprismarine/item-behaviors@0.29.2
+  - @jsprismarine/items@0.29.2
+  - @jsprismarine/java-packs@0.29.2
+  - @jsprismarine/kernel@0.29.2
+  - @jsprismarine/leveldb@0.29.2
+  - @jsprismarine/lighting@0.29.2
+  - @jsprismarine/logger@0.29.2
+  - @jsprismarine/loot@0.29.2
+  - @jsprismarine/management-protocol@0.29.2
+  - @jsprismarine/mapping@0.29.2
+  - @jsprismarine/math@0.29.2
+  - @jsprismarine/mcfunction@0.29.2
+  - @jsprismarine/minecraft@0.29.2
+  - @jsprismarine/native-network@0.29.2
+  - @jsprismarine/nbt@0.29.2
+  - @jsprismarine/nethernet@0.29.2
+  - @jsprismarine/packs@0.29.2
+  - @jsprismarine/predicates@0.29.2
+  - @jsprismarine/protocol@0.29.2
+  - @jsprismarine/raknet@0.29.2
+  - @jsprismarine/recipes@0.29.2
+  - @jsprismarine/spawning@0.29.2
+  - @jsprismarine/structures@0.29.2
+  - @jsprismarine/trading@0.29.2
+  - @jsprismarine/worldgen@0.29.2
+
 ## 0.29.1
 
 ### Patch Changes
