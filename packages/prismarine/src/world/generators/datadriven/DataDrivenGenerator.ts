@@ -1663,10 +1663,14 @@ export class DataDrivenGenerator implements Generator {
                     completion = this.deferChunkCompletion(cx, cz, pipeline, () => {
                         const resolvedSections =
                             sections ?? buildBedrockSections(this.sectionsInput(region, pipeline));
+                        const light =
+                            this.light.get(pipeline.dimension.id) === undefined
+                                ? undefined
+                                : this.firstLightOf(cx, cz, region, resolvedSections, pipeline);
                         return this.toChunk(
                             cx,
                             cz,
-                            this.partsOf(region, pipeline, resolvedSections),
+                            this.partsOf(region, pipeline, resolvedSections, light),
                             pipeline,
                             staged.terrain
                         );
