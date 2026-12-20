@@ -331,7 +331,7 @@
         "@jsprismarine/addon-tools": "workspace:*",
         "@jsprismarine/bedrock-data": "workspace:*",
         "@types/node": "26.6.12",
-        "glob": "15.0.8",
+        "glob": "15.0.9",
         "rimraf": "6.1.5",
         "rolldown": "1.5.1",
         "tsx": "4.23.16",
