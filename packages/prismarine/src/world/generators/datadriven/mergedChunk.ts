@@ -19,6 +19,8 @@ import type { GeneratorLight } from '../../Generator';
 import type { BedrockSection } from './bedrockSections';
 import { isBedrockSections } from './bedrockSections';
 import type { MergeInputs } from './GenerationChunk';
+import { BlockRuntimeIds } from '../../../block/state/BlockRuntimeIds';
+import { BlockStateSchemas } from '../../../block/state/BlockStateSchema';
 import type {
     GenerationRegion,
     RegionBlock,
@@ -55,6 +57,20 @@ export interface PaletteLight {
     /** How much light each entry takes away, by entry. */
     readonly dampening: Uint8Array<ArrayBuffer>;
     /** What air does, for the slots of a section nothing was written to. */
+    readonly air: BlockLightProperties;
+}
+
+/** Worker-clonable block-light properties, keyed by Bedrock runtime id. */
+export interface WorkerLightTable {
+    /** Whether the dimension has a sky light layer. */
+    readonly hasSkyLight: boolean;
+    /** The runtime ids included in the table. */
+    readonly runtimeIds: Int32Array<ArrayBuffer>;
+    /** Light emitted by each runtime id, in the same order as {@link runtimeIds}. */
+    readonly emission: Uint8Array<ArrayBuffer>;
+    /** Light dampening by each runtime id, in the same order as {@link runtimeIds}. */
+    readonly dampening: Uint8Array<ArrayBuffer>;
+    /** What air does to light. */
     readonly air: BlockLightProperties;
 }
 
@@ -122,6 +138,71 @@ export const paletteLightOf = (runtimeIds: readonly number[], air: number, light
     const { lightEmission, lightDampening } = light.lightOf(air);
     return { hasSkyLight: light.hasSkyLight, emission, dampening, air: { lightEmission, lightDampening } };
 };
+
+/** Serializes a world's block-light properties for a worker. */
+export const workerLightTableOf = (light: GeneratorLight): WorkerLightTable => {
+    const runtimeIds: number[] = [];
+    const seen = new Set<number>();
+    for (const name of BlockStateSchemas.names()) {
+        for (const state of BlockStateSchemas.get(name)!.getAllStates()) {
+            const runtimeId = BlockRuntimeIds.get(state);
+            if (!seen.has(runtimeId)) {
+                seen.add(runtimeId);
+                runtimeIds.push(runtimeId);
+            }
+        }
+    }
+
+    const emission = new Uint8Array(runtimeIds.length);
+    const dampening = new Uint8Array(runtimeIds.length);
+    for (const [entry, runtimeId] of runtimeIds.entries()) {
+        const properties = light.lightOf(runtimeId);
+        emission[entry] = properties.lightEmission;
+        dampening[entry] = properties.lightDampening;
+    }
+    const air = BlockRuntimeIds.getByName('minecraft:air');
+    const airProperties = light.lightOf(air);
+    return {
+        hasSkyLight: light.hasSkyLight,
+        runtimeIds: Int32Array.from(runtimeIds),
+        emission,
+        dampening,
+        air: {
+            lightEmission: airProperties.lightEmission,
+            lightDampening: airProperties.lightDampening
+        }
+    };
+};
+
+/** Recreates the GeneratorLight interface from a worker-cloned table. */
+export const workerGeneratorLightOf = (table: WorkerLightTable): GeneratorLight => {
+    const properties = new Map(
+        [...table.runtimeIds].map((runtimeId, entry) => [
+            runtimeId,
+            {
+                lightEmission: table.emission[entry]!,
+                lightDampening: table.dampening[entry]!
+            }
+        ])
+    );
+    return {
+        hasSkyLight: table.hasSkyLight,
+        lightOf: (runtimeId) => properties.get(runtimeId) ?? table.air
+    };
+};
+
+/** Whether a worker task carried a complete light table. */
+export const isWorkerLightTable = (value: unknown): value is WorkerLightTable =>
+    isRecord(value) &&
+    typeof value.hasSkyLight === 'boolean' &&
+    value.runtimeIds instanceof Int32Array &&
+    value.emission instanceof Uint8Array &&
+    value.dampening instanceof Uint8Array &&
+    value.runtimeIds.length === value.emission.length &&
+    value.runtimeIds.length === value.dampening.length &&
+    isRecord(value.air) &&
+    typeof value.air.lightEmission === 'number' &&
+    typeof value.air.lightDampening === 'number';
 
 /** Whether a light table that crossed a thread boundary is one. */
 const isPaletteLight = (value: unknown, entries: number): value is PaletteLight =>
