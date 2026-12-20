@@ -4,7 +4,7 @@ FROM eclipse-temurin:25-jdk-jammy@sha256:511b1bc3d37a73f53a66a5bb38f15ec4564214e
 # Bun only compiles the executable; pnpm installs. The release workflow compiles with Bun's canary too.
 FROM oven/bun:canary@sha256:e89258e5b177783e37e7fbda92f969f4710e87a8a199df1fb594791bc9a7569f AS bun
 
-FROM node:26-slim@sha256:733cc443cf6497f7bbaa3e522c0367f36a806b53713eae68cbc28bfbc5e8849b AS builder
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS builder
 
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 
