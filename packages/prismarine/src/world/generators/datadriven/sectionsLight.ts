@@ -1,9 +1,9 @@
 /**
- * A chunk's first light, computed in the generation worker from the sections it just built.
+ * A chunk's first light, computed from the sections the generator just built.
  *
- * The worker lights the chunk alone, with no neighbors, and the server thread adopts the light
+ * The generator lights the chunk alone, with no neighbors, and the server thread adopts the light
  * with `LightEngine.adoptChunk`, which floods only what crosses the chunk's border. Scanning the
- * chunk on the server thread read every block of it and flooded every source in it.
+ * chunk on the server thread reads every block and floods every source in it.
  */
 import type { BlockLightProperties, BlockLightView, ChunkLight, LightSectionHint } from '@jsprismarine/lighting';
 import { firstLightOf } from '@jsprismarine/lighting/firstLight';
@@ -33,9 +33,9 @@ const lightByRuntimeId = (translation: PaletteTranslation, light: PaletteLight):
 };
 
 /**
- * Lights a chunk the worker built, as the server thread's light model would light it with no
- * neighbors loaded: the same block light properties, read from storage layer 0 only, with air
- * where no section was built.
+ * Lights a chunk from the sections the generator built, as the server thread's light model would
+ * light it with no neighbors loaded: the same block light properties, read from storage layer 0
+ * only, with air where no section was built.
  * @param chunkX - The chunk x.
  * @param chunkZ - The chunk z.
  * @param sections - The chunk's sections.
