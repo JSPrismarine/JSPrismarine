@@ -53,7 +53,7 @@ RUN GITHUB_SHA="$GIT_SHA" BUILD_TYPE=release \
     && node .github/scripts/build-aot.mjs "bun-linux-$(node -p process.arch)" dist/prismarine \
     && chmod +x dist/prismarine
 
-FROM debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747 AS runtime
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS runtime
 
 # The executable downloads Bedrock data over HTTPS on first run.
 RUN apt-get update \
