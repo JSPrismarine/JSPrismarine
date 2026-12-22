@@ -64,6 +64,7 @@ import PlayerListPacket from '@jsprismarine/protocol/bedrock/packet/PlayerListPa
 import { FACINGS, hangingState } from '@jsprismarine/prismarine/entity/data/hangingEntities';
 import { paintingState } from '@jsprismarine/prismarine/entity/data/paintings';
 import { SKIN_PARTS_FIELD } from '@jsprismarine/prismarine/editions/java/JavaPresenter';
+import { plainTextOf } from '@jsprismarine/text/component';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { JavaClient } from '../java/JavaClient';
@@ -73,7 +74,7 @@ import { shownText, untilJavaReceived } from './scenarioSupport.test-utils';
 
 /** A text component's words, with every translation argument, as one string to search. */
 const wordsOf = (text: JavaText): string =>
-    typeof text === 'string' ? text : [text.translate, ...(text.with ?? []).map(wordsOf)].join(' ');
+    plainTextOf(text, ({ translate, with: args = [] }) => [translate, ...args.map(wordsOf)].join(' '));
 
 /** Where a firework rocket keeps one of its fields, as Java names it. */
 const fireworkField = (field: string): number | undefined =>

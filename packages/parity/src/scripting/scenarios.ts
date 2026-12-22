@@ -257,7 +257,8 @@ export const SCRIPT_SCENARIOS: readonly ScriptScenario[] = [
                             'performance',
                             'permissions',
                             'playerList',
-                            'serverList'
+                            'serverList',
+                            'text'
                         ],
                         name: 'JSPrismarine',
                         version: 'string',
@@ -311,7 +312,7 @@ export const SCRIPT_SCENARIOS: readonly ScriptScenario[] = [
                 },
                 because:
                     'a pack that gets @jsprismarine/server uses it, its performance, getPing, bossBars, playerList, ' +
-                    'serverList, config, permissions and events included, and @jsprismarine/placeholders beside it, and takes the fallback only ' +
+                    'serverList, config, permissions, events and text included, and @jsprismarine/placeholders beside it, and takes the fallback only ' +
                     'where the import rejects',
                 reference: 'docs/guide/jsprismarine-module.md'
             },
