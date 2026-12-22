@@ -1418,13 +1418,7 @@ export class DataDrivenGenerator implements Generator {
                     ? this.adoptRegion(payload, pipeline)
                     : measure('worker-result/adopt', () => this.adoptRegion(payload, pipeline));
             const translate = (): Chunk =>
-                this.toChunk(
-                    cx,
-                    cz,
-                    this.partsOf(region, pipeline, payload.sections, payload.light),
-                    pipeline,
-                    region
-                );
+                this.toChunk(cx, cz, this.partsOf(region, pipeline, payload.sections, payload.light), pipeline, region);
             return measure === undefined ? translate() : measure('worker-result/translate', translate);
         });
     }
@@ -1661,8 +1655,7 @@ export class DataDrivenGenerator implements Generator {
                             : this.mergeFull(cx, cz, staged.terrain, inputs, pipeline);
                     const sections = await this.sectionsInWorker(cx, cz, region, pipeline);
                     completion = this.deferChunkCompletion(cx, cz, pipeline, () => {
-                        const resolvedSections =
-                            sections ?? buildBedrockSections(this.sectionsInput(region, pipeline));
+                        const resolvedSections = sections ?? buildBedrockSections(this.sectionsInput(region, pipeline));
                         const light =
                             this.light.get(pipeline.dimension.id) === undefined
                                 ? undefined
