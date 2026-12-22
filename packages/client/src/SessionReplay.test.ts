@@ -107,6 +107,12 @@ interface LoggedTick {
 }
 
 const SESSION_SEED = '2847';
+/**
+ * The id of the captured world, which every replay restores. A level autosaves on a tick its id
+ * decides, and a new world's id is random, so some runs would sync a save in the middle of the
+ * session, which the harness does not wait for. This one saves long after the last tick here.
+ */
+const LEVEL_ID = '00000000-0000-4000-8000-000000000000';
 const REPLAY_START_TICK = 160;
 const SAMPLE_LEAD_TICKS = 2;
 const SAMPLE_TRAIL_TICKS = 4;
@@ -451,10 +457,13 @@ const openSession = async (
     };
     openSessions.add(live);
 
-    if (options.initialState !== undefined) {
-        const provider = new LevelDB(path.join(stateRoot, 'worlds', 'world'), server);
-        await restoreReplayInitialStateSnapshot(provider, options.initialState);
-    }
+    const provider = new LevelDB(path.join(stateRoot, 'worlds', 'world'), server);
+    if (options.initialState === undefined) {
+        provider.setLevel({ name: 'world', seed: BigInt(SESSION_SEED) });
+        await provider.enable();
+        await provider.writeWorldData({ levelId: LEVEL_ID });
+        await provider.disable();
+    } else await restoreReplayInitialStateSnapshot(provider, options.initialState);
     await server.bootstrap('127.0.0.1', 0);
     // On from here, as the ticker turns it on when its loop starts: a chunk that becomes ready
     // between two stepped ticks waits for the next one's input step. The bootstrap before it
@@ -469,6 +478,7 @@ const openSession = async (
     }
     world = server.getWorldManager().getWorldByName('world') ?? undefined;
     if (world === undefined) throw new Error('The default world did not load');
+    expect(world.getLevel().id).toBe(LEVEL_ID);
     // This flat fixture is a slime-spawn biome; disable natural spawning before clients join
     // so the digest compares the scripted session rather than unrelated mob spawn timing.
     world.getGameRuleManager().setGameRule('doMobSpawning', false, true);
