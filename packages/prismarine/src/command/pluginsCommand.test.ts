@@ -50,10 +50,10 @@ describe('/plugins', () => {
             result: [3],
             feedback: [
                 'Server Plugins (3):',
-                '§6Addons:§r',
-                ' - §atps-bar§r, §awarps§r',
-                '§6WebAssembly Plugins:§r',
-                ' - §cbroken§r'
+                '§6Addons:',
+                ' - §atps-bar§f, §awarps',
+                '§6WebAssembly Plugins:',
+                ' - §cbroken'
             ]
         });
     });
