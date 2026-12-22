@@ -92,6 +92,7 @@ import {
 import { PingRequest, PongResponse, StatusRequest, StatusResponse } from '@jsprismarine/protocol/java/packet/status';
 import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
 import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
+import { plainTextOf } from '@jsprismarine/text/component';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 
 import type { JavaDialogClick, JavaDialogInputValue } from './javaDialogs';
@@ -857,6 +858,6 @@ export type PlayLoginPayload = Partial<JavaPayload<typeof PlayLogin>> & Partial<
 export const textOf = (text: JavaText): string =>
     typeof text === 'string'
         ? text
-        : text.with === undefined || text.with.length === 0
-          ? text.translate
-          : `${text.translate} (${text.with.map(textOf).join(', ')})`;
+        : plainTextOf(text, ({ translate, with: args = [] }) =>
+              args.length === 0 ? translate : `${translate} (${args.map(textOf).join(', ')})`
+          );
