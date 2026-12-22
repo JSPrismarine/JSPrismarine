@@ -1242,6 +1242,21 @@ system.run(() => {
             ]);
         });
 
+        it("takes a player's bars down as they move to another level", () => {
+            const { scripts, world, log, members } = startWithMembers(`
+                let bar;
+                system.runTimeout(() => { bar = jsp.bossBars.show(world.getAllPlayers()[0], { text: 'one' }); }, 1);
+                world.afterEvents.playerLeave.subscribe(() => show('left', () => bar.isValid));`);
+            const steve = world.join('Steve');
+            scripts.flush();
+            scripts.flush();
+            world.moveAway(steve);
+            scripts.flush();
+
+            expect(log.printed()).toEqual(['left false']);
+            expect(members.calls.at(-1)).toBe(`hide ${steve} ${barCalls(members)[0]?.id}`);
+        });
+
         it('takes every bar down when the scripts stop, and gives the next runtime new bar ids', () => {
             const { scripts, world, members } = startWithMembers(`
                 system.runTimeout(() => {

@@ -2233,6 +2233,8 @@ export class WorldScripts {
             );
         } else if (event.type === 'playerJoin' || event.type === 'playerLeave') {
             const { playerId, playerName } = event;
+            // A move to another level tells no leave watcher, and the bars would stay on the player's screen.
+            if (event.type === 'playerLeave') this.bossBars?.playerLeft(playerId);
             this.dispatchWith(
                 event.type === 'playerJoin' ? 'PlayerJoinAfterEventSignal' : 'PlayerLeaveAfterEventSignal',
                 event.type === 'playerJoin' ? 'PlayerJoinAfterEvent' : 'PlayerLeaveAfterEvent',

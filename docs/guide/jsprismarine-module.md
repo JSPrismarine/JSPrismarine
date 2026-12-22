@@ -247,8 +247,9 @@ world.afterEvents.worldLoad.subscribe(async () => {
 
 `loadJsprismarine` is the function from [the first example](#detect-the-module-and-fall-back).
 
-A bar belongs to the scripts that showed it. It goes when the player leaves, and every bar goes
-when the scripts stop, on `/reload` or at shutdown, so a pack never leaves one behind. A player who
+A bar belongs to the scripts that showed it. It goes when the player leaves the level, by
+disconnecting or by moving to another level. Every bar goes when the scripts stop, on `/reload` or
+at shutdown, so a pack never leaves one behind. A player who
 has bars from several packs sees the one shown last, and the one before it again once that one is
 hidden. `getPing` answers `undefined` until the player's connection has measured a round trip:
 RakNet's from the acknowledgments of its datagrams, NetherNet's from SCTP's under the data
