@@ -27,12 +27,13 @@ const SCHEMA_PROPERTY = {
  *
  * One generator serves every schema. Building it compiles the TypeScript program behind
  * `JsonConfigTypes`, which reaches most of this package, and a generator per schema compiled it
- * once for each of them.
+ * once for each of them. The generator's compiler runs in a child process that holds the program
+ * until the generator is disposed.
  */
 function generateSchemas() {
     mkdirSync(schemaDirectory, { recursive: true });
 
-    const generator = createGenerator({
+    using generator = createGenerator({
         path: sourcePath,
         tsconfig: tsconfigPath,
         jsDoc: 'extended',
