@@ -2,13 +2,14 @@
  * One Java Edition connection: the release it speaks, where it is in the conversation, what its
  * login has agreed so far, and how a packet leaves by it.
  */
+import { LevelChunkWithLight } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import type { ConfigurationClientInformation } from '@jsprismarine/protocol/java/packet/configuration';
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import { encodeJavaPacket } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import type { JavaSessionKeyPair, JavaSessionKeys } from '@jsprismarine/protocol/java/javaIdentity';
 import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
 import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
-import { compressFrame } from '@jsprismarine/protocol/java/wire/compression';
+import { compressFrame, compressFrameAsync } from '@jsprismarine/protocol/java/wire/compression';
 import type { Logger } from '@jsprismarine/logger';
 
 import type { TranslationKey } from '../../chat/ConsoleText';
@@ -16,6 +17,7 @@ import { errorMessage } from '../../utils/errorMessage';
 import type { KeepAlive } from '../../player/KeepAlive';
 import { RoundTripTime } from '../../player/KeepAlive';
 import type PlayerSession from '../../player/PlayerSession';
+import { ASYNC_PACKET_BATCH_THRESHOLD } from '../../network/encodePacketBatch';
 import { JoinDiagnostics } from '../../network/JoinFailure';
 import type { TcpTransportConnection } from '../../network/transport/TcpTransport';
 import type { JavaResourcePackState, JavaServerAddress } from './javaResourcePack';
@@ -33,6 +35,14 @@ export type JavaConnectionPhase = JavaPacketDefinition['phase'];
  */
 export const translated = (key: TranslationKey, ...args: string[]): string =>
     JSON.stringify(args.length === 0 ? { translate: key } : { translate: key, with: args });
+
+/**
+ * Whether a compressed packet deflates on libuv's thread pool: every chunk, the largest and most
+ * frequent packet, and any other above the size a Bedrock batch does. A smaller one costs less to
+ * deflate at once than a trip through the pool.
+ */
+const deflatesOnPool = (definition: JavaPacketDefinition, packet: Buffer): boolean =>
+    definition.name === LevelChunkWithLight.name || packet.byteLength > ASYNC_PACKET_BATCH_THRESHOLD;
 
 /** One Java Edition connection and its state. */
 export class JavaConnection {
@@ -114,6 +124,12 @@ export class JavaConnection {
     public miningStopped?: boolean;
     /** The packets last sent to the client, and whether a failed join was reported. */
     public readonly joinDiagnostics = new JoinDiagnostics();
+    /**
+     * The tail of the frames waiting on a deflate, and how many there are. A client applies packets
+     * in the order they arrive, so what is sent while a chunk deflates waits behind it.
+     */
+    private outbound: Promise<void> = Promise.resolve();
+    private waiting = 0;
 
     /**
      * @param transport - The TCP connection the packets travel over.
@@ -124,17 +140,55 @@ export class JavaConnection {
         private readonly log: Pick<Logger, 'debug' | 'warn'>
     ) {}
 
-    /** Sends one packet, compressed once `Set Compression` has gone. */
-    public send<D extends JavaPacketDefinition>(definition: D, value: JavaPayload<D>): void {
+    /**
+     * Sends one packet, compressed once `Set Compression` has gone. The packet is encoded now; its
+     * frame leaves behind every packet sent before it.
+     * @returns Nothing when the frame left at once; otherwise a promise that settles once the frame
+     *   is handed to the transport or dropped, and rejects when it could not be compressed. A
+     *   failure closes the connection whether or not the caller waits.
+     */
+    public send<D extends JavaPacketDefinition>(definition: D, value: JavaPayload<D>): Promise<void> | void {
         const packet = encodeJavaPacket(this.protocol, definition, value);
-        this.transport.sendFrame(this.compression === undefined ? packet : compressFrame(packet, this.compression));
+        const threshold = this.compression;
+        if (threshold !== undefined && deflatesOnPool(definition, packet)) {
+            return this.sendQueued(async () => {
+                // A chunk nobody can receive is not worth a deflate.
+                if (!this.transport.open) return;
+                this.sendFrame(definition, await compressFrameAsync(packet, threshold));
+            });
+        }
+        const frame = threshold === undefined ? packet : compressFrame(packet, threshold);
+        if (this.waiting > 0) return this.sendQueued(async () => this.sendFrame(definition, frame));
+        this.sendFrame(definition, frame);
+    }
+
+    /** Sends behind the frames that wait, closing the connection if it fails. */
+    private sendQueued(work: () => Promise<void>): Promise<void> {
+        const sent = this.chain(work);
+        this.queue(sent);
+        return sent;
+    }
+
+    /** Hands a frame to the transport, which writes frames in the order it is given them. */
+    private sendFrame(definition: JavaPacketDefinition, frame: Buffer): void {
+        this.transport.sendFrame(frame);
         this.joinDiagnostics.sent.add(definition.name);
     }
 
-    /** Hangs up. */
+    /** Runs work behind the frames that wait, keeping one failure from stopping the rest. */
+    private chain(work: () => Promise<void>): Promise<void> {
+        this.waiting += 1;
+        const done = this.outbound.then(work).finally(() => {
+            this.waiting -= 1;
+        });
+        this.outbound = done.catch(() => {});
+        return done;
+    }
+
+    /** Hangs up, once what was sent before has gone, so a goodbye behind a chunk reaches the client. */
     public close(): Promise<void> {
         this.hungUp = true;
-        return this.transport.close();
+        return this.waiting === 0 ? this.transport.close() : this.chain(() => this.transport.close());
     }
 
     /**

@@ -172,4 +172,55 @@ describe('KeepAlive', () => {
 
         expect(roundTrip.milliseconds()).toBeUndefined();
     });
+
+    it('gives a client its whole timeout, and measures its answer, from when a waiting ping left', async () => {
+        let clock = 1000;
+        let fire: (() => void) | undefined;
+        let next = 0n;
+        const did: string[] = [];
+        const leaving: PromiseWithResolvers<void>[] = [];
+        const roundTrip = new RoundTripTime();
+        const pings = new KeepAlive({
+            intervalMs: 15_000,
+            ping: (id) => {
+                did.push(`ping ${id}`);
+                const ping = Promise.withResolvers<void>();
+                leaving.push(ping);
+                return ping.promise;
+            },
+            timedOut: () => void did.push('timed out'),
+            idOf: () => ++next,
+            timer: (run) => {
+                fire = run;
+                return () => {
+                    fire = undefined;
+                };
+            },
+            roundTrip,
+            now: () => clock
+        });
+        const leave = async (index: number) => {
+            leaving[index]?.resolve();
+            await leaving[index]?.promise;
+        };
+
+        pings.start();
+        fire?.();
+        // Two intervals pass while the ping waits behind a chunk, which the client cannot answer for.
+        fire?.();
+        fire?.();
+        clock += 30_000;
+        await leave(0);
+        clock += 80;
+        pings.answered(1n);
+        expect([did, roundTrip.milliseconds()]).toEqual([['ping 1'], 80]);
+
+        fire?.();
+        await leave(1);
+        // The rest of the interval it left in, then a whole one.
+        fire?.();
+        expect(did).toEqual(['ping 1', 'ping 2']);
+        fire?.();
+        expect(did).toEqual(['ping 1', 'ping 2', 'timed out']);
+    });
 });

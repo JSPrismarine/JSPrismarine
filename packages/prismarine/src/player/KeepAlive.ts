@@ -29,8 +29,11 @@ export interface KeepAliveOptions {
      * of intervals, and no new ping goes out while one is unanswered.
      */
     readonly timeoutMs?: number;
-    /** Sends the edition's ping, which carries `id`. */
-    ping(id: bigint): void;
+    /**
+     * Sends the edition's ping, which carries `id`. A ping that waits behind other packets returns
+     * a promise for when it left; the client's time to answer starts then.
+     */
+    ping(id: bigint): Promise<void> | void;
     /** Disconnects the client, which left a ping unanswered for the timeout. */
     timedOut(): void;
     /** The id each ping carries; the time it is sent, in milliseconds, unless a test gives another. */
@@ -73,6 +76,8 @@ export class KeepAlive {
     private sentAt = 0;
     /** How many times a ping fell due while the one in `awaiting` went unanswered. */
     private missed = 0;
+    /** Whether the ping in `awaiting` still waits to leave, so the client cannot answer it yet. */
+    private queued = false;
 
     public constructor(private readonly options: KeepAliveOptions) {}
 
@@ -82,6 +87,7 @@ export class KeepAlive {
         const idOf = this.options.idOf ?? (() => BigInt(Date.now()));
         const timeoutMs = this.options.timeoutMs ?? this.options.intervalMs;
         this.cancel = (this.options.timer ?? realTimer)(() => {
+            if (this.queued) return;
             if (this.awaiting !== undefined) {
                 // Counted in intervals rather than read off a clock, so the verdict follows the
                 // timer that drives it, which a test fires by hand.
@@ -94,8 +100,21 @@ export class KeepAlive {
             this.missed = 0;
             this.awaiting = idOf();
             this.sentAt = this.now();
-            this.options.ping(this.awaiting);
+            const leaving = this.options.ping(this.awaiting);
+            if (leaving === undefined) return;
+            this.queued = true;
+            const left = (): void => this.pingLeft();
+            // A ping that could not be sent is left unanswered, and times out like any other.
+            leaving.then(left, left);
         }, this.options.intervalMs);
+    }
+
+    /** Starts the client's time to answer a ping that waited to leave. */
+    private pingLeft(): void {
+        this.queued = false;
+        this.sentAt = this.now();
+        // It left partway through an interval, and the rest of that one does not count.
+        this.missed = -1;
     }
 
     /**

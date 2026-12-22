@@ -29,8 +29,9 @@ const javaClient = (
         x = 0,
         tracked = [],
         held = [],
-        sending = []
-    }: { x?: number; tracked?: bigint[]; held?: string[]; sending?: string[] } = {}
+        sending = [],
+        written = []
+    }: { x?: number; tracked?: bigint[]; held?: string[]; sending?: string[]; written?: string[] } = {}
 ) => {
     const shown: Shown = [];
     const resent: string[] = [];
@@ -60,6 +61,7 @@ const javaClient = (
         send: async () => {},
         tracks: (id: bigint) => id === runtimeId || tracked.includes(id),
         holdsChunk: (chunkX: number, chunkZ: number) => held.includes(`${chunkX},${chunkZ}`),
+        reachesChunk: (chunkX: number, chunkZ: number) => [...held, ...written].includes(`${chunkX},${chunkZ}`),
         sendingChunk: (chunkX: number, chunkZ: number) => sending.includes(`${chunkX},${chunkZ}`),
         resendChunk: (chunkX: number, chunkZ: number) => void resent.push(`${chunkX},${chunkZ}`)
     });
@@ -297,6 +299,19 @@ describe('NetworkWorldReplicator for a Java client', () => {
             }
         ]);
         expect(elsewhere.shown).toEqual([]);
+    });
+
+    it('sends the light that changed behind a chunk already written, and not ahead of one still produced', () => {
+        const written = javaClient(1n, { sending: ['0,0'], written: ['0,0'] });
+        const produced = javaClient(2n, { sending: ['0,0'] });
+        const { replicator } = replicatorOver(
+            [written.session, produced.session],
+            [{ chunkX: 0, chunkZ: 0, sky: new Set([4]), block: new Set() }]
+        );
+
+        replicator.flushLight();
+
+        expect([written.methods(), produced.methods()]).toEqual([['showLight'], []]);
     });
 
     it('shows each client the chunks it holds of those whose biomes changed, in one call', () => {

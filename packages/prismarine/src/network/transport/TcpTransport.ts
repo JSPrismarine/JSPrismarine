@@ -60,9 +60,17 @@ export class TcpTransportConnection implements TransportConnection {
         this.address = new InetAddress(socket.remoteAddress ?? '0.0.0.0', socket.remotePort ?? 0);
     }
 
+    /**
+     * Whether a frame can still be written: neither side has closed the socket. It turns false as
+     * the socket closes, before the disconnect is delivered behind the frames already received.
+     */
+    public get open(): boolean {
+        return !this.socket.destroyed && !this.socket.writableEnded;
+    }
+
     /** Writes one frame behind its length. TCP sends at once, so `immediate` changes nothing. */
     public sendFrame(payload: Buffer): void {
-        if (this.socket.destroyed || this.socket.writableEnded) return;
+        if (!this.open) return;
         const bytes = framed(payload);
         this.socket.write(this.cipher === undefined ? bytes : this.cipher.out.update(bytes));
     }

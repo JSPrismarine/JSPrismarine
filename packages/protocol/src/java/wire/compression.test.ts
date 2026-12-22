@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { compressFrame, decompressFrame } from './compression';
+import { compressFrame, compressFrameAsync, decompressFrame } from './compression';
 
 describe('Java compression', () => {
     it('sends a packet under the threshold as is, behind a zero length', () => {
@@ -17,6 +17,14 @@ describe('Java compression', () => {
         expect([...frame.subarray(0, 2)]).toEqual([0xe8, 0x07]);
         expect(frame.byteLength).toBeLessThan(packet.byteLength);
         expect(decompressFrame(frame, 256)).toEqual(packet);
+    });
+
+    it('writes the same bytes when it deflates on the thread pool', async () => {
+        for (const length of [2, 255, 256, 100_000]) {
+            const packet = Buffer.from(Array.from({ length }, (_, index) => (index * index) % 251));
+
+            expect(await compressFrameAsync(packet, 256)).toEqual(compressFrame(packet, 256));
+        }
     });
 
     it('refuses a compressed frame that names a length below the threshold', () => {

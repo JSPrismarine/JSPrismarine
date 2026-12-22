@@ -1051,6 +1051,11 @@ export default class PlayerSession {
         return this.chunks.holds(x, z);
     }
 
+    /** Whether the client has a chunk by the time a packet sent now reaches it. */
+    public reachesChunk(x: number, z: number): boolean {
+        return this.chunks.reaches(x, z);
+    }
+
     /** Whether a chunk is on its way to the client: taken off its queue and not settled yet. */
     public sendingChunk(x: number, z: number): boolean {
         return this.chunks.isSending(x, z);
@@ -1247,6 +1252,8 @@ export default class PlayerSession {
             await wire.send(chunksToSend, this, {
                 stillCurrent: () => epoch === this.chunks.epoch,
                 sending: (index) => {
+                    const { chunk } = chunksToSend[index]!;
+                    this.chunks.writing(chunk.getX(), chunk.getZ());
                     sentUnder[index] = { view: this.publishedView, later: laterViews.length };
                 },
                 sent: () => {
