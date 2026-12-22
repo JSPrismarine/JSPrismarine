@@ -13,6 +13,8 @@
  * forked `execute as @e` runs the rest of the chain once per source and must
  * not share mutable state between branches.
  */
+import type { TextComponent } from '@jsprismarine/text/component';
+import { toBedrockText } from '@jsprismarine/text/bedrock';
 import type { SelectorDialect, SelectorModel } from './selector';
 
 /** A Bedrock engine version, `[major, minor, patch]`, as a pack manifest's `min_engine_version` gives it. */
@@ -852,9 +854,9 @@ export interface ServerCommandHost {
      * @param target - A page number or command route, or undefined for page 1.
      * @param source - Who asked. The help lists only the commands, subcommands and forms this
      *   source may use, as Java's `/help` does; left out, it lists everything.
-     * @returns The formatted help lines.
+     * @returns The formatted help lines, which a Java client can click.
      */
-    usage(target?: string, source?: CommandSource): readonly string[];
+    usage(target?: string, source?: CommandSource): readonly TextComponent[];
 }
 
 /** The optional source clauses of `/damage <target> <amount> <type> [at <location>] [by <entity> [from <cause>]]`. */
@@ -973,6 +975,8 @@ export interface CommandSource {
 
     /** Reports success to whoever ran the command, unless the source is silent. */
     sendFeedback(message: string): void;
+    /** {@link sendFeedback} for text with clicks and hovers, which a source that takes only strings gets as `§` codes. */
+    sendRichFeedback(text: TextComponent): void;
     /** Reports a failure, which is never suppressed. */
     sendError(message: string): void;
 }
@@ -995,6 +999,8 @@ export interface CommandSourceInput {
     readonly engineVersion?: EngineVersion;
     /** Where feedback goes. The default drops it. */
     readonly onFeedback?: (message: string) => void;
+    /** Where feedback with clicks and hovers goes. The default writes it with `§` codes to `onFeedback`. */
+    readonly onRichFeedback?: (text: TextComponent) => void;
     /** Where errors go. The default drops them. */
     readonly onError?: (message: string) => void;
 }
@@ -1014,6 +1020,7 @@ interface SourceState {
     readonly engineVersion?: EngineVersion;
     readonly stores: readonly CommandResultSink[];
     readonly onFeedback: (message: string) => void;
+    readonly onRichFeedback?: (text: TextComponent) => void;
     readonly onError: (message: string) => void;
 }
 
@@ -1117,6 +1124,12 @@ class StackCommandSource implements CommandSource {
         if (!this.state.silent) this.state.onFeedback(message);
     }
 
+    public sendRichFeedback(text: TextComponent): void {
+        if (this.state.silent) return;
+        if (this.state.onRichFeedback === undefined) this.state.onFeedback(toBedrockText(text));
+        else this.state.onRichFeedback(text);
+    }
+
     public sendError(message: string): void {
         this.state.onError(message);
     }
@@ -1145,5 +1158,6 @@ export const createCommandSource = (input: CommandSourceInput): CommandSource =>
         ...(input.engineVersion === undefined ? {} : { engineVersion: input.engineVersion }),
         stores: [],
         onFeedback: input.onFeedback ?? (() => {}),
+        ...(input.onRichFeedback === undefined ? {} : { onRichFeedback: input.onRichFeedback }),
         onError: input.onError ?? (() => {})
     });

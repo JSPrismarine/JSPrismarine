@@ -1,5 +1,7 @@
 import type { SelectorDialect } from '@jsprismarine/commands/selector';
 
+import type { TextComponent } from '@jsprismarine/text/component';
+
 import type Server from '../Server';
 
 /**
@@ -20,6 +22,12 @@ export interface CommandExecutor {
      * @param {string} message - The message to send.
      */
     sendMessage(message: string): Promise<void> | void;
+
+    /**
+     * Sends text with clicks and hovers to an executor that can show them. Left out, as the console
+     * leaves it, the text goes to {@link sendMessage} with `§` codes.
+     */
+    sendText?(text: TextComponent): Promise<void> | void;
 
     /**
      * Get the name of the executor.

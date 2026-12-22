@@ -1,3 +1,5 @@
+import type { NamedTextColor, TextComponent } from '@jsprismarine/text/component';
+import { joinText, plainTextOf } from '@jsprismarine/text/component';
 import type { ParseResults, RootCommandNode } from '@jsprismarine/brigadier';
 import { ArgumentCommandNode, CommandSyntaxException, StringReader } from '@jsprismarine/brigadier';
 import type { CommandGraph } from '@jsprismarine/commands/commandGraph';
@@ -121,6 +123,30 @@ export interface CommandReference {
     moreUsage?: boolean;
 }
 const MAX_FUNCTION_PARSE_CACHE_ENTRIES = 8192;
+
+/** A piece of help that puts a command in a Java player's chat box when clicked. */
+const typesCommand = (text: string, color: NamedTextColor, command: string): TextComponent => ({
+    text,
+    color,
+    click_event: { action: 'suggest_command', command },
+    hover_event: { action: 'show_text', value: `Click to type ${command.trimEnd()}` }
+});
+
+/** The arrow to a page of help, or a square that does nothing where there is no such page. */
+const pageArrow = (arrow: string, page: number, pageCount: number): TextComponent =>
+    page < 1 || page > pageCount
+        ? { text: '■', color: 'dark_gray' }
+        : {
+              text: arrow,
+              color: 'white',
+              click_event: { action: 'run_command', command: `/help ${page}` },
+              hover_event: { action: 'show_text', value: `Page ${page}` }
+          };
+
+/** The start of a usage line a player types as it is: everything before its first argument. */
+const typedPartOf = (usage: string): string => /^[^<[(…]*/.exec(usage)?.[0] ?? usage;
+
+const visibleTextLength = (text: TextComponent): number => Array.from(plainTextOf(text)).length;
 
 /** Whether `/help` lists a node for the source that asked; see {@link CommandManager.usageLines}. */
 type Usable = (node: VanillaCommandTreeNode) => boolean;
@@ -772,9 +798,10 @@ export class CommandManager implements Service {
      *
      * @param target - A page number or command route, or undefined for page 1.
      * @param source - Who asked; left out, the help lists every command.
-     * @returns Formatted help lines for the requested page or route.
+     * @returns Formatted help lines for the requested page or route. On a Java client a click on a
+     *   command types it and a click on a page arrow opens that page.
      */
-    public usageLines(target?: string, source?: CommandSource): readonly string[] {
+    public usageLines(target?: string, source?: CommandSource): readonly TextComponent[] {
         const usable = (node: VanillaCommandTreeNode): boolean => source === undefined || node.canUse(source);
         const registry = this.vanillaRegistry(source?.dialect ?? this.consoleDialect());
         const request = target?.trim();
@@ -812,7 +839,7 @@ export class CommandManager implements Service {
             });
     }
 
-    private helpPage(registry: CommandRegistry<CommandSource>, page: number, usable: Usable): readonly string[] {
+    private helpPage(registry: CommandRegistry<CommandSource>, page: number, usable: Usable): readonly TextComponent[] {
         const root = registry.getRoot();
         const names = registry
             .getNames()
@@ -832,12 +859,21 @@ export class CommandManager implements Service {
         const start = (page - 1) * HELP_PAGE_SIZE;
         const entries = names.slice(start, start + HELP_PAGE_SIZE).flatMap((name) => {
             const description = this.helpDescription(registry, name) ?? 'See syntax below.';
-            return [`§6/${name}§r §f- ${description}`, `   §eUsage: §f${this.helpUsage(registry, name, usable)}`];
+            const usage = this.helpUsage(registry, name, usable);
+            const typed = `/${name}${[...(root.getChild(name)?.getChildren() ?? [])].some(usable) ? ' ' : ''}`;
+            return [
+                joinText([typesCommand(`/${name}`, 'gold', typed), ' ', { text: `- ${description}`, color: 'white' }]),
+                joinText([{ text: '   Usage: ', color: 'yellow' }, typesCommand(usage, 'white', typed)])
+            ];
         });
 
-        const previous = page > 1 ? '§f‹' : '§8■';
-        const next = page < pageCount ? '§f›' : '§8■';
-        const title = `${previous} §fHelp §b${page}§f/${pageCount} ${next}`;
+        const title = joinText([
+            pageArrow('‹', page - 1, pageCount),
+            { text: ' Help ', color: 'white' },
+            { text: String(page), color: 'aqua' },
+            { text: `/${pageCount} `, color: 'white' },
+            pageArrow('›', page + 1, pageCount)
+        ]);
         const border = this.helpBorder(title, entries);
         return [border, ...entries, border];
     }
@@ -851,21 +887,25 @@ export class CommandManager implements Service {
         return syntax.lines.length > 1 || syntax.hasMore ? `${primary}${primary.endsWith('…') ? '' : ' …'}` : primary;
     }
 
-    private helpBorder(title: string, content: readonly string[]): string {
-        const middle = ` §7<<< ${title}§7 >>> §r`;
-        const middleWidth = this.visibleTextLength(middle);
-        const width = Math.max(middleWidth + 12, ...content.map((line) => this.visibleTextLength(line)));
+    private helpBorder(title: TextComponent, content: readonly TextComponent[]): TextComponent {
+        const middle = joinText([{ text: ' <<< ', color: 'gray' }, title, { text: ' >>> ', color: 'gray' }]);
+        const middleWidth = visibleTextLength(middle);
+        const width = Math.max(middleWidth + 12, ...content.map(visibleTextLength));
         const fill = width - middleWidth;
         const left = Math.floor(fill / 2);
         const right = fill - left;
-        return `§e${'-'.repeat(left)}${middle}§e${'-'.repeat(right)}§r`;
+        return joinText([
+            { text: '-'.repeat(left), color: 'yellow' },
+            middle,
+            { text: '-'.repeat(right), color: 'yellow' }
+        ]);
     }
 
-    private visibleTextLength(text: string): number {
-        return Array.from(text.replace(/§./g, '')).length;
-    }
-
-    private commandHelp(registry: CommandRegistry<CommandSource>, request: string, usable: Usable): readonly string[] {
+    private commandHelp(
+        registry: CommandRegistry<CommandSource>,
+        request: string,
+        usable: Usable
+    ): readonly TextComponent[] {
         const [typedName, ...requestedRoute] = request.split(/\s+/);
         if (typedName === undefined) return this.helpPage(registry, 1, usable);
         const lower = typedName.toLowerCase();
@@ -897,11 +937,12 @@ export class CommandManager implements Service {
         }
 
         const name = `/${owner}${route.length === 0 ? '' : ` ${route.join(' ')}`}`;
-        const lines: string[] = [];
+        const lines: TextComponent[] = [];
         if (unknownRoute !== undefined) {
             lines.push(`§cNo literal route '${unknownRoute}' under ${name}; showing help for ${name}.`);
         }
-        lines.push(`§6${name}§r`);
+        const typed = `${name}${[...node.getChildren()].some(usable) ? ' ' : ''}`;
+        lines.push(typesCommand(name, 'gold', typed));
         if (typedName.toLowerCase() !== owner) lines.push(`§7Alias for /${owner}.`);
 
         const description = this.helpDescription(registry, owner);
@@ -913,10 +954,15 @@ export class CommandManager implements Service {
         }
 
         const children = [...node.getChildren()].filter(usable);
-        const subcommands = children
-            .filter((child) => child.getNodeType() === 'literal')
-            .map((child) => child.getName());
-        if (subcommands.length > 0) lines.push(`§eSubcommands: §f${subcommands.join(', ')}`);
+        const subcommands = children.filter((child) => child.getNodeType() === 'literal');
+        if (subcommands.length > 0) {
+            const links = subcommands.flatMap((child, index): TextComponent[] => {
+                const more = [...child.getChildren()].some(usable) || child.getRedirect() !== null;
+                const link = typesCommand(child.getName(), 'white', `${name} ${child.getName()}${more ? ' ' : ''}`);
+                return index === 0 ? [link] : [{ text: ', ', color: 'white' }, link];
+            });
+            lines.push(joinText([{ text: 'Subcommands: ', color: 'yellow' }, ...links]));
+        }
 
         const argumentNames = [
             ...new Set(
@@ -928,7 +974,7 @@ export class CommandManager implements Service {
         const syntax = this.commandSyntax(node, commandRoot, [name], usable);
         if (syntax.lines.length > 0) {
             lines.push('§eUsage:');
-            for (const line of syntax.lines) lines.push(`§f${line}`);
+            for (const line of syntax.lines) lines.push(typesCommand(line, 'white', typedPartOf(line)));
             if (syntax.hasMore) {
                 lines.push(`§7More forms exist. Narrow the route with /help ${name.slice(1)} <subcommand>.`);
             }
@@ -1071,6 +1117,9 @@ export class CommandManager implements Service {
             silent: world.getGameRuleManager()?.getGameRule('sendCommandFeedback')?.[0] !== true,
             dialect,
             onFeedback: (message) => deferCommandWork(Promise.resolve(sender.sendMessage(message))),
+            ...(sender.sendText === undefined
+                ? {}
+                : { onRichFeedback: (text) => deferCommandWork(Promise.resolve(sender.sendText?.(text))) }),
             onError: (message) => deferCommandWork(Promise.resolve(sender.sendMessage(`§c${message}`)))
         });
         // Every sender but a player is the console, typing on the terminal or the remote console.
