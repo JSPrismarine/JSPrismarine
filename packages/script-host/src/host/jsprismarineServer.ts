@@ -439,11 +439,118 @@ export const JSPRISMARINE_SERVER = {
                 returns: 'readonly string[]'
             }
         }
+    },
+    text: {
+        kind: 'methods',
+        summary:
+            "Chat in Java Edition's text components, which a player can click and point at. A Java player gets the component whole. A Bedrock player gets its words, translations, nearest colors, bold, italic and obfuscated, and nothing to click, so write a text that reads right without its clicks.",
+        methods: {
+            send: {
+                summary:
+                    'Sends a line of chat to one player. Throws a `TypeError` naming the path to a field that is missing, unknown or not one a Java client accepts, such as a link that is not `http` or `https`; nothing is sent then. Does nothing for a player who left.',
+                parameters: 'player: Player, component: TextComponent',
+                returns: 'void'
+            },
+            broadcast: {
+                summary:
+                    "Sends a line of chat to every player in the pack's level, as `world.sendMessage` does. Throws as `send` does.",
+                parameters: 'component: TextComponent',
+                returns: 'void'
+            },
+            toBedrock: {
+                summary:
+                    'The component as a `RawMessage`, for `sendMessage` and the other members of `@minecraft/server` that take one. Translations stay translations. Clicks, hovers, fallbacks, underline and strikethrough are lost, and a hex color becomes the nearest `§` code. Throws as `send` does.',
+                parameters: 'component: TextComponent',
+                returns: 'RawMessage'
+            },
+            fromBedrock: {
+                summary:
+                    'A string with `§` codes or a `RawMessage` as a component. The codes mean what they mean on Bedrock, where a format lasts past a color and `§m` and `§n` are colors. A score or a selector shows nothing.',
+                parameters: 'message: string | RawMessage',
+                returns: 'TextComponent'
+            }
+        }
     }
 } as const satisfies Readonly<Record<string, MemberDefinition>>;
 
 /** The types the members take and give, by the name the declarations give them. */
 export const JSPRISMARINE_TYPES = {
+    TextComponent: {
+        kind: 'alias',
+        summary: 'A text as Java Edition writes one: a bare string, literal text or a translation.',
+        type: 'string | LiteralText | TranslatedText'
+    },
+    TextStyle: {
+        kind: 'interface',
+        summary: 'How a text looks and what it answers to. The parts in `extra` inherit it.',
+        properties: {
+            color: {
+                type: 'string',
+                optional: true,
+                summary:
+                    'A color name, such as `gold` or `dark_aqua`, or `#rrggbb`. The names are those of the `§0` to `§f` codes.'
+            },
+            bold: { type: 'boolean', optional: true, summary: 'Whether it is bold.' },
+            italic: { type: 'boolean', optional: true, summary: 'Whether it is italic.' },
+            underlined: { type: 'boolean', optional: true, summary: 'Whether it is underlined. Java Edition only.' },
+            strikethrough: {
+                type: 'boolean',
+                optional: true,
+                summary: 'Whether it is struck through. Java Edition only.'
+            },
+            obfuscated: { type: 'boolean', optional: true, summary: 'Whether its letters keep changing.' },
+            insertion: {
+                type: 'string',
+                optional: true,
+                summary: 'Text a shift-click adds to the chat box. Java Edition only.'
+            },
+            click_event: { type: 'ClickEvent', optional: true, summary: 'What a click does. Java Edition only.' },
+            hover_event: {
+                type: 'HoverEvent',
+                optional: true,
+                summary: 'What pointing at it shows. Java Edition only.'
+            }
+        }
+    },
+    LiteralText: {
+        kind: 'alias',
+        summary: 'Text shown as it is written, then the parts in `extra`.',
+        type: 'TextStyle & { readonly text: string; readonly extra?: readonly TextComponent[] }'
+    },
+    TranslatedText: {
+        kind: 'alias',
+        summary:
+            'Text each client looks up in its own language, filled with the parts in `with`, then the parts in `extra`. A Java client that lacks the key formats `fallback`.',
+        type: 'TextStyle & { readonly translate: string; readonly with?: readonly TextComponent[]; readonly fallback?: string; readonly extra?: readonly TextComponent[] }'
+    },
+    ClickEvent: {
+        kind: 'alias',
+        summary:
+            "What a click does: opens an `http` or `https` page once the player agrees, runs a command as the player with the player's own permissions, puts text in the chat box, or copies text.",
+        type: "{ readonly action: 'open_url'; readonly url: string } | { readonly action: 'run_command' | 'suggest_command'; readonly command: string } | { readonly action: 'copy_to_clipboard'; readonly value: string }"
+    },
+    HoverEvent: {
+        kind: 'interface',
+        summary: 'What pointing at a text shows.',
+        properties: {
+            action: { type: "'show_text'", summary: 'Always `show_text`.' },
+            value: { type: 'TextComponent', summary: 'The text of the tooltip.' }
+        }
+    },
+    RawMessage: {
+        kind: 'interface',
+        summary: 'A `RawMessage` as `@minecraft/server` declares it, as far as `text` reads and writes one.',
+        properties: {
+            rawtext: { type: 'RawMessage[]', optional: true, summary: 'The parts shown one after another.' },
+            text: { type: 'string', optional: true, summary: 'Text, whose `§` codes color it.' },
+            translate: { type: 'string', optional: true, summary: 'A key each client looks up.' },
+            with: {
+                type: 'string[] | RawMessage',
+                optional: true,
+                summary: "What fills the translation's placeholders."
+            }
+        }
+    },
     Player: {
         kind: 'interface',
         summary:
@@ -1094,7 +1201,11 @@ export const JSPRISMARINE_HOST_FUNCTIONS = [
     'storeGet',
     'storeSet',
     'storeDelete',
-    'storeKeys'
+    'storeKeys',
+    'sendText',
+    'broadcastText',
+    'textToBedrock',
+    'textFromBedrock'
 ] as const;
 
 /**
@@ -1148,7 +1259,11 @@ export const JSPRISMARINE_HOST_ACCESS: Readonly<
     storeGet: 'read',
     storeSet: { writes: 'playerStore.set' },
     storeDelete: { writes: 'playerStore.delete' },
-    storeKeys: 'read'
+    storeKeys: 'read',
+    sendText: { writes: 'text.send' },
+    broadcastText: { writes: 'text.broadcast' },
+    textToBedrock: 'read',
+    textFromBedrock: 'read'
 };
 
 /**
@@ -1368,6 +1483,18 @@ const CALLABLE_SOURCES: Readonly<Record<Exclude<LiveMember, 'performance'>, stri
         '        keys: (player) => freeze(parse(host.storeKeys(player)))',
         '    });',
         '})()'
+    ].join('\n'),
+    text: [
+        '(() => {',
+        // A function or symbol would vanish in JSON, hiding the bad field from the host's validation.
+        '    const encode = (value) => stringify(value, (_key, item) => typeof item === "function" || typeof item === "symbol" || typeof item === "bigint" ? null : item);',
+        '    return freeze({',
+        '        send: (player, component) => host.sendText(player, encode(component)),',
+        '        broadcast: (component) => host.broadcastText(encode(component)),',
+        '        toBedrock: (component) => deepFreeze(parse(host.textToBedrock(encode(component)))),',
+        '        fromBedrock: (message) => deepFreeze(parse(host.textFromBedrock(encode(message))))',
+        '    });',
+        '})()'
     ].join('\n')
 };
 
@@ -1411,6 +1538,14 @@ export const PLAYER_STORE_HOST_FUNCTIONS = [
     'storeSet',
     'storeDelete',
     'storeKeys'
+] as const satisfies readonly (typeof JSPRISMARINE_HOST_FUNCTIONS)[number][];
+
+/** The host functions behind `text`. */
+export const TEXT_HOST_FUNCTIONS = [
+    'sendText',
+    'broadcastText',
+    'textToBedrock',
+    'textFromBedrock'
 ] as const satisfies readonly (typeof JSPRISMARINE_HOST_FUNCTIONS)[number][];
 
 /** The host functions behind `serverList`, installed only on a server that advertises a status. */

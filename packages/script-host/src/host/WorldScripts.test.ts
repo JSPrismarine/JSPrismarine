@@ -551,7 +551,9 @@ describe.skipIf(!scriptHostAvailable())('WorldScripts', () => {
         const { scripts, log } = start(
             [
                 writePack(`import { system, world } from '@minecraft/server';
-                system.run(() => world.sendMessage(['a', { text: 'b' }, { rawtext: [{ translate: 'c' }, 'd'] }]));
+                system.run(() => world.sendMessage(['a', { text: 'b' }, { rawtext: [{ text: 'c' }, 'd'] }]));
+                system.run(() => world.sendMessage([{ text: '§a' }, { translate: 'k', with: ['x', 'y'] }]));
+                system.run(() => world.sendMessage({ translate: 'k', with: { rawtext: [{ text: 'x' }, { rawtext: ['y', { translate: 'z' }] }] } }));
                 system.runTimeout(() => world.sendMessage({ rawtext: { length: Infinity } }), 1);
                 system.runTimeout(() => console.warn('next task'), 2);`)
             ],
@@ -559,7 +561,12 @@ describe.skipIf(!scriptHostAvailable())('WorldScripts', () => {
         );
         for (let tick = 0; tick < 3; tick++) scripts.flush();
 
-        expect(world.messages).toEqual(['abcd']);
+        // A message with a translation goes out whole, for each client to look the key up.
+        expect(world.messages).toEqual([
+            'abcd',
+            '{"rawtext":[{"text":"§a"},{"translate":"k","with":{"rawtext":[{"text":"x"},{"text":"y"}]}}]}',
+            '{"rawtext":[{"translate":"k","with":{"rawtext":[{"text":"x"},{"rawtext":[{"text":"y"},{"translate":"z"}]}]}}]}'
+        ]);
         expect(log.lines).toContain(
             "error [Scripting] [Watchdog] Unhandled critical exception of type 'Hang' in behavior pack 'probe'"
         );
@@ -1768,7 +1775,7 @@ system.run(() => {
 
             // A module namespace lists its exports in name order.
             expect(log.printed()).toEqual([
-                'config [false,["bossBars","events","getPing","jsprismarine","performance","playerList"]]'
+                'config [false,["bossBars","events","getPing","jsprismarine","performance","playerList","text"]]'
             ]);
         });
 
@@ -2018,6 +2025,61 @@ system.run(() => {
                 'later undefined'
             ]);
             expect([...entries]).toEqual([[`${steve} coins`, '2']]);
+        });
+
+        it('sends components, refuses one a client would, and converts both ways', () => {
+            const { scripts, world, log } = startWithMembers(`
+                system.runTimeout(() => {
+                    const { text } = jsp;
+                    const [steve] = world.getAllPlayers();
+                    const link = { text: 'Site', color: 'aqua', click_event: { action: 'open_url', url: 'https://example.com' } };
+                    show('send', () => text.send(steve, link));
+                    show('broadcast', () => text.broadcast(['not a component']));
+                    show('broadcast', () => text.broadcast('hello'));
+                    show('bad link', () => text.send(steve, { ...link, click_event: { action: 'open_url', url: 'javascript:1' } }));
+                    show('bad bold', () => text.send(steve, { text: 'hello', bold: () => true }));
+                    show('bad bold broadcast', () => text.broadcast({ text: 'hello', bold: () => true }));
+                    show('bad bold toBedrock', () => text.toBedrock({ text: 'hello', bold: () => true }));
+                    show('nothing', () => text.send(steve));
+                    show('not a player', () => text.send({ id: '1' }, 'x'));
+                    show('to', () => text.toBedrock({ text: '', extra: [link, { translate: 'gui.done' }] }));
+                    show('from', () => text.fromBedrock({ rawtext: [{ text: '§lA§cB' }] }));
+                    show('frozen', () => Object.isFrozen(text.fromBedrock('§aA')));
+                    show('from nothing', () => text.fromBedrock(7));
+                    world.sendMessage(text.toBedrock({ translate: 'gui.done' }));
+                }, 1);`);
+            const steve = world.join('Steve');
+            scripts.flush();
+            scripts.flush();
+
+            expect(world.texts).toEqual([
+                {
+                    text: {
+                        text: 'Site',
+                        color: 'aqua',
+                        click_event: { action: 'open_url', url: 'https://example.com' }
+                    },
+                    player: steve
+                },
+                { text: 'hello', player: undefined }
+            ]);
+            expect(world.messages).toEqual(['{"rawtext":[{"translate":"gui.done"}]}']);
+            const component = 'TypeError: The text component at component';
+            expect(log.printed()).toEqual([
+                'send undefined',
+                `broadcast ${component} must be a string or an object with text or translate`,
+                'broadcast undefined',
+                `bad link ${component}.click_event.url must be an http or https URL, with special characters percent-encoded`,
+                `bad bold ${component}.bold must be true or false`,
+                `bad bold broadcast ${component}.bold must be true or false`,
+                `bad bold toBedrock ${component}.bold must be true or false`,
+                `nothing ${component} must be a string or an object with text or translate`,
+                'not a player TypeError: text.send takes a Player as its player',
+                'to {"rawtext":[{"text":"§bSite§r"},{"translate":"gui.done"}]}',
+                'from {"text":"","extra":[{"text":"A","bold":true},{"text":"B","bold":true,"color":"red"}]}',
+                'frozen true',
+                'from nothing TypeError: text.fromBedrock takes a string or a RawMessage as its message'
+            ]);
         });
 
         it("tells a player's login from a transfer into the level, and refuses a player who is gone", () => {

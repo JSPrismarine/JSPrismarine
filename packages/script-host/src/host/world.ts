@@ -10,6 +10,8 @@
  * and an after-event is a change the world committed, which the host takes in the script flush
  * at the end of the tick.
  */
+import type { TextComponent } from '@jsprismarine/text/component';
+import type { RawMessage } from '@jsprismarine/text/bedrock';
 import type { ScriptEntitySystems } from './entities/world';
 import type { ScriptWorldSystem } from './worldsystem/seam';
 
@@ -1218,7 +1220,13 @@ export interface ScriptWorld {
      * Puts a line of chat on the screen of every player in the world, or of one.
      * @param player - The id of the one player, as {@link ScriptWorld.players} lists it.
      */
-    sendMessage(message: string, player?: string): void;
+    sendMessage(message: string | RawMessage, player?: string): void;
+    /**
+     * Puts a line of chat with clicks and hovers on the screen of every player in the world, or of
+     * one. An edition without them shows the text alone.
+     * @param player - The id of the one player.
+     */
+    sendText(text: TextComponent, player?: string): void;
     /**
      * Reads one entity, a player included.
      * @returns Undefined once the entity is dead or gone, which makes its script object invalid.

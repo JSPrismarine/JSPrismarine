@@ -26,7 +26,7 @@ import {
     itemOf,
     itemState,
     plainError,
-    readMessage,
+    readRawMessage,
     SERVER,
     TAG,
     unloadedChunk,
@@ -404,7 +404,7 @@ export const implementEntities = (implementations: ScriptApiImplementations, hos
         })
         .implement(SERVER, 'Player', 'sendMessage', (call) => {
             const player = live(call, 'call', 'sendMessage');
-            world.sendMessage(readMessage(call.engine, call.args[0]), player.id);
+            world.sendMessage(readRawMessage(call.engine, call.args[0]), player.id);
             return undefined;
         });
     implementInventory(implementations, host);

@@ -23,6 +23,8 @@
  *
  * Every limit counts steps, not time ([ADR 0021](../../../../docs/adr/0021-the-script-watchdog-counts-steps.md)).
  */
+import { fromRawMessage, toRawMessage } from '@jsprismarine/text/bedrock';
+import { parseTextComponent } from '@jsprismarine/text/parse';
 import {
     ScriptError,
     ScriptHostErrors,
@@ -40,6 +42,7 @@ import type { ScriptApiImplementations } from '../shape/implementations';
 import { resolveDependency } from '../shape/resolve';
 import { parseVersion } from '../shape/version';
 import type { ScriptValue } from '../values';
+import { isRecord } from '../isRecord';
 import { ScriptHandle } from '../values';
 import { scanCoverage } from './coverage';
 import type { GameTestCall, GameTestReply } from './gametest';
@@ -49,6 +52,7 @@ import { CustomContent } from './customContent';
 import { installInputsSource, randomState } from './inputs';
 import type { AddonConfigStore } from './addonConfig';
 import type { JsprismarineServerInfo } from './jsprismarineServer';
+import type { TEXT_HOST_FUNCTIONS } from './jsprismarineServer';
 import {
     JSPRISMARINE_CONFIG_FUNCTIONS,
     JSPRISMARINE_HOST_ACCESS,
@@ -1351,7 +1355,8 @@ export class WorldScripts {
                     return undefined;
                 },
                 ...this.playerFunctions(members, playerOf),
-                ...this.playerStoreFunctions(loaded, members, playerOf)
+                ...this.playerStoreFunctions(loaded, members, playerOf),
+                ...this.textFunctions(playerOf)
             };
         const permissions = members.permissions;
         const configFunctions: readonly string[] = JSPRISMARINE_CONFIG_FUNCTIONS;
@@ -1949,6 +1954,38 @@ export class WorldScripts {
             storeDelete: (player, key) =>
                 store().delete(pack, online(player, 'playerStore.delete'), keyOf(key, 'playerStore.delete')),
             storeKeys: (player) => JSON.stringify(store().keys(pack, online(player, 'playerStore.keys')))
+        };
+    }
+
+    /** The host functions behind `text` of `@jsprismarine/server`. Components and messages cross as JSON. */
+    private textFunctions(
+        playerOf: (value: ScriptValue, member: string) => FormPlayer
+    ): Record<(typeof TEXT_HOST_FUNCTIONS)[number], (...args: ScriptValue[]) => ScriptValue> {
+        const { world } = this.options;
+        // The pack's own JSON.stringify wrote it, so it parses; a value JSON has no text for is undefined.
+        const valueOf = (json: ScriptValue): unknown => (typeof json === 'string' ? JSON.parse(json) : undefined);
+        return {
+            sendText: (value, json) => {
+                const player = playerOf(value, 'text.send');
+                const text = parseTextComponent(valueOf(json));
+                if (player.present) world.sendText(text, player.id);
+                return undefined;
+            },
+            broadcastText: (json) => {
+                world.sendText(parseTextComponent(valueOf(json)));
+                return undefined;
+            },
+            textToBedrock: (json) => JSON.stringify(toRawMessage(parseTextComponent(valueOf(json)))),
+            textFromBedrock: (json) => {
+                const message = valueOf(json);
+                if (typeof message !== 'string' && !isRecord(message))
+                    throw new ScriptHostErrors.JspModuleArgument({
+                        member: 'text.fromBedrock',
+                        expected: 'a string or a RawMessage',
+                        argument: 'message'
+                    });
+                return JSON.stringify(fromRawMessage(message));
+            }
         };
     }
 

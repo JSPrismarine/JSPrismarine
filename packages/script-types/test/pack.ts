@@ -105,6 +105,22 @@ if (jsp !== undefined) {
         }
         void [kept, removed];
     }
+
+    if ('text' in jsp) {
+        const player = { id: '-4294967295', name: 'Steve', isOp: () => false };
+        const line: import('@jsprismarine/server').TextComponent = {
+            text: 'Shop',
+            color: 'gold',
+            click_event: { action: 'run_command', command: '/shop' },
+            hover_event: { action: 'show_text', value: { translate: 'gui.next' } },
+            extra: [' closes soon']
+        };
+        jsp.text.send(player, line);
+        jsp.text.broadcast('Hello');
+        jsp.text.send(player, jsp.text.fromBedrock(jsp.text.toBedrock(line)));
+        // @ts-expect-error A click action the module does not name.
+        jsp.text.broadcast({ text: 'x', click_event: { action: 'open_file', path: 'x' } });
+    }
 }
 
 // The placeholders live in a module of their own, loaded the same way.
