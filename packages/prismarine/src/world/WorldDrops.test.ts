@@ -59,7 +59,9 @@ const fakeWorld = (initial: BlockState, { id = 1, dropName = initial.name } = {}
     // over the generic `AddActor` - a choice no test covered. The packets are the shared batch's,
     // encoded as they would be for the wire.
     const session: any = {
-        runtimeId: 99n,
+        get runtimeId() {
+            return playerId;
+        },
         send: async (packet: any) => void sent.push(packet),
         sendDataPacket: async (packet: any) => void sent.push(packet),
         getConnection: () => ({
@@ -78,7 +80,7 @@ const fakeWorld = (initial: BlockState, { id = 1, dropName = initial.name } = {}
         gamemode: Gametype.SURVIVAL,
         pitch: 0,
         yaw: 0,
-        getRuntimeId: () => 99n,
+        getRuntimeId: () => playerId,
         getInventory: () => ({ equipment: () => null }),
         getNetworkSession: () => session,
         getPosition: () => new Vector3(10, 64, -20),
@@ -115,6 +117,9 @@ const fakeWorld = (initial: BlockState, { id = 1, dropName = initial.name } = {}
         }
     });
     if (world === undefined) throw new Error('unreachable');
+    // From the pool the drops draw from, which every test file in the worker shares. A fixed id is
+    // one a drop can draw too, and a viewer is never shown the entity that has its own id.
+    const playerId = BigInt(live.entityRuntime(Dimensions.Overworld.name).runtime.nextEntityId());
 
     const replicator = new NetworkWorldReplicator(world, world.getServer());
     world.attachChangeSink(replicator);
