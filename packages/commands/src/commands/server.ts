@@ -131,7 +131,31 @@ export const registerServerCommands = (registry: CommandRegistry<CommandSource>)
             command((context) => {
                 const current = source(context);
                 const players = current.host.server.listPlayers();
-                current.sendFeedback(`There are ${players.length} players online`);
+                const names = players.map((player) => player.name);
+                current.sendRichFeedback({
+                    text: `There are ${players.length} players online`,
+                    extra:
+                        players.length === 0
+                            ? []
+                            : [
+                                  { text: ': ' },
+                                  ...players.flatMap((player, index) => {
+                                      const part = {
+                                          text: player.name,
+                                          color: 'green' as const,
+                                          click_event: {
+                                              action: 'suggest_command' as const,
+                                              command: `/tell ${player.name} `
+                                          },
+                                          hover_event: {
+                                              action: 'show_text' as const,
+                                              value: { text: `Message ${player.name}` }
+                                          }
+                                      };
+                                      return index === 0 ? [part] : [{ text: ', ' }, part];
+                                  })
+                              ]
+                });
                 return players.length;
             })
         ),

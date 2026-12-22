@@ -16,6 +16,7 @@
  * ```
  */
 import { toBedrockText } from '@jsprismarine/text/bedrock';
+import { messageTextOf } from '@jsprismarine/text/messageText';
 import { createCommandSource } from '@jsprismarine/commands';
 import type { CommandSource } from '@jsprismarine/commands';
 import type { Logger } from '@jsprismarine/logger';
@@ -195,8 +196,8 @@ const buildFixture = (): Fixture => {
                 position: { x: at.x, y: at.y, z: at.z },
                 dimension: at.dimension ?? Dimensions.Overworld.id,
                 permissionLevel: 5,
-                onFeedback: (message) => feedback.push(typeof message === 'string' ? message : toBedrockText(message)),
-                onError: (message) => errors.push(typeof message === 'string' ? message : toBedrockText(message))
+                onFeedback: (message) => feedback.push(messageTextOf(message)),
+                onError: (message) => errors.push(messageTextOf(message))
             });
 
             let results: unknown = [];
@@ -216,9 +217,12 @@ const buildFixture = (): Fixture => {
 /** Java's `commands.locate.structure.success`, with the y hidden the way Java hides it. */
 const FOUND = /^The nearest (\S+) is at \[(-?\d+), (~|-?\d+), (-?\d+)\] \((\d+) blocks away\)$/;
 
+/** Strips Bedrock `§` color/format codes so a rich locate line parses like the old plain one. */
+const unstyle = (line: string): string => line.replace(/§./g, '');
+
 /** Reads the position out of a success line. */
 const positionIn = (line: string | undefined): { x: number; y: number | '~'; z: number; distance: number } => {
-    const match = line === undefined ? null : FOUND.exec(line);
+    const match = line === undefined ? null : FOUND.exec(unstyle(line));
     if (match === null) throw new Error(`not a locate answer: ${line}`);
     return {
         x: Number(match[2]),

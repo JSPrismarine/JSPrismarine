@@ -809,7 +809,7 @@ export interface ServerCommandHost {
      */
     recipes(players: readonly EntityRef[], recipe: string, give: boolean): readonly RecipeChange[];
     /** Sends chat text. `kind` picks the message form the client renders. */
-    sendMessage(targets: readonly EntityRef[], kind: 'chat' | 'whisper' | 'emote' | 'raw', text: string): void;
+    sendMessage(targets: readonly EntityRef[], kind: 'chat' | 'whisper' | 'emote' | 'raw', text: TextComponent): void;
     /** Sends a title, subtitle, action bar, clear, reset or timing change. */
     sendTitle(targets: readonly EntityRef[], title: TitleInstruction): void;
     /**
