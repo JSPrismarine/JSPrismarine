@@ -151,9 +151,20 @@ const locate = (context: Context, kind: LocateKind): number => {
     const flat = kind === 'structure';
     const distance = Math.floor(flat ? Math.hypot(dx, dz) : Math.hypot(dx, dy, dz));
 
-    current.sendFeedback(
-        `The nearest ${name} is at [${found.x}, ${flat ? '~' : found.y}, ${found.z}] (${distance} blocks away)`
-    );
+    const y = flat ? '~' : found.y;
+    const tp = `/tp @s ${found.x} ${flat ? Math.floor(current.position.y) : found.y} ${found.z}`;
+    current.sendRichFeedback({
+        text: `The nearest ${name} is at `,
+        extra: [
+            {
+                text: `[${found.x}, ${y}, ${found.z}]`,
+                color: 'green',
+                click_event: { action: 'suggest_command', command: tp },
+                hover_event: { action: 'show_text', value: { text: `Click to suggest: ${tp}` } }
+            },
+            { text: ` (${distance} blocks away)` }
+        ]
+    });
     return distance;
 };
 

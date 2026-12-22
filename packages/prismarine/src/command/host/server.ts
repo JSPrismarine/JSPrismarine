@@ -6,6 +6,7 @@
  * edition is shown them.
  */
 import type { EntityRef, ServerCommandHost } from '@jsprismarine/commands';
+import { toBedrockText } from '@jsprismarine/text/bedrock';
 import type { OfflineOperatorChange } from '@jsprismarine/commands/host';
 
 import type Server from '../../Server';
@@ -221,9 +222,17 @@ export const serverSideCommandHost = (
             // The protocol only sends these messages to connected clients. Mirror public
             // server messages into the logger so the headless console and saved logs can see
             // what the game sent; whispers remain private to their recipients.
-            if (kind !== 'whisper') server.getLogger().info(text);
+            const message = typeof text === 'string' ? text : toBedrockText(text);
+            if (kind !== 'whisper') server.getLogger().info(message);
             for (const session of sessionsOf(server, targets)) {
-                carryOut(session.sendMessage({ message: text, kind: MESSAGE_KINDS[kind] }), undefined);
+                carryOut(
+                    session.sendMessage({
+                        message,
+                        kind: MESSAGE_KINDS[kind],
+                        ...(typeof text === 'string' ? {} : { component: text })
+                    }),
+                    undefined
+                );
             }
         },
 

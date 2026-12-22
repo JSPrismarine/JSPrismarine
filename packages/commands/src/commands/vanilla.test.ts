@@ -1171,7 +1171,7 @@ describe('/locate', () => {
                 dimension: 'minecraft:overworld'
             }
         ]);
-        expect(feedback).toEqual(['The nearest minecraft:stronghold is at [-768, ~, 1840] (1993 blocks away)']);
+        expect(feedback).toEqual(['The nearest minecraft:stronghold is at §a[-768, ~, 1840]§r (1993 blocks away)']);
         // Java's result is the distance, which is what `execute store result` captures.
         expect(results).toEqual([1993]);
     });
@@ -1196,7 +1196,7 @@ describe('/locate', () => {
             { entity: standing, feedback }
         );
 
-        expect(feedback).toEqual(['The nearest plains is at [32, 70, 0] (32 blocks away)']);
+        expect(feedback).toEqual(['The nearest plains is at §a[32, 70, 0]§r (32 blocks away)']);
         expect(results).toEqual([32]);
     });
 
@@ -2261,7 +2261,7 @@ describe('/execute as a real subcommand chain', () => {
             },
             server: {
                 listPlayers: () => [testEntity()],
-                sendMessage: (_targets, _kind, text) => said.push(text)
+                sendMessage: (_targets, _kind, text) => said.push(typeof text === 'string' ? text : toBedrockText(text))
             }
         });
 
@@ -2415,7 +2415,8 @@ describe('/execute as a real subcommand chain', () => {
                 entities: { related: () => [testEntity({ name: 'Owner' })] },
                 server: {
                     listPlayers: () => [testEntity()],
-                    sendMessage: (_targets, _kind, text) => said.push(text)
+                    sendMessage: (_targets, _kind, text) =>
+                        said.push(typeof text === 'string' ? text : toBedrockText(text))
                 }
             },
             { entity: testEntity({ name: 'Pet' }) }
