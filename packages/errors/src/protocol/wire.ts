@@ -2605,8 +2605,8 @@ class JavaLayoutNotImplemented extends JSPrismarineError {
 }
 
 /**
- * A Java Edition client sent a text component that is not plain text, which the server does
- * not read yet. The connection is dropped.
+ * A Java Edition peer sent a text component holding a kind of NBT tag no text component this
+ * server reads is made of, such as a number. The connection is dropped.
  */
 class JavaTextComponentNotString extends JSPrismarineError {
     public static get code(): 'PROTOCOL_JAVA_TEXT_COMPONENT_NOT_STRING' {
@@ -2618,8 +2618,8 @@ class JavaTextComponentNotString extends JSPrismarineError {
     public static get module(): 'wire' {
         return 'wire';
     }
-    public static get template(): 'A text component with NBT tag {tag} is not plain text' {
-        return 'A text component with NBT tag {tag} is not plain text';
+    public static get template(): 'A text component cannot hold NBT tag {tag}' {
+        return 'A text component cannot hold NBT tag {tag}';
     }
     public static get docs(): 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-text-component-not-string' {
         return 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-text-component-not-string';
@@ -2631,8 +2631,45 @@ class JavaTextComponentNotString extends JSPrismarineError {
     readonly #params: { readonly tag: unknown } & Readonly<Record<string, unknown>>;
 
     public constructor(params: { readonly tag: unknown }, options?: ErrorOptions) {
-        super(`A text component with NBT tag ${String(params?.tag)} is not plain text`, options);
+        super(`A text component cannot hold NBT tag ${String(params?.tag)}`, options);
         this.#params = params ?? { tag: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A Java Edition peer sent a text component nested deeper than vanilla reads. The connection is
+ * dropped.
+ */
+class JavaTextComponentTooDeep extends JSPrismarineError {
+    public static get code(): 'PROTOCOL_JAVA_TEXT_COMPONENT_TOO_DEEP' {
+        return 'PROTOCOL_JAVA_TEXT_COMPONENT_TOO_DEEP';
+    }
+    public static get domain(): 'protocol' {
+        return 'protocol';
+    }
+    public static get module(): 'wire' {
+        return 'wire';
+    }
+    public static get template(): 'A text component nests deeper than {limit} levels' {
+        return 'A text component nests deeper than {limit} levels';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-text-component-too-deep' {
+        return 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-text-component-too-deep';
+    }
+
+    public override readonly code = 'PROTOCOL_JAVA_TEXT_COMPONENT_TOO_DEEP';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/protocol/wire#protocol-java-text-component-too-deep';
+    readonly #params: { readonly limit: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly limit: unknown }, options?: ErrorOptions) {
+        super(`A text component nests deeper than ${String(params?.limit)} levels`, options);
+        this.#params = params ?? { limit: undefined };
     }
 
     /** The placeholder values the message was built from. */
@@ -3283,6 +3320,7 @@ export const ProtocolWireErrors = Object.freeze({
     JavaPacketNotInRelease,
     JavaLayoutNotImplemented,
     JavaTextComponentNotString,
+    JavaTextComponentTooDeep,
     JavaRegistryEntryHasData,
     JavaFrameLengthOutOfRange,
     JavaBlockStateRowMalformed,

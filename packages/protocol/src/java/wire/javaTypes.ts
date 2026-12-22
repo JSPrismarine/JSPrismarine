@@ -9,6 +9,8 @@ import BinaryStream from '@jsprismarine/binaryutils';
 import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
 import { ByteOrder, NBTStreamReader, NBTTagCompound } from '@jsprismarine/nbt';
 import { decodeModifiedUtf8, encodeModifiedUtf8, modifiedUtf8ByteLength } from '@jsprismarine/nbt/mutf8';
+import type { TextComponent } from '@jsprismarine/text/component';
+import { parseTextComponent } from '@jsprismarine/text/parse';
 
 import type { WireType } from '../../wire/fieldTypes';
 import { custom, string } from '../../wire/fieldTypes';
@@ -237,15 +239,12 @@ export const uuid: WireType<string> = custom<string>(
     (s) => hyphenatedUuid(s.read(16).toString('hex'))
 );
 
-/**
- * Text a Java client shows: plain text, or a translation key with its arguments and the text a
- * client that lacks the key formats instead.
- */
-export type JavaText =
-    string | { readonly translate: string; readonly with?: readonly JavaText[]; readonly fallback?: string };
+/** Text a Java client shows: a component of `@jsprismarine/text`. */
+export type JavaText = TextComponent;
 
 /** NBT's tag ids, for the text components a packet carries. */
 const NBT_END = 0;
+const NBT_BYTE = 1;
 const NBT_LIST = 9;
 const NBT_COMPOUND = 10;
 
@@ -263,77 +262,98 @@ const writeNbtString = (s: BinaryStream, value: string): void => {
 /** Reads what {@link writeNbtString} writes. */
 const readNbtString = (s: BinaryStream): string => decodeModifiedUtf8(s.read(s.readUnsignedShort()));
 
-/** One text component's payload, after its tag id. */
-const writeTextPayload = (s: BinaryStream, text: JavaText): void => {
-    if (typeof text === 'string') {
-        writeNbtString(s, text);
-        return;
-    }
-    s.writeByte(NBT_STRING);
-    writeNbtString(s, 'translate');
-    writeNbtString(s, text.translate);
-    if (text.fallback !== undefined) {
-        s.writeByte(NBT_STRING);
-        writeNbtString(s, 'fallback');
-        writeNbtString(s, text.fallback);
-    }
-    if (text.with !== undefined && text.with.length > 0) {
-        s.writeByte(NBT_LIST);
-        writeNbtString(s, 'with');
-        s.writeByte(NBT_COMPOUND);
-        s.writeInt(text.with.length);
-        // A list holds one tag type, so each argument is a compound: plain text under `text`.
-        for (const argument of text.with) {
-            if (typeof argument === 'string') {
-                s.writeByte(NBT_STRING);
-                writeNbtString(s, 'text');
-                writeNbtString(s, argument);
-                s.writeByte(NBT_END);
-            } else writeTextPayload(s, argument);
-        }
-    }
-    s.writeByte(NBT_END);
+/** What a text component is made of as plain data, which is what its NBT holds. */
+type TextData = string | boolean | readonly TextData[] | { readonly [key: string]: TextData | undefined };
+
+/** How deep a component's NBT may nest, the depth vanilla reads. @javaSee NbtAccounter.MAX_STACK_DEPTH */
+const MAX_TEXT_DEPTH = 512;
+
+const isTextList = (value: TextData): value is readonly TextData[] => Array.isArray(value);
+
+const textTagOf = (value: TextData): number => {
+    if (typeof value === 'string') return NBT_STRING;
+    if (typeof value === 'boolean') return NBT_BYTE;
+    return isTextList(value) ? NBT_LIST : NBT_COMPOUND;
 };
 
-const readTextPayload = (s: BinaryStream, tag: number): JavaText => {
-    if (tag === NBT_STRING) return readNbtString(s);
-    if (tag !== NBT_COMPOUND) throw new ProtocolWireErrors.JavaTextComponentNotString({ tag });
-    let text: string | undefined;
-    let translate: string | undefined;
-    let fallback: string | undefined;
-    const args: JavaText[] = [];
-    for (let field = s.readByte(); field !== NBT_END; field = s.readByte()) {
-        const name = readNbtString(s);
-        if (field === NBT_STRING && name === 'text') text = readNbtString(s);
-        else if (field === NBT_STRING && name === 'translate') translate = readNbtString(s);
-        else if (field === NBT_STRING && name === 'fallback') fallback = readNbtString(s);
-        else if (field === NBT_LIST && name === 'with') {
-            const element = s.readByte();
-            const count = s.readInt();
-            for (let i = 0; i < count; i++) args.push(readTextPayload(s, element));
-        } else throw new ProtocolWireErrors.JavaTextComponentNotString({ tag: field });
+/** The payload of one value of a text component, after its tag id. */
+const writeTextPayload = (s: BinaryStream, value: TextData): void => {
+    if (typeof value === 'string') writeNbtString(s, value);
+    else if (typeof value === 'boolean') s.writeByte(value ? 1 : 0);
+    else if (isTextList(value)) {
+        s.writeByte(NBT_COMPOUND);
+        s.writeInt(value.length);
+        // A list holds one tag type, so each part is a compound: plain text under `text`.
+        for (const part of value) writeTextPayload(s, typeof part === 'string' ? { text: part } : part);
+    } else {
+        for (const [key, field] of Object.entries(value)) {
+            // Vanilla refuses an empty `extra`.
+            if (field === undefined || (isTextList(field) && field.length === 0)) continue;
+            s.writeByte(textTagOf(field));
+            writeNbtString(s, key);
+            writeTextPayload(s, field);
+        }
+        s.writeByte(NBT_END);
     }
-    if (translate !== undefined)
-        return {
-            translate,
-            ...(args.length === 0 ? {} : { with: args }),
-            ...(fallback === undefined ? {} : { fallback })
-        };
-    return text ?? '';
 };
 
 /**
- * `Text Component` as network NBT: a String tag with no name for plain text, or a compound with
- * `translate`, `with` and `fallback` for a translation. The configuration and play phases carry text this way;
- * the login phase still carries JSON. Other component fields, such as styles, are not read.
+ * Reads what {@link writeTextPayload} writes, and the wrapper vanilla puts around an entry of a
+ * list of mixed tags, a compound whose one name is empty.
+ * @javaSee ListTag.tryUnwrap
+ */
+const readTextPayload = (s: BinaryStream, tag: number, depth = 0): TextData => {
+    if (depth > MAX_TEXT_DEPTH) throw new ProtocolWireErrors.JavaTextComponentTooDeep({ limit: MAX_TEXT_DEPTH });
+    if (tag === NBT_STRING) return readNbtString(s);
+    if (tag === NBT_BYTE) return s.readByte() !== 0;
+    if (tag === NBT_LIST) {
+        const element = s.readByte();
+        const count = s.readInt();
+        const parts: TextData[] = [];
+        for (let i = 0; i < count; i++) parts.push(readTextPayload(s, element, depth + 1));
+        return parts;
+    }
+    if (tag !== NBT_COMPOUND) throw new ProtocolWireErrors.JavaTextComponentNotString({ tag });
+    const fields = new Map<string, TextData>();
+    for (let field = s.readByte(); field !== NBT_END; field = s.readByte()) {
+        const name = readNbtString(s);
+        fields.set(name, readTextPayload(s, field, depth + 1));
+    }
+    // Text with nothing else to it reads as the bare string it was before a list wrapped it.
+    const only = fields.size === 1 ? (fields.get('') ?? fields.get('text')) : undefined;
+    return only ?? Object.fromEntries(fields);
+};
+
+/** A component as the plain data its NBT holds, named field by field so the compiler checks each. */
+const textDataOf = (text: TextComponent): TextData => {
+    if (typeof text === 'string') return text;
+    const { extra, click_event: click, hover_event: hover, ...own } = text;
+    const args = 'translate' in text ? text.with : undefined;
+    return {
+        ...own,
+        with: args?.map(textDataOf),
+        click_event: click === undefined ? undefined : { ...click },
+        hover_event: hover === undefined ? undefined : { action: hover.action, value: textDataOf(hover.value) },
+        extra: extra?.map(textDataOf)
+    };
+};
+
+/**
+ * `Text Component` as network NBT: a String tag with no name for plain text, or a compound for
+ * anything else. The configuration and play phases carry text this way; the login phase still
+ * carries JSON. Writing and reading both refuse a field `@jsprismarine/text` does not have, such as
+ * an item's hover, so anything written reads back.
+ * @javaSee ComponentSerialization.CODEC
  */
 export const textComponent: WireType<JavaText> = custom<JavaText>(
     'Text Component',
     (s, v) => {
-        s.writeByte(typeof v === 'string' ? NBT_STRING : NBT_COMPOUND);
-        writeTextPayload(s, v);
+        const valid = parseTextComponent(v);
+        const data = textDataOf(valid);
+        s.writeByte(textTagOf(data));
+        writeTextPayload(s, data);
     },
-    (s) => readTextPayload(s, s.readByte())
+    (s) => parseTextComponent(readTextPayload(s, s.readByte()))
 );
 
 /**

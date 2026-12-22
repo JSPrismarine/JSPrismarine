@@ -1,4 +1,5 @@
 import BinaryStream from '@jsprismarine/binaryutils';
+import type { TextComponent } from '@jsprismarine/text/component';
 import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 import { describe, expect, it } from 'vitest';
 
@@ -91,7 +92,7 @@ describe('Java wire types', () => {
     it('writes plain text as an unnamed NBT String tag', () => {
         expect(bytesOf(textComponent, 'Hi')).toEqual([0x08, 0x00, 0x02, 0x48, 0x69]);
         expect(() => textComponent.read(new BinaryStream(Buffer.from([0x03, 0, 0, 0, 1])))).toThrow(
-            'A text component with NBT tag 3 is not plain text'
+            'A text component cannot hold NBT tag 3'
         );
     });
 
@@ -107,6 +108,66 @@ describe('Java wire types', () => {
         const text = { translate: 'example.greeting', with: ['Steve'], fallback: 'Hello, %s' };
 
         expect(textComponent.read(new BinaryStream(Buffer.from(bytesOf(textComponent, text))))).toEqual(text);
+    });
+
+    it('writes styles, clicks, hovers and parts as NBT, and reads them back', () => {
+        const text = {
+            text: 'Help',
+            color: 'gold',
+            bold: true,
+            italic: false,
+            click_event: { action: 'run_command', command: '/help 2' },
+            hover_event: { action: 'show_text', value: { translate: 'gui.next', with: ['a'], color: '#12ab34' } },
+            extra: [' plain', { text: 'site', click_event: { action: 'open_url', url: 'https://example.com' } }]
+        } as const;
+
+        expect(textComponent.read(new BinaryStream(Buffer.from(bytesOf(textComponent, text))))).toEqual(text);
+    });
+
+    it('writes a click event as the compound vanilla reads', () => {
+        const nbt = new Uint8Array(
+            bytesOf(textComponent, { text: '', click_event: { action: 'copy_to_clipboard', value: 'x' } })
+        );
+        const read = networkCompound.read(new BinaryStream(Buffer.from(nbt)));
+        const click = read.getCompound('click_event', false);
+
+        expect(click?.getString('action', '')).toBe('copy_to_clipboard');
+        expect(click?.getString('value', '')).toBe('x');
+    });
+
+    it('writes and reads a string at the modified UTF-8 byte limit', () => {
+        const text = 'a'.repeat(21_846);
+
+        expect(textComponent.read(new BinaryStream(Buffer.from(bytesOf(textComponent, text))))).toBe(text);
+    });
+
+    it('leaves out an empty list of parts, which vanilla refuses', () => {
+        expect(bytesOf(textComponent, { text: 'a', extra: [] })).toEqual(bytesOf(textComponent, { text: 'a' }));
+    });
+
+    it("unwraps a mixed list's entries, which vanilla writes as compounds with an empty name", () => {
+        const wrapped = [
+            [0x0a, 0x08, 0, 4, ...Buffer.from('text'), 0, 0],
+            [0x09, 0, 5, ...Buffer.from('extra'), 0x0a, 0, 0, 0, 1],
+            [0x08, 0, 0, 0, 1, 0x61, 0x00, 0x00]
+        ].flat();
+
+        expect(textComponent.read(new BinaryStream(Buffer.from(wrapped)))).toEqual({ text: '', extra: ['a'] });
+    });
+
+    it('reads back every component it writes, including one nested past the component limit', () => {
+        let nested: TextComponent = { translate: 'gui.done' };
+        const wrap = (inner: TextComponent): TextComponent => ({ translate: 'chat.square_brackets', with: [inner] });
+        for (let level = 0; level < 120; level++) nested = wrap(nested);
+
+        expect(() => bytesOf(textComponent, nested)).toThrow('nested at most 100 levels deep');
+    });
+
+    it('refuses a component nested deeper than vanilla reads', () => {
+        const level = [0x09, 0, 5, ...Buffer.from('extra'), 0x0a, 0, 0, 0, 1];
+        const nested = [0x0a, ...Array.from({ length: 600 }, () => level).flat()];
+
+        expect(() => textComponent.read(new BinaryStream(Buffer.from(nested)))).toThrow('nests deeper than 512 levels');
     });
 
     it("writes text as Java's modified UTF-8, an emoji as two surrogate halves and NUL as C0 80", () => {
