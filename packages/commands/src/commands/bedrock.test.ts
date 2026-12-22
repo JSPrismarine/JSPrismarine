@@ -1,5 +1,5 @@
 import { CommandSyntaxException } from '@jsprismarine/brigadier';
-import { toBedrockText } from '@jsprismarine/text/bedrock';
+import { messageTextOf } from '@jsprismarine/text/messageText';
 import { describe, expect, it } from 'vitest';
 
 import type {
@@ -33,8 +33,8 @@ const run = (
         host,
         ...(extra.entity === undefined ? {} : { entity: extra.entity }),
         permissionLevel: 4,
-        onFeedback: (message) => extra.feedback?.push(typeof message === 'string' ? message : toBedrockText(message)),
-        onError: (message) => extra.errors?.push(typeof message === 'string' ? message : toBedrockText(message))
+        onFeedback: (message) => extra.feedback?.push(messageTextOf(message)),
+        onError: (message) => extra.errors?.push(messageTextOf(message))
     });
     try {
         return registerVanillaCommands('bedrock').getDispatcher().execute(line, source);

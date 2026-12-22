@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { CommandSyntaxException } from '@jsprismarine/brigadier';
 import { toBedrockText } from '@jsprismarine/text/bedrock';
+import { messageTextOf } from '@jsprismarine/text/messageText';
 import { describe, expect, it } from 'vitest';
 import { reportProgress } from '../../../../.test/reportProgress';
 import { CommandPermissionLevel } from '@jsprismarine/minecraft';
@@ -62,8 +63,8 @@ const run = (
         ...(extra.entity === undefined ? {} : { entity: extra.entity }),
         ...(extra.engineVersion === undefined ? {} : { engineVersion: extra.engineVersion }),
         permissionLevel: 4,
-        onFeedback: (message) => extra.feedback?.push(typeof message === 'string' ? message : toBedrockText(message)),
-        onError: (message) => extra.errors?.push(typeof message === 'string' ? message : toBedrockText(message))
+        onFeedback: (message) => extra.feedback?.push(messageTextOf(message)),
+        onError: (message) => extra.errors?.push(messageTextOf(message))
     });
     return { results: registry.getDispatcher().execute(line, source), host, registry };
 };
@@ -375,8 +376,8 @@ describe('the entity commands', () => {
         const source = createCommandSource({
             host,
             permissionLevel: 4,
-            onFeedback: (message) => feedback.push(typeof message === 'string' ? message : toBedrockText(message)),
-            onError: (message) => errors.push(typeof message === 'string' ? message : toBedrockText(message))
+            onFeedback: (message) => feedback.push(messageTextOf(message)),
+            onError: (message) => errors.push(messageTextOf(message))
         });
 
         // It fails, so a command block or `execute store success` counts no success.
@@ -635,8 +636,8 @@ describe('the entity commands', () => {
         const source = createCommandSource({
             host,
             permissionLevel: 4,
-            onFeedback: (message) => feedback.push(typeof message === 'string' ? message : toBedrockText(message)),
-            onError: (message) => errors.push(typeof message === 'string' ? message : toBedrockText(message))
+            onFeedback: (message) => feedback.push(messageTextOf(message)),
+            onError: (message) => errors.push(messageTextOf(message))
         });
 
         expect(() => registry.getDispatcher().execute('clear @a minecraft:dirt 0', source)).toThrow(
@@ -1212,7 +1213,7 @@ describe('/locate', () => {
             const source = createCommandSource({
                 host,
                 permissionLevel: 4,
-                onError: (message) => captured.push(typeof message === 'string' ? message : toBedrockText(message))
+                onError: (message) => captured.push(messageTextOf(message))
             });
             try {
                 registry.getDispatcher().execute(line, source);
