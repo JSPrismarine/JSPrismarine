@@ -227,6 +227,20 @@ describe('BedrockPresenter', () => {
         expect(packet.getPacketData()).toMatchObject({ type: TextPacketType.TextObject, filtered: '' });
     });
 
+    it('sends a component as plain chat, or as a rawtext object when it holds a translation', async () => {
+        const { sent, presenter: bedrock } = presenter();
+        const click_event = { action: 'run_command', command: '/help 2' } as const;
+
+        await bedrock.sendText({ text: 'Next', color: 'gold', click_event });
+        await bedrock.sendText({ translate: 'gui.next', click_event });
+
+        const shown = sent.map((packet) => (packet instanceof TextPacket ? packet.getPacketData() : undefined));
+        expect(shown).toMatchObject([
+            { type: TextPacketType.Raw, message: '§6Next' },
+            { type: TextPacketType.TextObject, message: '{"rawtext":[{"translate":"gui.next"}]}' }
+        ]);
+    });
+
     it('sends a translation with its key and parameters', async () => {
         const { sent, presenter: bedrock } = presenter();
 

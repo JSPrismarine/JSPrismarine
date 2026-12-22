@@ -6,6 +6,8 @@
  * position, and its game mode. The rest of the contract has no Java packet yet and sends nothing,
  * each saying which slice of `docs/plans/java-multiprotocol.md` brings it.
  */
+import type { TextComponent } from '@jsprismarine/text/component';
+import { fromBedrockText } from '@jsprismarine/text/bedrock';
 import type { Weather } from '@jsprismarine/engine-systems';
 import type { Difficulty } from '@jsprismarine/minecraft';
 import { Gametype, LevelSoundEvent, WindowTypes } from '@jsprismarine/minecraft';
@@ -174,7 +176,7 @@ import { javaDisplaysOf, javaRecipeDisplaysOf } from './javaRecipeBook';
 import type { HangingFacing } from '../../entity/data/hangingEntities';
 import { PAINTING } from '../../entity/data/paintings';
 import { EYE_HEIGHT } from '../../entity/playerEyes';
-import { javaRawTextOf } from './javaRawText';
+import { javaRawMessageOf, javaRawTextOf } from './javaRawText';
 import type { FormDialog, JavaFormAnswer, JavaFormHost } from './javaFormDialogs';
 import { FORM_CLICK_ID, FormCancelReason, javaFormAnswerOf, javaFormDialogOf } from './javaFormDialogs';
 import type {
@@ -1055,7 +1057,8 @@ const JAVA_DISPLAY_SLOTS: ReadonlyMap<string, JavaDisplaySlot> = new Map([
 /**
  * A message as Java text. A player's chat takes vanilla's `chat.type.text` translation, which
  * draws `<name> message`; a Bedrock translation key loses the `%` Bedrock marks it with; a
- * `rawtext` object, which `/tellraw` sends, is read for its text.
+ * `rawtext` object, which `/tellraw` sends, and a behavior pack's line keep the look their `§` codes
+ * have on Bedrock.
  * @param message - The message.
  * @returns The text.
  */
@@ -1067,7 +1070,8 @@ export const javaTextOf = ({ message, kind, parameters, needsTranslation, source
             with: parameters.map((parameter) => parameter.replace(/^%/, ''))
         };
     }
-    if (kind === 'rawText') return javaRawTextOf(message);
+    if (kind === 'rawText') return javaRawMessageOf(message);
+    if (kind === 'packLine') return fromBedrockText(message);
     return message;
 };
 
@@ -2638,6 +2642,11 @@ export class JavaPresenter implements SessionPresenter {
             return;
         }
         this.sendPlayerChat(this.chat, message.message, sender, chatType);
+    }
+
+    /** Sends `System Chat Message`, which carries the text whole. */
+    public async sendText(text: TextComponent): Promise<void> {
+        this.send(SystemChat, { content: this.withFallbacks(text), overlay: false });
     }
 
     /**

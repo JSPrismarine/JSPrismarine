@@ -6,6 +6,8 @@
  * A Bedrock world is a JSPrismarine level: one save whose dimensions are each a `World`. The
  * scripts see the level's dimensions, its players and its one weather.
  */
+import type { TextComponent } from '@jsprismarine/text/component';
+import type { RawMessage } from '@jsprismarine/text/bedrock';
 import type { Weather } from '@jsprismarine/engine-systems';
 import type {
     BlockBreakIntent,
@@ -144,7 +146,9 @@ export interface ScriptWorldPlayer {
     /** The player's name. */
     readonly name?: string;
     /** Puts a line of chat on the player's screen. */
-    sendMessage(message: string): void;
+    sendMessage(message: string | RawMessage): void;
+    /** Puts a line of chat with clicks and hovers on the player's screen. */
+    sendText?(text: TextComponent): void;
     /**
      * Shows the player a form, as its edition's presenter does: a `ModalFormRequestPacket` for a
      * Bedrock client, a dialog for a Java one. A player without it is sent none.
@@ -469,9 +473,14 @@ export class LevelScriptWorld implements ScriptWorld {
     }
 
     /** Puts a line of chat on the screen of every player in the level, or of one of them. */
-    public sendMessage(message: string, to?: string): void {
+    public sendMessage(message: string | RawMessage, to?: string): void {
         for (const player of this.sources.players())
             if (to === undefined || player.id === to) player.sendMessage(message);
+    }
+
+    /** Puts a line of chat with clicks and hovers on the screen of every player in the level, or of one of them. */
+    public sendText(text: TextComponent, to?: string): void {
+        for (const player of this.sources.players()) if (to === undefined || player.id === to) player.sendText?.(text);
     }
 
     /** Reads one entity of the level. */

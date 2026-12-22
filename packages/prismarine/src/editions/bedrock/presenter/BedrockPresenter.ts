@@ -1,3 +1,5 @@
+import type { TextComponent } from '@jsprismarine/text/component';
+import { toBedrockText, toRawMessage } from '@jsprismarine/text/bedrock';
 import type { Weather } from '@jsprismarine/engine-systems';
 import { BEDROCK_ACHIEVEMENTS } from '../bedrockAchievements';
 import { bedrockStackAnswers } from '../stackAnswers';
@@ -152,7 +154,8 @@ const TEXT_TYPE: Readonly<Record<MessageKind, TextPacketType>> = {
     system: TextPacketType.SystemMessage,
     announcement: TextPacketType.Announcement,
     whisper: TextPacketType.Whisper,
-    rawText: TextPacketType.TextObject
+    rawText: TextPacketType.TextObject,
+    packLine: TextPacketType.Raw
 };
 
 /** Bedrock's translation key for each thing a bed tells a player, by Java's key for it. */
@@ -1357,6 +1360,23 @@ export class BedrockPresenter implements SessionPresenter {
                 filtered: ''
             })
         );
+    }
+
+    /**
+     * Sends the text without its clicks and hovers, which Bedrock lacks: a line with `§` codes, or a
+     * `rawtext` object when the client has a translation to look up.
+     */
+    public async sendText(text: TextComponent): Promise<void> {
+        const raw = toRawMessage(text);
+        const line = raw.rawtext.every((part) => 'text' in part);
+        await this.sendMessage({
+            message: line ? toBedrockText(text) : JSON.stringify(raw),
+            kind: line ? 'raw' : 'rawText',
+            parameters: [],
+            needsTranslation: false,
+            sourceName: '',
+            xuid: ''
+        });
     }
 
     /** Sends the bed's line; see {@link bedNoticePacket}. */

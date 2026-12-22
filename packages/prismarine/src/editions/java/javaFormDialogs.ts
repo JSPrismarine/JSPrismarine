@@ -11,6 +11,8 @@
  */
 import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
+import { networkCompound, textComponent } from '@jsprismarine/protocol/java/wire/javaTypes';
+import BinaryStream from '@jsprismarine/binaryutils';
 
 import { isRecord } from '../../utils/isRecord';
 import { javaRawTextValueOf } from './javaRawText';
@@ -75,24 +77,12 @@ const compoundOf = (name: string, entries: Readonly<Record<string, Tag | undefin
     return compound;
 };
 
-/** A text component as NBT: a string, or a compound for a translation, as `textComponent` writes it. */
+/** A text component as NBT: a string, or the compound `textComponent` writes for anything else. */
 const textTag = (text: JavaText): Tag => {
     if (typeof text === 'string') return new Types.StringVal(text);
-    return compoundOf('', {
-        translate: new Types.StringVal(text.translate),
-        fallback: text.fallback === undefined ? undefined : new Types.StringVal(text.fallback),
-        // A list holds one tag type, so each argument is a compound: plain text under `text`.
-        with:
-            text.with === undefined || text.with.length === 0
-                ? undefined
-                : new Set(
-                      text.with.map((argument) =>
-                          typeof argument === 'string'
-                              ? compoundOf('', { text: new Types.StringVal(argument) })
-                              : textTag(argument)
-                      )
-                  )
-    });
+    const written = new BinaryStream();
+    textComponent.write(written, text);
+    return networkCompound.read(new BinaryStream(written.getBuffer()));
 };
 
 /** A form's text, a string or a `rawtext` object, as Java text. */

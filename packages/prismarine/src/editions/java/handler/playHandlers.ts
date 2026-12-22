@@ -86,7 +86,7 @@ import {
     UseItemOn
 } from '@jsprismarine/protocol/java/packet/play';
 
-import { isAllowedChatCharacter } from '../../../chat/chatCharacters';
+import { isAllowedChatCharacter } from '@jsprismarine/text/chatCharacters';
 import type { TranslationKey } from '../../../chat/ConsoleText';
 import { EYE_HEIGHT } from '../../../entity/playerEyes';
 import type { CommandBlockModeName, Intent, IntentKind, RecipeBook } from '../../../input/Intent';
