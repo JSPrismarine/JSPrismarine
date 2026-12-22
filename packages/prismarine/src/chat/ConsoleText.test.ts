@@ -116,5 +116,65 @@ describe('ConsoleText', () => {
                 parameters: ['Steve', 'Magma Cube']
             });
         });
+
+        it('renders a rich component on the console with § codes', () => {
+            const chat = new Chat({
+                sender,
+                type: ChatType.RAW,
+                message: 'fallback',
+                component: { text: 'hello', color: 'green', extra: [{ text: ' world', bold: true }] }
+            });
+            expect(consoleTextOf(chat)).toBe('§ahello§a§l world');
+        });
+
+        it('renders a translated component with its parameters on the console', () => {
+            const chat = new Chat({
+                sender,
+                type: ChatType.TRANSLATION,
+                message: '%multiplayer.player.joined',
+                parameters: ['filfat'],
+                needsTranslation: true,
+                component: { translate: 'multiplayer.player.joined', with: ['filfat'] }
+            });
+            expect(consoleTextOf(chat)).toBe('filfat joined the game');
+        });
+
+        it('renders a translated component in a player chat line', () => {
+            const namedSender = stub<CommandExecutor>({ getName: () => 'filfat' });
+            const chat = new Chat({
+                sender: namedSender,
+                type: ChatType.CHAT,
+                message: 'fallback',
+                component: { translate: 'multiplayer.player.joined', with: ['filfat'] }
+            });
+            expect(consoleTextOf(chat)).toBe('<filfat> filfat joined the game');
+        });
+
+        it('renders nested translated component arguments on the console', () => {
+            const chat = new Chat({
+                sender,
+                type: ChatType.RAW,
+                message: 'fallback',
+                component: {
+                    translate: 'multiplayer.player.joined',
+                    with: [{ translate: 'multiplayer.player.left', with: ['Bob'] }]
+                }
+            });
+            expect(consoleTextOf(chat)).toBe('Bob left the game joined the game');
+        });
+
+        it('uses a translation fallback when the key is unknown', () => {
+            const chat = new Chat({
+                sender,
+                type: ChatType.RAW,
+                message: 'fallback',
+                component: {
+                    translate: 'addon.notice',
+                    fallback: 'Saved %s',
+                    with: ['world']
+                }
+            });
+            expect(consoleTextOf(chat)).toBe('Saved world');
+        });
     });
 });

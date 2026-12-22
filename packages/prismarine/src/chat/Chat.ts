@@ -1,3 +1,5 @@
+import type { TextComponent } from '@jsprismarine/text/component';
+
 import type { CommandExecutor } from '../command/CommandExecutor';
 import type { MessageKind } from '../player/presenter/SessionPresenter';
 
@@ -57,9 +59,11 @@ export class Chat {
     private readonly needsTranslation: boolean;
     private readonly type: ChatType;
     private readonly signature: ChatSignature | undefined;
+    private readonly component: TextComponent | undefined;
 
     public constructor({
         channel,
+        component,
         message,
         needsTranslation,
         parameters,
@@ -68,6 +72,8 @@ export class Chat {
         type
     }: {
         channel?: string;
+        /** The rich text form, which the console and presenters prefer over `message`. */
+        component?: TextComponent;
         message: string;
         needsTranslation?: boolean;
         parameters?: string[];
@@ -84,6 +90,7 @@ export class Chat {
         this.sender = sender;
         this.type = type ?? ChatType.RAW;
         this.signature = signature;
+        this.component = component;
     }
 
     /** The sender's signature, for a player's own chat that its client signed. */
@@ -113,5 +120,10 @@ export class Chat {
 
     public getType(): ChatType {
         return this.type;
+    }
+
+    /** The rich text form, or undefined for a line that is only a string. */
+    public getComponent(): TextComponent | undefined {
+        return this.component;
     }
 }

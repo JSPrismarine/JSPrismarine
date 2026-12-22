@@ -1,3 +1,4 @@
+import { toBedrockText } from '@jsprismarine/text/bedrock';
 import type { CommandSource, EntityRef } from '@jsprismarine/commands';
 import { CommandRegistry, createCommandSource, testCommandHost } from '@jsprismarine/commands';
 import { CommandPermissionLevel } from '@jsprismarine/minecraft';
@@ -102,8 +103,8 @@ describe('/world', () => {
             host: testCommandHost({ entities: { select: () => [steveRef] } }),
             ...(asPlayer ? { entity: steveRef, caller: steveRef } : {}),
             permissionLevel: asPlayer ? CommandPermissionLevel.ANY : CommandPermissionLevel.INTERNAL,
-            onFeedback: (message) => void feedback.push(message),
-            onError: (message) => void errors.push(message)
+            onFeedback: (message) => void feedback.push(typeof message === 'string' ? message : toBedrockText(message)),
+            onError: (message) => void errors.push(typeof message === 'string' ? message : toBedrockText(message))
         });
         await Promise.all(collectAsyncCommands(() => registry.getDispatcher().execute(line, source)));
     };

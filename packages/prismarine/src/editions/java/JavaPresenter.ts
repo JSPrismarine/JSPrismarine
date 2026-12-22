@@ -2633,7 +2633,10 @@ export class JavaPresenter implements SessionPresenter {
     public async sendMessage(message: ShownMessage): Promise<void> {
         const { sender } = message;
         if (this.chat?.enabled !== true || message.kind !== 'chat' || sender === undefined) {
-            this.send(SystemChat, { content: this.withFallbacks(javaTextOf(message)), overlay: false });
+            this.send(SystemChat, {
+                content: this.withFallbacks(message.component ?? javaTextOf(message)),
+                overlay: false
+            });
             return;
         }
         const chatType = { type: chatTypeOf(this.tables), name: message.sourceName, target: null };

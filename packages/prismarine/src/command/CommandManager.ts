@@ -1,4 +1,5 @@
 import type { NamedTextColor, TextComponent } from '@jsprismarine/text/component';
+import { toBedrockText } from '@jsprismarine/text/bedrock';
 import { joinText, plainTextOf } from '@jsprismarine/text/component';
 import type { ParseResults, RootCommandNode } from '@jsprismarine/brigadier';
 import { ArgumentCommandNode, CommandSyntaxException, StringReader } from '@jsprismarine/brigadier';
@@ -509,10 +510,10 @@ export class CommandManager implements Service {
             permissionLevel: CommandPermissionLevel.GAME_DIRECTORS,
             dialect,
             onFeedback: (message) => {
-                output = message;
+                output = toBedrockText(message);
             },
             onError: (message) => {
-                output = message;
+                output = toBedrockText(message);
             }
         });
         let successCount = 0;
@@ -595,7 +596,7 @@ export class CommandManager implements Service {
             silent: true,
             // Each function's lines then run in their own edition's syntax.
             dialect: 'java',
-            onError: (message) => this.server.getLogger().debug(`function: ${message}`)
+            onError: (message) => this.server.getLogger().debug(`function: ${toBedrockText(message)}`)
         });
     }
 
@@ -1116,11 +1117,29 @@ export class CommandManager implements Service {
             // success message, never the failure.
             silent: world.getGameRuleManager()?.getGameRule('sendCommandFeedback')?.[0] !== true,
             dialect,
-            onFeedback: (message) => deferCommandWork(Promise.resolve(sender.sendMessage(message))),
+            onFeedback: (message) =>
+                deferCommandWork(
+                    Promise.resolve(
+                        sender.sendText === undefined
+                            ? sender.sendMessage(toBedrockText(message))
+                            : sender.sendText(message)
+                    )
+                ),
             ...(sender.sendText === undefined
                 ? {}
                 : { onRichFeedback: (text) => deferCommandWork(Promise.resolve(sender.sendText?.(text))) }),
-            onError: (message) => deferCommandWork(Promise.resolve(sender.sendMessage(`§c${message}`)))
+            onError: (message) =>
+                deferCommandWork(
+                    Promise.resolve(
+                        sender.sendText === undefined
+                            ? sender.sendMessage(`§c${toBedrockText(message)}`)
+                            : sender.sendText(
+                                  typeof message === 'string'
+                                      ? `§c${message}`
+                                      : { text: '', color: 'red', extra: [message] }
+                              )
+                    )
+                )
         });
         // Every sender but a player is the console, typing on the terminal or the remote console.
         return player === undefined ? markConsoleSource(commandSource) : commandSource;
@@ -1289,7 +1308,7 @@ export class CommandManager implements Service {
             permissionLevel: CommandPermissionLevel.GAME_DIRECTORS,
             silent: true,
             dialect: 'bedrock',
-            onError: (message) => errors.push(message)
+            onError: (message) => errors.push(toBedrockText(message))
         });
         // A command above the game directors' level succeeds 0 times on BDS, without an error.
         const registry = this.vanillaRegistry(commandSource.dialect);

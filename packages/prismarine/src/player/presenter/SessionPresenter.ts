@@ -125,6 +125,8 @@ export interface ShownAdvancementMade {
 export interface ShownMessage {
     /** The text, or the translation key when `needsTranslation` is set. */
     readonly message: string;
+    /** Rich text, which a presenter can show with clicks and hovers when the kind allows it. */
+    readonly component?: TextComponent;
     readonly kind: MessageKind;
     /** What the client substitutes into a translated message. */
     readonly parameters: readonly string[];

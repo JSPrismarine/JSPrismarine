@@ -1,3 +1,6 @@
+import { toBedrockText } from '@jsprismarine/text/bedrock';
+import type { TextComponent } from '@jsprismarine/text/component';
+
 import type { Chat } from './Chat';
 import { ChatType } from './Chat';
 import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
@@ -45,6 +48,13 @@ const textsOf = (english: JavaProtocol['tables']['ENGLISH']): Readonly<Record<st
     return text;
 };
 
+const formatTemplate = (template: string, parameters: readonly string[]): string => {
+    let next = 0;
+    return template
+        .replace(/%(\d+)\$s/g, (_, index: string) => parameters[Number(index) - 1] ?? '')
+        .replace(/%s/g, () => parameters[next++] ?? '');
+};
+
 /**
  * Fills a translation key's English template with its parameters.
  *
@@ -74,10 +84,7 @@ export const translateForConsole = (
         return parameters.length ? `${bareKey} [${parameters.join(', ')}]` : bareKey;
     }
 
-    let next = 0;
-    return template
-        .replace(/%(\d+)\$s/g, (_, index: string) => parameters[Number(index) - 1] ?? '')
-        .replace(/%s/g, () => parameters[next++] ?? '');
+    return formatTemplate(template, parameters);
 };
 
 /**
@@ -102,6 +109,25 @@ export const englishOf = (key: TranslationKey, ...parameters: string[]): string 
  * @returns The line.
  */
 export const consoleTextOf = (chat: Chat, english: JavaProtocol['tables']['ENGLISH'] = ENGLISH): string => {
+    const component = chat.getComponent();
+    if (component !== undefined) {
+        const translateComponent = (text: {
+            translate: string;
+            with?: readonly TextComponent[];
+            fallback?: string;
+        }): string => {
+            const bareKey = text.translate.startsWith('%') ? text.translate.slice(1) : text.translate;
+            const table = textsOf(english);
+            const template = Object.hasOwn(table, bareKey) ? table[bareKey] : text.fallback;
+            const params = (text.with ?? []).map((part) => toBedrockText(part, translateComponent));
+            if (template === undefined) return params.length ? `${bareKey} [${params.join(', ')}]` : bareKey;
+            return formatTemplate(template, params);
+        };
+        const rendered = toBedrockText(component, translateComponent);
+        if (chat.getType() === ChatType.CHAT) return `<${chat.getSender().getName()}> ${rendered}`;
+        return rendered;
+    }
+
     if (chat.getType() === ChatType.TRANSLATION || chat.isNeedsTranslation()) {
         return translateForConsole(chat.getMessage(), chat.getParameters(), english);
     }

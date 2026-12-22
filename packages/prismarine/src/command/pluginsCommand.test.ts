@@ -1,3 +1,4 @@
+import { toBedrockText } from '@jsprismarine/text/bedrock';
 import type { CommandSource } from '@jsprismarine/commands';
 import { CommandRegistry, createCommandSource, testCommandHost } from '@jsprismarine/commands';
 import { CommandPermissionLevel } from '@jsprismarine/minecraft';
@@ -25,7 +26,7 @@ const run = (registry: CommandRegistry<CommandSource>, line: string) => {
     const source = createCommandSource({
         host: testCommandHost(),
         permissionLevel: CommandPermissionLevel.ANY,
-        onFeedback: (message) => void feedback.push(message)
+        onFeedback: (message) => void feedback.push(typeof message === 'string' ? message : toBedrockText(message))
     });
     return { result: registry.getDispatcher().execute(line, source), feedback };
 };

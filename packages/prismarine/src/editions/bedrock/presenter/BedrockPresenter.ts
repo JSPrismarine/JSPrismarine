@@ -1342,12 +1342,30 @@ export class BedrockPresenter implements SessionPresenter {
      */
     public async sendMessage({
         message,
+        component,
         kind,
         parameters,
         needsTranslation,
         sourceName,
         xuid
     }: ShownMessage): Promise<void> {
+        if (component !== undefined && kind !== 'chat') {
+            const raw = toRawMessage(component);
+            const line = raw.rawtext.every((part) => 'text' in part);
+            await this.connection.sendDataPacket(
+                new TextPacket({
+                    type: line ? TEXT_TYPE[kind] : TEXT_TYPE.rawText,
+                    needsTranslation: line ? needsTranslation : false,
+                    sourceName,
+                    message: line ? toBedrockText(component) : JSON.stringify(raw),
+                    parameters: line ? [...parameters] : [],
+                    xuid,
+                    platformChatId: '',
+                    filtered: ''
+                })
+            );
+            return;
+        }
         await this.connection.sendDataPacket(
             new TextPacket({
                 type: TEXT_TYPE[kind],
