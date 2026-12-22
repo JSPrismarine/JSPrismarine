@@ -7,6 +7,7 @@
  */
 import type { CommandRegistry, CommandSource } from '@jsprismarine/commands';
 import { command, lit, source } from '@jsprismarine/commands';
+import type { TextComponent } from '@jsprismarine/text/component';
 
 import type Server from '../Server';
 import type { PluginGroup, ServerPlugin } from '../plugins/PluginRegistry';
@@ -15,19 +16,33 @@ import type { PluginGroup, ServerPlugin } from '../plugins/PluginRegistry';
 export const PLUGINS_COMMAND_PERMISSION = 'jsprismarine.command.plugins';
 
 /** One name, green while it runs and red when it does not, as Bukkit colors it. */
-const pluginName = ({ name, enabled }: ServerPlugin): string => `${enabled ? '§a' : '§c'}${name}§r`;
+const pluginName = ({ name, enabled }: ServerPlugin): TextComponent => ({
+    text: name,
+    color: enabled ? 'green' : 'red',
+    hover_event: { action: 'show_text', value: { text: enabled ? 'Enabled plugin' : 'Disabled plugin' } }
+});
 
 /** How many extensions the groups hold together. */
 const countOf = (groups: readonly PluginGroup[]): number =>
     groups.reduce((total, { plugins }) => total + plugins.length, 0);
 
+/** A comma-separated list of plugin names. */
+const pluginList = (plugins: readonly ServerPlugin[]): TextComponent => {
+    const extra: TextComponent[] = [{ text: ' - ' }];
+    plugins.forEach((plugin, index) => {
+        if (index > 0) extra.push({ text: ', ', color: 'white' });
+        extra.push(pluginName(plugin));
+    });
+    return { text: '', extra };
+};
+
 /**
  * The lines `/plugins` prints: `Server Plugins (n):`, then each kind's heading and a line of
  * its names.
  */
-export const describePlugins = (groups: readonly PluginGroup[]): string[] => [
-    `Server Plugins (${countOf(groups)}):`,
-    ...groups.flatMap(({ label, plugins }) => [`§6${label}:§r`, ` - ${plugins.map(pluginName).join(', ')}`])
+export const describePlugins = (groups: readonly PluginGroup[]): TextComponent[] => [
+    { text: `Server Plugins (${countOf(groups)}):` },
+    ...groups.flatMap(({ label, plugins }) => [{ text: `${label}:`, color: 'gold' as const }, pluginList(plugins)])
 ];
 
 /**
@@ -40,7 +55,7 @@ export const registerPluginsCommand = (registry: CommandRegistry<CommandSource>,
             command((context) => {
                 const current = source(context);
                 const groups = server.getPlugins().groups();
-                for (const line of describePlugins(groups)) current.sendFeedback(line);
+                for (const line of describePlugins(groups)) current.sendRichFeedback(line);
                 // Brigadier's result is the number of extensions, so `execute store` can count them.
                 return countOf(groups);
             })
