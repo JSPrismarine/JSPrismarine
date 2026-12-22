@@ -349,7 +349,7 @@ describe('the command layer on a booted server', () => {
     it('answers /help with a bordered page of the wired set', async () => {
         await expect(run('/help')).resolves.toBe(true);
 
-        expect(answers.some((line) => line.includes('§fHelp §b1§f/'))).toBe(true);
+        expect(answers.some((line) => line.includes('§f Help §b1§f/'))).toBe(true);
         expect(answers.some((line) => line.includes('/clear'))).toBe(true);
         expect(answers.some((line) => line.includes('/attribute'))).toBe(false);
         expect(answers.some((line) => line.includes('Usage:'))).toBe(true);

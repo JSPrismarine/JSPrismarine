@@ -182,7 +182,7 @@ export const registerServerCommands = (registry: CommandRegistry<CommandSource>)
                 command((context) => {
                     const current = source(context);
                     const lines = current.host.server.usage(undefined, current);
-                    for (const line of lines) current.sendFeedback(line);
+                    for (const line of lines) current.sendRichFeedback(line);
                     return lines.length;
                 })
             )
@@ -191,7 +191,7 @@ export const registerServerCommands = (registry: CommandRegistry<CommandSource>)
                     command((context) => {
                         const current = source(context);
                         const lines = current.host.server.usage(value(context, 'command'), current);
-                        for (const line of lines) current.sendFeedback(line);
+                        for (const line of lines) current.sendRichFeedback(line);
                         return lines.length;
                     })
                 )

@@ -1,3 +1,6 @@
+import { toBedrockText } from '@jsprismarine/text/bedrock';
+import type { TextComponent } from '@jsprismarine/text/component';
+import { plainTextOf } from '@jsprismarine/text/component';
 import { testKernel } from '../testing/kernel.test.helper';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -446,7 +449,9 @@ describe('command', () => {
             expect(wordsOf('say', '<message>')).toEqual(['rest']);
             // A list capped like /help's says so, exactly where /help says more forms exist.
             for (const command of reference) {
-                const helpCapped = commandManager.usageLines(command.name).some((line) => line.includes('More forms'));
+                const helpCapped = commandManager
+                    .usageLines(command.name)
+                    .some((line) => plainTextOf(line).includes('More forms'));
                 expect(command.moreUsage === true, command.name).toBe(helpCapped);
             }
         });
@@ -871,6 +876,9 @@ describe('command', () => {
                         getServer: () => server,
                         sendMessage: async (message: string) => {
                             received.push(message);
+                        },
+                        sendText: async (text: TextComponent) => {
+                            received.push(toBedrockText(text));
                         }
                     },
                     { ...body, runtimeId: 1n, uuid: UUID.fromString(ownerUuid) }
@@ -1000,7 +1008,7 @@ describe('command', () => {
 
                 // The console, which asks with no player, still sees every command.
                 const everything = commandManager.usageLines('op');
-                expect(everything.some((line) => line.startsWith('§6/op'))).toBe(true);
+                expect(everything.some((line) => plainTextOf(line).startsWith('/op'))).toBe(true);
             });
         });
     });
