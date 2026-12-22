@@ -189,7 +189,13 @@ describe('dragon-respawn', { tags: ['real-data'] }, () => {
             await player.input();
             await useItemOn(jsp, player, rim, (end.loadedBlockRuntimeIdAt(rim.x, rim.y, rim.z) ?? 0) >>> 0);
         }
-        expect(fight().respawnStage, 'four crystals on the rim never started the respawn').toBeDefined();
+        // The placements are inputs; the fight only sees the four crystals once the client
+        // has processed the last of them.
+        await jsp.until(
+            () => fight().respawnStage !== undefined,
+            'four crystals on the rim never started the respawn',
+            1_200
+        );
 
         await jsp.untilJava(() => fight().respawnStage === undefined, 'the respawn never finished', 1_200);
         expect(fight().dragonKilled).toBe(false);
