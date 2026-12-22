@@ -115,6 +115,8 @@ export class ChunkView {
      * settles.
      */
     private readonly changedInFlight = new Set<number>();
+    /** Chunks handed to the edition's wire and not settled yet, by hash. */
+    private readonly onWire = new Set<number>();
     private currentEpoch = 0;
 
     /**
@@ -137,6 +139,19 @@ export class ChunkView {
      */
     public isSending(x: number, z: number): boolean {
         return this.loading.has(Chunk.packXZ(x, z)) && !this.sender.has(x, z);
+    }
+
+    /** Records that a chunk is being written to the client as it is now. */
+    public writing(x: number, z: number): void {
+        this.onWire.add(Chunk.packXZ(x, z));
+    }
+
+    /**
+     * Whether a packet sent now reaches a client that has the chunk: it holds it, or the chunk was
+     * already written and goes out first.
+     */
+    public reaches(x: number, z: number): boolean {
+        return this.holds(x, z) || this.onWire.has(Chunk.packXZ(x, z));
     }
 
     /** Whether any chunk is queued or on its way, which the spawn and a respawn's answer wait for. */
@@ -250,6 +265,7 @@ export class ChunkView {
     public settle(x: number, z: number, kept: boolean, inView: (x: number, z: number) => boolean): void {
         const hash = Chunk.packXZ(x, z);
         const changed = this.changedInFlight.delete(hash);
+        this.onWire.delete(hash);
         if (kept) {
             this.loaded.set(hash, { x, z });
             this.loading.delete(hash);
@@ -271,6 +287,7 @@ export class ChunkView {
      */
     public retry(x: number, z: number, inView: (x: number, z: number) => boolean): void {
         const hash = Chunk.packXZ(x, z);
+        this.onWire.delete(hash);
         if (this.sender.has(x, z)) return;
         // Queued again below, it is read as it is then.
         this.changedInFlight.delete(hash);
@@ -313,6 +330,7 @@ export class ChunkView {
         this.loading.clear();
         this.failedSends.clear();
         this.changedInFlight.clear();
+        this.onWire.clear();
         this.sender.clear();
     }
 }

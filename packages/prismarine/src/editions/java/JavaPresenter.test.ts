@@ -828,6 +828,67 @@ describe('JavaPresenter', () => {
         expect(sent.at(-1)?.value).toEqual({ batchSize: 2 });
     });
 
+    /** A presenter whose chunks leave only when the test lets each one go. */
+    const heldChunks = () => {
+        const sent: { name: string; value: unknown }[] = [];
+        const chunks: PromiseWithResolvers<void>[] = [];
+        const java = new JavaPresenter((definition, value) => {
+            sent.push({ name: definition.name, value });
+            if (definition.name !== 'Chunk Data and Update Light') return;
+            const leaving = Promise.withResolvers<void>();
+            chunks.push(leaving);
+            return leaving.promise;
+        }, 7n);
+        const session = stub<PlayerSession>({
+            getWorld: () => stub<World>({ getSystems: () => stub<WorldSystems>({ getSectionLight: () => undefined }) })
+        });
+        const batch = [new Chunk(1, 2), new Chunk(0, 2)].map((chunk) => java.chunkWire.prepare(chunk));
+        return { sent, chunks, java, session, batch };
+    };
+
+    it('reports a chunk sent once it has left, and finishes no batch a chunk failed in', async () => {
+        const { sent, chunks, java, session, batch } = heldChunks();
+        const sentChunks: number[] = [];
+
+        const sending = java.chunkWire.send(batch, session, {
+            stillCurrent: () => true,
+            sending: () => {},
+            sent: (index) => void sentChunks.push(index)
+        });
+        // The second is not written while the first waits.
+        expect([chunks.length, sentChunks]).toEqual([1, []]);
+        chunks[0]?.resolve();
+        await chunks[0]?.promise;
+        await Promise.resolve();
+        expect([chunks.length, sentChunks]).toEqual([2, [0]]);
+        chunks[1]?.reject(new Error('zlib failed'));
+
+        await expect(sending).rejects.toThrow('zlib failed');
+        expect(sentChunks).toEqual([0]);
+        expect(sent.map(({ name }) => name)).not.toContain('Chunk Batch Finished');
+    });
+
+    it('stops a batch at a change of world, and finishes it with the chunks it sent', async () => {
+        const { sent, chunks, java, session, batch } = heldChunks();
+        let current = true;
+
+        const sending = java.chunkWire.send(batch, session, {
+            stillCurrent: () => current,
+            sending: () => {},
+            sent: () => {}
+        });
+        current = false;
+        chunks[0]?.resolve();
+        await sending;
+
+        expect(sent.map(({ name }) => name)).toEqual([
+            'Chunk Batch Start',
+            'Chunk Data and Update Light',
+            'Chunk Batch Finished'
+        ]);
+        expect(sent.at(-1)?.value).toEqual({ batchSize: 1 });
+    });
+
     it('takes a move between two worlds of one dimension through another, so the client drops the chunks it holds', async () => {
         const { sent, java } = presenter();
 

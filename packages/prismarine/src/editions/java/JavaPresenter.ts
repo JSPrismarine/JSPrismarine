@@ -859,8 +859,11 @@ export const javaSkinPartsOf = (
     };
 };
 
-/** Sends one Java packet to the session's client. */
-export type JavaSend = <D extends JavaPacketDefinition>(definition: D, value: JavaPayload<D>) => void;
+/**
+ * Sends one Java packet to the session's client. A packet that waits behind a chunk still being
+ * compressed returns a promise for when it is handed to the transport.
+ */
+export type JavaSend = <D extends JavaPacketDefinition>(definition: D, value: JavaPayload<D>) => Promise<void> | void;
 
 /**
  * A player's flying speed, which Bedrock's abilities send too.
@@ -1168,7 +1171,8 @@ export class JavaPresenter implements SessionPresenter {
     /**
      * Chunks as vanilla sends them: `Set Center Chunk` when the view moves, and each batch between
      * `Chunk Batch Start` and `Chunk Batch Finished`, with the light the server's light engine
-     * keeps. The session decides which chunks, and when.
+     * keeps. Each chunk is written once the one before it was handed to the transport, so at most
+     * one waits uncompressed. The session decides which chunks, and when.
      */
     public readonly chunkWire: ChunkWire = {
         // Written when it is sent, from the column as it is then, so a queued chunk keeps only an
@@ -1186,12 +1190,16 @@ export class JavaPresenter implements SessionPresenter {
                 block: (chunkX, sectionY, chunkZ) => systems.getSectionLight('block', chunkX, sectionY, chunkZ)
             };
             this.send(ChunkBatchStart, {});
+            let batchSize = 0;
             for (const [index, { chunk }] of chunks.entries()) {
+                // The client answers a batch cut short by a change of world too.
+                if (!progress.stillCurrent()) break;
                 progress.sending(index);
-                this.send(LevelChunkWithLight, this.columns.columnOf(chunk, light));
+                await this.send(LevelChunkWithLight, this.columns.columnOf(chunk, light));
                 progress.sent(index);
+                batchSize += 1;
             }
-            this.send(ChunkBatchFinished, { batchSize: chunks.length });
+            this.send(ChunkBatchFinished, { batchSize });
             this.chunkPace.batchSent();
         },
         forget: async (chunks) => {

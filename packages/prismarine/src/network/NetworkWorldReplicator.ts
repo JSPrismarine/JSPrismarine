@@ -918,8 +918,9 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         const dimension = this.world.getDimension();
         const sends: Promise<void>[] = [];
         for (const { chunkX, chunkZ, sky, block } of changes) {
-            // A chunk the client has not been sent yet carries its light when it is.
-            const viewers = others.filter((session) => session.holdsChunk(chunkX, chunkZ));
+            // A chunk not written yet carries its light when it is; one already written but still
+            // being compressed goes out ahead of this.
+            const viewers = others.filter((session) => session.reachesChunk(chunkX, chunkZ));
             if (viewers.length === 0) continue;
             const read = (layer: 'sky' | 'block', sections: ReadonlySet<number>) =>
                 new Map(

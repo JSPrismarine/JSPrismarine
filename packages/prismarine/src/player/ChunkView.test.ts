@@ -74,3 +74,30 @@ describe('ChunkView.resend', () => {
         expect([view.sender.has(1, 0), view.isLoading()]).toEqual([false, false]);
     });
 });
+
+describe('ChunkView.reaches', () => {
+    it('counts a chunk from when it is written, through its send, and not one still being produced', () => {
+        const view = sendingOrigin();
+        expect(view.reaches(0, 0)).toBe(false);
+
+        view.writing(0, 0);
+        expect([view.reaches(0, 0), view.holds(0, 0)]).toEqual([true, false]);
+
+        view.settle(0, 0, true, everywhere);
+        expect(view.reaches(0, 0)).toBe(true);
+    });
+
+    it('forgets a written chunk whose send failed, whose client dropped it, or whose world was left', () => {
+        const ends: ((view: ChunkView) => void)[] = [
+            (view) => view.retry(0, 0, everywhere),
+            (view) => view.settle(0, 0, false, everywhere),
+            (view) => view.clear()
+        ];
+        for (const end of ends) {
+            const view = sendingOrigin();
+            view.writing(0, 0);
+            end(view);
+            expect(view.reaches(0, 0)).toBe(false);
+        }
+    });
+});
