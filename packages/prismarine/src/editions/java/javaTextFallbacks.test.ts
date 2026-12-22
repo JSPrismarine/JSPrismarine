@@ -19,6 +19,30 @@ describe('withAddonFallbacks', () => {
         });
     });
 
+    it('reaches a component inside the parts and the hover, and keeps the style', () => {
+        const name = { translate: 'example.name' };
+        const click_event = { action: 'run_command', command: '/lamp' } as const;
+
+        expect(
+            withAddonFallbacks(
+                {
+                    text: '> ',
+                    color: 'red',
+                    click_event,
+                    hover_event: { action: 'show_text', value: name },
+                    extra: [name]
+                },
+                textOf
+            )
+        ).toEqual({
+            text: '> ',
+            color: 'red',
+            click_event,
+            hover_event: { action: 'show_text', value: { ...name, fallback: 'Lamp' } },
+            extra: [{ ...name, fallback: 'Lamp' }]
+        });
+    });
+
     it("leaves plain text, Java's own keys and a fallback already given as they are", () => {
         expect(withAddonFallbacks('Hi', textOf)).toBe('Hi');
         expect(withAddonFallbacks({ translate: 'chat.type.text', with: ['a'] }, textOf)).toEqual({

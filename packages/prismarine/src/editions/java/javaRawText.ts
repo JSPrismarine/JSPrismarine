@@ -4,6 +4,8 @@
  */
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 
+import { fromRawMessage } from '@jsprismarine/text/bedrock';
+
 import { isRecord } from '../../utils/isRecord';
 
 /**
@@ -18,6 +20,23 @@ export const javaRawTextOf = (raw: string): JavaText => {
         const parsed: unknown = JSON.parse(raw);
         const text = javaRawTextValueOf(parsed);
         if (text !== undefined) return text;
+    } catch {
+        // Not JSON after all; it is shown as written.
+    }
+    return raw;
+};
+
+/**
+ * A `rawtext` object as a line of chat, with the colors and formats its `§` codes have on Bedrock.
+ * Text that is not such an object is shown as written.
+ * @param raw - The object as JSON, a command's argument, which is parsed for its text and never run.
+ * @returns The text.
+ */
+export const javaRawMessageOf = (raw: string): JavaText => {
+    try {
+        // A command's argument, parsed for its text and never run.
+        const parsed: unknown = JSON.parse(raw);
+        if (isRecord(parsed) && Array.isArray(parsed.rawtext)) return fromRawMessage(parsed);
     } catch {
         // Not JSON after all; it is shown as written.
     }

@@ -12,6 +12,7 @@
  * the transport has taken them, the way `PlayerSession`'s sends always have, so a caller in the
  * input step can hand that promise to the step's outputs.
  */
+import type { TextComponent } from '@jsprismarine/text/component';
 import type { TitleInstruction } from '@jsprismarine/commands';
 import type { Vector3 } from '@jsprismarine/math';
 import type { Weather } from '@jsprismarine/engine-systems';
@@ -55,9 +56,11 @@ import type { RecipeBook } from '../../input/Intent';
  *
  * `raw` is a line the server already formatted. `chat` is a player's own message, which the client
  * draws with its author. `translation` is a key the client looks up. `rawText` is a JSON text object
- * the client renders itself, the one `/tellraw` takes.
+ * the client renders itself, the one `/tellraw` takes. `packLine` is a line a behavior pack wrote,
+ * whose `§` codes mean what they mean on Bedrock.
  */
-export type MessageKind = 'raw' | 'chat' | 'translation' | 'system' | 'announcement' | 'whisper' | 'rawText';
+export type MessageKind =
+    'raw' | 'chat' | 'translation' | 'system' | 'announcement' | 'whisper' | 'rawText' | 'packLine';
 
 /**
  * What produced a player's movement: `normal` movement, a `respawn`, a `teleport`, or a turn of the
@@ -1399,6 +1402,13 @@ export interface SessionPresenter {
      * @param message - The message, which the session has checked is not empty.
      */
     sendMessage(message: ShownMessage): Promise<void>;
+
+    /**
+     * Shows the client a line of chat with clicks and hovers, as far as its edition has them.
+     *
+     * @param text - The text, whose fields the caller has checked when it came from outside.
+     */
+    sendText(text: TextComponent): Promise<void>;
 
     /**
      * Tells the player why a bed would not take it, or that someone else lies in it.

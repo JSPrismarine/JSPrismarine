@@ -1,3 +1,4 @@
+import type { TextComponent } from '@jsprismarine/text/component';
 import type { SelectorDialect } from '@jsprismarine/commands/selector';
 import type { GenerationPriority } from '@jsprismarine/chunkgen';
 import { CombatTracker } from './combatTracker';
@@ -2897,6 +2898,14 @@ export default class PlayerSession {
             xuid,
             ...(sender === undefined ? {} : { sender })
         });
+    }
+
+    /**
+     * Sends a line of chat with clicks and hovers, as far as the client's edition has them.
+     * @param text - The text.
+     */
+    public async sendText(text: TextComponent): Promise<void> {
+        await this.presenter.sendText(text);
     }
 
     /**

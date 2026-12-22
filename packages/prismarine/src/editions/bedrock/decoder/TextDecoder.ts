@@ -1,7 +1,7 @@
 import { TextPacketType } from '@jsprismarine/protocol';
 import type TextPacket from '@jsprismarine/protocol/bedrock/packet/TextPacket';
 
-import { isAllowedChatCharacter } from '../../../chat/chatCharacters';
+import { isAllowedChatCharacter } from '@jsprismarine/text/chatCharacters';
 import type { Intent } from '../../../input/Intent';
 import type { DecodeView } from './DecodeView';
 import type { PacketDecoder } from './PacketDecoder';

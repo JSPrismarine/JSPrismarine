@@ -106,6 +106,14 @@ describe('javaTextOf', () => {
         expect(javaTextOf(message({ kind: 'rawText', message: '{"rawtext":[{"text":"a"},{"text":"b"}]}' }))).toBe('ab');
         expect(javaTextOf(message({ kind: 'rawText', message: 'not json' }))).toBe('not json');
         expect(javaTextOf(message({ kind: 'system' }))).toBe('hello');
+        // Bedrock's §m is a color, where Java's strikes the text through.
+        expect(javaTextOf(message({ kind: 'packLine', message: '§mhi' }))).toEqual({ text: 'hi', color: '#ee222c' });
+        // A player's chat is never read as formatting or as a component.
+        const typed = '{"text":"x","click_event":{"action":"run_command","command":"/op me"}}';
+        expect(javaTextOf(message({ kind: 'chat', sourceName: 'Steve', message: typed }))).toEqual({
+            translate: 'chat.type.text',
+            with: ['Steve', typed]
+        });
     });
 });
 

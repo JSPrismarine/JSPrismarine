@@ -1,6 +1,6 @@
 import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 
-import { isAllowedChatCharacter } from '../../chat/chatCharacters';
+import { isAllowedChatCharacter } from '@jsprismarine/text/chatCharacters';
 import { showAnvilResult } from '../../enchantment/anvil';
 import type { InputContext } from '../../player/context/HandlerContext';
 import type { Intent } from '../Intent';

@@ -147,8 +147,13 @@ export const startLevelScripts = async (
                         spawned: actors.actorOf(String(session.getRuntimeId())) !== undefined,
                         sendMessage: (message) =>
                             void session
-                                .sendMessage(message)
+                                .sendMessage(
+                                    typeof message === 'string'
+                                        ? { message, kind: 'packLine' }
+                                        : { message: JSON.stringify(message), kind: 'rawText' }
+                                )
                                 .catch((error: unknown) => server.getLogger().error(error)),
+                        sendText: (text) => session.released(session.sendText(text)),
                         // Each edition's presenter shows the form its own way: Java's as a dialog.
                         showForm: (formId, json) => session.released(session.presenter.showForm(formId, json)),
                         closeForms: () => session.released(session.presenter.closeForms()),
