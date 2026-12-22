@@ -431,10 +431,15 @@ export const ProtocolWireErrors = defineErrors('protocol/wire', {
      */
     JavaLayoutNotImplemented: 'This server does not read or write the {name} layout of Java Edition {release}',
     /**
-     * A Java Edition client sent a text component that is not plain text, which the server does
-     * not read yet. The connection is dropped.
+     * A Java Edition peer sent a text component holding a kind of NBT tag no text component this
+     * server reads is made of, such as a number. The connection is dropped.
      */
-    JavaTextComponentNotString: 'A text component with NBT tag {tag} is not plain text',
+    JavaTextComponentNotString: 'A text component cannot hold NBT tag {tag}',
+    /**
+     * A Java Edition peer sent a text component nested deeper than vanilla reads. The connection is
+     * dropped.
+     */
+    JavaTextComponentTooDeep: 'A text component nests deeper than {limit} levels',
     /**
      * A registry entry carried its data, which this server does not read: it lists only entries of
      * packs the client has. Seen when reading another server's configuration without the known

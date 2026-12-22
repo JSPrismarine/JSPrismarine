@@ -281,12 +281,21 @@ differently than this server reads it, is the usual cause.
 
 ## `PROTOCOL_JAVA_TEXT_COMPONENT_NOT_STRING`
 
-`A text component with NBT tag {tag} is not plain text`
+`A text component cannot hold NBT tag {tag}`
 
 Thrown as `ProtocolWireErrors.JavaTextComponentNotString`, which extends `Error`.
 
-A Java Edition client sent a text component that is not plain text, which the server does
-not read yet. The connection is dropped.
+A Java Edition peer sent a text component holding a kind of NBT tag no text component this
+server reads is made of, such as a number. The connection is dropped.
+
+## `PROTOCOL_JAVA_TEXT_COMPONENT_TOO_DEEP`
+
+`A text component nests deeper than {limit} levels`
+
+Thrown as `ProtocolWireErrors.JavaTextComponentTooDeep`, which extends `Error`.
+
+A Java Edition peer sent a text component nested deeper than vanilla reads. The connection is
+dropped.
 
 ## `PROTOCOL_JAVA_VELOCITY_NOT_AT_REST`
 
