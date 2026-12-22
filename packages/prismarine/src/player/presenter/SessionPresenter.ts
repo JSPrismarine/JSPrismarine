@@ -660,7 +660,7 @@ export interface ShownBossBar {
      */
     readonly actorUniqueId?: bigint;
     /** The title above the bar. */
-    readonly title: string;
+    readonly title: TextComponent;
     /** How full the bar is, 0 to 1. */
     readonly progress: number;
     readonly color: ShownBossBarColor;

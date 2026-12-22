@@ -449,8 +449,8 @@ const TRANSLATION_KEY = /^(?=.*[a-z])[a-z0-9_]+(?:\.[a-z0-9_]+)+$/;
  * @param title - The title.
  * @returns The text.
  */
-export const javaBossBarTitleOf = (title: string): JavaText =>
-    TRANSLATION_KEY.test(title) ? { translate: title } : title;
+export const javaBossBarTitleOf = (title: TextComponent): JavaText =>
+    typeof title === 'string' && TRANSLATION_KEY.test(title) ? { translate: title } : title;
 
 /**
  * A boss bar change as Java's `Boss Event` operation. The bar carries no flags: it neither darkens
@@ -1041,7 +1041,9 @@ export const sendJavaTitle = (
             send(SetTitlesAnimation, { fadeIn: title.fadeIn, stay: title.stay, fadeOut: title.fadeOut });
             return;
     }
-    const text = fill(title.raw === true ? javaRawTextOf(title.text) : title.text);
+    const value =
+        typeof title.text === 'string' ? (title.raw === true ? javaRawTextOf(title.text) : title.text) : title.text;
+    const text = fill(value);
     if (title.kind === 'title') send(SetTitleText, { text });
     else if (title.kind === 'subtitle') send(SetSubtitleText, { text });
     else send(SetActionBarText, { text });
