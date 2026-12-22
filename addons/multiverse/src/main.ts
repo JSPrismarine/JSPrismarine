@@ -13,8 +13,10 @@ import type { Action, Config, GameModeName, World } from './worlds.ts';
 import {
     ACTIONS,
     PLAYER_ACTIONS,
+    arrivalGameMode,
     configFile,
     displayName,
+    gameModeToRemember,
     isAction,
     modify,
     readConfig,
@@ -28,6 +30,12 @@ type LevelInfo = import('@jsprismarine/server').LevelInfo;
 const LOG = '[Multiverse]';
 /** What `/mv` answers where the server has no levels to manage. */
 const NEEDS_JSPRISMARINE = 'Multiverse manages the levels of a JSPrismarine server, 0.25.0 or newer.';
+
+/**
+ * The player's dynamic property that holds the game mode they were changed to in this level. The
+ * server keeps a player's dynamic properties in their record of each level, so each level has its own.
+ */
+const GAME_MODE_PROPERTY = 'multiverse:gamemode';
 
 /** Each game mode of the config file as the Script API names it. */
 const GAME_MODE: Readonly<Record<GameModeName, GameMode>> = {
@@ -47,6 +55,8 @@ let config: Config = readConfig(undefined);
 let rawConfig: unknown;
 /** The players who died in this level, by player id, until they respawn. */
 const diedHere = new Set<string>();
+/** The players this level's game mode was put on as they arrived, by player id, until they leave. */
+const arrivedHere = new Set<string>();
 
 /** Whether an entity is a player. */
 const isPlayer = (entity: Entity | undefined): entity is Player => entity?.typeId === 'minecraft:player';
@@ -67,12 +77,19 @@ const levelNamed = (server: Jsprismarine, name: string): LevelInfo | undefined =
     );
 };
 
-/** Puts this level's game mode on a player who is not an operator. */
+/** Puts a player in the game mode they were changed to in this level, or else in the level's. */
 const applyGameMode = (server: Jsprismarine, player: Player): void => {
-    if (isOperator(player)) return;
-    const mode = worldRules(config, server.levels.current).gamemode;
+    const rules = worldRules(config, server.levels.current);
+    const remembered = player.getDynamicProperty(GAME_MODE_PROPERTY);
+    const mode = arrivalGameMode(rules, remembered);
+    // A mode the level sets by now is no longer the player's own, so they follow the level again.
+    if (remembered !== undefined && remembered === rules.gamemode) player.setDynamicProperty(GAME_MODE_PROPERTY);
     if (mode !== undefined && player.getGameMode() !== GAME_MODE[mode]) player.setGameMode(GAME_MODE[mode]);
 };
+
+/** Remembers a player's game mode in this level when it is not the level's, and forgets the last one when it is. */
+const rememberGameMode = (server: Jsprismarine, player: Player, mode: string): void =>
+    player.setDynamicProperty(GAME_MODE_PROPERTY, gameModeToRemember(worldRules(config, server.levels.current), mode));
 
 /** Tells whoever ran a command how an operation that finished later went: a player in chat, the console in the log. */
 const tell = (player: Player | undefined, message: string): void => {
@@ -100,11 +117,27 @@ const applyConfig = (value: unknown): void => {
     for (const problem of config.problems) console.warn(`${LOG} addons/multiverse.config.json: ${problem}.`);
 };
 
+/** Takes a changed config file in, and puts the players here in this level's game mode when that changed. */
+const changeConfig = (server: Jsprismarine, value: unknown): void => {
+    const level = server.levels.current;
+    const before = worldRules(config, level).gamemode;
+    if (worldRules(readConfig(value), level).gamemode === before) {
+        applyConfig(value);
+        return;
+    }
+    const players = world.getAllPlayers();
+    // A mode changed in this tick has its event still to come, so it is remembered by the old rule first.
+    for (const player of players)
+        if (arrivedHere.has(player.id)) rememberGameMode(server, player, player.getGameMode());
+    applyConfig(value);
+    for (const player of players) applyGameMode(server, player);
+};
+
 /** Writes one world's rules, and takes the file in without waiting for its watch. */
 const writeWorld = (server: Jsprismarine, level: LevelInfo, rules: World): void => {
     const file = configFile(rawConfig, new Map(config.worlds).set(level.id, rules));
     server.config.write(file);
-    applyConfig(file);
+    changeConfig(server, file);
 };
 
 const success = (message: string): CustomCommandResult => ({ status: CustomCommandStatus.Success, message });
@@ -325,11 +358,7 @@ const modifyCommand = (
     if (level === undefined) return failure(`There is no world ${name}. /mv list shows the worlds.`);
     const result = modify(worldRules(config, level), property, value, (each) => levelNamed(server, each));
     if (!result.ok) return failure(result.reason);
-    system.run(() => {
-        writeWorld(server, level, result.world);
-        if (level.id === server.levels.current.id)
-            for (const player of world.getAllPlayers()) applyGameMode(server, player);
-    });
+    system.run(() => writeWorld(server, level, result.world));
     return success(`Set ${property.toLowerCase()} of ${level.name} to ${value}.`);
 };
 
@@ -417,6 +446,7 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
     // A player who joins the server or arrives from another level spawns here for the first time.
     if (initialSpawn) {
         applyGameMode(server, player);
+        arrivedHere.add(player.id);
         return;
     }
     if (!diedHere.delete(player.id) || player.getSpawnPoint() !== undefined) return;
@@ -425,8 +455,15 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
     if (level?.attached === true) sendTo(server, player, level);
 });
 
+// `applyGameMode` raises this too, and what it sets is what is remembered already.
+world.afterEvents.playerGameModeChange.subscribe(({ player, toGameMode }) => {
+    if (jsp === undefined || !player.isValid) return;
+    rememberGameMode(jsp, player, toGameMode);
+});
+
 world.afterEvents.playerLeave.subscribe(({ playerId }) => {
     diedHere.delete(playerId);
+    arrivedHere.delete(playerId);
 });
 
 // Neither module is in the manifest, and both load with import(): Bedrock Dedicated Server refuses
@@ -437,7 +474,7 @@ import('@jsprismarine/server').then(
         if (!('config' in server) || !('levels' in server)) return;
         jsp = server;
         applyConfig(server.config.value);
-        server.config.afterEvents.change.subscribe(({ value }) => applyConfig(value));
+        server.config.afterEvents.change.subscribe(({ value }) => changeConfig(server, value));
     },
     () => {}
 );

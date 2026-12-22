@@ -154,12 +154,60 @@ describe.skipIf(!scriptHostAvailable())('the Multiverse addon', () => {
         expect(mv(['list'])?.message).toContain('skyblock: 0 online');
     });
 
-    it("puts a player who is not an operator in the world's game mode when they arrive", () => {
+    it("puts a player in the world's game mode when they arrive", () => {
         const { world, tick } = start({ worlds: { [LOBBY]: { gamemode: 'creative' } } });
         const alex = world.join('Alex');
         tick(2);
 
         expect(world.entity(alex)?.gameMode).toBe('Creative');
+    });
+
+    it("keeps a player's changed game mode over the world's until they are changed back to it", () => {
+        const { world, mv, steve, tick } = start({ worlds: { [LOBBY]: { gamemode: 'creative' } } });
+        /** Changes Steve's mode as the server does, which raises the event the double does not. */
+        const change = (toGameMode: 'Survival' | 'Creative') => {
+            const player = { entity: { id: steve, typeId: 'minecraft:player' } };
+            const fromGameMode = world.entity(steve)?.gameMode ?? 'Survival';
+            world.setGameMode(steve, toGameMode);
+            world.raise({ event: 'PlayerGameModeChangeAfterEvent', fields: { player, fromGameMode, toGameMode } });
+        };
+        /** Sets the world's mode, which puts every player in the world in theirs. */
+        const modify = (mode: string) => {
+            mv(['modify', 'lobby', 'gamemode', mode]);
+            tick(2);
+            return world.entity(steve)?.gameMode;
+        };
+        tick(2);
+
+        change('Survival');
+        // In the same tick as the change, whose event the scripts have yet to hear.
+        expect(modify('adventure')).toBe('Survival');
+        expect(modify('creative')).toBe('Survival');
+
+        change('Creative');
+        tick(2);
+        expect(modify('adventure')).toBe('Adventure');
+    });
+
+    it("forgets a player's changed game mode once the world's becomes the same", () => {
+        const { world, mv, steve, tick } = start({ worlds: { [LOBBY]: { gamemode: 'creative' } } });
+        tick(2);
+        world.setGameMode(steve, 'Survival');
+        for (const mode of ['survival', 'adventure']) {
+            mv(['modify', 'lobby', 'gamemode', mode]);
+            tick(2);
+        }
+
+        expect(world.entity(steve)?.gameMode).toBe('Adventure');
+    });
+
+    it('puts the players here in a game mode written to the file by hand or from another world', () => {
+        const { world, store, pack, steve, tick } = start({ worlds: { [LOBBY]: { gamemode: 'creative' } } });
+        tick(2);
+        store.changedOnDisk(pack, { worlds: { [LOBBY]: { gamemode: 'adventure' } } });
+        tick(2);
+
+        expect(world.entity(steve)?.gameMode).toBe('Adventure');
     });
 
     it('keys a rule by the level UUID, and keeps what else the file holds', () => {

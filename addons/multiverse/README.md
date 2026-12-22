@@ -41,7 +41,7 @@ and operators and the console also
 it, or the console's log, hears when it is done.
 
 A hidden world is left out of `/mv list` for players, and only operators can enter it. The player
-limit and the game mode bind players who are not operators.
+limit binds players who are not operators.
 
 ## Rules
 
@@ -58,7 +58,11 @@ limit and the game mode bind players who are not operators.
 <!-- /fact -->
 
 - `gamemode` is the mode a player is put in when they join the server in the world or arrive
-  there.
+  there, operators included. When a player's mode is changed in the world, as with `/gamemode`,
+  Multiverse remembers the new mode for that player in that world and puts them back in it on
+  every return, after a restart and after `/mv modify` too. Changing them back to the world's
+  mode, or the world's mode to theirs, makes them follow the world again. A new `gamemode` also
+  reaches the players already in the world.
 - `playerlimit` caps how many players `/mv tp` lets in.
 - `respawnworld` is the world a player who dies in this one respawns in, at its spawn, when they
   have no bed or respawn anchor. Without it they respawn in the world they died in.

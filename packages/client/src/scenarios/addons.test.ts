@@ -15,7 +15,7 @@
  * `JSP_SCRIPT_HOST_REQUIRE=1` asks for a failure instead, as CI does on Linux x64.
  */
 import { Vector3 } from '@jsprismarine/math';
-import { PlayerRespawnState } from '@jsprismarine/minecraft';
+import { Gametype, PlayerRespawnState } from '@jsprismarine/minecraft';
 import {
     BossEventPacket,
     BossEventUpdateType,
@@ -202,6 +202,68 @@ describe('multiverse', () => {
             if (attached()) {
                 await jsp.command(`mv unload ${WORLD}`);
                 await jsp.until(() => !attached(), `/mv unload never closed ${WORLD}`, 400);
+            }
+            await jsp.tick();
+        }
+    });
+
+    it("puts an operator in each world's game mode, and remembers a change per world and after a rejoin", async (context) => {
+        requireScripts(context);
+        const name = 'Moder';
+        const world = 'e2e_modes';
+        const attached = (): boolean => jsp.server.getWorldManager().getLevel(world) !== undefined;
+        let player = await joinOperator(name);
+
+        /** Waits until the player is in a world and a game mode there. */
+        const isIn = async (level: string, mode: Gametype): Promise<void> => {
+            await jsp.until(
+                () => {
+                    const session = player.session();
+                    return (
+                        session?.getWorld().getLevel().name === level &&
+                        player.world.getGamemode() === mode &&
+                        player.client.getDimensionChange().getPending() === null
+                    );
+                },
+                `the player was never in ${level} in game mode ${mode}`,
+                400
+            );
+        };
+
+        try {
+            await jsp.command(`mv create ${world} minecraft:flat 1`);
+            await jsp.until(attached, `/mv create never created ${world}`, 400);
+            await jsp.command(`mv modify ${world} gamemode creative`);
+            await jsp.command(`mv modify ${ENTRY} gamemode survival`);
+            await jsp.tick(5);
+
+            await player.runCommand(`mv tp ${world}`);
+            await isIn(world, Gametype.CREATIVE);
+            await jsp.tick(20);
+            await player.runCommand('gamemode adventure');
+            await isIn(world, Gametype.ADVENTURE);
+            await jsp.tick(20);
+
+            // The change belongs to the world it was made in.
+            await player.runCommand(`mv tp ${ENTRY}`);
+            await isIn(ENTRY, Gametype.SURVIVAL);
+            await jsp.tick(20);
+            await player.runCommand(`mv tp ${world}`);
+            await jsp.until(() => player.session()?.getWorld().getLevel().name === world, 'never came back', 400);
+            // Long enough for the scripts to have put the world's mode on the player, were it not remembered.
+            await jsp.tick(20);
+            await isIn(world, Gametype.ADVENTURE);
+
+            await leaveAndWait(jsp, player);
+            player = await jsp.join(name);
+            await jsp.tick(20);
+            await isIn(world, Gametype.ADVENTURE);
+        } finally {
+            player.leave();
+            await jsp.command(`mv modify ${ENTRY} gamemode none`);
+            if (attached()) {
+                await jsp.command(`mv unload ${world}`);
+                await jsp.until(() => !attached(), `/mv unload never closed ${world}`, 400);
             }
             await jsp.tick();
         }
