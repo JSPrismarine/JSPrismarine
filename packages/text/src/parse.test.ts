@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+
+import { parseTextComponent } from './parse';
+
+const click = (click_event: unknown) => () => parseTextComponent({ text: 'x', click_event });
+
+describe('parseTextComponent', () => {
+    it('reads strings, styles, events and nested parts as they are', () => {
+        const component = {
+            translate: 'chat.type.text',
+            with: ['Steve', { text: 'hi', color: '#12AB34', bold: true }],
+            fallback: '<%s> %s',
+            insertion: 'Steve',
+            click_event: { action: 'suggest_command', command: '/tell Steve ' },
+            hover_event: { action: 'show_text', value: { text: 'A player', color: 'gray' } },
+            extra: ['!']
+        };
+
+        expect(parseTextComponent('§aplain')).toBe('§aplain');
+        expect(parseTextComponent(component)).toEqual(component);
+    });
+
+    it('names the path to the field that is wrong', () => {
+        const nested = { text: '', extra: ['a', { text: 'b', hover_event: { action: 'show_text', value: 7 } }] };
+
+        expect(() => parseTextComponent(nested)).toThrow(TypeError);
+        expect(() => parseTextComponent(nested)).toThrow('component.extra[1].hover_event.value');
+        expect(() => parseTextComponent({ text: 'x', size: 'red' })).toThrow('component.size');
+        expect(() => parseTextComponent({ text: 'x', color: 'pink' })).toThrow('component.color');
+        expect(() => parseTextComponent({ text: 'x', bold: 1 })).toThrow('component.bold');
+        expect(() => parseTextComponent({})).toThrow('an object with text or translate');
+        expect(click({ action: 'open_file', path: '/etc' })).toThrow('component.click_event.action');
+    });
+
+    it.each(['https://example.com', 'http://example.com:8080/a?b=c&d=%20e#top', 'https://[2001:db8::1]/'])(
+        'takes the link %s',
+        (url) => {
+            expect(click({ action: 'open_url', url })).not.toThrow();
+        }
+    );
+
+    // Java's URI parser refuses the ones a browser would mend, and the client then disconnects.
+    it.each([
+        'javascript:alert(1)',
+        'file:///etc/passwd',
+        'https://',
+        'example.com',
+        'https://example.com/a b',
+        'https://example.com/a|b',
+        'https://example.com/%zz',
+        'https://[::1',
+        'https://[gggg::1]/'
+    ])('refuses the link %s', (url) => {
+        expect(click({ action: 'open_url', url })).toThrow('component.click_event.url');
+    });
+
+    it('refuses a command holding what a player cannot type', () => {
+        expect(click({ action: 'run_command', command: '/say §ahi' })).toThrow('component.click_event.command');
+        expect(click({ action: 'suggest_command', command: 'a\nb' })).toThrow('component.click_event.command');
+    });
+
+    it('measures string length in modified UTF-8 bytes, not characters', () => {
+        const max = parseTextComponent({ text: 'a'.repeat(21_846) });
+        expect(typeof max === 'string' ? max : 'text' in max ? max.text : '').toHaveLength(21_846);
+        expect(() => parseTextComponent({ text: 'a'.repeat(65_536) })).toThrow('modified UTF-8 bytes');
+        expect(() => parseTextComponent({ text: '\u0000'.repeat(32_768) })).toThrow('modified UTF-8 bytes');
+    });
+
+    it('refuses a component nested without end', () => {
+        const nested: { text: string; extra: unknown[] } = { text: '', extra: [] };
+        nested.extra.push(nested);
+
+        expect(() => parseTextComponent(nested)).toThrow('levels deep');
+    });
+});

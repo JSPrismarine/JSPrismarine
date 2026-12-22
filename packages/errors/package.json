@@ -261,6 +261,11 @@
                 "import": "./dist/structures.js",
                 "module": "./dist/structures.js"
             },
+            "./text": {
+                "types": "./dist/text.d.ts",
+                "import": "./dist/text.js",
+                "module": "./dist/text.js"
+            },
             "./worldgen": {
                 "types": "./dist/worldgen.d.ts",
                 "import": "./dist/worldgen.js",
@@ -484,6 +489,10 @@
         "./structures": {
             "jsprismarine:dist": "./dist/structures.js",
             "default": "./src/structures.ts"
+        },
+        "./text": {
+            "jsprismarine:dist": "./dist/text.js",
+            "default": "./src/text.ts"
         },
         "./worldgen": {
             "jsprismarine:dist": "./dist/worldgen.js",

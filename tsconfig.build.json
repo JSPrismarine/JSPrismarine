@@ -71,6 +71,7 @@
         { "path": "./packages/native-library/tsconfig.json" },
         { "path": "./packages/native-worldgen/tsconfig.json" },
         { "path": "./packages/java-packs/tsconfig.json" },
-        { "path": "./packages/management-protocol/tsconfig.json" }
+        { "path": "./packages/management-protocol/tsconfig.json" },
+        { "path": "./packages/text/tsconfig.json" }
     ]
 }
