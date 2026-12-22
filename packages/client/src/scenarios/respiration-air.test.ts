@@ -99,8 +99,7 @@ describe('respiration-air', { tags: ['real-data'] }, () => {
         const self = player.client.getStartGame()?.runtimeEntityId;
         let latest: number | undefined;
         player.client.on('packet', ({ packet }: DecodedPacket) => {
-            if (packet instanceof SetActorDataPacket && packet.runtimeEntityId === self)
-                latest = packet.metadata.air;
+            if (packet instanceof SetActorDataPacket && packet.runtimeEntityId === self) latest = packet.metadata.air;
         });
         return { latest: () => latest };
     };
@@ -151,7 +150,10 @@ describe('respiration-air', { tags: ['real-data'] }, () => {
             ).ran
         ).toBe(true);
         const helmet = () => player.session()?.getInventory().equipment('head');
-        await loopback.until(() => helmet()?.getName() === 'minecraft:iron_helmet', `${player.name} never wore the helmet`);
+        await loopback.until(
+            () => helmet()?.getName() === 'minecraft:iron_helmet',
+            `${player.name} never wore the helmet`
+        );
         expect(helmet()?.getEnchantments().get('minecraft:respiration')).toBe(3);
     };
 
