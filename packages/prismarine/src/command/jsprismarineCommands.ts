@@ -288,9 +288,12 @@ export const registerJsprismarineCommands = (registry: CommandRegistry<CommandSo
         lit('version').executes(
             command((context) => {
                 const current = source(context);
-                current.sendFeedback(
-                    `This server is running ${softwareLabel(true)} for Minecraft: ${describeProtocolProviders(server.getProtocolProviders(), true).join('; ')}`
-                );
+                const url = 'https://github.com/JSPrismarine/JSPrismarine';
+                current.sendRichFeedback({
+                    text: `This server is running ${softwareLabel(true)} for Minecraft: ${describeProtocolProviders(server.getProtocolProviders(), true).join('; ')}`,
+                    hover_event: { action: 'show_text', value: { text: url } },
+                    click_event: { action: 'open_url', url }
+                });
                 current.sendFeedback(
                     describeUpdateStatus(server.getKernel().get(updatesToken).status(), serverVersion())
                 );
