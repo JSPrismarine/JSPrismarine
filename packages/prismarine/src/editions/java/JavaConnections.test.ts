@@ -1214,6 +1214,28 @@ describe('JavaConnections', () => {
         expect(warned).toEqual([]);
     });
 
+    it('ignores the Login Start a client of another release sent before it read its refusal', async () => {
+        const port = await listen();
+        const disconnected = Promise.withResolvers<void>();
+        transport?.onDisconnect(() => disconnected.resolve());
+        const java = await javaClient(port);
+        const older = Math.min(...JAVA_RELEASES.map(({ protocolVersion }) => protocolVersion)) - 1;
+        java.send(Intention, handshake(ClientIntent.Login, port, older));
+
+        // 1.19.3 to 1.20.1 write a lone false after the name when the client gives no UUID.
+        const loginStart = encodeJavaPacket(NEWEST_JAVA_RELEASE, LoginStart, {
+            name: 'FourteenLetter',
+            profileId: offlineUuid('FourteenLetter')
+        });
+        java.sendPacket(Buffer.concat([loginStart.subarray(0, -16), Buffer.of(0)]));
+
+        expect(JSON.parse((await java.receive(LoginDisconnect)).reason)).toMatchObject({
+            translate: 'multiplayer.disconnect.outdated_client'
+        });
+        await disconnected.promise;
+        expect(warned).toEqual([]);
+    });
+
     it('reports a client that hangs up during its configuration as a failed join, with a link to file it', async () => {
         const port = await listen();
         const java = await configuring(port);

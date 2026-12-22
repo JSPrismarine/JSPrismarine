@@ -251,7 +251,9 @@ export class JavaConnections {
 
     private async receive(frame: Buffer, id: ConnectionId): Promise<void> {
         const connection = this.connections.get(id);
-        if (connection === undefined) return;
+        // A client writes its `Login Start` right behind its handshake, so one refused for its
+        // release has already sent it, in a layout the server may not know.
+        if (connection === undefined || connection.hungUp) return;
         /** Whether the packet was read, so a failure is the handler's rather than the client's bytes. */
         let read = false;
         try {
