@@ -357,6 +357,58 @@ describe('tps-bar', () => {
         player.leave();
         await jsp.tick();
     });
+    it('takes the bar of the world a player leaves off their screen when they move to another', async (context) => {
+        requireScripts(context);
+        const world = 'e2e_bars';
+        const attached = (): boolean => jsp.server.getWorldManager().getLevel(world) !== undefined;
+        const player = await joinOperator('BarMover');
+        decode(player.client, BossEventPacket);
+        /** The actor of each bar the client was told to show and still has. */
+        const bars = new Set<bigint>();
+        player.client.on('packet', ({ packet }: DecodedPacket) => {
+            if (!(packet instanceof BossEventPacket)) return;
+            if (packet.eventType === BossEventUpdateType.Add) bars.add(packet.targetActorId);
+            if (packet.eventType === BossEventUpdateType.Remove) bars.delete(packet.targetActorId);
+        });
+        /** Sends the player to a world and waits until its scripts have had time to redraw the bars. */
+        const visit = async (name: string): Promise<void> => {
+            await player.runCommand(`mv tp ${name}`);
+            await jsp.until(
+                () =>
+                    player.session()?.getWorld().getLevel().name === name &&
+                    player.client.getDimensionChange().getPending() === null,
+                `the player never arrived in ${name}`,
+                400
+            );
+            await jsp.tick(45);
+        };
+
+        try {
+            await jsp.command(`mv create ${world} minecraft:flat 1`);
+            // A level is listed before its Overworld has loaded, and a move there is refused until then.
+            await jsp.until(
+                () => jsp.server.getWorldManager().getLevel(world)?.loadedWorld('minecraft:overworld') !== undefined,
+                `/mv create never opened ${world}`,
+                400
+            );
+            await answers(player, 'tpsbar', 'TPS bar on.');
+            await jsp.until(() => bars.size === 1, 'the client was never shown a boss bar');
+
+            await visit(world);
+            expect(bars.size, 'the bar of the world the player left is still on screen').toBe(0);
+
+            // The choice belongs to the world it was made in, so the bar is back there, once.
+            await visit('world');
+            expect(bars.size).toBe(1);
+        } finally {
+            player.leave();
+            if (attached()) {
+                await jsp.command(`mv unload ${world}`);
+                await jsp.until(() => !attached(), `/mv unload never closed ${world}`, 400);
+            }
+            await jsp.tick();
+        }
+    });
     it('shows the TPS bar and the compass at once, each bound to an actor of its own', async (context) => {
         requireScripts(context);
         const player = await joinOperator('TwoBars');

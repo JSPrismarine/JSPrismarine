@@ -434,6 +434,13 @@ export class MemoryWorld implements ScriptWorld {
         const player = this.live.get(id);
         if (player === undefined) return;
         for (const watcher of this.leaveWatchers) watcher(id);
+        this.moveAway(id);
+    }
+
+    /** A player moves to another level: they stay connected, so only the after-event tells of it. */
+    public moveAway(id: string): void {
+        const player = this.live.get(id);
+        if (player === undefined) return;
         this.live.delete(id);
         this.committed.push({ type: 'playerLeave', playerId: id, playerName: player.name ?? '' });
     }
