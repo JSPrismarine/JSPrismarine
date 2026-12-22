@@ -5,6 +5,7 @@
  * line a player types changes the world, and a verb asserted on its own would
  * pass even if nothing routed a command to it.
  */
+import { toBedrockText } from '@jsprismarine/text/bedrock';
 import { CommandSyntaxException } from '@jsprismarine/brigadier';
 import { createCommandSource } from '@jsprismarine/commands';
 import type { CommandSource } from '@jsprismarine/commands';
@@ -334,8 +335,8 @@ const buildFixture = (): Fixture => {
             ...(as === undefined ? {} : { entity: refOf(as) }),
             permissionLevel: 5,
             dialect,
-            onFeedback: (message) => feedback.push(message),
-            onError: (message) => errors.push(message)
+            onFeedback: (message) => feedback.push(typeof message === 'string' ? message : toBedrockText(message)),
+            onError: (message) => errors.push(typeof message === 'string' ? message : toBedrockText(message))
         });
 
     const runIn = async (dialect: 'java' | 'bedrock', line: string, as?: PlayerSession): Promise<number> => {

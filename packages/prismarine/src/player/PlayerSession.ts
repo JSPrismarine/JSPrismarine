@@ -2880,6 +2880,7 @@ export default class PlayerSession {
     public async sendMessage(delivery: string | SessionMessage): Promise<void> {
         const {
             message,
+            component,
             kind = 'raw',
             parameters = [],
             needsTranslation = false,
@@ -2887,10 +2888,11 @@ export default class PlayerSession {
             xuid = '',
             sender
         } = typeof delivery === 'string' ? { message: delivery } : delivery;
-        if (!message) throw new PrismarineNetworkErrors.EmptyMessage();
+        if (!message && (component === undefined || kind === 'chat')) throw new PrismarineNetworkErrors.EmptyMessage();
 
         await this.presenter.sendMessage({
             message,
+            ...(component === undefined ? {} : { component }),
             kind,
             parameters,
             needsTranslation,

@@ -974,11 +974,11 @@ export interface CommandSource {
     withStore(sink: CommandResultSink): CommandSource;
 
     /** Reports success to whoever ran the command, unless the source is silent. */
-    sendFeedback(message: string): void;
+    sendFeedback(message: TextComponent): void;
     /** {@link sendFeedback} for text with clicks and hovers, which a source that takes only strings gets as `§` codes. */
     sendRichFeedback(text: TextComponent): void;
     /** Reports a failure, which is never suppressed. */
-    sendError(message: string): void;
+    sendError(message: TextComponent): void;
 }
 
 /** The fields {@link createCommandSource} needs, everything else having a default. */
@@ -998,11 +998,11 @@ export interface CommandSourceInput {
     /** See `CommandSource.engineVersion`. Absent for a source that parses the latest grammar. */
     readonly engineVersion?: EngineVersion;
     /** Where feedback goes. The default drops it. */
-    readonly onFeedback?: (message: string) => void;
+    readonly onFeedback?: (message: TextComponent) => void;
     /** Where feedback with clicks and hovers goes. The default writes it with `§` codes to `onFeedback`. */
     readonly onRichFeedback?: (text: TextComponent) => void;
     /** Where errors go. The default drops them. */
-    readonly onError?: (message: string) => void;
+    readonly onError?: (message: TextComponent) => void;
 }
 
 interface SourceState {
@@ -1019,9 +1019,9 @@ interface SourceState {
     readonly dialect: SelectorDialect;
     readonly engineVersion?: EngineVersion;
     readonly stores: readonly CommandResultSink[];
-    readonly onFeedback: (message: string) => void;
+    readonly onFeedback: (message: TextComponent) => void;
     readonly onRichFeedback?: (text: TextComponent) => void;
-    readonly onError: (message: string) => void;
+    readonly onError: (message: TextComponent) => void;
 }
 
 const ORIGIN: Vector3 = { x: 0, y: 0, z: 0 };
@@ -1120,7 +1120,7 @@ class StackCommandSource implements CommandSource {
         return this.derive({ stores: [...this.state.stores, sink] });
     }
 
-    public sendFeedback(message: string): void {
+    public sendFeedback(message: TextComponent): void {
         if (!this.state.silent) this.state.onFeedback(message);
     }
 
@@ -1130,7 +1130,7 @@ class StackCommandSource implements CommandSource {
         else this.state.onRichFeedback(text);
     }
 
-    public sendError(message: string): void {
+    public sendError(message: TextComponent): void {
         this.state.onError(message);
     }
 }

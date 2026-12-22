@@ -1,3 +1,4 @@
+import { toBedrockText } from '@jsprismarine/text/bedrock';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -121,8 +122,8 @@ describe('/perms', () => {
             host: testCommandHost({ entities: { select: () => [steveRef] } }),
             ...(asPlayer ? { entity: steveRef, caller: steveRef } : {}),
             permissionLevel: asPlayer ? CommandPermissionLevel.ANY : CommandPermissionLevel.INTERNAL,
-            onFeedback: (message) => void feedback.push(message),
-            onError: (message) => void errors.push(message)
+            onFeedback: (message) => void feedback.push(typeof message === 'string' ? message : toBedrockText(message)),
+            onError: (message) => void errors.push(typeof message === 'string' ? message : toBedrockText(message))
         });
         try {
             await Promise.all(collectAsyncCommands(() => registry.getDispatcher().execute(line, source)));
@@ -418,8 +419,9 @@ describe('/perms', () => {
                 entity: steveRef,
                 caller: steveRef,
                 permissionLevel: CommandPermissionLevel.ANY,
-                onFeedback: (message) => void feedback.push(message),
-                onError: (message) => void errors.push(message)
+                onFeedback: (message) =>
+                    void feedback.push(typeof message === 'string' ? message : toBedrockText(message)),
+                onError: (message) => void errors.push(typeof message === 'string' ? message : toBedrockText(message))
             });
             const asAlex = typed.withEntity(alexRef);
 
@@ -435,8 +437,9 @@ describe('/perms', () => {
                 entity: alexRef,
                 caller: alexRef,
                 permissionLevel: CommandPermissionLevel.ANY,
-                onFeedback: (message) => void feedback.push(message),
-                onError: (message) => void errors.push(message)
+                onFeedback: (message) =>
+                    void feedback.push(typeof message === 'string' ? message : toBedrockText(message)),
+                onError: (message) => void errors.push(typeof message === 'string' ? message : toBedrockText(message))
             });
             await Promise.all(
                 collectAsyncCommands(() => registry.getDispatcher().execute('perms group create vip', alexTyped))

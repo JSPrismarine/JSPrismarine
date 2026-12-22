@@ -1,3 +1,5 @@
+import type { TextComponent } from '@jsprismarine/text/component';
+
 import { CHAT_MESSAGE_KIND, ChatType } from './Chat';
 import type { Chat } from './Chat';
 import type { CommandExecutor } from '../command/CommandExecutor';
@@ -12,6 +14,8 @@ import { playerKeyOf } from '../playerIdentity';
 /** One chat line as a player's client receives it. */
 export interface ChatDelivery {
     readonly message: string;
+    /** Rich text, which a presenter that understands it can show with clicks and hovers. */
+    readonly component?: TextComponent;
     readonly kind: MessageKind;
     readonly parameters: string[];
     readonly needsTranslation: boolean;
@@ -250,11 +254,13 @@ export class ChatManager {
                   }
                 : {};
 
+        const component = chat.getComponent();
         await recipient.receive({
             message: chat.getMessage(),
             kind: CHAT_MESSAGE_KIND[chat.getType()],
             parameters: chat.getParameters(),
             needsTranslation: chat.isNeedsTranslation(),
+            ...(component === undefined ? {} : { component }),
             ...author
         });
     }

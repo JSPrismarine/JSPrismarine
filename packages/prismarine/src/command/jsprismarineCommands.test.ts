@@ -1,3 +1,4 @@
+import { toBedrockText } from '@jsprismarine/text/bedrock';
 import type { CommandSource } from '@jsprismarine/commands';
 import { CommandRegistry, createCommandSource, testCommandHost } from '@jsprismarine/commands';
 import { CommandPermissionLevel } from '@jsprismarine/minecraft';
@@ -105,7 +106,7 @@ describe("this server's own commands", () => {
         const source = createCommandSource({
             host: testCommandHost(),
             permissionLevel: CommandPermissionLevel.INTERNAL,
-            onFeedback: (message) => void feedback.push(message)
+            onFeedback: (message) => void feedback.push(typeof message === 'string' ? message : toBedrockText(message))
         });
         await Promise.all(collectAsyncCommands(() => registry.getDispatcher().execute(line, source)));
     };
@@ -281,8 +282,9 @@ describe('/script debugger', () => {
             const source = createCommandSource({
                 host: testCommandHost(),
                 permissionLevel: CommandPermissionLevel.INTERNAL,
-                onFeedback: (message) => void feedback.push(message),
-                onError: (message) => void errors.push(message)
+                onFeedback: (message) =>
+                    void feedback.push(typeof message === 'string' ? message : toBedrockText(message)),
+                onError: (message) => void errors.push(typeof message === 'string' ? message : toBedrockText(message))
             });
             await Promise.all(collectAsyncCommands(() => registry.getDispatcher().execute(line, source)));
         };

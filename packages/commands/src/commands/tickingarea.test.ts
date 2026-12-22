@@ -1,4 +1,5 @@
 import { CommandSyntaxException } from '@jsprismarine/brigadier';
+import { toBedrockText } from '@jsprismarine/text/bedrock';
 import { describe, expect, it } from 'vitest';
 
 import type { CommandSource, CommandTickingArea, TickingAreaCommandHost, Vector3 } from '../host';
@@ -44,7 +45,7 @@ const run = (line: string, tickingAreas: TickingAreaCommandHost | undefined) => 
     const source: CommandSource = createCommandSource({
         host,
         permissionLevel: 4,
-        onFeedback: (message) => said.push(message),
+        onFeedback: (message) => said.push(typeof message === 'string' ? message : toBedrockText(message)),
         onError: (message) => said.push(`error ${message}`)
     });
     try {

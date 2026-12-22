@@ -15,6 +15,7 @@
  * pnpm --filter @jsprismarine/prismarine exec vitest run src/command/host/locate.test.ts
  * ```
  */
+import { toBedrockText } from '@jsprismarine/text/bedrock';
 import { createCommandSource } from '@jsprismarine/commands';
 import type { CommandSource } from '@jsprismarine/commands';
 import type { Logger } from '@jsprismarine/logger';
@@ -194,8 +195,8 @@ const buildFixture = (): Fixture => {
                 position: { x: at.x, y: at.y, z: at.z },
                 dimension: at.dimension ?? Dimensions.Overworld.id,
                 permissionLevel: 5,
-                onFeedback: (message) => feedback.push(message),
-                onError: (message) => errors.push(message)
+                onFeedback: (message) => feedback.push(typeof message === 'string' ? message : toBedrockText(message)),
+                onError: (message) => errors.push(typeof message === 'string' ? message : toBedrockText(message))
             });
 
             let results: unknown = [];
