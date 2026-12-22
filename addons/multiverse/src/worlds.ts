@@ -42,7 +42,7 @@ export type Property = keyof typeof PROPERTIES;
 export interface World {
     /** The name players see, in place of the level's name. */
     readonly alias?: string;
-    /** The game mode a player who is not an operator is put in on arrival. */
+    /** The game mode a player is put in on arrival, unless theirs was changed in this world. */
     readonly gamemode?: GameModeName;
     /** Whether the world is left out of `/mv list` for players, and closed to them. */
     readonly hidden: boolean;
@@ -140,6 +140,25 @@ export const readConfig = (value: unknown): Config => {
 
 /** The rules of a level: the file's, or the defaults. */
 export const worldRules = (config: Config, level: LevelRef): World => config.worlds.get(level.id) ?? DEFAULT_WORLD;
+
+/**
+ * The game mode to put a player in as they arrive in a world, or undefined to leave theirs alone.
+ * @param world - The world's rules.
+ * @param remembered - What the player's record in the world holds from {@link gameModeToRemember}.
+ */
+export const arrivalGameMode = (world: World, remembered: unknown): GameModeName | undefined =>
+    world.gamemode !== undefined && isGameMode(remembered) ? remembered : world.gamemode;
+
+/**
+ * What to remember of a player whose game mode changed in a world: the new mode, or undefined to
+ * forget the last one, when the new mode is the world's own or the world sets none.
+ * @param world - The world's rules.
+ * @param mode - The mode the player is in now, in any letter case.
+ */
+export const gameModeToRemember = (world: World, mode: string): GameModeName | undefined => {
+    const name = mode.toLowerCase();
+    return world.gamemode !== undefined && name !== world.gamemode && isGameMode(name) ? name : undefined;
+};
 
 /** A level's name as players see it: its alias, or its name. */
 export const displayName = (config: Config, level: LevelRef): string => worldRules(config, level).alias ?? level.name;

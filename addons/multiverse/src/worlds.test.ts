@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import type { LevelRef } from './worlds.ts';
-import { configFile, DEFAULT_WORLD, displayName, modify, readConfig, worldRules } from './worlds.ts';
+import {
+    arrivalGameMode,
+    configFile,
+    DEFAULT_WORLD,
+    displayName,
+    gameModeToRemember,
+    modify,
+    readConfig,
+    worldRules
+} from './worlds.ts';
 
 const SKY = '6f1c9d2a-3b4e-4f5a-8b6c-7d8e9f0a1b2c';
 const LOBBY = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
@@ -43,6 +52,26 @@ describe('the Multiverse config', () => {
             worlds: { [SKY]: { hidden: true, respawnWorld: LOBBY }, [LOBBY]: {} }
         });
         expect(readConfig(configFile(undefined, worlds)).worlds).toEqual(worlds);
+    });
+});
+
+describe("a player's game mode in a world", () => {
+    const creative = { ...DEFAULT_WORLD, gamemode: 'creative' } as const;
+
+    it("is the remembered one, or the world's when nothing it knows is remembered", () => {
+        expect(arrivalGameMode(creative, 'spectator')).toBe('spectator');
+        expect(arrivalGameMode(creative, undefined)).toBe('creative');
+        expect(arrivalGameMode(creative, 'hardcore')).toBe('creative');
+    });
+
+    it('is left alone in a world that sets none', () => {
+        expect(arrivalGameMode(DEFAULT_WORLD, 'spectator')).toBeUndefined();
+        expect(gameModeToRemember(DEFAULT_WORLD, 'Spectator')).toBeUndefined();
+    });
+
+    it("is remembered when it differs from the world's, and forgotten when it is the world's again", () => {
+        expect(gameModeToRemember(creative, 'Survival')).toBe('survival');
+        expect(gameModeToRemember(creative, 'Creative')).toBeUndefined();
     });
 });
 
