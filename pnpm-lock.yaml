@@ -719,6 +719,9 @@ importers:
       '@jsprismarine/raknet':
         specifier: workspace:*
         version: link:../raknet
+      '@jsprismarine/text':
+        specifier: workspace:*
+        version: link:../text
       jose:
         specifier: 6.3.1
         version: 6.3.1
@@ -792,6 +795,9 @@ importers:
       '@jsprismarine/minecraft':
         specifier: workspace:*
         version: link:../minecraft
+      '@jsprismarine/text':
+        specifier: workspace:*
+        version: link:../text
     devDependencies:
       '@types/node':
         specifier: 26.6.12
@@ -2002,6 +2008,9 @@ importers:
       '@jsprismarine/structures':
         specifier: workspace:*
         version: link:../structures
+      '@jsprismarine/text':
+        specifier: workspace:*
+        version: link:../text
       '@jsprismarine/trading':
         specifier: workspace:*
         version: link:../trading
@@ -2094,6 +2103,9 @@ importers:
       '@jsprismarine/recipes':
         specifier: workspace:*
         version: link:../recipes
+      '@jsprismarine/text':
+        specifier: workspace:*
+        version: link:../text
     devDependencies:
       '@jsprismarine/bedrock-data':
         specifier: workspace:*
@@ -2186,6 +2198,9 @@ importers:
       '@jsprismarine/native-library':
         specifier: workspace:*
         version: link:../native-library
+      '@jsprismarine/text':
+        specifier: workspace:*
+        version: link:../text
     devDependencies:
       '@jsprismarine/addon-tools':
         specifier: workspace:*
@@ -2359,6 +2374,34 @@ importers:
       '@jsprismarine/packs':
         specifier: workspace:*
         version: link:../packs
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      glob:
+        specifier: 15.0.9
+        version: 15.0.9
+      rimraf:
+        specifier: 6.1.5
+        version: 6.1.5
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      vite:
+        specifier: 8.4.4
+        version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(patch_hash=86280b11750e2719200d59a330fdb89eb7ef52bc748910264e40ee2397f74821)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+
+  packages/text:
+    dependencies:
+      '@jsprismarine/errors':
+        specifier: workspace:*
+        version: link:../errors
+      '@jsprismarine/nbt':
+        specifier: workspace:*
+        version: link:../nbt
+    devDependencies:
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12

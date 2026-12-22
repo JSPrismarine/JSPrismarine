@@ -63,6 +63,7 @@ export const packageAreas = [
             'trading',
             'advancements',
             'commands',
+            'text',
             'brigadier',
             'mcfunction',
             'predicates'

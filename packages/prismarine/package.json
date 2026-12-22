@@ -3489,6 +3489,7 @@
         "@jsprismarine/recipes": "workspace:*",
         "@jsprismarine/spawning": "workspace:*",
         "@jsprismarine/structures": "workspace:*",
+        "@jsprismarine/text": "workspace:*",
         "@jsprismarine/trading": "workspace:*",
         "@jsprismarine/worldgen": "workspace:*",
         "jose": "6.3.1",

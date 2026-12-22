@@ -2176,6 +2176,7 @@
         "@jsprismarine/minecraft": "workspace:*",
         "@jsprismarine/nbt": "workspace:*",
         "@jsprismarine/packs": "workspace:*",
-        "@jsprismarine/recipes": "workspace:*"
+        "@jsprismarine/recipes": "workspace:*",
+        "@jsprismarine/text": "workspace:*"
     }
 }

@@ -1,0 +1,3 @@
+{
+    "entryPoints": ["src/component.ts", "src/bedrock.ts", "src/parse.ts", "src/chatCharacters.ts"]
+}

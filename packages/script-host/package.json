@@ -341,6 +341,7 @@
     },
     "dependencies": {
         "@jsprismarine/errors": "workspace:*",
-        "@jsprismarine/native-library": "workspace:*"
+        "@jsprismarine/native-library": "workspace:*",
+        "@jsprismarine/text": "workspace:*"
     }
 }
