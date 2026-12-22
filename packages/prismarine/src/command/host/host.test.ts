@@ -6,6 +6,7 @@
  * pass even if nothing routed a command to it.
  */
 import { toBedrockText } from '@jsprismarine/text/bedrock';
+import { messageTextOf } from '@jsprismarine/text/messageText';
 import { CommandSyntaxException } from '@jsprismarine/brigadier';
 import { createCommandSource } from '@jsprismarine/commands';
 import type { CommandSource } from '@jsprismarine/commands';
@@ -335,8 +336,8 @@ const buildFixture = (): Fixture => {
             ...(as === undefined ? {} : { entity: refOf(as) }),
             permissionLevel: 5,
             dialect,
-            onFeedback: (message) => feedback.push(typeof message === 'string' ? message : toBedrockText(message)),
-            onError: (message) => errors.push(typeof message === 'string' ? message : toBedrockText(message))
+            onFeedback: (message) => feedback.push(messageTextOf(message)),
+            onError: (message) => errors.push(messageTextOf(message))
         });
 
     const runIn = async (dialect: 'java' | 'bedrock', line: string, as?: PlayerSession): Promise<number> => {

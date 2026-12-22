@@ -1,5 +1,5 @@
 import { CommandSyntaxException, FloatArgumentType } from '@jsprismarine/brigadier';
-import { toBedrockText } from '@jsprismarine/text/bedrock';
+import { messageTextOf } from '@jsprismarine/text/messageText';
 import { describe, expect, it } from 'vitest';
 
 import type { WorldBorderHost } from '../host';
@@ -79,7 +79,7 @@ const run = (line: string, fake = fakeBorder(), position = { x: 10.5, y: 64, z: 
         dialect: 'java',
         position,
         dimension: 'minecraft:the_nether',
-        onFeedback: (message) => feedback.push(typeof message === 'string' ? message : toBedrockText(message))
+        onFeedback: (message) => feedback.push(messageTextOf(message))
     });
     try {
         const result = java.getDispatcher().execute(line, source);

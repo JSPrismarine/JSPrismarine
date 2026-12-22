@@ -26,6 +26,11 @@
                 "import": "./dist/parse.js",
                 "module": "./dist/parse.js"
             },
+            "./messageText": {
+                "types": "./dist/messageText.d.ts",
+                "import": "./dist/messageText.js",
+                "module": "./dist/messageText.js"
+            },
             "./package.json": "./package.json"
         }
     },
@@ -53,6 +58,10 @@
         "./parse": {
             "jsprismarine:dist": "./dist/parse.js",
             "default": "./src/parse.ts"
+        },
+        "./messageText": {
+            "jsprismarine:dist": "./dist/messageText.js",
+            "default": "./src/messageText.ts"
         },
         "./package.json": "./package.json"
     },

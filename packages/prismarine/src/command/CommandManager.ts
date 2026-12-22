@@ -1135,7 +1135,7 @@ export class CommandManager implements Service {
                             ? sender.sendMessage(`§c${toBedrockText(message)}`)
                             : sender.sendText(
                                   typeof message === 'string'
-                                      ? `§c${message}`
+                                      ? { text: message, color: 'red' }
                                       : { text: '', color: 'red', extra: [message] }
                               )
                     )
@@ -1406,25 +1406,57 @@ export class CommandManager implements Service {
                 return { ran, finished: settle(shutdown) };
             }
 
-            started.push(Promise.resolve(sender.sendMessage('§cUnknown command. Type "/help" for help.')));
+            started.push(
+                Promise.resolve(
+                    sender.sendText?.({
+                        text: '',
+                        extra: [
+                            { text: 'Unknown command. Type "', color: 'red' },
+                            {
+                                text: '/help',
+                                color: 'red',
+                                underlined: true,
+                                click_event: { action: 'suggest_command', command: '/help ' },
+                                hover_event: { action: 'show_text', value: { text: 'Type /help' } }
+                            },
+                            { text: '" for help.', color: 'red' }
+                        ]
+                    }) ?? sender.sendMessage('§cUnknown command. Type "/help" for help.')
+                )
+            );
             return { ran: false, finished: settle() };
         } catch (error: unknown) {
             switch (true) {
-                case error instanceof CommandSyntaxException:
-                    started.push(Promise.resolve(sender.sendMessage(`§c${syntaxErrorMessage(error)}`)));
+                case error instanceof CommandSyntaxException: {
+                    const message = syntaxErrorMessage(error);
+                    started.push(
+                        Promise.resolve(
+                            sender.sendText?.({ text: message, color: 'red' }) ?? sender.sendMessage(`§c${message}`)
+                        )
+                    );
                     return { ran: false, finished: settle() };
+                }
                 // A command that names a player or a game mode that does not exist is the sender's mistake,
                 // so the sender reads why; anything else is the server's and goes to the log.
                 case error instanceof PrismarineServerErrors.PlayerNotFound ||
                     error instanceof MinecraftErrors.GametypeInvalid:
-                    started.push(Promise.resolve(sender.sendMessage(`§c${error.message}`)));
+                    started.push(
+                        Promise.resolve(
+                            sender.sendText?.({ text: error.message, color: 'red' }) ??
+                                sender.sendMessage(`§c${error.message}`)
+                        )
+                    );
                     return { ran: false, finished: settle() };
                 default:
                     this.server.getLogger().error(error);
                     break;
             }
 
-            started.push(Promise.resolve(sender.sendMessage(`§c${error}`)));
+            started.push(
+                Promise.resolve(
+                    sender.sendText?.({ text: String(error), color: 'red' }) ?? sender.sendMessage(`§c${String(error)}`)
+                )
+            );
             this.server
                 .getLogger()
                 .debug(
@@ -1445,7 +1477,7 @@ export class CommandManager implements Service {
                   ? error.message
                   : String(error);
         try {
-            await sender.sendMessage(`§c${message}`);
+            await (sender.sendText?.({ text: message, color: 'red' }) ?? sender.sendMessage(`§c${message}`));
         } catch (sendError: unknown) {
             this.server.getLogger().error(sendError);
         }
