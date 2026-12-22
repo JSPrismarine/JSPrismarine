@@ -91,7 +91,11 @@ const recordingHost = () => {
         storeGet: record('storeGet', () => JSON.stringify({ coins: 12 })),
         storeSet: record('storeSet', () => undefined),
         storeDelete: record('storeDelete', () => true),
-        storeKeys: record('storeKeys', () => JSON.stringify(['coins']))
+        storeKeys: record('storeKeys', () => JSON.stringify(['coins'])),
+        sendText: record('sendText', () => undefined),
+        broadcastText: record('broadcastText', () => undefined),
+        textToBedrock: record('textToBedrock', () => JSON.stringify({ rawtext: [{ text: 'hi' }] })),
+        textFromBedrock: record('textFromBedrock', () => JSON.stringify({ text: 'hi', color: 'red' }))
     } satisfies Record<(typeof JSPRISMARINE_HOST_FUNCTIONS)[number], unknown>;
     const placeholdersHost = {
         register: record('register', () => 3),

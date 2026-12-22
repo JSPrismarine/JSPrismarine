@@ -4,6 +4,8 @@
  * guards, and counts of what the host read, so a test can bound the world calls a script's member
  * makes.
  */
+import type { TextComponent } from '@jsprismarine/text/component';
+import type { RawMessage } from '@jsprismarine/text/bedrock';
 import type {
     BlockBreakIntent,
     BlockInteractIntent,
@@ -535,8 +537,14 @@ export class MemoryWorld implements ScriptWorld {
     public players(): readonly string[] {
         return this.online;
     }
-    public sendMessage(message: string, player?: string): void {
-        this.messages.push(player === undefined ? message : `${player}> ${message}`);
+    public sendMessage(message: string | RawMessage, player?: string): void {
+        const line = typeof message === 'string' ? message : JSON.stringify(message);
+        this.messages.push(player === undefined ? line : `${player}> ${line}`);
+    }
+    /** Each text component sent, with the player it went to, or undefined for everyone. */
+    public readonly texts: { readonly text: TextComponent; readonly player: string | undefined }[] = [];
+    public sendText(text: TextComponent, player?: string): void {
+        this.texts.push({ text, player });
     }
     public entity(id: string): ScriptEntityState | undefined {
         this.reads.entity++;

@@ -7,6 +7,7 @@
  * stack's contents. A member reads the world through the state each time it runs, so an object
  * never holds a copy of the world that goes stale.
  */
+import type { RawMessage } from '@jsprismarine/text/bedrock';
 import { ScriptHostErrors } from '@jsprismarine/errors/script-host';
 
 import { engineFunctionSource } from '../engineSource';
@@ -373,6 +374,73 @@ export const readMessage = (engine: ScriptEngine, value: ScriptValue): string =>
     try {
         const text = engine.call(walk, undefined, value);
         return typeof text === 'string' ? text : '';
+    } finally {
+        engine.free(walk);
+    }
+};
+
+/**
+ * A `sendMessage` argument as JSON: a string when it holds only text, and otherwise a `rawtext`
+ * object whose translations each client looks up. It runs inside the pack's engine for the reason
+ * {@link messageText} does, and must not refer to anything outside its own body.
+ */
+function rawMessageJson(value: unknown): string {
+    // biome-ignore lint/suspicious/noRedundantUseStrict: the engine runs this source as a script, which is sloppy unless it says otherwise.
+    'use strict';
+    let translated = false;
+    const partsOf = (part: unknown): unknown[] => {
+        if (typeof part === 'string') return [{ text: part }];
+        if (typeof part !== 'object' || part === null) return [];
+        // Any object a script passed; the binding checked only that it is one.
+        const message = part as Readonly<Record<PropertyKey, unknown>>;
+        const { length } = message;
+        if (typeof length === 'number') {
+            const parts: unknown[] = [];
+            for (let index = 0; index < length; index++) for (const each of partsOf(message[index])) parts.push(each);
+            return parts;
+        }
+        if (typeof message.text === 'string') return [{ text: message.text }];
+        if (typeof message.translate !== 'string') return partsOf(message.rawtext);
+        translated = true;
+        const args = argumentsOf(message.with);
+        return [
+            args.length === 0
+                ? { translate: message.translate }
+                : { translate: message.translate, with: { rawtext: args } }
+        ];
+    };
+    // Each argument stays one part, whatever it holds, so the placeholders keep their order.
+    const argumentsOf = (given: unknown): unknown[] => {
+        if (typeof given !== 'object' || given === null) return [];
+        const list = Array.isArray(given) ? given : (given as { readonly rawtext?: unknown }).rawtext;
+        if (!Array.isArray(list)) return [];
+        const args: unknown[] = [];
+        for (let index = 0; index < list.length; index++) {
+            const parts = partsOf(list[index]);
+            args.push(parts.length === 1 ? parts[0] : parts.length === 0 ? { text: '' } : { rawtext: parts });
+        }
+        return args;
+    };
+    const parts = partsOf(value);
+    if (translated) return JSON.stringify({ rawtext: parts });
+    let line = '';
+    for (const part of parts) line += (part as { readonly text: string }).text;
+    return JSON.stringify(line);
+}
+
+const isRawMessage = (value: unknown): value is RawMessage => isRecord(value) && Array.isArray(value.rawtext);
+
+/**
+ * Reads a `sendMessage` argument inside the engine, with {@link rawMessageJson}.
+ * @returns A string for text alone, or a message holding translations.
+ */
+export const readRawMessage = (engine: ScriptEngine, value: ScriptValue): string | RawMessage => {
+    const walk = engine.evaluate(engineFunctionSource(rawMessageJson.toString()), '<jsp sendMessage>');
+    if (!(walk instanceof ScriptHandle)) throw new ScriptHostErrors.NotAFunction({ what: 'The message walk' });
+    try {
+        const json = engine.call(walk, undefined, value);
+        const message: unknown = typeof json === 'string' ? JSON.parse(json) : '';
+        return isRawMessage(message) ? message : String(message);
     } finally {
         engine.free(walk);
     }

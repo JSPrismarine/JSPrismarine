@@ -52,7 +52,7 @@ import {
     itemOf,
     itemState,
     PLAYER,
-    readMessage,
+    readRawMessage,
     SERVER,
     shortName,
     TAG,
@@ -473,7 +473,7 @@ export const serverImplementations = (host: PackHost): ScriptApiImplementations 
             return host.instance('Dimension', TAG.dimension, found);
         })
         .implement(SERVER, 'World', 'sendMessage', (call) => {
-            host.world.sendMessage(readMessage(call.engine, call.args[0]));
+            host.world.sendMessage(readRawMessage(call.engine, call.args[0]));
             return undefined;
         })
         .implement(SERVER, 'Dimension', 'id', { get: (call) => call.state })
