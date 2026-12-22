@@ -1,6 +1,7 @@
 /** Titles, subtitles and the action bar in Bedrock's `SetTitle` packet. */
 import { TitleType } from '@jsprismarine/minecraft';
 import SetTitlePacket from '@jsprismarine/protocol/bedrock/packet/SetTitlePacket';
+import { toBedrockText, toRawMessage } from '@jsprismarine/text/bedrock';
 
 import type { ShownTitle } from '../../../player/presenter/SessionPresenter';
 
@@ -45,8 +46,18 @@ export const titlePacketOf = (title: ShownTitle): SetTitlePacket => {
             return packet;
 
         default:
-            packet.titleType = TITLE_TYPES[title.kind][title.raw === true ? 1 : 0];
-            packet.titleText = title.text;
+            const text = title.text;
+            const isTranslatedComponent = typeof text !== 'string' && 'translate' in text;
+            // Bedrock only parses translations in the `*_TEXT_OBJECT` title types, so a component
+            // containing a translation must go there; plain literal components keep the plain type.
+            packet.titleType =
+                title.raw === true || isTranslatedComponent ? TITLE_TYPES[title.kind][1] : TITLE_TYPES[title.kind][0];
+            packet.titleText =
+                typeof text === 'string'
+                    ? text
+                    : isTranslatedComponent || title.raw === true
+                      ? JSON.stringify(toRawMessage(text))
+                      : toBedrockText(text);
             return packet;
     }
 };

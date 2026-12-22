@@ -666,8 +666,8 @@ export type LootDestination =
 export type TitleInstruction =
     | {
           readonly kind: 'title' | 'subtitle' | 'actionbar';
-          readonly text: string;
-          /** True when `text` is a `rawtext` JSON object, as `/titleraw` sends. */
+          readonly text: TextComponent;
+          /** True when `text` is a Bedrock `rawtext` JSON string, as `/titleraw` sends. */
           readonly raw?: boolean;
       }
     | { readonly kind: 'clear' | 'reset' }

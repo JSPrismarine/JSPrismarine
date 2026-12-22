@@ -40,7 +40,7 @@ const texts = new WeakMap<JavaProtocol['tables']['ENGLISH'], Readonly<Record<str
 ]);
 
 /** A release's English with the server's own words. */
-const textsOf = (english: JavaProtocol['tables']['ENGLISH']): Readonly<Record<string, string>> => {
+export const textsOf = (english: JavaProtocol['tables']['ENGLISH']): Readonly<Record<string, string>> => {
     const held = texts.get(english);
     if (held !== undefined) return held;
     const text = { ...english, ...OWN_TEXT };
@@ -48,7 +48,8 @@ const textsOf = (english: JavaProtocol['tables']['ENGLISH']): Readonly<Record<st
     return text;
 };
 
-const formatTemplate = (template: string, parameters: readonly string[]): string => {
+/** Fills an English template with positional and plain `%s` placeholders in order. */
+export const formatTemplate = (template: string, parameters: readonly string[]): string => {
     let next = 0;
     return template
         .replace(/%(\d+)\$s/g, (_, index: string) => parameters[Number(index) - 1] ?? '')

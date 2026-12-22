@@ -29,6 +29,7 @@ import type { ManagementService } from '../modules/tokens';
 import { managementToken } from '../modules/tokens';
 import { PermissionManager } from '../permission/PermissionManager';
 import type PlayerSession from '../player/PlayerSession';
+import { toBedrockText } from '@jsprismarine/text/bedrock';
 import type { SessionMessage } from '../player/PlayerSession';
 import type SessionManager from '../SessionManager';
 import type Server from '../Server';
@@ -278,7 +279,11 @@ export const startManagementFixture = async (
                 presenter: stub<PlayerSession['presenter']>({
                     showDifficulty: async () => {},
                     showTitle: async (title) => {
-                        if (title.kind === 'actionbar') messages.push({ message: title.text, kind: 'system' });
+                        if (title.kind === 'actionbar')
+                            messages.push({
+                                message: typeof title.text === 'string' ? title.text : toBedrockText(title.text),
+                                kind: 'system'
+                            });
                     }
                 })
             });
