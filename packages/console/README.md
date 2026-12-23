@@ -15,7 +15,7 @@ Each component is a factory in its own file, `create<Name>(ctx, props)`, with a 
 
 | Directory | Owns |
 | --- | --- |
-| `src/theme/` | Color roles resolved against the terminal's capabilities, and styled text with Minecraft `§` codes |
+| `src/theme/` | Color roles resolved against the terminal's capabilities, styled `§` text, and Java text components with clicks |
 | `src/log/` | Bounded log storage with filter-aware retention, windowed rendering, line formatting, and badges |
 | `src/input/` | The input bar, command history, completion state, and the usage card for the command being typed |
 | `src/status/` | The status bar, its segments, and toasts |

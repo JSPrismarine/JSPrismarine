@@ -75,5 +75,10 @@ export const ConsoleErrors = defineErrors('console', {
      */
     ServerLinkClosed: 'server link closed',
     /** The console closed while a request waited for its answer. */
-    ConsoleClosed: 'console closed'
+    ConsoleClosed: 'console closed',
+    /**
+     * The console could not open a link from a log line. The URL must be `http` or `https`, and
+     * the machine needs a browser opener such as `xdg-open`.
+     */
+    UrlOpenFailed: 'could not open {url}'
 });

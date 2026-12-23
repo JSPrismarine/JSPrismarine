@@ -11,6 +11,8 @@ import { LogWindow } from './logWindow';
 import { sourceLocationAtColumn, sourceLocationFromNamespace } from './sourceLocation';
 import type { SourceLocation } from './sourceLocation';
 import type { StoredRecord } from './types';
+import { clickAt } from '../theme/component';
+import type { TextClick } from '../theme/component';
 
 /** Inputs for {@link createLogView}. */
 export interface LogViewProps {
@@ -26,6 +28,8 @@ export interface LogViewProps {
     onFocus?(): void;
     /** Opens the file and line under Ctrl-click or Alt-click when the record contains a source location. */
     onOpenSourceLocation?(location: SourceLocation): void;
+    /** Runs the click or insertion of a text component under a plain click or shift-click. */
+    onTextClick?(click: TextClick, shift: boolean): void;
 }
 
 /**
@@ -135,6 +139,8 @@ export function createLogView(ctx: Pick<ConsoleContext, 'renderer' | 'theme'>, p
 
     const rows: { box: BoxRenderable; text: TextRenderable }[] = [];
     let scheduledFrame: number | undefined;
+    /** Where the last left-button press landed, so a release on the same cell can count as a click. */
+    let textPress: { x: number; y: number } | undefined;
 
     const renderable = new BoxRenderable(renderer, {
         id: 'log-view',
@@ -230,7 +236,11 @@ export function createLogView(ctx: Pick<ConsoleContext, 'renderer' | 'theme'>, p
                 height: 1,
                 wrapMode: 'none',
                 onMouseDown(event) {
+                    if (event.button === MouseButton.LEFT) textPress = { x: event.x, y: event.y };
                     openSourceAtRow(index, event);
+                },
+                onMouseUp(event) {
+                    clickTextAtRow(index, event);
                 }
             });
             box.add(text);
@@ -336,6 +346,27 @@ export function createLogView(ctx: Pick<ConsoleContext, 'renderer' | 'theme'>, p
 
         event.preventDefault();
         props.onOpenSourceLocation(location);
+    }
+
+    function clickTextAtRow(index: number, event: MouseEvent): void {
+        const press = textPress;
+        textPress = undefined;
+        if (event.button !== MouseButton.LEFT || event.modifiers.ctrl || event.modifiers.alt) return;
+        if (props.onTextClick === undefined) return;
+        // A click that moved is a selection, not a component click. OpenTUI marks mouse-up as
+        // dragging even when the pointer stayed put, so compare the press and release cells.
+        if (press === undefined || press.x !== event.x || press.y !== event.y) return;
+
+        const painted = paintedRows[index];
+        if (painted === undefined) return;
+        const column = event.x - renderable.x - 1;
+        if (column < painted.line.contentStart || column >= columns(painted.text)) return;
+        const source = painted.line.sourceStart + column - painted.line.contentStart;
+        const hit = clickAt(painted.line.clicks, source);
+        if (hit === undefined) return;
+
+        event.preventDefault();
+        props.onTextClick(hit, event.modifiers.shift === true);
     }
 
     function scrollBy(count: number): void {

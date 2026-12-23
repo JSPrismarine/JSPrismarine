@@ -544,6 +544,39 @@ class ConsoleClosed extends JSPrismarineError {
     }
 }
 
+/**
+ * The console could not open a link from a log line. The URL must be `http` or `https`, and
+ * the machine needs a browser opener such as `xdg-open`.
+ */
+class UrlOpenFailed extends JSPrismarineError {
+    public static get code(): 'CONSOLE_URL_OPEN_FAILED' {
+        return 'CONSOLE_URL_OPEN_FAILED';
+    }
+    public static get domain(): 'console' {
+        return 'console';
+    }
+    public static get template(): 'could not open {url}' {
+        return 'could not open {url}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/console#console-url-open-failed' {
+        return 'https://jsprismarine.dev/errors/console#console-url-open-failed';
+    }
+
+    public override readonly code = 'CONSOLE_URL_OPEN_FAILED';
+    public override readonly docs = 'https://jsprismarine.dev/errors/console#console-url-open-failed';
+    readonly #params: { readonly url: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly url: unknown }, options?: ErrorOptions) {
+        super(`could not open ${String(params?.url)}`, options);
+        this.#params = params ?? { url: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
 /** The errors `@jsprismarine/console` throws. */
 export const ConsoleErrors = Object.freeze({
     RendererFailed,
@@ -562,5 +595,6 @@ export const ConsoleErrors = Object.freeze({
     EditorExitedFromSignal,
     EditorExitedWithCode,
     ServerLinkClosed,
-    ConsoleClosed
+    ConsoleClosed,
+    UrlOpenFailed
 });

@@ -485,6 +485,59 @@ describe('createApp', () => {
         expect(byId(t, 'side-pane-dev')).toBeDefined();
     });
 
+    it('puts a suggest_command click in the command line and runs a run_command click', async () => {
+        const t = await setup(
+            { width: 120, height: 40 },
+            {
+                onCommands: async () => [{ name: 'help', aliases: [], usage: ['help'], usageWords: [[]] }]
+            }
+        );
+        dispose = t.dispose;
+        t.app.applyServerMessage({ type: 'hello', v: 1, serverVersion: '0.15.2', pid: 1 });
+        await t.renderOnce();
+
+        t.app.applyServerMessage({
+            type: 'log',
+            v: 1,
+            seq: 1,
+            level: 'info',
+            namespace: 'Server',
+            at: AT,
+            message: '/help ‹',
+            formatted: '/help ‹',
+            component: {
+                text: '',
+                extra: [
+                    {
+                        text: '/help',
+                        click_event: { action: 'suggest_command', command: '/help ' }
+                    },
+                    { text: ' ' },
+                    {
+                        text: '‹',
+                        click_event: { action: 'run_command', command: '/help 2' }
+                    }
+                ]
+            }
+        });
+        await t.renderOnce();
+        const frame = t.captureCharFrame();
+        const helpAt = frame.indexOf('/help');
+        const row = frame.slice(0, helpAt).split('\n').length - 1;
+        const col = helpAt - frame.lastIndexOf('\n', helpAt) - 1;
+        await t.mockMouse.click(col, row);
+        await t.renderOnce();
+        expect(commandLine(t)).toBe('/help ');
+
+        const next = t.captureCharFrame();
+        const arrowAt = next.indexOf('‹');
+        const arrowRow = next.slice(0, arrowAt).split('\n').length - 1;
+        const arrowCol = arrowAt - next.lastIndexOf('\n', arrowAt) - 1;
+        await t.mockMouse.click(arrowCol, arrowRow);
+        await t.renderOnce();
+        expect(t.commands).toContain('/help 2');
+    });
+
     it('sends a typed command to onCommand', async () => {
         const t = await setup({ width: 120, height: 40 });
         dispose = t.dispose;
