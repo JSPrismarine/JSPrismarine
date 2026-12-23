@@ -58,8 +58,10 @@ because restarting the server is a decision for whoever runs the machine.
 run, and answers `/help <command>` for one they may not run as it answers for a command that
 doesn't exist. The console's `/help` lists every command. On a Java Edition client, clicking a
 command name or its usage puts that command in the chat box, clicking the previous and next page
-arrows opens the adjacent page, and hovering over either explains what the click does. A Bedrock client
-gets the same page as plain chat without clicks.
+arrows opens the adjacent page, and hovering over either explains what the click does. The terminal
+UI does the same with a mouse click: a command name fills the command line, a page arrow runs
+`/help` for that page, a link opens in the browser, and a copy click puts the text on the clipboard.
+A Bedrock client gets the same page as plain chat without clicks.
 The **granted to**
 column puts the two together for a fresh server: who can run the command before you change
 anything.

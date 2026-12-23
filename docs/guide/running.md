@@ -379,6 +379,12 @@ the command palette and `⌘B` shows the details pane. Most macOS terminals keep
 such as `⌘K` and `⌘F` for themselves, so the Control form (`⌃K`, `⌃B`) works too. Keys that mean
 the same thing in every terminal, such as `⌃C`, `⌃R` and `⌃L`, stay on Control.
 
+When a log line carries a Java text component, the underlined parts answer a click. A
+`suggest_command` click fills the command line, `run_command` runs the command as the console,
+`open_url` opens an `http` or `https` page, and `copy_to_clipboard` copies the value. Shift-click
+inserts the component's `insertion` text at the cursor, as a Java client does. Dragging still
+selects log text.
+
 ## Configuration
 
 New servers keep their settings in `config.json` in the working directory

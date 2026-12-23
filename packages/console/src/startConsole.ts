@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { CommandOutcome } from './app/createApp';
 import { createApp } from './app/createApp';
 import { openSourceInEditor } from './editor/openEditor';
+import { openUrl } from './openUrl';
 import { CommandHistory } from './input/history';
 import type { CompletionResult } from './input/inputBar';
 import { LogStore } from './log/logStore';
@@ -244,6 +245,9 @@ export async function startConsole(options: StartConsoleOptions): Promise<Consol
                     id
                 }));
                 return result.commands;
+            },
+            async openUrl(url: string): Promise<void> {
+                await openUrl(url);
             },
             async openSourceLocation(location: SourceLocation): Promise<void> {
                 const editor = env.VISUAL?.trim() || env.EDITOR;

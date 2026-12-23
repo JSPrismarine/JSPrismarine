@@ -20,6 +20,8 @@ import type { LogStore } from '../log/logStore';
 import { createLogView } from '../log/logView';
 import type { LogView } from '../log/logView';
 import type { SourceLocation } from '../log/sourceLocation';
+import { handleTextClick } from '../click';
+import type { TextClick } from '../theme/component';
 import { HELP_SEGMENT, createStatusBar } from '../status/statusBar';
 import { createDropdown } from '../status/dropdown';
 import { formatMemory, formatPlayers, formatTickMs, formatTps, formatUptime, stateSegment } from '../status/segments';
@@ -81,6 +83,8 @@ export interface AppProps {
     onCommands?(): Promise<readonly CommandInfo[]>;
     /** Opens a source location in the host's configured editor. */
     openSourceLocation?(location: SourceLocation): Promise<void>;
+    /** Opens an `http` or `https` URL from a clickable log line. */
+    openUrl?(url: string): Promise<void>;
     actions: AppActions;
     serverName?: string;
     version?: string;
@@ -326,7 +330,8 @@ export function createApp(ctx: AppContext, props: AppProps): App {
         showNamespace: layout.showNamespace,
         levelStyle: layout.levelStyle,
         onFocus: focusLog,
-        onOpenSourceLocation: (location) => openSourceLocation(location)
+        onOpenSourceLocation: (location) => openSourceLocation(location),
+        onTextClick: (click, shift) => clickLogText(click, shift)
     });
     logColumn.add(view.renderable);
     const crashCard = createCrashCard(components);
@@ -931,6 +936,34 @@ export function createApp(ctx: AppContext, props: AppProps): App {
         void props.openSourceLocation(location).catch(report);
     }
 
+    function clickLogText(click: TextClick, shift: boolean): void {
+        void handleTextClick(click.click, click.insertion, shift, {
+            openUrl: async (url) => {
+                if (props.openUrl === undefined) {
+                    toasts.push({ tone: 'muted', text: url });
+                    return;
+                }
+                await props.openUrl(url);
+            },
+            runCommand: (command) => submit(command),
+            suggestCommand: (command) => {
+                input.setValue(command);
+                focusInput();
+            },
+            copy: async (text) => {
+                const copied = await clipboard.copy(text);
+                toasts.push({
+                    tone: copied ? 'ok' : 'danger',
+                    text: copied ? 'copied' : 'could not copy'
+                });
+            },
+            insert: (text) => {
+                input.paste(text);
+                focusInput();
+            }
+        }).catch(report);
+    }
+
     /** Keeps the tail of what the server says about errors, for the crash card. */
     function rememberCrashLines(lines: readonly string[]): void {
         crashLines.push(...lines);
@@ -1231,8 +1264,8 @@ export function createApp(ctx: AppContext, props: AppProps): App {
                 learnCommandNames(true);
                 return;
             case 'log': {
-                const { seq, level, namespace, at, message: text, formatted } = message;
-                store.append({ seq, level, namespace, at, message: text, formatted });
+                const { seq, level, namespace, at, message: text, formatted, component } = message;
+                store.append({ seq, level, namespace, at, message: text, formatted, component });
                 if (level === 'error') rememberCrashLines(text.split('\n'));
                 refreshStatus();
                 return;

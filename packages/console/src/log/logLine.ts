@@ -1,7 +1,10 @@
 import type { LogLevel } from '@jsprismarine/logger';
+import { parseTextComponent } from '@jsprismarine/text/parse';
 import type { TextChunk } from '@opentui/core';
 import { parseColor, StyledText, TextAttributes } from '@opentui/core';
 import { columns, sliceColumns } from '../text';
+import { styleTextComponent } from '../theme/component';
+import type { TextClick } from '../theme/component';
 import { LEVEL_TOKEN_WIDTH, levelToken, plainChunk, styleMinecraftText } from '../theme/styled';
 import type { Theme } from '../theme/theme';
 import { namespaceLabel } from './sourceLocation';
@@ -39,6 +42,8 @@ export interface FormattedLogLine extends StyledText {
     sourceEnd: number;
     /** Visual indentation before the original text starts. */
     contentStart: number;
+    /** Clickable ranges in {@link FormattedLogLine.sourceText} code points. */
+    clicks: readonly TextClick[];
 }
 
 /** Characters in the namespace column, before the space that separates it from the message. */
@@ -98,9 +103,10 @@ export function formatLogLine(record: StoredRecord, options: LogLineOptions): Fo
                 const namespace = fitText(namespaceLabel(record.namespace), NAMESPACE_WIDTH);
                 prefix.push(plainChunk(`${namespace} `, options.theme, 'textMuted'));
             }
-            let message = styleMinecraftText(record.message, options.theme).chunks;
+            const styled = styleLogMessage(record, options.theme);
+            let message = styled.chunks;
             if (options.highlight) message = highlightChunks(message, options.highlight, options.theme);
-            return layout(prefix, message, width, options, repeatSuffix(options));
+            return layout(prefix, message, width, options, repeatSuffix(options), styled.clicks);
         }
     }
 }
@@ -133,12 +139,24 @@ function separatorRow(record: StoredRecord, width: number, theme: Theme): Styled
     return new StyledText([plainChunk(row, theme, 'textMuted')]);
 }
 
+function styleLogMessage(record: StoredRecord, theme: Theme): { chunks: TextChunk[]; clicks: readonly TextClick[] } {
+    if (record.kind === 'log' && record.component !== undefined) {
+        try {
+            return styleTextComponent(parseTextComponent(record.component), theme);
+        } catch {
+            // A component the parser refuses still has a printable `message`.
+        }
+    }
+    return { chunks: styleMinecraftText(record.message, theme).chunks, clicks: [] };
+}
+
 function layout(
     prefix: TextChunk[],
     message: TextChunk[],
     width: number,
     options: LogLineOptions,
-    suffix: TextChunk[] = []
+    suffix: TextChunk[] = [],
+    clicks: readonly TextClick[] = []
 ): FormattedLogLine[] {
     const prefixWidth = chunkColumns(prefix);
     const available = width - prefixWidth;
@@ -162,7 +180,12 @@ function layout(
             sourceText,
             sourceStart: index === 0 ? 0 : prefixWidth + Math.min(start, sourceMessageWidth),
             sourceEnd: prefixWidth + Math.min(cut, sourceMessageWidth),
-            contentStart
+            contentStart,
+            clicks: clicks.map((click) => ({
+                ...click,
+                start: prefixWidth + click.start,
+                end: prefixWidth + click.end
+            }))
         });
     });
 }
@@ -196,7 +219,13 @@ function messageRanges(points: readonly string[], width: number, wrap: boolean):
 
 function mappedRow(row: StyledText): FormattedLogLine {
     const sourceText = row.chunks.map((chunk) => chunk.text).join('');
-    return Object.assign(row, { sourceText, sourceStart: 0, sourceEnd: columns(sourceText), contentStart: 0 });
+    return Object.assign(row, {
+        sourceText,
+        sourceStart: 0,
+        sourceEnd: columns(sourceText),
+        contentStart: 0,
+        clicks: []
+    });
 }
 
 function linkChunks(chunks: TextChunk[]): TextChunk[] {

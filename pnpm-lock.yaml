@@ -832,6 +832,9 @@ importers:
       '@jsprismarine/logger':
         specifier: workspace:*
         version: link:../logger
+      '@jsprismarine/text':
+        specifier: workspace:*
+        version: link:../text
       '@opentui/core':
         specifier: 0.9.19
         version: 0.9.19(typescript@7.1.2)(web-tree-sitter@0.25.10)

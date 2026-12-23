@@ -62,6 +62,7 @@
         "@jsprismarine/console-protocol": "workspace:*",
         "@jsprismarine/errors": "workspace:*",
         "@jsprismarine/logger": "workspace:*",
+        "@jsprismarine/text": "workspace:*",
         "@opentui/core": "0.9.19"
     }
 }

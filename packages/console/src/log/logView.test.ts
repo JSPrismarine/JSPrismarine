@@ -25,10 +25,18 @@ const lines = (frame: string) =>
         .split('\n')
         .map((line) => line.trimEnd());
 
-async function setup(width = 100, height = 20, onOpenSourceLocation?: (location: SourceLocation) => void) {
+async function setup(
+    width = 100,
+    height = 20,
+    onOpenSourceLocation?: (location: SourceLocation) => void,
+    onTextClick?: (click: { click?: { action: string; command?: string } }, shift: boolean) => void
+) {
     const test = await createTestRenderer({ width, height });
     const store = new LogStore();
-    const view = createLogView({ renderer: test.renderer, theme: defaultTheme }, { store, onOpenSourceLocation });
+    const view = createLogView(
+        { renderer: test.renderer, theme: defaultTheme },
+        { store, onOpenSourceLocation, onTextClick }
+    );
     test.renderer.root.add(view.renderable);
     await test.renderOnce();
     const frame = async () => {
@@ -105,6 +113,31 @@ describe('createLogView', () => {
             expect(t.view.getSelectedText()).toBe(
                 '12:05:33 INFO    Server          ' + 'a'.repeat(50) + '\n12:05:33 INFO    Server          next'
             );
+        } finally {
+            await t.dispose();
+        }
+    });
+
+    it('reports a click on a component run and ignores a drag', async () => {
+        const clicks: { command?: string; shift: boolean }[] = [];
+        const t = await setup(100, 20, undefined, (hit, shift) => {
+            clicks.push({ command: hit.click?.command, shift });
+        });
+        try {
+            t.store.append({
+                ...entry('§6/help'),
+                component: {
+                    text: '/help',
+                    color: 'gold',
+                    click_event: { action: 'suggest_command', command: '/help ' }
+                }
+            });
+            const frame = await t.frame();
+            const column = frame[0]!.indexOf('/help');
+            await t.mockMouse.click(column, 0);
+            expect(clicks).toEqual([{ command: '/help ', shift: false }]);
+            await t.mockMouse.drag(column, 0, column + 2, 0);
+            expect(clicks).toHaveLength(1);
         } finally {
             await t.dispose();
         }

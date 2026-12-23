@@ -36,6 +36,8 @@ Translating text into each player's own language is tracked separately in
   with declarations generated into `@jsprismarine/script-types`.
 - `/help` is the minimal PoC: clicking a command name, its usage or a subcommand puts the command
   in the chat box, clicking `‹` or `›` runs `/help <page>`, and hovering explains the click.
+- The terminal UI reads the same components from the console log. A click runs, suggests, opens or
+  copies as the component asks, and the line console still prints `§` text.
 
 ## Safety rules
 

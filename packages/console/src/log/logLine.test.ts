@@ -204,6 +204,39 @@ describe('formatLogLine', () => {
         expect(row!.chunks.at(-1)?.fg?.equals(parseColor(defaultTheme.warning))).toBe(true);
     });
 
+    it('styles a text component and records its click range after the prefix', () => {
+        const [row] = formatLogLine(
+            record({
+                message: '§6/help',
+                component: {
+                    text: '/help',
+                    color: 'gold',
+                    click_event: { action: 'suggest_command', command: '/help ' }
+                }
+            }),
+            options()
+        );
+        expect(text([row!])[0]).toBe('12:05:33 INFO    Server          /help');
+        const prefix = '12:05:33 INFO    Server          ';
+        expect(row!.clicks).toEqual([
+            {
+                start: prefix.length,
+                end: prefix.length + 5,
+                click: { action: 'suggest_command', command: '/help ' }
+            }
+        ]);
+        expect(row!.chunks.some((chunk) => chunk.text === '/help' && chunk.link === undefined)).toBe(true);
+    });
+
+    it('falls back to § text when the component is not valid', () => {
+        const [row] = formatLogLine(
+            record({ message: '§chello', component: { text: 'x', click_event: { action: 'open_file', path: '/' } } }),
+            options()
+        );
+        expect(text([row!])[0]).toBe('12:05:33 INFO    Server          hello');
+        expect(row!.clicks).toEqual([]);
+    });
+
     it('highlights search hits inside the message without changing its text', () => {
         const [row] = formatLogLine(
             record({ message: 'Player Steve joined; steve again' }),
