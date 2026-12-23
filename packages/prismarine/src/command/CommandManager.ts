@@ -1408,20 +1408,22 @@ export class CommandManager implements Service {
 
             started.push(
                 Promise.resolve(
-                    sender.sendText?.({
-                        text: '',
-                        extra: [
-                            { text: 'Unknown command. Type "', color: 'red' },
-                            {
-                                text: '/help',
-                                color: 'red',
-                                underlined: true,
-                                click_event: { action: 'suggest_command', command: '/help ' },
-                                hover_event: { action: 'show_text', value: { text: 'Type /help' } }
-                            },
-                            { text: '" for help.', color: 'red' }
-                        ]
-                    }) ?? sender.sendMessage('§cUnknown command. Type "/help" for help.')
+                    sender.sendText === undefined
+                        ? sender.sendMessage('§cUnknown command. Type "/help" for help.')
+                        : sender.sendText({
+                              text: '',
+                              extra: [
+                                  { text: 'Unknown command. Type "', color: 'red' },
+                                  {
+                                      text: '/help',
+                                      color: 'red',
+                                      underlined: true,
+                                      click_event: { action: 'suggest_command', command: '/help ' },
+                                      hover_event: { action: 'show_text', value: { text: 'Type /help' } }
+                                  },
+                                  { text: '" for help.', color: 'red' }
+                              ]
+                          })
                 )
             );
             return { ran: false, finished: settle() };
@@ -1431,7 +1433,9 @@ export class CommandManager implements Service {
                     const message = syntaxErrorMessage(error);
                     started.push(
                         Promise.resolve(
-                            sender.sendText?.({ text: message, color: 'red' }) ?? sender.sendMessage(`§c${message}`)
+                            sender.sendText === undefined
+                                ? sender.sendMessage(`§c${message}`)
+                                : sender.sendText({ text: message, color: 'red' })
                         )
                     );
                     return { ran: false, finished: settle() };
@@ -1442,8 +1446,9 @@ export class CommandManager implements Service {
                     error instanceof MinecraftErrors.GametypeInvalid:
                     started.push(
                         Promise.resolve(
-                            sender.sendText?.({ text: error.message, color: 'red' }) ??
-                                sender.sendMessage(`§c${error.message}`)
+                            sender.sendText === undefined
+                                ? sender.sendMessage(`§c${error.message}`)
+                                : sender.sendText({ text: error.message, color: 'red' })
                         )
                     );
                     return { ran: false, finished: settle() };
@@ -1454,7 +1459,9 @@ export class CommandManager implements Service {
 
             started.push(
                 Promise.resolve(
-                    sender.sendText?.({ text: String(error), color: 'red' }) ?? sender.sendMessage(`§c${String(error)}`)
+                    sender.sendText === undefined
+                        ? sender.sendMessage(`§c${String(error)}`)
+                        : sender.sendText({ text: String(error), color: 'red' })
                 )
             );
             this.server
@@ -1477,7 +1484,9 @@ export class CommandManager implements Service {
                   ? error.message
                   : String(error);
         try {
-            await (sender.sendText?.({ text: message, color: 'red' }) ?? sender.sendMessage(`§c${message}`));
+            await (sender.sendText === undefined
+                ? sender.sendMessage(`§c${message}`)
+                : sender.sendText({ text: message, color: 'red' }));
         } catch (sendError: unknown) {
             this.server.getLogger().error(sendError);
         }

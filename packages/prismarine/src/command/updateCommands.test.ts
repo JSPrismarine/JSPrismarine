@@ -15,6 +15,8 @@ import { testContent } from '../testing/entityServer';
 import { sessionOnPrototype } from '../testing/storePlayer.test.helper';
 import { stub } from '../testing/stub.test.helper';
 import type { UpdateStatus } from '../updates/status';
+import { toBedrockText } from '@jsprismarine/text/bedrock';
+import type { TextComponent } from '@jsprismarine/text/component';
 import { Dimensions } from '../world/DimensionType';
 import type GameRuleManager from '../world/GameRuleManager';
 import type { Level } from '../world/Level';
@@ -113,6 +115,9 @@ const setUp = async ({ host = true }: { host?: boolean } = {}) => {
             getPosition: () => new Position(0, 64, 0, world),
             sendMessage: async (message: string) => {
                 told.push(message);
+            },
+            sendText: async (text: TextComponent) => {
+                told.push(typeof text === 'string' ? text : toBedrockText(text));
             }
         });
         players.push(session);
