@@ -2,6 +2,7 @@ import { clamp, f32 } from '../math';
 import { cube, square, squeeze } from './arithmetic';
 import type { CellFill, CellProgramRecords, DensitySampler, InterpolatedCell, InterpolationCellSize } from './compile';
 import type { DensityFunctionNode } from './DensityFunction';
+import { densityInputsOf } from './DensityFunction';
 import type { SampleContext } from './SampleContext';
 
 /** What a {@link CellProgram} needs from the compiler that built it. */
@@ -74,6 +75,24 @@ const UNARY_OPS: Readonly<Record<string, CellOpCode>> = {
 
 const HOOK_KINDS = { beardifier: 0, blend_alpha: 1, blend_offset: 2 } as const;
 
+/** Whether a tree samples the structure beardifier anywhere. */
+const containsBeardifier = (node: DensityFunctionNode): boolean =>
+    node.type === 'beardifier' || densityInputsOf(node).some(containsBeardifier);
+
+/**
+ * The operand a root add leaves beside a single beardifier, when that operand has no beardifier
+ * of its own. Any other shape keeps the interpreter, because clearing the hook would drop a
+ * second sample or change a signed zero.
+ */
+const beardBaseOf = (node: DensityFunctionNode): DensityFunctionNode | undefined => {
+    if (node.type !== 'add') return undefined;
+    const leftBeard = node.left.type === 'beardifier';
+    const rightBeard = node.right.type === 'beardifier';
+    if (leftBeard === rightBeard) return undefined;
+    const other = leftBeard ? node.right : node.left;
+    return containsBeardifier(other) ? undefined : other;
+};
+
 /**
  * A density function tree evaluated one node at a time over a whole cell, as Java 26.3's
  * `sampleVolume` evaluates it over a chunk ([ADR 0028](../../../../docs/adr/0028-density-functions-run-over-volumes.md)).
@@ -119,6 +138,12 @@ export class CellProgram {
     private y0 = 0;
     private z0 = 0;
     private fallbacks = 0;
+    /**
+     * The other root operand, filled on its own when a beardifier is installed. Filling the root
+     * with the hook cleared would add the beardifier's neutral zero first, which turns a negative
+     * zero into a positive one.
+     */
+    private readonly beardBase: CellProgram | undefined;
 
     public constructor(node: DensityFunctionNode, cell: InterpolationCellSize, source: CellProgramSource) {
         this.xz = cell.xz;
@@ -146,6 +171,8 @@ export class CellProgram {
                       y: cell.y
                   })
                 : undefined;
+        const beardBaseNode = beardBaseOf(node);
+        this.beardBase = beardBaseNode === undefined ? undefined : new CellProgram(beardBaseNode, cell, source);
     }
 
     /** How many cells the native fill filled, of {@link fills}. */
@@ -172,6 +199,27 @@ export class CellProgram {
      */
     public fill(context: SampleContext, x0: number, y0: number, z0: number, out: Float64Array): void {
         this.fillNumber++;
+        const beardifier = context.beardifier;
+        // The overworld's `final_density` adds the beardifier after every other node. Filling that
+        // other operand on its own, then adding the beard once, keeps structure cells on the
+        // native path and matches the interpreter's single `f32` sum.
+        if (
+            this.beardBase !== undefined &&
+            beardifier !== undefined &&
+            context.blendAlpha === undefined &&
+            context.blendOffset === undefined
+        ) {
+            context.beardifier = undefined;
+            try {
+                const before = this.beardBase.nativeFills;
+                this.beardBase.fill(context, x0, y0, z0, out);
+                if (this.beardBase.nativeFills > before) this.nativeFillCount++;
+                this.addBeardifier(context, beardifier, x0, y0, z0, out);
+            } finally {
+                context.beardifier = beardifier;
+            }
+            return;
+        }
         if (this.nativeFill !== undefined && !this.hookSet(context)) {
             for (let cell = 0; cell < this.cells.length; cell++) {
                 this.cells[cell]!.corners(context, x0, y0, z0, this.corners, cell * 8);
@@ -196,6 +244,31 @@ export class CellProgram {
             ((kinds & (1 << HOOK_KINDS.blend_alpha)) !== 0 && context.blendAlpha !== undefined) ||
             ((kinds & (1 << HOOK_KINDS.blend_offset)) !== 0 && context.blendOffset !== undefined)
         );
+    }
+
+    /**
+     * Adds a beardifier to a cell filled from the other root operand alone.
+     *
+     * The add is the same `f32` sum the program's `add` opcode uses, so the bits match a fill
+     * that sampled the beardifier inside the tree.
+     */
+    private addBeardifier(
+        context: SampleContext,
+        beardifier: NonNullable<SampleContext['beardifier']>,
+        x0: number,
+        y0: number,
+        z0: number,
+        out: Float64Array
+    ): void {
+        let index = 0;
+        for (let localX = 0; localX < this.xz; localX++) {
+            for (let localZ = 0; localZ < this.xz; localZ++) {
+                for (let localY = 0; localY < this.y; localY++) {
+                    out[index] = f32((out[index] ?? 0) + beardifier(context, x0 + localX, y0 + localY, z0 + localZ));
+                    index++;
+                }
+            }
+        }
     }
 
     /** Fills node `index`'s buffer for the current cell, once however often the tree reaches it. */
