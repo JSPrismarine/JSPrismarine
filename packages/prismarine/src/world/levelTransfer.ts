@@ -26,6 +26,7 @@ import { sharedParts, withSharedParts } from './playerDataGroups';
 import { applyPlayerRecord, playerRecordOf, recordedPosition } from './playerRecord';
 import type { MoveTarget } from './portal/DimensionTravel';
 import { spawnTarget } from './portal/DimensionTravel';
+import { requestedSpawnPosition } from './SpawnPlacement';
 
 /**
  * How a player came to be in their level: `join` when they logged in there, `transfer` when a
@@ -135,9 +136,26 @@ export const transferToLevel = async (
     const overworld = level.loadedWorld(OVERWORLD_STEM_ID);
     if (overworld === undefined) return false;
     const player = session.getPlayer();
-    const facing = { yaw: player.yaw, pitch: player.pitch };
     const travel = server.getDimensionTravel();
-    if (session.getWorld().getLevel() === level) return travel.moveTo(session, spawnTarget(overworld, facing));
+    // Already in this level's Overworld: go to its spawn without a dimension change. Sending a
+    // `ChangeDimension` into the dimension the client is already in never closes its loading
+    // screen, so teleport to the spawn instead. A player in another dimension of this level, or
+    // in another level, still goes through `changeWorld` below.
+    if (session.getWorld() === overworld) {
+        const spawn = overworld.getKnownSpawnPosition();
+        if (spawn === null) return false;
+        const feet = requestedSpawnPosition(spawn);
+        await session.setPlayerPosition(
+            { position: new Vector3(feet.getX(), feet.getY() + EYE_HEIGHT, feet.getZ()), type: 'teleport' },
+            true
+        );
+        const entry = server.getWorldManager().getEntryLevel();
+        await server
+            .getWorldManager()
+            .getPlayerLevels()
+            .set(keyOfPlayer(player), level === entry ? undefined : level.id);
+        return true;
+    }
 
     const defaultGamemode = server.getConfig().getGamemode();
     // Read before the move is filed, outside every tick; counted as the move's preparation.

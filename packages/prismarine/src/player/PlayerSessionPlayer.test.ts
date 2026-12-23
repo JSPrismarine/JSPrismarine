@@ -23,9 +23,11 @@ import type { Block } from '../block/Block';
 import { Dimensions } from '../world/DimensionType';
 import { PORTALS } from '../world/portal/rules';
 import type { Level } from '../world/Level';
+import type { WorldManager } from '../world/WorldManager';
 import { Position } from '../world/Position';
 import type { BlockMining } from '../world/BlockMining';
 import type { DimensionTravel } from '../world/portal/DimensionTravel';
+import type { RespawnAnswer } from '../world/RespawnSearch';
 import type { World } from '../world/World';
 import { WorldBorder } from '../world/WorldBorder';
 import { respawnPointOf } from '../testing/respawnPoint.test.helper';
@@ -1062,6 +1064,35 @@ describe("PlayerSession's player", () => {
 
             expect(point.world).toBe(fake.world);
             expect(point.block).toEqual(new Vector3(0, 64, 0));
+        });
+
+        it('comes back in the level it died in, not the entry level, when it has no spawn point', async () => {
+            const { session, server } = fakePlayer();
+            // The entry level is a different world than the one the player died in.
+            const entryWorld = stub<World>({ getDimension: () => Dimensions.TheEnd });
+            vi.spyOn(server, 'getWorldManager').mockReturnValue(
+                stub<WorldManager>({ getEntryWorld: () => entryWorld, recordTransfer: () => {} })
+            );
+
+            // A death's respawn search answers with the world spawn of the level the player is in.
+            const level = session.getWorld().getLevel();
+            const answer: RespawnAnswer = {
+                player: 'tester',
+                spawn: 'world',
+                dimension: session.getWorld().getDimension().id,
+                announced: { x: 0, y: 64 + EYE_HEIGHT, z: 0 },
+                block: { x: 0, y: 64, z: 0 },
+                eyes: { x: 0, y: 64 + EYE_HEIGHT, z: 0 },
+                spawnPointLost: false,
+                spawnPoint: undefined
+            };
+            vi.spyOn(level.getRespawnSearch(), 'attempt').mockReturnValue({ kind: 'answer', answer });
+
+            const point = session.attemptRespawnPoint();
+
+            expect(point).toBeDefined();
+            expect(point!.world).toBe(session.getWorld());
+            expect(point!.world).not.toBe(entryWorld);
         });
 
         it('spawns a Java client again in the dimension its respawn point is in, and tells it where it stands', async () => {

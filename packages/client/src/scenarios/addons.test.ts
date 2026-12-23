@@ -268,6 +268,46 @@ describe('multiverse', () => {
             await jsp.tick();
         }
     });
+
+    it('does not change dimension when /mv spawn sends a player to the level they are already in', async (context) => {
+        requireScripts(context);
+        const player = await joinOperator('Spawnner');
+        const world = 'e2e_spawn';
+        const attached = (): boolean => jsp.server.getWorldManager().getLevel(world) !== undefined;
+        let changes = 0;
+        player.client.on('dimensionChange', () => changes++);
+
+        try {
+            await jsp.command(`mv create ${world} minecraft:flat 1`);
+            await jsp.until(attached, `/mv create never created ${world}`, 400);
+            await jsp.tick(5);
+
+            await player.runCommand(`mv tp ${world}`);
+            await jsp.until(
+                () => player.session()?.getWorld().getLevel().name === world,
+                `the player never arrived in ${world}`,
+                400
+            );
+            await jsp.tick(20);
+            // The player changed dimension to get here; once settled, /mv spawn must not change
+            // dimension again just because they are already in that level.
+            const unchanged = changes;
+            await answers(player, 'mv spawn', `Sending you to the spawn of ${world}.`);
+            await jsp.tick(20);
+            expect(changes, '/mv spawn changed dimension although the player was already in that level').toBe(
+                unchanged
+            );
+            expect(player.session()?.getWorld().getLevel().name, 'the player left the level').toBe(world);
+            await answers(player, 'mv coords', new RegExp(`${world}, minecraft:overworld:`));
+        } finally {
+            player.leave();
+            if (attached()) {
+                await jsp.command(`mv unload ${world}`);
+                await jsp.until(() => !attached(), `/mv unload never closed ${world}`, 400);
+            }
+            await jsp.tick();
+        }
+    });
 });
 
 describe('tab-list', () => {
@@ -761,7 +801,7 @@ world.afterEvents.worldLoad.subscribe(async () => {
         await hubbed.tick();
     });
 
-    it('counts a respawn into another level as a move, for a player who logged in where they died', async (context) => {
+    it('respawns a player in the level they died in, and keeps their arrival cause', async (context) => {
         requireScripts(context, hubbed);
         const manager = hubbed.server.getWorldManager();
         const first = await hubbed.join('Faller');
@@ -774,7 +814,7 @@ world.afterEvents.worldLoad.subscribe(async () => {
         expect(levelOf(faller)).toBe(ARENA);
         expect(manager.arrivalOf(faller.session()!)).toBe('join');
 
-        // Without a spawn point of their own, a player respawns in the entry level's world.
+        // Without a spawn point of their own, a player respawns in the level they died in.
         await hubbed.command('kill Faller');
         await hubbed.until(
             () => faller.world.getRespawnState() === PlayerRespawnState.SEARCHING_FOR_SPAWN,
@@ -783,8 +823,8 @@ world.afterEvents.worldLoad.subscribe(async () => {
         // The death screen ignores clicks for a moment after it opens.
         await hubbed.tick(30);
         await respawn(faller);
-        await hubbed.until(() => levelOf(faller) === LOBBY, `Faller never respawned in ${LOBBY}`, 400);
-        expect(manager.arrivalOf(faller.session()!)).toBe('transfer');
+        await hubbed.until(() => levelOf(faller) === ARENA, `Faller never respawned in ${ARENA}`, 400);
+        expect(manager.arrivalOf(faller.session()!)).toBe('join');
         faller.leave();
         await hubbed.tick();
     });
