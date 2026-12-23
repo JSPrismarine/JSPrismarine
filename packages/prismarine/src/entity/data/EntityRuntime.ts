@@ -1654,7 +1654,7 @@ export class EntityRuntime implements EntityScene {
                 const block = this.world.blocks.get(at);
                 if (block === undefined) return undefined;
                 const fluid = liquidStateOf(block) ?? liquidStateOf(this.world.blocks.liquid?.(at));
-                return fluid === undefined ? null : { kind: fluid.kind, amount: fluid.amount };
+                return fluid === undefined ? null : { kind: fluid.kind, amount: fluid.amount, source: fluid.source };
             },
             // A dead player stays in the store while its death screen is up, where its own
             // death drop lies, and would take it straight back.

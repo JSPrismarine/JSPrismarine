@@ -196,6 +196,17 @@ describe('dropped items in the store', () => {
             expect(item.position).toEqual({ x: 0.95, y: SURFACE + OFFSET, z: 0.5 });
         });
 
+        it('floats a stack that is stuck in a waterlogged block instead of pulling it down', () => {
+            const fixture = fixtureOf();
+            fixture.world.setBlock({ x: 0, y: SURFACE, z: 0 }, 'minecraft:stone');
+            fixture.world.setLiquid({ x: 0, y: SURFACE, z: 0 }, { identifier: 'minecraft:water', states: {} });
+            const item = drop(fixture, 0.9, SURFACE + 0.3, 0.5);
+
+            step(fixture);
+
+            expect(item.body.velocity.y).toBeGreaterThan(0);
+        });
+
         it('is pushed out of a block it lies in through the nearest open face', () => {
             const fixture = fixtureOf();
             fixture.world.setBlock({ x: 0, y: SURFACE, z: 0 }, 'minecraft:stone');
@@ -273,6 +284,79 @@ describe('dropped items in the store', () => {
             step(fixture, 240);
 
             expect(item.position.y).toBeGreaterThan(settled);
+        });
+
+        it('takes one Java water tick from rest: rise 0.0005, then keep 0.98 of that speed', () => {
+            const fixture = fixtureOf();
+            fillColumn(fixture, 0, 0, SURFACE, SURFACE + 4, 'minecraft:water');
+            const item = drop(fixture, 0.5, SURFACE + 0.5, 0.5);
+            const start = item.position.y;
+
+            step(fixture);
+
+            expect(item.position.y).toBeCloseTo(start + Math.fround(0.0005), 9);
+            expect(item.body.velocity.y).toBeCloseTo(Math.fround(0.0005) * 0.98, 9);
+        });
+
+        it('keeps 0.99 of sideways speed in water and 0.95 in lava before the 0.98 air drag', () => {
+            const fixture = entityFixture(new TestEntityWorld(), { itemDefinitions: vanillaItemDefinitions() });
+            fillColumn(fixture, 0, 0, SURFACE, SURFACE + 4, 'minecraft:water');
+            fillColumn(fixture, 4, 0, SURFACE, SURFACE + 4, 'minecraft:lava');
+            const water = drop(fixture, 0.5, SURFACE + 0.5, 0.5, { motion: { x: 0.1, y: 0, z: 0 } });
+            const lava = drop(fixture, 4.5, SURFACE + 0.5, 0.5, {
+                stack: { name: 'minecraft:netherite_ingot', count: 1 },
+                motion: { x: 0.1, y: 0, z: 0 }
+            });
+
+            step(fixture);
+
+            expect(water.body.velocity.x).toBeCloseTo(0.1 * Math.fround(0.99) * 0.98, 9);
+            expect(lava.body.velocity.x).toBeCloseTo(0.1 * Math.fround(0.95) * 0.98, 9);
+        });
+
+        it('adds the water lift only while upward speed is below 0.06', () => {
+            const fixture = fixtureOf();
+            fillColumn(fixture, 0, 0, SURFACE, SURFACE + 4, 'minecraft:water');
+            fillColumn(fixture, 4, 0, SURFACE, SURFACE + 4, 'minecraft:water');
+            const slow = drop(fixture, 0.5, SURFACE + 0.5, 0.5, { motion: { x: 0, y: 0.05, z: 0 } });
+            const capped = drop(fixture, 4.5, SURFACE + 0.5, 0.5, { motion: { x: 0, y: Math.fround(0.06), z: 0 } });
+
+            step(fixture);
+
+            expect(slow.body.velocity.y).toBeCloseTo((0.05 + Math.fround(0.0005)) * 0.98, 9);
+            expect(capped.body.velocity.y).toBeCloseTo(Math.fround(0.06) * 0.98, 9);
+        });
+
+        it('falls when water covers no more than the float height of 0.1', () => {
+            const fixture = fixtureOf();
+            fixture.world.setBlock({ x: 0, y: SURFACE, z: 0 }, 'minecraft:water');
+            // Source water with air above is 8/9 tall. Feet 0.05 under that surface leave a
+            // fluid height of 0.05, which Java's FLOAT_HEIGHT check does not float.
+            const shallow = drop(fixture, 0.5, SURFACE + 8 / 9 - 0.05, 0.5);
+            fillColumn(fixture, 4, 0, SURFACE, SURFACE + 4, 'minecraft:water');
+            // 0.15 is above FLOAT_HEIGHT 0.1 and below the item's eye height 0.2125.
+            const between = drop(fixture, 4.5, SURFACE + 8 / 9 - 0.15, 0.5);
+            const deep = drop(fixture, 8.5, SURFACE + 0.5, 0.5);
+            fillColumn(fixture, 8, 0, SURFACE, SURFACE + 4, 'minecraft:water');
+
+            step(fixture);
+
+            expect(shallow.body.velocity.y).toBeLessThan(0);
+            expect(between.body.velocity.y).toBeGreaterThan(0);
+            expect(deep.body.velocity.y).toBeGreaterThan(0);
+        });
+
+        it('does not treat source water above flowing water as a full cell', () => {
+            const fixture = fixtureOf();
+            // Flowing water of amount 1 is 1/9 tall. Source water above is a different Java fluid
+            // type, so the cell below stays 1/9. Feet 0.05 into that film leave height 0.061.
+            fixture.world.setBlock({ x: 0, y: SURFACE, z: 0 }, 'minecraft:flowing_water', { liquid_depth: 7 });
+            fixture.world.setBlock({ x: 0, y: SURFACE + 1, z: 0 }, 'minecraft:water');
+            const item = drop(fixture, 0.5, SURFACE + 1 / 9 - 0.05, 0.5);
+
+            step(fixture);
+
+            expect(item.body.velocity.y).toBeLessThan(0);
         });
 
         it('still falls through air, and a fire-resistant stack rises in lava', () => {

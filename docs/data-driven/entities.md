@@ -720,9 +720,10 @@ flies straight as entity data.
 
 A dropped stack's stack, age and pickup delay are the component state of `jsprismarine:item`, and
 its position and speed are the body's, so every change is logged. `DroppedItems` runs it in the
-entity pass as Bedrock Dedicated Server moves one: gravity, the move, then drag, coming to rest on
-the first solid block below. A stack whose move would read a block of a chunk that is not loaded
-waits where it is and loads nothing. It despawns at the definition's age, merges with an equal
+entity pass: in water or lava deeper than Java's `ItemEntity.FLOAT_HEIGHT` the stack takes fluid
+movement, otherwise gravity, then the move, then drag, coming to rest on the first solid block
+below. A stack whose move would read a block of a chunk that is not loaded waits where it is and
+loads nothing. It despawns at the definition's age, merges with an equal
 stack whose box meets its own grown by the merge range sideways, as Java's `mergeWithNeighbours`
 finds one, in ascending runtime id order, and goes to the first player whose body
 is in reach once its pickup delay has run out; what does not fit stays on the ground. It burns in

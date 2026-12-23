@@ -123,10 +123,17 @@ const FLUID_LIFT = Math.fround(0.0005);
  */
 const FLUID_INTERACTION_INSET = 0.001;
 
-/** The fluid in one cell: water or lava, and how many ninths of the cell it fills. */
+/**
+ * The fluid in one cell: water or lava, how many ninths of the cell it fills, and whether it is a
+ * source. Java's `FlowingFluid.hasSameAbove` treats a source and a flowing block as different
+ * types, so a source above flowing water does not raise that cell's height to 1.
+ *
+ * @javaSee FlowingFluid.hasSameAbove
+ */
 export interface ItemFluid {
     readonly kind: 'water' | 'lava';
     readonly amount: number;
+    readonly source: boolean;
 }
 
 /** The Java damage type tag each cause belongs to, which `minecraft:damage_resistant` names. */
@@ -580,21 +587,13 @@ export class DroppedItems {
 
         const stuck = boundsHitSolid(bounds, this.cellShape);
         if (stuck === undefined) return;
-        if (stuck) {
-            this.pushOut(entity, tuning, { x: position.x, y: feet + height / 2, z: position.z });
-            return;
-        }
 
         const fluid = this.fluidMotion(bounds);
         if (fluid === undefined) return;
         const floating = fluid !== null;
 
-        if (!floating && motion.x === 0 && motion.y === 0 && motion.z === 0) {
-            const probe = -tuning.groundProbe;
-            const below = sweepAxis(bounds, 'y', probe, this.cellShape);
-            if (below !== feet + probe) return;
-        }
-
+        // Fluid movement or gravity runs before a stuck stack is pushed out, so a waterlogged
+        // block still floats the item.
         let motionX = motion.x;
         let motionY = motion.y;
         let motionZ = motion.z;
@@ -603,6 +602,22 @@ export class DroppedItems {
             motionZ *= fluid.horizontal;
             if (motionY < FLUID_LIFT_BELOW) motionY += FLUID_LIFT;
         } else motionY -= tuning.gravity;
+
+        if (stuck) {
+            this.pushOut(
+                entity,
+                tuning,
+                { x: position.x, y: feet + height / 2, z: position.z },
+                { x: motionX, y: motionY, z: motionZ }
+            );
+            return;
+        }
+
+        if (!floating && motion.x === 0 && motion.y === 0 && motion.z === 0) {
+            const probe = -tuning.groundProbe;
+            const below = sweepAxis(bounds, 'y', probe, this.cellShape);
+            if (below !== feet + probe) return;
+        }
 
         const nextFeet = sweepAxis(bounds, 'y', motionY, this.cellShape);
         if (nextFeet === undefined) return;
@@ -638,17 +653,19 @@ export class DroppedItems {
     }
 
     /**
-     * One tick of a stack stuck in a block, as Java's `ItemEntity` runs it: gravity, then
-     * `moveTowardsClosestSpace` keeps three quarters of its speed and sets the speed along the
-     * nearest open face's axis to {@link CLOSEST_SPACE_PUSH}, then it moves through blocks and
-     * slows by the air drag on every axis.
+     * One tick of a stack stuck in a block, as Java's `ItemEntity` runs it:
+     * `moveTowardsClosestSpace` keeps three quarters of the speed `tick` already set, including
+     * fluid movement or gravity, and sets the speed along the nearest open face's axis to
+     * {@link CLOSEST_SPACE_PUSH}, then it moves through blocks and slows by the air drag on every
+     * axis.
      * @param center - The middle of the stack's box, which picks the face.
+     * @param motion - The speed after this tick's fluid movement or gravity.
+     * @javaSee Entity.moveTowardsClosestSpace
      */
-    private pushOut(entity: DataEntity, tuning: ItemTuning, center: EntityPosition): void {
+    private pushOut(entity: DataEntity, tuning: ItemTuning, center: EntityPosition, motion: EntityPosition): void {
         const face = closestOpenFace(center, this.cellShape);
         if (face === undefined) return;
-        const motion = entity.body.velocity;
-        const kept = { x: motion.x * 0.75, y: (motion.y - tuning.gravity) * 0.75, z: motion.z * 0.75 };
+        const kept = { x: motion.x * 0.75, y: motion.y * 0.75, z: motion.z * 0.75 };
         const pushed = { ...kept, [face.axis]: face.step * CLOSEST_SPACE_PUSH };
         const position = entity.position;
         const next = { x: position.x + pushed.x, y: position.y + pushed.y, z: position.z + pushed.z };
@@ -684,9 +701,15 @@ export class DroppedItems {
      * loaded.
      *
      * Water wins over lava when both cover the stack, as `ItemEntity.tick` asks water first.
+     * Java 26.4 compares the height with `ItemEntity.FLOAT_HEIGHT`, not with the item's eye height.
      *
      * @javaSource ItemEntity.tick
+     * @javaSource ItemEntity.setUnderwaterMovement
+     * @javaSource ItemEntity.setUnderLavaMovement
      * @javaSource ItemEntity.setFluidMovement
+     * @javaSee ItemEntity.FLOAT_HEIGHT
+     * @javaSee Entity.isInWater
+     * @javaSee Entity.isInLava
      */
     private fluidMotion(bounds: BoxBounds): { readonly horizontal: number } | null | undefined {
         const water = this.fluidHeight(bounds, 'water');
@@ -705,6 +728,8 @@ export class DroppedItems {
      * @javaSource Entity.getFluidHeight
      * @javaSource EntityFluidInteraction.update
      * @javaSource FlowingFluid.getHeight
+     * @javaSource FlowingFluid.getOwnHeight
+     * @javaSee FlowingFluid.hasSameAbove
      */
     private fluidHeight(bounds: BoxBounds, kind: ItemFluid['kind']): number | undefined {
         const minX = Math.floor(bounds.min.x + FLUID_INTERACTION_INSET);
@@ -724,7 +749,8 @@ export class DroppedItems {
                     if (fluid === null || fluid.kind !== kind) continue;
                     const above = this.fluidAtCell({ x, y: y + 1, z });
                     if (above === undefined) return undefined;
-                    const surface = y + (above !== null && above.kind === kind ? 1 : fluid.amount / 9);
+                    const sameAbove = above !== null && above.kind === fluid.kind && above.source === fluid.source;
+                    const surface = y + (sameAbove ? 1 : fluid.amount / 9);
                     if (surface >= interactionMinY) height = Math.max(height, surface - bounds.min.y);
                 }
         return height;
