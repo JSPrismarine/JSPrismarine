@@ -1776,7 +1776,6 @@ export enum JavaEntityDataSerializer {
 /**
  * A painting variant: one the client's `minecraft:painting_variant` registry names, or one written
  * out in full with its size, texture and optional title and author.
- * @javaSource PaintingVariant.STREAM_CODEC
  */
 export type JavaPaintingVariant =
     | { readonly id: string }

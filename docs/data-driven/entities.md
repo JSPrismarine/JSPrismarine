@@ -684,8 +684,8 @@ define them. A painting or a knot carries `jsprismarine:hanging`: it holds still
 painting or a fence under a knot, and breaks when it is not, a painting dropping its item. A painting
 also carries `jsprismarine:painting`, whose state is the picture it shows. A placed painting draws
 one of the variants the Java datapack's `minecraft:placeable` tag holds that fit the wall, the ones
-with the largest area, one of them at random. Bedrock clients are sent that picture as
-`AddPaintingPacket`'s motif. Java clients are sent the variant as entity data, a holder of
+with the largest area, one of them at random. The server sends Bedrock clients that picture as
+`AddPaintingPacket`'s motif, and sends Java clients the variant as entity data, a holder of
 `minecraft:painting_variant`. A spawner
 carries `jsprismarine:ominous_item_spawner`: it lets its item go between 60 and 120 ticks after it
 appears, firing a projectile item straight down and dropping anything else, and is gone.
