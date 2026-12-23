@@ -9,6 +9,7 @@ import Console from '../Console';
 import type { PermissionManager } from '../permission/PermissionManager';
 import type SessionManager from '../SessionManager';
 import { canExecute } from '../permission/PermissionManager';
+import { toBedrockText } from '@jsprismarine/text/bedrock';
 import { testContent } from '../testing/entityServer';
 import { sessionOnPrototype } from '../testing/storePlayer.test.helper';
 import { stub } from '../testing/stub.test.helper';
@@ -18,6 +19,7 @@ import type PlayerSession from '../player/PlayerSession';
 import type { StoreActor } from '../entity/data/storeActors';
 import type { World } from '../world/World';
 import type WorldManager from '../world/WorldManager';
+import type { TextComponent } from '@jsprismarine/text/component';
 import { Dimensions } from '../world/DimensionType';
 import { Position } from '../world/Position';
 import { CommandManager } from './CommandManager';
@@ -95,6 +97,9 @@ const setUp = async (installed: Awaited<ReturnType<AddonManager['list']>> = []) 
             getPosition: () => new Position(0, 64, 0, world),
             sendMessage: async (message: string) => {
                 told.push(message);
+            },
+            sendText: async (text: TextComponent) => {
+                told.push(typeof text === 'string' ? text : toBedrockText(text));
             }
         });
         players.push(session);

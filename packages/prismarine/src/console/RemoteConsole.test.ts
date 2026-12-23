@@ -363,7 +363,8 @@ describe('RemoteConsole', () => {
             isNeedsTranslation: () => false,
             getMessage: () => 'hi',
             getSender: () => stub<ConsoleSender>({ getName: () => 'Steve' }),
-            getParameters: () => []
+            getParameters: () => [],
+            getComponent: () => undefined
         });
         await events.emit('chat', new ChatEvent(chat));
         expect(info).toHaveBeenCalledWith('<Steve> hi');
