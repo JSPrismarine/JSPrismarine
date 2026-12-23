@@ -1,0 +1,53 @@
+# SignPath artifact configuration reference for JSPrismarine.
+#
+# This file documents what to configure in the SignPath web UI under the
+# JSPrismarine organization's artifact configurations. The SignPath GitHub
+# Action (`signpath/github-action-submit-signing-request`) references the
+# configuration by slug via the `artifact-configuration-slug` input; it does
+# not read this file. Keep this file in step with the dashboard configuration.
+#
+# See https://docs.signpath.io/artifact-configuration/ for the dashboard
+# configuration format. The configuration is attached to a signing policy
+# (`test-signing` or `release-signing`) and describes which files inside the
+# uploaded artifact zip should be signed.
+#
+# The signing job (`.github/workflows/sign-binaries.yml`) downloads every
+# `prismarine-<target>` artifact built by executables.yml into dist/,
+# re-uploads dist/ as a single zip artifact, and submits it to SignPath. The
+# artifact configuration then selects which files inside that zip to sign.
+#
+# Intended patterns (paths are relative to the artifact root, i.e. inside the
+# zip file, NOT prefixed with `dist/`):
+#
+#   - prismarine-windows-*.exe   Windows executables. Windows SmartScreen and
+#                                Defender flag unsigned executables, so these
+#                                benefit most from signing. The glob also
+#                                covers future targets such as
+#                                bun-windows-arm64, which the project plans to
+#                                support.
+#   - prismarine-linux-*         Linux executables. Signed for integrity
+#                                verification; Linux code signing is less
+#                                common but harmless.
+#   - prismarine-darwin-*        macOS executables. These are additionally
+#                                ad-hoc signed with Apple's codesign during
+#                                packaging (package-macos-app.mjs); this
+#                                SignPath signature is independent of that one.
+#   - JSPrismarine-*.app.zip     macOS app bundles (zipped .app directories).
+#
+# Signing policy mapping (used via the signing-policy-slug input):
+#
+#   - test-signing  → Test certificate 2026 (ready now). Used by both nightly
+#                     and release workflows until the production certificate is
+#                     available.
+#   - release-signing → Release certificate 2026 (CSR PENDING, policy INVALID
+#                       until the certificate is imported). Switch the release
+#                       workflow to this slug once SignPath marks it valid.
+#
+# Secrets and variables needed in the GitHub repository:
+#
+#   - SIGNPATH_TOKEN  (secret)  SignPath API token with submitter
+#                               permissions for the project.
+#   - SIGNPATH_PROJECT_SLUG (variable)  The SignPath project slug, found in
+#                                       the project page URL in the dashboard.
+#   - Organization ID is hardcoded as a default (186de0bf-e851-4959-a196-
+#     3c0746767c4c, from the SignPath dashboard URL).
