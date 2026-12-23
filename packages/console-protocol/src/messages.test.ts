@@ -6,6 +6,17 @@ describe('isServerMessage', () => {
         const messages = [
             { type: 'hello', v: 1, serverVersion: '0.15.2', pid: 42 },
             { type: 'log', v: 1, seq: 1, level: 'info', namespace: 'Server', at: 1, message: 'm', formatted: 'm' },
+            {
+                type: 'log',
+                v: 1,
+                seq: 2,
+                level: 'info',
+                namespace: 'Server',
+                at: 1,
+                message: '/help',
+                formatted: '/help',
+                component: { text: '/help', click_event: { action: 'suggest_command', command: '/help ' } }
+            },
             { type: 'log.dropped', v: 1, count: 3 },
             { type: 'status', v: 1, tps: 20, tickMs: 2, players: 0, maxPlayers: 20, rssBytes: 1, uptimeMs: 1 },
             { type: 'lifecycle', v: 1, state: 'running' },
@@ -60,6 +71,19 @@ describe('isServerMessage', () => {
     it('rejects a known type with a missing or mistyped required field', () => {
         expect(isServerMessage({ type: 'hello', v: 1, serverVersion: '1' })).toBe(false);
         expect(isServerMessage({ type: 'hello', v: 1, serverVersion: '1', pid: '42' })).toBe(false);
+        expect(
+            isServerMessage({
+                type: 'log',
+                v: 1,
+                seq: 1,
+                level: 'info',
+                namespace: 'Server',
+                at: 1,
+                message: 'm',
+                formatted: 'm',
+                component: 1
+            })
+        ).toBe(false);
         expect(isServerMessage({ type: 'complete.result', v: 1, id: 'a', completions: 'help', replace: '' })).toBe(
             false
         );
