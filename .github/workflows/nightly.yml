@@ -160,10 +160,12 @@ jobs:
 
     sign:
         name: 🔏 Sign nightly binaries
-        needs: executables
-        if: ${{ needs.executables.result == 'success' }}
+        needs: [nightly-version, executables]
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') }}
         permissions:
             contents: read
+            # Needed to delete unsigned artifacts via the GitHub Actions API after signing.
+            actions: write
         uses: ./.github/workflows/sign-binaries.yml
         secrets: inherit
         with:
@@ -235,11 +237,13 @@ jobs:
                   title="JSPrismarine ${BUILD_VERSION}"
                   if gh release view "$tag" >/dev/null 2>&1; then
                       gh release edit "$tag" --title "$title" --notes-file dist/highlights.md --prerelease
-                      gh release upload "$tag" dist/prismarine-* dist/JSPrismarine-*.app.zip dist/highlights.md --clobber
+                      gh release upload "$tag" dist/prismarine-* dist/prismarine-*.sig dist/JSPrismarine-*.app.zip dist/JSPrismarine-*.app.zip.sig dist/highlights.md --clobber
                   else
                       gh release create "$tag" \
                           dist/prismarine-* \
+                          dist/prismarine-*.sig \
                           dist/JSPrismarine-*.app.zip \
+                          dist/JSPrismarine-*.app.zip.sig \
                           dist/highlights.md \
                           --target "$GITHUB_SHA" \
                           --title "$title" \

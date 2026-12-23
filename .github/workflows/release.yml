@@ -284,10 +284,12 @@ jobs:
 
     sign:
         name: 🔏 Sign release binaries
-        needs: executables
+        needs: [release, executables]
         if: ${{ always() && needs.executables.result == 'success' }}
         permissions:
             contents: read
+            # Needed to delete unsigned artifacts via the GitHub Actions API after signing.
+            actions: write
         uses: ./.github/workflows/sign-binaries.yml
         secrets: inherit
         with:
@@ -354,11 +356,13 @@ jobs:
                   if gh release view "$tag" >/dev/null 2>&1; then
                       # Keep the published notes when recovering assets or rerunning this job.
                       gh release edit "$tag" --title "$title" --latest="$latest"
-                      gh release upload "$tag" dist/prismarine-* dist/JSPrismarine-*.app.zip dist/highlights.md --clobber
+                      gh release upload "$tag" dist/prismarine-* dist/prismarine-*.sig dist/JSPrismarine-*.app.zip dist/JSPrismarine-*.app.zip.sig dist/highlights.md --clobber
                   else
                       gh release create "$tag" \
                           dist/prismarine-* \
+                          dist/prismarine-*.sig \
                           dist/JSPrismarine-*.app.zip \
+                          dist/JSPrismarine-*.app.zip.sig \
                           dist/highlights.md \
                           --target "$target" \
                           --title "$title" \
