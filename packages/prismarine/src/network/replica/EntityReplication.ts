@@ -34,7 +34,7 @@ import { ITEM_STATE_FIELD, itemStackOfState } from '../../entity/data/droppedIte
 import { EXPERIENCE_ORB } from '../../entity/data/experienceOrbs';
 import { FIREWORKS_ROCKET, ROCKET_FIREWORKS, rocketAttachment, rocketState } from '../../entity/data/fireworkRockets';
 import { HANGING_STATE_FIELD, hangingFacingOf, paintingSightOf } from '../../entity/data/hangingEntities';
-import { PAINTING, PAINTING_STATE_FIELD } from '../../entity/data/paintings';
+import { PAINTING, PAINTING_STATE_FIELD, paintingState } from '../../entity/data/paintings';
 import { boxOf } from '../../entity/data/facts';
 import { sameEquipmentItems } from '../../entity/equipment';
 import { breathWorthSending } from '../../entity/playerBreath';
@@ -904,6 +904,8 @@ export class EntityReplication {
                 const stack =
                     kind === 'item' ? itemStackOfState(this.replica.field(held, ITEM_STATE_FIELD)) : undefined;
                 const facing = hangingFacingOf(this.replica.field(held, HANGING_STATE_FIELD));
+                const picture = this.replica.field(held, PAINTING_STATE_FIELD);
+                const paintingVariant = paintingState.is(picture) ? picture.variant : undefined;
                 const firework = held.identifier === FIREWORKS_ROCKET ? this.fireworkOf(held) : undefined;
                 return {
                     type: held.shownIdentifier,
@@ -911,6 +913,7 @@ export class EntityReplication {
                     ...(held.shownIdentifier === EXPERIENCE_ORB ? { experience: held.orbValue } : {}),
                     ...(firework === undefined ? {} : { firework }),
                     ...(facing === undefined ? {} : { facing }),
+                    ...(paintingVariant === undefined ? {} : { paintingVariant }),
                     feet: { x: view.pose.x, y: view.pose.y, z: view.pose.z },
                     equipment: shownEquipmentOf(equipment),
                     ...(known === undefined ? {} : { state: shownStateOf(known) }),

@@ -100,6 +100,11 @@ export interface ShownEntityFacts {
     readonly firework?: ShownFirework;
     /** The way a painting faces out from its wall; an entity that hangs from nothing has none. */
     readonly facing?: HangingFacing;
+    /**
+     * The painting variant a Java client draws, by its `minecraft:painting_variant` id, such as
+     * `minecraft:kebab`. An entity that is not a painting has none.
+     */
+    readonly paintingVariant?: string;
 }
 
 /** One entity as tracking reads it: where it is, how far it is followed, and how a client is shown it. */

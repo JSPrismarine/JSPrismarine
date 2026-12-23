@@ -1456,6 +1456,41 @@ describe('JavaPresenter', () => {
             { entityId: 4, data: 5 }
         ]);
     });
+
+    it("sends a painting's variant as entity data, the picture Java's client draws", async () => {
+        const { sent, java } = presenter();
+        const variantAt = ENTITY_DATA.fieldOf('minecraft:painting', 'Painting.DATA_PAINTING_VARIANT_ID')?.index;
+        expect(variantAt).toBeTypeOf('number');
+
+        await java.showEntity({
+            getRuntimeId: () => 9n,
+            getPosition: () => ({ getX: () => 0, getY: () => 64, getZ: () => 0 }),
+            getTrackingRange: () => 8,
+            spawnTo: async () => {},
+            describe: () => ({
+                type: 'minecraft:painting',
+                feet: { x: 0.5, y: 64.5, z: 0.96875 },
+                yaw: 0,
+                pitch: 0,
+                headYaw: 0,
+                facing: 'south',
+                paintingVariant: 'minecraft:kebab'
+            })
+        });
+
+        expect(sent.filter(({ name }) => name === 'Set Entity Metadata').map(({ value }) => value)).toEqual([
+            {
+                entityId: 9,
+                entries: [
+                    {
+                        index: variantAt,
+                        serializer: JavaEntityDataSerializer.PaintingVariant,
+                        value: { id: 'minecraft:kebab' }
+                    }
+                ]
+            }
+        ]);
+    });
 });
 
 describe('boss bars', () => {
