@@ -3722,8 +3722,11 @@ export default class PlayerSession {
         if (answer.spawn === 'own' && own === undefined)
             throw new PrismarineNetworkErrors.RespawnDimensionNotReady({ dimension: answer.dimension });
         const lost = this.lostStanding;
+        // A player with no spawn point of their own comes back in the level they died in, at
+        // that level's overworld - not in the entry level. `own` is the player's own spawn
+        // world, and the level's overworld answers when there is no such point.
         return {
-            world: own ?? this.server.getWorldManager().getEntryWorld(),
+            world: own ?? level.readyWorld(answer.dimension) ?? this.server.getWorldManager().getEntryWorld(),
             ...(lost === undefined ? {} : { lost }),
             announced: Vector3.fromObject(answer.announced),
             block: Vector3.fromObject(answer.block),
