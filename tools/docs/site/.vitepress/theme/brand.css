@@ -5,6 +5,8 @@
 :root {
     --jsp-radius-panel: 14px;
     --jsp-radius-control: 10px;
+    /* Pills are fully round. */
+    --jsp-radius-pill: 999px;
     --jsp-gap: 10px;
     --jsp-shadow-offset: 4px;
     /* A spring for things that answer the reader's hand: it overshoots a little and settles. */

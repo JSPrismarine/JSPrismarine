@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { withBase } from 'vitepress';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import { exportRows, toCsv } from '../../../../server-benchmark/src/export.mts';
 
@@ -12,6 +12,7 @@ import { BASELINE, METRICS, baselinesOf } from '../../../../server-benchmark/src
 import type { BenchmarkPageData } from '../../benchmarks.data.mts';
 import BenchmarkHistoryChart from './BenchmarkHistoryChart.vue';
 import { EVEN_WITHIN, compareMedians } from './benchmarkCompare.ts';
+import { timeAgo } from './relativeTime.ts';
 import {
     BENCHMARK_FILES,
     FORMAT,
@@ -131,6 +132,14 @@ const view = ref<'cards' | 'table'>('cards');
 const hidden = ref<ServerId[]>([]);
 const rival = ref<ServerId | null>(null);
 
+/**
+ * The reading time, once the page mounts. The age is worked out in the browser against this, so
+ * a page built hours earlier still says how long ago its run was when it is read; until then no
+ * age shows, and the date alone stands.
+ */
+const now = ref<number | null>(null);
+let clock: ReturnType<typeof setInterval> | undefined;
+
 const scenarios = computed(() => results.value?.scenarios ?? []);
 const scenarioInfo = computed(() => scenarios.value.find((entry) => entry.id === scenario.value) ?? null);
 const shown = computed(() => servers.value.filter((server) => !hidden.value.includes(server)));
@@ -154,6 +163,10 @@ const toggleServer = (server: ServerId) => {
 const QUERY = { world: 'world', show: 'show', view: 'view', hide: 'hide', vs: 'vs', from: 'from', to: 'to' } as const;
 
 onMounted(() => {
+    now.value = Date.now();
+    clock = setInterval(() => {
+        now.value = Date.now();
+    }, 30_000);
     const query = new URLSearchParams(window.location.search);
     const world = scenarios.value.find((entry) => entry.id === query.get(QUERY.world))?.id;
     if (world !== undefined) {
@@ -195,6 +208,10 @@ onMounted(() => {
             `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`
         );
     });
+});
+
+onUnmounted(() => {
+    if (clock !== undefined) clearInterval(clock);
 });
 
 const cell = (id: ScenarioId, server: ServerId): CellSummary | undefined =>
@@ -340,6 +357,10 @@ const slug = (title: string) => title.toLowerCase().replaceAll(' ', '-');
 const rounds = (count: number) => `${count} round${count === 1 ? '' : 's'}`;
 const players = (count: number) => `${count} player${count === 1 ? '' : 's'}`;
 const date = computed(() => results.value?.startedAt.slice(0, 10) ?? '');
+/** How long ago this run started, as of the reading time in {@link now}, or null until it mounts. */
+const runAge = computed(() =>
+    now.value === null || results.value === null ? null : timeAgo(results.value.startedAt, now.value)
+);
 /**
  * Whether this file measured JSPrismarine's packaged executable, which the harness runs with
  * `--jsp-executable`, rather than its build on Node.js. The command line it recorded says which.
@@ -645,6 +666,7 @@ const ratioCaption = (metric: MetricId) =>
                 <template v-if="results.environment.ci">
                     on <a :href="results.environment.ci.runUrl">GitHub Actions</a></template
                 >
+                <span v-if="runAge" class="bench-age">{{ runAge }}</span>
             </p>
             <h1>How JSPrismarine runs next to the others.</h1>
             <p class="bench-lede">
@@ -1432,6 +1454,20 @@ html.dark .bench {
 
 .bench-eyebrow a {
     color: inherit;
+}
+
+/* The age is a reading-time note, not part of the run's label: sentence case on the deep surface
+   of the cards below, at the label's weight stepped down, so the date and its source stay the
+   facts and the age only says how fresh they are. */
+.bench-age {
+    padding: 2px var(--jsp-gap);
+    font-weight: 400;
+    color: var(--jsp-mint);
+    text-transform: none;
+    letter-spacing: 0;
+    white-space: nowrap;
+    background: var(--jsp-deep);
+    border-radius: var(--jsp-radius-pill);
 }
 
 .bench-hero h1 {
