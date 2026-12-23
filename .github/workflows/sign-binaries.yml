@@ -1,0 +1,132 @@
+name: Sign binaries
+
+# Reusable workflow: signs the standalone executables built by executables.yml
+# with SignPath. Called from nightly.yml and release.yml so nightly and release
+# binaries are signed with one shared job instead of duplicating the work.
+#
+# The job downloads every `prismarine-<target>` artifact that executables.yml
+# uploaded, re-uploads them as a single artifact, submits a signing request to
+# SignPath via signpath/github-action-submit-signing-request, downloads the
+# signed artifact, and uploads it back as the single `signed-executables`
+# artifact. The release job downloads that artifact and publishes it, so no
+# publish-step changes are needed beyond the artifact name.
+#
+# Prerequisites in the SignPath organization (JSPrismarine, org id
+# 186de0bf-e851-4959-a196-3c0746767c4c):
+#   * A project whose slug is passed as `project-slug`.
+#   * A signing policy: `test-signing` (Test certificate 2026, ready now) or
+#     `release-signing` (Release certificate 2026, CSR PENDING / policy INVALID
+#     until the certificate is imported).
+#   * An artifact configuration that matches the executable files inside the
+#     uploaded zip (see .github/signpath/signpath.yaml for the intended
+#     patterns). Reference it by slug via `artifact-configuration-slug`, or
+#     leave it unset to use the organization default.
+#
+# SignPath requires that the artifact was uploaded by a GitHub workflow and
+# (for OSS projects) that all jobs ran on GitHub-hosted agents. This job runs
+# on ubuntu-latest, satisfying both.
+
+on:
+    workflow_call:
+        inputs:
+            build-type:
+                description: '`nightly` or `release`, as set-build-metadata.mjs takes it.'
+                required: true
+                type: string
+            version:
+                description: 'The version the executables report.'
+                required: true
+                type: string
+            signing-policy-slug:
+                description: >-
+                    The SignPath signing policy slug. `test-signing` is ready
+                    now; switch to `release-signing` once its certificate is no
+                    longer CSR PENDING and the policy is valid.
+                required: false
+                type: string
+                default: 'test-signing'
+            organization-id:
+                description: 'The SignPath organization ID.'
+                required: false
+                type: string
+                default: '186de0bf-e851-4959-a196-3c0746767c4c'
+            project-slug:
+                description: 'The SignPath project slug (set in the SignPath dashboard).'
+                required: true
+                type: string
+            artifact-configuration-slug:
+                description: >-
+                    The SignPath artifact configuration slug. Leave unset to use
+                    the organization default.
+                required: false
+                type: string
+                default: ''
+        secrets:
+            SIGNPATH_TOKEN:
+                description: 'SignPath API token with submitter permissions for the project.'
+                required: true
+env:
+    GIT_CONFIG_COUNT: '1'
+    GIT_CONFIG_KEY_0: init.defaultBranch
+    GIT_CONFIG_VALUE_0: master
+
+permissions:
+    contents: read
+
+jobs:
+    sign:
+        name: 🔏 Sign binaries (${{ inputs.build-type }})
+        # Signing calls SignPath's cloud service, so the runner's architecture
+        # does not matter: a Windows .exe, a macOS executable and a Linux
+        # executable are all signed the same way.
+        runs-on: ubuntu-latest
+        steps:
+            - name: 🕶️ Checkout repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  fetch-depth: 0
+                  filter: blob:none
+
+            # Download every executable artifact that executables.yml uploaded
+            # (prismarine-bun-linux-x64, prismarine-bun-windows-x64, etc.)
+            # into dist/.
+            - name: 📥 Download executable artifacts
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  path: dist
+                  merge-multiple: true
+
+            # Re-upload as a single artifact so SignPath can reference it by
+            # artifact-id. upload-artifact v4+ emits an `artifact-id` output.
+            - name: 📤 Upload unsigned executables as single artifact
+              id: upload-unsigned
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: unsigned-executables-${{ inputs.build-type }}
+                  path: dist/
+
+            # Submit the signing request to SignPath and wait for completion.
+            # The signed artifact is downloaded into signed/.
+            - name: 🔏 Submit signing request to SignPath
+              uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2.0
+              with:
+                  api-token: ${{ secrets.SIGNPATH_TOKEN }}
+                  organization-id: ${{ inputs.organization-id }}
+                  project-slug: ${{ inputs.project-slug }}
+                  signing-policy-slug: ${{ inputs.signing-policy-slug }}
+                  artifact-configuration-slug: ${{ inputs.artifact-configuration-slug }}
+                  github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+                  wait-for-completion: true
+                  output-artifact-directory: signed
+                  github-token: ${{ secrets.GITHUB_TOKEN }}
+
+            # Upload the signed files back as one artifact. The release job
+            # downloads `signed-executables` instead of the unsigned
+            # `prismarine-<target>` artifacts, so it publishes signed binaries
+            # without any other change.
+            - name: 🚚 Upload signed artifacts
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: signed-executables
+                  path: signed/
+                  overwrite: true

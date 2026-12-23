@@ -282,10 +282,24 @@ jobs:
                     "bun-windows-x64"
                 ]
 
+    sign:
+        name: 🔏 Sign release binaries
+        needs: executables
+        if: ${{ always() && needs.executables.result == 'success' }}
+        permissions:
+            contents: read
+        uses: ./.github/workflows/sign-binaries.yml
+        secrets: inherit
+        with:
+            build-type: release
+            version: ${{ inputs.recover-version || needs.release.outputs.shared_version }}
+            signing-policy-slug: 'test-signing'
+            project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+
     aot-release:
         name: 📦 Publish standalone executables
-        needs: [release, executables]
-        if: ${{ always() && needs.executables.result == 'success' }}
+        needs: [release, executables, sign]
+        if: ${{ always() && needs.executables.result == 'success' && needs.sign.result == 'success' }}
         runs-on: ubuntu-latest
         # One publication at a time across every ref: a recovery started from another branch must
         # not read the releases before a release from master lands and then mark Latest after it.
@@ -306,11 +320,11 @@ jobs:
                   # Git fetches a blob a command needs on demand.
                   filter: blob:none
 
-            - name: 📥 Download executable artifacts
+            - name: 📥 Download signed executable artifacts
               uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
+                  name: signed-executables
                   path: dist
-                  merge-multiple: true
 
             - name: 📝 Generate release highlights
               run: node .github/scripts/generate-release-highlights.mjs > dist/highlights.md
