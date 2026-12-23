@@ -72,6 +72,8 @@ env:
 
 permissions:
     contents: read
+    # Needed to delete unsigned artifacts via the GitHub Actions API after signing.
+    actions: write
 
 jobs:
     sign:
@@ -130,3 +132,24 @@ jobs:
                   name: signed-executables
                   path: signed/
                   overwrite: true
+
+            # Delete the unsigned artifacts now that signed ones are uploaded,
+            # to avoid wasting GitHub Actions storage. Only runs when signing
+            # and the signed upload both succeeded.
+            - name: 🗑️ Delete unsigned artifacts
+              if: ${{ success() }}
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  # Delete the re-uploaded unsigned artifact by its ID.
+                  artifact_id="${{ steps.upload-unsigned.outputs.artifact-id }}"
+                  if [ -n "$artifact_id" ]; then
+                      gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}" || true
+                  fi
+
+                  # Delete every prismarine-* executable artifact left by executables.yml.
+                  gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
+                      --jq '.artifacts[] | select(.name | startswith("prismarine-")) | .id' \
+                      | while read -r id; do
+                          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}" || true
+                      done
