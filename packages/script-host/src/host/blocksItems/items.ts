@@ -293,7 +293,7 @@ export const implementItemMembers = (implementations: ScriptApiImplementations, 
     implementCooldown(implementations, host, linkedInfo);
     implementEnchantable(implementations, host, changeLinked);
     implementPotion(implementations, host);
-    implementBook(implementations, changeLinked);
+    implementBook(implementations, host, changeLinked);
     implementBlockProperties(implementations, changeLinked);
 };
 
