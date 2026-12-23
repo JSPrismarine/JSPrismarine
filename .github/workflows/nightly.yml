@@ -171,6 +171,7 @@ jobs:
             version: ${{ needs.nightly-version.outputs.version }}
             signing-policy-slug: 'test-signing'
             project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+            artifact-configuration-slug: 'jsprismarine-executables'
 
     nightly-release:
         name: 🌙 Publish nightly release

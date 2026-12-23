@@ -295,6 +295,7 @@ jobs:
             version: ${{ inputs.recover-version || needs.release.outputs.shared_version }}
             signing-policy-slug: 'test-signing'
             project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+            artifact-configuration-slug: 'jsprismarine-executables'
 
     aot-release:
         name: 📦 Publish standalone executables
