@@ -1,5 +1,24 @@
 # @jsprismarine/server
 
+## 0.30.0
+
+### Patch Changes
+
+- [#4404](https://github.com/JSPrismarine/JSPrismarine/pull/4404) [`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+- Updated dependencies [[`3ae3373`](https://github.com/JSPrismarine/JSPrismarine/commit/3ae33731c275850a5626c47aca72b456af9f8c8a), [`f6eaca0`](https://github.com/JSPrismarine/JSPrismarine/commit/f6eaca0f4347c619205c7f10e499d3c4f66aaf63), [`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1), [`bd0e48b`](https://github.com/JSPrismarine/JSPrismarine/commit/bd0e48b5f01b3d1b9dc856b0abb659a6bae918c1), [`165fbbe`](https://github.com/JSPrismarine/JSPrismarine/commit/165fbbec1b04ada7c1b783a1e69324b23ca9b6a3), [`953cb96`](https://github.com/JSPrismarine/JSPrismarine/commit/953cb96ebffecf10a5721a2929217d80dbbb17bb), [`01997e8`](https://github.com/JSPrismarine/JSPrismarine/commit/01997e838e8a3f5863081dfd25431f2a2db52bd4), [`d4bbaf9`](https://github.com/JSPrismarine/JSPrismarine/commit/d4bbaf9676aac68cb87cdcc72c64850ff6612219), [`f382151`](https://github.com/JSPrismarine/JSPrismarine/commit/f382151594933c45fb96ec54f9f23e4e9b382ab9), [`fa22903`](https://github.com/JSPrismarine/JSPrismarine/commit/fa229034d52ddd88e7b45c77d619a3018f5a5d70), [`762561f`](https://github.com/JSPrismarine/JSPrismarine/commit/762561fe5f9508048a63d879a3046b0e0a213806), [`d87e4a6`](https://github.com/JSPrismarine/JSPrismarine/commit/d87e4a658e997bf8ad7e737c7c35a8c23198bcd9), [`1595597`](https://github.com/JSPrismarine/JSPrismarine/commit/1595597b51a605cc96aab54784eaf098a7e0e8da), [`9b99b2d`](https://github.com/JSPrismarine/JSPrismarine/commit/9b99b2d20eb101ce915d3a7946e24113ca96ba30), [`875884e`](https://github.com/JSPrismarine/JSPrismarine/commit/875884e84acac75bb5ea133ccdc04945df71fe38), [`d5caf35`](https://github.com/JSPrismarine/JSPrismarine/commit/d5caf3577e71f1fbccb91b73bbd18ac718965dc5), [`6678dd7`](https://github.com/JSPrismarine/JSPrismarine/commit/6678dd780052807929fa7f0e046b7a995193f1db)]:
+  - @jsprismarine/script-host@0.30.0
+  - @jsprismarine/prismarine@0.30.0
+  - @jsprismarine/chunkgen@0.30.0
+  - @jsprismarine/color-parser@0.30.0
+  - @jsprismarine/console-protocol@0.30.0
+  - @jsprismarine/errors@0.30.0
+  - @jsprismarine/logger@0.30.0
+  - @jsprismarine/minecraft@0.30.0
+  - @jsprismarine/native-network@0.30.0
+  - @jsprismarine/native-worldgen@0.30.0
+  - @jsprismarine/packs@0.30.0
+  - @jsprismarine/raknet@0.30.0
+
 ## 0.29.2
 
 ### Patch Changes

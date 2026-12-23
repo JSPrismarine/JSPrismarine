@@ -1,5 +1,18 @@
 # @jsprismarine/console
 
+## 0.30.0
+
+### Patch Changes
+
+- [#4404](https://github.com/JSPrismarine/JSPrismarine/pull/4404) [`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4412](https://github.com/JSPrismarine/JSPrismarine/pull/4412) [`6678dd7`](https://github.com/JSPrismarine/JSPrismarine/commit/6678dd780052807929fa7f0e046b7a995193f1db) Thanks [@filiphsps](https://github.com/filiphsps)! - Carry Java text components through the console log so the terminal UI can click commands, links and copy targets.
+- Updated dependencies [[`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1), [`1595597`](https://github.com/JSPrismarine/JSPrismarine/commit/1595597b51a605cc96aab54784eaf098a7e0e8da), [`9b99b2d`](https://github.com/JSPrismarine/JSPrismarine/commit/9b99b2d20eb101ce915d3a7946e24113ca96ba30), [`d5caf35`](https://github.com/JSPrismarine/JSPrismarine/commit/d5caf3577e71f1fbccb91b73bbd18ac718965dc5), [`6678dd7`](https://github.com/JSPrismarine/JSPrismarine/commit/6678dd780052807929fa7f0e046b7a995193f1db)]:
+  - @jsprismarine/console-protocol@0.30.0
+  - @jsprismarine/errors@0.30.0
+  - @jsprismarine/logger@0.30.0
+  - @jsprismarine/text@0.30.0
+
 ## 0.29.2
 
 ### Patch Changes

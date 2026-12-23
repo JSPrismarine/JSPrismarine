@@ -1,5 +1,24 @@
 # @jsprismarine/commands
 
+## 0.30.0
+
+### Minor Changes
+
+- [#4395](https://github.com/JSPrismarine/JSPrismarine/pull/4395) [`d87e4a6`](https://github.com/JSPrismarine/JSPrismarine/commit/d87e4a658e997bf8ad7e737c7c35a8c23198bcd9) Thanks [@filiphsps](https://github.com/filiphsps)! - Breaks: `@jsprismarine/commands` command-source feedback and error callbacks now receive `TextComponent` values.
+  Carry rich text components through command feedback and chat delivery so presenters can render clicks and hovers.
+
+### Patch Changes
+
+- [#4404](https://github.com/JSPrismarine/JSPrismarine/pull/4404) [`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4393](https://github.com/JSPrismarine/JSPrismarine/pull/4393) [`9b99b2d`](https://github.com/JSPrismarine/JSPrismarine/commit/9b99b2d20eb101ce915d3a7946e24113ca96ba30) Thanks [@filiphsps](https://github.com/filiphsps)! - Add Java Edition text components with click and hover events, Bedrock conversion, an addon `text` module, and a clickable `/help` proof of concept.
+- Updated dependencies [[`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1), [`1595597`](https://github.com/JSPrismarine/JSPrismarine/commit/1595597b51a605cc96aab54784eaf098a7e0e8da), [`9b99b2d`](https://github.com/JSPrismarine/JSPrismarine/commit/9b99b2d20eb101ce915d3a7946e24113ca96ba30), [`d5caf35`](https://github.com/JSPrismarine/JSPrismarine/commit/d5caf3577e71f1fbccb91b73bbd18ac718965dc5), [`6678dd7`](https://github.com/JSPrismarine/JSPrismarine/commit/6678dd780052807929fa7f0e046b7a995193f1db)]:
+  - @jsprismarine/brigadier@0.30.0
+  - @jsprismarine/errors@0.30.0
+  - @jsprismarine/mapping@0.30.0
+  - @jsprismarine/minecraft@0.30.0
+  - @jsprismarine/text@0.30.0
+
 ## 0.29.2
 
 ### Patch Changes

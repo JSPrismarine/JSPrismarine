@@ -1,5 +1,16 @@
 # @jsprismarine/server-benchmark
 
+## 0.30.0
+
+### Patch Changes
+
+- Updated dependencies [[`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1), [`165fbbe`](https://github.com/JSPrismarine/JSPrismarine/commit/165fbbec1b04ada7c1b783a1e69324b23ca9b6a3), [`01997e8`](https://github.com/JSPrismarine/JSPrismarine/commit/01997e838e8a3f5863081dfd25431f2a2db52bd4), [`1595597`](https://github.com/JSPrismarine/JSPrismarine/commit/1595597b51a605cc96aab54784eaf098a7e0e8da), [`9b99b2d`](https://github.com/JSPrismarine/JSPrismarine/commit/9b99b2d20eb101ce915d3a7946e24113ca96ba30), [`6678dd7`](https://github.com/JSPrismarine/JSPrismarine/commit/6678dd780052807929fa7f0e046b7a995193f1db)]:
+  - @jsprismarine/binaryutils@0.30.0
+  - @jsprismarine/client@0.30.0
+  - @jsprismarine/logger@0.30.0
+  - @jsprismarine/nbt@0.30.0
+  - @jsprismarine/protocol@0.30.0
+
 ## 0.29.2
 
 ### Patch Changes

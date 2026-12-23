@@ -1,5 +1,99 @@
 # @jsprismarine/prismarine
 
+## 0.30.0
+
+### Patch Changes
+
+- [#4390](https://github.com/JSPrismarine/JSPrismarine/pull/4390) [`f6eaca0`](https://github.com/JSPrismarine/JSPrismarine/commit/f6eaca0f4347c619205c7f10e499d3c4f66aaf63) Thanks [@filiphsps](https://github.com/filiphsps)! - chore(deps): update ts-json-schema-generator to v3
+  
+  Version 3 runs the native TypeScript 7 compiler in a child process,
+  which keeps a program alive until its generator is disposed. Declare
+  the schema generator with `using` so it is released at scope exit.
+  
+  Supersedes [#4379](https://github.com/JSPrismarine/JSPrismarine/issues/4379).
+
+- [#4404](https://github.com/JSPrismarine/JSPrismarine/pull/4404) [`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4380](https://github.com/JSPrismarine/JSPrismarine/pull/4380) [`bd0e48b`](https://github.com/JSPrismarine/JSPrismarine/commit/bd0e48b5f01b3d1b9dc856b0abb659a6bae918c1) Thanks [@filiphsps](https://github.com/filiphsps)! - Compute and adopt chunk first light in generation workers instead of scanning generated chunks on the server thread.
+
+- [#4411](https://github.com/JSPrismarine/JSPrismarine/pull/4411) [`165fbbe`](https://github.com/JSPrismarine/JSPrismarine/commit/165fbbec1b04ada7c1b783a1e69324b23ca9b6a3) Thanks [@filiphsps](https://github.com/filiphsps)! - Send a Java client a painting's variant as entity data, so it draws the picture the server chose instead of the first variant of its registry. The painting overlay now carries `jsprismarine:painting`, so the picture is saved and replicated with the entity.
+
+- [#4409](https://github.com/JSPrismarine/JSPrismarine/pull/4409) [`953cb96`](https://github.com/JSPrismarine/JSPrismarine/commit/953cb96ebffecf10a5721a2929217d80dbbb17bb) Thanks [@filiphsps](https://github.com/filiphsps)! - Float dropped items in water and lava by Java's `ItemEntity.tick` fluid branch, so kelp and other stacks rise to the surface instead of sinking. Resolves [#3893](https://github.com/JSPrismarine/JSPrismarine/issues/3893).
+
+- [#4387](https://github.com/JSPrismarine/JSPrismarine/pull/4387) [`01997e8`](https://github.com/JSPrismarine/JSPrismarine/commit/01997e838e8a3f5863081dfd25431f2a2db52bd4) Thanks [@filiphsps](https://github.com/filiphsps)! - Deflate Java Edition chunks, and any Java packet above 64 KiB, on libuv's thread pool instead of the server's main thread. `@jsprismarine/protocol/java/wire/compression` gains `compressFrameAsync`.
+
+- [#4389](https://github.com/JSPrismarine/JSPrismarine/pull/4389) [`d4bbaf9`](https://github.com/JSPrismarine/JSPrismarine/commit/d4bbaf9676aac68cb87cdcc72c64850ff6612219) Thanks [@filiphsps](https://github.com/filiphsps)! - Ignore what a Java client sends after the server hung up on it, so a client refused for its release is no longer reported as a failed join.
+
+- [#4418](https://github.com/JSPrismarine/JSPrismarine/pull/4418) [`f382151`](https://github.com/JSPrismarine/JSPrismarine/commit/f382151594933c45fb96ec54f9f23e4e9b382ab9) Thanks [@filiphsps](https://github.com/filiphsps)! - Respawn a player in the level they died in, at that level's overworld spawn, instead of always in the entry level when they have no spawn point of their own. A player who dies in another level no longer comes back in the default level at the position they died at.
+  
+  Also `/mv spawn` (and any move to the level a player is already in) no longer sends a dimension change into the same level; it teleports the player to the spawn instead.
+
+- [#4384](https://github.com/JSPrismarine/JSPrismarine/pull/4384) [`fa22903`](https://github.com/JSPrismarine/JSPrismarine/commit/fa229034d52ddd88e7b45c77d619a3018f5a5d70) Thanks [@CloudCorpRecords](https://github.com/CloudCorpRecords)! - Fix Respiration never slowing a player's loss of air: the oxygen bonus now reads the store player's own inventory instead of the empty entity body inventory.
+
+- [#4414](https://github.com/JSPrismarine/JSPrismarine/pull/4414) [`762561f`](https://github.com/JSPrismarine/JSPrismarine/commit/762561fe5f9508048a63d879a3046b0e0a213806) Thanks [@filiphsps](https://github.com/filiphsps)! - Send each dimension's block-light table to a generation host once and rebuild a worker's lookup only when that table's revision changes. A generation task used to clone and reindex every runtime id on every call, which showed up in the generated-world play profile.
+
+- [#4395](https://github.com/JSPrismarine/JSPrismarine/pull/4395) [`d87e4a6`](https://github.com/JSPrismarine/JSPrismarine/commit/d87e4a658e997bf8ad7e737c7c35a8c23198bcd9) Thanks [@filiphsps](https://github.com/filiphsps)! - Breaks: `@jsprismarine/commands` command-source feedback and error callbacks now receive `TextComponent` values.
+  Carry rich text components through command feedback and chat delivery so presenters can render clicks and hovers.
+
+- [`1595597`](https://github.com/JSPrismarine/JSPrismarine/commit/1595597b51a605cc96aab54784eaf098a7e0e8da) Thanks [@filiphsps](https://github.com/filiphsps)! - feat(text): add rich hover/click events and content types
+  
+  Carry rich Java text components (click/hover events and keybind, score,
+  selector and NBT content types) through the server's text module, the
+  Bedrock presenters, the Java wire codec and the console.
+
+- [#4393](https://github.com/JSPrismarine/JSPrismarine/pull/4393) [`9b99b2d`](https://github.com/JSPrismarine/JSPrismarine/commit/9b99b2d20eb101ce915d3a7946e24113ca96ba30) Thanks [@filiphsps](https://github.com/filiphsps)! - Add Java Edition text components with click and hover events, Bedrock conversion, an addon `text` module, and a clickable `/help` proof of concept.
+
+- [#4402](https://github.com/JSPrismarine/JSPrismarine/pull/4402) [`875884e`](https://github.com/JSPrismarine/JSPrismarine/commit/875884e84acac75bb5ea133ccdc04945df71fe38) Thanks [@filiphsps](https://github.com/filiphsps)! - Read the supporting block under an entity's box nearest its middle, as Java's `Entity.checkSupportingBlock` keeps in `mainSupportingBlockPos`, instead of only the block under the body's middle. A body straddling a block edge with its middle over air now bounces off the block the box rests on, such as a pig dropped onto a slime block's edge, and powder snow's frost slowdown applies while standing on such an edge. Resolves [#4272](https://github.com/JSPrismarine/JSPrismarine/issues/4272).
+
+- [#4412](https://github.com/JSPrismarine/JSPrismarine/pull/4412) [`6678dd7`](https://github.com/JSPrismarine/JSPrismarine/commit/6678dd780052807929fa7f0e046b7a995193f1db) Thanks [@filiphsps](https://github.com/filiphsps)! - Carry Java text components through the console log so the terminal UI can click commands, links and copy targets.
+- Updated dependencies [[`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1), [`bd0e48b`](https://github.com/JSPrismarine/JSPrismarine/commit/bd0e48b5f01b3d1b9dc856b0abb659a6bae918c1), [`165fbbe`](https://github.com/JSPrismarine/JSPrismarine/commit/165fbbec1b04ada7c1b783a1e69324b23ca9b6a3), [`01997e8`](https://github.com/JSPrismarine/JSPrismarine/commit/01997e838e8a3f5863081dfd25431f2a2db52bd4), [`a0b71fb`](https://github.com/JSPrismarine/JSPrismarine/commit/a0b71fb827852000e1318d8887227f7878803fc4), [`d87e4a6`](https://github.com/JSPrismarine/JSPrismarine/commit/d87e4a658e997bf8ad7e737c7c35a8c23198bcd9), [`1595597`](https://github.com/JSPrismarine/JSPrismarine/commit/1595597b51a605cc96aab54784eaf098a7e0e8da), [`9b99b2d`](https://github.com/JSPrismarine/JSPrismarine/commit/9b99b2d20eb101ce915d3a7946e24113ca96ba30), [`d5caf35`](https://github.com/JSPrismarine/JSPrismarine/commit/d5caf3577e71f1fbccb91b73bbd18ac718965dc5), [`6678dd7`](https://github.com/JSPrismarine/JSPrismarine/commit/6678dd780052807929fa7f0e046b7a995193f1db)]:
+  - @jsprismarine/addon-tools@0.30.0
+  - @jsprismarine/advancements@0.30.0
+  - @jsprismarine/auth@0.30.0
+  - @jsprismarine/bedrock-data@0.30.0
+  - @jsprismarine/binaryutils@0.30.0
+  - @jsprismarine/block-behaviors@0.30.0
+  - @jsprismarine/blocks@0.30.0
+  - @jsprismarine/brigadier@0.30.0
+  - @jsprismarine/chunkgen@0.30.0
+  - @jsprismarine/color-parser@0.30.0
+  - @jsprismarine/commands@0.30.0
+  - @jsprismarine/console-protocol@0.30.0
+  - @jsprismarine/content@0.30.0
+  - @jsprismarine/enchantments@0.30.0
+  - @jsprismarine/engine-systems@0.30.0
+  - @jsprismarine/entities@0.30.0
+  - @jsprismarine/entity-brains@0.30.0
+  - @jsprismarine/entity-goals@0.30.0
+  - @jsprismarine/errors@0.30.0
+  - @jsprismarine/features@0.30.0
+  - @jsprismarine/item-behaviors@0.30.0
+  - @jsprismarine/items@0.30.0
+  - @jsprismarine/java-packs@0.30.0
+  - @jsprismarine/kernel@0.30.0
+  - @jsprismarine/leveldb@0.30.0
+  - @jsprismarine/lighting@0.30.0
+  - @jsprismarine/logger@0.30.0
+  - @jsprismarine/loot@0.30.0
+  - @jsprismarine/management-protocol@0.30.0
+  - @jsprismarine/mapping@0.30.0
+  - @jsprismarine/math@0.30.0
+  - @jsprismarine/mcfunction@0.30.0
+  - @jsprismarine/minecraft@0.30.0
+  - @jsprismarine/native-network@0.30.0
+  - @jsprismarine/nbt@0.30.0
+  - @jsprismarine/nethernet@0.30.0
+  - @jsprismarine/packs@0.30.0
+  - @jsprismarine/predicates@0.30.0
+  - @jsprismarine/protocol@0.30.0
+  - @jsprismarine/raknet@0.30.0
+  - @jsprismarine/recipes@0.30.0
+  - @jsprismarine/spawning@0.30.0
+  - @jsprismarine/structures@0.30.0
+  - @jsprismarine/text@0.30.0
+  - @jsprismarine/trading@0.30.0
+  - @jsprismarine/worldgen@0.30.0
+
 ## 0.29.2
 
 ### Patch Changes
