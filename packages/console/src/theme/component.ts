@@ -47,7 +47,7 @@ const attributesOf = (style: TextStyle): number => {
 };
 
 const hoverOf = (style: TextStyle): string | undefined => {
-    if (style.hover_event === undefined) return undefined;
+    if (style.hover_event?.action !== 'show_text') return undefined;
     const text = plainTextOf(style.hover_event.value);
     return text === '' ? undefined : text;
 };
