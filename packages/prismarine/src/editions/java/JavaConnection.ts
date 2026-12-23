@@ -19,7 +19,7 @@ import { RoundTripTime } from '../../player/KeepAlive';
 import type PlayerSession from '../../player/PlayerSession';
 import { ASYNC_PACKET_BATCH_THRESHOLD } from '../../network/encodePacketBatch';
 import { JoinDiagnostics } from '../../network/JoinFailure';
-import type { TcpTransportConnection } from '../../network/transport/TcpTransport';
+import type { TransportConnection } from '../../network/transport/Transport';
 import type { JavaResourcePackState, JavaServerAddress } from './javaResourcePack';
 import type { JavaProfile } from './javaAuth';
 import type { JavaChat } from './javaSecureChat';
@@ -136,7 +136,7 @@ export class JavaConnection {
      * @param log - Where a failure is logged.
      */
     public constructor(
-        public readonly transport: TcpTransportConnection,
+        public readonly transport: TransportConnection,
         private readonly log: Pick<Logger, 'debug' | 'warn'>
     ) {}
 
@@ -188,7 +188,8 @@ export class JavaConnection {
     /** Hangs up, once what was sent before has gone, so a goodbye behind a chunk reaches the client. */
     public close(): Promise<void> {
         this.hungUp = true;
-        return this.waiting === 0 ? this.transport.close() : this.chain(() => this.transport.close());
+        const closeTransport = (): Promise<void> => Promise.resolve(this.transport.close());
+        return this.waiting === 0 ? closeTransport() : this.chain(closeTransport);
     }
 
     /**

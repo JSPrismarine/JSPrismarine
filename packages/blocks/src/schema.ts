@@ -141,7 +141,11 @@ export const shape =
         if (!isRecord(value)) return rejected('expected an object');
 
         const parsed: Record<string, unknown> = {};
-        for (const [name, declared] of Object.entries<Field<unknown>>(fields)) {
+        // Iterating over keys and reading each field directly lets scriptc compile the loop;
+        // Object.entries over the typed record forces each field's distinct Schema<P> into a
+        // common Field<unknown>, which scriptc cannot lower.
+        for (const name of Object.keys(fields)) {
+            const declared = fields[name]!;
             const raw = value[declared.key];
             if (raw === undefined) {
                 if (declared.required) return rejected(`${declared.key} is required`);

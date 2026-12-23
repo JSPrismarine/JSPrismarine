@@ -219,7 +219,7 @@ export const LOGIN_HANDLERS: readonly JavaPacketHandler[] = [
             throw new PrismarineNetworkErrors.JavaVerifyTokenMismatch();
         }
         const secret = decryptFromClient(privateKey, response.sharedSecret, SHARED_SECRET_BYTES);
-        connection.transport.encrypt(secret);
+        connection.transport.encrypt!(secret);
 
         const profile = await services.askSessionServer(pending.name, serverHash('', secret, publicDer));
         if (profile === undefined) {
@@ -236,7 +236,7 @@ export const LOGIN_HANDLERS: readonly JavaPacketHandler[] = [
         // What the client sends from here on is encrypted, as what the server sends is, as 26.4's
         // `ServerLoginPacketListenerImpl.applyConnectionOptions` turns it on.
         const { keys } = pending;
-        connection.transport.encryptWith({
+        connection.transport.encryptWith!({
             outKey: keys.serverToClient,
             outIv: keys.serverToClientIv,
             inKey: keys.clientToServer,

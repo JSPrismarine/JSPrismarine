@@ -76,6 +76,29 @@ export interface TransportConnection {
      * undefined before its first sample. A transport that measures none leaves it out.
      */
     roundTripTime?(): number | undefined;
+    /**
+     * Whether a frame can still be written: neither side has closed the socket. It turns false as
+     * the socket closes, before the disconnect is delivered behind the frames already received.
+     * A transport that encrypts the wire itself has this: TCP.
+     */
+    open?: boolean;
+    /**
+     * Encrypts the stream both ways from here on. Only a transport that encrypts the wire
+     * itself has this: TCP. Called during Java login once the shared secret is agreed.
+     * @param secret - The shared secret, as both key and IV.
+     */
+    encrypt?(secret: Buffer): void;
+    /**
+     * Encrypts the stream both ways from here on with separate keys and IVs. Only a transport
+     * that encrypts the wire itself has this: TCP. Called during Java 26.4+ login.
+     * @param keys - The outbound and inbound keys and IVs.
+     */
+    encryptWith?(keys: {
+        readonly outKey: Buffer;
+        readonly outIv: Buffer;
+        readonly inKey: Buffer;
+        readonly inIv: Buffer;
+    }): void;
 }
 
 /**

@@ -29,6 +29,10 @@ jobs:
         # runs-on: blacksmith-2vcpu-ubuntu-2404
         runs-on: ubuntu-latest
         continue-on-error: true
+        # Give the build the full hosted-runner window; a cold `-O0` build of the whole
+        # server graph can still take a while, and a daily schedule means most runs are
+        # warm-cache incrementals that finish far sooner.
+        timeout-minutes: 360
         steps:
             # - uses: useblacksmith/checkout@v1
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -51,6 +55,36 @@ jobs:
               continue-on-error: true
               run: pnpm run package:scriptc:coverage
 
+            # scriptc's persistent build cache holds frontend results and compiled partitions,
+            # keyed by source, helper, target and settings. A restored cache is safe even when
+            # stale: scriptc reuses unchanged partitions and recompiles only what changed. Each
+            # run saves under a unique key so old entries do not collide; GitHub evicts the
+            # oldest once the repository's 10 GB cache budget is full.
+            - name: 🗄️ Restore the scriptc build cache
+              id: scriptc-cache
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              with:
+                  path: .cache/scriptc-build
+                  # The primary key is unique per run so it never collides; `restore-keys` returns
+                  # the most recent entry matching the prefix, which is the previous build's cache.
+                  key: scriptc-build-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+                  restore-keys: |
+                      scriptc-build-${{ runner.os }}-${{ runner.arch }}-
+
+            # The default `release` optimization (-O2 with cross-partition ThinLTO) is scriptc's
+            # memory hog: a large-program release build can need tens of GB, which is what kills
+            # the 7 GB hosted runner after about ninety minutes. `dev` (-O0, no whole-program
+            # optimization) is enough for this experimental continue-on-error compile check, uses
+            # far less RAM and builds much faster; it is not a release-quality executable.
             - name: 🧪 Build
               continue-on-error: true
+              env:
+                  SCRIPTC_CACHE_DIR: .cache/scriptc-build
               run: pnpm run package:scriptc
+
+            - name: 🗄️ Save the scriptc build cache
+              if: always()
+              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              with:
+                  path: .cache/scriptc-build
+                  key: scriptc-build-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
