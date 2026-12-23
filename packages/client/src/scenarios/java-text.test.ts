@@ -63,7 +63,7 @@ const clicksOf = (component: TextComponent): ReadonlyMap<string, ClickEvent> => 
     const visit = (part: TextComponent): void => {
         if (typeof part === 'string') return;
         if (part.click_event !== undefined && 'text' in part) clicks.set(part.text, part.click_event);
-        for (const child of part.extra ?? []) visit(child);
+        if ('extra' in part) for (const child of part.extra ?? []) visit(child);
     };
     visit(component);
     return clicks;
