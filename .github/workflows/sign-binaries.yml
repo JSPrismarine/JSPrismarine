@@ -135,7 +135,8 @@ jobs:
 
             # Delete the unsigned artifacts now that signed ones are uploaded,
             # to avoid wasting GitHub Actions storage. Only runs when signing
-            # and the signed upload both succeeded.
+            # and the signed upload both succeeded, and only deletes artifacts
+            # from this run (never artifacts from a concurrent run).
             - name: 🗑️ Delete unsigned artifacts
               if: ${{ success() }}
               env:
@@ -147,9 +148,10 @@ jobs:
                       gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}" || true
                   fi
 
-                  # Delete every prismarine-* executable artifact left by executables.yml.
+                  # Delete every prismarine-* executable artifact left by executables.yml
+                  # that belongs to this run. Never delete artifacts from another run.
                   gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
-                      --jq '.artifacts[] | select(.name | startswith("prismarine-")) | .id' \
+                      --jq --arg run_id "$GITHUB_RUN_ID" '.artifacts[] | select(.name | startswith("prismarine-") and .workflow_run.id == ($run_id | tonumber)) | .id' \
                       | while read -r id; do
                           gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}" || true
                       done
