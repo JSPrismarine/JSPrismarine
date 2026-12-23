@@ -280,11 +280,12 @@ describe('multiverse', () => {
         try {
             await jsp.command(`mv create ${world} minecraft:flat 1`);
             await jsp.until(attached, `/mv create never created ${world}`, 400);
-            await jsp.tick(5);
+            await jsp.tick(20);
 
+            const before = changes;
             await player.runCommand(`mv tp ${world}`);
             await jsp.until(
-                () => player.session()?.getWorld().getLevel().name === world,
+                () => player.session()?.getWorld().getLevel().name === world && changes > before,
                 `the player never arrived in ${world}`,
                 400
             );
