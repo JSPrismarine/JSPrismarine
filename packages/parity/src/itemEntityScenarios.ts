@@ -59,9 +59,30 @@ const clear = (real: RealStack): void => {
     real.runtime.store.sealTick();
 };
 
-/** Fills one column of water in the test world, from `fromY` through `toY`. */
-const fillWater = (real: RealStack, x: number, z: number, fromY: number, toY: number): void => {
-    for (let y = fromY; y <= toY; y += 1) real.world.setBlock({ x, y, z }, 'minecraft:water');
+/** Java `ItemEntity.FLOAT_HEIGHT`: a stack floats only while more than this of it is in fluid. */
+const JAVA_FLOAT_HEIGHT = Math.fround(0.1);
+
+/** Java `ItemEntity.setFluidMovement` lift, added while upward speed is below 0.06. */
+const JAVA_FLUID_LIFT = Math.fround(0.0005);
+
+/** Java `ItemEntity.setFluidMovement` upward-speed threshold for that lift. */
+const JAVA_FLUID_LIFT_BELOW = Math.fround(0.06);
+
+/** Java `Entity.getAirDrag` after the move. */
+const JAVA_ITEM_AIR_DRAG = 0.98;
+
+/** Java `ItemEntity.setUnderwaterMovement` sideways multiplier. */
+const JAVA_WATER_HORIZONTAL = Math.fround(0.99);
+
+/** Java `ItemEntity.setUnderLavaMovement` sideways multiplier. */
+const JAVA_LAVA_HORIZONTAL = Math.fround(0.95);
+
+/** Source fluid with air above is this tall, Java `FlowingFluid.getOwnHeight` of amount 8. */
+const JAVA_SOURCE_FLUID_HEIGHT = 8 / 9;
+
+/** Fills one column of a liquid in the test world, from `fromY` through `toY`. */
+const fillColumn = (real: RealStack, x: number, z: number, fromY: number, toY: number, identifier: string): void => {
+    for (let y = fromY; y <= toY; y += 1) real.world.setBlock({ x, y, z }, identifier);
 };
 
 /** Clears a column the scenario filled, so the next row finds air over the floor. */
@@ -129,7 +150,7 @@ export const itemEntityScenarios: readonly BehaviorScenario<ItemSubject>[] = [
             const x = Math.floor(GROUND.x);
             const z = Math.floor(GROUND.z);
             try {
-                fillWater(real, x, z, GROUND.y, GROUND.y + 4);
+                fillColumn(real, x, z, GROUND.y, GROUND.y + 4, 'minecraft:water');
                 real.runtime.store.beginTick();
                 const item = real.runtime.droppedItems.spawn(
                     { x: GROUND.x, y: GROUND.y + 0.5, z: GROUND.z },
@@ -149,6 +170,174 @@ export const itemEntityScenarios: readonly BehaviorScenario<ItemSubject>[] = [
                 real.world.players = [];
                 clear(real);
                 clearColumn(real, x, z, GROUND.y, GROUND.y + 4);
+            }
+        }
+    },
+    {
+        name: 'item-entity-water-tick',
+        java: 'From rest in water, one ItemEntity tick raises a stack by 0.0005, keeps 0.99 of sideways speed, then applies 0.98 air drag. Lift stops once upward speed is at least 0.06.',
+        reference: 'Java ItemEntity.setUnderwaterMovement, setFluidMovement, FLOAT_HEIGHT and Entity.getAirDrag',
+        subjects: () => [MECHANIC],
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        run: () => {
+            const real = stack();
+            const x = Math.floor(GROUND.x);
+            const z = Math.floor(GROUND.z);
+            try {
+                fillColumn(real, x, z, GROUND.y, GROUND.y + 4, 'minecraft:water');
+                real.runtime.store.beginTick();
+                const resting = real.runtime.droppedItems.spawn(
+                    { x: GROUND.x, y: GROUND.y + 0.5, z: GROUND.z },
+                    { stack: { name: 'minecraft:cobblestone', count: 1 } }
+                );
+                real.runtime.store.sealTick();
+                if (resting === undefined) return 'the server spawned no dropped stack';
+                resting.body.velocity = { x: 0.1, y: 0, z: 0 };
+                const start = resting.position.y;
+                step(real);
+                const rise = resting.position.y - start;
+                if (Math.abs(rise - JAVA_FLUID_LIFT) > 1e-9)
+                    return `a resting stack rose ${rise} in water, Java rises ${JAVA_FLUID_LIFT}`;
+                if (Math.abs(resting.body.velocity.x - 0.1 * JAVA_WATER_HORIZONTAL * JAVA_ITEM_AIR_DRAG) > 1e-9)
+                    return `sideways speed in water is ${resting.body.velocity.x}, Java keeps ${0.1 * JAVA_WATER_HORIZONTAL * JAVA_ITEM_AIR_DRAG}`;
+                if (Math.abs(resting.body.velocity.y - JAVA_FLUID_LIFT * JAVA_ITEM_AIR_DRAG) > 1e-9)
+                    return `upward speed from rest is ${resting.body.velocity.y}, Java leaves ${JAVA_FLUID_LIFT * JAVA_ITEM_AIR_DRAG}`;
+                clear(real);
+
+                real.runtime.store.beginTick();
+                const capped = real.runtime.droppedItems.spawn(
+                    { x: GROUND.x, y: GROUND.y + 0.5, z: GROUND.z },
+                    { stack: { name: 'minecraft:cobblestone', count: 1 } }
+                );
+                real.runtime.store.sealTick();
+                if (capped === undefined) return 'the server spawned no dropped stack';
+                capped.body.velocity = { x: 0, y: JAVA_FLUID_LIFT_BELOW, z: 0 };
+                step(real);
+                if (Math.abs(capped.body.velocity.y - JAVA_FLUID_LIFT_BELOW * JAVA_ITEM_AIR_DRAG) > 1e-9)
+                    return `upward speed at 0.06 became ${capped.body.velocity.y}, Java adds no lift and keeps ${JAVA_FLUID_LIFT_BELOW * JAVA_ITEM_AIR_DRAG}`;
+                return undefined;
+            } finally {
+                real.world.players = [];
+                clear(real);
+                clearColumn(real, x, z, GROUND.y, GROUND.y + 4);
+            }
+        }
+    },
+    {
+        name: 'item-entity-lava-tick',
+        java: 'A fire-resistant stack in lava floats with the same 0.0005 lift as water, and keeps 0.95 of sideways speed before 0.98 air drag.',
+        reference: 'Java ItemEntity.setUnderLavaMovement and setFluidMovement',
+        subjects: () => [MECHANIC],
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        run: () => {
+            const real = stack();
+            const x = Math.floor(GROUND.x);
+            const z = Math.floor(GROUND.z);
+            try {
+                fillColumn(real, x, z, GROUND.y, GROUND.y + 4, 'minecraft:lava');
+                real.runtime.store.beginTick();
+                const item = real.runtime.droppedItems.spawn(
+                    { x: GROUND.x, y: GROUND.y + 0.5, z: GROUND.z },
+                    { stack: { name: 'minecraft:netherite_ingot', count: 1 } }
+                );
+                real.runtime.store.sealTick();
+                if (item === undefined) return 'the server spawned no dropped stack';
+                item.body.velocity = { x: 0.1, y: 0, z: 0 };
+                const start = item.position.y;
+                step(real);
+                if (item.removed !== undefined) return `the netherite stack left the world as ${item.removed}`;
+                const rise = item.position.y - start;
+                if (Math.abs(rise - JAVA_FLUID_LIFT) > 1e-9)
+                    return `netherite rose ${rise} in lava, Java rises ${JAVA_FLUID_LIFT}`;
+                if (Math.abs(item.body.velocity.x - 0.1 * JAVA_LAVA_HORIZONTAL * JAVA_ITEM_AIR_DRAG) > 1e-9)
+                    return `sideways speed in lava is ${item.body.velocity.x}, Java keeps ${0.1 * JAVA_LAVA_HORIZONTAL * JAVA_ITEM_AIR_DRAG}`;
+                return undefined;
+            } finally {
+                real.world.players = [];
+                clear(real);
+                clearColumn(real, x, z, GROUND.y, GROUND.y + 4);
+            }
+        }
+    },
+    {
+        name: 'item-entity-float-threshold',
+        java: 'A stack floats only while water covers more than FLOAT_HEIGHT 0.1 of its box. Eye height 0.2125 is not the threshold: 0.05 of water still falls, and 0.15 of water still floats.',
+        reference: 'Java ItemEntity.tick, ItemEntity.FLOAT_HEIGHT and FlowingFluid.getOwnHeight',
+        subjects: () => [MECHANIC],
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        run: () => {
+            const real = stack();
+            const x = Math.floor(GROUND.x);
+            const z = Math.floor(GROUND.z);
+            try {
+                real.world.setBlock({ x, y: GROUND.y, z }, 'minecraft:water');
+                real.runtime.store.beginTick();
+                const shallow = real.runtime.droppedItems.spawn(
+                    { x: GROUND.x, y: GROUND.y + JAVA_SOURCE_FLUID_HEIGHT - 0.05, z: GROUND.z },
+                    { stack: { name: 'minecraft:cobblestone', count: 1 } }
+                );
+                real.runtime.store.sealTick();
+                if (shallow === undefined) return 'the server spawned no dropped stack';
+                shallow.body.velocity = { x: 0, y: 0, z: 0 };
+                step(real);
+                if (shallow.body.velocity.y >= 0)
+                    return `a stack with 0.05 of water over its feet has upward speed ${shallow.body.velocity.y}, Java still applies gravity below FLOAT_HEIGHT ${JAVA_FLOAT_HEIGHT}`;
+                clear(real);
+
+                real.runtime.store.beginTick();
+                const between = real.runtime.droppedItems.spawn(
+                    { x: GROUND.x, y: GROUND.y + JAVA_SOURCE_FLUID_HEIGHT - 0.15, z: GROUND.z },
+                    { stack: { name: 'minecraft:cobblestone', count: 1 } }
+                );
+                real.runtime.store.sealTick();
+                if (between === undefined) return 'the server spawned no dropped stack';
+                between.body.velocity = { x: 0, y: 0, z: 0 };
+                step(real);
+                if (between.body.velocity.y <= 0)
+                    return `a stack with 0.15 of water over its feet has speed ${between.body.velocity.y}, Java floats it because 0.15 is above FLOAT_HEIGHT ${JAVA_FLOAT_HEIGHT}`;
+                return undefined;
+            } finally {
+                real.world.players = [];
+                clear(real);
+                real.world.setBlock({ x, y: GROUND.y, z }, 'minecraft:air');
+            }
+        }
+    },
+    {
+        name: 'item-entity-fluid-current',
+        java: 'Flowing water pushes a dropped item along the current, as Entity.updateFluidInteraction does at the end of ItemEntity.tick.',
+        reference: 'Java ItemEntity.tick and Entity.updateFluidInteraction',
+        subjects: () => [MECHANIC],
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        run: () => {
+            const real = stack();
+            const x = Math.floor(GROUND.x);
+            const z = Math.floor(GROUND.z);
+            try {
+                real.world.setBlock({ x, y: GROUND.y, z }, 'minecraft:flowing_water', { liquid_depth: 1 });
+                real.world.setBlock({ x: x - 1, y: GROUND.y, z }, 'minecraft:water');
+                real.runtime.store.beginTick();
+                const item = real.runtime.droppedItems.spawn(
+                    { x: GROUND.x, y: GROUND.y + 0.2, z: GROUND.z },
+                    { stack: { name: 'minecraft:cobblestone', count: 1 } }
+                );
+                real.runtime.store.sealTick();
+                if (item === undefined) return 'the server spawned no dropped stack';
+                item.body.velocity = { x: 0, y: 0, z: 0 };
+                const startX = item.position.x;
+                step(real, 10);
+                if (item.position.x === startX)
+                    return 'flowing water left the stack where it lay, Java pushes it along the current';
+                return undefined;
+            } finally {
+                real.world.players = [];
+                clear(real);
+                real.world.setBlock({ x, y: GROUND.y, z }, 'minecraft:air');
+                real.world.setBlock({ x: x - 1, y: GROUND.y, z }, 'minecraft:air');
             }
         }
     }

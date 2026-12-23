@@ -3,7 +3,8 @@
 /**
  * What a joined player sees of the server's entities, deaths and drops: the client e2e scenarios
  * `summon-entity`, `death-animation`, `summon-refused`, `mob-leaves-block`, `player-knockback`, `death-inventory`,
- * `death-respawn`, `teleport-while-dead`, `spectator-pickup` and `item-rest-shape`, played over a
+ * `death-respawn`, `teleport-while-dead`, `spectator-pickup`, `item-rest-shape` and
+ * `item-water-float`, played over a
  * loopback pipe against a server stepped by hand.
  *
  * Every scenario needs the Bedrock pack's entity types, so each is tagged `real-data`.
@@ -656,6 +657,37 @@ describe('item-rest-shape', { tags: ['real-data'] }, () => {
 
         await jsp.command('kill @e[type=item]');
         await jsp.command(`fill ${x} ${y} ${z} ${x + 4} ${y} ${z} minecraft:air`);
+        await leaveAndWait(jsp, player);
+    });
+});
+
+describe('item-water-float', { tags: ['real-data'] }, () => {
+    it('shows a kelp stack rising in a water column instead of sinking to the floor (#3893)', async () => {
+        const player = await joinWithChunks('Floater');
+        await jsp.command('kill @e[type=item]');
+
+        const feet = serverFeet(player);
+        const [x, y, z] = [Math.floor(feet.x), -60, Math.floor(feet.z) + 3];
+        await jsp.command(`fill ${x} ${y} ${z} ${x} ${y + 4} ${z} minecraft:water`);
+        await jsp.command(`setblock ${x + 2} ${y} ${z} minecraft:kelp`);
+        await jsp.command(`loot spawn ${x + 0.5} ${y + 0.5} ${z + 0.5} mine ${x + 2} ${y} ${z}`);
+        await jsp.tick(2);
+
+        const heightOf = (): number | undefined =>
+            player.world
+                .actorsOfType('minecraft:item')
+                .find(({ position }) => Math.hypot(position.x - (x + 0.5), position.z - (z + 0.5)) < 1)?.position.y;
+        const start = heightOf();
+        expect(start, 'the client was shown the kelp stack').toBeDefined();
+
+        await jsp.tick(240);
+        const risen = heightOf();
+        expect(risen, 'the kelp stack stayed in the client world').toBeDefined();
+        expect(risen!, `kelp in water stayed at ${risen} from ${start}`).toBeGreaterThan(start!);
+        expect(risen!, `kelp in water only reached ${risen}`).toBeGreaterThan(y + 3);
+
+        await jsp.command('kill @e[type=item]');
+        await jsp.command(`fill ${x} ${y} ${z} ${x + 2} ${y + 4} ${z} minecraft:air`);
         await leaveAndWait(jsp, player);
     });
 });

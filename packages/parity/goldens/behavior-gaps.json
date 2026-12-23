@@ -3332,6 +3332,11 @@
             "reason": "Bedrock has no counterpart for this Java rule, so the client has no setting to show for it.",
             "reference": "Java 26.3 minecraft:game_rule registry and packages/commands/src/gamerules.ts"
         },
+        "item-entity-fluid-current:mechanic/item-entities": {
+            "kind": "defect",
+            "reason": "Java ItemEntity.tick ends with Entity.updateFluidInteraction, which pushes a dropped item along flowing water. Dropped-item movement applies buoyancy and drag, and does not yet apply that current.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3893"
+        },
         "recipe-crafts:recipe/minecraft:leather_boots_dyed": {
             "kind": "defect",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
