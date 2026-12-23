@@ -147,3 +147,46 @@ export const styled = (component: TextComponent, style: Partial<TextStyle>): Tex
     };
     return applyStyle(typeof component === 'string' ? { text: component } : component);
 };
+
+/** One stretch of a component that shares a style, after translations are filled in. */
+export interface TextRun {
+    readonly text: string;
+    readonly style: TextStyle;
+}
+
+const styleOf = (part: LiteralText | TranslatedText, inherited: TextStyle): TextStyle => ({
+    ...inherited,
+    ...(part.color === undefined ? {} : { color: part.color }),
+    ...(part.bold === undefined ? {} : { bold: part.bold }),
+    ...(part.italic === undefined ? {} : { italic: part.italic }),
+    ...(part.underlined === undefined ? {} : { underlined: part.underlined }),
+    ...(part.strikethrough === undefined ? {} : { strikethrough: part.strikethrough }),
+    ...(part.obfuscated === undefined ? {} : { obfuscated: part.obfuscated }),
+    ...(part.insertion === undefined ? {} : { insertion: part.insertion }),
+    ...(part.click_event === undefined ? {} : { click_event: part.click_event }),
+    ...(part.hover_event === undefined ? {} : { hover_event: part.hover_event })
+});
+
+/**
+ * The runs of a component, each with the style it inherits. Empty runs are left out.
+ * @param component - The component.
+ * @param translate - The text of a translation. Its fallback or key when left out.
+ */
+export const textRuns = (
+    component: TextComponent,
+    translate: (text: TranslatedText) => string = ({ fallback, translate: key }) => fallback ?? key
+): readonly TextRun[] => {
+    const runs: TextRun[] = [];
+    const walk = (part: TextComponent, inherited: TextStyle): void => {
+        if (typeof part === 'string') {
+            if (part !== '') runs.push({ text: part, style: inherited });
+            return;
+        }
+        const style = styleOf(part, inherited);
+        const own = 'translate' in part ? translate(part) : part.text;
+        if (own !== '') runs.push({ text: own, style });
+        for (const extra of part.extra ?? []) walk(extra, style);
+    };
+    walk(component, {});
+    return runs;
+};
