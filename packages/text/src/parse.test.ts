@@ -87,7 +87,8 @@ describe('parseTextComponent', () => {
     });
 
     it('refuses malformed JSON', () => {
-        expect(() => parse('{ not json }')).toThrow();
+        expect(() => parse('{ not json }')).toThrow(TypeError);
+        expect(() => parse('{ not json }')).toThrow('component');
     });
 });
 
@@ -108,6 +109,9 @@ describe('builders', () => {
         const component = literal('hello');
         const styledComponent = styled(component, { color: 'red', bold: true });
         expect(styledComponent).toEqual({ text: 'hello', color: 'red', bold: true });
+
+        const styledString = styled('hello', { color: 'red' });
+        expect(styledString).toEqual({ text: 'hello', color: 'red' });
 
         const withExtra = styled({ text: 'a', extra: [{ text: 'b' }] }, { italic: true });
         expect(withExtra).toEqual({
