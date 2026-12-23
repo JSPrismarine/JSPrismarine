@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Variant B: one panel per server</title><style>
+:root{--accent:#5ca48a;--forest:#003829;--deep:#00281d;--mint:#a9d9c6;--cream:#efe9da;--ink:#0b1713;--signal:#ff6b3d;--warning:#f2c14e;--track:#3d6b57}
+*{box-sizing:border-box} body{margin:0;background:#f4f1e6;color:#0b1713;font-family:'Bricolage Grotesque',Arial,sans-serif;padding:32px 16px 64px}
+.wrap{max-width:1120px;margin:0 auto}
+h1{font-size:34px;letter-spacing:-.03em;margin:0 0 6px}
+.sub{color:#3d4a43;margin:0 0 28px;max-width:72ch;line-height:1.5}
+.card{background:var(--forest);border-radius:14px;padding:22px;color:var(--cream);margin-bottom:24px}
+.card h2{margin:0 0 4px;font-size:24px;letter-spacing:-.02em}
+.card .note{color:var(--mint);margin:0 0 16px;line-height:1.5;max-width:76ch}
+.legend{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0 0 14px;padding:0;list-style:none;font-weight:700;font-size:15px}
+.legend .val{font:400 13px 'JetBrains Mono',monospace;color:var(--mint);margin-left:8px}
+.sw{display:inline-block;width:20px;border-top:3px solid;margin-right:8px;vertical-align:middle}
+.plot{background:var(--deep);border-radius:10px;padding:10px}
+svg{width:100%;height:auto;display:block}
+polyline{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.grid{stroke:rgba(169,217,198,.22);stroke-width:1}
+.ytick{font:400 13px 'JetBrains Mono',monospace;fill:#a9d9c6}
+.dates{display:flex;justify-content:space-between;font:400 13px 'JetBrains Mono',monospace;color:var(--mint);padding:6px 10px 0 96px}
+.tag{display:inline-block;padding:1px 10px;border:1.5px solid var(--track);border-radius:999px;font:400 13px 'JetBrains Mono',monospace;color:var(--mint)}
+.rowname{font-weight:700}
+.delta{font:400 13px 'JetBrains Mono',monospace;color:var(--mint)}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;font:700 13px 'JetBrains Mono',monospace;color:#0b1713;background:var(--accent)}
+.chip.warn{background:var(--signal)}
+.small{font-size:13px;color:var(--mint);font-family:'JetBrains Mono',monospace}
+table{width:100%;border-collapse:collapse}
+td,th{padding:10px 8px;border-top:1px solid var(--track);text-align:left;vertical-align:middle}
+.bignum{font:700 20px 'JetBrains Mono',monospace}
+</style></head><body><div class="wrap">
+<h1>Variant B: one panel per server</h1><p class="sub">Small multiples. Each server gets its own panel on the shared scale, so a flat line and a moving line never fight in one plot. The headline number is the latest value, with the change since the first point beside it.</p>
+<section class="card"><h2>Download per player</h2><p class="note">Counted, lower is better. Panels share one axis from 0 to the same maximum.</p><p style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><span class="rowname">JSPrismarine over NetherNet <span class="small">latest</span></span><span><span class="bignum">29.9 KiB/s</span> <span class="delta">from 26.2 KiB/s</span> <span class="chip warn">+14% Worse</span></span></p><div class="plot"><svg viewBox="0 0 1040 150"><line class="grid" x1="80" x2="1030" y1="140" y2="140"/><text class="ytick" x="72" y="146" text-anchor="end">0</text><text class="ytick" x="72" y="22" text-anchor="end">60 KiB/s</text><g stroke="#5ca48a"><polyline points="80.0,83.3 85.0,80.8 89.7,79.9 94.4,79.2 99.3,75.5 105.5,77.7 114.9,75.8 125.3,79.1 157.5,78.3 160.0,76.6 162.3,82.4 167.3,85.2 172.2,79.7 186.8,82.6 192.2,84.2 198.3,77.9 199.5,77.4 206.4,76.6 252.2,72.8 281.0,75.4 285.9,74.0 291.1,77.0 306.7,79.4 381.0,74.5 385.6,82.5 391.9,83.3 412.1,76.0 488.0,83.9 498.3,78.2 507.2,82.0 517.5,71.0 521.9,80.3 526.6,78.1 531.2,83.7 539.1,69.0 567.2,84.4 645.3,77.4 655.1,78.6 665.6,77.3 669.4,79.0 671.1,84.8 677.2,82.8 678.8,78.1 889.7,86.6 901.5,80.7 906.2,79.0 920.9,82.6 1019.5,81.6 1025.1,82.0 1030.0,75.3" /></g></svg></div><p style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><span class="rowname">Pumpkin <span class="small">latest</span></span><span><span class="bignum">36.7 KiB/s</span> <span class="delta">from 33.2 KiB/s</span> <span class="chip warn">+10% Worse</span></span></p><div class="plot"><svg viewBox="0 0 1040 150"><line class="grid" x1="80" x2="1030" y1="140" y2="140"/><text class="ytick" x="72" y="146" text-anchor="end">0</text><text class="ytick" x="72" y="22" text-anchor="end">60 KiB/s</text><g stroke="#efe9da"><polyline points="80.0,68.0 85.0,72.6 89.7,66.2 94.4,64.0 99.3,65.7 105.5,60.8 114.9,68.2 125.3,68.9 157.5,70.7 160.0,61.9 162.3,75.2 167.3,71.7 172.2,65.5 186.8,66.3 192.2,67.5 198.3,62.8 199.5,51.4 206.4,63.3 252.2,76.9 281.0,70.3 285.9,73.0 291.1,62.9 306.7,64.8 381.0,68.4 385.6,67.5 391.9,74.1 412.1,58.0 488.0,49.0 498.3,71.5 507.2,57.7 677.2,63.0 678.8,65.6 889.7,65.5 901.5,57.2 906.2,63.8 920.9,75.2 1019.5,66.4 1025.1,63.1 1030.0,60.6" /></g></svg></div><p style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><span class="rowname">Bedrock Dedicated Server <span class="small">latest</span></span><span><span class="bignum">8.5 KiB/s</span> <span class="delta">from 9.1 KiB/s</span> <span class="chip">-7% Better</span></span></p><div class="plot"><svg viewBox="0 0 1040 150"><line class="grid" x1="80" x2="1030" y1="140" y2="140"/><text class="ytick" x="72" y="146" text-anchor="end">0</text><text class="ytick" x="72" y="22" text-anchor="end">60 KiB/s</text><g stroke="#a9d9c6"><polyline points="160.0,120.2 162.3,114.5 167.3,112.8 172.2,117.4 186.8,116.2 192.2,112.2 198.3,119.6 199.5,116.4 206.4,120.9 252.2,120.8 281.0,116.7 285.9,117.4 291.1,123.9 306.7,118.6 381.0,116.2 385.6,117.4 391.9,116.3 412.1,115.5 488.0,110.9 498.3,118.0 507.2,116.8 677.2,107.5 678.8,112.6 889.7,112.6 901.5,119.5 906.2,119.5 920.9,118.9 1019.5,121.3 1025.1,113.5 1030.0,121.6" /></g></svg></div><div class="dates"><span>2026-11-30</span><span>2026-12-07</span><span>2026-12-15</span><span>2026-12-23</span></div></section></div></body></html>
