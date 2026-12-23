@@ -393,7 +393,7 @@ export interface ScriptEffectRequest extends ScriptEffect {
 
 /** One title instruction, as `/title` sends it to a player. */
 export type ScriptTitle =
-    | { readonly kind: 'title' | 'subtitle' | 'actionbar'; readonly text: string }
+    | { readonly kind: 'title' | 'subtitle' | 'actionbar'; readonly text: TextComponent }
     | { readonly kind: 'clear' | 'reset' }
     | {
           readonly kind: 'times';

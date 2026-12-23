@@ -6,6 +6,7 @@
  */
 import type { TextComponent } from '@jsprismarine/text/component';
 import type { RawMessage } from '@jsprismarine/text/bedrock';
+import { toBedrockText } from '@jsprismarine/text/bedrock';
 import type {
     BlockBreakIntent,
     BlockInteractIntent,
@@ -350,7 +351,7 @@ export class MemoryWorld implements ScriptWorld {
     }
     public showTitle(player: string, title: ScriptTitle): void {
         this.titles.push(
-            `${player} ${title.kind}${'text' in title ? ` ${title.text}` : ''}${
+            `${player} ${title.kind}${'text' in title ? ` ${toBedrockText(title.text)}` : ''}${
                 title.kind === 'times' ? ` ${title.fadeIn} ${title.stay} ${title.fadeOut}` : ''
             }`
         );
