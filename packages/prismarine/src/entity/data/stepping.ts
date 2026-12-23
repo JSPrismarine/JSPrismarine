@@ -339,6 +339,66 @@ const onPosOf = (at: EntityPosition, depth: number, host: SteppingHost): BlockPo
     return support !== undefined && TALL_SUPPORT_TAGS.some((tag) => host.inTag(support, tag)) ? under : cell;
 };
 
+/**
+ * The supporting block under the body's box nearest its middle, as Java's
+ * `Entity.checkSupportingBlock` keeps in `mainSupportingBlockPos` and the step
+ * sound reads through `getPrimaryStepSoundBlockPos`. The column under the
+ * middle is returned when it supports the body (directly or, for fences, walls
+ * and fence gates, via the block one cell under it); otherwise the nearest
+ * supporting column under the box's footprint. A body in the air falls back to
+ * the cell under its middle.
+ */
+const supportingBlockPosOf = (move: SteppingMove, depth: number, host: SteppingHost): BlockPosition => {
+    const { entity } = move;
+    const { x, y, z } = entity.position;
+    const row = Math.floor(y - depth);
+    const box = entity.facts.box;
+    const half = box.width / 2;
+    const middleX = Math.floor(x);
+    const middleZ = Math.floor(z);
+
+    // Resolves, for one column, the block a step sounds on: the cell at `row`,
+    // or, when that cell is air and shallow enough, a fence/wall/gate top one
+    // cell under it, as `Entity.getOnPos` does.
+    const resolve = (
+        cx: number,
+        cz: number
+    ): { readonly at: BlockPosition; readonly block: ContentBlock } | undefined => {
+        const cell = host.blockAt({ x: cx, y: row, z: cz });
+        let at: BlockPosition = { x: cx, y: row, z: cz };
+        let block = cell;
+        if (isAir(block) && depth <= TALL_SUPPORT_DEPTH) {
+            const under = host.blockAt({ x: cx, y: row - 1, z: cz });
+            if (under !== undefined && TALL_SUPPORT_TAGS.some((tag) => host.inTag(under, tag))) {
+                at = { x: cx, y: row - 1, z: cz };
+                block = under;
+            }
+        }
+        return block === undefined || block.identifier === 'minecraft:air' ? undefined : { at, block };
+    };
+
+    // Common case: the column under the middle supports the body and, being
+    // nearest the middle (distance zero), is the supporting block.
+    const middle = resolve(middleX, middleZ);
+    if (middle !== undefined) return middle.at;
+
+    let best: BlockPosition | undefined;
+    let bestDistance = Infinity;
+    for (let cx = Math.floor(x - half); cx <= Math.ceil(x + half) - 1; cx += 1) {
+        for (let cz = Math.floor(z - half); cz <= Math.ceil(z + half) - 1; cz += 1) {
+            if (cx === middleX && cz === middleZ) continue;
+            const resolved = resolve(cx, cz);
+            if (resolved === undefined) continue;
+            const distance = (cx + 0.5 - x) ** 2 + (cz + 0.5 - z) ** 2;
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = resolved.at;
+            }
+        }
+    }
+    return best ?? { x: middleX, y: row, z: middleZ };
+};
+
 /** @javaSource Entity.isStateClimbable */
 const isClimbable = (block: ContentBlock | undefined, host: SteppingHost): boolean =>
     block !== undefined && (block.identifier === POWDER_SNOW || host.inTag(block, CLIMBABLE));
@@ -411,7 +471,10 @@ export const updateStepping = (move: SteppingMove, host: SteppingHost): void => 
     let { nextStep } = state;
 
     if (moveDist > nextStep && !isAir(on)) {
-        const at = onPosOf(to, LEGACY_ON_POS_DEPTH, host);
+        // The step plays the supporting block under the box nearest the middle,
+        // as Java's step sound reads `mainSupportingBlockPos`, not just the cell
+        // under the middle.
+        const at = supportingBlockPosOf(move, LEGACY_ON_POS_DEPTH, host);
         const block = host.blockAt(at);
         let stepped = false;
         if (block !== undefined && takesStep(move, block, host)) {

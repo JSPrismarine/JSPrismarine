@@ -2595,6 +2595,34 @@ describe('EntityRuntime', () => {
             expect(rebound).toBeGreaterThan(GROUND.y + 1);
         });
 
+        it('bounces off a slime block under the box edge when the middle is over air, as Java reads mainSupportingBlockPos', () => {
+            const { runtime, world } = entityFixture(
+                new TestEntityWorld(),
+                {},
+                {
+                    'jsprismarine:edge_bouncy': {
+                        components: {
+                            'minecraft:physics': {},
+                            'minecraft:bounciness': { value: 1 }
+                        }
+                    }
+                }
+            );
+            const slimeY = FLOOR_Y;
+            world.setBlock({ x: 0, y: slimeY, z: 0 }, 'minecraft:slime');
+            // The cell beside the slime on the east is air; the body's middle lands over it,
+            // while its 1-wide box still overlaps the slime block by 0.1.
+            const entity = runtime.spawn('jsprismarine:edge_bouncy', { x: 1.4, y: GROUND.y + 2, z: 0 });
+            if (entity === undefined) throw new Error('the fixture declares no edge_bouncy entity');
+
+            let bounced = false;
+            for (let tick = 1; tick <= 20; tick += 1) {
+                runtime.tick(tick);
+                if (entity.body.velocity.y > 0) bounced = true;
+            }
+            expect(bounced).toBe(true);
+        });
+
         it('applies active bounciness when a buoyant body hits the ground', () => {
             const { runtime } = entityFixture(
                 new TestEntityWorld(),
