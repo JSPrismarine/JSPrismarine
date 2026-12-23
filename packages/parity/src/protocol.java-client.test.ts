@@ -607,6 +607,39 @@ const carriesVillagerData =
                 JSON.stringify(entry['value']) === JSON.stringify({ type: 2, profession: 9, level: 2 })
         );
 
+/** Whether a `Set Entity Metadata` payload names the painting variant `minecraft:kebab`. */
+const carriesPaintingVariant =
+    (index: number | undefined) =>
+    (payload: unknown): boolean =>
+        isRecord(payload) &&
+        Array.isArray(payload['entries']) &&
+        payload['entries'].some(
+            (entry) =>
+                isRecord(entry) &&
+                entry['index'] === index &&
+                entry['serializer'] === JavaEntityDataSerializer.PaintingVariant &&
+                isRecord(entry['value']) &&
+                entry['value']['id'] === 'minecraft:kebab'
+        );
+
+/** A painting coming into view, facing south, showing `minecraft:kebab`. */
+const showKebabPainting: PresenterCall = (presenter) =>
+    presenter.showEntity(
+        stub<Parameters<SessionPresenter['showEntity']>[0]>({
+            getRuntimeId: () => 9n,
+            describe: () => ({
+                type: 'minecraft:painting',
+                feet: { x: 0.5, y: 64.5, z: 0.96875 },
+                yaw: 0,
+                pitch: 0,
+                headYaw: 0,
+                facing: 'south',
+                paintingVariant: 'minecraft:kebab'
+            })
+        }),
+        stub<PlayerSession>({})
+    );
+
 /** The state of a mob standing still, led by `leashHolder` when it is given. */
 const leadStateOf = (leashHolder?: bigint): ShownEntityState => ({
     onFire: false,
@@ -2108,6 +2141,14 @@ const BEHAVIORS: readonly Behavior[] = [
                 showVillagerOf('minecraft:zombie_villager_v2'),
                 carriesVillagerData(
                     ENTITY_DATA.fieldOf('minecraft:zombie_villager', 'ZombieVillager.DATA_VILLAGER_DATA')?.index
+                )
+            ),
+            shown(
+                'play/clientbound/set_entity_data',
+                "a painting's variant, which its picture is drawn from",
+                showKebabPainting,
+                carriesPaintingVariant(
+                    ENTITY_DATA.fieldOf('minecraft:painting', 'Painting.DATA_PAINTING_VARIANT_ID')?.index
                 )
             ),
             shown(
