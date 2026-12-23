@@ -519,6 +519,7 @@ const WRITTEN_BOOK = 'minecraft:written_book';
 
 const implementBook = (
     implementations: ScriptApiImplementations,
+    host: PackHost,
     changeLinked: (call: ScriptCall, edit: (item: ScriptItem) => ScriptItem) => void
 ): void => {
     const pagesOf = (call: ScriptCall): readonly ScriptBookPage[] =>
