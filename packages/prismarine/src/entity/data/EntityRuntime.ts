@@ -8796,19 +8796,62 @@ export class EntityRuntime implements EntityScene {
     }
 
     /**
+     * The block a body stands on: the solid block under its box nearest the body's middle, as
+     * Java's `Entity.checkSupportingBlock` keeps in `mainSupportingBlockPos` and
+     * `getOnPosLegacy` reads before the block under the middle. A body straddling a block edge
+     * with its middle over air still stands on the block the box rests on, so that block - not
+     * the air under the middle - is the supporting block. A block in a chunk that is not loaded
+     * reads as air, as Java's level answers it.
+     *
+     * @javaSee Entity.checkSupportingBlock
+     * @javaSee Entity.getOnPosLegacy
+     */
+    private blockStandingOn(entity: DataEntity, at: EntityPosition = entity.position) {
+        const { x, y, z } = at;
+        const row = Math.floor(y - LEGACY_ON_POS_OFFSET);
+        const box = entity.facts.box;
+        const half = box.width / 2;
+        const middleX = Math.floor(x);
+        const middleZ = Math.floor(z);
+
+        // The common case: the column under the body's middle is solid, and being
+        // nearest the middle (distance zero) it is the supporting block. Only when
+        // the middle is air does the body straddle an edge and we scan the box's
+        // footprint for the nearest supporting block, as Java's
+        // `Entity.checkSupportingBlock` keeps in `mainSupportingBlockPos`. The
+        // loop stops short of a column the box only touches at its edge line, so
+        // a body exactly on a cell boundary does not stand on the cell beside it.
+        const middle = this.world.blocks.get({ x: middleX, y: row, z: middleZ });
+        if (middle !== undefined && middle.identifier !== 'minecraft:air') return middle;
+
+        let best: ReturnType<typeof this.world.blocks.get> | undefined;
+        let bestDistance = Infinity;
+        for (let cx = Math.floor(x - half); cx <= Math.ceil(x + half) - 1; cx += 1) {
+            for (let cz = Math.floor(z - half); cz <= Math.ceil(z + half) - 1; cz += 1) {
+                if (cx === middleX && cz === middleZ) continue;
+                const block = this.world.blocks.get({ x: cx, y: row, z: cz });
+                if (block === undefined || block.identifier === 'minecraft:air') continue;
+                const distance = (cx + 0.5 - x) ** 2 + (cz + 0.5 - z) ** 2;
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = block;
+                }
+            }
+        }
+        return best;
+    }
+
+    /**
      * The bounce a floor gives a body landing on it, Java's `Entity.getBlockBounciness`: the
      * block's restitution, 0.8 of it for a body that is not living, and none from a block in
-     * `#minecraft:suppresses_bounce`. The floor is the block 0.2 under the feet,
-     * `Entity.getOnPosLegacy`, so the body's feet on a bed's 9/16 top still find the bed.
+     * `#minecraft:suppresses_bounce`. The floor is the supporting block under the box nearest the
+     * body's middle, `Entity.getOnPosLegacy`, so the body's feet on a bed's 9/16 top still find
+     * the bed and a body straddling a slime block's edge bounces off the slime block.
      *
      * @javaSource Entity.getBlockBounciness
      */
     private floorBounciness(entity: DataEntity, at: EntityPosition): number {
-        const block = this.world.blocks.get({
-            x: Math.floor(at.x),
-            y: Math.floor(at.y - LEGACY_ON_POS_OFFSET),
-            z: Math.floor(at.z)
-        });
+        const block = this.blockStandingOn(entity, at);
         if (block === undefined) return 0;
         const content = this.content();
         if (content.tags.includes('block', SUPPRESSES_BOUNCE_TAG, block.identifier)) return 0;
@@ -8952,20 +8995,14 @@ export class EntityRuntime implements EntityScene {
     }
 
     /**
-     * Whether the block 0.2 under a body's feet is anything but air, Java's
-     * `getBlockStateOnLegacy().isAir()` turned around. A block in a chunk that is not loaded reads
-     * as air, as Java's level answers it.
+     * Whether the supporting block under the body's box nearest its middle is anything but air,
+     * Java's `getBlockStateOnLegacy().isAir()` turned around. A block in a chunk that is not
+     * loaded reads as air, as Java's level answers it.
      *
      * @javaSee Entity.getBlockStateOnLegacy
      */
     private standsOnBlock(entity: DataEntity): boolean {
-        const { x, y, z } = entity.position;
-        const block = this.world.blocks.get({
-            x: Math.floor(x),
-            y: Math.floor(y - LEGACY_ON_POS_OFFSET),
-            z: Math.floor(z)
-        });
-        return block !== undefined && block.identifier !== 'minecraft:air';
+        return this.blockStandingOn(entity) !== undefined;
     }
 
     /**
