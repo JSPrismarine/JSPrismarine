@@ -126,8 +126,8 @@ const resolveConsoleComponent = (
     translate: (text: TranslatedText) => string
 ): TextComponent => {
     if (typeof component === 'string') return component;
-    const extra = component.extra?.map((part) => resolveConsoleComponent(part, translate));
     if ('translate' in component) {
+        const extra = component.extra?.map((part) => resolveConsoleComponent(part, translate));
         return {
             text: translate(component),
             ...(component.color === undefined ? {} : { color: component.color }),
@@ -142,7 +142,11 @@ const resolveConsoleComponent = (
             ...(extra === undefined ? {} : { extra })
         };
     }
-    return extra === undefined ? component : { ...component, extra };
+    if ('text' in component) {
+        const extra = component.extra?.map((part) => resolveConsoleComponent(part, translate));
+        return extra === undefined ? component : { ...component, extra };
+    }
+    return component;
 };
 
 /**
