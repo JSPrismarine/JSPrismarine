@@ -509,7 +509,7 @@ export const engineScenarios: readonly BehaviorScenario<EntitySubject>[] = [
             'Java Painting.create (the minecraft:placeable painting_variant tag, survives, variantArea, Util.getRandomSafe) and Painting.calculateBoundingBox (0.46875 off the wall, half a block further for an even size); issue #3136',
         subjects: () => ['minecraft:painting'].flatMap((javaId) => mappedEntity(javaId) ?? []),
         idOf: (subject) => subject.javaId,
-        aspects: () => ['jsprismarine:hanging'],
+        aspects: () => ['jsprismarine:hanging', 'jsprismarine:painting'],
         run: (subject) => {
             const differences = paintingPlacementDifferences(subject.bedrock);
             return differences.length === 0 ? undefined : differences.join('; ');
@@ -522,7 +522,7 @@ export const engineScenarios: readonly BehaviorScenario<EntitySubject>[] = [
             "Bedrock's resource pack textures/painting/ and the kz atlas tile names in the pinned Bedrock Dedicated Server, against each Java variant's asset_id",
         subjects: () => ['minecraft:painting'].flatMap((javaId) => mappedEntity(javaId) ?? []),
         idOf: (subject) => subject.javaId,
-        aspects: () => ['jsprismarine:hanging'],
+        aspects: () => ['jsprismarine:hanging', 'jsprismarine:painting'],
         run: () => {
             const differences = paintingMotifDifferences();
             return differences.length === 0 ? undefined : differences.join('; ');
