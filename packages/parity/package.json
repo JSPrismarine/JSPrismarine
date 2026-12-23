@@ -62,10 +62,10 @@
         "@jsprismarine/worldgen": "workspace:*",
         "@types/node": "26.6.12",
         "@types/ws": "8.18.2",
-        "rimraf": "6.1.5",
+        "rimraf": "6.1.6",
         "tsx": "4.23.16",
         "typescript": "7.1.2",
-        "vite": "8.4.4",
+        "vite": "8.4.5",
         "vitest": "5.1.2",
         "ws": "8.23.4"
     },

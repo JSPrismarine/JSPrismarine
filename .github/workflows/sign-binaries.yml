@@ -110,7 +110,7 @@ jobs:
             # Submit the signing request to SignPath and wait for completion.
             # The signed artifact is downloaded into signed/.
             - name: 🔏 Submit signing request to SignPath
-              uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2.0
+              uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
               with:
                   api-token: ${{ secrets.SIGNPATH_TOKEN }}
                   organization-id: ${{ inputs.organization-id }}
