@@ -131,7 +131,6 @@ export const registerServerCommands = (registry: CommandRegistry<CommandSource>)
             command((context) => {
                 const current = source(context);
                 const players = current.host.server.listPlayers();
-                const names = players.map((player) => player.name);
                 current.sendRichFeedback({
                     text: `There are ${players.length} players online`,
                     extra:
