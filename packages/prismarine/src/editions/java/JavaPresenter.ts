@@ -1417,7 +1417,8 @@ export class JavaPresenter implements SessionPresenter {
     /**
      * Shows an entity by its plain facts: a player's profile first, which a player entity needs
      * in the client's tab list, then `Spawn Entity` and the head's facing. An entity with no facts,
-     * of a type Java has no entity for, or a painting that faces no wall, is not shown.
+     * of a type Java has no entity for, or a painting that faces no wall, is not shown. A painting
+     * is then sent its variant, which a Java client draws the picture from.
      *
      * A hanging entity's facing goes in the packet's data. A Java client hangs a painting by it
      * and throws, dropping the connection, on one that is not horizontal, so a painting whose
@@ -1517,6 +1518,26 @@ export class JavaPresenter implements SessionPresenter {
             this.send(SetEntityData, {
                 entityId: Number(runtimeId),
                 entries: [{ index: valueAt, serializer: JavaEntityDataSerializer.Int, value: facts.experience }]
+            });
+        }
+        // The picture a painting shows. Without it a Java client draws the first variant of its
+        // registry, whose size can differ from the wall the server checked.
+        const paintingAt = javaFieldIndex(
+            javaType,
+            'Painting.DATA_PAINTING_VARIANT_ID',
+            JavaEntityDataSerializer.PaintingVariant,
+            this.tables
+        );
+        if (facts.paintingVariant !== undefined && paintingAt !== undefined) {
+            this.send(SetEntityData, {
+                entityId: Number(runtimeId),
+                entries: [
+                    {
+                        index: paintingAt,
+                        serializer: JavaEntityDataSerializer.PaintingVariant,
+                        value: { id: facts.paintingVariant }
+                    }
+                ]
             });
         }
     }

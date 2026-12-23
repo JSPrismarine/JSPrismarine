@@ -833,11 +833,19 @@ describe('a Java Edition client', () => {
         const pose = java.getPose()!;
         const wall = { x: Math.floor(pose.x) + 2, y: Math.floor(pose.y) + 1, z: Math.floor(pose.z) };
         expect((await loopback.command(`setblock ${wall.x} ${wall.y} ${wall.z} stone`)).ran).toBe(true);
-        let spawn: { readonly data: number } | undefined;
+        let spawn: { readonly data: number; readonly entityId: number } | undefined;
         void java
             .next(AddEntity, ({ type }) => type === ENTITY_TYPES.idOf('minecraft:painting'))
             .then((shown) => {
                 spawn = shown;
+            });
+        let picture: JavaPayload<typeof SetEntityData> | undefined;
+        void java
+            .next(SetEntityData, ({ entries }) =>
+                entries.some(({ serializer }) => serializer === JavaEntityDataSerializer.PaintingVariant)
+            )
+            .then((shown) => {
+                picture = shown;
             });
 
         // Hung in the block south of the wall, as the item hangs one; Bedrock summons no painting.
@@ -866,9 +874,18 @@ describe('a Java Edition client', () => {
             );
         expect(painting).toBeDefined();
         await loopback.untilJava(() => spawn !== undefined, 'Alex was never shown the painting');
+        await loopback.untilJava(() => picture !== undefined, "Alex was never sent the painting's variant");
 
         // Java's 3D data value for south. A client throws on a painting that faces up or down.
         expect(spawn?.data).toBe(3);
+        expect(picture?.entityId).toBe(spawn?.entityId);
+        expect(picture?.entries).toEqual([
+            {
+                index: ENTITY_DATA.fieldOf('minecraft:painting', 'Painting.DATA_PAINTING_VARIANT_ID')?.index,
+                serializer: JavaEntityDataSerializer.PaintingVariant,
+                value: { id: 'minecraft:kebab' }
+            }
+        ]);
     });
 
     it('is told it is not gliding when it starts a glide on the ground without an elytra', async () => {
