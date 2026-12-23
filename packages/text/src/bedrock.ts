@@ -60,7 +60,11 @@ const codeOfColor = (color: TextColor): string => {
 
 /** One part of a Bedrock `RawMessage`. */
 export type RawMessagePart =
-    { readonly text: string } | { readonly translate: string; readonly with?: RawMessage } | RawMessage;
+    | { readonly text: string }
+    | { readonly translate: string; readonly with?: RawMessage }
+    | { readonly score: { readonly name: string; readonly objective: string; readonly value?: string } }
+    | { readonly selector: string }
+    | RawMessage;
 
 /** Bedrock's text object, as `/tellraw` and the Script API's `sendMessage` take it. */
 export interface RawMessage {
@@ -68,17 +72,22 @@ export interface RawMessage {
 }
 
 /** A component's text or translation with the style it inherits, none nested in another. */
-type Run = { readonly style: TextStyle } & (
-    { readonly text: string } | { readonly translated: TranslatedText } | { readonly content: string }
-);
+type Run =
+    | { readonly style: TextStyle; readonly text: string }
+    | { readonly style: TextStyle; readonly translated: TranslatedText }
+    | {
+          readonly style: TextStyle;
+          readonly score: { readonly name: string; readonly objective: string; readonly value?: string };
+      }
+    | { readonly style: TextStyle; readonly selector: string }
+    | { readonly style: TextStyle; readonly content: string };
 
 const runsOf = (component: TextComponent, inherited: TextStyle = {}): readonly Run[] => {
     if (typeof component === 'string') return component === '' ? [] : [{ style: inherited, text: component }];
     const style = { ...inherited, ...component };
     if ('keybind' in component) return [{ style, content: component.keybind }];
-    if ('score' in component)
-        return [{ style, content: component.score.value ?? `${component.score.name} ${component.score.objective}` }];
-    if ('selector' in component) return [{ style, content: component.selector }];
+    if ('score' in component) return [{ style, score: component.score }];
+    if ('selector' in component) return [{ style, selector: component.selector }];
     if ('nbt' in component) return [{ style, content: component.nbt.path }];
     const own: readonly Run[] =
         'translate' in component
@@ -132,7 +141,11 @@ export const toBedrockText = (component: TextComponent, translate?: (text: Trans
                 ? run.text
                 : 'translated' in run
                   ? plainTextOf({ ...run.translated, extra: [] }, translate)
-                  : run.content;
+                  : 'score' in run
+                    ? (run.score.value ?? `${run.score.name} ${run.score.objective}`)
+                    : 'selector' in run
+                      ? run.selector
+                      : run.content;
         line += codes.codesFor(run.style) + text;
         codes.wrote(text);
     }
@@ -165,6 +178,22 @@ export const toRawMessage = (component: TextComponent): RawMessage => {
             const { translate, with: args = [] } = run.translated;
             parts.push(args.length === 0 ? { translate } : { translate, with: { rawtext: args.map(partOf) } });
             for (const argument of args) codes.wrote(toBedrockText(argument));
+            continue;
+        }
+        if ('score' in run) {
+            flush();
+            parts.push({
+                score: {
+                    name: run.score.name,
+                    objective: run.score.objective,
+                    ...(run.score.value === undefined ? {} : { value: run.score.value })
+                }
+            });
+            continue;
+        }
+        if ('selector' in run) {
+            flush();
+            parts.push({ selector: run.selector });
             continue;
         }
         flush();
