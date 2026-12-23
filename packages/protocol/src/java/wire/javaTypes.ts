@@ -284,10 +284,18 @@ const writeTextPayload = (s: BinaryStream, value: TextData): void => {
     else if (typeof value === 'boolean') s.writeByte(value ? 1 : 0);
     else if (typeof value === 'number') s.writeInt(value);
     else if (isTextList(value)) {
-        s.writeByte(NBT_COMPOUND);
-        s.writeInt(value.length);
-        // A list holds one tag type, so each part is a compound: plain text under `text`.
-        for (const part of value) writeTextPayload(s, typeof part === 'string' ? { text: part } : part);
+        // A list holds one tag type. A number array (e.g. NBT block coordinates) is written
+        // as an int list, not a list of compounds, so Java can read it back as numbers.
+        if (value.every((item) => typeof item === 'number')) {
+            s.writeByte(NBT_INT);
+            s.writeInt(value.length);
+            for (const item of value) s.writeInt(item);
+        } else {
+            s.writeByte(NBT_COMPOUND);
+            s.writeInt(value.length);
+            // A list holds one tag type, so each part is a compound: plain text under `text`.
+            for (const part of value) writeTextPayload(s, typeof part === 'string' ? { text: part } : part);
+        }
     } else {
         for (const [key, field] of Object.entries(value)) {
             // Vanilla refuses an empty `extra`.

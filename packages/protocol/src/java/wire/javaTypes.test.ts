@@ -193,6 +193,11 @@ describe('Java wire types', () => {
         expect(textComponent.read(new BinaryStream(Buffer.from(bytesOf(textComponent, text))))).toEqual(text);
     });
 
+    it('writes and reads an nbt block as an int list that reads back as numbers', () => {
+        const text = { nbt: { block: [0, 64, 0], path: 'Items[0].id' } };
+        expect(textComponent.read(new BinaryStream(Buffer.from(bytesOf(textComponent, text))))).toEqual(text);
+    });
+
     it('writes and reads a string at the modified UTF-8 byte limit', () => {
         const text = 'a'.repeat(21_846);
 

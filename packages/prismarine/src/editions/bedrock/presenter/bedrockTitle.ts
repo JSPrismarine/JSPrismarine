@@ -24,7 +24,14 @@ const TITLE_TYPES: Readonly<Record<'title' | 'subtitle' | 'actionbar', readonly 
  * title type, or the client shows nothing for it. */
 const hasStructuredContent = (component: TextComponent): boolean => {
     if (typeof component === 'string') return false;
-    if ('score' in component || 'selector' in component || 'keybind' in component || 'nbt' in component) return true;
+    if (
+        'translate' in component ||
+        'score' in component ||
+        'selector' in component ||
+        'keybind' in component ||
+        'nbt' in component
+    )
+        return true;
     return (component.extra ?? []).some(hasStructuredContent);
 };
 
