@@ -1824,6 +1824,9 @@ importers:
       '@jsprismarine/spawning':
         specifier: workspace:*
         version: link:../spawning
+      '@jsprismarine/text':
+        specifier: workspace:*
+        version: link:../text
       '@jsprismarine/worldgen':
         specifier: workspace:*
         version: link:../worldgen
