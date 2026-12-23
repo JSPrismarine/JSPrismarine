@@ -3,7 +3,7 @@ import { isJSPrismarineError } from '@jsprismarine/errors/JSPrismarineError';
 
 import type { LogLevel } from './levels';
 import { isAtLeastLevel } from './levels';
-import type { ConsoleLike, LogTransport } from './transport';
+import type { ConsoleLike, LogRecord, LogTransport } from './transport';
 import { PrismarineTransport } from './transport';
 import { terminalText } from './terminalText';
 
@@ -168,7 +168,7 @@ export class Logger {
      * and each further line of the console record is indented so it cannot pass for a record
      * of its own. `FileTransport` frames the file the same way.
      */
-    private emit(level: LogLevel, untrusted: string, namespace: string): void {
+    private emit(level: LogLevel, untrusted: string, namespace: string, component?: unknown): void {
         const message = terminalText(untrusted);
         const now = new Date();
         const timestamp = [now.getHours(), now.getMinutes(), now.getSeconds()]
@@ -179,8 +179,10 @@ export class Logger {
             `[${timestamp} ${coloredLevel}${namespace ? ` ${namespace}` : ''}§r]: ${message.replaceAll('\n', `\n${CONTINUATION_INDENT}`)}§r`
         );
 
+        const record: LogRecord = { level, message, namespace, timestamp, formatted };
+        if (component !== undefined) record.component = component;
         for (const transport of this.transports) {
-            transport.log({ level, message, namespace, timestamp, formatted });
+            transport.log(record);
         }
         for (const listener of this.lineListeners) {
             listener(message);
@@ -241,12 +243,14 @@ export class Logger {
     /**
      * Log information messages.
      * @param {string} message - The message to log.
+     * @param component - A Java text component the terminal UI can click. Other consoles print
+     *   `message`.
      */
-    public info = (message: string): void => {
+    public info = (message: string, component?: unknown): void => {
         // Guard inline; see getNamespace() for why it must not move into a helper.
         if (!this.isLevelEnabled('info')) return;
 
-        this.emit('info', this.parseMessage(message), this.getNamespace());
+        this.emit('info', this.parseMessage(message), this.getNamespace(), component);
     };
 
     /**

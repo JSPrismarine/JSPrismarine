@@ -98,6 +98,21 @@ describe('message punctuation', () => {
     });
 });
 
+it('forwards a text component on the record without putting it in the printed line', () => {
+    const { logger, written } = makeLogger();
+    const records: { message: string; component?: unknown }[] = [];
+    logger.addTransport({
+        log: (record) => records.push({ message: record.message, component: record.component })
+    });
+    const component = { text: '/help', click_event: { action: 'suggest_command', command: '/help ' } };
+
+    logger.info('/help', component);
+
+    expect(written[0]).toContain('/help');
+    expect(written[0]).not.toContain('suggest_command');
+    expect(records).toEqual([{ message: '/help.', component }]);
+});
+
 it('hands records to a transport added after it was made, until the transport is removed', () => {
     const { logger } = makeLogger();
     const messages: string[] = [];
