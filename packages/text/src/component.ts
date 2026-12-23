@@ -206,7 +206,7 @@ export interface TextRun {
     readonly style: TextStyle;
 }
 
-const styleOf = (part: LiteralText | TranslatedText, inherited: TextStyle): TextStyle => ({
+const styleOf = (part: TextStyle, inherited: TextStyle): TextStyle => ({
     ...inherited,
     ...(part.color === undefined ? {} : { color: part.color }),
     ...(part.bold === undefined ? {} : { bold: part.bold }),
@@ -235,6 +235,23 @@ export const textRuns = (
             return;
         }
         const style = styleOf(part, inherited);
+        if ('keybind' in part) {
+            if (part.keybind !== '') runs.push({ text: part.keybind, style });
+            return;
+        }
+        if ('score' in part) {
+            const value = part.score.value ?? `${part.score.name} ${part.score.objective}`;
+            if (value !== '') runs.push({ text: value, style });
+            return;
+        }
+        if ('selector' in part) {
+            if (part.selector !== '') runs.push({ text: part.selector, style });
+            return;
+        }
+        if ('nbt' in part) {
+            if (part.nbt.path !== '') runs.push({ text: part.nbt.path, style });
+            return;
+        }
         const own = 'translate' in part ? translate(part) : part.text;
         if (own !== '') runs.push({ text: own, style });
         for (const extra of part.extra ?? []) walk(extra, style);
