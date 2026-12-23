@@ -3,6 +3,7 @@ import type { CommandHost } from '@jsprismarine/commands/host';
 import { createCommandSource, registerVanillaCommands } from '@jsprismarine/commands';
 import { testCommandHost } from '@jsprismarine/commands/testing';
 import { bedrockSyntaxError } from '@jsprismarine/commands/syntaxError';
+import { messageTextOf } from '@jsprismarine/text/messageText';
 import { expect, it } from 'vitest';
 
 import { measureScenarios, scenarioGroup } from './behaviorScenarios.ts';
@@ -33,10 +34,10 @@ const answerOf = (host: CommandHost, command: string): Omit<CommandAnswer, 'comm
     const source = createCommandSource({
         host,
         permissionLevel: 4,
-        onFeedback: (message) => feedback.push(message),
+        onFeedback: (message) => feedback.push(messageTextOf(message)),
         // A command that parsed and then refused to run answers through `sendError`, which the
         // console logs at the error level, as it does a syntax error.
-        onError: (message) => errors.push(message)
+        onError: (message) => errors.push(messageTextOf(message))
     });
     try {
         registerVanillaCommands('bedrock').getDispatcher().execute(command, source);

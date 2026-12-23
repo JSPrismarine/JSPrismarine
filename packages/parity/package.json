@@ -59,6 +59,7 @@
         "@jsprismarine/recipes": "workspace:*",
         "@jsprismarine/script-host": "workspace:*",
         "@jsprismarine/spawning": "workspace:*",
+        "@jsprismarine/text": "workspace:*",
         "@jsprismarine/worldgen": "workspace:*",
         "@types/node": "26.6.12",
         "@types/ws": "8.18.2",
