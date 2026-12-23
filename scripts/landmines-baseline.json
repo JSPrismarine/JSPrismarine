@@ -345,7 +345,7 @@
         "landmines/no-test-doubles": 3
     },
     "packages/prismarine/src/player/PlayerSessionPlayer.test.ts": {
-        "landmines/no-test-doubles": 6
+        "landmines/no-test-doubles": 4
     },
     "packages/prismarine/src/testing/addedActors.test.helper.ts": {
         "landmines/no-test-doubles": 1,
