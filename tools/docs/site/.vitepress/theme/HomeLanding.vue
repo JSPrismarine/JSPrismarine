@@ -41,16 +41,17 @@ const startCommand = `chmod +x ${executable}\n./${executable}`;
                 <!-- The label is set in caps, but a version keeps its own case. -->
                 <i></i><span class="landing__as-is">v{{ project.version }}</span
                 ><span class="landing__sep"> · </span>
-                <!-- The range wraps as one piece, so no version is left alone on a line. -->
-                <span class="landing__nowrap">Minecraft {{ minecraftRange(project) }}</span>
+                <!-- The range wraps as one piece, so no version is left alone on a line. These are Bedrock versions; Java Edition has its own range. -->
+                <span class="landing__nowrap">Bedrock {{ minecraftRange(project) }}</span>
             </p>
             <h1>
                 {{ headline.lines[0] }}<br />{{ headline.lines[1] }} <em>{{ headline.highlight }}</em>
             </h1>
             <div class="landing__copy">
                 <p class="landing__lede">
-                    A dedicated server for Minecraft: Bedrock Edition. One binary to host it, real packages to build on
-                    it, and vanilla behavior driven by data, so it stays right when Bedrock moves.
+                    A dedicated server for Minecraft: Bedrock Edition & Minecraft: Java Edition. One binary to host it,
+                    real packages to build on it, and vanilla behavior driven by data, so it stays right when Bedrock
+                    and Java move.
                 </p>
                 <div class="landing__cta">
                     <BrandButton href="/guide/running#run-the-prebuilt-server">Run a server</BrandButton>

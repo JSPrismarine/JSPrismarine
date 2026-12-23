@@ -47,7 +47,7 @@ The [brand guide](./brand/#files) links the mark's SVG files for use outside the
 ## Type
 
 <div class="kit-type">
-    <p class="kit-type__display">The Bedrock server you own.</p>
+    <p class="kit-type__display">The Minecraft server you own.</p>
     <p class="kit-type__label">Bricolage Grotesque 800 · tracking −0.05em</p>
     <p class="kit-type__mono">pnpm run dev</p>
     <p class="kit-type__label">JetBrains Mono 400</p>

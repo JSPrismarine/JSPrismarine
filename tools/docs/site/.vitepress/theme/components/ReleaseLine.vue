@@ -8,12 +8,13 @@ import { releaseAnchor } from '../releases';
 import RouteLine, { type RouteStop } from './RouteLine.vue';
 
 /**
- * The release history as a route to ride. Each stop is a feature release, oldest first, and its ring grows
+ * The release history as a route to ride. Each stop is a release, oldest first, and its ring grows
  * with how much the release changed; a diamond marks one that breaks something. Past the newest release a
  * dashed stop stands for the changes already merged and waiting for the next one. Pointing at a stop, or
  * walking the line with the arrow keys, sends the rider there and shows that release under the line.
  *
- * Patch releases are left out: they fix a stop and do not make a new one.
+ * Every release is a stop, patches included, so the line never gets stuck on an older release while
+ * newer patches ship: it updates just like the release notes page.
  */
 const props = withDefaults(
     defineProps<{
@@ -25,19 +26,15 @@ const props = withDefaults(
         pending?: number;
         /** Where those waiting changesets can be read. */
         pendingUrl?: string;
-        /** The most feature releases to show. The line shows fewer when the history holds fewer. */
+        /** The most releases to show. The line shows fewer when the history holds fewer. */
         count?: number;
     }>(),
     { changelogUrl: '', pending: 0, pendingUrl: '', count: 5 }
 );
 
-/** The feature releases on the line, oldest first. */
-const shown = computed(() =>
-    props.history
-        .filter((release) => release.kind !== 'patch')
-        .slice(0, props.count)
-        .toReversed()
-);
+/** The releases on the line, oldest first. Every release is a stop, patches included, so the line
+ * never gets stuck on an older release while newer patches ship. */
+const shown = computed(() => props.history.slice(0, props.count).toReversed());
 /** The largest number of changes any stop holds, which the largest ring stands for. */
 const most = computed(() => Math.max(1, props.pending, ...shown.value.map((release) => release.changes)));
 /** A ring between a plain one and nearly twice that, by the square root, so its area follows the count. */
