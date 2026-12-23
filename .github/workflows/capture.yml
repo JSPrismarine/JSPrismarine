@@ -153,6 +153,6 @@ jobs:
                   git add -- $paths
                   git commit -m "chore(bedrock-data): refresh the protocol ${PROTOCOL_LABEL} goldens"
                   git push origin "$branch"
-                  gh pr create --base "$BASE" --head "$branch" \
+                  gh pr create --base "$BASE" --head "$branch" --label "Auto PR" \
                       --title "chore(bedrock-data): refresh the protocol ${PROTOCOL_LABEL} goldens" \
                       --body "The capture job re-ran against the pinned protocol ${PROTOCOL_LABEL} sources and a golden moved. Review the diff: an upstream change explains it, or the capture itself regressed. Run $RUN_ID."

@@ -249,12 +249,12 @@ jobs:
             # changesets/action writes every package's changelog into the body, which runs past
             # GitHub's size limit and then shows only headings. The body above leads with the
             # breaking changes and gives every other change one line.
-            - name: 📝 Replace the release pull request's body
+            - name: 📝 Update the release pull request's body and labels
               if: ${{ !cancelled() && steps.version_pr.outputs.pr-number != '' }}
               env:
                   GH_TOKEN: ${{ secrets.MACHINE_USER }}
                   PR: ${{ steps.version_pr.outputs.pr-number }}
-              run: gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/release-pr-body.md"
+              run: gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/release-pr-body.md" --add-label "Auto PR"
 
     executables:
         name: 🗃️ Build standalone executables

@@ -153,6 +153,9 @@ jobs:
                   REGENERATE: ${{ steps.pin.outputs.regenerate }}
                   BASE_BRANCH: ${{ github.ref_name }}
                   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+                  # CodeRabbit skips `Auto PR`, so the workflow applies the labels a review would
+                  # otherwise have suggested.
+                  LABELS: 'Auto PR,Java Edition,Parity'
               run: |
                   set -euo pipefail
                   branch="java-track/auto"
@@ -196,8 +199,8 @@ jobs:
                   } > "$RUNNER_TEMP/body.md"
                   pr="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')"
                   if [ -n "$pr" ]; then
-                      gh pr edit "$pr" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+                      gh pr edit "$pr" --title "$title" --body-file "$RUNNER_TEMP/body.md" --add-label "$LABELS"
                   else
                       gh pr create --draft --base "$BASE_BRANCH" --head "$branch" \
-                          --title "$title" --body-file "$RUNNER_TEMP/body.md"
+                          --title "$title" --body-file "$RUNNER_TEMP/body.md" --label "$LABELS"
                   fi

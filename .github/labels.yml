@@ -4,7 +4,9 @@
 # `ai_apply_when` is read by CodeRabbit alone and tells it when to apply a label to a pull request.
 # After editing this file, run `pnpm run labels:coderabbit` to regenerate its instructions in
 # `.coderabbit.yaml`. Leave `ai_apply_when` off a label a person or another bot manages. "Dependency"
-# starts the workflow that commits a changeset to the pull request, so CodeRabbit never applies it.
+# starts the workflow that commits a changeset to the pull request, so CodeRabbit never applies it;
+# "Auto PR" is applied by the workflows that open automated pull requests and excludes them from
+# CodeRabbit review.
 
 - name: "Addons"
   color: "c2e0c6"
