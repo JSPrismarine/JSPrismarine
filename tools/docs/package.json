@@ -28,7 +28,7 @@
         "@types/markdown-it": "14.2.0",
         "@vue/compiler-dom": "3.5.48",
         "focus-trap": "8.2.6",
-        "markdown-it": "15.2.0",
+        "markdown-it": "15.2.1",
         "minisearch": "7.3.0",
         "satori": "0.67.1",
         "tinykeys": "4.0.1",
