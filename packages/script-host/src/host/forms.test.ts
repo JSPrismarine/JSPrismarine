@@ -136,6 +136,12 @@ describe('writing a RawMessage as BDS writes it in a form', () => {
             { score: { name: '*', objective: 'obj' } },
             '{"rawtext":[{"score":{"name":"*","objective":"obj"}}]}'
         ],
+        [
+            'a score with a value',
+            { score: { name: '*', objective: 'obj', value: '42' } },
+            '{"rawtext":[{"score":{"name":"*","objective":"obj","value":"42"}}]}'
+        ],
+        ['a selector', { selector: '@p' }, '{"rawtext":[{"selector":"@p"}]}'],
         ['an empty text', { text: '' }, '{"rawtext":[{"text":""}]}'],
         ['a rawtext holding nothing', { rawtext: [{}] }, '{"rawtext":null}']
     ])('writes %s', (_name, message, json) => {

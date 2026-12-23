@@ -11,16 +11,18 @@ import { ScriptHostErrors } from '@jsprismarine/errors/script-host';
 
 import { ScriptApiError } from '../errors';
 import type { ScriptApiImplementations, ScriptCall } from '../shape/implementations';
+import { engineFunctionSource } from '../engineSource';
 import type { ScriptValue } from '../values';
 import { ScriptHandle } from '../values';
 import { isRecord } from '../isRecord';
 import type { PackHost } from './minecraftServer';
+import type { TextComponent } from '@jsprismarine/text/component';
+import { parseTextComponent } from '@jsprismarine/text/parse';
 import {
     blockPosition,
     COMMON,
     entityKeyOf,
     invalidEntity,
-    readMessage,
     SERVER,
     TAG,
     unloadedChunk,
@@ -131,8 +133,56 @@ const numbersArgument = <Key extends string>(
     return read as Record<Key, number>;
 };
 
-/** A title's text: a string, a `RawMessage` or a list of them, read as the chat reads one. */
-const textOf = (call: ScriptCall, value: ScriptValue): string => readMessage(call.engine, value);
+/** A title's text: a string or a structured text component, read as the chat reads one. */
+const textOf = (call: ScriptCall, value: ScriptValue): TextComponent => {
+    if (value === undefined) return '';
+    const json = jsonOf(call, value);
+    const parsed: unknown = json === undefined ? undefined : JSON.parse(json);
+    if (typeof parsed === 'string') return parsed;
+    if (Array.isArray(parsed)) return joinTextParts(parsed);
+    if (parsed === null || typeof parsed !== 'object') return '';
+    return parseTextComponent(parsed, 'title');
+};
+
+/** Copies a script value out of the engine as plain data. Strings cross as-is; objects and lists
+ * are `JSON.stringified` inside the engine so script handles are unwrapped. */
+const jsonOf = (call: ScriptCall, value: ScriptValue): string | undefined => {
+    const walk = call.engine.evaluate(engineFunctionSource(stringifyTextValue.toString()), '<jsp text>');
+    if (!(walk instanceof ScriptHandle)) return undefined;
+    try {
+        const json = call.engine.call(walk, undefined, value);
+        return typeof json === 'string' ? json : undefined;
+    } finally {
+        call.engine.free(walk);
+    }
+};
+
+/** Stringifies a value inside the engine, so a script handle argument is unwrapped to the object
+ * it names before it is serialized. */
+function stringifyTextValue(value: unknown): string {
+    'use strict';
+    return JSON.stringify(value);
+}
+
+/** Joins the visible text of an array of parts, as a plain string. Objects contribute their
+ * `text`/`translate` field and recurse into `extra`, matching the message walker Bedrock uses. */
+const joinTextParts = (parts: readonly unknown[]): string => {
+    const out: string[] = [];
+    const walk = (part: unknown): void => {
+        if (typeof part === 'string') {
+            out.push(part);
+            return;
+        }
+        if (part === null || typeof part !== 'object') return;
+        const message = part as Record<PropertyKey, unknown>;
+        if (typeof message.text === 'string') out.push(message.text);
+        if (typeof message.translate === 'string') out.push(message.translate);
+        const extra = message.extra;
+        if (Array.isArray(extra)) extra.forEach(walk);
+    };
+    parts.forEach(walk);
+    return out.join('');
+};
 
 /** An argument that is a number, or the default. */
 const numberOr = (value: ScriptValue | undefined, fallback: number): number =>

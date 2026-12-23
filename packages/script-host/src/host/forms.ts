@@ -50,7 +50,7 @@ export type ArgumentTarget = (index: number) => string;
  */
 const rawMessagePart = (message: PlainValue, target: string): BdsJsonObject | null => {
     if (!isPlainObject(message)) throw notTextError(target);
-    const { rawtext, translate, text, score } = message;
+    const { rawtext, translate, text, score, selector } = message;
     if (rawtext !== undefined && rawtext !== null) {
         if (!Array.isArray(rawtext)) throw notTextError(target);
         if (rawtext.length > 0) {
@@ -74,12 +74,14 @@ const rawMessagePart = (message: PlainValue, target: string): BdsJsonObject | nu
         return { translate };
     }
     if (typeof text === 'string') return { text };
+    if (typeof selector === 'string') return { selector };
     if (isPlainObject(score)) {
-        const { name, objective } = score;
+        const { name, objective, value } = score;
         return {
             score: {
                 ...(typeof name === 'string' ? { name } : {}),
-                ...(typeof objective === 'string' ? { objective } : {})
+                ...(typeof objective === 'string' ? { objective } : {}),
+                ...(typeof value === 'string' ? { value } : {})
             }
         };
     }
