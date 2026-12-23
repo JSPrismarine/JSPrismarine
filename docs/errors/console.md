@@ -157,4 +157,13 @@ Thrown as `ConsoleErrors.UnexpectedReply`, which extends `Error`.
 
 The server answered a console request with a different kind of message than it asked for. The
 console and the server are from different versions.
+
+## `CONSOLE_URL_OPEN_FAILED`
+
+`could not open {url}`
+
+Thrown as `ConsoleErrors.UrlOpenFailed`, which extends `Error`.
+
+The console could not open a link from a log line. The URL must be `http` or `https`, and
+the machine needs a browser opener such as `xdg-open`.
 <!-- /fact -->

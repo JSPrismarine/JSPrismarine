@@ -1053,6 +1053,7 @@
         "Painting.calculateBoundingBox": "net/minecraft/world/entity/decoration/painting/Painting.calculateBoundingBox(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Lnet/minecraft/world/phys/AABB;",
         "Painting.create": "net/minecraft/world/entity/decoration/painting/Painting.create(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Ljava/util/Optional;",
         "Painting.variantArea": "net/minecraft/world/entity/decoration/painting/Painting.variantArea(Lnet/minecraft/core/Holder;)I",
+        "PaintingVariant.STREAM_CODEC": "net/minecraft/world/entity/decoration/painting/PaintingVariant.STREAM_CODEC",
         "PaintingVariantTags.PLACEABLE": "net/minecraft/tags/PaintingVariantTags.PLACEABLE",
         "Panda.handleRoll": "net/minecraft/world/entity/animal/panda/Panda.handleRoll()V",
         "Panda.playStepSound": "net/minecraft/world/entity/animal/panda/Panda.playStepSound(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V",
@@ -4380,6 +4381,9 @@
         "net/minecraft/world/entity/decoration/painting/Painting.variantArea(Lnet/minecraft/core/Holder;)I": {
             "26.3": "sha256:4ca06ec9a968fd4c2e5e95bd41df95ad42496a64d0911c4524992bcb183fb3f4",
             "26.4": "sha256:4ca06ec9a968fd4c2e5e95bd41df95ad42496a64d0911c4524992bcb183fb3f4"
+        },
+        "net/minecraft/world/entity/decoration/painting/PaintingVariant.STREAM_CODEC": {
+            "26.4": "sha256:22eca3fb53b83a62cee40db85da8cceaf80f3d7704a47ec5cfcf4f70483db3c3"
         },
         "net/minecraft/world/entity/Entity.applyMovementEmissionAndPlaySound(Lnet/minecraft/world/entity/Entity$MovementEmission;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V": {
             "26.4": "sha256:05ad2e279b2f34c9c80628c07fac8114c92f059b5a136ff3d08fd7aae590a903"
