@@ -603,6 +603,8 @@
         "Entity.getControlledVehicle": "net/minecraft/world/entity/Entity.getControlledVehicle()Lnet/minecraft/world/entity/Entity;",
         "Entity.getDimensionChangingDelay": "net/minecraft/world/entity/Entity.getDimensionChangingDelay()I",
         "Entity.getDismountLocationForPassenger": "net/minecraft/world/entity/Entity.getDismountLocationForPassenger(Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/phys/Vec3;",
+        "Entity.getFluidHeight": "net/minecraft/world/entity/Entity.getFluidHeight(Lnet/minecraft/tags/TagKey;)D",
+        "Entity.getFluidInteractionBox": "net/minecraft/world/entity/Entity.getFluidInteractionBox()Lnet/minecraft/world/phys/AABB;",
         "Entity.getInputVector": "net/minecraft/world/entity/Entity.getInputVector(Lnet/minecraft/world/phys/Vec3;FF)Lnet/minecraft/world/phys/Vec3;",
         "Entity.getOnPos()Lnet/minecraft/core/BlockPos;": "net/minecraft/world/entity/Entity.getOnPos()Lnet/minecraft/core/BlockPos;",
         "Entity.getOnPos(F)Lnet/minecraft/core/BlockPos;": "net/minecraft/world/entity/Entity.getOnPos(F)Lnet/minecraft/core/BlockPos;",
@@ -630,6 +632,7 @@
         "EntityDimensions.eyeHeight()F": "net/minecraft/world/entity/EntityDimensions.eyeHeight()F",
         "EntityDimensions.makeBoundingBox(DDD)Lnet/minecraft/world/phys/AABB;": "net/minecraft/world/entity/EntityDimensions.makeBoundingBox(DDD)Lnet/minecraft/world/phys/AABB;",
         "EntityDimensions.scalable": "net/minecraft/world/entity/EntityDimensions.scalable(FF)Lnet/minecraft/world/entity/EntityDimensions;",
+        "EntityFluidInteraction.update": "net/minecraft/world/entity/EntityFluidInteraction.update(Lnet/minecraft/world/entity/Entity;Z)Z",
         "EntityGetter.isUnobstructed(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/shapes/VoxelShape;)Z": "net/minecraft/world/level/EntityGetter.isUnobstructed(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/shapes/VoxelShape;)Z",
         "EquipmentSlot.$values": "net/minecraft/world/entity/EquipmentSlot.$values()[Lnet/minecraft/world/entity/EquipmentSlot;",
         "EquipmentSlot.SADDLE": "net/minecraft/world/entity/EquipmentSlot.SADDLE",
@@ -674,6 +677,7 @@
         "FlowerBedBlock.getStateForPlacement": "net/minecraft/world/level/block/FlowerBedBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "FlowingFluid.canPassThroughWall": "net/minecraft/world/level/material/FlowingFluid.canPassThroughWall(Lnet/minecraft/core/Direction;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "FlowingFluid.getHeight": "net/minecraft/world/level/material/FlowingFluid.getHeight(Lnet/minecraft/world/level/material/FluidState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F",
+        "FlowingFluid.getOwnHeight": "net/minecraft/world/level/material/FlowingFluid.getOwnHeight(Lnet/minecraft/world/level/material/FluidState;)F",
         "FlowingFluid.getSpread": "net/minecraft/world/level/material/FlowingFluid.getSpread(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Ljava/util/Map;",
         "FoliagePlacer$FoliageAttachment.doubleTrunk": "net/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacer$FoliageAttachment.doubleTrunk()Z",
         "FoliagePlacer$FoliageAttachment.equals": "net/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacer$FoliageAttachment.equals(Ljava/lang/Object;)Z",
@@ -813,6 +817,11 @@
         "ItemContainerContents.STREAM_CODEC": "net/minecraft/world/item/component/ItemContainerContents.STREAM_CODEC",
         "ItemCost.STREAM_CODEC": "net/minecraft/world/item/trading/ItemCost.STREAM_CODEC",
         "ItemEnchantments.STREAM_CODEC": "net/minecraft/world/item/enchantment/ItemEnchantments.STREAM_CODEC",
+        "ItemEntity.FLOAT_HEIGHT": "net/minecraft/world/entity/item/ItemEntity.FLOAT_HEIGHT",
+        "ItemEntity.setFluidMovement": "net/minecraft/world/entity/item/ItemEntity.setFluidMovement(D)V",
+        "ItemEntity.setUnderLavaMovement": "net/minecraft/world/entity/item/ItemEntity.setUnderLavaMovement()V",
+        "ItemEntity.setUnderwaterMovement": "net/minecraft/world/entity/item/ItemEntity.setUnderwaterMovement()V",
+        "ItemEntity.tick": "net/minecraft/world/entity/item/ItemEntity.tick()V",
         "ItemStack.isSameItemSameComponents": "net/minecraft/world/item/ItemStack.isSameItemSameComponents(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z",
         "ItemStack.isStackable": "net/minecraft/world/item/ItemStack.isStackable()Z",
         "ItemStack.OPTIONAL_STREAM_CODEC": "net/minecraft/world/item/ItemStack.OPTIONAL_STREAM_CODEC",
@@ -4432,6 +4441,12 @@
             "26.3": "sha256:40826e3c8bcafcb78cf7bda6b830351e2e5346ec468e00ea9ec3118d7fcc6fa2",
             "26.4": "sha256:40826e3c8bcafcb78cf7bda6b830351e2e5346ec468e00ea9ec3118d7fcc6fa2"
         },
+        "net/minecraft/world/entity/Entity.getFluidHeight(Lnet/minecraft/tags/TagKey;)D": {
+            "26.4": "sha256:3d88c216c6940fa44d5ad594c08fe8e75b9e22a046cefd56e39e3771d504b43c"
+        },
+        "net/minecraft/world/entity/Entity.getFluidInteractionBox()Lnet/minecraft/world/phys/AABB;": {
+            "26.4": "sha256:b2402a0576ca91534494677acd085299c65be6ad3ec3ab4d3873dd7f8837fd75"
+        },
         "net/minecraft/world/entity/Entity.getInputVector(Lnet/minecraft/world/phys/Vec3;FF)Lnet/minecraft/world/phys/Vec3;": {
             "26.3": "sha256:57c4587b2b22527b1d761e5ae2008c6a080d4577b9af651a104405bce32606bb",
             "26.4": "sha256:57c4587b2b22527b1d761e5ae2008c6a080d4577b9af651a104405bce32606bb"
@@ -4530,6 +4545,9 @@
             "26.3": "sha256:66348f208aefa2adb8bdab0db8ea662fa2da68796d54b9a03e592b38d90d03a6",
             "26.4": "sha256:66348f208aefa2adb8bdab0db8ea662fa2da68796d54b9a03e592b38d90d03a6"
         },
+        "net/minecraft/world/entity/EntityFluidInteraction.update(Lnet/minecraft/world/entity/Entity;Z)Z": {
+            "26.4": "sha256:37284e0cffb011e65643b8b240ba294186a2f491ae7ccb5d6fb73570ea5f2dd4"
+        },
         "net/minecraft/world/entity/EquipmentSlot.$values()[Lnet/minecraft/world/entity/EquipmentSlot;": {
             "26.3": "sha256:1d491c0702aa7fcb3739834319d1d64e3b84cc7697bbc1b11ce58672668ff375",
             "26.4": "sha256:1d491c0702aa7fcb3739834319d1d64e3b84cc7697bbc1b11ce58672668ff375"
@@ -4557,6 +4575,21 @@
         "net/minecraft/world/entity/item/FallingBlockEntity.tick()V": {
             "26.3": "sha256:38b0a05a7b82699ac6bfbbc62e2db5f53879e183c8d050d77714ee545a79c5b0",
             "26.4": "sha256:b1c046cd2b28d40c4aee9e49fbb903e99464e48393329ebd2f8d4688741fb144"
+        },
+        "net/minecraft/world/entity/item/ItemEntity.FLOAT_HEIGHT": {
+            "26.4": "sha256:40781b744253acb46bb03adf0ad0d010b070a57101355c9c050f5986b04e64a9"
+        },
+        "net/minecraft/world/entity/item/ItemEntity.setFluidMovement(D)V": {
+            "26.4": "sha256:be42db78c3ef03e0b74fdd9a7f7d34663e88e520ab71941f9544093090852420"
+        },
+        "net/minecraft/world/entity/item/ItemEntity.setUnderLavaMovement()V": {
+            "26.4": "sha256:6189af2f1af79d8f35567f15ef3d18521385ef18f87c6459a16f99cf2dcf5851"
+        },
+        "net/minecraft/world/entity/item/ItemEntity.setUnderwaterMovement()V": {
+            "26.4": "sha256:97e331e3007ab6a2b6367d76712e428b476dd9881718d5c225333f20176b2399"
+        },
+        "net/minecraft/world/entity/item/ItemEntity.tick()V": {
+            "26.4": "sha256:43058d0ac9a01d21c410e87800e65f746bf0718dbc8b05e063652cacdfbd44f8"
         },
         "net/minecraft/world/entity/Leashable.canHaveALeashAttachedTo(Lnet/minecraft/world/entity/Entity;)Z": {
             "26.3": "sha256:28d0320255b630c82b11fb4dec1ee97789b99000b1eb3b65e17c4c101a7a7836",
@@ -8137,6 +8170,9 @@
         "net/minecraft/world/level/material/FlowingFluid.getHeight(Lnet/minecraft/world/level/material/FluidState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F": {
             "26.3": "sha256:d0cb8eae2bb00370818e8f3204cf2d6766413baed6e80244fabebd21c9c5e756",
             "26.4": "sha256:3b2286dc8a51b019c681519aaec9d4f8c1e6e0cb1b3b79ea974ac06875606b25"
+        },
+        "net/minecraft/world/level/material/FlowingFluid.getOwnHeight(Lnet/minecraft/world/level/material/FluidState;)F": {
+            "26.4": "sha256:29f8fd8cb3f216a3414c0c8c02307076d48fb6576058ee928964dfbd11c6def5"
         },
         "net/minecraft/world/level/material/FlowingFluid.getSpread(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Ljava/util/Map;": {
             "26.3": "sha256:89f67a682df41522a9ce813d1c58d7484eed0a0ad8666d9fa8a49b0796d68f11",
