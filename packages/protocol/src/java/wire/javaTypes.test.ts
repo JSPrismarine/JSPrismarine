@@ -135,6 +135,64 @@ describe('Java wire types', () => {
         expect(click?.getString('value', '')).toBe('x');
     });
 
+    it('writes and reads a minecraft:custom click event', () => {
+        const text = {
+            text: 'Demo',
+            click_event: { action: 'minecraft:custom', customAction: 'open_demo' } as const
+        };
+        expect(textComponent.read(new BinaryStream(Buffer.from(bytesOf(textComponent, text))))).toEqual(text);
+    });
+
+    it('writes and reads a minecraft:show_dialog click event', () => {
+        const text = {
+            text: 'Dialog',
+            click_event: { action: 'minecraft:show_dialog', dialogId: 'demo_dialog' } as const
+        };
+        expect(textComponent.read(new BinaryStream(Buffer.from(bytesOf(textComponent, text))))).toEqual(text);
+    });
+
+    it('writes and reads a show_item hover event', () => {
+        const text = {
+            text: 'Diamond',
+            hover_event: {
+                action: 'show_item',
+                value: { id: 'minecraft:diamond', count: 1, tag: { custom: 'model_data' } }
+            } as const
+        };
+        expect(textComponent.read(new BinaryStream(Buffer.from(bytesOf(textComponent, text))))).toEqual(text);
+    });
+
+    it('writes and reads a show_entity hover event', () => {
+        const text = {
+            text: 'Steve',
+            hover_event: {
+                action: 'show_entity',
+                value: { type: 'minecraft:player', id: '01234567-89ab-cdef-0123-456789abcdef', name: 'Steve' }
+            } as const
+        };
+        expect(textComponent.read(new BinaryStream(Buffer.from(bytesOf(textComponent, text))))).toEqual(text);
+    });
+
+    it('writes and reads a keybind content type', () => {
+        const text = { keybind: 'key.keyboard.space' };
+        expect(textComponent.read(new BinaryStream(Buffer.from(bytesOf(textComponent, text))))).toEqual(text);
+    });
+
+    it('writes and reads a score content type', () => {
+        const text = { score: { name: 'Steve', objective: 'demo', value: '42' } };
+        expect(textComponent.read(new BinaryStream(Buffer.from(bytesOf(textComponent, text))))).toEqual(text);
+    });
+
+    it('writes and reads a selector content type', () => {
+        const text = { selector: '@p' };
+        expect(textComponent.read(new BinaryStream(Buffer.from(bytesOf(textComponent, text))))).toEqual(text);
+    });
+
+    it('writes and reads an nbt content type', () => {
+        const text = { nbt: { entity: '01234567-89ab-cdef-0123-456789abcdef', path: 'Items[0].id' } };
+        expect(textComponent.read(new BinaryStream(Buffer.from(bytesOf(textComponent, text))))).toEqual(text);
+    });
+
     it('writes and reads a string at the modified UTF-8 byte limit', () => {
         const text = 'a'.repeat(21_846);
 

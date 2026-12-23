@@ -10,7 +10,11 @@ import { isAllowedChatCharacter } from './chatCharacters';
 import type {
     ClickEvent,
     HoverEvent,
+    KeybindText,
     LiteralText,
+    NbtText,
+    ScoreText,
+    SelectorText,
     TextColor,
     TextComponent,
     TextStyle,
@@ -65,6 +69,11 @@ const commandOf = (value: unknown, path: string): string => {
     return command;
 };
 
+const numberOf = (value: unknown, path: string): number => {
+    if (typeof value !== 'number' || !Number.isFinite(value)) throw invalid(path, 'a number');
+    return value;
+};
+
 const urlOf = (value: unknown, path: string): string => {
     const url = stringOf(value, path);
     if (!JAVA_URL.test(url) || !URL.canParse(url))
@@ -93,16 +102,72 @@ const clickEventOf = (value: unknown, path: string): ClickEvent => {
         case 'copy_to_clipboard':
             onlyKnown(event, ['action', 'value'], path);
             return { action: event.action, value: stringOf(event.value, `${path}.value`) };
+        case 'minecraft:custom':
+            onlyKnown(event, ['action', 'customAction', 'params'], path);
+            return {
+                action: event.action,
+                customAction: stringOf(event.customAction, `${path}.customAction`),
+                ...(event.params === undefined
+                    ? {}
+                    : {
+                          params: (event.params as readonly unknown[]).map((p, i) =>
+                              commandOf(p, `${path}.params[${i}]`)
+                          )
+                      })
+            };
+        case 'minecraft:show_dialog':
+            onlyKnown(event, ['action', 'dialogId'], path);
+            return { action: event.action, dialogId: stringOf(event.dialogId, `${path}.dialogId`) };
         default:
-            throw invalid(`${path}.action`, 'one of open_url, run_command, suggest_command, copy_to_clipboard');
+            throw invalid(
+                `${path}.action`,
+                'one of open_url, run_command, suggest_command, copy_to_clipboard, minecraft:custom, minecraft:show_dialog'
+            );
     }
 };
 
 const hoverEventOf = (value: unknown, path: string, depth: number): HoverEvent => {
     const event = fieldsOf(value, path, 'an object with an action');
-    if (event.action !== 'show_text') throw invalid(`${path}.action`, 'show_text');
-    onlyKnown(event, ['action', 'value'], path);
-    return { action: event.action, value: componentOf(event.value, `${path}.value`, depth + 1) };
+    switch (event.action) {
+        case 'show_text':
+            onlyKnown(event, ['action', 'value'], path);
+            return { action: event.action, value: componentOf(event.value, `${path}.value`, depth + 1) };
+        case 'show_item': {
+            onlyKnown(event, ['action', 'value'], path);
+            const item = fieldsOf(event.value, `${path}.value`, 'an item stack');
+            const itemFields = ['id', 'count', 'tag'];
+            const unknown = Object.keys(item).find((key) => item[key] !== undefined && !itemFields.includes(key));
+            if (unknown !== undefined) throw invalid(`${path}.value.${unknown}`, 'one of id, count, tag');
+            if (typeof item.id !== 'string') throw invalid(`${path}.value.id`, 'a string');
+            return {
+                action: event.action,
+                value: {
+                    id: item.id,
+                    ...(item.count === undefined ? {} : { count: numberOf(item.count, `${path}.value.count`) }),
+                    ...(item.tag === undefined ? {} : { tag: item.tag as Readonly<Record<string, unknown>> })
+                }
+            } satisfies HoverEvent;
+        }
+        case 'show_entity': {
+            onlyKnown(event, ['action', 'value'], path);
+            const entity = fieldsOf(event.value, `${path}.value`, 'an entity reference');
+            const entityFields = ['type', 'id', 'name'];
+            const unknown = Object.keys(entity).find((key) => entity[key] !== undefined && !entityFields.includes(key));
+            if (unknown !== undefined) throw invalid(`${path}.value.${unknown}`, 'one of type, id, name');
+            if (typeof entity.type !== 'string') throw invalid(`${path}.value.type`, 'a string');
+            if (typeof entity.id !== 'string') throw invalid(`${path}.value.id`, 'a string');
+            return {
+                action: event.action,
+                value: {
+                    type: entity.type,
+                    id: entity.id,
+                    name: componentOf(entity.name, `${path}.value.name`, depth + 1)
+                }
+            };
+        }
+        default:
+            throw invalid(`${path}.action`, 'one of show_text, show_item, show_entity');
+    }
 };
 
 const FLAGS = ['bold', 'italic', 'underlined', 'strikethrough', 'obfuscated'] as const;
@@ -140,6 +205,62 @@ const componentOf = (value: unknown, path: string, depth: number): TextComponent
     if (typeof value === 'string') return stringOf(value, path);
     const fields = fieldsOf(value, path, 'a string or an object with text or translate');
     const extra = fields.extra === undefined ? {} : { extra: listOf(fields.extra, `${path}.extra`, depth) };
+
+    // Content types: keybind, score, selector, nbt.
+    if (fields.keybind !== undefined) {
+        onlyKnown(fields, ['keybind', ...STYLE_FIELDS], path);
+        return {
+            keybind: stringOf(fields.keybind, `${path}.keybind`),
+            ...styleOf(fields, path, depth),
+            ...extra
+        } satisfies KeybindText;
+    }
+    if (fields.score !== undefined) {
+        onlyKnown(fields, ['score', ...STYLE_FIELDS], path);
+        const score = fieldsOf(fields.score, `${path}.score`, 'a score reference');
+        const scoreFields = ['name', 'objective', 'value'];
+        const unknown = Object.keys(score).find((key) => score[key] !== undefined && !scoreFields.includes(key));
+        if (unknown !== undefined) throw invalid(`${path}.score.${unknown}`, 'one of name, objective, value');
+        if (typeof score.name !== 'string') throw invalid(`${path}.score.name`, 'a string');
+        if (typeof score.objective !== 'string') throw invalid(`${path}.score.objective`, 'a string');
+        return {
+            score: {
+                name: score.name,
+                objective: score.objective,
+                ...(score.value === undefined ? {} : { value: stringOf(score.value, `${path}.score.value`) })
+            },
+            ...styleOf(fields, path, depth),
+            ...extra
+        } satisfies ScoreText;
+    }
+    if (fields.selector !== undefined) {
+        onlyKnown(fields, ['selector', ...STYLE_FIELDS], path);
+        return {
+            selector: stringOf(fields.selector, `${path}.selector`),
+            ...styleOf(fields, path, depth),
+            ...extra
+        } satisfies SelectorText;
+    }
+    if (fields.nbt !== undefined) {
+        onlyKnown(fields, ['nbt', ...STYLE_FIELDS], path);
+        const nbt = fieldsOf(fields.nbt, `${path}.nbt`, 'an NBT reference');
+        const nbtFields = ['block', 'entity', 'storage', 'path', 'interpret'];
+        const unknown = Object.keys(nbt).find((key) => nbt[key] !== undefined && !nbtFields.includes(key));
+        if (unknown !== undefined)
+            throw invalid(`${path}.nbt.${unknown}`, 'one of block, entity, storage, path, interpret');
+        if (typeof nbt.path !== 'string') throw invalid(`${path}.nbt.path`, 'a string');
+        return {
+            nbt: {
+                ...(nbt.block === undefined ? {} : { block: nbt.block as readonly number[] }),
+                ...(nbt.entity === undefined ? {} : { entity: stringOf(nbt.entity, `${path}.nbt.entity`) }),
+                ...(nbt.storage === undefined ? {} : { storage: stringOf(nbt.storage, `${path}.nbt.storage`) }),
+                path: nbt.path,
+                ...(nbt.interpret === undefined ? {} : { interpret: nbt.interpret === true })
+            },
+            ...styleOf(fields, path, depth),
+            ...extra
+        } satisfies NbtText;
+    }
     if (fields.translate !== undefined) {
         onlyKnown(fields, ['translate', 'with', 'fallback', 'extra', ...STYLE_FIELDS], path);
         return {

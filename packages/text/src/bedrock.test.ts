@@ -44,6 +44,14 @@ describe('toBedrockText', () => {
         expect(toBedrockText({ translate: 'gui.done' })).toBe('gui.done');
         expect(toBedrockText(text, ({ translate }) => `<${translate}>`)).toBe('<gui.done>');
     });
+
+    it('renders content types as plain text', () => {
+        expect(toBedrockText({ keybind: 'key.keyboard.space' })).toBe('key.keyboard.space');
+        expect(toBedrockText({ score: { name: 'Steve', objective: 'demo' } })).toBe('Steve demo');
+        expect(toBedrockText({ score: { name: 'Steve', objective: 'demo', value: '42' } })).toBe('42');
+        expect(toBedrockText({ selector: '@p' })).toBe('@p');
+        expect(toBedrockText({ nbt: { path: 'Items[0].id' } })).toBe('Items[0].id');
+    });
 });
 
 describe('fromBedrockText', () => {
@@ -151,10 +159,20 @@ describe('raw messages', () => {
         expect(fromRawMessage({ rawtext: [{ text: 'a' }, { selector: '@p' }, { text: 'b' }] })).toBe('ab');
         expect(fromRawMessage(7)).toBe('');
     });
-
     it('gives a message back after a round trip', () => {
         const message = { rawtext: [{ text: '§aHello ' }, { translate: 'gui.done' }, { text: '§r!' }] };
 
         expect(toRawMessage(fromRawMessage(message))).toEqual(message);
+    });
+
+    it('renders content types as plain text in raw messages', () => {
+        expect(toRawMessage({ keybind: 'key.keyboard.space' })).toEqual({
+            rawtext: [{ text: 'key.keyboard.space' }]
+        });
+        expect(toRawMessage({ score: { name: 'Steve', objective: 'demo' } })).toEqual({
+            rawtext: [{ text: 'Steve demo' }]
+        });
+        expect(toRawMessage({ selector: '@p' })).toEqual({ rawtext: [{ text: '@p' }] });
+        expect(toRawMessage({ nbt: { path: 'Items[0].id' } })).toEqual({ rawtext: [{ text: 'Items[0].id' }] });
     });
 });
