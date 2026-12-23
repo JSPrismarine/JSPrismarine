@@ -9,6 +9,7 @@ import { actorMetadataProjection } from '@jsprismarine/prismarine/entity/data/ac
 import type { DataEntity } from '@jsprismarine/prismarine/entity/data/DataEntity';
 import { dimensionChangingDelayOf } from '@jsprismarine/prismarine/entity/PortalContact';
 import { Item } from '@jsprismarine/prismarine/item/Item';
+import { messageTextOf } from '@jsprismarine/text/messageText';
 
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
 import type { RealStack } from '../serverStack.ts';
@@ -278,8 +279,8 @@ export const ridingScenarios: readonly BehaviorScenario<EntitySubject>[] = [
                     const source = createCommandSource({
                         host,
                         permissionLevel: 4,
-                        onFeedback: (message) => said.push(message),
-                        onError: (message) => said.push(message)
+                        onFeedback: (message) => said.push(messageTextOf(message)),
+                        onError: (message) => said.push(messageTextOf(message))
                     });
                     try {
                         registerVanillaCommands('java').getDispatcher().execute(line, source);
