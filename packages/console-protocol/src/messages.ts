@@ -30,6 +30,11 @@ export interface LogEntry {
     at: number;
     message: string;
     formatted: string;
+    /**
+     * A Java text component the terminal UI can click. Absent on a plain log line. The console
+     * checks it with `parseTextComponent` before it trusts a click.
+     */
+    component?: unknown;
 }
 
 /** Server lifecycle states reported over the link. `stopped` and `crashed` come from the child's exit, not a message. */
@@ -257,7 +262,12 @@ export function isServerMessage(value: unknown): value is ServerMessage {
     if (isRecord(value) && value.type === 'commands.result') {
         return Array.isArray(value.commands) && value.commands.every(isCommandInfo);
     }
-    if (!isRecord(value) || value.type !== 'status') return true;
+    if (!isRecord(value)) return false;
+    if (value.type === 'log' && Object.hasOwn(value, 'component')) {
+        const component = value.component;
+        if (typeof component !== 'string' && (typeof component !== 'object' || component === null)) return false;
+    }
+    if (value.type !== 'status') return true;
     if (Object.hasOwn(value, 'tickRate') && typeof value.tickRate !== 'number') return false;
     return !Object.hasOwn(value, 'playerNames') || isStringArray(value.playerNames);
 }
