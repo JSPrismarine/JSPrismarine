@@ -1,5 +1,5 @@
 import { toBedrockText } from '@jsprismarine/text/bedrock';
-import type { TextComponent, TranslatedText } from '@jsprismarine/text/component';
+import type { HoverEvent, TextComponent, TranslatedText } from '@jsprismarine/text/component';
 
 import type { Chat } from './Chat';
 import { ChatType } from './Chat';
@@ -121,6 +121,17 @@ const translateComponentOf =
         return formatTemplate(template, params);
     };
 
+const resolveHoverEvent = (hover: HoverEvent, translate: (text: TranslatedText) => string): HoverEvent => {
+    if (hover.action === 'show_text')
+        return { action: hover.action, value: resolveConsoleComponent(hover.value, translate) };
+    if (hover.action === 'show_entity')
+        return {
+            action: hover.action,
+            value: { ...hover.value, name: resolveConsoleComponent(hover.value.name, translate) }
+        };
+    return hover;
+};
+
 const resolveConsoleComponent = (
     component: TextComponent,
     translate: (text: TranslatedText) => string
@@ -138,13 +149,21 @@ const resolveConsoleComponent = (
             ...(component.obfuscated === undefined ? {} : { obfuscated: component.obfuscated }),
             ...(component.insertion === undefined ? {} : { insertion: component.insertion }),
             ...(component.click_event === undefined ? {} : { click_event: component.click_event }),
-            ...(component.hover_event === undefined ? {} : { hover_event: component.hover_event }),
+            ...(component.hover_event === undefined
+                ? {}
+                : { hover_event: resolveHoverEvent(component.hover_event, translate) }),
             ...(extra === undefined ? {} : { extra })
         };
     }
     if ('text' in component) {
         const extra = component.extra?.map((part) => resolveConsoleComponent(part, translate));
-        return extra === undefined ? component : { ...component, extra };
+        return {
+            ...component,
+            ...(component.hover_event === undefined
+                ? {}
+                : { hover_event: resolveHoverEvent(component.hover_event, translate) }),
+            ...(extra === undefined ? {} : { extra })
+        };
     }
     return component;
 };
