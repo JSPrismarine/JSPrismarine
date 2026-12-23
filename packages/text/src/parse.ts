@@ -70,7 +70,19 @@ const commandOf = (value: unknown, path: string): string => {
 };
 
 const numberOf = (value: unknown, path: string): number => {
-    if (typeof value !== 'number' || !Number.isFinite(value)) throw invalid(path, 'a number');
+    if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isInteger(value))
+        throw invalid(path, 'a whole number');
+    return value;
+};
+
+const numberListOf = (value: unknown, path: string): readonly number[] => {
+    if (!Array.isArray(value) || !value.every((item) => typeof item === 'number' && Number.isFinite(item)))
+        throw invalid(path, 'a list of numbers');
+    return value;
+};
+
+const booleanOf = (value: unknown, path: string): boolean => {
+    if (typeof value !== 'boolean') throw invalid(path, 'true or false');
     return value;
 };
 
@@ -104,16 +116,17 @@ const clickEventOf = (value: unknown, path: string): ClickEvent => {
             return { action: event.action, value: stringOf(event.value, `${path}.value`) };
         case 'minecraft:custom':
             onlyKnown(event, ['action', 'customAction', 'params'], path);
+            const params =
+                event.params === undefined
+                    ? undefined
+                    : (() => {
+                          if (!Array.isArray(event.params)) throw invalid(`${path}.params`, 'a list of commands');
+                          return event.params.map((p, i) => commandOf(p, `${path}.params[${i}]`));
+                      })();
             return {
                 action: event.action,
                 customAction: stringOf(event.customAction, `${path}.customAction`),
-                ...(event.params === undefined
-                    ? {}
-                    : {
-                          params: (event.params as readonly unknown[]).map((p, i) =>
-                              commandOf(p, `${path}.params[${i}]`)
-                          )
-                      })
+                ...(params === undefined ? {} : { params })
             };
         case 'minecraft:show_dialog':
             onlyKnown(event, ['action', 'dialogId'], path);
@@ -144,7 +157,9 @@ const hoverEventOf = (value: unknown, path: string, depth: number): HoverEvent =
                 value: {
                     id: item.id,
                     ...(item.count === undefined ? {} : { count: numberOf(item.count, `${path}.value.count`) }),
-                    ...(item.tag === undefined ? {} : { tag: item.tag as Readonly<Record<string, unknown>> })
+                    ...(item.tag === undefined
+                        ? {}
+                        : { tag: fieldsOf(item.tag, `${path}.value.tag`, 'an NBT compound') })
                 }
             } satisfies HoverEvent;
         }
@@ -251,11 +266,11 @@ const componentOf = (value: unknown, path: string, depth: number): TextComponent
         if (typeof nbt.path !== 'string') throw invalid(`${path}.nbt.path`, 'a string');
         return {
             nbt: {
-                ...(nbt.block === undefined ? {} : { block: nbt.block as readonly number[] }),
+                ...(nbt.block === undefined ? {} : { block: numberListOf(nbt.block, `${path}.nbt.block`) }),
                 ...(nbt.entity === undefined ? {} : { entity: stringOf(nbt.entity, `${path}.nbt.entity`) }),
                 ...(nbt.storage === undefined ? {} : { storage: stringOf(nbt.storage, `${path}.nbt.storage`) }),
                 path: nbt.path,
-                ...(nbt.interpret === undefined ? {} : { interpret: nbt.interpret === true })
+                ...(nbt.interpret === undefined ? {} : { interpret: booleanOf(nbt.interpret, `${path}.nbt.interpret`) })
             },
             ...styleOf(fields, path, depth),
             ...extra
