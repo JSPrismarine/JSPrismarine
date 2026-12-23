@@ -449,7 +449,6 @@ const chartDomain = (chart: HistoryChart): [number, number] => {
     const times = chart.series.flatMap((series) => series.points.map((point) => runTime(point.run)));
     return [Math.min(...times), Math.max(...times)];
 };
-const domainDate = (time: number) => new Date(time).toISOString().slice(0, 10);
 const cpuRules = computed((): ChartRule[] =>
     drawn.value
         .filter((run) => run.cpuChanged)
@@ -603,9 +602,101 @@ const chartLine = (chart: HistoryChart, series: HistorySeries): ChartLine => {
 interface HistoryPanel {
     readonly key: string;
     readonly lines: readonly ChartLine[];
-    readonly reference: { readonly server: string; readonly label: string } | null;
+    readonly reference: { readonly server: ServerId; readonly label: string } | null;
     readonly label: string;
 }
+
+interface HistoryRow {
+    readonly key: string;
+    readonly server: string;
+    readonly title: string;
+    readonly dashed: boolean;
+    /** The series' latest value, in the chart's format. */
+    readonly latest: string;
+    /**
+     * How far the latest value moved from the first point, such as `+12%`, or null when the line
+     * has one point or spans a reference-version change, whose segments do not compare.
+     */
+    readonly change: string | null;
+    readonly verdict: 'better' | 'same' | 'worse' | null;
+    /** Sparkline polylines in a 320 by 54 box, one string per segment. */
+    readonly spark: readonly string[];
+    /** Marks for points alone in their segment, whose one-point polyline would draw nothing. */
+    readonly marks: readonly { readonly x: number; readonly y: number }[];
+}
+
+const SPARK_WIDTH = 320;
+const SPARK_HEIGHT = 54;
+const SPARK_PAD = 4;
+
+/**
+ * One row per drawn series, latest first: the current value and how far it moved since the
+ * series' first point, with a sparkline for shape. The full charts below carry every run.
+ * Counted sparklines share one scale across the chart, as the panels' axes do not;
+ * ratio sparklines use their own series' log range.
+ */
+const historyRows = computed((): HistoryRow[] => {
+    const chart = historyChart.value;
+    if (chart === null) return [];
+    const format = historyFormat(chart);
+    const [start, end] = chartDomain(chart);
+    const countedMax = Math.max(0, ...chart.series.flatMap((series) => series.points.map((point) => point.value)));
+    const x = (time: number) =>
+        end === start ? SPARK_WIDTH / 2 : SPARK_PAD + ((SPARK_WIDTH - 2 * SPARK_PAD) * (time - start)) / (end - start);
+    return panels(chart).flatMap((panel) =>
+        panel.lines.map((line): HistoryRow => {
+            const points = line.segments.flat();
+            const first = points[0]!;
+            const last = points.at(-1)!;
+            const y = (() => {
+                if (chart.view === 'ratio') {
+                    const logs = points.filter((point) => point.value > 0).map((point) => Math.log2(point.value));
+                    const low = Math.min(-1, ...logs);
+                    const high = Math.max(1, ...logs);
+                    return (value: number) =>
+                        SPARK_HEIGHT -
+                        SPARK_PAD -
+                        ((SPARK_HEIGHT - 2 * SPARK_PAD) * ((value > 0 ? Math.log2(value) : low) - low)) / (high - low);
+                }
+                const high = countedMax === 0 ? 1 : countedMax;
+                return (value: number) => SPARK_HEIGHT - SPARK_PAD - ((SPARK_HEIGHT - 2 * SPARK_PAD) * value) / high;
+            })();
+            const compared =
+                line.segments.length === 1 && points.length > 1 && first.value !== 0
+                    ? compareMedians(last.value, first.value, better(chart.metric))
+                    : null;
+            return {
+                key: `${panel.key}:${line.key}`,
+                server: line.server,
+                title:
+                    panel.reference === null ? line.label : `${line.label} over ${serverName(panel.reference.server)}`,
+                dashed: line.dashed,
+                latest: format(last.value),
+                change:
+                    compared === null
+                        ? null
+                        : (() => {
+                              const pct = Math.round((100 * (last.value - first.value)) / first.value);
+                              return `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)}%`;
+                          })(),
+                verdict:
+                    compared?.verdict === 'ahead'
+                        ? 'better'
+                        : compared?.verdict === 'behind'
+                          ? 'worse'
+                          : compared?.verdict === 'same'
+                            ? 'same'
+                            : null,
+                spark: line.segments.map((segment) =>
+                    segment.map((point) => `${x(point.time)},${y(point.value)}`).join(' ')
+                ),
+                marks: line.segments
+                    .filter((segment) => segment.length === 1)
+                    .map((segment) => ({ x: x(segment[0]!.time), y: y(segment[0]!.value) }))
+            };
+        })
+    );
+});
 
 const panelLabel = (chart: HistoryChart, title: string, series: readonly HistorySeries[]) => {
     const format = historyFormat(chart);
@@ -1016,7 +1107,8 @@ const ratioCaption = (metric: MetricId) =>
             </h2>
             <p class="bench-intro">
                 One point for each change to the servers or the harness, from runs whose rounds were all quiet. Pick a
-                figure; the chart follows the world and servers chosen above. Point at a mark to see its run and commit.
+                figure; the chart follows the world and servers chosen above. The rows give each series' latest value
+                and the change since its first point. Point at a mark to see its run and commit.
             </p>
             <p class="bench-intro">
                 GitHub gives each run whatever runner is free, so a CPU time from one run does not compare with
@@ -1043,6 +1135,41 @@ const ratioCaption = (metric: MetricId) =>
                             <span>{{ BETTER_LABEL[better(historyChart.metric)] }}</span>
                         </p>
                     </header>
+                    <section v-if="historyRows.length" class="hist-rows" aria-label="Latest values">
+                        <ul>
+                            <li v-for="row in historyRows" :key="row.key" class="hist-row" :class="`is-${row.server}`">
+                                <span class="lane-name hist-row-name">{{ row.title }}</span>
+                                <svg
+                                    class="hist-spark"
+                                    viewBox="0 0 320 54"
+                                    preserveAspectRatio="none"
+                                    aria-hidden="true"
+                                >
+                                    <polyline
+                                        v-for="(points, index) in row.spark"
+                                        :key="index"
+                                        :points="points"
+                                        :class="{ 'is-dashed': row.dashed }"
+                                    />
+                                    <circle
+                                        v-for="(mark, index) in row.marks"
+                                        :key="`mark-${index}`"
+                                        :cx="mark.x"
+                                        :cy="mark.y"
+                                        r="4"
+                                    />
+                                </svg>
+                                <span class="hist-row-latest">{{ row.latest }}</span>
+                                <span
+                                    v-if="row.change"
+                                    class="change-chip hist-row-change"
+                                    :class="`is-${row.verdict ?? 'same'}`"
+                                    >{{ `${row.change}${row.verdict ? ` ${VERDICT_LABEL[row.verdict]}` : ''}` }}</span
+                                >
+                            </li>
+                        </ul>
+                    </section>
+                    <p v-if="historyRows.length" class="hist-full">Full history below.</p>
                     <div v-if="panels(historyChart).length" class="hist-panels">
                         <div v-for="panel in panels(historyChart)" :key="panel.key" class="hist-panel">
                             <BenchmarkHistoryChart
@@ -1054,14 +1181,6 @@ const ratioCaption = (metric: MetricId) =>
                                 :format="historyFormat(historyChart)"
                                 :label="panel.label"
                             />
-                            <p class="hist-dates">
-                                <time
-                                    v-for="(time, index) in chartDomain(historyChart)"
-                                    :key="index"
-                                    :datetime="domainDate(time)"
-                                    >{{ domainDate(time) }}</time
-                                >
-                            </p>
                         </div>
                     </div>
                     <p v-else class="lane-empty">Show JSPrismarine and a pinned server to draw this chart.</p>
@@ -2404,9 +2523,10 @@ html.dark .bench {
     font-variant-numeric: tabular-nums;
 }
 
-/* The room the charts leave for their axis labels, which the date row under them lines up with. */
+/* The room the charts leave for their axis labels at the label size, which the date row under
+   each plot lines up with. */
 .bench-history {
-    --hist-gutter: 68px;
+    --hist-gutter: 88px;
     --hist-height: 240px;
 }
 
@@ -2416,30 +2536,132 @@ html.dark .bench {
     gap: 10px 16px;
     align-items: center;
     justify-content: space-between;
+    min-width: 0;
+}
+
+/* A select's minimum content is its longest option, here a figure name long enough to push
+   the whole card past a phone screen. The header and its nested controls may shrink instead:
+   the label alone shrinking would leave the select box and the select at full width inside it. */
+.bench-metric .hist-head > *,
+.bench-metric .hist-head .bench-select-box,
+.bench-metric .hist-head .bench-select select {
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* Latest first: one row per series with its current value and the change since its first
+   point, over a sparkline for shape. The full charts under the rows carry every run. */
+.hist-rows ul {
+    display: grid;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.hist-row {
+    display: grid;
+    grid-template-columns: minmax(150px, 1.1fr) minmax(150px, 2fr) auto auto;
+    grid-template-areas: 'name spark latest change';
+    gap: 6px 20px;
+    align-items: center;
+    min-width: 0;
+    padding: 12px 0;
+    border-top: 1px solid color-mix(in srgb, var(--jsp-mint) 18%, transparent);
+}
+
+.hist-row:first-child {
+    border-top: 0;
+}
+
+.hist-row-name {
+    grid-area: name;
+}
+
+.hist-spark {
+    grid-area: spark;
+    width: 100%;
+    height: 54px;
+    min-width: 0;
+}
+
+.hist-spark polyline {
+    fill: none;
+    stroke: var(--bench-color);
+    stroke-width: 2.5px;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.hist-spark polyline.is-dashed {
+    stroke-dasharray: 5 4;
+}
+
+.hist-spark circle {
+    fill: var(--bench-color);
+    stroke: var(--jsp-deep);
+    stroke-width: 2px;
+}
+
+.hist-row-latest {
+    grid-area: latest;
+    font: 700 20px var(--vp-font-family-mono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.hist-row-change {
+    grid-area: change;
+    justify-self: start;
+}
+
+/* The even chip's page-surface colors would vanish on the forest card. */
+.hist-row .change-chip.is-same {
+    color: var(--jsp-mint);
+    border-color: var(--jsp-track);
+}
+
+.hist-full {
+    margin: 0;
+    font-size: 14px;
+    color: var(--jsp-mint);
+}
+
+/* The four columns need about 575px of card content before the name, sparkline, value and
+   chip fit side by side. Stacking follows the card's own width, not the viewport's: beside
+   the site sidebar a wide viewport can still leave the card narrower than that. */
+.hist-card {
+    container-type: inline-size;
+}
+
+@container (max-width: 600px) {
+    .hist-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            'name latest'
+            'spark spark'
+            'change change';
+    }
 }
 
 .hist-panels {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
     gap: 18px 24px;
+    /* Without this the panels' minimum content widens the card past a phone screen. */
+    min-width: 0;
 }
 
 .hist-panel {
     display: grid;
     gap: 8px;
     min-width: 0;
+    /* The chart thins its date labels to the panel's own width, not the window's. */
+    container-type: inline-size;
 }
 
 .bench-history .bench-intro {
     margin: 0;
-}
-
-.hist-dates {
-    display: flex;
-    justify-content: space-between;
-    margin: -6px 0 0 var(--hist-gutter);
-    font: 12px var(--vp-font-family-mono);
-    color: var(--jsp-mint);
 }
 
 .hist-start {
