@@ -8,9 +8,12 @@ import { createJavaBlockOracle } from './javaBlockOracle';
 import {
     isMergedChunkParts,
     isPaletteTranslation,
+    isWorkerLightTable,
     mergeFeatureWrites,
     translatePalette,
-    translateSlots
+    translateSlots,
+    workerGeneratorLightOf,
+    workerLightInstalls
 } from './mergedChunk';
 
 const AIR: RegionBlock = { java: { name: 'minecraft:air', properties: {} } };
@@ -128,5 +131,37 @@ describe('the order a merge lays feature writes in', () => {
         expect(east.stateAt(16, 70, 4)).toEqual(BIRCH_LEAVES);
         // Neither canopy cuts the other tree's trunk.
         expect(west.stateAt(14, 70, 4)).toEqual(OAK_LOG);
+    });
+});
+
+describe('the light table a worker rebuilds from a task', () => {
+    it('answers each runtime id from the cloned arrays, and air for an id the table omitted', () => {
+        const before = workerLightInstalls.count;
+        const light = workerGeneratorLightOf({
+            revision: 1,
+            hasSkyLight: true,
+            runtimeIds: Int32Array.from([11, 22]),
+            emission: Uint8Array.from([0, 14]),
+            dampening: Uint8Array.from([15, 1]),
+            air: { lightEmission: 0, lightDampening: 0 }
+        });
+
+        expect(workerLightInstalls.count).toBe(before + 1);
+        expect(light.hasSkyLight).toBe(true);
+        expect(light.lightOf(11)).toEqual({ lightEmission: 0, lightDampening: 15 });
+        expect(light.lightOf(22)).toEqual({ lightEmission: 14, lightDampening: 1 });
+        expect(light.lightOf(33)).toEqual({ lightEmission: 0, lightDampening: 0 });
+    });
+
+    it('still accepts a table that has no revision', () => {
+        expect(
+            isWorkerLightTable({
+                hasSkyLight: true,
+                runtimeIds: Int32Array.from([11]),
+                emission: Uint8Array.from([0]),
+                dampening: Uint8Array.from([15]),
+                air: { lightEmission: 0, lightDampening: 0 }
+            })
+        ).toBe(true);
     });
 });

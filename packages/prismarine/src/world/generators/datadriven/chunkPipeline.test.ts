@@ -29,6 +29,8 @@ import { createGenerationPipeline } from './chunkPipeline';
 import { defaultChunkPipeline, isPipelineKey, pipelineDimensionOf } from './DataDrivenGenerator';
 import type { JavaWorldgenRegistries } from './javaWorldgenData';
 import { findJavaWorldgenSources } from './javaWorldgenSources';
+import type { WorkerLightTable } from './mergedChunk';
+import { workerLightInstalls } from './mergedChunk';
 import { shareRegistryBundle } from './registryBundle';
 
 const enabled = findJavaWorldgenSources() !== undefined;
@@ -133,6 +135,42 @@ describe('what a worker is handed', () => {
         await expect(
             Promise.resolve(pipeline.run({ status: 'full', chunkX: 0, chunkZ: 0, dimension: 2, input }))
         ).rejects.toThrowError('No noise settings are registered as minecraft:end');
+    });
+
+    it('rebuilds a worker light lookup only when the table revision changes', async () => {
+        const pipeline = createGenerationPipeline({
+            registryBundle: shareRegistryBundle(emptyRegistries()),
+            javaTemplates: false
+        } satisfies ChunkPipelineSetup);
+        const table = (revision?: number): WorkerLightTable => ({
+            ...(revision === undefined ? {} : { revision }),
+            hasSkyLight: true,
+            runtimeIds: Int32Array.from([1]),
+            emission: Uint8Array.from([0]),
+            dampening: Uint8Array.from([0]),
+            air: { lightEmission: 0, lightDampening: 0 }
+        });
+        const input = (light: WorkerLightTable): ChunkTaskInput => ({
+            seed: '1',
+            noiseSettings: 'minecraft:end',
+            biomeSource: { type: 'minecraft:the_end' },
+            dimension: pipelineDimensionOf(Dimensions.TheEnd),
+            light
+        });
+        const run = (light: WorkerLightTable) =>
+            Promise.resolve(pipeline.run({ status: 'full', chunkX: 0, chunkZ: 0, dimension: 2, input: input(light) }));
+
+        const before = workerLightInstalls.count;
+        await expect(run(table(1))).rejects.toThrowError('No noise settings are registered as minecraft:end');
+        await expect(run(table(1))).rejects.toThrowError('No noise settings are registered as minecraft:end');
+        expect(workerLightInstalls.count).toBe(before + 1);
+
+        await expect(run(table(2))).rejects.toThrowError('No noise settings are registered as minecraft:end');
+        expect(workerLightInstalls.count).toBe(before + 2);
+
+        await expect(run(table())).rejects.toThrowError('No noise settings are registered as minecraft:end');
+        await expect(run(table())).rejects.toThrowError('No noise settings are registered as minecraft:end');
+        expect(workerLightInstalls.count).toBe(before + 4);
     });
 });
 
