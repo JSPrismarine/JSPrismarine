@@ -20,6 +20,11 @@ export interface LogRecord {
     timestamp: string;
     /** The colorized console line. */
     formatted: string;
+    /**
+     * A Java text component the terminal UI can click. Other transports ignore it and print
+     * {@link LogRecord.message}.
+     */
+    component?: unknown;
 }
 
 /** A destination for log records. */
