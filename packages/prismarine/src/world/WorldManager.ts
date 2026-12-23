@@ -1055,3 +1055,4 @@ export default class WorldManager implements Service {
         return this.worldgen.factories;
     }
 }
+export { WorldManager };
