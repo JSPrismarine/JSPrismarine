@@ -420,8 +420,7 @@ describe('/perms', () => {
                 entity: steveRef,
                 caller: steveRef,
                 permissionLevel: CommandPermissionLevel.ANY,
-                onFeedback: (message) =>
-                    void feedback.push(messageTextOf(message)),
+                onFeedback: (message) => void feedback.push(messageTextOf(message)),
                 onError: (message) => void errors.push(messageTextOf(message))
             });
             const asAlex = typed.withEntity(alexRef);
@@ -438,8 +437,7 @@ describe('/perms', () => {
                 entity: alexRef,
                 caller: alexRef,
                 permissionLevel: CommandPermissionLevel.ANY,
-                onFeedback: (message) =>
-                    void feedback.push(messageTextOf(message)),
+                onFeedback: (message) => void feedback.push(messageTextOf(message)),
                 onError: (message) => void errors.push(messageTextOf(message))
             });
             await Promise.all(

@@ -283,8 +283,7 @@ describe('/script debugger', () => {
             const source = createCommandSource({
                 host: testCommandHost(),
                 permissionLevel: CommandPermissionLevel.INTERNAL,
-                onFeedback: (message) =>
-                    void feedback.push(messageTextOf(message)),
+                onFeedback: (message) => void feedback.push(messageTextOf(message)),
                 onError: (message) => void errors.push(messageTextOf(message))
             });
             await Promise.all(collectAsyncCommands(() => registry.getDispatcher().execute(line, source)));
