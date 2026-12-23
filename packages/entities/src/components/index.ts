@@ -292,6 +292,7 @@ export const registerEntityComponents = (registry: EntityComponentRegistry): Ent
     register(dataComponent('jsprismarine:ominous_item_spawner'));
     register(dataComponent('jsprismarine:fireworks_rocket'));
     register(dataComponent('jsprismarine:hanging'));
+    register(dataComponent('jsprismarine:painting'));
     register(pushable);
     register(rideable);
     register(spawnEntity);

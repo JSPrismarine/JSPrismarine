@@ -18,7 +18,8 @@
                 "support": "wall",
                 "check_interval": 100,
                 "drop": "minecraft:painting"
-            }
+            },
+            "jsprismarine:painting": {}
         }
     }
 }
