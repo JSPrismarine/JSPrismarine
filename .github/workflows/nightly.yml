@@ -237,11 +237,10 @@ jobs:
                   title="JSPrismarine ${BUILD_VERSION}"
                   if gh release view "$tag" >/dev/null 2>&1; then
                       gh release edit "$tag" --title "$title" --notes-file dist/highlights.md --prerelease
-                      gh release upload "$tag" dist/prismarine-* dist/prismarine-*.sig dist/JSPrismarine-*.app.zip dist/JSPrismarine-*.app.zip.sig dist/highlights.md --clobber
+                      gh release upload "$tag" dist/prismarine-* dist/JSPrismarine-*.app.zip dist/JSPrismarine-*.app.zip.sig dist/highlights.md --clobber
                   else
                       gh release create "$tag" \
                           dist/prismarine-* \
-                          dist/prismarine-*.sig \
                           dist/JSPrismarine-*.app.zip \
                           dist/JSPrismarine-*.app.zip.sig \
                           dist/highlights.md \
