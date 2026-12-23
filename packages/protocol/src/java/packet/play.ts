@@ -1765,8 +1765,68 @@ export enum JavaEntityDataSerializer {
      * @javaSee EntityDataSerializers.OPTIONAL_UNSIGNED_INT
      */
     OptionalUnsignedInt = 19,
-    Pose = 20
+    Pose = 20,
+    /**
+     * A painting's variant, as a holder of `minecraft:painting_variant`.
+     * @javaSee EntityDataSerializers.PAINTING_VARIANT
+     */
+    PaintingVariant = 34
 }
+
+/**
+ * A painting variant: one the client's `minecraft:painting_variant` registry names, or one written
+ * out in full with its size, texture and optional title and author.
+ * @javaSource PaintingVariant.STREAM_CODEC
+ */
+export type JavaPaintingVariant =
+    | { readonly id: string }
+    | {
+          readonly inline: {
+              readonly width: number;
+              readonly height: number;
+              readonly assetId: string;
+              readonly title: JavaText | null;
+              readonly author: JavaText | null;
+          };
+      };
+
+/** The painting variants the configuration of the release being written registers. */
+const PAINTING_VARIANTS = () => configuredRegistry('minecraft:painting_variant');
+
+/**
+ * `Holder<PaintingVariant>`: a registered variant's index plus one, or zero and then the variant
+ * itself as width, height, asset id, optional title and optional author.
+ * @javaSource PaintingVariant.STREAM_CODEC
+ * @javaSee ByteBufCodecs.holder
+ */
+const paintingVariant = custom<JavaPaintingVariant>(
+    'Painting Variant',
+    (s, value) => {
+        if ('id' in value) {
+            varInt.write(s, idIn(PAINTING_VARIANTS(), 'minecraft:painting_variant', value.id) + 1);
+            return;
+        }
+        varInt.write(s, 0);
+        varInt.write(s, value.inline.width);
+        varInt.write(s, value.inline.height);
+        identifier.write(s, value.inline.assetId);
+        optional(textComponent).write(s, value.inline.title);
+        optional(textComponent).write(s, value.inline.author);
+    },
+    (s) => {
+        const holder = varInt.read(s);
+        if (holder > 0) return { id: entryIn(PAINTING_VARIANTS(), 'minecraft:painting_variant', holder - 1) };
+        return {
+            inline: {
+                width: varInt.read(s),
+                height: varInt.read(s),
+                assetId: identifier.read(s),
+                title: optional(textComponent).read(s),
+                author: optional(textComponent).read(s)
+            }
+        };
+    }
+);
 
 /**
  * A villager's data: its type, the biome it dresses for, its profession, by their ids in the
@@ -1779,8 +1839,7 @@ export interface JavaVillagerData {
 }
 
 /**
- * One entity data entry: its index on the entity, its serializer and its value, a number for
- * every serializer but the item stack's.
+ * One entity data entry: its index on the entity, its serializer and its value.
  */
 export type JavaEntityDataEntry =
     | {
@@ -1816,6 +1875,11 @@ export type JavaEntityDataEntry =
           readonly index: number;
           readonly serializer: JavaEntityDataSerializer.OptionalUnsignedInt;
           readonly value: number | null;
+      }
+    | {
+          readonly index: number;
+          readonly serializer: JavaEntityDataSerializer.PaintingVariant;
+          readonly value: JavaPaintingVariant;
       };
 
 /** The byte that ends an entity's data. */
@@ -1841,6 +1905,8 @@ const entityData = custom<JavaEntityDataEntry[]>(
             // an int, so the largest value wraps to the negative VarInt Java writes.
             else if (entry.serializer === JavaEntityDataSerializer.OptionalUnsignedInt)
                 varInt.write(s, entry.value === null ? 0 : (entry.value + 1) | 0);
+            else if (entry.serializer === JavaEntityDataSerializer.PaintingVariant)
+                paintingVariant.write(s, entry.value);
             else if (entry.serializer === JavaEntityDataSerializer.Byte) s.writeByte(entry.value);
             else if (entry.serializer === JavaEntityDataSerializer.Float) float.write(s, entry.value);
             else varInt.write(s, entry.value);
@@ -1868,6 +1934,8 @@ const entityData = custom<JavaEntityDataEntry[]>(
                 const raw = varInt.read(s);
                 // Read back unsigned: a VarInt above the int range comes back negative.
                 entries.push({ index, serializer, value: raw === 0 ? null : (raw - 1) >>> 0 });
+            } else if (serializer === JavaEntityDataSerializer.PaintingVariant) {
+                entries.push({ index, serializer, value: paintingVariant.read(s) });
             } else if (serializer === JavaEntityDataSerializer.Int || serializer === JavaEntityDataSerializer.Pose) {
                 entries.push({ index, serializer, value: varInt.read(s) });
             } else throw new ProtocolWireErrors.JavaEntityDataSerializerUnread({ serializer });

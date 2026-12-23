@@ -1339,7 +1339,25 @@ const SAMPLES: readonly Sample[] = [
             { index: 9, serializer: JavaEntityDataSerializer.OptionalUnsignedInt, value: 7 },
             { index: 9, serializer: JavaEntityDataSerializer.OptionalUnsignedInt, value: 0 },
             { index: 9, serializer: JavaEntityDataSerializer.OptionalUnsignedInt, value: 2_147_483_647 },
-            { index: 9, serializer: JavaEntityDataSerializer.OptionalUnsignedInt, value: null }
+            { index: 9, serializer: JavaEntityDataSerializer.OptionalUnsignedInt, value: null },
+            {
+                index: 9,
+                serializer: JavaEntityDataSerializer.PaintingVariant,
+                value: { id: 'minecraft:kebab' }
+            },
+            {
+                index: 9,
+                serializer: JavaEntityDataSerializer.PaintingVariant,
+                value: {
+                    inline: {
+                        width: 4,
+                        height: 4,
+                        assetId: 'minecraft:pointer',
+                        title: null,
+                        author: 'Kristoffer Zetterstrand'
+                    }
+                }
+            }
         ]
     }),
     sample(
