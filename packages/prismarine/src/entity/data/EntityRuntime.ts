@@ -1649,6 +1649,13 @@ export class EntityRuntime implements EntityScene {
             itemsWithin: (x, z, radius) => this.index.itemsWithin(x, z, radius),
             collisionAt: (position) => this.navigation().collisionAt(position),
             blockAt: (position) => this.navigation().blockAt(position),
+            fluidAt: (position) => {
+                const at = { x: Math.floor(position.x), y: Math.floor(position.y), z: Math.floor(position.z) };
+                const block = this.world.blocks.get(at);
+                if (block === undefined) return undefined;
+                const fluid = liquidStateOf(block) ?? liquidStateOf(this.world.blocks.liquid?.(at));
+                return fluid === undefined ? null : { kind: fluid.kind, amount: fluid.amount };
+            },
             // A dead player stays in the store while its death screen is up, where its own
             // death drop lies, and would take it straight back.
             players: () => this.host.players().filter((player) => !this.dying.has(player.id)),

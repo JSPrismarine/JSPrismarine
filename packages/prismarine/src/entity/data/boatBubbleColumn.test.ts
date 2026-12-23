@@ -36,21 +36,10 @@ const passable = (identifier: string) =>
         }
     });
 
-/** The fixture's palette with water's depth and the bubble column's direction. */
+/** The fixture's palette, which already holds water's depth, plus the bubble column's direction. */
 const palette = (): BlockPalette =>
     new BlockPalette([
         ...entityFixturePalette().entries.map((entry) => [entry.identifier, entry.model] as const),
-        [
-            'minecraft:water',
-            new BlockStateModel([
-                {
-                    name: 'liquid_depth',
-                    type: 'int',
-                    values: Array.from({ length: 16 }, (_, depth) => depth),
-                    defaultValue: 0
-                }
-            ])
-        ],
         [
             'minecraft:bubble_column',
             new BlockStateModel([{ name: 'drag_down', type: 'bool', values: [false, true], defaultValue: false }])

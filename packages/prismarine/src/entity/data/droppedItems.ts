@@ -17,6 +17,9 @@
  * How an item moves is what an unpinned Bedrock Dedicated Server sent for dropped and thrown items,
  * tick by tick: gravity, then the move, then drag, sideways and on the ground stronger than in the
  * air. A fall from rest covers 0.04, 0.0792, 0.1176 blocks. The numbers are the definition's.
+ * In water or lava deep enough to cover the item's float height, Java replaces that gravity with
+ * fluid movement: the stack keeps most of its sideways speed and gains a small upward push, so
+ * kelp and every other dropped item rise to the surface instead of sinking.
  */
 import type { BedrockCollisionBox } from '@jsprismarine/blocks/geometry';
 import type { EntityPosition } from '@jsprismarine/entities';
@@ -77,6 +80,54 @@ const hazardIn = (touched: readonly string[]): string | undefined => {
  * the push needs no random source.
  */
 const CLOSEST_SPACE_PUSH = 0.2;
+
+/**
+ * How deep a stack has to sit in water or lava before Java floats it rather than letting it fall.
+ *
+ * @javaSource ItemEntity.FLOAT_HEIGHT
+ */
+const FLOAT_HEIGHT = Math.fround(0.1);
+
+/**
+ * Sideways speed kept each tick in water, as a double of Java's `0.99F`.
+ *
+ * @javaSource ItemEntity.setUnderwaterMovement
+ */
+const WATER_HORIZONTAL = Math.fround(0.99);
+
+/**
+ * Sideways speed kept each tick in lava, as a double of Java's `0.95F`.
+ *
+ * @javaSource ItemEntity.setUnderLavaMovement
+ */
+const LAVA_HORIZONTAL = Math.fround(0.95);
+
+/**
+ * Vertical speed below which fluid movement adds {@link FLUID_LIFT}.
+ *
+ * @javaSource ItemEntity.setFluidMovement
+ */
+const FLUID_LIFT_BELOW = Math.fround(0.06);
+
+/**
+ * Upward speed fluid movement adds while the stack is slower than {@link FLUID_LIFT_BELOW}.
+ *
+ * @javaSource ItemEntity.setFluidMovement
+ */
+const FLUID_LIFT = Math.fround(0.0005);
+
+/**
+ * How far Java shrinks a body's box before it asks which cells hold fluid.
+ *
+ * @javaSource Entity.getFluidInteractionBox
+ */
+const FLUID_INTERACTION_INSET = 0.001;
+
+/** The fluid in one cell: water or lava, and how many ninths of the cell it fills. */
+export interface ItemFluid {
+    readonly kind: 'water' | 'lava';
+    readonly amount: number;
+}
 
 /** The Java damage type tag each cause belongs to, which `minecraft:damage_resistant` names. */
 const RESISTED_TAGS: Readonly<Record<string, string>> = {
@@ -318,6 +369,14 @@ export interface DroppedItemsHost {
     collisionAt(position: EntityPosition): readonly BedrockCollisionBox[] | undefined;
     /** The block at a position, or undefined when its chunk is not loaded. */
     blockAt(position: EntityPosition): string | undefined;
+    /**
+     * The fluid Java's `BlockState.getFluidState` reports at a cell: a liquid block, or the water
+     * a waterlogged block keeps in its second layer. `null` when the cell holds none. Undefined
+     * when its chunk is not loaded.
+     *
+     * @javaSee BlockBehaviour$BlockStateBase.getFluidState
+     */
+    fluidAt(position: EntityPosition): ItemFluid | null | undefined;
     /** The players of the dimension this tick, in the order the world holds them. */
     players(): readonly ItemTaker[];
     /** The lowest block y of the dimension. */
@@ -489,7 +548,8 @@ export class DroppedItems {
     }
 
     /**
-     * Moves the item one tick, in the order BDS does: gravity, then the move, then drag.
+     * Moves the item one tick, in the order Java's `ItemEntity.tick` does: fluid movement or
+     * gravity, then the move, then drag.
      *
      * Its collision box moves as Java's `Entity.move` moves one: up or down first, then along x and
      * then z, each stopped flush against the first block collision box in the way. Falling, it comes
@@ -499,9 +559,11 @@ export class DroppedItems {
      * out through the nearest face that is not a full cube instead, as Java's `ItemEntity` does.
      *
      * An item that would read a block of a chunk that is not loaded waits where it is, with the
-     * speed it has, and writes nothing, so the probe never loads a chunk. An item at rest writes
-     * nothing either.
+     * speed it has, and writes nothing, so the probe never loads a chunk. An item at rest in air
+     * writes nothing either. An item at rest in water or lava still takes fluid movement, so a
+     * stack on the floor of a pool rises.
      *
+     * @javaSource ItemEntity.tick
      * @javaSource Entity.move
      */
     private move(entity: DataEntity, tuning: ItemTuning): void {
@@ -523,15 +585,24 @@ export class DroppedItems {
             return;
         }
 
-        if (motion.x === 0 && motion.y === 0 && motion.z === 0) {
+        const fluid = this.fluidMotion(bounds);
+        if (fluid === undefined) return;
+        const floating = fluid !== null;
+
+        if (!floating && motion.x === 0 && motion.y === 0 && motion.z === 0) {
             const probe = -tuning.groundProbe;
             const below = sweepAxis(bounds, 'y', probe, this.cellShape);
             if (below !== feet + probe) return;
         }
 
         let motionX = motion.x;
-        let motionY = motion.y - tuning.gravity;
+        let motionY = motion.y;
         let motionZ = motion.z;
+        if (fluid !== null) {
+            motionX *= fluid.horizontal;
+            motionZ *= fluid.horizontal;
+            if (motionY < FLUID_LIFT_BELOW) motionY += FLUID_LIFT;
+        } else motionY -= tuning.gravity;
 
         const nextFeet = sweepAxis(bounds, 'y', motionY, this.cellShape);
         if (nextFeet === undefined) return;
@@ -606,6 +677,67 @@ export class DroppedItems {
         if (cell.y < this.host.minY() || cell.y >= this.host.maxY()) return [];
         return this.host.collisionAt(cell);
     };
+
+    /**
+     * How a stack in water or lava changes speed this tick, or `null` when it is not deep enough
+     * in either fluid for Java to float it. Undefined when a cell the fluid scan reads is not
+     * loaded.
+     *
+     * Water wins over lava when both cover the stack, as `ItemEntity.tick` asks water first.
+     *
+     * @javaSource ItemEntity.tick
+     * @javaSource ItemEntity.setFluidMovement
+     */
+    private fluidMotion(bounds: BoxBounds): { readonly horizontal: number } | null | undefined {
+        const water = this.fluidHeight(bounds, 'water');
+        if (water === undefined) return undefined;
+        if (water > FLOAT_HEIGHT) return { horizontal: WATER_HORIZONTAL };
+        const lava = this.fluidHeight(bounds, 'lava');
+        if (lava === undefined) return undefined;
+        if (lava > FLOAT_HEIGHT) return { horizontal: LAVA_HORIZONTAL };
+        return null;
+    }
+
+    /**
+     * How far a fluid of one kind covers the stack, as Java's `Entity.getFluidHeight` reports it:
+     * the highest fluid surface the deflated box meets, less the box's feet.
+     *
+     * @javaSource Entity.getFluidHeight
+     * @javaSource EntityFluidInteraction.update
+     * @javaSource FlowingFluid.getHeight
+     */
+    private fluidHeight(bounds: BoxBounds, kind: ItemFluid['kind']): number | undefined {
+        const minX = Math.floor(bounds.min.x + FLUID_INTERACTION_INSET);
+        const maxX = Math.ceil(bounds.max.x - FLUID_INTERACTION_INSET) - 1;
+        const minY = Math.floor(bounds.min.y + FLUID_INTERACTION_INSET);
+        const maxY = Math.ceil(bounds.max.y - FLUID_INTERACTION_INSET) - 1;
+        const minZ = Math.floor(bounds.min.z + FLUID_INTERACTION_INSET);
+        const maxZ = Math.ceil(bounds.max.z - FLUID_INTERACTION_INSET) - 1;
+        const interactionMinY = bounds.min.y + FLUID_INTERACTION_INSET;
+        let height = 0;
+
+        for (let y = minY; y <= maxY; y += 1)
+            for (let x = minX; x <= maxX; x += 1)
+                for (let z = minZ; z <= maxZ; z += 1) {
+                    const fluid = this.fluidAtCell({ x, y, z });
+                    if (fluid === undefined) return undefined;
+                    if (fluid === null || fluid.kind !== kind) continue;
+                    const above = this.fluidAtCell({ x, y: y + 1, z });
+                    if (above === undefined) return undefined;
+                    const surface = y + (above !== null && above.kind === kind ? 1 : fluid.amount / 9);
+                    if (surface >= interactionMinY) height = Math.max(height, surface - bounds.min.y);
+                }
+        return height;
+    }
+
+    /**
+     * The fluid in a cell, or `null` when it holds none. Outside the dimension's blocks is empty,
+     * as the cells above and below a stack in the void are. Undefined when the chunk is not loaded.
+     */
+    private fluidAtCell(cell: EntityPosition): ItemFluid | null | undefined {
+        if (cell.y < this.host.minY() || cell.y >= this.host.maxY()) return null;
+        return this.host.fluidAt(cell);
+    }
 
     /**
      * Burns or pricks a stack lying in fire, lava or against a cactus, at the cadence and the

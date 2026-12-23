@@ -1889,7 +1889,9 @@ describe('EntityRuntime', () => {
             world.setBlock({ x: 0, y: GROUND.y, z: 0 }, 'minecraft:lava');
             runtime.tick(4);
 
-            expect(entity.body.position).toBe(position);
+            // The cow stays in the cell. Water and lava are passable, so its height may settle.
+            expect(entity.body.position.x).toBe(position.x);
+            expect(entity.body.position.z).toBe(position.z);
             expect(entity.body.conditions.has('in_water')).toBe(false);
             expect(entity.body.conditions.has('in_lava')).toBe(true);
         });
