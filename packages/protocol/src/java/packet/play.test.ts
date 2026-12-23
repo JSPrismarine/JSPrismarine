@@ -5,7 +5,7 @@ import { decodeJavaPacket, encodeJavaPacket, readJavaPacketId, javaPacketId } fr
 import { JAVA_RELEASES, NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
 import type { JavaProtocol } from '../versions/javaRelease';
 import { SINCE_26_4, UNTIL_26_4 } from '../wire/javaGates';
-import { DATA_COMPONENT_TYPES } from '../versions/newest';
+import { CONFIGURATION, DATA_COMPONENT_TYPES } from '../versions/newest';
 import {
     ConfigurationClientboundKeepAlive,
     ConfigurationClientInformation,
@@ -73,6 +73,7 @@ import {
     Respawn,
     SectionBlocksUpdate,
     SetCreativeModeSlot,
+    JavaEntityDataSerializer,
     SetEntityData,
     SetEquipment,
     SetHealth,
@@ -399,6 +400,63 @@ describe('Set Entity Metadata', () => {
         const body = encodeJavaPacket(NEWEST_JAVA_RELEASE, SetEntityData, data).subarray(idOf(SetEntityData).length);
 
         expect([...body]).toEqual([3, 0, 0, 0x02, 6, 20, 5, 0xff]);
+        expect(
+            decodeJavaPacket(
+                NEWEST_JAVA_RELEASE,
+                SetEntityData,
+                readJavaPacketId(encodeJavaPacket(NEWEST_JAVA_RELEASE, SetEntityData, data)).body
+            )
+        ).toEqual(data);
+    });
+
+    it("writes a painting variant as its registry holder, the entry's index plus one", () => {
+        const variants =
+            CONFIGURATION.registries.find(({ registry }) => registry === 'minecraft:painting_variant')?.entries ?? [];
+        const kebab = variants.indexOf('minecraft:kebab');
+        expect(kebab).toBeGreaterThanOrEqual(0);
+        const data = {
+            entityId: 3,
+            entries: [
+                {
+                    index: 9,
+                    serializer: JavaEntityDataSerializer.PaintingVariant as const,
+                    value: { id: 'minecraft:kebab' }
+                }
+            ]
+        };
+        const body = encodeJavaPacket(NEWEST_JAVA_RELEASE, SetEntityData, data).subarray(idOf(SetEntityData).length);
+
+        // Index 9, serializer 34, holder kebab+1, then the end of the entity data.
+        expect([...body]).toEqual([3, 9, 34, kebab + 1, 0xff]);
+        expect(
+            decodeJavaPacket(
+                NEWEST_JAVA_RELEASE,
+                SetEntityData,
+                readJavaPacketId(encodeJavaPacket(NEWEST_JAVA_RELEASE, SetEntityData, data)).body
+            )
+        ).toEqual(data);
+    });
+
+    it('reads a painting variant written out in full, as a holder of 0 and then the picture', () => {
+        const data = {
+            entityId: 3,
+            entries: [
+                {
+                    index: 9,
+                    serializer: JavaEntityDataSerializer.PaintingVariant as const,
+                    value: {
+                        inline: {
+                            width: 2,
+                            height: 1,
+                            assetId: 'minecraft:custom_picture',
+                            title: 'Custom',
+                            author: null
+                        }
+                    }
+                }
+            ]
+        };
+
         expect(
             decodeJavaPacket(
                 NEWEST_JAVA_RELEASE,
