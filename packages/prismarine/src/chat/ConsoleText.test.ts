@@ -198,5 +198,41 @@ describe('ConsoleText', () => {
                 ]
             });
         });
+
+        it('translates a nested component inside a show_entity hover on the console', () => {
+            const namedSender = stub<CommandExecutor>({ getName: () => 'filfat' });
+            const chat = new Chat({
+                sender: namedSender,
+                type: ChatType.CHAT,
+                message: 'fallback',
+                component: {
+                    text: 'hello',
+                    hover_event: {
+                        action: 'show_entity',
+                        value: {
+                            type: 'minecraft:player',
+                            id: '01234567-89ab-cdef-0123-456789abcdef',
+                            name: { translate: 'multiplayer.player.joined', with: ['Bob'] }
+                        }
+                    }
+                }
+            });
+            expect(consoleComponentOf(chat)).toEqual({
+                text: '<filfat> ',
+                extra: [
+                    {
+                        text: 'hello',
+                        hover_event: {
+                            action: 'show_entity',
+                            value: {
+                                type: 'minecraft:player',
+                                id: '01234567-89ab-cdef-0123-456789abcdef',
+                                name: { text: 'Bob joined the game' }
+                            }
+                        }
+                    }
+                ]
+            });
+        });
     });
 });
