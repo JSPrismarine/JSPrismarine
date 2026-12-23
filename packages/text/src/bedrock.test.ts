@@ -169,10 +169,22 @@ describe('raw messages', () => {
         expect(toRawMessage({ keybind: 'key.keyboard.space' })).toEqual({
             rawtext: [{ text: 'key.keyboard.space' }]
         });
-        expect(toRawMessage({ score: { name: 'Steve', objective: 'demo' } })).toEqual({
-            rawtext: [{ text: 'Steve demo' }]
-        });
-        expect(toRawMessage({ selector: '@p' })).toEqual({ rawtext: [{ text: '@p' }] });
         expect(toRawMessage({ nbt: { path: 'Items[0].id' } })).toEqual({ rawtext: [{ text: 'Items[0].id' }] });
+    });
+
+    it('renders a score component as a Bedrock rawtext score part', () => {
+        expect(toRawMessage({ score: { name: 'Steve', objective: 'demo' } })).toEqual({
+            rawtext: [{ score: { name: 'Steve', objective: 'demo' } }]
+        });
+    });
+
+    it('renders a score component with value as a Bedrock rawtext score part', () => {
+        expect(toRawMessage({ score: { name: 'Steve', objective: 'demo', value: '42' } })).toEqual({
+            rawtext: [{ score: { name: 'Steve', objective: 'demo', value: '42' } }]
+        });
+    });
+
+    it('renders a selector component as a Bedrock rawtext selector part', () => {
+        expect(toRawMessage({ selector: '@p' })).toEqual({ rawtext: [{ selector: '@p' }] });
     });
 });
