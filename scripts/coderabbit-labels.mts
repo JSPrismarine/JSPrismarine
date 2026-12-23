@@ -103,9 +103,12 @@ export async function readLabelCatalog(root: string = REPOSITORY_ROOT): Promise<
 /** The label names `.coderabbit.yaml` sets outside the generated block. */
 function referencedLabels(config: unknown): string[] {
     if (!isRecord(config) || !isRecord(config.reviews)) return [];
-    const { mutually_exclusive_groups: groups, slop_detection: slop } = config.reviews;
+    const { mutually_exclusive_groups: groups, slop_detection: slop, auto_review: autoReview } = config.reviews;
     const names = isRecord(groups) ? Object.values(groups).filter(isStringArray).flat() : [];
     if (isRecord(slop) && typeof slop.label === 'string') names.push(slop.label);
+    if (isRecord(autoReview) && isStringArray(autoReview.labels)) {
+        names.push(...autoReview.labels.map((label) => label.replace(/^!/, '')));
+    }
     return names;
 }
 

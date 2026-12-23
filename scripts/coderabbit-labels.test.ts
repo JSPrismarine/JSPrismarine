@@ -20,6 +20,9 @@ reviews:
         - label: Stale
           instructions: Old text.
     # Comment after the generated block stays.
+    auto_review:
+        labels:
+            - '!Blocked'
     mutually_exclusive_groups:
         status:
             - Blocked
@@ -90,6 +93,13 @@ describe('syncCodeRabbitLabels', () => {
         const { errors } = await syncCodeRabbitLabels({ root: dir });
         expect(errors).toEqual([expect.stringContaining('"Slop"')]);
         expect(readConfig(dir)).toBe(CODERABBIT_CONFIG);
+    });
+
+    it('rejects a negative auto_review label the catalog lacks', async () => {
+        const dir = repo(LABELS, CODERABBIT_CONFIG.replace('!Blocked', '!Missing'));
+        const { errors } = await syncCodeRabbitLabels({ root: dir });
+        expect(errors).toEqual([expect.stringContaining('"Missing"')]);
+        expect(readConfig(dir)).toBe(CODERABBIT_CONFIG.replace('!Blocked', '!Missing'));
     });
 
     it('replaces a block that ends the file', async () => {

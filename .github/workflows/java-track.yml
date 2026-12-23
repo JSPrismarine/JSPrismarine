@@ -9,9 +9,13 @@ env:
 # `packages/bedrock-data/sources.json` and names one change: re-pin the preview to a newer
 # pre-release or release candidate, promote a shipped release to the default, or start a preview
 # for a new cycle. When it names one, this job makes it and runs the java-bringup skill's
-# mechanical steps (fetch, generate, diff, derived data, transcriptions), then opens a draft pull
-# request. The gates and reviews the regenerated data asks for stay with a maintainer, and the
-# pull request's own CI shows which are left.
+# mechanical steps (fetch, generate, diff, derived data, transcriptions), then updates one draft
+# pull request on a fixed branch. The gates and reviews the regenerated data asks for stay with a
+# maintainer, and the pull request's own CI shows which are left.
+#
+# A fixed branch and pull request mean the next `-rc` or snapshot replaces the previous version
+# instead of opening another pull request. Each run regenerates from master's tip and force-pushes
+# the branch, so it does not carry commits made on the tracking branch forward.
 #
 # It starts no job on pull requests or pushes. Most days the decision step finds nothing and the
 # run ends after the install.
@@ -54,12 +58,6 @@ jobs:
                   # --formats reads the jars of a snapshot preview and the newest snapshot of its
                   # cycle, which piston-meta does not publish the data pack format of.
                   pnpm --filter @jsprismarine/bedrock-data run java:track --formats
-                  # Read the outputs `java:track` wrote, to look for a pull request already open.
-                  to="$(grep '^to=' "$GITHUB_OUTPUT" | tail -n 1 | cut -d= -f2)"
-                  if [ -n "$to" ] && [ -n "$(gh pr list --head "java-track/$to" --state open --json number --jq '.[].number')" ]; then
-                      echo "A pull request for $to is already open."
-                      echo "open=true" >> "$GITHUB_OUTPUT"
-                  fi
 
             # A snapshot that moved only the data pack format minor is backward compatible by
             # Mojang's definition, so the preview stays; the skill attaches the bump to a tracking
@@ -82,7 +80,7 @@ jobs:
                   fi
 
             - name: ☕ Setup JDK
-              if: ${{ steps.decide.outputs.action != 'none' && steps.decide.outputs.open != 'true' }}
+              if: ${{ steps.decide.outputs.action != 'none' }}
               uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
               with:
                   distribution: temurin
@@ -90,7 +88,7 @@ jobs:
                   java-version: ${{ steps.decide.outputs.jdk }}
 
             - name: Cache the fetched sources
-              if: ${{ steps.decide.outputs.action != 'none' && steps.decide.outputs.open != 'true' }}
+              if: ${{ steps.decide.outputs.action != 'none' }}
               uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
               with:
                   path: node_modules/.cache/jsprismarine
@@ -100,7 +98,7 @@ jobs:
 
             - name: 📌 Pin and regenerate
               id: pin
-              if: ${{ steps.decide.outputs.action != 'none' && steps.decide.outputs.open != 'true' }}
+              if: ${{ steps.decide.outputs.action != 'none' }}
               env:
                   ACTION: ${{ steps.decide.outputs.action }}
                   BASE: ${{ steps.decide.outputs.base }}
@@ -133,7 +131,7 @@ jobs:
             # The proof stages run for the record; their failures are what the pull request is for.
             - name: 🧪 Bring-up report
               id: bringup
-              if: ${{ steps.decide.outputs.action != 'none' && steps.decide.outputs.open != 'true' }}
+              if: ${{ steps.decide.outputs.action != 'none' }}
               env:
                   TO: ${{ steps.decide.outputs.to }}
               run: |
@@ -141,9 +139,11 @@ jobs:
                   pnpm run bringup:java --java "$TO" --quick 2>&1 | tee "$RUNNER_TEMP/bringup.txt"
                   echo "status=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
 
-            # Opened as the machine user, like the branch push, so CI runs on it.
-            - name: 🔀 Open a draft pull request
-              if: ${{ steps.decide.outputs.action != 'none' && steps.decide.outputs.open != 'true' }}
+            # One branch and one draft pull request for every version, opened as the machine user
+            # like the branch push so CI runs on it. A newer `-rc` or snapshot force-pushes the
+            # branch and edits the existing pull request instead of opening another one.
+            - name: 🔀 Open or update the draft pull request
+              if: ${{ steps.decide.outputs.action != 'none' }}
               env:
                   GH_TOKEN: ${{ secrets.MACHINE_USER }}
                   ACTION: ${{ steps.decide.outputs.action }}
@@ -155,7 +155,7 @@ jobs:
                   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
               run: |
                   set -euo pipefail
-                  branch="java-track/$TO"
+                  branch="java-track/auto"
                   case "$ACTION" in
                       repin) title="feat(bedrock-data): track Java $TO as the preview" ;;
                       promote) title="feat(bedrock-data): run Java $TO as the default release" ;;
@@ -194,4 +194,10 @@ jobs:
                       echo
                       echo "Run: $RUN_URL"
                   } > "$RUNNER_TEMP/body.md"
-                  gh pr create --draft --base "$BASE_BRANCH" --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+                  pr="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')"
+                  if [ -n "$pr" ]; then
+                      gh pr edit "$pr" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+                  else
+                      gh pr create --draft --base "$BASE_BRANCH" --head "$branch" \
+                          --title "$title" --body-file "$RUNNER_TEMP/body.md"
+                  fi

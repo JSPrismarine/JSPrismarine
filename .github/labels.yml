@@ -11,6 +11,10 @@
   description: "Addons, behavior and resource packs, and how the server loads them"
   ai_apply_when: "Changes to addons/, packages/addon-tools/, packages/packs/, pack loading, .mcaddon or .mcpack installs, or the addon listings."
 
+- name: "Auto PR"
+  color: "94a3b8"
+  description: "Opened or updated automatically by a workflow; excluded from CodeRabbit reviews"
+
 - name: "Beginner"
   color: "fbca04"
   description: "Good issue for somewhat new contributors"
