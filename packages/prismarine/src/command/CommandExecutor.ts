@@ -24,8 +24,8 @@ export interface CommandExecutor {
     sendMessage(message: string): Promise<void> | void;
 
     /**
-     * Sends text with clicks and hovers to an executor that can show them. Left out, as the console
-     * leaves it, the text goes to {@link sendMessage} with `§` codes.
+     * Sends text with clicks and hovers to an executor that can show them. Left out, the text goes
+     * to {@link sendMessage} with `§` codes. The terminal UI keeps the component so a click can run.
      */
     sendText?(text: TextComponent): Promise<void> | void;
 

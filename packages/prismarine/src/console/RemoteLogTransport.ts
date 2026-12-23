@@ -96,7 +96,8 @@ export class RemoteLogTransport implements LogTransport {
             namespace: record.namespace,
             at: Date.now(),
             message: record.message,
-            formatted: record.formatted
+            formatted: record.formatted,
+            ...(record.component === undefined ? {} : { component: record.component })
         };
 
         if (this.paused) {

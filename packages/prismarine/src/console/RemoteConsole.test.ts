@@ -367,7 +367,7 @@ describe('RemoteConsole', () => {
             getComponent: () => undefined
         });
         await events.emit('chat', new ChatEvent(chat));
-        expect(info).toHaveBeenCalledWith('<Steve> hi');
+        expect(info).toHaveBeenCalledWith('<Steve> hi', undefined);
 
         const canceled = new ChatEvent(chat);
         canceled.preventDefault();

@@ -22,5 +22,16 @@ describe('command', () => {
 
             expect(info).toHaveBeenCalledWith('hello');
         });
+
+        it('logs a rich component with its § text so the terminal UI can click it', () => {
+            const component = {
+                text: '/help',
+                color: 'gold' as const,
+                click_event: { action: 'suggest_command' as const, command: '/help ' }
+            };
+            sender.sendText(component);
+
+            expect(info).toHaveBeenCalledWith('§6/help', component);
+        });
     });
 });

@@ -2,7 +2,7 @@ import type { BootState, ConsoleMessage, LifecycleState, ServerMessage } from '@
 import { PROTOCOL_VERSION } from '@jsprismarine/console-protocol';
 import type Server from '../Server';
 import { completeCommand } from '../Console';
-import { consoleTextOf } from '../chat/ConsoleText';
+import { consoleComponentOf, consoleTextOf } from '../chat/ConsoleText';
 import type ChatEvent from '../events/chat/ChatEvent';
 import type { Service } from '../utils/Service';
 import type { FlushableLink, RemoteLogTransport } from './RemoteLogTransport';
@@ -100,9 +100,9 @@ export class RemoteConsole implements Service {
         if (!this.server.getConsole()) {
             const onChat = (event: ChatEvent): void => {
                 if (event.isCanceled()) return;
-                this.server
-                    .getLogger()
-                    .info(consoleTextOf(event.getChat(), this.server.getJavaReleases()[0]?.tables.ENGLISH));
+                const english = this.server.getJavaReleases()[0]?.tables.ENGLISH;
+                const chat = event.getChat();
+                this.server.getLogger().info(consoleTextOf(chat, english), consoleComponentOf(chat, english));
             };
             this.server.on('chat', onChat);
             this.unsubscribe.push(() => this.server.removeListener('chat', onChat));

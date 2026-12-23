@@ -1,5 +1,5 @@
 import { toBedrockText } from '@jsprismarine/text/bedrock';
-import type { TextComponent } from '@jsprismarine/text/component';
+import type { TextComponent, TranslatedText } from '@jsprismarine/text/component';
 
 import type { Chat } from './Chat';
 import { ChatType } from './Chat';
@@ -109,22 +109,58 @@ export const englishOf = (key: TranslationKey, ...parameters: string[]): string 
  *   left out.
  * @returns The line.
  */
+const translateComponentOf =
+    (english: JavaProtocol['tables']['ENGLISH']) =>
+    (text: { translate: string; with?: readonly TextComponent[]; fallback?: string }): string => {
+        const bareKey = text.translate.startsWith('%') ? text.translate.slice(1) : text.translate;
+        const table = textsOf(english);
+        const template = Object.hasOwn(table, bareKey) ? table[bareKey] : text.fallback;
+        const translate = translateComponentOf(english);
+        const params = (text.with ?? []).map((part) => toBedrockText(part, translate));
+        if (template === undefined) return params.length ? `${bareKey} [${params.join(', ')}]` : bareKey;
+        return formatTemplate(template, params);
+    };
+
+const resolveConsoleComponent = (
+    component: TextComponent,
+    translate: (text: TranslatedText) => string
+): TextComponent => {
+    if (typeof component === 'string') return component;
+    const extra = component.extra?.map((part) => resolveConsoleComponent(part, translate));
+    if ('translate' in component) {
+        return {
+            text: translate(component),
+            ...(component.color === undefined ? {} : { color: component.color }),
+            ...(component.bold === undefined ? {} : { bold: component.bold }),
+            ...(component.italic === undefined ? {} : { italic: component.italic }),
+            ...(component.underlined === undefined ? {} : { underlined: component.underlined }),
+            ...(component.strikethrough === undefined ? {} : { strikethrough: component.strikethrough }),
+            ...(component.obfuscated === undefined ? {} : { obfuscated: component.obfuscated }),
+            ...(component.insertion === undefined ? {} : { insertion: component.insertion }),
+            ...(component.click_event === undefined ? {} : { click_event: component.click_event }),
+            ...(component.hover_event === undefined ? {} : { hover_event: component.hover_event }),
+            ...(extra === undefined ? {} : { extra })
+        };
+    }
+    return extra === undefined ? component : { ...component, extra };
+};
+
+/**
+ * The line the console should print for a chat.
+ *
+ * Translated chats are rendered through {@link translateForConsole}. A player's chat gets
+ * `<name>` in front of it, as the client draws it from the packet's author. Everything else
+ * is the message as written, color codes included. The chat itself is not changed, so players
+ * still receive the key and parameters and translate them client-side.
+ * @param chat - The chat.
+ * @param english - The English of the Java release the server runs; the default release's when
+ *   left out.
+ * @returns The line.
+ */
 export const consoleTextOf = (chat: Chat, english: JavaProtocol['tables']['ENGLISH'] = ENGLISH): string => {
     const component = chat.getComponent();
     if (component !== undefined) {
-        const translateComponent = (text: {
-            translate: string;
-            with?: readonly TextComponent[];
-            fallback?: string;
-        }): string => {
-            const bareKey = text.translate.startsWith('%') ? text.translate.slice(1) : text.translate;
-            const table = textsOf(english);
-            const template = Object.hasOwn(table, bareKey) ? table[bareKey] : text.fallback;
-            const params = (text.with ?? []).map((part) => toBedrockText(part, translateComponent));
-            if (template === undefined) return params.length ? `${bareKey} [${params.join(', ')}]` : bareKey;
-            return formatTemplate(template, params);
-        };
-        const rendered = toBedrockText(component, translateComponent);
+        const rendered = toBedrockText(component, translateComponentOf(english));
         if (chat.getType() === ChatType.CHAT) return `<${chat.getSender().getName()}> ${rendered}`;
         return rendered;
     }
@@ -138,4 +174,23 @@ export const consoleTextOf = (chat: Chat, english: JavaProtocol['tables']['ENGLI
     }
 
     return chat.getMessage();
+};
+
+/**
+ * The component the terminal UI clicks, with translations filled in and a player's name in front
+ * of chat. Undefined when the chat is only a string.
+ * @param chat - The chat.
+ * @param english - The English of the Java release the server runs.
+ */
+export const consoleComponentOf = (
+    chat: Chat,
+    english: JavaProtocol['tables']['ENGLISH'] = ENGLISH
+): TextComponent | undefined => {
+    const component = chat.getComponent();
+    if (component === undefined) return undefined;
+    const resolved = resolveConsoleComponent(component, translateComponentOf(english));
+    if (chat.getType() === ChatType.CHAT) {
+        return { text: `<${chat.getSender().getName()}> `, extra: [resolved] };
+    }
+    return resolved;
 };

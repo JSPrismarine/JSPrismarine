@@ -1,3 +1,6 @@
+import { toBedrockText } from '@jsprismarine/text/bedrock';
+import type { TextComponent } from '@jsprismarine/text/component';
+
 import type Server from '../Server';
 import type { CommandExecutor } from './CommandExecutor';
 
@@ -18,6 +21,15 @@ export class ConsoleSender implements CommandExecutor {
      */
     public sendMessage(message: string): void {
         this.server.getLogger().info(message);
+    }
+
+    /**
+     * Logs a rich component at info level. The line console prints the `§` text; the terminal UI
+     * keeps the component so a click can run.
+     */
+    public sendText(text: TextComponent): void {
+        const message = typeof text === 'string' ? text : toBedrockText(text);
+        this.server.getLogger().info(message, text);
     }
 
     /**
