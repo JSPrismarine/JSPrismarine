@@ -1,6 +1,7 @@
 import { createContext, runInContext, runInNewContext } from 'node:vm';
 
 import { describe, expect, it } from 'vitest';
+import { parse } from '@jsprismarine/text/parse';
 import type {
     JSPRISMARINE_HOST_FUNCTIONS,
     JSPRISMARINE_PLACEHOLDERS_HOST_FUNCTIONS,
@@ -96,7 +97,7 @@ const recordingHost = () => {
         broadcastText: record('broadcastText', () => undefined),
         textToBedrock: record('textToBedrock', () => JSON.stringify({ rawtext: [{ text: 'hi' }] })),
         textFromBedrock: record('textFromBedrock', () => JSON.stringify({ text: 'hi', color: 'red' })),
-        textParse: record('textParse', (json) => json)
+        textParse: record('textParse', (json) => JSON.stringify(parse(json as string)))
     } satisfies Record<(typeof JSPRISMARINE_HOST_FUNCTIONS)[number], unknown>;
     const placeholdersHost = {
         register: record('register', () => 3),
@@ -367,6 +368,9 @@ describe('@jsprismarine/server', () => {
         const parseCall = calls.find(([name]) => name === 'textParse');
         expect(parseCall).toBeDefined();
         expect(parseCall![1]).toBe('{ "text": "hi" }');
+
+        expect(() => text.parse('{ not json }')).toThrow(TypeError);
+        expect(() => text.parse('{ not json }')).toThrow('component');
     });
 
     it('leaves levels out of a namespace whose host has no level functions', () => {

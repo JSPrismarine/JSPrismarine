@@ -24,7 +24,7 @@
  * Every limit counts steps, not time ([ADR 0021](../../../../docs/adr/0021-the-script-watchdog-counts-steps.md)).
  */
 import { fromRawMessage, toRawMessage } from '@jsprismarine/text/bedrock';
-import { parseTextComponent } from '@jsprismarine/text/parse';
+import { parse, parseTextComponent } from '@jsprismarine/text/parse';
 import {
     ScriptError,
     ScriptHostErrors,
@@ -1993,7 +1993,7 @@ export class WorldScripts {
                         expected: 'a JSON string',
                         argument: 'json'
                     });
-                return JSON.stringify(parseTextComponent(valueOf(json)));
+                return JSON.stringify(parse(json));
             }
         };
     }
