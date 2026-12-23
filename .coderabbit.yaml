@@ -193,9 +193,15 @@ reviews:
         drafts: true
         # Zero keeps reviews enabled for every update to an open pull request.
         auto_pause_after_reviewed_commits: 0
+        # Exclude pull requests workflows label `Auto PR`. Negative label matches skip reviews
+        # regardless of the title or the machine user's login, so rolling automated pull requests
+        # stay ignored as they are updated with each new version.
+        labels:
+            - "!Auto PR"
         # Skip work-in-progress, release and native library manifest pull request titles. The
         # manifest pull requests come from native-library.yml under the machine user's token, so
-        # they carry a person's login and only their title tells them apart.
+        # they carry a person's login and only their title tells them apart. The Java keywords also
+        # cover pull requests opened before `Auto PR` was applied by the workflow.
         ignore_title_keywords:
             - WIP
             - "WIP:"
