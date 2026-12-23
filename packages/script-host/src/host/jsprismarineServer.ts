@@ -1756,6 +1756,7 @@ export const servicesModuleSource = (): string =>
         '            if (!isFinite(value)) host.refuse(where, "it is not a finite number");',
         '            return value;',
         '        }',
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: lines of the encoding helper's own source, evaluated as written
         '        if (depth > DEPTH) host.refuse(where, `it nests deeper than ${DEPTH}`);',
         '        if (typeof value === "function") {',
         '            if (!functions) host.refuse(where, "a function crosses only in the arguments of a call");',
@@ -1769,11 +1770,13 @@ export const servicesModuleSource = (): string =>
         '            marker[CALLBACK] = index;',
         '            return marker;',
         '        }',
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: lines of the encoding helper's own source, evaluated as written
         '        if (typeof value !== "object") host.refuse(where, `it is ${value === undefined ? "undefined" : `a ${typeof value}`}`);',
         '        if (isArray(value)) {',
         '            const list = bareArray();',
         '            for (let index = 0; index < value.length; index++) {',
         '                const item = value[index];',
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: lines of the encoding helper's own source, evaluated as written
         '                list[index] = item === undefined ? null : plain(item, `${where}[${index}]`, functions, depth + 1);',
         '            }',
         '            return list;',
@@ -1783,8 +1786,10 @@ export const servicesModuleSource = (): string =>
         '        // A null prototype, so a key such as __proto__ is a key like any other.',
         '        const object = create(null);',
         '        for (const key of keys(value)) {',
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: lines of the encoding helper's own source, evaluated as written
         '            if (key === CALLBACK) host.refuse(`${where}.${key}`, "the key is reserved");',
         '            const item = value[key];',
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: lines of the encoding helper's own source, evaluated as written
         '            if (item !== undefined) object[key] = plain(item, `${where}.${key}`, functions, depth + 1);',
         '        }',
         '        return object;',
