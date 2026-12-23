@@ -1985,6 +1985,15 @@ export class WorldScripts {
                         argument: 'message'
                     });
                 return JSON.stringify(fromRawMessage(message));
+            },
+            textParse: (json) => {
+                if (typeof json !== 'string')
+                    throw new ScriptHostErrors.JspModuleArgument({
+                        member: 'text.parse',
+                        expected: 'a JSON string',
+                        argument: 'json'
+                    });
+                return JSON.stringify(parseTextComponent(valueOf(json)));
             }
         };
     }

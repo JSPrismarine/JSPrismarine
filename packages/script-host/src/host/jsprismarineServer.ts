@@ -468,6 +468,27 @@ export const JSPRISMARINE_SERVER = {
                     'A string with `§` codes or a `RawMessage` as a component. The codes mean what they mean on Bedrock, where a format lasts past a color and `§m` and `§n` are colors. A score or a selector shows nothing.',
                 parameters: 'message: string | RawMessage',
                 returns: 'TextComponent'
+            },
+            parse: {
+                summary:
+                    'Parses a JSON string as a text component and validates it, throwing a `TypeError` naming the path to a field that is missing, unknown or not one a Java client accepts. Nothing is sent.',
+                parameters: 'json: string',
+                returns: 'TextComponent'
+            },
+            literal: {
+                summary: 'A literal text component from a plain string.',
+                parameters: 'content: string',
+                returns: 'LiteralText'
+            },
+            translated: {
+                summary: 'A translated text component from a key and its placeholder arguments.',
+                parameters: 'key: string, ...args: TextComponent[]',
+                returns: 'TranslatedText'
+            },
+            styled: {
+                summary: 'Applies a style to a component and to every part of its `extra`.',
+                parameters: 'component: TextComponent, style: Partial<TextStyle>',
+                returns: 'TextComponent'
             }
         }
     }
@@ -1205,7 +1226,8 @@ export const JSPRISMARINE_HOST_FUNCTIONS = [
     'sendText',
     'broadcastText',
     'textToBedrock',
-    'textFromBedrock'
+    'textFromBedrock',
+    'textParse'
 ] as const;
 
 /**
@@ -1263,7 +1285,8 @@ export const JSPRISMARINE_HOST_ACCESS: Readonly<
     sendText: { writes: 'text.send' },
     broadcastText: { writes: 'text.broadcast' },
     textToBedrock: 'read',
-    textFromBedrock: 'read'
+    textFromBedrock: 'read',
+    textParse: 'read'
 };
 
 /**
@@ -1488,11 +1511,22 @@ const CALLABLE_SOURCES: Readonly<Record<Exclude<LiveMember, 'performance'>, stri
         '(() => {',
         // A function or symbol would vanish in JSON, hiding the bad field from the host's validation.
         '    const encode = (value) => stringify(value, (_key, item) => typeof item === "function" || typeof item === "symbol" || typeof item === "bigint" ? null : item);',
+        '    const literal = (content) => ({ text: content });',
+        '    const translated = (key, ...args) => args.length === 0 ? { translate: key } : { translate: key, with: args };',
+        '    const styled = (component, style) => {',
+        '        const next = { ...component, ...style };',
+        '        if (component.extra !== undefined) next.extra = component.extra.map((part) => styled(part, style));',
+        '        return next;',
+        '    };',
         '    return freeze({',
         '        send: (player, component) => host.sendText(player, encode(component)),',
         '        broadcast: (component) => host.broadcastText(encode(component)),',
         '        toBedrock: (component) => deepFreeze(parse(host.textToBedrock(encode(component)))),',
-        '        fromBedrock: (message) => deepFreeze(parse(host.textFromBedrock(encode(message))))',
+        '        fromBedrock: (message) => deepFreeze(parse(host.textFromBedrock(encode(message)))),',
+        '        parse: (json) => deepFreeze(parse(host.textParse(json))),',
+        '        literal,',
+        '        translated,',
+        '        styled',
         '    });',
         '})()'
     ].join('\n')
@@ -1545,7 +1579,8 @@ export const TEXT_HOST_FUNCTIONS = [
     'sendText',
     'broadcastText',
     'textToBedrock',
-    'textFromBedrock'
+    'textFromBedrock',
+    'textParse'
 ] as const satisfies readonly (typeof JSPRISMARINE_HOST_FUNCTIONS)[number][];
 
 /** The host functions behind `serverList`, installed only on a server that advertises a status. */
