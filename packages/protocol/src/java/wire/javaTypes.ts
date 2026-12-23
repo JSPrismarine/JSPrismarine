@@ -245,6 +245,7 @@ export type JavaText = TextComponent;
 /** NBT's tag ids, for the text components a packet carries. */
 const NBT_END = 0;
 const NBT_BYTE = 1;
+const NBT_INT = 3;
 const NBT_LIST = 9;
 const NBT_COMPOUND = 10;
 
@@ -263,7 +264,7 @@ const writeNbtString = (s: BinaryStream, value: string): void => {
 const readNbtString = (s: BinaryStream): string => decodeModifiedUtf8(s.read(s.readUnsignedShort()));
 
 /** What a text component is made of as plain data, which is what its NBT holds. */
-type TextData = string | boolean | readonly TextData[] | { readonly [key: string]: TextData | undefined };
+type TextData = string | boolean | number | readonly TextData[] | { readonly [key: string]: TextData | undefined };
 
 /** How deep a component's NBT may nest, the depth vanilla reads. @javaSee NbtAccounter.MAX_STACK_DEPTH */
 const MAX_TEXT_DEPTH = 512;
@@ -273,6 +274,7 @@ const isTextList = (value: TextData): value is readonly TextData[] => Array.isAr
 const textTagOf = (value: TextData): number => {
     if (typeof value === 'string') return NBT_STRING;
     if (typeof value === 'boolean') return NBT_BYTE;
+    if (typeof value === 'number') return NBT_INT;
     return isTextList(value) ? NBT_LIST : NBT_COMPOUND;
 };
 
@@ -280,6 +282,7 @@ const textTagOf = (value: TextData): number => {
 const writeTextPayload = (s: BinaryStream, value: TextData): void => {
     if (typeof value === 'string') writeNbtString(s, value);
     else if (typeof value === 'boolean') s.writeByte(value ? 1 : 0);
+    else if (typeof value === 'number') s.writeInt(value);
     else if (isTextList(value)) {
         s.writeByte(NBT_COMPOUND);
         s.writeInt(value.length);
@@ -302,22 +305,26 @@ const writeTextPayload = (s: BinaryStream, value: TextData): void => {
  * list of mixed tags, a compound whose one name is empty.
  * @javaSee ListTag.tryUnwrap
  */
-const readTextPayload = (s: BinaryStream, tag: number, depth = 0): TextData => {
+const readTextPayload = (s: BinaryStream, tag: number, depth = 0, allowNumber = false): TextData => {
     if (depth > MAX_TEXT_DEPTH) throw new ProtocolWireErrors.JavaTextComponentTooDeep({ limit: MAX_TEXT_DEPTH });
     if (tag === NBT_STRING) return readNbtString(s);
     if (tag === NBT_BYTE) return s.readByte() !== 0;
+    if (tag === NBT_INT) {
+        if (!allowNumber) throw new ProtocolWireErrors.JavaTextComponentNotString({ tag });
+        return s.readInt();
+    }
     if (tag === NBT_LIST) {
         const element = s.readByte();
         const count = s.readInt();
         const parts: TextData[] = [];
-        for (let i = 0; i < count; i++) parts.push(readTextPayload(s, element, depth + 1));
+        for (let i = 0; i < count; i++) parts.push(readTextPayload(s, element, depth + 1, true));
         return parts;
     }
     if (tag !== NBT_COMPOUND) throw new ProtocolWireErrors.JavaTextComponentNotString({ tag });
     const fields = new Map<string, TextData>();
     for (let field = s.readByte(); field !== NBT_END; field = s.readByte()) {
         const name = readNbtString(s);
-        fields.set(name, readTextPayload(s, field, depth + 1));
+        fields.set(name, readTextPayload(s, field, depth + 1, true));
     }
     // Text with nothing else to it reads as the bare string it was before a list wrapped it.
     const only = fields.size === 1 ? (fields.get('') ?? fields.get('text')) : undefined;
@@ -327,14 +334,28 @@ const readTextPayload = (s: BinaryStream, tag: number, depth = 0): TextData => {
 /** A component as the plain data its NBT holds, named field by field so the compiler checks each. */
 const textDataOf = (text: TextComponent): TextData => {
     if (typeof text === 'string') return text;
-    const { extra, click_event: click, hover_event: hover, ...own } = text;
+    const typed = text as Omit<Exclude<TextComponent, string>, 'extra'>;
+    const { click_event: click, hover_event: hover, ...own } = typed;
     const args = 'translate' in text ? text.with : undefined;
+    const extra = 'extra' in text ? text.extra : undefined;
     return {
-        ...own,
-        with: args?.map(textDataOf),
-        click_event: click === undefined ? undefined : { ...click },
-        hover_event: hover === undefined ? undefined : { action: hover.action, value: textDataOf(hover.value) },
-        extra: extra?.map(textDataOf)
+        ...(own as Record<string, TextData | undefined>),
+        ...(args !== undefined ? { with: args.map(textDataOf) } : {}),
+        ...(click !== undefined ? { click_event: { ...(click as Record<string, TextData | undefined>) } } : {}),
+        ...(hover !== undefined
+            ? {
+                  hover_event: {
+                      action: hover.action,
+                      value:
+                          hover.action === 'show_text'
+                              ? textDataOf(hover.value)
+                              : hover.action === 'show_entity'
+                                ? { ...hover.value, name: textDataOf(hover.value.name) }
+                                : (hover.value as TextData | undefined)
+                  }
+              }
+            : {}),
+        ...(extra !== undefined ? { extra: extra.map(textDataOf) } : {})
     };
 };
 

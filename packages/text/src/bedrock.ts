@@ -68,11 +68,18 @@ export interface RawMessage {
 }
 
 /** A component's text or translation with the style it inherits, none nested in another. */
-type Run = { readonly style: TextStyle } & ({ readonly text: string } | { readonly translated: TranslatedText });
+type Run = { readonly style: TextStyle } & (
+    { readonly text: string } | { readonly translated: TranslatedText } | { readonly content: string }
+);
 
 const runsOf = (component: TextComponent, inherited: TextStyle = {}): readonly Run[] => {
     if (typeof component === 'string') return component === '' ? [] : [{ style: inherited, text: component }];
     const style = { ...inherited, ...component };
+    if ('keybind' in component) return [{ style, content: component.keybind }];
+    if ('score' in component)
+        return [{ style, content: component.score.value ?? `${component.score.name} ${component.score.objective}` }];
+    if ('selector' in component) return [{ style, content: component.selector }];
+    if ('nbt' in component) return [{ style, content: component.nbt.path }];
     const own: readonly Run[] =
         'translate' in component
             ? [{ style, translated: component }]
@@ -120,7 +127,12 @@ export const toBedrockText = (component: TextComponent, translate?: (text: Trans
     const codes = new CodeWriter();
     let line = '';
     for (const run of runsOf(component)) {
-        const text = 'text' in run ? run.text : plainTextOf({ ...run.translated, extra: [] }, translate);
+        const text =
+            'text' in run
+                ? run.text
+                : 'translated' in run
+                  ? plainTextOf({ ...run.translated, extra: [] }, translate)
+                  : run.content;
         line += codes.codesFor(run.style) + text;
         codes.wrote(text);
     }
@@ -148,12 +160,16 @@ export const toRawMessage = (component: TextComponent): RawMessage => {
             codes.wrote(run.text);
             continue;
         }
+        if ('translated' in run) {
+            flush();
+            const { translate, with: args = [] } = run.translated;
+            parts.push(args.length === 0 ? { translate } : { translate, with: { rawtext: args.map(partOf) } });
+            for (const argument of args) codes.wrote(toBedrockText(argument));
+            continue;
+        }
         flush();
-        const { translate, with: args = [] } = run.translated;
-        // Each argument is one part, whatever it holds, so the placeholders keep their order.
-        parts.push(args.length === 0 ? { translate } : { translate, with: { rawtext: args.map(partOf) } });
-        // An argument may leave a style of its own behind.
-        for (const argument of args) codes.wrote(toBedrockText(argument));
+        text += run.content;
+        codes.wrote(run.content);
     }
     flush();
     return { rawtext: parts };

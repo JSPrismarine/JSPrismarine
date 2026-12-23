@@ -41,13 +41,34 @@ export type ClickEvent =
     | { readonly action: 'run_command'; readonly command: string }
     /** Puts text in the player's chat box, replacing what was there. */
     | { readonly action: 'suggest_command'; readonly command: string }
-    | { readonly action: 'copy_to_clipboard'; readonly value: string };
+    | { readonly action: 'copy_to_clipboard'; readonly value: string }
+    /** A Paper-style custom click: runs an action name with optional params. */
+    | { readonly action: 'minecraft:custom'; readonly customAction: string; readonly params?: readonly string[] }
+    /** Shows a dialog (Paper-style). */
+    | { readonly action: 'minecraft:show_dialog'; readonly dialogId: string };
 
 /** What pointing at a text shows. A Bedrock client has no hover and shows the text alone. */
-export interface HoverEvent {
-    readonly action: 'show_text';
-    readonly value: TextComponent;
-}
+export type HoverEvent =
+    /** Shows a component as a tooltip. */
+    | { readonly action: 'show_text'; readonly value: TextComponent }
+    /** Shows an item stack as a tooltip. */
+    | {
+          readonly action: 'show_item';
+          readonly value: {
+              readonly id: string;
+              readonly count?: number;
+              readonly tag?: Readonly<Record<string, unknown>>;
+          };
+      }
+    /** Shows an entity as a tooltip. */
+    | {
+          readonly action: 'show_entity';
+          readonly value: {
+              readonly type: string;
+              readonly id: string;
+              readonly name: TextComponent;
+          };
+      };
 
 /** How a text looks and what it answers to. The parts in `extra` inherit it. */
 export interface TextStyle {
@@ -83,8 +104,34 @@ export interface TranslatedText extends TextStyle {
     readonly extra?: readonly TextComponent[];
 }
 
-/** A text as Java Edition writes one: a bare string, literal text or a translation. */
-export type TextComponent = string | LiteralText | TranslatedText;
+/** A text as Java Edition writes one: a bare string, literal text, a translation, or a content type. */
+export type TextComponent = string | LiteralText | TranslatedText | KeybindText | ScoreText | SelectorText | NbtText;
+
+/** Shows a keybind as text. */
+export interface KeybindText extends TextStyle {
+    readonly keybind: string;
+}
+
+/** Shows a scoreboard score as text. */
+export interface ScoreText extends TextStyle {
+    readonly score: { readonly name: string; readonly objective: string; readonly value?: string };
+}
+
+/** Shows a selector result as text. */
+export interface SelectorText extends TextStyle {
+    readonly selector: string;
+}
+
+/** Shows NBT data as text. */
+export interface NbtText extends TextStyle {
+    readonly nbt: {
+        readonly block?: readonly number[];
+        readonly entity?: string;
+        readonly storage?: string;
+        readonly path: string;
+        readonly interpret?: boolean;
+    };
+}
 
 /**
  * Shows components one after another, none inheriting another's style.
@@ -113,6 +160,10 @@ export const plainTextOf = (
     translate: (text: TranslatedText) => string = ({ fallback, translate: key }) => fallback ?? key
 ): string => {
     if (typeof component === 'string') return component;
+    if ('keybind' in component) return component.keybind;
+    if ('score' in component) return component.score.value ?? `${component.score.name} ${component.score.objective}`;
+    if ('selector' in component) return component.selector;
+    if ('nbt' in component) return component.nbt.path;
     const own = 'translate' in component ? translate(component) : component.text;
     return own + (component.extra ?? []).map((part) => plainTextOf(part, translate)).join('');
 };
@@ -139,9 +190,10 @@ export const styled = (component: TextComponent, style: Partial<TextStyle>): Tex
     const applyStyle = (part: TextComponent): TextComponent => {
         if (typeof part === 'string') return part;
         const merged = { ...part, ...style };
+        const partExtra = 'extra' in part ? part.extra : undefined;
         const next = {
             ...merged,
-            ...(part.extra === undefined ? {} : { extra: part.extra.map(applyStyle) })
+            ...(partExtra === undefined ? {} : { extra: partExtra.map(applyStyle) })
         };
         return next;
     };

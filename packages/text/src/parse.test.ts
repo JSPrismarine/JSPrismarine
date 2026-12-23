@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { literal, styled, translated } from './component';
+import { literal, plainTextOf, styled, translated } from './component';
 import { parse, parseTextComponent } from './parse';
 
 const click = (click_event: unknown) => () => parseTextComponent({ text: 'x', click_event });
@@ -89,6 +89,128 @@ describe('parseTextComponent', () => {
     it('refuses malformed JSON', () => {
         expect(() => parse('{ not json }')).toThrow(TypeError);
         expect(() => parse('{ not json }')).toThrow('component');
+    });
+});
+
+describe('parseTextComponent rich events and content types', () => {
+    it('parses minecraft:custom click events', () => {
+        expect(
+            parseTextComponent({ text: 'x', click_event: { action: 'minecraft:custom', customAction: 'open_demo' } })
+        ).toEqual({
+            text: 'x',
+            click_event: { action: 'minecraft:custom', customAction: 'open_demo' }
+        });
+    });
+
+    it('parses minecraft:custom click events with params', () => {
+        expect(
+            parseTextComponent({
+                text: 'x',
+                click_event: { action: 'minecraft:custom', customAction: 'msg', params: ['hello'] }
+            })
+        ).toEqual({
+            text: 'x',
+            click_event: { action: 'minecraft:custom', customAction: 'msg', params: ['hello'] }
+        });
+    });
+
+    it('parses minecraft:show_dialog click events', () => {
+        expect(
+            parseTextComponent({ text: 'x', click_event: { action: 'minecraft:show_dialog', dialogId: 'demo' } })
+        ).toEqual({
+            text: 'x',
+            click_event: { action: 'minecraft:show_dialog', dialogId: 'demo' }
+        });
+    });
+
+    it('refuses unknown click actions', () => {
+        expect(() => parseTextComponent({ text: 'x', click_event: { action: 'open_file', path: '/etc' } })).toThrow(
+            'component.click_event.action'
+        );
+    });
+
+    it('parses show_item hover events', () => {
+        expect(
+            parseTextComponent({
+                text: 'x',
+                hover_event: { action: 'show_item', value: { id: 'minecraft:diamond', count: 1 } }
+            })
+        ).toEqual({
+            text: 'x',
+            hover_event: { action: 'show_item', value: { id: 'minecraft:diamond', count: 1 } }
+        });
+    });
+
+    it('parses show_entity hover events', () => {
+        expect(
+            parseTextComponent({
+                text: 'x',
+                hover_event: {
+                    action: 'show_entity',
+                    value: {
+                        type: 'minecraft:player',
+                        id: '01234567-89ab-cdef-0123-456789abcdef',
+                        name: { text: 'Steve' }
+                    }
+                }
+            })
+        ).toEqual({
+            text: 'x',
+            hover_event: {
+                action: 'show_entity',
+                value: { type: 'minecraft:player', id: '01234567-89ab-cdef-0123-456789abcdef', name: { text: 'Steve' } }
+            }
+        });
+    });
+
+    it('refuses unknown hover actions', () => {
+        expect(() => parseTextComponent({ text: 'x', hover_event: { action: 'show_something_else' } })).toThrow(
+            'component.hover_event.action'
+        );
+    });
+
+    it('parses keybind content type', () => {
+        expect(parseTextComponent({ keybind: 'key.keyboard.space' })).toEqual({ keybind: 'key.keyboard.space' });
+    });
+
+    it('parses score content type', () => {
+        expect(parseTextComponent({ score: { name: 'Steve', objective: 'demo' } })).toEqual({
+            score: { name: 'Steve', objective: 'demo' }
+        });
+    });
+
+    it('parses score content type with value', () => {
+        expect(parseTextComponent({ score: { name: 'Steve', objective: 'demo', value: '42' } })).toEqual({
+            score: { name: 'Steve', objective: 'demo', value: '42' }
+        });
+    });
+
+    it('parses selector content type', () => {
+        expect(parseTextComponent({ selector: '@p' })).toEqual({ selector: '@p' });
+    });
+
+    it('parses nbt content type', () => {
+        expect(parseTextComponent({ nbt: { block: [0, 64, 0], path: 'Items[0].id' } })).toEqual({
+            nbt: { block: [0, 64, 0], path: 'Items[0].id' }
+        });
+    });
+
+    it('parses nbt content type with entity', () => {
+        expect(parseTextComponent({ nbt: { entity: '01234567-89ab-cdef-0123-456789abcdef', path: 'Health' } })).toEqual(
+            { nbt: { entity: '01234567-89ab-cdef-0123-456789abcdef', path: 'Health' } }
+        );
+    });
+
+    it('refuses unknown content types', () => {
+        expect(() => parseTextComponent({ foo: 'bar' })).toThrow('an object with text or translate');
+    });
+
+    it('renders plainTextOf for content types', () => {
+        expect(plainTextOf({ keybind: 'key.keyboard.space' })).toBe('key.keyboard.space');
+        expect(plainTextOf({ score: { name: 'Steve', objective: 'demo' } })).toBe('Steve demo');
+        expect(plainTextOf({ score: { name: 'Steve', objective: 'demo', value: '42' } })).toBe('42');
+        expect(plainTextOf({ selector: '@p' })).toBe('@p');
+        expect(plainTextOf({ nbt: { path: 'Items[0].id' } })).toBe('Items[0].id');
     });
 });
 
