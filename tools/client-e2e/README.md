@@ -236,10 +236,11 @@ validation until the skip is deleted or re-checked and set to the new commit.
 
 ## Interactive driving
 
-`.mcp.json` at the repository root registers the pinned `cinnabar-mcp` controller, so an agent
-session can drive the client directly: launch, join a local server, send input, read `state`,
-and capture screenshots or recordings. The [client-e2e skill](../../.agents/skills/client-e2e/SKILL.md)
-holds the workflow and its rules.
+`.mcp.json` at the repository root registers the pinned `cinnabar-mcp` controller, and
+`.cursor/mcp.json` registers the same server for Cursor, so an agent session can drive the
+client directly: launch, join a local server, send input, read `state`, and capture screenshots
+or recordings. The [client-e2e skill](../../.agents/skills/client-e2e/SKILL.md) holds the
+workflow and its rules.
 
 ## Java Edition
 

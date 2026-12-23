@@ -1,7 +1,8 @@
 /**
  * Hook that keeps coding agents from committing or finishing with failing
- * lint. Claude Code and Codex both pipe the hook event as JSON on stdin, so
- * `.claude/settings.json` and `.codex/hooks.json` run this same file.
+ * lint. Claude Code, Codex and Cursor pipe the hook event as JSON on stdin, so
+ * `.claude/settings.json`, `.codex/hooks.json` and `.cursor/hooks.json` run
+ * this same file.
  *
  * - `PreToolUse` on a shell command that runs a generator the Regenerate
  *   workflow owns, such as `pnpm run docs:facts`: denies it, since master
@@ -14,6 +15,10 @@
  * - `Stop`: lints the uncommitted changes and asks the agent to keep going
  *   when they fail.
  *
+ * Cursor names those events `preToolUse` (or `beforeShellExecution`) and
+ * `stop`. A Cursor shell hook that allows the command prints
+ * `{"permission":"allow"}`; a failed `stop` returns `followup_message`.
+ *
  * Both lint only what differs from `HEAD`, so a clean tree costs nothing and
  * a push is never gated: every commit it carries passed the commit gate.
  * Prettier and Biome check the changed files, and of the checks `lint:custom`
@@ -24,7 +29,7 @@
 
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { commitMessage } from './commit-message.mts';
 import type { ChangedPath } from './lint-gate-checks.mts';
@@ -41,10 +46,43 @@ const OUTPUT_TAIL_LINES = 60;
 interface HookInput {
     hook_event_name?: string;
     cwd?: string;
+    command?: unknown;
     tool_name?: string;
     tool_input?: { command?: unknown };
     stop_hook_active?: boolean;
+    loop_count?: number;
 }
+
+/** Cursor permission hooks block a command whose reply is empty or not JSON. */
+const CURSOR_ALLOW = '{"permission":"allow"}';
+
+const isShellEvent = (event: string | undefined): boolean =>
+    event === 'PreToolUse' || event === 'preToolUse' || event === 'beforeShellExecution';
+
+const isStopEvent = (event: string | undefined): boolean => event === 'Stop' || event === 'stop';
+
+const isCursorEvent = (event: string | undefined): boolean =>
+    event === 'preToolUse' || event === 'beforeShellExecution' || event === 'stop';
+
+const shellCommand = (input: HookInput): string | undefined => {
+    if (typeof input.tool_input?.command === 'string') return input.tool_input.command;
+    if (typeof input.command === 'string') return input.command;
+    return undefined;
+};
+
+const allowShell = (event: string | undefined): void => {
+    if (isCursorEvent(event)) console.log(CURSOR_ALLOW);
+};
+
+const denyShell = (event: string | undefined, message: string): void => {
+    console.error(message);
+    if (isCursorEvent(event)) {
+        console.log(JSON.stringify({ permission: 'deny', agent_message: message, user_message: message }));
+    }
+};
+
+/** Cursor Cloud Agent hooks may omit `/usr/local/bin` from PATH, where pnpm is installed. */
+const pnpmBin = existsSync('/usr/local/bin/pnpm') ? '/usr/local/bin/pnpm' : 'pnpm';
 
 const git = (cwd: string, args: readonly string[], input?: string): string | undefined => {
     const result = spawnSync('git', args, { cwd, input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
@@ -138,7 +176,7 @@ const lintFailure = (cwd: string): string | undefined => {
             ? ['run', 'lint']
             : ['exec', 'concurrently', '--prefix', '{name}', ...scripts.map((script) => `pnpm:${script}`)];
 
-    const result = spawnSync('pnpm', command, {
+    const result = spawnSync(pnpmBin, command, {
         cwd,
         env: { ...process.env, JSP_LINT_BASE: 'HEAD' },
         encoding: 'utf8',
@@ -160,7 +198,7 @@ const lintFailure = (cwd: string): string | undefined => {
 
 /** Runs commitlint on `message` and returns its report when the message breaks a rule. */
 const commitMessageFailure = (cwd: string, message: string): string | undefined => {
-    const result = spawnSync('pnpm', ['exec', 'commitlint'], { cwd, input: message, encoding: 'utf8' });
+    const result = spawnSync(pnpmBin, ['exec', 'commitlint'], { cwd, input: message, encoding: 'utf8' });
     if (result.status === 0) return undefined;
     // Without commitlint the `commit-msg` hook cannot run either; leave the report to Git.
     if (result.error) return undefined;
@@ -182,43 +220,63 @@ try {
     process.exit(0);
 }
 
-const cwd = input.cwd ?? process.cwd();
+// Cursor sends an empty `cwd` on Cloud Agent hooks; `??` would keep that empty string
+// and `spawnSync` would then fail with ENOENT.
+const cwd = input.cwd !== undefined && input.cwd !== '' ? input.cwd : process.cwd();
 
-if (input.hook_event_name === 'PreToolUse') {
-    const command = input.tool_input?.command;
+if (isShellEvent(input.hook_event_name)) {
+    const command = shellCommand(input);
     const generators = typeof command === 'string' ? regeneratedBy(command) : [];
     if (generators.length > 0) {
         const titles = generators.map(({ title }) => title).join(', ');
-        console.error(
+        denyShell(
+            input.hook_event_name,
             `This command writes generated files (${titles}). The Regenerate workflow (.github/workflows/regenerate.yml) writes them on master once the change lands, and the checks pass while they lag behind, so leave them out of the change. A step that has to run it anyway, such as a Java bring-up's, starts the command with ${REGENERATE_LOCAL}.`
         );
         process.exit(2);
     }
     const gated = typeof command === 'string' ? GATED_GIT_COMMAND.exec(command) : null;
-    if (typeof command !== 'string' || gated === null) process.exit(0);
+    if (typeof command !== 'string' || gated === null || gated[0] === undefined) {
+        allowShell(input.hook_event_name);
+        process.exit(0);
+    }
     const message = commitMessage(command, gated.index + gated[0].length, cwd);
     const messageFailure = message === undefined ? undefined : commitMessageFailure(cwd, message);
     if (messageFailure !== undefined) {
-        console.error(
+        denyShell(
+            input.hook_event_name,
             `The commit message breaks the commit rules, so this git command is blocked. Rewrite the message and run it again.\n\n${messageFailure}`
         );
         process.exit(2);
     }
     const failure = lintFailure(cwd);
-    if (failure === undefined) process.exit(0);
-    console.error(`Lint fails, so this git command is blocked. Fix the problems and run it again.\n\n${failure}`);
+    if (failure === undefined) {
+        allowShell(input.hook_event_name);
+        process.exit(0);
+    }
+    denyShell(
+        input.hook_event_name,
+        `Lint fails, so this git command is blocked. Fix the problems and run it again.\n\n${failure}`
+    );
     process.exit(2);
 }
 
-if (input.hook_event_name === 'Stop') {
+if (isStopEvent(input.hook_event_name)) {
     // Blocking a second time would loop forever when the agent cannot fix the failure.
-    if (input.stop_hook_active) process.exit(0);
+    if (input.stop_hook_active || (input.hook_event_name === 'stop' && (input.loop_count ?? 0) > 0)) {
+        process.exit(0);
+    }
     const failure = lintFailure(cwd);
     if (failure === undefined) process.exit(0);
-    console.log(
-        JSON.stringify({
-            decision: 'block',
-            reason: `Lint fails on the uncommitted changes. Fix the problems before finishing.\n\n${failure}`
-        })
-    );
+    const reason = `Lint fails on the uncommitted changes. Fix the problems before finishing.\n\n${failure}`;
+    if (input.hook_event_name === 'stop') {
+        console.log(JSON.stringify({ followup_message: reason }));
+    } else {
+        console.log(
+            JSON.stringify({
+                decision: 'block',
+                reason
+            })
+        );
+    }
 }
