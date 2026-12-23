@@ -96,7 +96,7 @@ jobs:
                   fi
                   git push --force origin "HEAD:refs/heads/$branch"
                   if [ "$(gh pr view "$branch" --json state --jq .state 2>/dev/null)" != OPEN ]; then
-                      gh pr create --base master --head "$branch" --title "$message" \
+                      gh pr create --base master --head "$branch" --label "Auto PR,Addons" --title "$message" \
                           --body "Refreshes addons/listings.lock.json from the indexes of the listed repositories and of JSPrismarine's own addons. The Addon listings workflow opened it, and it merges once its checks pass."
                   fi
                   gh pr merge "$branch" --auto --rebase
