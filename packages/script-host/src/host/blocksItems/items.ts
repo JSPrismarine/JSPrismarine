@@ -293,7 +293,7 @@ export const implementItemMembers = (implementations: ScriptApiImplementations, 
     implementCooldown(implementations, host, linkedInfo);
     implementEnchantable(implementations, host, changeLinked);
     implementPotion(implementations, host);
-    implementBook(implementations, host, changeLinked);
+    implementBook(implementations, changeLinked);
     implementBlockProperties(implementations, changeLinked);
 };
 
@@ -519,7 +519,6 @@ const WRITTEN_BOOK = 'minecraft:written_book';
 
 const implementBook = (
     implementations: ScriptApiImplementations,
-    host: PackHost,
     changeLinked: (call: ScriptCall, edit: (item: ScriptItem) => ScriptItem) => void
 ): void => {
     const pagesOf = (call: ScriptCall): readonly ScriptBookPage[] =>

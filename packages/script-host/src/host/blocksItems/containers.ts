@@ -84,7 +84,7 @@ export const implementContainers = (implementations: ScriptApiImplementations, h
             return index < 0 ? undefined : index;
         })
         .implement(SERVER, 'Container', 'firstEmptySlot', (call) => {
-            const index = slotsOf(call.state, 'firstEmptySlot').findIndex((slot) => slot === null);
+            const index = slotsOf(call.state, 'firstEmptySlot').indexOf(null);
             return index < 0 ? undefined : index;
         })
         .implement(SERVER, 'Container', 'contains', (call) => {
