@@ -125,22 +125,17 @@
             "name": "multiverse",
             "entry": {
                 "name": "multiverse",
-                "version": "1.0.1",
+                "version": "1.1.0",
                 "description": "Creates worlds, each a level of its own, and moves players between them, with per-world game mode and access.",
                 "minServer": "0.25.0",
-                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.0.1.mcpack",
-                "sha256": "babdd1afd3db8008bb5b3f43b899c9c1dd97211b39384cf8fe67ab2e3cf5b219"
+                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.1.0.mcpack",
+                "sha256": "21a7617e31d868bf383c6bce9cad7b16d29d26ca8124cc12b17c11919f46681c"
             },
             "listing": {
                 "title": "Multiverse",
                 "license": "(MIT OR MPL-2.0)",
                 "tags": [],
                 "authors": [],
-                "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.0.1.md",
-                    "sha256": "34f55fc3f3e16f1e943aae0ed563560a3e78c7a94953a253f8d339c6c9caa19b"
-                },
-                "screenshots": [],
                 "commands": [
                     {
                         "name": "jsp:mv",
@@ -183,9 +178,20 @@
                             }
                         ]
                     }
-                ]
+                ],
+                "readme": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.1.0.md",
+                    "sha256": "a6724af579f27756f24de45c15d14a3be002c8faeb9e0ce653fb1e3ff6ce8c22"
+                },
+                "screenshots": []
             },
             "versions": [
+                {
+                    "version": "1.1.0",
+                    "minServer": "0.25.0",
+                    "sha256": "21a7617e31d868bf383c6bce9cad7b16d29d26ca8124cc12b17c11919f46681c",
+                    "published": "2026-12-22"
+                },
                 {
                     "version": "1.0.1",
                     "minServer": "0.25.0",
