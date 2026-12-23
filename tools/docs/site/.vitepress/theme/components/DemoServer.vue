@@ -77,7 +77,7 @@ async function copy() {
                         <dd>{{ demo.port }}</dd>
                     </div>
                     <div>
-                        <dt>Minecraft</dt>
+                        <dt>Bedrock</dt>
                         <dd>{{ versions }}</dd>
                     </div>
                     <div>

@@ -7,7 +7,7 @@ export const tickerItems = ['Play it', 'Host it', 'Build on it', 'Fix it'];
  * The hero's headline: two lines, the second ending on the highlighted word. The landing page's link
  * preview card sets the same words.
  */
-export const headline = { lines: ['The Bedrock', 'server you'], highlight: 'own.' } as const;
+export const headline = { lines: ['The Minecraft', 'server you'], highlight: 'own.' } as const;
 
 /**
  * Looks up packages the page names, in the order given. A package that is no longer published fails the
@@ -67,8 +67,8 @@ export function buildAudiences(project: ProjectData): Audience[] {
             tab: 'I play',
             title: 'Join from the Servers tab.',
             gets: 'Join a server and see what works.',
-            pitch: `Add a server's address and port in Minecraft ${minecraftRange(project)}. The demo server is open to try. ${signIn}`,
-            code: `Servers → Add Server\nServer Name    ${project.demo.name}\nServer Address ${project.demo.address}\nPort           ${project.demo.port}`,
+            pitch: `Bedrock players add a server's address and port in Minecraft ${minecraftRange(project)}. The demo server is open to try. ${signIn}`,
+            code: `Servers → Add Server (Bedrock)\nServer Name    ${project.demo.name}\nServer Address ${project.demo.address}\nPort           ${project.demo.port}\n\nMultiplayer → Add Server (Java)\nServer Name    ${project.demo.name}\nServer Address ${project.demo.address}\nPort           ${project.demo.javaPort}`,
             links: [
                 { text: 'Joining', hint: 'versions and fixes', href: '/guide/joining' },
                 { text: 'Parity', hint: 'what matches vanilla', href: '/parity' },
