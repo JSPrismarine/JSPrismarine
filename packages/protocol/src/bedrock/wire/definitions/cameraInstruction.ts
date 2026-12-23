@@ -56,7 +56,13 @@ const present = <T>(of: WireType<T>): WireType<T | undefined> =>
  * is left `undefined` on read.
  */
 const struct = <T extends object>(fields: { [K in keyof T]-?: WireType<T[K]> }): WireType<T> => {
-    const entries = Object.entries<WireType<unknown>>(fields);
+    // Object.entries over the typed record forces each field's distinct WireType<T[K]> into a
+    // common WireType<unknown>, which scriptc cannot lower. Iterate over keys instead.
+    const keys = Object.keys(fields) as string[];
+    const entries: [string, WireType<unknown>][] = [];
+    for (const key of keys) {
+        entries.push([key, fields[key as keyof T] as unknown as WireType<unknown>]);
+    }
     return t.custom(
         `struct<${entries.map(([key, of]) => `${key}: ${of.wire}`).join(', ')}>`,
         (stream, value) => {

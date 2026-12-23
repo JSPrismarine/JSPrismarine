@@ -248,12 +248,11 @@ class StateSlot {
  * guard's answer stands until the next write, and a component that reads its state several times
  * a tick does not have it checked each time.
  *
+ * Returns false when the slot holds no state or the value fails the key's guard.
+ *
  * @param key - The declaration that claimed the slot.
  */
-const holds = <S extends ComponentStateRecord>(
-    slot: StateSlot,
-    key: ComponentStateKey<S>
-): slot is StateSlot & { readonly value: S } => {
+const holds = <S extends ComponentStateRecord>(slot: StateSlot, key: ComponentStateKey<S>): boolean => {
     if (slot.value === null) return false;
     if (slot.accepted === slot.value) return true;
     if (!key.is(slot.value)) return false;
@@ -290,7 +289,11 @@ export class ComponentStates {
      */
     public get<S extends ComponentStateRecord>(key: ComponentStateKey<S>): S | undefined {
         const slot = this.claim(key);
-        return holds(slot, key) ? slot.value : undefined;
+        if (!holds(slot, key)) return undefined;
+        // holds returned false for null, so slot.value is non-null here. scriptc cannot lower the
+        // ComponentStateRecord-to-S narrowing the type predicate used to do, so cast through
+        // unknown instead.
+        return slot.value as unknown as S;
     }
 
     /**

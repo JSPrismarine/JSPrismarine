@@ -679,7 +679,10 @@ export const implementEntityComponents = (implementations: ScriptApiImplementati
         riderCanInteract: (json: Readonly<Record<string, unknown>>) => booleanOr(json.rider_can_interact, false),
         seatCount: (json: Readonly<Record<string, unknown>>) => numberOr(json.seat_count, 1)
     };
-    for (const [member, pick] of Object.entries(rideable)) field('EntityRideableComponent', member, pick);
+    for (const member of Object.keys(rideable) as (keyof typeof rideable)[]) {
+        const pick = rideable[member];
+        field('EntityRideableComponent', member, pick);
+    }
     implementations
         .implement(SERVER, 'EntityRideableComponent', 'getFamilyTypes', (call) =>
             JSON.stringify(strings(read(call, 'getFamilyTypes', 'call').json.family_types))

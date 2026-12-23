@@ -130,13 +130,18 @@ export const object = <
         const source: Record<string, unknown> = { ...value };
         const parsed: Record<string, unknown> = {};
 
-        for (const [key, parser] of Object.entries(required)) {
+        // Iterating over keys and reading each parser directly lets scriptc compile the loop;
+        // Object.entries over the typed record forces each field's distinct Parser<P> into a
+        // common Parser<unknown>, which scriptc cannot lower.
+        for (const key of Object.keys(required)) {
+            const parser = required[key]!;
             if (!(key in source)) return rejected(`missing ${key}`);
             const result = parser(source[key]);
             if (!result.ok) return rejected(`${key}: ${result.message}`);
             parsed[key] = result.value;
         }
-        for (const [key, parser] of Object.entries(optionalFields)) {
+        for (const key of Object.keys(optionalFields)) {
+            const parser = optionalFields[key]!;
             if (!(key in source) || source[key] === undefined) continue;
             const result = parser(source[key]);
             if (!result.ok) return rejected(`${key}: ${result.message}`);

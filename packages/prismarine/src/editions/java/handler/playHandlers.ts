@@ -221,12 +221,12 @@ const recipeOfDisplay = (context: JavaContext, packet: JavaPacketDefinition, dis
 const intentHandler = <D extends JavaPacketDefinition, K extends IntentKind>(
     packet: D,
     intentOf: (payload: JavaPayload<D>, context: JavaContext) => Intent<K> | undefined
-): JavaPacketHandler<D> =>
+): JavaPacketHandler =>
     javaHandler(packet, (payload, context) => {
         const { session, world } = inWorld(context, packet);
         const intent = intentOf(payload, context);
         if (intent !== undefined) context.connection.queue(world.players.intent(session, intent));
-    });
+    }) as JavaPacketHandler;
 
 /**
  * A handler of a block packet the client numbered, which the server answers with
