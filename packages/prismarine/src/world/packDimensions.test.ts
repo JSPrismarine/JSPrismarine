@@ -9,9 +9,6 @@ const documentOf = (identifier: string, components: Record<string, unknown>) => 
     'minecraft:dimension': { description: { identifier }, components }
 });
 
-/** The one generator a pack dimension may have. */
-const VOID = { 'minecraft:generation': { generator_type: 'void' } };
-
 describe('packDimensionOf', () => {
     it('reads the bounds, the cloud height and the default biome of a void dimension', () => {
         const dimension = packDimensionOf(
