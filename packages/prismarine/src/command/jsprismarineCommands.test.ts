@@ -1,4 +1,3 @@
-import { toBedrockText } from '@jsprismarine/text/bedrock';
 import { messageTextOf } from '@jsprismarine/text/messageText';
 import type { CommandSource } from '@jsprismarine/commands';
 import { CommandRegistry, createCommandSource, testCommandHost } from '@jsprismarine/commands';
