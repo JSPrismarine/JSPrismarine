@@ -7,7 +7,7 @@ import { deathMessage } from '../entity/DeathMessages';
 import type { StoreActor } from '../entity/data/storeActors';
 import { stub } from '../testing/stub.test.helper';
 import { Chat, ChatType } from './Chat';
-import { consoleTextOf, translateForConsole } from './ConsoleText';
+import { consoleComponentOf, consoleTextOf, translateForConsole } from './ConsoleText';
 
 const sender = stub<CommandExecutor>({});
 
@@ -175,6 +175,28 @@ describe('ConsoleText', () => {
                 }
             });
             expect(consoleTextOf(chat)).toBe('Saved world');
+        });
+
+        it('keeps clicks on a resolved component and names the player in chat', () => {
+            const namedSender = stub<CommandExecutor>({ getName: () => 'filfat' });
+            const chat = new Chat({
+                sender: namedSender,
+                type: ChatType.CHAT,
+                message: 'fallback',
+                component: {
+                    text: 'hello',
+                    click_event: { action: 'suggest_command', command: '/tell filfat ' }
+                }
+            });
+            expect(consoleComponentOf(chat)).toEqual({
+                text: '<filfat> ',
+                extra: [
+                    {
+                        text: 'hello',
+                        click_event: { action: 'suggest_command', command: '/tell filfat ' }
+                    }
+                ]
+            });
         });
     });
 });

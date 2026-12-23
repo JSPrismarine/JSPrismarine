@@ -2,6 +2,8 @@ import { OfflineAuthProvider } from '@jsprismarine/auth';
 import { Logger } from '@jsprismarine/logger';
 import { Server } from '@jsprismarine/prismarine';
 import { ConsoleSender } from '@jsprismarine/prismarine/command/ConsoleSender';
+import { toBedrockText } from '@jsprismarine/text/bedrock';
+import type { TextComponent } from '@jsprismarine/text/component';
 import { Config } from '@jsprismarine/prismarine/config/Config';
 import { networkToken } from '@jsprismarine/prismarine/modules/tokens';
 import type PlayerSession from '@jsprismarine/prismarine/player/PlayerSession';
@@ -188,6 +190,11 @@ class RecordingConsole extends ConsoleSender {
 
     public override sendMessage(message: string): void {
         this.messages.push(message);
+    }
+
+    /** Records the `§` line of a rich reply, which is what the loopback scenarios match. */
+    public override sendText(text: TextComponent): void {
+        this.messages.push(typeof text === 'string' ? text : toBedrockText(text));
     }
 }
 

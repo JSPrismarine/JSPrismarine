@@ -58,10 +58,15 @@ describe('RemoteLogTransport', () => {
 
         const before = Date.now();
         transport.log(record('one'));
+        const clickable = {
+            text: '/help',
+            click_event: { action: 'suggest_command' as const, command: '/help ' }
+        };
+        transport.log({ ...record('/help'), component: clickable });
         transport.log(record('two', 'warn'));
         await setImmediate();
 
-        expect(received).toHaveLength(2);
+        expect(received).toHaveLength(3);
         expect(received[0]).toMatchObject({
             type: 'log',
             v: 1,
@@ -71,7 +76,8 @@ describe('RemoteLogTransport', () => {
             message: 'one',
             formatted: '[info] one'
         });
-        expect(received[1]).toMatchObject({ type: 'log', seq: 2, level: 'warn', message: 'two' });
+        expect(received[1]).toMatchObject({ type: 'log', seq: 2, message: '/help', component: clickable });
+        expect(received[2]).toMatchObject({ type: 'log', seq: 3, level: 'warn', message: 'two' });
         if (received[0]?.type !== 'log') throw new Error('expected a log message');
         expect(received[0].at).toBeGreaterThanOrEqual(before);
         expect(received[0].at).toBeLessThanOrEqual(Date.now());
