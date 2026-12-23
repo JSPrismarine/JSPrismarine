@@ -15,6 +15,7 @@ follow. `click_event` and `hover_event` carry the clicks and tooltips a Java cli
 import type { TextComponent } from '@jsprismarine/text/component';
 import { parseTextComponent } from '@jsprismarine/text/parse';
 import { fromBedrockText, toBedrockText, toRawMessage } from '@jsprismarine/text/bedrock';
+import { textRuns } from '@jsprismarine/text/component';
 
 const helpLink: TextComponent = {
     text: '/help',
@@ -27,6 +28,7 @@ toBedrockText(helpLink); // '§6/help'
 toRawMessage({ translate: 'gui.done', extra: [helpLink] });
 fromBedrockText('§lA§cB'); // format lasts past a color on Bedrock
 parseTextComponent(helpLink); // checks fields and refuses unsafe links or commands
+textRuns(helpLink); // [{ text: '/help', style: { color, click_event, hover_event } }]
 ```
 
 `@jsprismarine/text/bedrock` reads `§` codes by Bedrock's rules, where formats last past a color and
