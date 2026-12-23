@@ -31,6 +31,18 @@ const drop = (fixture: EntityFixture, x: number, y: number, z: number, start: Pa
     return entity;
 };
 
+/** Fills one column of cells with a liquid, from `fromY` through `toY`. */
+const fillColumn = (
+    fixture: EntityFixture,
+    x: number,
+    z: number,
+    fromY: number,
+    toY: number,
+    identifier: string
+): void => {
+    for (let y = fromY; y <= toY; y += 1) fixture.world.setBlock({ x, y, z }, identifier);
+};
+
 /** Runs ticks the way the world does: each inside an open tick of the change log. */
 const step = (fixture: EntityFixture, ticks = 1): void => {
     for (let tick = 0; tick < ticks; tick += 1) {
@@ -234,6 +246,53 @@ describe('dropped items in the store', () => {
 
             expect(item.position.y).toBeLessThan(minY);
             expect(item.removed).toBe(undefined);
+        });
+
+        it('rises through water instead of sinking to the floor', () => {
+            const fixture = fixtureOf();
+            fillColumn(fixture, 0, 0, SURFACE, SURFACE + 4, 'minecraft:water');
+            const item = drop(fixture, 0.5, SURFACE + 0.5, 0.5, { stack: { name: 'minecraft:kelp', count: 1 } });
+            const start = item.position.y;
+
+            step(fixture, 240);
+
+            expect(item.position.y).toBeGreaterThan(start);
+            expect(item.position.y).toBeGreaterThan(SURFACE + 3);
+            expect(item.removed).toBe(undefined);
+        });
+
+        it('lifts a stack that has already settled on the floor of a pool', () => {
+            const fixture = fixtureOf();
+            const item = drop(fixture, 0.5, SURFACE, 0.5);
+            step(fixture, 5);
+            expect(item.position.y).toBe(SURFACE + OFFSET);
+            expect(item.body.velocity).toEqual({ x: 0, y: 0, z: 0 });
+
+            fillColumn(fixture, 0, 0, SURFACE, SURFACE + 3, 'minecraft:water');
+            const settled = item.position.y;
+            step(fixture, 240);
+
+            expect(item.position.y).toBeGreaterThan(settled);
+        });
+
+        it('still falls through air, and a fire-resistant stack rises in lava', () => {
+            const fixture = entityFixture(new TestEntityWorld(), { itemDefinitions: vanillaItemDefinitions() });
+            const falling = drop(fixture, 0.5, 90, 0.5);
+            fillColumn(fixture, 4, 0, SURFACE, SURFACE + 4, 'minecraft:lava');
+            const netherite = drop(fixture, 4.5, SURFACE + 0.5, 0.5, {
+                stack: { name: 'minecraft:netherite_ingot', count: 1 }
+            });
+            const lavaStart = netherite.position.y;
+
+            const airStart = falling.position.y;
+            step(fixture);
+
+            expect(falling.position.y).toBeLessThan(airStart);
+
+            step(fixture, 239);
+
+            expect(netherite.removed).toBe(undefined);
+            expect(netherite.position.y).toBeGreaterThan(lavaStart);
         });
 
         it('writes nothing about where it is once it has settled', () => {

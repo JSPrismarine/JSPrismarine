@@ -50,9 +50,10 @@ import { PrismarineEntityErrors } from '@jsprismarine/errors/prismarine/entity';
  *
  * A floor, an air block to walk through, a lamp to break and a bed, which is
  * the block Java's `PoiTypes` makes a home and so the one the sleep and
- * shelter goals search for, a ladder and a cobweb to move through, and soul
- * sand, honey and slime, which change how a body moves on them, and hay,
- * which softens a fall. Every solid one is a full cube here.
+ * shelter goals search for, a ladder and a cobweb to move through, water and
+ * lava for fluid movement, and soul sand, honey and slime, which change how a
+ * body moves on them, and hay, which softens a fall. Every solid one is a
+ * full cube here.
  */
 export const FIXTURE_BLOCKS = [
     'minecraft:air',
@@ -61,11 +62,23 @@ export const FIXTURE_BLOCKS = [
     'minecraft:bed',
     'minecraft:ladder',
     'minecraft:web',
+    'minecraft:water',
+    'minecraft:flowing_water',
+    'minecraft:lava',
+    'minecraft:flowing_lava',
     'minecraft:soul_sand',
     'minecraft:honey_block',
     'minecraft:slime',
     'minecraft:hay_block'
 ] as const;
+
+/** Bedrock `liquid_depth` values a flowing liquid or a falling column carries. */
+const LIQUID_DEPTH = {
+    name: 'liquid_depth',
+    type: 'int',
+    values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    defaultValue: 0
+} as const;
 
 /** Java's movement properties of the fixture blocks that change one: speed, jump and bounce. */
 const MOVEMENT_FACTORS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
@@ -118,6 +131,10 @@ export const entityFixturePalette = (): BlockPalette =>
         ],
         ['minecraft:ladder', new BlockStateModel([])],
         ['minecraft:web', new BlockStateModel([])],
+        ['minecraft:water', new BlockStateModel([LIQUID_DEPTH])],
+        ['minecraft:flowing_water', new BlockStateModel([LIQUID_DEPTH])],
+        ['minecraft:lava', new BlockStateModel([LIQUID_DEPTH])],
+        ['minecraft:flowing_lava', new BlockStateModel([LIQUID_DEPTH])],
         ['minecraft:soul_sand', new BlockStateModel([])],
         ['minecraft:honey_block', new BlockStateModel([])],
         ['minecraft:slime', new BlockStateModel([])],
@@ -280,7 +297,11 @@ export const entityFixtureStack = (extra: ExtraEntities = {}): Definitions =>
                         1.5,
                         identifier === 'minecraft:air' ||
                             identifier === 'minecraft:ladder' ||
-                            identifier === 'minecraft:web'
+                            identifier === 'minecraft:web' ||
+                            identifier === 'minecraft:water' ||
+                            identifier === 'minecraft:flowing_water' ||
+                            identifier === 'minecraft:lava' ||
+                            identifier === 'minecraft:flowing_lava'
                     )
                 )
             ])
