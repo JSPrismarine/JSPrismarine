@@ -1,7 +1,7 @@
 import type { TextComponent } from '@jsprismarine/text/component';
 import type { ShownTitle } from '../../../player/presenter/SessionPresenter';
 import { TitleType } from '@jsprismarine/minecraft';
-import SetTitlePacket from '@jsprismarine/protocol/bedrock/packet/SetTitlePacket';
+import type SetTitlePacket from '@jsprismarine/protocol/bedrock/packet/SetTitlePacket';
 import { describe, expect, it } from 'vitest';
 import { titlePacketOf } from './bedrockTitle';
 

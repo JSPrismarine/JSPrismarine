@@ -15,7 +15,6 @@
  * pnpm --filter @jsprismarine/prismarine exec vitest run src/command/host/locate.test.ts
  * ```
  */
-import { toBedrockText } from '@jsprismarine/text/bedrock';
 import { messageTextOf } from '@jsprismarine/text/messageText';
 import { createCommandSource } from '@jsprismarine/commands';
 import type { CommandSource } from '@jsprismarine/commands';

@@ -1,4 +1,3 @@
-import { toBedrockText } from '@jsprismarine/text/bedrock';
 import { messageTextOf } from '@jsprismarine/text/messageText';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

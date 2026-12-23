@@ -5,7 +5,6 @@
  * line a player types changes the world, and a verb asserted on its own would
  * pass even if nothing routed a command to it.
  */
-import { toBedrockText } from '@jsprismarine/text/bedrock';
 import { messageTextOf } from '@jsprismarine/text/messageText';
 import { CommandSyntaxException } from '@jsprismarine/brigadier';
 import { createCommandSource } from '@jsprismarine/commands';

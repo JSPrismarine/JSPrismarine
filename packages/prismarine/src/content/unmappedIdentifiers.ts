@@ -29,7 +29,6 @@ export class UnmappedIdentifierError extends PrismarineContentErrors.UnmappedJav
      * @param unmapped - Every reference that resolved to neither a Bedrock identifier nor a reviewed loss.
      */
     public constructor(public readonly unmapped: readonly ReferencedIdentifier[]) {
-        const first = unmapped[0];
         super({
             count: unmapped.length,
             id: unmapped[0]?.id,
