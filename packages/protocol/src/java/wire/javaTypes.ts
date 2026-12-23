@@ -334,8 +334,7 @@ const readTextPayload = (s: BinaryStream, tag: number, depth = 0, allowNumber = 
 /** A component as the plain data its NBT holds, named field by field so the compiler checks each. */
 const textDataOf = (text: TextComponent): TextData => {
     if (typeof text === 'string') return text;
-    const typed = text as Omit<Exclude<TextComponent, string>, 'extra'>;
-    const { click_event: click, hover_event: hover, ...own } = typed;
+    const { click_event: click, hover_event: hover, ...own } = text;
     const args = 'translate' in text ? text.with : undefined;
     const extra = 'extra' in text ? text.extra : undefined;
     return {
