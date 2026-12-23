@@ -212,6 +212,45 @@ describe('parseTextComponent rich events and content types', () => {
         expect(plainTextOf({ selector: '@p' })).toBe('@p');
         expect(plainTextOf({ nbt: { path: 'Items[0].id' } })).toBe('Items[0].id');
     });
+
+    it('refuses minecraft:custom params that is not a list', () => {
+        expect(() =>
+            parseTextComponent({
+                text: 'x',
+                click_event: { action: 'minecraft:custom', customAction: 'msg', params: 'hello' }
+            })
+        ).toThrow('component.click_event.params');
+    });
+
+    it('refuses a show_item tag that is not an NBT compound', () => {
+        expect(() =>
+            parseTextComponent({
+                text: 'x',
+                hover_event: { action: 'show_item', value: { id: 'minecraft:diamond', tag: 7 } }
+            })
+        ).toThrow('component.hover_event.value.tag');
+    });
+
+    it('refuses an nbt block that is not a list of numbers', () => {
+        expect(() => parseTextComponent({ nbt: { block: ['not', 'numbers'], path: 'Items[0].id' } })).toThrow(
+            'component.nbt.block'
+        );
+    });
+
+    it('refuses a show_item count that is not a whole number', () => {
+        expect(() =>
+            parseTextComponent({
+                text: 'x',
+                hover_event: { action: 'show_item', value: { id: 'minecraft:diamond', count: 1.5 } }
+            })
+        ).toThrow('component.hover_event.value.count');
+    });
+
+    it('refuses an nbt interpret that is not a boolean', () => {
+        expect(() => parseTextComponent({ nbt: { path: 'Items[0].id', interpret: 'yes' } })).toThrow(
+            'component.nbt.interpret'
+        );
+    });
 });
 
 describe('builders', () => {
