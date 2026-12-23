@@ -40,8 +40,6 @@ const Tag = {
     PreviousLogNumber: 9
 } as const;
 
-type Tag = (typeof Tag)[keyof typeof Tag];
-
 export const encodeVersionEdit = (edit: VersionEdit): Buffer => {
     const writer = new ByteWriter(256);
 

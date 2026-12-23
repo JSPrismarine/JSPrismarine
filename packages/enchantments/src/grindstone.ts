@@ -47,7 +47,7 @@ const cursesOf = (registry: EnchantmentRegistry, stack: ItemStack): Map<string, 
  * @javaSource GrindstoneMenu.removeNonCursesFrom
  */
 const removeNonCurses = (
-    registry: EnchantmentRegistry,
+    _registry: EnchantmentRegistry,
     stack: ItemStack,
     curses: ReadonlyMap<string, number>,
     ops: ItemStackOps
