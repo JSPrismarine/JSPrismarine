@@ -1,0 +1,7 @@
+{
+    "name": "JSPrismarine",
+    "user": "ubuntu",
+    "baseInstall": "bash .cursor/base-install.sh",
+    "install": "bash .cursor/install.sh",
+    "start": "bash .cursor/start.sh"
+}

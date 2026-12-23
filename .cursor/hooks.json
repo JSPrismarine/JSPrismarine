@@ -1,0 +1,18 @@
+{
+    "version": 1,
+    "hooks": {
+        "preToolUse": [
+            {
+                "command": "sh \"$(git rev-parse --show-toplevel)/scripts/agent-lint-gate.sh\"",
+                "timeout": 300,
+                "matcher": "Shell"
+            }
+        ],
+        "stop": [
+            {
+                "command": "sh \"$(git rev-parse --show-toplevel)/scripts/agent-lint-gate.sh\"",
+                "timeout": 300
+            }
+        ]
+    }
+}

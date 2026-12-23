@@ -1,0 +1,5 @@
+---
+alwaysApply: true
+---
+
+Read `AGENTS.md` before you edit, and read `CONTRIBUTING.md` for contribution and pull request rules. Project skills live in `.agents/skills/`. When a skill's description matches the task, read its `SKILL.md` and follow it.

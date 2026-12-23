@@ -24,6 +24,7 @@ const progress = resolve(dirname(fileURLToPath(import.meta.url)), '.test/progres
 const reporters = !ci ? ['verbose'] : [minimal, progress, 'github-actions', 'junit', 'json'];
 const exclude = [
     '.claude/**/*.*',
+    '.cursor/**/*.*',
     '.changeset/**/*.*',
     '.github/**/*.*',
     '.husky/**/*.*',
