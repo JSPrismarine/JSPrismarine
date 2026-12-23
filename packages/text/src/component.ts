@@ -145,5 +145,5 @@ export const styled = (component: TextComponent, style: Partial<TextStyle>): Tex
         };
         return next;
     };
-    return applyStyle(component);
+    return applyStyle(typeof component === 'string' ? { text: component } : component);
 };

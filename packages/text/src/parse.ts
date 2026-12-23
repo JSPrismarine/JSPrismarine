@@ -177,4 +177,12 @@ export const parseTextComponent = (value: unknown, path = 'component'): TextComp
  * @throws {TypeError} When the JSON is malformed or a field is missing, unknown or one a Java
  *   client would refuse, naming the path to it.
  */
-export const parse = (json: string, path = 'component'): TextComponent => parseTextComponent(JSON.parse(json), path);
+export const parse = (json: string, path = 'component'): TextComponent => {
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(json);
+    } catch {
+        throw invalid(path, 'well-formed JSON');
+    }
+    return parseTextComponent(parsed, path);
+};
