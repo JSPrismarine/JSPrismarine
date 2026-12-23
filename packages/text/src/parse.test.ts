@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseTextComponent } from './parse';
+import { literal, styled, translated } from './component';
+import { parse, parseTextComponent } from './parse';
 
 const click = (click_event: unknown) => () => parseTextComponent({ text: 'x', click_event });
 
@@ -71,5 +72,48 @@ describe('parseTextComponent', () => {
         nested.extra.push(nested);
 
         expect(() => parseTextComponent(nested)).toThrow('levels deep');
+    });
+
+    it('parses a JSON string into a component', () => {
+        expect(parse('{ "text": "hello" }')).toEqual({ text: 'hello' });
+        expect(parse('{ "translate": "chat.type.text", "with": ["Steve"] }')).toEqual({
+            translate: 'chat.type.text',
+            with: ['Steve']
+        });
+    });
+
+    it('names the path to a bad field in JSON', () => {
+        expect(() => parse('{ "text": "x", "size": "red" }')).toThrow('component.size');
+    });
+
+    it('refuses malformed JSON', () => {
+        expect(() => parse('{ not json }')).toThrow();
+    });
+});
+
+describe('builders', () => {
+    it('literal makes a text component', () => {
+        expect(literal('hello')).toEqual({ text: 'hello' });
+    });
+
+    it('translated makes a translation component', () => {
+        expect(translated('chat.type.text')).toEqual({ translate: 'chat.type.text' });
+        expect(translated('chat.type.text', literal('Steve'))).toEqual({
+            translate: 'chat.type.text',
+            with: [{ text: 'Steve' }]
+        });
+    });
+
+    it('styled merges style into a component and its extra', () => {
+        const component = literal('hello');
+        const styledComponent = styled(component, { color: 'red', bold: true });
+        expect(styledComponent).toEqual({ text: 'hello', color: 'red', bold: true });
+
+        const withExtra = styled({ text: 'a', extra: [{ text: 'b' }] }, { italic: true });
+        expect(withExtra).toEqual({
+            text: 'a',
+            italic: true,
+            extra: [{ text: 'b', italic: true }]
+        });
     });
 });

@@ -116,3 +116,34 @@ export const plainTextOf = (
     const own = 'translate' in component ? translate(component) : component.text;
     return own + (component.extra ?? []).map((part) => plainTextOf(part, translate)).join('');
 };
+
+/** A literal text component. */
+export const literal = (content: string): LiteralText => ({ text: content });
+
+/**
+ * A translated text component.
+ * @param key - The translation key each client looks up.
+ * @param args - The parts that fill the translation's placeholders, in order.
+ */
+export const translated = (key: string, ...args: readonly TextComponent[]): TranslatedText =>
+    args.length === 0 ? { translate: key } : { translate: key, with: args };
+
+/**
+ * Applies a style to a component, merging it into the component's own style fields and into each
+ * part of `extra`.
+ * @param component - The component.
+ * @param style - The style to apply.
+ * @returns A copy with the style merged in.
+ */
+export const styled = (component: TextComponent, style: Partial<TextStyle>): TextComponent => {
+    const applyStyle = (part: TextComponent): TextComponent => {
+        if (typeof part === 'string') return part;
+        const merged = { ...part, ...style };
+        const next = {
+            ...merged,
+            ...(part.extra === undefined ? {} : { extra: part.extra.map(applyStyle) })
+        };
+        return next;
+    };
+    return applyStyle(component);
+};

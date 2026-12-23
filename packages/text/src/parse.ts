@@ -168,3 +168,13 @@ const componentOf = (value: unknown, path: string, depth: number): TextComponent
  *   path to it.
  */
 export const parseTextComponent = (value: unknown, path = 'component'): TextComponent => componentOf(value, path, 0);
+
+/**
+ * Reads a text component from a JSON string, such as one an addon holds or a client sent.
+ * @param json - The JSON text.
+ * @param path - What errors call the component.
+ * @returns A copy holding only the fields a client reads.
+ * @throws {TypeError} When the JSON is malformed or a field is missing, unknown or one a Java
+ *   client would refuse, naming the path to it.
+ */
+export const parse = (json: string, path = 'component'): TextComponent => parseTextComponent(JSON.parse(json), path);

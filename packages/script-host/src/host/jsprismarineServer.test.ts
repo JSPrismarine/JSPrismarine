@@ -95,7 +95,8 @@ const recordingHost = () => {
         sendText: record('sendText', () => undefined),
         broadcastText: record('broadcastText', () => undefined),
         textToBedrock: record('textToBedrock', () => JSON.stringify({ rawtext: [{ text: 'hi' }] })),
-        textFromBedrock: record('textFromBedrock', () => JSON.stringify({ text: 'hi', color: 'red' }))
+        textFromBedrock: record('textFromBedrock', () => JSON.stringify({ text: 'hi', color: 'red' })),
+        textParse: record('textParse', (json) => json)
     } satisfies Record<(typeof JSPRISMARINE_HOST_FUNCTIONS)[number], unknown>;
     const placeholdersHost = {
         register: record('register', () => 3),
@@ -338,6 +339,34 @@ describe('@jsprismarine/server', () => {
         const { playerIdentity: _playerIdentity, ...without } = host;
 
         expect('players' in namespaceOf(without)).toBe(false);
+    });
+
+    it('forwards text calls to the host and gives builders and a JSON parser', () => {
+        const { host, calls } = recordingHost();
+        const text = namespaceOf(host).text as any;
+
+        expect(typeof text.send).toBe('function');
+        expect(typeof text.broadcast).toBe('function');
+        expect(typeof text.toBedrock).toBe('function');
+        expect(typeof text.fromBedrock).toBe('function');
+        expect(typeof text.parse).toBe('function');
+        expect(typeof text.literal).toBe('function');
+        expect(typeof text.translated).toBe('function');
+        expect(typeof text.styled).toBe('function');
+
+        expect(text.literal('hi')).toEqual({ text: 'hi' });
+        expect(text.translated('key')).toEqual({ translate: 'key' });
+        expect(text.translated('key', text.literal('a'))).toEqual({ translate: 'key', with: [{ text: 'a' }] });
+        expect(text.styled({ text: 'a', extra: [{ text: 'b' }] }, { color: 'red' })).toEqual({
+            text: 'a',
+            color: 'red',
+            extra: [{ text: 'b', color: 'red' }]
+        });
+
+        expect(text.parse('{ "text": "hi" }')).toEqual({ text: 'hi' });
+        const parseCall = calls.find(([name]) => name === 'textParse');
+        expect(parseCall).toBeDefined();
+        expect(parseCall![1]).toBe('{ "text": "hi" }');
     });
 
     it('leaves levels out of a namespace whose host has no level functions', () => {
