@@ -74,44 +74,35 @@ describe("PlayerSession's player", () => {
     describe('setPosition', () => {
         it('broadcasts the new rotation with the position', async () => {
             const { session, world } = fakePlayer();
-            const rotations: Array<[number, number, number]> = [];
-            vi.spyOn(world, 'broadcastMove').mockImplementation(async (entity) => {
-                rotations.push([entity.pitch, entity.yaw, entity.headYaw]);
-            });
+            const broadcastMove = vi.spyOn(world, 'broadcastMove');
 
             await session.setPlayerPosition(
                 { position: new Vector3(1, 64, 0), pitch: 17, yaw: 123, headYaw: 120 },
                 false
             );
 
-            expect(rotations).toStrictEqual([[17, 123, 120]]);
+            expect(broadcastMove.mock.calls.map(([e]) => [e.pitch, e.yaw, e.headYaw])).toEqual([[17, 123, 120]]);
         });
 
         it('tells observers to snap to a teleport or a respawn but not to a step', async () => {
             const { session, world } = fakePlayer();
-            const snaps: boolean[] = [];
-            vi.spyOn(world, 'broadcastMove').mockImplementation(async (_entity, teleport) => {
-                snaps.push(teleport ?? false);
-            });
+            const broadcastMove = vi.spyOn(world, 'broadcastMove');
 
             await session.setPlayerPosition({ position: new Vector3(1, 64, 0) }, false);
             await session.setPlayerPosition({ position: new Vector3(90, 64, 0), type: 'teleport' }, false);
             await session.setPlayerPosition({ position: new Vector3(0, 64, 0), type: 'respawn' }, false);
 
-            expect(snaps).toStrictEqual([false, true, true]);
+            expect(broadcastMove.mock.calls.map(([, t]) => t ?? false)).toStrictEqual([false, true, true]);
         });
 
         it('treats the entity teleport option as a teleport', async () => {
             const { session, world } = fakePlayer();
-            const snaps: boolean[] = [];
-            vi.spyOn(world, 'broadcastMove').mockImplementation(async (_entity, teleport) => {
-                snaps.push(teleport ?? false);
-            });
-            const sendMove = vi.spyOn(session, 'sendMove').mockResolvedValue();
+            const broadcastMove = vi.spyOn(world, 'broadcastMove');
+            const sendMove = vi.spyOn(session, 'sendMove');
 
             await session.setPlayerPosition({ position: new Vector3(90, 64, 0), type: 'teleport' });
 
-            expect(snaps).toStrictEqual([true]);
+            expect(broadcastMove.mock.calls.map(([, t]) => t ?? false)).toStrictEqual([true]);
             expect(sendMove).toHaveBeenCalledWith(session.shown(), 'teleport');
         });
     });
