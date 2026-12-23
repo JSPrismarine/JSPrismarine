@@ -83,28 +83,56 @@ const x = (time: number) => {
 };
 
 /**
- * The rules inside the domain, each with whether it carries its label: a rule close to the last labeled one draws its line only, since runner
- * CPUs change often and labels a few pixels apart overlap. Every rule keeps its tooltip.
+ * The rules inside the domain, in time order. They draw lines only, with no text of their own:
+ * runner CPUs change often enough that labels a few pixels apart overlap into a stripe, and the
+ * page's introduction already says what a yellow rule means. Every rule keeps its tooltip.
  */
-const labeledRules = computed(() => {
-    let last = Number.NEGATIVE_INFINITY;
-    return (
-        [...props.rules]
-            .sort((left, right) => left.time - right.time)
-            // A rule outside the domain belongs to runs this chart does not draw. It is judged by its
-            // time, since a domain of one run places every time in the middle of the plot.
-            .filter((rule) => rule.time >= props.domain[0] && rule.time <= props.domain[1])
-            .map((rule) => ({ ...rule, at: x(rule.time) }))
-            .map((rule) => {
-                const labeled = rule.at - last >= 10;
-                if (labeled) last = rule.at;
-                return { ...rule, labeled };
-            })
-    );
-});
+const rulesInDomain = computed(() =>
+    [...props.rules]
+        .sort((left, right) => left.time - right.time)
+        // A rule outside the domain belongs to runs this chart does not draw. It is judged by its
+        // time, since a domain of one run places every time in the middle of the plot.
+        .filter((rule) => rule.time >= props.domain[0] && rule.time <= props.domain[1])
+        .map((rule) => ({ ...rule, at: x(rule.time) }))
+);
 
 const tick = (value: number) =>
     props.scale === 'log' ? `${value < 1 ? `1/${1 / value}` : value}×` : props.format(value);
+
+/** The last point a line drew, whose mark shows the current value rather than every run. */
+const lastPoint = (line: ChartLine) => line.segments.at(-1)?.at(-1) ?? null;
+/** A line's current value in the chart's format, for its legend entry. */
+const latestLabel = (line: ChartLine) => {
+    const point = lastPoint(line);
+    return point === null ? '' : props.format(point.value);
+};
+
+const DAY_MS = 86_400_000;
+const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10);
+
+/**
+ * Date labels under the plot, about one a week and at most seven, so a month of runs reads its
+ * dates without crowding. The first and last always show; a label that repeats its neighbour on
+ * a short span is dropped.
+ */
+const dateTicks = computed(() => {
+    const [start, end] = props.domain;
+    if (end <= start) return [{ at: 50, label: isoDay(start) }];
+    const intervals = Math.min(6, Math.max(1, Math.round((end - start) / (7 * DAY_MS))));
+    const ticks = Array.from({ length: intervals + 1 }, (_, index) => {
+        const time = start + ((end - start) * index) / intervals;
+        return { at: x(time), label: isoDay(time) };
+    });
+    // A span inside one UTC day has one date to show: either endpoint would carry it, so it
+    // sits centered instead of repeating at both ends.
+    if (ticks.every((tick) => tick.label === ticks[0]!.label)) return [{ at: 50, label: ticks[0]!.label }];
+    return ticks.filter(
+        (tick, index) =>
+            index === 0 ||
+            index === ticks.length - 1 ||
+            (tick.label !== ticks[index - 1]!.label && tick.label !== ticks[index + 1]!.label)
+    );
+});
 const polyline = (segment: readonly ChartPoint[]) =>
     segment.map((point) => `${x(point.time)},${100 - y(point.value)}`).join(' ');
 </script>
@@ -114,6 +142,7 @@ const polyline = (segment: readonly ChartPoint[]) =>
         <ul class="hist-key">
             <li v-for="line in lines" :key="line.key" :class="[`is-${line.server}`, { 'is-dashed': line.dashed }]">
                 <i aria-hidden="true"></i>{{ line.label }}
+                <span v-if="latestLabel(line)" class="hist-latest">{{ latestLabel(line) }}</span>
             </li>
             <li v-if="reference" :class="[`is-${reference.server}`, 'is-reference']">
                 <i aria-hidden="true"></i>{{ reference.label }}
@@ -131,13 +160,12 @@ const polyline = (segment: readonly ChartPoint[]) =>
             </div>
             <div class="hist-area">
                 <span
-                    v-for="rule in labeledRules"
+                    v-for="rule in rulesInDomain"
                     :key="rule.time"
                     class="hist-rule"
                     :style="{ left: `${rule.at}%`, '--tip-x': rule.at }"
                     :data-tip="rule.tip"
-                    ><b v-if="rule.labeled">{{ rule.label }}</b></span
-                >
+                ></span>
                 <span
                     v-if="reference"
                     :class="`is-${reference.server}`"
@@ -166,11 +194,28 @@ const polyline = (segment: readonly ChartPoint[]) =>
                                 '--tip-x': x(point.time)
                             }"
                             :data-tip="point.tip"
-                            ><i class="hist-point" :class="`is-${line.server}`"></i
+                            ><i
+                                v-if="point === lastPoint(line) || segment.length === 1"
+                                class="hist-point"
+                                :class="`is-${line.server}`"
+                            ></i
                         ></span>
                     </template>
                 </template>
             </div>
+        </div>
+        <div class="hist-dates" aria-hidden="true">
+            <span
+                v-for="(tick, index) in dateTicks"
+                :key="`${tick.label}-${index}`"
+                :style="{ left: `${tick.at}%` }"
+                :class="{
+                    'is-first': index === 0 && dateTicks.length > 1,
+                    'is-last': index === dateTicks.length - 1 && index > 0,
+                    'is-mid': index > 0 && index < dateTicks.length - 1
+                }"
+                ><time :datetime="tick.label">{{ tick.label }}</time></span
+            >
         </div>
     </figure>
 </template>
@@ -179,6 +224,7 @@ const polyline = (segment: readonly ChartPoint[]) =>
 .hist-chart {
     display: grid;
     gap: 8px;
+    min-width: 0;
     margin: 0;
 }
 
@@ -195,7 +241,8 @@ const polyline = (segment: readonly ChartPoint[]) =>
 
 .hist-key li {
     display: inline-flex;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 4px 8px;
     align-items: center;
     margin: 0;
 }
@@ -212,12 +259,20 @@ const polyline = (segment: readonly ChartPoint[]) =>
     border-top-style: dashed;
 }
 
+/* Each line's latest value rides in its legend entry, in the label mono, so the current figure
+   reads without pointing at the last mark. */
+.hist-latest {
+    font: 400 var(--jsp-label-size) var(--vp-font-family-mono);
+    color: var(--jsp-mint);
+    font-variant-numeric: tabular-nums;
+}
+
 .hist-plot {
     position: relative;
     height: var(--hist-height, 168px);
     margin-left: var(--hist-gutter, 68px);
     background: var(--jsp-deep);
-    border-radius: 4px;
+    border-radius: var(--jsp-radius-control);
 }
 
 /* Inset so a mark at either end or edge stays inside the plot. */
@@ -237,7 +292,7 @@ const polyline = (segment: readonly ChartPoint[]) =>
     right: 0;
     left: 0;
     height: 0;
-    border-top: 1px solid color-mix(in srgb, var(--jsp-track) 60%, transparent);
+    border-top: 1px solid color-mix(in srgb, var(--jsp-mint) 22%, transparent);
 }
 
 .hist-ticks > .is-one {
@@ -247,7 +302,7 @@ const polyline = (segment: readonly ChartPoint[]) =>
 .hist-ticks span span {
     position: absolute;
     right: calc(100% + 8px);
-    font: 12px/1 var(--vp-font-family-mono);
+    font: var(--jsp-label-size)/1 var(--vp-font-family-mono);
     color: var(--jsp-mint);
     white-space: nowrap;
     transform: translateY(-50%);
@@ -274,6 +329,12 @@ polyline.is-dashed {
     stroke-dasharray: 5 4;
 }
 
+/* JSPrismarine is the series the page is about, so its line carries the extra weight. */
+polyline.is-jsprismarine-nethernet,
+polyline.is-jsprismarine-raknet {
+    stroke-width: 2.5px;
+}
+
 .hist-reference {
     position: absolute;
     right: 0;
@@ -298,15 +359,70 @@ polyline.is-dashed {
     bottom: 0;
     left: 5.25px;
     content: '';
-    border-left: 1.5px dashed var(--jsp-warning);
+    border-left: 1px dashed color-mix(in srgb, var(--jsp-warning) 60%, transparent);
 }
 
-.hist-rule b {
+/* Dates under the plot, over the same gutter and inset as the marks, so a label sits under its
+   moment. The inset is a margin on each side, which the labels' percentages resolve against
+   exactly as the marks' percentages resolve against the plot area. The first and last labels
+   align to the plot edges instead of centering past them. */
+.hist-dates {
+    position: relative;
+    height: 1.4em;
+    margin-left: calc(var(--hist-gutter, 68px) + 10px);
+    margin-right: 10px;
+    font: var(--jsp-label-size)/1.4 var(--vp-font-family-mono);
+    color: var(--jsp-mint);
+}
+
+.hist-dates > span {
     position: absolute;
-    top: 2px;
-    left: 10px;
-    font: 700 11px/1 var(--vp-font-family-mono);
-    color: var(--jsp-warning);
+    white-space: nowrap;
+    transform: translateX(-50%);
+}
+
+.hist-dates > .is-first {
+    transform: none;
+}
+
+.hist-dates > .is-last {
+    transform: translateX(-100%);
+}
+
+/* A panel too narrow for every weekly label keeps its end dates, which anchor the axis; the
+   middle labels would overlap each other and the ends. Between the two widths below, every
+   other interior label drops instead, doubling their spacing: a ten-character date is about
+   78px wide at the label size, so seven labels need roughly 104px of spacing each, which the
+   dates box (the panel less the gutter and insets) only reaches past an 820px panel. */
+@container (max-width: 820px) {
+    .hist-dates > span:nth-child(even):not(.is-last) {
+        display: none;
+    }
+
+    /* With an even label count the last kept interior label would sit one spacing before the
+       end date, so it drops too and the final gap doubles like the others. */
+    .hist-dates > span:nth-of-type(n + 5):nth-last-child(2) {
+        display: none;
+    }
+}
+
+@container (max-width: 560px) {
+    .hist-dates > .is-mid {
+        display: none;
+    }
+}
+
+/* Two dates need about 164px of dates box (78px each at the label size, plus a gap), which a
+   panel under roughly 280px does not have once the gutter and insets come off. There the end
+   dates stagger onto two lines instead of overlapping, each keeping its edge. */
+@container (max-width: 300px) {
+    .hist-dates {
+        height: 2.8em;
+    }
+
+    .hist-dates > .is-last {
+        top: 1.4em;
+    }
 }
 
 /* Each mark sits in a hit target wider than itself, which also carries the tooltip. */
@@ -319,9 +435,12 @@ polyline.is-dashed {
     margin: 0 0 -12px -12px;
 }
 
+/* Only the latest point of each line is drawn, plus any point alone in its segment (a one-point
+   segment draws no line, so its mark is the measurement). The runs behind them stay readable as
+   the line alone, and their hover targets still name each one. */
 .hist-point {
-    width: 10px;
-    height: 10px;
+    width: 12px;
+    height: 12px;
     background: var(--bench-color);
     outline: 1.5px solid var(--jsp-deep);
 }
@@ -353,7 +472,7 @@ polyline.is-dashed {
     width: max-content;
     max-width: min(240px, 70vw);
     padding: 6px 9px;
-    font: 12px/1.4 var(--vp-font-family-mono);
+    font: var(--jsp-label-size)/1.4 var(--vp-font-family-mono);
     color: var(--jsp-cream);
     white-space: pre-line;
     pointer-events: none;
@@ -364,7 +483,7 @@ polyline.is-dashed {
 }
 
 .hist-rule::after {
-    top: 22px;
+    top: 2px;
     bottom: auto;
 }
 
