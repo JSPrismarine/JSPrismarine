@@ -1,5 +1,13 @@
 # @jsprismarine/java-packs
 
+## 0.30.0
+
+### Patch Changes
+
+- [#4404](https://github.com/JSPrismarine/JSPrismarine/pull/4404) [`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+- Updated dependencies [[`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1)]:
+  - @jsprismarine/packs@0.30.0
+
 ## 0.29.2
 
 ### Patch Changes

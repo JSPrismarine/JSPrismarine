@@ -1,5 +1,19 @@
 # @jsprismarine/entities
 
+## 0.30.0
+
+### Patch Changes
+
+- [#4404](https://github.com/JSPrismarine/JSPrismarine/pull/4404) [`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4411](https://github.com/JSPrismarine/JSPrismarine/pull/4411) [`165fbbe`](https://github.com/JSPrismarine/JSPrismarine/commit/165fbbec1b04ada7c1b783a1e69324b23ca9b6a3) Thanks [@filiphsps](https://github.com/filiphsps)! - Send a Java client a painting's variant as entity data, so it draws the picture the server chose instead of the first variant of its registry. The painting overlay now carries `jsprismarine:painting`, so the picture is saved and replicated with the entity.
+- Updated dependencies [[`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1), [`9b99b2d`](https://github.com/JSPrismarine/JSPrismarine/commit/9b99b2d20eb101ce915d3a7946e24113ca96ba30), [`6678dd7`](https://github.com/JSPrismarine/JSPrismarine/commit/6678dd780052807929fa7f0e046b7a995193f1db)]:
+  - @jsprismarine/content@0.30.0
+  - @jsprismarine/errors@0.30.0
+  - @jsprismarine/mapping@0.30.0
+  - @jsprismarine/molang@0.30.0
+  - @jsprismarine/packs@0.30.0
+
 ## 0.29.2
 
 ### Patch Changes

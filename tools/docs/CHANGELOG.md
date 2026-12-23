@@ -1,5 +1,17 @@
 # @jsprismarine/docs
 
+## 0.30.0
+
+### Patch Changes
+
+- [#4417](https://github.com/JSPrismarine/JSPrismarine/pull/4417) [`846a9f5`](https://github.com/JSPrismarine/JSPrismarine/commit/846a9f5cd8b24d74b878ba23c45756fd414c6d3f) Thanks [@filiphsps](https://github.com/filiphsps)! - Redraw the benchmark history charts: lines without per-run marks, latest values in the legend, weekly dates, and labels at the brand label size.
+
+- [#4404](https://github.com/JSPrismarine/JSPrismarine/pull/4404) [`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4416](https://github.com/JSPrismarine/JSPrismarine/pull/4416) [`ff58954`](https://github.com/JSPrismarine/JSPrismarine/commit/ff58954e71a278adc358713e790930b1d1fa8ba5) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency markdown-it to v15.2.1
+
+- [#4415](https://github.com/JSPrismarine/JSPrismarine/pull/4415) [`179ad29`](https://github.com/JSPrismarine/JSPrismarine/commit/179ad290de56357cd9e01a9b20b695a9b39e599c) Thanks [@filiphsps](https://github.com/filiphsps)! - Show how long ago the latest benchmark run was, beside its date on the benchmarks page.
+
 ## 0.29.2
 
 ### Patch Changes

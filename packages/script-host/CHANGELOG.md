@@ -1,5 +1,21 @@
 # @jsprismarine/script-host
 
+## 0.30.0
+
+### Patch Changes
+
+- [#4391](https://github.com/JSPrismarine/JSPrismarine/pull/4391) [`3ae3373`](https://github.com/JSPrismarine/JSPrismarine/commit/3ae33731c275850a5626c47aca72b456af9f8c8a) Thanks [@filiphsps](https://github.com/filiphsps)! - Take a script's boss bars off a player's screen when the player moves to another level. A bar shown with `bossBars.show`, such as the TPS Bar addon's, stayed there without updating, since only a disconnect took it down.
+
+- [#4404](https://github.com/JSPrismarine/JSPrismarine/pull/4404) [`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4393](https://github.com/JSPrismarine/JSPrismarine/pull/4393) [`9b99b2d`](https://github.com/JSPrismarine/JSPrismarine/commit/9b99b2d20eb101ce915d3a7946e24113ca96ba30) Thanks [@filiphsps](https://github.com/filiphsps)! - Add Java Edition text components with click and hover events, Bedrock conversion, an addon `text` module, and a clickable `/help` proof of concept.
+
+- [`d5caf35`](https://github.com/JSPrismarine/JSPrismarine/commit/d5caf3577e71f1fbccb91b73bbd18ac718965dc5) Thanks [@filiphsps](https://github.com/filiphsps)! - Add `text.parse` for JSON components and builders (`literal`, `translated`, `styled`) to `@jsprismarine/text`, and wire them into the addon `text` module alongside a `text.parse` host function.
+- Updated dependencies [[`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1), [`1595597`](https://github.com/JSPrismarine/JSPrismarine/commit/1595597b51a605cc96aab54784eaf098a7e0e8da), [`9b99b2d`](https://github.com/JSPrismarine/JSPrismarine/commit/9b99b2d20eb101ce915d3a7946e24113ca96ba30), [`d5caf35`](https://github.com/JSPrismarine/JSPrismarine/commit/d5caf3577e71f1fbccb91b73bbd18ac718965dc5), [`6678dd7`](https://github.com/JSPrismarine/JSPrismarine/commit/6678dd780052807929fa7f0e046b7a995193f1db)]:
+  - @jsprismarine/errors@0.30.0
+  - @jsprismarine/native-library@0.30.0
+  - @jsprismarine/text@0.30.0
+
 ## 0.29.2
 
 ### Patch Changes

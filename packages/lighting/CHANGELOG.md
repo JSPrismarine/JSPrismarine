@@ -1,5 +1,15 @@
 # @jsprismarine/lighting
 
+## 0.30.0
+
+### Patch Changes
+
+- [#4404](https://github.com/JSPrismarine/JSPrismarine/pull/4404) [`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4380](https://github.com/JSPrismarine/JSPrismarine/pull/4380) [`bd0e48b`](https://github.com/JSPrismarine/JSPrismarine/commit/bd0e48b5f01b3d1b9dc856b0abb659a6bae918c1) Thanks [@filiphsps](https://github.com/filiphsps)! - Compute and adopt chunk first light in generation workers instead of scanning generated chunks on the server thread.
+- Updated dependencies [[`d4f90c8`](https://github.com/JSPrismarine/JSPrismarine/commit/d4f90c8105d4c047ff4f8f288635e1543a11e0c1), [`9b99b2d`](https://github.com/JSPrismarine/JSPrismarine/commit/9b99b2d20eb101ce915d3a7946e24113ca96ba30), [`6678dd7`](https://github.com/JSPrismarine/JSPrismarine/commit/6678dd780052807929fa7f0e046b7a995193f1db)]:
+  - @jsprismarine/errors@0.30.0
+
 ## 0.29.2
 
 ### Patch Changes

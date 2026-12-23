@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/native-network",
-    "version": "0.29.2",
+    "version": "0.30.0",
     "description": "Networking in native code for JSPrismarine: WebRTC peer connections on libdatachannel, a UDP port RakNet shares with NetherNet, and Java Edition's AES-CFB8 cipher",
     "sideEffects": false,
     "publishConfig": {
