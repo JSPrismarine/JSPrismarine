@@ -28,6 +28,7 @@
 import { buildBedrockSections, isBedrockSectionsInput, sectionBuffers } from './bedrockSections';
 import { chunkLightBuffers } from '@jsprismarine/lighting/firstLight';
 import type { GenerationResult, GenerationTask, WorkerPipeline } from '@jsprismarine/chunkgen';
+import type { ReusableInput } from '@jsprismarine/chunkgen/reusableInput';
 
 import type { PipelineKey, TerrainTaskInput } from './DataDrivenGenerator';
 import { DataDrivenGenerator, isPersistentTerrainCacheRequest, isPipelineKey } from './DataDrivenGenerator';
@@ -82,8 +83,13 @@ export interface ChunkPipelineSetup {
 export interface ChunkTaskInput extends PipelineKey {
     /** The world seed as a decimal string, because a `bigint` does not survive every clone. */
     readonly seed: string;
-    /** Block-light properties for the dimension, when the world supplied them. */
-    readonly light?: WorkerLightTable;
+    /**
+     * Block-light properties for the dimension, when the world supplied them.
+     *
+     * The server wraps the table so a generation host keeps it after the first task. A worker
+     * always receives the table itself.
+     */
+    readonly light?: WorkerLightTable | ReusableInput;
 }
 
 /** Candidates a stable owner shard should build before a chunk task begins. */
@@ -304,6 +310,8 @@ export const createGenerationPipeline = (setup: unknown): WorkerPipeline => {
     if (!isSetup(setup)) throw new PrismarineGenerationErrors.WorkerWithoutRegistryBundle();
 
     const registries = readRegistryBundle(setup.registryBundle, setup.sharedClimateParameters);
+    /** The revision of the light table this worker last installed, by dimension. */
+    const installedLight = new Map<string, number>();
     const generator = new DataDrivenGenerator({
         registries,
         ...(setup.sharedClimateParameters === undefined
@@ -330,8 +338,17 @@ export const createGenerationPipeline = (setup: unknown): WorkerPipeline => {
         // library; the server benchmark fails a run whose generation fell back to TypeScript.
         nativeKernel: nativeWorldgen() !== undefined,
         async run(task: GenerationTask): Promise<GenerationResult> {
-            if (isChunkInput(task.input) && task.input.light !== undefined) {
-                generator.useLightProperties(task.input.dimension.id, workerGeneratorLightOf(task.input.light));
+            if (isChunkInput(task.input) && isWorkerLightTable(task.input.light)) {
+                const dimensionId = task.input.dimension.id;
+                // A worker thread receives a clone of the table on every task, so identity cannot
+                // say whether the properties changed. The revision can. A table with no revision
+                // rebuilds every task, which is what producers did before the field existed.
+                const revision = task.input.light.revision;
+                if (revision === undefined || installedLight.get(dimensionId) !== revision) {
+                    generator.useLightProperties(dimensionId, workerGeneratorLightOf(task.input.light));
+                    if (revision === undefined) installedLight.delete(dimensionId);
+                    else installedLight.set(dimensionId, revision);
+                }
             }
 
             if (task.status === 'structure_starts') {

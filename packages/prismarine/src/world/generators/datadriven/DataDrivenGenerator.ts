@@ -84,6 +84,7 @@ import type { BiomeCellMemo } from '@jsprismarine/worldgen/biome/BiomeSource';
 
 import { UNKNOWN_RUNTIME_ID } from '@jsprismarine/protocol';
 import { BlockRuntimeIds } from '../../../block/state/BlockRuntimeIds';
+import { BlockStateSchemas } from '../../../block/state/BlockStateSchema';
 import BlockStorage from '../../chunk/BlockStorage';
 import Chunk from '../../chunk/Chunk';
 import { ChunkBiomes } from '../../chunk/ChunkBiomes';
@@ -998,6 +999,10 @@ export class DataDrivenGenerator implements Generator {
     private readonly light = new Map<string, GeneratorLight>();
     /** Worker-cloned block-light tables, rebuilt when a dimension supplies new properties. */
     private readonly workerLightTables = new Map<string, WorkerLightTable>();
+    /** Which build of each dimension's worker light table is current. */
+    private readonly workerLightRevisions = new Map<string, number>();
+    /** The block-catalog revision each cached worker light table was built from. */
+    private readonly workerLightCatalogRevisions = new Map<string, number>();
 
     /** The save's stored chunks per dimension, as the provider last handed them over. */
     private readonly storedChunks = new Map<string, StoredChunkReader>();
@@ -1514,6 +1519,8 @@ export class DataDrivenGenerator implements Generator {
     public useLightProperties(dimensionId: string, light: GeneratorLight): void {
         this.light.set(dimensionId, light);
         this.workerLightTables.delete(dimensionId);
+        this.workerLightCatalogRevisions.delete(dimensionId);
+        this.workerLightRevisions.set(dimensionId, (this.workerLightRevisions.get(dimensionId) ?? 0) + 1);
     }
 
     /**
@@ -1597,16 +1604,39 @@ export class DataDrivenGenerator implements Generator {
         const light = this.light.get(pipeline.dimension.id);
         let workerLight: WorkerLightTable | undefined;
         if (light !== undefined) {
+            const catalogRevision = BlockStateSchemas.getRevision();
             workerLight = this.workerLightTables.get(pipeline.dimension.id);
-            if (workerLight === undefined) {
-                workerLight = workerLightTableOf(light);
+            if (
+                workerLight === undefined ||
+                this.workerLightCatalogRevisions.get(pipeline.dimension.id) !== catalogRevision
+            ) {
+                // A catalog reload changes which runtime ids the table names. Raise the table
+                // revision so a worker that already installed the old table rebuilds its lookup.
+                if (workerLight !== undefined) {
+                    this.workerLightRevisions.set(
+                        pipeline.dimension.id,
+                        (this.workerLightRevisions.get(pipeline.dimension.id) ?? 0) + 1
+                    );
+                }
+                workerLight = workerLightTableOf(light, this.workerLightRevisions.get(pipeline.dimension.id) ?? 1);
                 this.workerLightTables.set(pipeline.dimension.id, workerLight);
+                this.workerLightCatalogRevisions.set(pipeline.dimension.id, catalogRevision);
             }
         }
         return {
             ...pipeline.key,
             seed: pipeline.randomState.seed.toString(),
-            ...(workerLight === undefined ? {} : { light: workerLight })
+            ...(workerLight === undefined
+                ? {}
+                : {
+                      // One table per dimension, catalog revision and light-model revision. The
+                      // host keeps it; later tasks name the key. A new light model or a catalog
+                      // reload raises the table revision, so a worker rebuilds its lookup.
+                      light: reusableInput(
+                          `light:${pipeline.dimension.id}:${BlockStateSchemas.getRevision()}:${workerLight.revision}`,
+                          workerLight
+                      )
+                  })
         };
     }
 

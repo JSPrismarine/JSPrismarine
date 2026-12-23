@@ -62,6 +62,12 @@ export interface PaletteLight {
 
 /** Worker-clonable block-light properties, keyed by Bedrock runtime id. */
 export interface WorkerLightTable {
+    /**
+     * Which build of this dimension's table this is. A worker rebuilds its lookup only when the
+     * revision changes, because a thread clone gives every task a new object. A table without a
+     * revision rebuilds on every task, which is what a producer written before the field did.
+     */
+    readonly revision?: number;
     /** Whether the dimension has a sky light layer. */
     readonly hasSkyLight: boolean;
     /** The runtime ids included in the table. */
@@ -139,8 +145,11 @@ export const paletteLightOf = (runtimeIds: readonly number[], air: number, light
     return { hasSkyLight: light.hasSkyLight, emission, dampening, air: { lightEmission, lightDampening } };
 };
 
-/** Serializes a world's block-light properties for a worker. */
-export const workerLightTableOf = (light: GeneratorLight): WorkerLightTable => {
+/**
+ * Serializes a world's block-light properties for a worker.
+ * @param revision - Which build of the dimension's table this is; a worker skips a rebuild when it already holds this revision.
+ */
+export const workerLightTableOf = (light: GeneratorLight, revision = 0): WorkerLightTable => {
     const runtimeIds: number[] = [];
     const seen = new Set<number>();
     for (const name of BlockStateSchemas.names()) {
@@ -163,6 +172,7 @@ export const workerLightTableOf = (light: GeneratorLight): WorkerLightTable => {
     const air = BlockRuntimeIds.getByName('minecraft:air');
     const airProperties = light.lightOf(air);
     return {
+        revision,
         hasSkyLight: light.hasSkyLight,
         runtimeIds: Int32Array.from(runtimeIds),
         emission,
@@ -174,17 +184,24 @@ export const workerLightTableOf = (light: GeneratorLight): WorkerLightTable => {
     };
 };
 
+/**
+ * How many times a worker rebuilt its light lookup from a task's table.
+ *
+ * A table names every runtime id this server knows, so rebuilding it on every task is work a
+ * test can count. The pipeline rebuilds only when the table's revision changes.
+ */
+export const workerLightInstalls = { count: 0 };
+
 /** Recreates the GeneratorLight interface from a worker-cloned table. */
 export const workerGeneratorLightOf = (table: WorkerLightTable): GeneratorLight => {
-    const properties = new Map(
-        [...table.runtimeIds].map((runtimeId, entry) => [
-            runtimeId,
-            {
-                lightEmission: table.emission[entry]!,
-                lightDampening: table.dampening[entry]!
-            }
-        ])
-    );
+    workerLightInstalls.count++;
+    const properties = new Map<number, BlockLightProperties>();
+    for (let entry = 0; entry < table.runtimeIds.length; entry++) {
+        properties.set(table.runtimeIds[entry]!, {
+            lightEmission: table.emission[entry]!,
+            lightDampening: table.dampening[entry]!
+        });
+    }
     return {
         hasSkyLight: table.hasSkyLight,
         lightOf: (runtimeId) => properties.get(runtimeId) ?? table.air
@@ -194,6 +211,7 @@ export const workerGeneratorLightOf = (table: WorkerLightTable): GeneratorLight 
 /** Whether a worker task carried a complete light table. */
 export const isWorkerLightTable = (value: unknown): value is WorkerLightTable =>
     isRecord(value) &&
+    (value.revision === undefined || typeof value.revision === 'number') &&
     typeof value.hasSkyLight === 'boolean' &&
     value.runtimeIds instanceof Int32Array &&
     value.emission instanceof Uint8Array &&
