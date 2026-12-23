@@ -133,7 +133,8 @@ const numbersArgument = <Key extends string>(
     return read as Record<Key, number>;
 };
 
-/** A title's text: a string or a structured text component, read as the chat reads one. */
+/** A title's text: a string, a structured text component, or a list of parts whose RawMessage
+ * elements are preserved for the `*_TEXT_OBJECT` title type. */
 const textOf = (call: ScriptCall, value: ScriptValue): TextComponent => {
     if (value === undefined) return '';
     const json = jsonOf(call, value);
@@ -141,6 +142,8 @@ const textOf = (call: ScriptCall, value: ScriptValue): TextComponent => {
     if (typeof parsed === 'string') return parsed;
     if (Array.isArray(parsed)) return joinTextParts(parsed);
     if (parsed === null || typeof parsed !== 'object') return '';
+    // A top-level RawMessage object ({ rawtext: [...] }) is read as a component from its parts.
+    if ('rawtext' in parsed && Array.isArray(parsed.rawtext)) return joinTextParts(parsed.rawtext);
     return parseTextComponent(parsed, 'title');
 };
 
@@ -165,7 +168,8 @@ function stringifyTextValue(value: unknown): string {
 }
 
 /** Joins the visible text of an array of parts, as a plain string. Objects contribute their
- * `text`/`translate` field and recurse into `extra`, matching the message walker Bedrock uses. */
+ * `text`/`translate` field and recurse into `extra`, matching the message walker Bedrock uses.
+ * RawMessage elements within a part's `rawtext` are also preserved. */
 const joinTextParts = (parts: readonly unknown[]): string => {
     const out: string[] = [];
     const walk = (part: unknown): void => {
@@ -177,6 +181,17 @@ const joinTextParts = (parts: readonly unknown[]): string => {
         const message = part as Record<PropertyKey, unknown>;
         if (typeof message.text === 'string') out.push(message.text);
         if (typeof message.translate === 'string') out.push(message.translate);
+        // Preserve rawtext elements: a part may hold a rawtext array whose members carry text.
+        const rawtext = message.rawtext;
+        if (Array.isArray(rawtext)) {
+            for (const rawPart of rawtext) {
+                if (typeof rawPart === 'object' && rawPart !== null) {
+                    const p = rawPart as Record<PropertyKey, unknown>;
+                    if (typeof p.text === 'string') out.push(p.text);
+                    if (typeof p.translate === 'string') out.push(p.translate);
+                }
+            }
+        }
         const extra = message.extra;
         if (Array.isArray(extra)) extra.forEach(walk);
     };
@@ -356,8 +371,11 @@ export const implementFeedback = (implementations: ScriptApiImplementations, hos
                 });
                 const subtitle = read('subtitle');
                 if (subtitle !== undefined) {
-                    titles.push({ kind: 'subtitle', text: textOf(call, subtitle) });
-                    if (subtitle instanceof ScriptHandle) call.engine.free(subtitle);
+                    try {
+                        titles.push({ kind: 'subtitle', text: textOf(call, subtitle) });
+                    } finally {
+                        if (subtitle instanceof ScriptHandle) call.engine.free(subtitle);
+                    }
                 }
             }
             titles.push({ kind: 'title', text: textOf(call, title ?? '') });
