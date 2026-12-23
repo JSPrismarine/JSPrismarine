@@ -1335,15 +1335,6 @@ const javaDoorBreaker = (javaId: string): JavaDoorBreaker => {
 /** Game ticks a door-breaking row watches: Java's 480-tick break and the walk to the door. */
 const DOOR_BREAK_WATCH = 560;
 
-/** What the server did with a closed door between a door breaker and its target. */
-interface ServerDoorBreak {
-    /** The tick, counted from the spawn, the door was gone at, or undefined when it stood. */
-    readonly brokeAt: number | undefined;
-    readonly drops: number;
-    /** Whether the door crash level event was played. */
-    readonly crashed: boolean;
-}
-
 /** The component Bedrock gives a mob while it may break doors. */
 const BREAK_DOOR = 'minecraft:annotation.break_door';
 

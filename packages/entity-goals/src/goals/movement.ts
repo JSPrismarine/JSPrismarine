@@ -2246,7 +2246,9 @@ export const openDoor = goal<{ readonly closeDoorAfter: boolean }>({
 const DIFFICULTIES = ['peaceful', 'easy', 'normal', 'hard'] as const;
 
 /** Where a difficulty name stands in {@link DIFFICULTIES}, or -1 for a name that is not one. */
-const difficultyRank = (name: string | undefined): number => DIFFICULTIES.findIndex((known) => known === name);
+const difficultyRank = (name: string | undefined): number =>
+    // `indexOf` compares with `===`, so an `undefined` name (not in the list) yields `-1`, same as `findIndex`.
+    DIFFICULTIES.indexOf(name as (typeof DIFFICULTIES)[number]);
 
 /**
  * `BreakDoorGoal.getDoorBreakTime`: `Math.max(240, doorBreakTime)`. Every vanilla caller passes
