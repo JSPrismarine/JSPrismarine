@@ -1244,7 +1244,7 @@ const teleportDragonEgg = (world: WorldActions, block: HookBlock): void => {
 };
 
 /** The cracks an egg goes through, Bedrock's `cracked_state` for Java's `hatch` 0 to 2. */
-const CRACKS = ['no_cracks', 'cracked', 'max_cracked'] as const;
+const CRACKS: readonly string[] = ['no_cracks', 'cracked', 'max_cracked'];
 
 /** The event that starts a hatchling as a baby, in Bedrock's turtle and sniffer files. */
 const BORN = 'minecraft:entity_born';
@@ -1256,7 +1256,7 @@ const BORN = 'minecraft:entity_born';
  */
 const crackOrHatch = (world: WorldActions, block: HookBlock): boolean => {
     const cracked = stateString(block, 'cracked_state');
-    const crack = CRACKS.findIndex((state) => state === cracked);
+    const crack = CRACKS.indexOf(cracked);
     const next = CRACKS[crack + 1];
     if (next !== undefined) {
         setStates(world, block, { cracked_state: next });
@@ -1299,7 +1299,7 @@ const turtleEggMovesOn = (world: WorldActions): boolean => {
 };
 
 /** How many eggs a turtle egg block holds, Bedrock's `turtle_egg_count` for Java's `eggs`. */
-const TURTLE_EGG_COUNTS = ['one_egg', 'two_egg', 'three_egg', 'four_egg'] as const;
+const TURTLE_EGG_COUNTS: readonly string[] = ['one_egg', 'two_egg', 'three_egg', 'four_egg'];
 
 /**
  * A turtle egg cracks on sand when its hour comes, and hatches a baby turtle for each egg in it,
@@ -1312,7 +1312,7 @@ const tickTurtleEgg = (world: WorldActions, block: HookBlock): void => {
     if (below === undefined || world.hasBlockTag?.(below, 'minecraft:sand') !== true) return;
     if (!turtleEggMovesOn(world)) return;
     const count = stateString(block, 'turtle_egg_count');
-    const eggs = TURTLE_EGG_COUNTS.findIndex((state) => state === count) + 1;
+    const eggs = TURTLE_EGG_COUNTS.indexOf(count) + 1;
     if (!crackOrHatch(world, block)) return;
     const { x, y, z } = block.position;
     for (let egg = 0; egg < Math.max(1, eggs); egg += 1) {
