@@ -292,7 +292,147 @@ describe.runIf(process.env.JSP_NATIVE_WORLDGEN_REQUIRE === '1' || nativeWorldgen
                 expect(nativeProgram.nativeFills).toBe(origins.length);
                 expect(typescriptProgram.nativeFills).toBe(0);
             });
+
+            it(`fills every cell of a chunk of ${settingsId} in C when a beardifier is installed`, () => {
+                const settings = vanillaData.settings(settingsId);
+                const native = new RandomState(vanillaData, 1234n, settings);
+                const typescript = new RandomState(vanillaData, 1234n, settings, { nativeNoise: false });
+                const node = settings.noiseRouter.finalDensity;
+                const cell = native.interpolationCellSizeOf(node);
+                if (cell === undefined) return;
+                const nativeProgram = native.cellProgram(node, cell);
+                const typescriptProgram = typescript.cellProgram(node, cell);
+                const origins = chunkCells(3, -5, settings.noiseSettings.minY, settings.noiseSettings.height, cell);
+                const beardifier = (_context: SampleContext, x: number, y: number, z: number): number =>
+                    f32(((x * 3 + y - z) % 17) / 32);
+
+                const mismatches = compareFills(
+                    (context, x0, y0, z0, out) => {
+                        context.beardifier = beardifier;
+                        nativeProgram.fill(context, x0, y0, z0, out);
+                    },
+                    (context, x0, y0, z0, out) => {
+                        context.beardifier = beardifier;
+                        typescriptProgram.fill(context, x0, y0, z0, out);
+                    },
+                    nativeProgram.size,
+                    origins
+                );
+
+                expect(mismatches.slice(0, 5)).toEqual([]);
+                if (settingsId === 'minecraft:overworld') {
+                    expect(nativeProgram.nativeFills).toBe(origins.length);
+                }
+            });
         }
+
+        it('adds a root beardifier once, including a second beardifier under the other operand', () => {
+            const tree = parseDensityFunction(
+                {
+                    type: 'minecraft:add',
+                    left: {
+                        type: 'minecraft:add',
+                        left: {
+                            type: 'minecraft:interpolated',
+                            input: -1.5,
+                            cell_size_xz: 4,
+                            cell_size_y: 8
+                        },
+                        right: { type: 'minecraft:beardifier' }
+                    },
+                    right: { type: 'minecraft:beardifier' }
+                },
+                (id) => {
+                    throw new RangeError(`unexpected reference ${id}`);
+                }
+            );
+            const environment = {
+                noise: () => ({ get3: () => 0, get2: () => 0 }),
+                random: () => new LegacyRandomSource(1n),
+                endIslandRandom: () => new LegacyRandomSource(1n)
+            };
+            const library = nativeWorldgen();
+            const cell = { xz: 4, y: 8 };
+            const native = new DensityFunctionCompiler({
+                ...environment,
+                cellProgram: (records) => {
+                    const program = library?.createCellProgram(records);
+                    return program === undefined ? undefined : (corners, out) => program.fill(corners, out);
+                }
+            }).cellProgram(tree, cell);
+            const typescript = new DensityFunctionCompiler(environment).cellProgram(tree, cell);
+            const origins = chunkCells(0, 0, -64, 64, cell);
+            const beardifier = (): number => 1;
+
+            const mismatches = compareFills(
+                (context, x0, y0, z0, out) => {
+                    context.beardifier = beardifier;
+                    native.fill(context, x0, y0, z0, out);
+                },
+                (context, x0, y0, z0, out) => {
+                    context.beardifier = beardifier;
+                    typescript.fill(context, x0, y0, z0, out);
+                },
+                native.size,
+                origins
+            );
+
+            expect(mismatches.slice(0, 5)).toEqual([]);
+        });
+
+        it('keeps a negative zero when the other root operand is negative zero', () => {
+            const tree = parseDensityFunction(
+                {
+                    type: 'minecraft:add',
+                    left: {
+                        type: 'minecraft:negate',
+                        input: {
+                            type: 'minecraft:interpolated',
+                            input: 0,
+                            cell_size_xz: 4,
+                            cell_size_y: 8
+                        }
+                    },
+                    right: { type: 'minecraft:beardifier' }
+                },
+                (id) => {
+                    throw new RangeError(`unexpected reference ${id}`);
+                }
+            );
+            const environment = {
+                noise: () => ({ get3: () => 0, get2: () => 0 }),
+                random: () => new LegacyRandomSource(1n),
+                endIslandRandom: () => new LegacyRandomSource(1n)
+            };
+            const library = nativeWorldgen();
+            const cell = { xz: 4, y: 8 };
+            const native = new DensityFunctionCompiler({
+                ...environment,
+                cellProgram: (records) => {
+                    const program = library?.createCellProgram(records);
+                    return program === undefined ? undefined : (corners, out) => program.fill(corners, out);
+                }
+            }).cellProgram(tree, cell);
+            const typescript = new DensityFunctionCompiler(environment).cellProgram(tree, cell);
+            const origins = chunkCells(0, 0, -64, 64, cell);
+            const beardifier = (): number => -0;
+
+            const mismatches = compareFills(
+                (context, x0, y0, z0, out) => {
+                    context.beardifier = beardifier;
+                    native.fill(context, x0, y0, z0, out);
+                },
+                (context, x0, y0, z0, out) => {
+                    context.beardifier = beardifier;
+                    typescript.fill(context, x0, y0, z0, out);
+                },
+                native.size,
+                origins
+            );
+
+            expect(mismatches.slice(0, 5)).toEqual([]);
+            expect(native.nativeFills).toBe(origins.length);
+        });
 
         describe('with each operator at the root over interpolated inputs, so the whole cell runs in C', () => {
             const noise: Noise = {
