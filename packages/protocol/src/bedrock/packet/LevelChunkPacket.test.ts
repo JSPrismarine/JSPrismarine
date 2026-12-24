@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import NetworkBinaryStream from '../../NetworkBinaryStream';
 import { PacketIdentifier } from '../PacketIdentifier';
@@ -169,6 +169,26 @@ describe('LevelChunkPacket', () => {
             blobHashes: [1n, 0xffffffffffffffffn],
             payload: Buffer.alloc(0)
         });
+    });
+
+    it('writes a chunk of terrain without growing the stream twice', () => {
+        const input = packetData({
+            chunkX: -1_875_000,
+            chunkZ: 1_874_999,
+            blobHashes: Array.from({ length: 25 }, () => 1n),
+            cached: true,
+            payload: Buffer.alloc(40_000, 3)
+        });
+        const stream = new NetworkBinaryStream();
+        const allocate = vi.spyOn(Buffer, 'allocUnsafe');
+        try {
+            new LevelChunkPacket(input).serialize(stream);
+
+            // The packet header's, then the one the whole body goes into.
+            expect(allocate).toHaveBeenCalledTimes(2);
+        } finally {
+            allocate.mockRestore();
+        }
     });
 
     it('round-trips the versioned biome update field starting at protocol 2225', () => {
