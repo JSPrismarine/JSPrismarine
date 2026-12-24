@@ -74,7 +74,7 @@ jobs:
 
             - name: 🦺 Upload unit coverage to Codecov
               if: ${{ steps.reports.outputs.unit_files != '' }}
-              uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+              uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
               with:
                   token: ${{ secrets.CODECOV_TOKEN }}
                   slug: JSPrismarine/JSPrismarine
@@ -85,7 +85,7 @@ jobs:
 
             - name: 🦺 Upload real-data coverage to Codecov
               if: ${{ steps.reports.outputs.real_data_files != '' }}
-              uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+              uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
               with:
                   token: ${{ secrets.CODECOV_TOKEN }}
                   slug: JSPrismarine/JSPrismarine
@@ -96,7 +96,7 @@ jobs:
 
             - name: 🦺 Upload client e2e coverage to Codecov
               if: ${{ steps.reports.outputs.client_e2e_files != '' }}
-              uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+              uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
               with:
                   token: ${{ secrets.CODECOV_TOKEN }}
                   slug: JSPrismarine/JSPrismarine

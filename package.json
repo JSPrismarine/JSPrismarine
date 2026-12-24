@@ -132,7 +132,7 @@
         "husky": "9.1.7",
         "oxlint": "1.99.0",
         "prettier": "3.10.3",
-        "rolldown": "1.5.1",
+        "rolldown": "1.6.0",
         "scriptc": "0.6.0",
         "ts-mockito": "2.6.1",
         "tsc-ts": "0.2.0",
