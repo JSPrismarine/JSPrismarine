@@ -118,6 +118,20 @@ describe('a walking player', () => {
         for (const step of f.world.entitySteps)
             expect(step.sounds).toEqual([{ kind: 'block', block: stoneOf(), muffled: true }]);
     });
+
+    it('steps on nothing while it sprints through water, which is swimming', () => {
+        const f = fixture();
+        for (let x = 0; x <= 10; x += 1) f.world.setBlock({ x, y: FEET, z: 0 }, 'minecraft:water');
+        const player = f.runtime.spawn(PLAYER_IDENTIFIER, { x: 0.5, y: FEET, z: 0.5 })!;
+        f.runtime.playerSystems.setSprinting(player, true);
+
+        walkPlayer(f, player, 10);
+        expect(f.world.entitySteps).toEqual([]);
+
+        f.runtime.playerSystems.setSprinting(player, false);
+        walkPlayer(f, player, 12);
+        expect(f.world.entitySteps).toHaveLength(1);
+    });
 });
 
 describe('a walking mob', () => {
@@ -160,18 +174,26 @@ describe('a walking mob', () => {
 });
 
 describe("a step's block", () => {
-    /** The blocks of a column, the host's tags by block, and the steps it was handed. */
+    /**
+     * The blocks of a column, the host's tags by block, the steps it was handed and the bodies it
+     * was asked the medium of.
+     */
     const hostOver = (column: Record<number, string>, tags: Record<string, readonly string[]>) => {
         const steps: (readonly StepSound[])[] = [];
+        const mediumAskedOf: DataEntity[] = [];
         const ids = new Map<string, number>();
         const host: SteppingHost = {
             blockAt: ({ y }) => ({ identifier: column[y] ?? 'minecraft:air', states: {} }),
             inTag: (block, tag) => tags[tag]?.includes(block.identifier) === true,
             soundSetIn: () => false,
             runtimeIdOf: (block) => ids.get(block.identifier) ?? ids.set(block.identifier, ids.size + 1).size,
+            mediumOf: (entity) => {
+                mediumAskedOf.push(entity);
+                return { water: false, lava: false };
+            },
             step: (_entity, sounds) => steps.push(sounds)
         };
-        return { host, steps, idOf: (identifier: string) => ids.get(identifier) };
+        return { host, steps, mediumAskedOf, idOf: (identifier: string) => ids.get(identifier) };
     };
 
     /** Walks a store player two blocks east with its feet at `feetY`. */
@@ -181,8 +203,8 @@ describe("a step's block", () => {
         for (let x = 0.75; x <= 2.5; x += 0.25) {
             const from = { ...entity.position };
             entity.position = { x, y: feetY, z: 0.5 };
-            const player = { sneaking: false, swimming: false };
-            updateStepping({ entity, from, onGround: true, inWater: false, inLava: false, player }, host);
+            const player = { sneaking: false, sprinting: false };
+            updateStepping({ entity, from, onGround: true, player }, host);
         }
     };
 
@@ -214,6 +236,16 @@ describe("a step's block", () => {
         walkOver(host, FEET);
 
         expect(steps).toEqual([[{ kind: 'block', block: idOf(petals), muffled: false }]]);
+    });
+
+    it('asks what the body is in once a step, not once a move', () => {
+        const { host, steps, mediumAskedOf } = hostOver({ [FLOOR_Y]: 'minecraft:stone' }, {});
+
+        // Eight moves, and one step on the way.
+        walkOver(host, FEET);
+
+        expect(steps).toHaveLength(1);
+        expect(mediumAskedOf).toHaveLength(1);
     });
 
     it('finds the fence a body stands on top of, half a block over its cell', () => {

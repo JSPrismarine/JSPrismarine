@@ -9,7 +9,7 @@
 import type Server from '../../Server';
 import { applyInputNow } from '../../world/inputUnit';
 import { allSent } from '../../network/allSent';
-import type { HandlerServices, InputStep, SessionContext } from './HandlerContext';
+import type { HandlerServices, InputContext, InputStep, SessionContext } from './HandlerContext';
 import type { InputLaneHandler, SessionHandler } from './SessionHandler';
 import type PlayerSession from '../PlayerSession';
 import { updatesToken } from '../../modules/tokens';
@@ -38,20 +38,36 @@ export type ContextSource = Pick<
 >;
 
 /**
- * A session's context with `extra` beside it. The server's parts are read when the handler uses
+ * What a handler of a session's packet is handed. The server's parts are read when the handler uses
  * them, not when the context is built, so a part that is not ready yet, such as the content
  * before the pack stack is built, fails only the handler that reads it.
  */
-const contextOf = <E extends object>(server: ContextSource, session: PlayerSession, extra: E): SessionContext & E => ({
-    ...extra,
-    session,
-    get log() {
-        return server.getLogger();
-    },
-    get config() {
-        return server.getConfig();
+class LaneContext implements SessionContext {
+    public constructor(
+        private readonly server: ContextSource,
+        public readonly session: PlayerSession
+    ) {}
+
+    public get log() {
+        return this.server.getLogger();
     }
-});
+
+    public get config() {
+        return this.server.getConfig();
+    }
+}
+
+/** A {@link LaneContext} with the services and the input step an input-lane handler gets beside it. */
+class InputLaneContext extends LaneContext implements InputContext {
+    public constructor(
+        server: ContextSource,
+        session: PlayerSession,
+        public readonly services: HandlerServices,
+        public readonly step: InputStep
+    ) {
+        super(server, session);
+    }
+}
 
 /** The scripts of the level a player is in, by the id the scripts know the player by. */
 const scriptsOfPlayer = (server: ContextSource, player: string) => {
@@ -164,7 +180,7 @@ export class HandlerContexts {
         packet: P,
         session: PlayerSession
     ): Promise<void> {
-        await handler.handle(packet, contextOf(this.server, session, {}));
+        await handler.handle(packet, new LaneContext(this.server, session));
     }
 
     /**
@@ -193,8 +209,8 @@ export class HandlerContexts {
             tick: this.server.getTick(),
             output: (send) => void outputs.push(send.catch(report))
         };
-        const context = contextOf(this.server, session, { services: this.services, step });
+        const context = new InputLaneContext(this.server, session, this.services, step);
         applyInputNow(session, () => handler.handle(packet, context));
-        return allSent(outputs);
+        return outputs.length === 0 ? Promise.resolve() : allSent(outputs);
     }
 }

@@ -205,7 +205,7 @@ import type { FlappingHost } from './flapping';
 import type { MobBlockHost } from './mobBlockRules';
 import { BREAK_BLOCKS_COMPONENT, breakLeaves, leaveTrail } from './mobBlockRules';
 import { FLAP_EVENT, updateFlapping } from './flapping';
-import type { SteppingHost, SteppingMove } from './stepping';
+import type { SteppingHost } from './stepping';
 import { mobStepsAloud, playerStepsAloud, updateStepping } from './stepping';
 import { isCushion, updateCushion } from './cushionFire';
 import type { EntityFacts } from './facts';
@@ -1185,6 +1185,7 @@ export class EntityRuntime implements EntityScene {
         },
         // The network's runtime id, which a client's presenter reads, not the content palette's.
         runtimeIdOf: (block) => BlockRuntimeIds.tryGetByState(block.identifier, block.states) ?? undefined,
+        mediumOf: (entity) => this.contentsOf(entity),
         step: (entity, sounds) => this.host.entityStep?.(entity.id, sounds)
     };
     /** The entities whose coast this tick ran into a wall, as Java's `horizontalCollision` records. */
@@ -4706,19 +4707,14 @@ export class EntityRuntime implements EntityScene {
         if (this.rides.vehicleOf(entity.id) !== undefined) return;
         if (!isJavaLivingEntity(entity.identifier, this.content().entities.javaStats)) return;
         const onGround = entity.body.conditions.has('on_ground');
-        const { water, lava } = this.contentsOf(entity);
-        const move: SteppingMove = { entity, from, onGround, inWater: water, inLava: lava };
         if (clientOwnsMovement(entity.identifier)) {
             const components = this.playerSystems.componentsOf(entity);
             if (components.get('abilities.gamemode') === Gametype.SPECTATOR) return;
             const sneaking = components.get('movement.sneaking');
             if (!playerStepsAloud({ flying: components.get('abilities.flying'), sneaking, onGround })) return;
-            // Java's `Player.updateSwimming`: a sprint with the body in water.
-            updateStepping(
-                { ...move, player: { sneaking, swimming: water && components.get('movement.sprinting') } },
-                this.steppingHost
-            );
-        } else if (mobStepsAloud(entity.identifier)) updateStepping(move, this.steppingHost);
+            const player = { sneaking, sprinting: components.get('movement.sprinting') };
+            updateStepping({ entity, from, onGround, player }, this.steppingHost);
+        } else if (mobStepsAloud(entity.identifier)) updateStepping({ entity, from, onGround }, this.steppingHost);
     }
 
     /**

@@ -171,6 +171,21 @@ describe('network', () => {
             expect(applied).toEqual(['a1', 'b1', 'c1', 'a2', 'b2', 'a3']);
         });
 
+        it('applies one input from each source in the order that step held them, whoever led the last one', () => {
+            const queue = new InputQueue();
+            const applied: string[] = [];
+            const arrivals = ['abc', 'cab', 'b', 'ba'];
+
+            for (const sources of arrivals) {
+                for (const source of sources) void holdNamed(queue, applied, source, source);
+                expect(queue.pending).toBe(sources.length);
+                expect(queue.admit()).toBe(sources.length);
+                expect(queue.pending).toBe(0);
+            }
+
+            expect(applied.join('')).toBe(arrivals.join(''));
+        });
+
         it("keeps each source's inputs in arrival order across steps, and loses none", () => {
             const queue = new InputQueue();
             const applied: string[] = [];
