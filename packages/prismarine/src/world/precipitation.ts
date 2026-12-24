@@ -18,6 +18,7 @@ import type { BiomeClimate } from '@jsprismarine/worldgen';
 import { canBeColdEnoughToSnow, coldEnoughToSnow, parseBiomeClimate } from '@jsprismarine/worldgen';
 
 import type { ContentBlock, ContentPosition } from '../content/world/adapter';
+import type { ReadonlyChunkBiomes } from './chunk/ChunkBiomes';
 
 /** One roll in this many lets a chunk's precipitation act at a column. */
 export const PRECIPITATION_ODDS = 48;
@@ -72,6 +73,25 @@ export const biomeWeatherOf = (
     return weather;
 };
 
+/**
+ * Whether still water could freeze in some column of a chunk, at whatever height its top is: one
+ * of the chunk's biomes could be cold enough for snow below the ceiling of the dimension.
+ * @param worldgen - The pack stack's `worldgen` registry, as {@link biomeWeatherOf} takes it.
+ * @param biomes - The chunk's biomes.
+ * @param maxY - One past the highest block y of the dimension.
+ * @param seaLevel - The dimension's sea level.
+ */
+export const canFreeze = (
+    worldgen: Parameters<typeof biomeWeatherOf>[0],
+    biomes: Pick<ReadonlyChunkBiomes, 'distinctIds'>,
+    maxY: number,
+    seaLevel: number
+): boolean =>
+    biomes.distinctIds().some((biome) => {
+        const weather = biomeWeatherOf(worldgen, biome);
+        return weather !== undefined && canBeColdEnoughToSnow(weather.climate, maxY, seaLevel);
+    });
+
 /** The reads and writes the weather needs of one dimension. */
 export interface PrecipitationWorld {
     /** The level's random, which a cauldron's fill and each chunk's rolls draw from. */
@@ -90,8 +110,6 @@ export interface PrecipitationWorld {
     motionBlockingY(x: number, z: number): number;
     /** The weather of the biome at a block, or undefined where the biome is not known. */
     weatherAt(at: ContentPosition): BiomeWeather | undefined;
-    /** The weather of each biome a chunk has a block of, as {@link weatherAt} gives it; none when it is not loaded. */
-    weathersIn(chunkX: number, chunkZ: number): readonly (BiomeWeather | undefined)[];
     /** The block at a position, or undefined when its chunk is not loaded. */
     blockAt(at: ContentPosition): ContentBlock | undefined;
     /** The liquid a waterlogged block holds, or undefined for none. */
@@ -219,12 +237,6 @@ export const tickPrecipitation = (world: PrecipitationWorld, x: number, z: numbe
     if (states !== undefined) world.setBlock(below, { identifier: block.identifier, states });
 };
 
-/** Whether still water could freeze in some column of a chunk, at whatever height its top is. */
-const canFreeze = (world: PrecipitationWorld, chunkX: number, chunkZ: number): boolean =>
-    world
-        .weathersIn(chunkX, chunkZ)
-        .some((weather) => weather !== undefined && canBeColdEnoughToSnow(weather.climate, world.maxY, world.seaLevel));
-
 /**
  * One chunk's precipitation for one tick: `speed` rolls, each one in {@link PRECIPITATION_ODDS}
  * acting at a column drawn from the random tick counter, which a roll that misses leaves alone.
@@ -235,6 +247,7 @@ const canFreeze = (world: PrecipitationWorld, chunkX: number, chunkZ: number): b
  * @param chunkZ - The chunk's z.
  * @param speed - The `random_tick_speed` game rule.
  * @param nextPosition - Draws the next position in a section from the random tick counter.
+ * @param freezes - Whether still water could freeze in the chunk; see {@link canFreeze}.
  * @javaSee ServerLevel.tickChunk
  */
 export const tickChunkPrecipitation = (
@@ -242,11 +255,12 @@ export const tickChunkPrecipitation = (
     chunkX: number,
     chunkZ: number,
     speed: number,
-    nextPosition: (originX: number, originY: number, originZ: number) => ContentPosition
+    nextPosition: (originX: number, originY: number, originZ: number) => ContentPosition,
+    freezes: boolean
 ): void => {
     for (let roll = 0; roll < speed; roll++) {
         if (world.random.nextInt(PRECIPITATION_ODDS) !== 0) continue;
         const at = nextPosition(chunkX * 16, 0, chunkZ * 16);
-        if (world.raining() || canFreeze(world, chunkX, chunkZ)) tickPrecipitation(world, at.x, at.z);
+        if (freezes || world.raining()) tickPrecipitation(world, at.x, at.z);
     }
 };

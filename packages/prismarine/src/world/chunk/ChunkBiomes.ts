@@ -70,8 +70,6 @@ export class ChunkBiomes implements ReadonlyChunkBiomes {
     private readonly sections: Section[];
     /** The palette and words of each section of one id per block, with the column revision they were packed at. */
     private readonly packed: ({ readonly revision: number; readonly palette: PackedBiomePalette } | undefined)[] = [];
-    /** The answer of {@link distinctIds}, with the column revision it was made at. */
-    private distinct: { readonly revision: number; readonly ids: readonly number[] } | undefined;
     private revision = 0;
 
     /**
@@ -94,17 +92,14 @@ export class ChunkBiomes implements ReadonlyChunkBiomes {
         return section === undefined ? PLAINS_BIOME : biomeIn(section, indexOf(x, y, z));
     }
 
-    /** Every biome the column has a block of, each once. The list is made again after a write. */
-    public distinctIds(): readonly number[] {
-        if (this.distinct?.revision === this.revision) return this.distinct.ids;
-
+    /** Every biome the column has a block of, each once. */
+    public distinctIds(): number[] {
         const ids = new Set<number>();
         for (const section of this.sectionsToEncode()) {
             if (typeof section === 'number') ids.add(section);
             else for (const id of section.palette) ids.add(id);
         }
-        this.distinct = { revision: this.revision, ids: [...ids] };
-        return this.distinct.ids;
+        return [...ids];
     }
 
     /** Replaces the biome at a position, with x and z chunk-local and y in world coordinates. */

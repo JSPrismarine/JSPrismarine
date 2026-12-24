@@ -197,16 +197,6 @@ describe('world', () => {
             expect(received.distinctIds()).toEqual(biomes.distinctIds());
         });
 
-        it('keeps the list of its biomes until the column changes', () => {
-            const biomes = new ChunkBiomes(Dimensions.Overworld);
-            const listed = biomes.distinctIds();
-            biomes.set(1, 70, 2, PLAINS_BIOME);
-
-            expect(biomes.distinctIds()).toBe(listed);
-            biomes.set(1, 70, 2, DESERT);
-            expect(biomes.distinctIds()).not.toBe(listed);
-        });
-
         it('writes a uniform section as a header and one id, with no word data', () => {
             const stream = new BinaryStream();
             new ChunkBiomes(Dimensions.Overworld).networkSerialize(stream, 1);

@@ -430,6 +430,7 @@ export default class Chunk {
         this.saveCut?.beforeBiomeWrite();
         this.biomes = biomes;
         this.biomesEpoch++;
+        this.relistRandomTicks();
         this.markChanged();
         this.invalidateNetworkSerialization();
     }
@@ -438,6 +439,7 @@ export default class Chunk {
     public setBiome(x: number, y: number, z: number, biome: number): void {
         this.saveCut?.beforeBiomeWrite();
         this.biomes.set(x & 0xf, y, z & 0xf, biome);
+        this.relistRandomTicks();
         this.markChanged();
         this.invalidateNetworkSerialization();
     }
@@ -446,6 +448,7 @@ export default class Chunk {
     public fillBiomeColumn(x: number, z: number, biome: number): void {
         this.saveCut?.beforeBiomeWrite();
         this.biomes.fillColumn(x & 0xf, z & 0xf, biome);
+        this.relistRandomTicks();
         this.markChanged();
         this.invalidateNetworkSerialization();
     }
@@ -985,7 +988,7 @@ export default class Chunk {
             this.subChunkLayoutRevision++;
             // A read that kept the section it last read from must not answer from the old one.
             BlockStorage.writeEpoch++;
-            if (this.cachedRandomTickSections !== undefined) BlockStorage.randomTickEpoch++;
+            this.relistRandomTicks();
         }
         this.subChunks[offset] = subChunk;
         subChunk.attachWriteCounter(this.blockWrites);
@@ -1021,6 +1024,11 @@ export default class Chunk {
         this.cachedRandomTickWrites = this.blockWrites.count;
         this.cachedRandomTickSections = sections;
         return sections;
+    }
+
+    /** Has every kept list of chunks for random ticks made again, if this chunk may be in one. */
+    private relistRandomTicks(): void {
+        if (this.cachedRandomTickSections !== undefined) BlockStorage.randomTickEpoch++;
     }
 
     /**

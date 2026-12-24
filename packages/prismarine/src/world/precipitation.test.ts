@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ContentBlock, ContentPosition } from '../content/world/adapter';
 import type { BiomeWeather, PrecipitationWorld } from './precipitation';
-import { PRECIPITATION_ODDS, tickChunkPrecipitation, tickPrecipitation } from './precipitation';
+import { PRECIPITATION_ODDS, canFreeze, tickChunkPrecipitation, tickPrecipitation } from './precipitation';
 
 /** A snowy plains, which is cold enough to snow at every height here. */
 const SNOWY: BiomeWeather = { climate: { baseTemperature: 0, temperatureModifier: 'none' }, hasPrecipitation: true };
@@ -49,7 +49,6 @@ const world = ({
             return -64;
         },
         weatherAt: () => weather,
-        weathersIn: () => [undefined, weather],
         blockAt: (position) => blocks.get(key(position)) ?? AIR,
         liquidAt: () => undefined,
         blockLight: () => 0,
@@ -125,11 +124,18 @@ describe('tickChunkPrecipitation', () => {
         const chunk = world({ ints: [1, 0, PRECIPITATION_ODDS - 1] });
         const drawn: ContentPosition[] = [];
 
-        tickChunkPrecipitation(chunk.at, 2, 3, 3, (x, y, z) => {
-            const position = { x: x + 5, y, z: z + 7 };
-            drawn.push(position);
-            return position;
-        });
+        tickChunkPrecipitation(
+            chunk.at,
+            2,
+            3,
+            3,
+            (x, y, z) => {
+                const position = { x: x + 5, y, z: z + 7 };
+                drawn.push(position);
+                return position;
+            },
+            true
+        );
 
         expect(chunk.draws.ints).toBe(3);
         expect(drawn).toEqual([{ x: 37, y: 0, z: 55 }]);
@@ -137,20 +143,37 @@ describe('tickChunkPrecipitation', () => {
     });
 
     it('draws a column it does not look at where nothing can freeze and nothing falls', () => {
-        for (const { weather, raining, looks } of [
-            { weather: PLAINS, raining: false, looks: 0 },
-            { weather: PLAINS, raining: true, looks: 2 },
-            { weather: SNOWY, raining: false, looks: 2 },
-            // Freezes without rain or snow.
-            { weather: DRY, raining: false, looks: 2 }
-        ]) {
-            const chunk = world({ weather, raining });
+        for (const [freezes, raining, looks] of [
+            [false, false, 0],
+            [false, true, 2],
+            [true, false, 2]
+        ] as const) {
+            const chunk = world({ raining });
             let drawn = 0;
 
-            tickChunkPrecipitation(chunk.at, 0, 0, 2, (x, y, z) => ({ x: x + drawn++, y, z }));
+            tickChunkPrecipitation(chunk.at, 0, 0, 2, (x, y, z) => ({ x: x + drawn++, y, z }), freezes);
 
             expect(drawn).toBe(2);
             expect(chunk.looks).toHaveLength(looks);
         }
+    });
+});
+
+describe('canFreeze', () => {
+    it('is true of a chunk with one biome that gets cold enough, rain or no rain', () => {
+        const [PLAINS_ID, DESERT_ID, SNOWY_ID, UNKNOWN_ID] = [1, 2, 12, 60_000];
+        const biome = (temperature: number, has_precipitation: boolean) => ({
+            data: { temperature, has_precipitation }
+        });
+        const worldgen = new Map([
+            ['biome/minecraft:plains', biome(0.8, true)],
+            ['biome/minecraft:desert', biome(2, false)],
+            ['biome/minecraft:snowy_plains', biome(0, false)]
+        ]);
+        const freezesIn = (...ids: number[]) => canFreeze(worldgen, { distinctIds: () => ids }, 320, 63);
+
+        expect(freezesIn(PLAINS_ID, DESERT_ID)).toBe(false);
+        expect(freezesIn(PLAINS_ID, SNOWY_ID)).toBe(true);
+        expect(freezesIn(UNKNOWN_ID)).toBe(false);
     });
 });
