@@ -108,42 +108,76 @@ describe('world player chunk counts', () => {
         expect(comparisons).toBeLessThan(PLAYER_COUNT * CHUNK_COUNT);
     });
 
-    describe('the light pass', () => {
-        /** A row of loaded chunks along x, loaded far side first, so load order and distance disagree. */
-        const ROW = Array.from({ length: 12 }, (_entry, index) => 11 - index);
+    /** A row of loaded chunks along x, loaded far side first, so load order and distance disagree. */
+    const ROW = Array.from({ length: 12 }, (_entry, index) => 11 - index);
 
-        /** A world built by its constructor, whose chunks load through its provider. */
-        const constructedWorld = async (): Promise<World> => {
-            const logger = stub<Logger>({
-                info: () => {},
-                warn: () => {},
-                error: () => {},
-                debug: () => {},
-                verbose: () => {}
-            });
-            const server = stub<Server>({
-                getLogger: () => logger,
-                getConfig: () => stub<Config>({ getEntityTrackingInterval: () => 20 }),
-                getContent: () => testContent(),
-                getEntityRuntime: () => inertEntityRuntime()
-            });
-            const world = new World({
-                name: 'light-order-test',
-                path: 'light-order-test',
+    /** A world built by its constructor, whose chunks load through its provider. */
+    const constructedWorld = async (): Promise<World> => {
+        const logger = stub<Logger>({
+            info: () => {},
+            warn: () => {},
+            error: () => {},
+            debug: () => {},
+            verbose: () => {}
+        });
+        const server = stub<Server>({
+            getLogger: () => logger,
+            getConfig: () => stub<Config>({ getEntityTrackingInterval: () => 20 }),
+            getContent: () => testContent(),
+            getEntityRuntime: () => inertEntityRuntime()
+        });
+        const world = new World({
+            name: 'light-order-test',
+            path: 'light-order-test',
+            server,
+            level: fakeLevel({
                 server,
-                level: fakeLevel({
-                    server,
-                    provider: stubOf(BaseProvider, {
-                        readChunk: async (_dimension, x, z) => new Chunk(x, z, new Map(), Dimensions.Overworld)
-                    })
-                }),
-                stem: TEST_OVERWORLD_STEM,
-                generator: stub<Generator>({})
-            });
-            for (const x of ROW) await world.loadChunk(x, 0);
-            return world;
-        };
+                provider: stubOf(BaseProvider, {
+                    readChunk: async (_dimension, x, z) => new Chunk(x, z, new Map(), Dimensions.Overworld)
+                })
+            }),
+            stem: TEST_OVERWORLD_STEM,
+            generator: stub<Generator>({})
+        });
+        for (const x of ROW) await world.loadChunk(x, 0);
+        return world;
+    };
 
+    it('lists the simulated chunks in the order they loaded while chunks load, leave and are replaced', async () => {
+        const world = await constructedWorld();
+        world['players'].set(1, playerAt(world, 0, 0));
+        const references = world['getPlayerChunkRefCounts']();
+        references.synchronize(world['players']);
+        const expectListed = (): void => {
+            const loaded = [...world['chunks'].values()];
+            const simulated = loaded.filter((chunk) => references.simulates(chunk.getX(), chunk.getZ()));
+            expect(world['simulationChunks'](references)).toEqual(simulated);
+        };
+        expectListed();
+
+        // Inside the simulated area and outside it.
+        for (const [x, z] of [
+            [3, 2],
+            [11, 5],
+            [0, -10]
+        ] as const) {
+            await world.loadChunk(x, z);
+            expectListed();
+        }
+        for (const [x, z] of [
+            [11, 0],
+            [3, 2]
+        ] as const) {
+            expect(world.replayChunkLeave(x, z)).toBe(true);
+            expectListed();
+        }
+
+        // The new chunk stands where the old one did.
+        world['enterChunk'](Chunk.packXZ(5, 0), new Chunk(5, 0, new Map(), Dimensions.Overworld));
+        expectListed();
+    });
+
+    describe('the light pass', () => {
         /** The row's chunks the light model holds after one light pass, in ascending x. */
         const takenInByOnePass = (world: World): number[] => {
             const systems = world.getSystems();
