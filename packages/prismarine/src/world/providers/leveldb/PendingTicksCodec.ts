@@ -53,6 +53,9 @@ const X = tagHeader(Tag.TAG_INT, 'x');
 const Y = tagHeader(Tag.TAG_INT, 'y');
 const Z = tagHeader(Tag.TAG_INT, 'z');
 
+/** What one saved tick takes beside its block state: the tag headers, the tick, the position and the end tag. */
+const TICK_FIELD_BYTES = [BLOCK_STATE, TIME, X, Y, Z].reduce((bytes, tag) => bytes + tag.byteLength, 8 + 3 * 4 + 1);
+
 /**
  * Encodes a chunk's pending ticks, or returns null when it has none, which a writer deletes the
  * record for rather than storing an empty list.
@@ -63,9 +66,12 @@ const Z = tagHeader(Tag.TAG_INT, 'z');
  * @throws When a tick's block has no registered state, which would leave the record unreadable.
  */
 export const encodePendingTicks = (currentTick: number, ticks: readonly PendingTickToSave[]): Buffer | null => {
-    if (ticks.length === 0) return null;
+    const [first] = ticks;
+    if (first === undefined) return null;
 
-    const stream = new BinaryStream();
+    // Nearly every tick is a fluid's, so the first block state stands for the size of the rest.
+    const tickBytes = TICK_FIELD_BYTES + paletteEntryBytes(first.runtimeId).byteLength;
+    const stream = new BinaryStream(undefined, 0, 64 + ticks.length * tickBytes);
     stream.write(ROOT);
     stream.write(CURRENT_TICK);
     stream.writeIntLE(currentTick);

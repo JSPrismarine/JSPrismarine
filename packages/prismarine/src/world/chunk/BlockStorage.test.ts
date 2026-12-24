@@ -179,6 +179,26 @@ describe('world', () => {
             expect(reader.getReadIndex()).toBe(stream.getBuffer().byteLength);
         });
 
+        it.each([1, 2, 5, 17, 257])('writes a section of %i palette entries into one allocation', (paletteSize) => {
+            const storage = new BlockStorage({
+                blocks: Uint16Array.from({ length: 4096 }, (_unused, index) => index % paletteSize),
+                palette: Array.from({ length: paletteSize }, (_unused, entry) => (entry % 2 === 0 ? stone() : dirt()))
+            });
+            storage.pack();
+            // The saved form of a block state is encoded once and kept.
+            encodePersistentStorage(storage, new BinaryStream());
+
+            const allocate = vi.spyOn(Buffer, 'allocUnsafe');
+            try {
+                storage.networkSerialize(new BinaryStream());
+                expect(allocate).toHaveBeenCalledTimes(1);
+                encodePersistentStorage(storage, new BinaryStream());
+                expect(allocate).toHaveBeenCalledTimes(2);
+            } finally {
+                allocate.mockRestore();
+            }
+        });
+
         it('round trips every supported palette bit width in network and persistent storage', () => {
             const paletteSizes = [1, 2, 3, 5, 9, 17, 33, 65, 257];
             const runtimeId = stone();
