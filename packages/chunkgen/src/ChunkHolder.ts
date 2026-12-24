@@ -105,6 +105,11 @@ export class ChunkHolder<TChunk extends StagedChunk> {
         return this.started;
     }
 
+    /** The chunk its steps work on, or undefined before the first one started. */
+    public get current(): TChunk | undefined {
+        return this.chunk;
+    }
+
     /** How many generation tasks still need this chunk. */
     public get referenceCount(): number {
         return this.references;

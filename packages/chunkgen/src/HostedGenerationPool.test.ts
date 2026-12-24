@@ -21,7 +21,7 @@ import type { GenerationTransport } from './GenerationTransport';
 import { compiledHostCommand, HostedGenerationPool } from './HostedGenerationPool';
 import { decodeShared, encodeShared } from './hostProtocol';
 import { GENERATION_HOST_ROLE } from './hostRole';
-import { reusableInput } from './reusableInput';
+import { reusableInput, ReusableMissError } from './reusableInput';
 
 const FAKE_PIPELINE = fileURLToPath(new URL('../test/fakePipeline.mjs', import.meta.url));
 
@@ -134,29 +134,141 @@ describe('HostedGenerationPool', () => {
         expect(bytesOf(await local.run(task(4)))[3]).toBe(5);
     }, 60_000);
 
-    it('keeps a result the host built, so the first task that names it sends only the key', async () => {
-        const hosted = track(new HostedGenerationPool({ pipeline: FAKE_PIPELINE, workers: 1 }));
-        await hosted.run({
-            status: 'terrain',
+    it('keeps a result in the host, and builds it again for a host that does not hold it', async () => {
+        const logFile = join(mkdtempSync(join(tmpdir(), 'jsp-host-')), 'runs.log');
+        const hosted = track(new HostedGenerationPool({ pipeline: FAKE_PIPELINE, workers: 1, setup: { logFile } }));
+        const runsOf = (x: number) =>
+            readFileSync(logFile, 'utf8')
+                .split('\n')
+                .filter((line) => line === `${x}`).length;
+        const built = {
+            status: 'terrain' as const,
             chunkX: 1,
             chunkZ: 0,
             dimension: 0,
-            input: 7,
-            keepResult: { key: 'built', without: ['threadId', 'built', 'blocks'] }
-        });
-
-        // The kept payload is `{ status: 'terrain' }`, which the worker reads as 0; 8 would mean
-        // the value went with the task.
-        const result = await hosted.run({
-            status: 'features',
-            chunkX: 2,
+            input: { value: reusableInput('seven', 7) },
+            keepResult: { key: 'built', answer: ['status'] }
+        };
+        const reader = (chunkX: number) => ({
+            status: 'features' as const,
+            chunkX,
             chunkZ: 0,
             dimension: 0,
-            input: { value: reusableInput('built', 8) }
+            keptInput: { value: { result: { key: 'built', task: built } } }
         });
 
-        expect(hosted.reusableValuesSent).toBe(0);
-        expect(bytesOf(result)[3]).toBe(0);
+        expect((await hosted.run(built)).payload).toEqual({ status: 'terrain' });
+        expect(bytesOf(await hosted.run(reader(2)))[3]).toBe(7);
+        expect(hosted.keptResultsRebuilt).toBe(0);
+        expect(runsOf(1)).toBe(1);
+
+        // A replacement host holds nothing, so it runs the task again, once for both readers.
+        const firstPid = hosted.hostPid!;
+        process.kill(firstPid, 'SIGKILL');
+        await vi.waitFor(() => expect(hosted.hostPid).not.toBe(firstPid));
+        const readers = await Promise.all([hosted.run(reader(3)), hosted.run(reader(4))]);
+        expect(readers.map((result) => bytesOf(result)[3])).toEqual([7, 7]);
+        expect(hosted.keptResultsRebuilt).toBe(1);
+        expect(runsOf(1)).toBe(2);
+
+        // And so does the host that was told to forget it.
+        hosted.forget(['built', 'never kept']);
+        expect(bytesOf(await hosted.run(reader(5)))[3]).toBe(7);
+        expect(runsOf(1)).toBe(3);
+        rmSync(dirname(logFile), { recursive: true, force: true });
+    });
+
+    it('builds a result through the tasks that built what it was made from, in a host that never held one', async () => {
+        const at = { chunkX: 1, chunkZ: 0, dimension: 0 };
+        const tile = {
+            ...at,
+            status: 'terrain' as const,
+            input: { value: reusableInput('seven', 7) },
+            keepResult: { key: 'tile', answer: [] }
+        };
+        const patches = {
+            ...at,
+            status: 'features' as const,
+            keptInput: { value: { result: { key: 'tile', task: tile } } },
+            keepResult: { key: 'patches', answer: [] }
+        };
+        const { value: terrain } = patches.keptInput;
+        const own = { result: { key: 'patches', task: patches } };
+
+        // Whichever of the two the task lists first, though the patches are made from the tile.
+        for (const keptInput of [
+            { value: own, terrain },
+            { terrain, value: own }
+        ]) {
+            const hosted = track(new HostedGenerationPool({ pipeline: FAKE_PIPELINE, workers: 1 }));
+            expect(bytesOf(await hosted.run({ ...at, status: 'full', keptInput }))[3]).toBe(7);
+            expect(hosted.keptResultsRebuilt).toBe(2);
+        }
+    });
+
+    it('keeps nothing it builds again for a task whose names were let go of', async () => {
+        const logFile = join(mkdtempSync(join(tmpdir(), 'jsp-host-')), 'runs.log');
+        const hosted = track(new HostedGenerationPool({ pipeline: FAKE_PIPELINE, workers: 1, setup: { logFile } }));
+        const at = { chunkZ: 0, dimension: 0 };
+        const tile = {
+            ...at,
+            chunkX: 1,
+            status: 'terrain' as const,
+            input: 7,
+            keepResult: { key: 'tile', answer: [] }
+        };
+        const read = async (chunkX: number, forgotten: boolean): Promise<number | undefined> => {
+            const result = await hosted.run({
+                ...at,
+                chunkX,
+                status: 'features',
+                input: { other: reusableInput('other', 5) },
+                keptInput: { value: { result: { key: 'tile', task: tile, forgotten } } }
+            });
+            return bytesOf(result)[3];
+        };
+
+        expect(await read(2, false)).toBe(7);
+        expect(await read(3, false)).toBe(7);
+        hosted.forget(['tile']);
+        expect(await read(4, true)).toBe(7);
+        expect(await read(5, true)).toBe(7);
+
+        // Kept for the second reader, then built once for each that still names it.
+        const runs = readFileSync(logFile, 'utf8').trim().split('\n');
+        expect(runs.filter((line) => line === '1')).toHaveLength(3);
+        expect(hosted.keptResultsRebuilt).toBe(3);
+        // The host was never named a result it had let go of, which has every value sent again.
+        expect(hosted.reusableValuesSent).toBe(1);
+        rmSync(dirname(logFile), { recursive: true, force: true });
+    });
+
+    it('builds a result whose run failed in the host for the next task that names it', async () => {
+        const hosted = track(new HostedGenerationPool({ pipeline: FAKE_PIPELINE, workers: 1 }));
+        const at = { chunkX: 1, chunkZ: 0, dimension: 0 };
+        const read = async (input: unknown): Promise<GenerationResult> => {
+            const result = { key: 'tile', task: { ...at, status: 'terrain' as const, input } };
+            return hosted.run({ ...at, status: 'features', keptInput: { value: { result } } });
+        };
+
+        // The fixture cannot read this input, so the host keeps nothing, though the server counts on it.
+        await expect(read({ value: { blocks: -1 } })).rejects.toThrow('array length');
+        expect(bytesOf(await read(7))[3]).toBe(7);
+    });
+
+    it('refuses a name that no task builds, as the pool in this process does', async () => {
+        const nameless = {
+            status: 'features' as const,
+            chunkX: 1,
+            chunkZ: 0,
+            dimension: 0,
+            keptInput: { value: { result: { key: 'never built' } } }
+        };
+
+        const local = track(new GenerationPool({ pipeline: FAKE_PIPELINE, workers: 1 }));
+        await expect(local.run(nameless)).rejects.toMatchObject({ name: 'ReusableMissError' });
+        const hosted = track(new HostedGenerationPool({ pipeline: FAKE_PIPELINE, workers: 1 }));
+        await expect(hosted.run(nameless)).rejects.toMatchObject({ name: 'ReusableMissError' });
     });
 
     it('passes an ordinary input shaped like the reusable wire forms through untouched', async () => {
@@ -213,11 +325,22 @@ describe('HostedGenerationPool', () => {
             })
         );
 
-        const result = await hosted.run({ status: 'terrain', chunkX: 1, chunkZ: 2, dimension: 0 });
+        const built = { status: 'terrain' as const, chunkX: 1, chunkZ: 2, dimension: 0, input: 7 };
+        const result = await hosted.run(built);
 
         expect(bytesOf(result).slice(0, 2)).toEqual([1, 2]);
         expect(hosted.usingFallback).toBe(true);
         expect(reasons).toHaveLength(1);
+        // The pool in this process keeps results as the host's does.
+        const kept = { ...built, keepResult: { key: 'built', answer: [] } };
+        await hosted.run(kept);
+        const reader = { ...built, status: 'features' as const, input: {} };
+        const named = { ...reader, keptInput: { value: { result: { key: 'built' } } } };
+        expect(bytesOf(await hosted.run(named))[3]).toBe(7);
+        hosted.forget(['built']);
+        await expect(hosted.run(named)).rejects.toThrow(ReusableMissError);
+        const again = await hosted.run({ ...reader, keptInput: { value: { result: { key: 'built', task: kept } } } });
+        expect(bytesOf(again)[3]).toBe(7);
     }, 60_000);
 
     it('drops a waiting task on cancel and keeps the class of the refusal', async () => {

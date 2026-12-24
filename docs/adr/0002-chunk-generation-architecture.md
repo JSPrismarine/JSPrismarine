@@ -72,6 +72,10 @@ the translation from Java states to Bedrock runtime ids. (Superseded for the mer
 2026-11-16 the `full` status only gathers a chunk's patches, and with a stage pool one worker task
 merges them over the terrain tile and runs the block pass. The main thread still owns the
 translation, and sends the Bedrock form of every block the merge can produce with the task.)
+(Superseded for what a task returns: since 2026-12-24 a terrain tile and a chunk's feature patches
+stay in the pool. The main thread gets the list of blocks each is made of, which the translation
+needs, and names the result in the tasks that read it
+([Keeping results in the pool](../../packages/chunkgen/README.md#keeping-results-in-the-pool)).)
 
 ## Why the current shape costs 1572 ms
 

@@ -13,6 +13,7 @@
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { GenerationPool } from '@jsprismarine/chunkgen';
 import { parseWorldPreset } from '@jsprismarine/worldgen';
 import { MultiNoiseBiomeSource } from '@jsprismarine/worldgen/biome/BiomeSource';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -983,6 +984,47 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
             const settled = (side - 4) * (side - 4);
             expect(retained).toBe(acquired - settled);
             expect([...builds.values()].filter((count) => count > 1)).toEqual([]);
+        });
+    });
+
+    describe('what a stage pool keeps for the chunks it builds', () => {
+        const FAR = 40;
+        /** The keys the pool was asked to keep a result under, by the chunk that asked. */
+        const kept = new Map<string, number>();
+        let forgotten: string[] = [];
+
+        // Two decorated chunks on a worker are the slow part; the assertion reads what was asked of the pool.
+        beforeAll(async () => {
+            const run = vi.spyOn(GenerationPool.prototype, 'run');
+            const forget = vi.spyOn(GenerationPool.prototype, 'forget');
+            const generator = new DataDrivenGenerator({
+                registries,
+                carve: false,
+                structures: false,
+                // Room for the holders of one chunk, so the second one takes the place of the first.
+                retainedHolders: { initial: 25, max: 25 },
+                stages: { pipeline: defaultChunkPipeline(), workers: 1 }
+            });
+            try {
+                await generator.generateChunk(0, 0, SEED);
+                await generator.generateChunk(FAR, 0, SEED);
+                for (const [{ chunkX, keepResult }] of run.mock.calls) {
+                    if (keepResult !== undefined) kept.set(keepResult.key, chunkX);
+                }
+                forgotten = forget.mock.calls.flatMap(([keys]) => keys);
+            } finally {
+                generator.stopGenerating();
+                run.mockRestore();
+                forget.mockRestore();
+            }
+        }, 2 * CHUNK_TIMEOUT);
+
+        it('is let go of when the last holder of its chunk goes, and not before', () => {
+            const keysAround = (center: number) =>
+                [...kept].filter(([, chunkX]) => Math.abs(chunkX - center) <= 2).map(([key]) => key);
+
+            expect(keysAround(FAR).length).toBeGreaterThan(0);
+            expect(forgotten.toSorted()).toEqual(keysAround(0).toSorted());
         });
     });
 

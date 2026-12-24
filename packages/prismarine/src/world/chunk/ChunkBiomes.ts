@@ -3,7 +3,8 @@ import type BinaryStream from '@jsprismarine/binaryutils';
 import { minSubChunk, subChunkCount } from '../Dimension';
 import type { DimensionType } from '../DimensionType';
 import type { PackedBiomePalette } from './biomePalette';
-import { packBiomePalette } from './biomePalette';
+import { packBiomePalette, unpackBiomePalette } from './biomePalette';
+import { paletteIndexAt } from './paletteIndices';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 
 /**
@@ -35,8 +36,12 @@ export const PLAINS_BIOME = 1;
 /** The widest biome id a packed section can hold. */
 const MAX_BIOME_ID = 0xffff;
 
-/** One sub chunk's biomes: a single id while the section is uniform, packed once it is not. */
-type PackedSection = number | Uint16Array;
+/**
+ * One sub chunk's biomes: a single id while the section is uniform. A mixed section is one id per
+ * block once something wrote to it here, and packed as the save and the wire carry it when a
+ * generation worker handed it over that way.
+ */
+type Section = number | Uint16Array | PackedBiomePalette;
 
 /**
  * One sub chunk's biomes as the disk codec hands them over: a single id for a uniform section,
@@ -72,8 +77,8 @@ export type ReadonlyChunkBiomes = Pick<
  */
 export class ChunkBiomes implements ReadonlyChunkBiomes {
     private readonly dimension: DimensionType;
-    private readonly sections: PackedSection[];
-    /** Each mixed section's palette and words, with the column revision they were packed at. */
+    private readonly sections: Section[];
+    /** The palette and words of each section of one id per block, with the column revision they were packed at. */
     private readonly packed: ({ readonly revision: number; readonly palette: PackedBiomePalette } | undefined)[] = [];
     /** The answer of {@link distinctIds}, with the column revision it was made at. */
     private distinct: { readonly revision: number; readonly ids: readonly number[] } | undefined;
@@ -96,9 +101,7 @@ export class ChunkBiomes implements ReadonlyChunkBiomes {
     /** The biome at a position, with x and z chunk-local and y in world coordinates. */
     public get(x: number, y: number, z: number): number {
         const section = this.sections[this.sectionIndexOf(y)];
-        if (section === undefined) return PLAINS_BIOME;
-
-        return typeof section === 'number' ? section : section[indexOf(x, y, z)]!;
+        return section === undefined ? PLAINS_BIOME : biomeIn(section, indexOf(x, y, z));
     }
 
     /** Every biome the column has a block of, each once. The list is made again after a write. */
@@ -120,21 +123,14 @@ export class ChunkBiomes implements ReadonlyChunkBiomes {
 
         const index = this.sectionIndexOf(y);
         const section = this.sections[index];
-        if (section === undefined) return;
-        if (section === biome) return;
-        if (typeof section !== 'number' && section[indexOf(x, y, z)] === biome) return;
+        const block = indexOf(x, y, z);
+        if (section === undefined || biomeIn(section, block) === biome) return;
 
-        if (typeof section === 'number') {
-            // The first write that disagrees with the section's single biome is what makes it
-            // worth 8 KiB; until then the whole section is one number.
-            const packed = new Uint16Array(BLOCKS_PER_SUBCHUNK).fill(section);
-            packed[indexOf(x, y, z)] = biome;
-            this.sections[index] = packed;
-            this.revision++;
-            return;
-        }
-
-        section[indexOf(x, y, z)] = biome;
+        // The first write that disagrees with a section's single biome, or with a packed one, is
+        // what makes it worth 8 KiB.
+        const ids = idsOf(section);
+        ids[block] = biome;
+        this.sections[index] = ids;
         this.revision++;
     }
 
@@ -158,18 +154,24 @@ export class ChunkBiomes implements ReadonlyChunkBiomes {
      * to be filled with two biomes and would pack back down to a palette of two.
      *
      * @param sectionIndex - The sub chunk index, signed, the way {@link fillSection} takes it.
-     * @param ids - One biome id per block in XZY order with y fastest, or a single id for a
-     * section that is all one biome.
+     * @param ids - One biome id per block in XZY order with y fastest, the same packed, or a
+     * single id for a section that is all one biome.
      * @throws RangeError when `ids` is a single id outside the range a section can carry, or an
      * array of the wrong length.
      */
-    public setSection(sectionIndex: number, ids: number | Uint16Array): void {
+    public setSection(sectionIndex: number, ids: Section): void {
         const index = sectionIndex - minSubChunk(this.dimension);
         if (index < 0 || index >= this.sections.length) return;
 
         if (typeof ids === 'number') {
             this.requireBiomeId(ids);
             if (this.sections[index] === ids) return;
+            this.sections[index] = ids;
+            this.revision++;
+            return;
+        }
+
+        if (!(ids instanceof Uint16Array)) {
             this.sections[index] = ids;
             this.revision++;
             return;
@@ -206,7 +208,7 @@ export class ChunkBiomes implements ReadonlyChunkBiomes {
 
         // The constructor, not `Int32Array.from`: `from` iterates a typed array one boxed step
         // at a time, where the constructor converts the whole buffer in one go.
-        return typeof section === 'number' ? section : new Int32Array(section);
+        return typeof section === 'number' ? section : new Int32Array(idsOf(section));
     }
 
     /**
@@ -217,12 +219,11 @@ export class ChunkBiomes implements ReadonlyChunkBiomes {
      * send of an unchanged column share one packing.
      */
     public sectionsToEncode(): readonly (number | PackedBiomePalette)[] {
-        return this.sections.map((section, index) =>
-            typeof section === 'number' ? section : this.pack(index, section)
-        );
+        return this.sections.map((section, index) => this.pack(index, section));
     }
 
-    private pack(index: number, section: Uint16Array): PackedBiomePalette {
+    private pack(index: number, section: Section): number | PackedBiomePalette {
+        if (!(section instanceof Uint16Array)) return section;
         const cached = this.packed[index];
         if (cached !== undefined && cached.revision === this.revision) return cached.palette;
 
@@ -271,8 +272,7 @@ export class ChunkBiomes implements ReadonlyChunkBiomes {
     ): void {
         for (let index = 0; index < sectionCount; index++) {
             const section = firstSectionIndex + index - minSubChunk(this.dimension);
-            const biomes = this.sections[section] ?? PLAINS_BIOME;
-            writeNetworkPalette(typeof biomes === 'number' ? biomes : this.pack(section, biomes), stream);
+            writeNetworkPalette(this.pack(section, this.sections[section] ?? PLAINS_BIOME), stream);
         }
     }
 
@@ -290,7 +290,7 @@ export class ChunkBiomes implements ReadonlyChunkBiomes {
         firstSectionIndex: number = minSubChunk(dimension)
     ): ChunkBiomes {
         const biomes = new ChunkBiomes(dimension);
-        let previous: PackedSection | undefined;
+        let previous: Section | undefined;
 
         for (let index = 0; index < sectionCount; index++) {
             const sectionIndex = firstSectionIndex + index - minSubChunk(dimension);
@@ -361,6 +361,19 @@ export class ChunkBiomes implements ReadonlyChunkBiomes {
     }
 }
 
+/** The biome of one block of a section, by its XZY index. */
+const biomeIn = (section: Section, index: number): number => {
+    if (typeof section === 'number') return section;
+    if (section instanceof Uint16Array) return section[index]!;
+    return section.palette[paletteIndexAt(section.words, section.bitsPerBlock, index)]!;
+};
+
+/** A section as one id per block, which is the section itself when it is held that way. */
+const idsOf = (section: Section): Uint16Array => {
+    if (typeof section === 'number') return new Uint16Array(BLOCKS_PER_SUBCHUNK).fill(section);
+    return section instanceof Uint16Array ? section : unpackBiomePalette(section);
+};
+
 /**
  * One sub chunk's spelled-out biomes in the form a column keeps them: the single id when every
  * block agrees, and a packed array when they do not.
@@ -369,7 +382,7 @@ export class ChunkBiomes implements ReadonlyChunkBiomes {
  * and `from` walks a typed array through the iterator protocol, which allocates a result object
  * for each of the 4096 entries. This runs on every mixed section of every chunk read.
  */
-const packSection = (section: Int32Array): PackedSection => {
+const packSection = (section: Int32Array): Section => {
     const first = (section[0] ?? PLAINS_BIOME) & MAX_BIOME_ID;
 
     let index = 1;

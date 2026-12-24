@@ -15,6 +15,8 @@ import type { BlockLightProperties, ChunkLight } from '@jsprismarine/lighting';
 import { isChunkLight } from '@jsprismarine/lighting/firstLight';
 
 import { isRecord } from '../../../utils/isRecord';
+import type { PackedBiomePalette } from '../../chunk/biomePalette';
+import { isPackedBiomePalette } from '../../chunk/biomePalette';
 import type { GeneratorLight } from '../../Generator';
 import type { BedrockSection } from './bedrockSections';
 import { isBedrockSections } from './bedrockSections';
@@ -84,6 +86,8 @@ export interface WorkerLightTable {
 export interface MergedChunkParts {
     /** The non-empty Bedrock sections. */
     readonly sections: readonly BedrockSection[];
+    /** Every section's Bedrock biomes, bottom section first: one id, or a mixed section's packed ids. */
+    readonly biomes: readonly (number | PackedBiomePalette)[];
     /** The block entities the merge left in the chunk. */
     readonly blockEntities: readonly RegionBlockEntity[];
     /** The entities features asked for inside the chunk, in the order they asked. */
@@ -272,6 +276,8 @@ export const isPaletteTranslation = (value: unknown): value is PaletteTranslatio
 export const isMergedChunkParts = (value: unknown): value is MergedChunkParts =>
     isRecord(value) &&
     isBedrockSections(value.sections) &&
+    Array.isArray(value.biomes) &&
+    value.biomes.every((section) => typeof section === 'number' || isPackedBiomePalette(section)) &&
     Array.isArray(value.blockEntities) &&
     Array.isArray(value.entitySpawns) &&
     isOptionalFluidTickList(value.fluidTicks) &&

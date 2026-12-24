@@ -20,7 +20,7 @@ import { setImmediate as yieldEventLoop } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { threadId } from 'node:worker_threads';
 
-import type { GenerationPriority, GenerationTransport, StepRegion } from '@jsprismarine/chunkgen';
+import type { GenerationPriority, GenerationTask, GenerationTransport, StepRegion } from '@jsprismarine/chunkgen';
 import type { ReusableInput } from '@jsprismarine/chunkgen/reusableInput';
 import { reusableInput } from '@jsprismarine/chunkgen/reusableInput';
 import {
@@ -86,6 +86,7 @@ import { UNKNOWN_RUNTIME_ID } from '@jsprismarine/protocol';
 import { BlockRuntimeIds } from '../../../block/state/BlockRuntimeIds';
 import { BlockStateSchemas } from '../../../block/state/BlockStateSchema';
 import BlockStorage from '../../chunk/BlockStorage';
+import { packBiomePalette } from '../../chunk/biomePalette';
 import Chunk from '../../chunk/Chunk';
 import { ChunkBiomes } from '../../chunk/ChunkBiomes';
 import SubChunk from '../../chunk/SubChunk';
@@ -116,7 +117,7 @@ import type { BedrockSection, BedrockSectionsInput } from './bedrockSections';
 import { buildBedrockSections, isBedrockSections } from './bedrockSections';
 import { lightSections } from './sectionsLight';
 import { carveColumn } from './carveColumn';
-import { GenerationRegion, paletteOfWrites, TRANSFER_ONLY_FIELDS } from './GenerationRegion';
+import { GenerationRegion, paletteOfWrites } from './GenerationRegion';
 import { packFeaturePatches, unpackFeaturePatches } from './featurePatchWire';
 import type {
     GenerationRegionOptions,
@@ -130,6 +131,8 @@ import type {
     RegionEntitySpawn,
     RegionFluidTick
 } from './GenerationRegion';
+import type { KeptStageResult, KeptTileAnswer } from './keptStages';
+import { isKeptPatchAnswers, KEPT_PATCH_ANSWER, KEPT_TILE_ANSWER } from './keptStages';
 import type { MergedChunkParts } from './mergedChunk';
 import {
     isMergedChunkParts,
@@ -274,7 +277,7 @@ export interface DataDrivenGeneratorOptions {
     readonly terrain?: TerrainPoolOptions;
     /**
      * Where pure `terrain` and `features` status bodies run, sharing one holder map on this
-     * thread. A worker receives the terrain tiles it reads and returns only its feature patches.
+     * thread. The pool keeps each tile and patch they leave, and later tasks name what they read.
      *
      * Use this when requests overlap: unlike {@link DataDrivenGeneratorOptions.chunks}, this
      * keeps shared neighborhood work in one scheduler instead of rebuilding it in worker-local
@@ -1032,11 +1035,10 @@ export class DataDrivenGenerator implements Generator {
 
     /** Workers for independent statuses, all fed by this generator's shared holder map. */
     private stagePool: GenerationTransport | undefined;
-    /** Each terrain tile's key as a reusable feature input; see {@link tileKeyOf}. */
-    private readonly tileKeys = new WeakMap<GenerationRegion, string>();
     /** A worker's view of each persistent cache directory a task named; see {@link buildTerrainTile}. */
     private readonly workerTerrainCaches = new Map<string, TerrainProtoCache>();
-    private nextTileKey = 0;
+    /** Numbers the results the stage pool is asked to keep, so no two share a key. */
+    private nextKeptResult = 0;
     /** Each laid-out start's key as a reusable feature input; see {@link reusablePlan}. */
     private readonly planKeys = new WeakMap<StructureStartPlanEntry, string>();
     private nextPlanKey = 0;
@@ -1423,7 +1425,18 @@ export class DataDrivenGenerator implements Generator {
                     ? this.adoptRegion(payload, pipeline)
                     : measure('worker-result/adopt', () => this.adoptRegion(payload, pipeline));
             const translate = (): Chunk =>
-                this.toChunk(cx, cz, this.partsOf(region, pipeline, payload.sections, payload.light), pipeline, region);
+                this.toChunk(
+                    cx,
+                    cz,
+                    this.partsOf(
+                        region,
+                        this.biomesOf(cx, cz, region, pipeline),
+                        pipeline,
+                        payload.sections,
+                        payload.light
+                    ),
+                    pipeline
+                );
             return measure === undefined ? translate() : measure('worker-result/translate', translate);
         });
     }
@@ -1670,19 +1683,14 @@ export class DataDrivenGenerator implements Generator {
 
                 // `full` leaves the merge inputs, which a worker merges and translates in one
                 // task; only the wrapping waits for this thread's completion slice.
-                const inputs = staged.mergeInputs;
-                const merged =
-                    inputs === undefined
-                        ? undefined
-                        : await this.mergeInWorker(cx, cz, staged.terrain, inputs, pipeline);
+                const merged = await this.mergeInWorker(staged, pipeline);
                 let completion: Promise<Chunk>;
                 if (merged === undefined) {
                     // Without a worker the merge runs here. `terrain` leaves only its own tile,
                     // which is what a generator with decoration off stops at.
+                    const { terrain, mergeInputs } = staged;
                     const region =
-                        inputs === undefined
-                            ? staged.terrain
-                            : this.mergeFull(cx, cz, staged.terrain, inputs, pipeline);
+                        mergeInputs === undefined ? terrain : this.mergeFull(cx, cz, terrain, mergeInputs, pipeline);
                     const sections = await this.sectionsInWorker(cx, cz, region, pipeline);
                     completion = this.deferChunkCompletion(cx, cz, pipeline, () => {
                         const resolvedSections = sections ?? buildBedrockSections(this.sectionsInput(region, pipeline));
@@ -1690,17 +1698,18 @@ export class DataDrivenGenerator implements Generator {
                             this.light.get(pipeline.dimension.id) === undefined
                                 ? undefined
                                 : this.firstLightOf(cx, cz, region, resolvedSections, pipeline);
+                        // From the tile: a merge copies only its blocks.
+                        const biomes = this.biomesOf(cx, cz, terrain, pipeline);
                         return this.toChunk(
                             cx,
                             cz,
-                            this.partsOf(region, pipeline, resolvedSections, light),
-                            pipeline,
-                            staged.terrain
+                            this.partsOf(region, biomes, pipeline, resolvedSections, light),
+                            pipeline
                         );
                     });
                 } else {
                     completion = this.deferChunkCompletion(cx, cz, pipeline, () =>
-                        this.toChunk(cx, cz, merged, pipeline, staged.terrain)
+                        this.toChunk(cx, cz, merged, pipeline)
                     );
                 }
                 const recorded = completion
@@ -1784,7 +1793,7 @@ export class DataDrivenGenerator implements Generator {
      * Runs one `features` status body over the nine terrain tiles it reads.
      *
      * This is the worker half of the shared-status pool. The main scheduler owns the holder map
-     * and sends immutable terrain payloads; this method owns the feature view and returns the
+     * and names the immutable tiles to read; this method owns the feature view and returns the
      * writes grouped by destination chunk.
      *
      * @param cx - Center chunk x.
@@ -1893,8 +1902,7 @@ export class DataDrivenGenerator implements Generator {
      */
     private withBiomesForTransfer(region: GenerationRegion, cx: number, cz: number, pipeline: SeededPipeline): void {
         if (region.biomeSection(0) !== undefined) return;
-        region.setBiomeCells(region.biomeCells() ?? this.sampleBiomeCells(cx, cz, pipeline));
-        region.setBiomeSections(this.packBiomeSections(cx, cz, pipeline));
+        if (region.biomeCells() === undefined) region.setBiomeCells(this.sampleBiomeCells(cx, cz, pipeline));
     }
 
     /** This thread's view of a persistent cache directory a task named, made on first use. */
@@ -2349,6 +2357,9 @@ export class DataDrivenGenerator implements Generator {
             key !== undefined && cacheOptions !== undefined && this.stagePool !== undefined
                 ? { directory: cacheOptions.directory, maxBytes: cacheOptions.maxBytes, key }
                 : undefined;
+        const keeper = this.keepingPool();
+        if (keeper !== undefined && (await this.keepTerrain(chunk, pipeline, keeper, persistent))) return chunk;
+
         let persisted = false;
         let tile: GenerationRegion | undefined;
 
@@ -2480,22 +2491,57 @@ export class DataDrivenGenerator implements Generator {
     }
 
     /**
-     * One chunk's terrain tile, built here or in a worker.
+     * The task that builds one chunk's terrain tile.
      *
-     * The structure pieces that push the terrain around travel with the task as beard pieces.
-     * With a stage pool, the workers lay the starts out through
-     * {@link installWorkerStructurePlans} and this thread only reads the installed plans, so a
-     * jigsaw start that takes a second to assemble no longer stalls the server tick.
+     * The structure pieces that push the terrain around travel with it as beard pieces. With a
+     * stage pool, the workers lay the starts out through {@link installWorkerStructurePlans} and
+     * this thread only reads the installed plans, so a jigsaw start that takes a second to assemble
+     * no longer stalls the server tick.
      */
+    private async terrainTaskFor(
+        cx: number,
+        cz: number,
+        pipeline: SeededPipeline,
+        persistent?: PersistentTerrainCacheRequest
+    ): Promise<GenerationTask & { readonly input: TerrainTaskInput }> {
+        if (this.stagePool !== undefined) {
+            const urgency = this.dependentUrgency(pipeline, cx, cz, TERRAIN_READ_RADIUS);
+            try {
+                await this.installWorkerStructurePlans(cx, cz, pipeline, this.stagePool, urgency);
+            } catch (error) {
+                // A pool that cannot answer leaves the starts to this thread, as before it existed.
+                if (!this.abandonStagePool(error)) throw error;
+            }
+        }
+
+        const beard = this.beardInputs(cx, cz, pipeline);
+        const blending = this.oldChunksOf(pipeline)?.recordsAround(cx, cz);
+        return {
+            status: 'terrain',
+            chunkX: cx,
+            chunkZ: cz,
+            dimension: pipeline.dimension.bedrockId,
+            input: {
+                ...this.taskInput(pipeline),
+                beard: beard.pieces,
+                junctions: beard.junctions,
+                ...(blending === undefined ? {} : { blending }),
+                ...(persistent === undefined ? {} : { persistentCache: persistent })
+            }
+        };
+    }
+
+    /** One chunk's terrain tile, built here or in a worker, for the statuses that run on this thread. */
     private async terrainTileFor(
         cx: number,
         cz: number,
         pipeline: SeededPipeline,
         persistent?: PersistentTerrainCacheRequest
     ): Promise<{ readonly tile: GenerationRegion; readonly cached: boolean; readonly persisted: boolean }> {
+        const task = await this.terrainTaskFor(cx, cz, pipeline, persistent);
         // Built here after all: the record is read here first, since the worker that would have
         // read it never ran, and a tile built here is written by the caller.
-        const local = async (build: () => Promise<GenerationRegion>) => {
+        const buildHere = async () => {
             const cache = this.terrainProtoCache;
             if (persistent !== undefined && cache !== undefined) {
                 const payload = await cache.read(persistent.key, {
@@ -2512,63 +2558,83 @@ export class DataDrivenGenerator implements Generator {
                     }
                 }
             }
-            return { tile: await build(), cached: false, persisted: false };
+            const { beard, junctions, blending } = task.input;
+            const tile = await this.buildTerrain(cx, cz, pipeline, beard, junctions, blending);
+            return { tile, cached: false, persisted: false };
         };
-        const urgency = this.dependentUrgency(pipeline, cx, cz, TERRAIN_READ_RADIUS);
-        if (this.stagePool !== undefined) {
-            try {
-                await this.installWorkerStructurePlans(cx, cz, pipeline, this.stagePool, urgency);
-            } catch (error) {
-                // A pool that cannot answer leaves the starts to this thread, as before it existed.
-                if (!this.abandonStagePool(error)) throw error;
-            }
-        }
-
-        const beard = this.beardInputs(cx, cz, pipeline);
-        const blending = this.oldChunksOf(pipeline)?.recordsAround(cx, cz);
         const stagePool = this.stagePool;
         const pool = stagePool ?? this.pool;
-        if (pool === undefined)
-            return local(() => this.buildTerrain(cx, cz, pipeline, beard.pieces, beard.junctions, blending));
+        if (pool === undefined) return buildHere();
 
-        // A generation host keeps the tile it builds under the key it will be named by, so the
-        // feature and merge tasks that read it send the key alone rather than the tile back.
-        const keepResult = { key: this.newTileKey(), without: TRANSFER_ONLY_FIELDS };
         let result;
         try {
-            result = await pool.run(
-                {
-                    status: 'terrain',
-                    chunkX: cx,
-                    chunkZ: cz,
-                    dimension: pipeline.dimension.bedrockId,
-                    input: {
-                        ...this.taskInput(pipeline),
-                        beard: beard.pieces,
-                        junctions: beard.junctions,
-                        ...(blending === undefined ? {} : { blending }),
-                        ...(persistent === undefined ? {} : { persistentCache: persistent })
-                    } satisfies TerrainTaskInput,
-                    keepResult
-                },
-                // Asked again: the request may have been promoted while the plans were laid out.
-                this.dependentUrgency(pipeline, cx, cz, TERRAIN_READ_RADIUS)
-            );
+            // Asked for its urgency again: the request may have been promoted while the plans were
+            // laid out.
+            result = await pool.run(task, this.dependentUrgency(pipeline, cx, cz, TERRAIN_READ_RADIUS));
             if (stagePool === undefined) this.poolAnswered = true;
             else this.stagePoolAnswered = true;
         } catch (error) {
             const canFallback = stagePool === undefined ? this.abandonPool(error) : this.abandonStagePool(error);
             if (!canFallback) throw error;
 
-            return local(() => this.buildTerrain(cx, cz, pipeline, beard.pieces, beard.junctions, blending));
+            return buildHere();
         }
 
         // The worker's own payload, arriving across a thread boundary the compiler cannot
         // follow. Nothing but a package worker pipeline puts anything on the other end.
         const payload = result.payload as GenerationRegionPayload;
         const tile = this.adoptRegion(payload, pipeline);
-        this.tileKeys.set(tile, keepResult.key);
         return { tile, cached: payload.cached === true, persisted: persistent !== undefined };
+    }
+
+    /**
+     * The stage pool when its workers run every status of a chunk, which then keeps the tiles and
+     * the patches they read. Undefined when a status runs on this thread and needs them here.
+     *
+     * A pool is only given up on before its first answer, so a chunk whose tile it kept never needs
+     * the tile here after all.
+     */
+    private keepingPool(): GenerationTransport | undefined {
+        return this.options.decorate !== false && this.stageWorkersBuildStructures() ? this.stagePool : undefined;
+    }
+
+    /** A task whose result the stage pool keeps, and that result as later tasks name it. */
+    private keeping(task: GenerationTask, answer: readonly string[]) {
+        const key = `${task.status}:${this.nextKeptResult++}`;
+        return { key, task: { ...task, keepResult: { key, answer } }, forgotten: false } satisfies KeptStageResult;
+    }
+
+    /**
+     * Has the stage pool build a chunk's terrain tile and keep it.
+     *
+     * @returns Whether it did. A pool that turns out unable to run leaves the tile to this thread.
+     */
+    private async keepTerrain(
+        chunk: GenerationChunk,
+        pipeline: SeededPipeline,
+        pool: GenerationTransport,
+        persistent: PersistentTerrainCacheRequest | undefined
+    ): Promise<boolean> {
+        const { chunkX, chunkZ } = chunk;
+        const kept = this.keeping(await this.terrainTaskFor(chunkX, chunkZ, pipeline, persistent), KEPT_TILE_ANSWER);
+        let result;
+        try {
+            // Asked for its urgency here: the request may have been promoted while the plans were
+            // laid out.
+            result = await pool.run(kept.task, this.dependentUrgency(pipeline, chunkX, chunkZ, TERRAIN_READ_RADIUS));
+        } catch (error) {
+            if (!this.abandonStagePool(error)) throw error;
+            return false;
+        }
+        // Another task may have shown meanwhile that the pool cannot run, and taken it away.
+        if (this.stagePool !== pool) return false;
+        this.stagePoolAnswered = true;
+
+        // Across the same boundary as a whole tile; see `terrainTileFor`.
+        const { palette, cached } = result.payload as KeptTileAnswer;
+        if (cached !== true) this.recordTerrainTileBuild(chunkX, chunkZ, pipeline);
+        chunk.recordKeptTerrain(kept, palette);
+        return true;
     }
 
     /**
@@ -2582,82 +2648,71 @@ export class DataDrivenGenerator implements Generator {
      */
     private async runFeatures(region: StepRegion<GenerationChunk>, pipeline: SeededPipeline): Promise<GenerationChunk> {
         const chunk = region.center;
-        const tiles = FEATURE_VIEW_TILES.map(([dx, dz]) => region.neighbor(dx, dz, 'terrain').terrain);
         const blending = this.oldChunksOf(pipeline)?.recordsAround(
             chunk.chunkX,
             chunk.chunkZ,
             BLENDING_RECORD_RADIUS + FEATURE_READ_RADIUS
         );
-        const stagePool = this.stageWorkersBuildStructures() ? this.stagePool : undefined;
-        let patches: readonly RegionChunkPatch[];
-
-        if (stagePool === undefined) {
-            patches = this.featurePatchesFor(chunk.chunkX, chunk.chunkZ, tiles, pipeline, blending);
-        } else {
-            try {
-                const urgency = this.dependentUrgency(pipeline, chunk.chunkX, chunk.chunkZ, FEATURE_READ_RADIUS);
-                // A worker that assembled these starts again would repeat the most expensive part
-                // of a start, so the task carries the plans the broker already holds.
-                const structureStartPlans = await this.installWorkerStructurePlans(
-                    chunk.chunkX,
-                    chunk.chunkZ,
-                    pipeline,
-                    stagePool,
-                    urgency
-                );
-                // Each tile and each laid-out start goes to the generation host once; the chunks
-                // that read it again name it by key. A worker receives the payloads either way.
-                const input: Omit<FeatureTaskInput, 'terrain' | 'structureStartPlans'> & {
-                    readonly terrain: readonly ReusableInput[];
-                    readonly structureStartPlans?: readonly (StructureStartPlanEntry | ReusableInput)[];
-                } = {
-                    ...this.taskInput(pipeline),
-                    terrain: tiles.map((tile) => reusableInput(this.tileKeyOf(tile), tile.workerInput())),
-                    ...(blending === undefined ? {} : { blending }),
-                    ...(structureStartPlans === undefined
-                        ? {}
-                        : { structureStartPlans: structureStartPlans.map((plan) => this.reusablePlan(plan)) })
-                };
-                const result = await stagePool.run(
-                    {
-                        status: 'features',
-                        chunkX: chunk.chunkX,
-                        chunkZ: chunk.chunkZ,
-                        dimension: pipeline.dimension.bedrockId,
-                        input
-                    },
-                    // Asked again: the request may have been promoted while the plans were laid out.
-                    this.dependentUrgency(pipeline, chunk.chunkX, chunk.chunkZ, FEATURE_READ_RADIUS)
-                );
-                this.stagePoolAnswered = true;
-                patches = unpackFeaturePatches(result.payload);
-            } catch (error: unknown) {
-                if (!this.abandonStagePool(error)) throw error;
-                patches = this.featurePatchesFor(chunk.chunkX, chunk.chunkZ, tiles, pipeline, blending);
-            }
+        const keeper = this.keepingPool();
+        if (keeper !== undefined) {
+            await this.keepFeatures(region, pipeline, keeper, blending);
+            return chunk;
         }
 
+        const tiles = FEATURE_VIEW_TILES.map(([dx, dz]) => region.neighbor(dx, dz, 'terrain').terrain);
+        const patches = this.featurePatchesFor(chunk.chunkX, chunk.chunkZ, tiles, pipeline, blending);
         chunk.recordFeatures(new Map(patches.map((patch) => [this.chunkKey(patch.chunkX, patch.chunkZ), patch])));
         return chunk;
     }
 
-    /**
-     * The key a terrain tile is sent to the generation host under, one per tile object. A tile is
-     * finished at the terrain status and never written again, so its key always names the same
-     * content.
-     */
-    private tileKeyOf(tile: GenerationRegion): string {
-        let key = this.tileKeys.get(tile);
-        if (key === undefined) {
-            key = this.newTileKey();
-            this.tileKeys.set(tile, key);
-        }
-        return key;
-    }
-
-    /** A key no tile has been sent under. */
-    private newTileKey(): string {
-        return `terrain:${this.nextTileKey++}`;
+    /** Has the stage pool decorate a chunk over the nine tiles it keeps, and keep the patches. */
+    private async keepFeatures(
+        region: StepRegion<GenerationChunk>,
+        pipeline: SeededPipeline,
+        pool: GenerationTransport,
+        blending: readonly OldChunkRecord[] | undefined
+    ): Promise<void> {
+        const { chunkX, chunkZ } = region.center;
+        const terrain = FEATURE_VIEW_TILES.map(([dx, dz]) => region.neighbor(dx, dz, 'terrain').keptTerrain.part);
+        // A worker that assembled these starts again would repeat the most expensive part of a
+        // start, so the task carries the plans the broker already holds.
+        const structureStartPlans = await this.installWorkerStructurePlans(
+            chunkX,
+            chunkZ,
+            pipeline,
+            pool,
+            this.dependentUrgency(pipeline, chunkX, chunkZ, FEATURE_READ_RADIUS)
+        );
+        // Each laid-out start goes to the generation host once; the chunks its pieces reach name it
+        // by key.
+        const input: Omit<FeatureTaskInput, 'terrain' | 'structureStartPlans'> & {
+            readonly structureStartPlans?: readonly (StructureStartPlanEntry | ReusableInput)[];
+        } = {
+            ...this.taskInput(pipeline),
+            ...(blending === undefined ? {} : { blending }),
+            ...(structureStartPlans === undefined
+                ? {}
+                : { structureStartPlans: structureStartPlans.map((plan) => this.reusablePlan(plan)) })
+        };
+        const kept = this.keeping(
+            {
+                status: 'features',
+                chunkX,
+                chunkZ,
+                dimension: pipeline.dimension.bedrockId,
+                input,
+                keptInput: { terrain }
+            },
+            KEPT_PATCH_ANSWER
+        );
+        // Asked for its urgency again: the request may have been promoted while the plans were laid
+        // out.
+        const { payload } = await pool.run(
+            kept.task,
+            this.dependentUrgency(pipeline, chunkX, chunkZ, FEATURE_READ_RADIUS)
+        );
+        if (!isKeptPatchAnswers(payload)) throw new PrismarineGenerationErrors.InvalidFeaturePatchList();
+        region.center.recordKeptFeatures(kept, payload);
     }
 
     /**
@@ -2792,24 +2847,36 @@ export class DataDrivenGenerator implements Generator {
      */
     private runFull(region: StepRegion<GenerationChunk>): GenerationChunk {
         const chunk = region.center;
-        const inbound = new InboundFeaturePatches<RegionChunkPatch>();
+        const { chunkX, chunkZ } = chunk;
+        if (this.keepingPool() === undefined) {
+            chunk.recordMergeInputs(this.gatherWrites(region, (from) => from.featureWritesInto(chunkX, chunkZ)));
+        } else {
+            chunk.recordKeptMergeInputs(this.gatherWrites(region, (from) => from.keptWritesInto(chunkX, chunkZ)));
+        }
+        return chunk;
+    }
+
+    /**
+     * What a chunk's own feature pass and its eight neighbors' wrote into it, in merge order.
+     *
+     * The merge waits for whoever finishes the chunk: a generation worker that holds the terrain
+     * tile merges and translates in one task.
+     */
+    private gatherWrites<Patch>(
+        region: StepRegion<GenerationChunk>,
+        writesOf: (from: GenerationChunk) => Patch | undefined
+    ): MergeInputs<Patch> {
+        const inbound = new InboundFeaturePatches<Patch>();
         for (const [dx, dz] of FEATURE_PATCH_ORDER) {
-            const patch = region.neighbor(dx, dz, 'features').featureWritesInto(chunk.chunkX, chunk.chunkZ);
+            const patch = writesOf(region.neighbor(dx, dz, 'features'));
             if (patch !== undefined) inbound.receive(dx, dz, patch);
         }
 
-        // The merge waits for whoever finishes the chunk: a generation worker that holds the
-        // terrain tile merges and translates in one task, and only the patches cross to it.
         let inboundBeforeOwn = 0;
         for (const [dx, dz] of FEATURE_PATCH_ORDER) {
             if (decoratesBefore(dx, dz) && inbound.has(dx, dz)) inboundBeforeOwn++;
         }
-        chunk.recordMergeInputs({
-            own: chunk.ownFeatureWrites,
-            inbound: [...inbound.inMergeOrder()],
-            inboundBeforeOwn
-        });
-        return chunk;
+        return { own: writesOf(region.center), inbound: [...inbound.inMergeOrder()], inboundBeforeOwn };
     }
 
     /**
@@ -3440,13 +3507,7 @@ export class DataDrivenGenerator implements Generator {
      * its own the same way, so the translation is one mapping lookup per material and a reindexing
      * of the buffer. What is left here is wrapping the sections and filing what features attached.
      */
-    private toChunk(
-        cx: number,
-        cz: number,
-        parts: MergedChunkParts,
-        pipeline: SeededPipeline,
-        biomeRegion: GenerationRegion
-    ): Chunk {
+    private toChunk(cx: number, cz: number, parts: MergedChunkParts, pipeline: SeededPipeline): Chunk {
         const chunk = new Chunk(cx, cz, this.buildSubChunks(parts.sections), this.chunkDimensionOf(pipeline));
         // The constructor is a load rather than a write, so nothing has told the chunk it is
         // unsaved. A generated chunk is exactly the thing that has never been written to disk.
@@ -3456,7 +3517,7 @@ export class DataDrivenGenerator implements Generator {
         this.recordBlockEntities(parts.blockEntities, chunk, pipeline);
         this.recordEntitySpawns(parts.entitySpawns, chunk);
         this.recordFluidTicks(parts.fluidTicks, chunk);
-        this.recordBiomes(cx, cz, chunk, pipeline, biomeRegion);
+        this.recordBiomes(parts.biomes, chunk);
         return chunk;
     }
 
@@ -3466,12 +3527,14 @@ export class DataDrivenGenerator implements Generator {
      */
     private partsOf(
         region: GenerationRegion,
+        biomes: MergedChunkParts['biomes'],
         pipeline: SeededPipeline,
         sections: readonly BedrockSection[] = buildBedrockSections(this.sectionsInput(region, pipeline)),
         light?: ChunkLight
     ): MergedChunkParts {
         return {
             sections,
+            biomes,
             blockEntities: region.centerBlockEntities(),
             entitySpawns: region.centerEntitySpawns(),
             fluidTicks: region.centerFluidTicks(),
@@ -3616,58 +3679,98 @@ export class DataDrivenGenerator implements Generator {
      * Merges a chunk and runs its block pass in a generation worker, in one task.
      *
      * Merged here, a chunk cost this thread a copy of its terrain tile and a walk of every patch,
-     * and the merged slots, about 196 KB, then went to a worker for the block pass anyway. The
-     * worker usually holds the tile already, since the feature passes around the chunk sent it, so
-     * the task carries the patches and the translation of every block among them and the tile.
+     * and the merged slots, about 196 KB, then went to a worker for the block pass anyway.
      *
-     * @returns The chunk's parts, or undefined when there is no pool to ask and the caller merges
-     * here with the same body.
+     * @returns The chunk's parts, or undefined when there is no pool to ask or nothing to merge and
+     * the caller finishes the chunk here with the same body.
      */
     private async mergeInWorker(
-        cx: number,
-        cz: number,
-        terrain: GenerationRegion,
-        inputs: MergeInputs,
+        staged: GenerationChunk,
         pipeline: SeededPipeline
     ): Promise<MergedChunkParts | undefined> {
         const pool = this.stagePool;
-        if (pool === undefined) return undefined;
+        const merge = pool === undefined ? undefined : this.mergeTaskOf(staged, pipeline);
+        if (pool === undefined || merge === undefined) return undefined;
 
-        const tile = terrain.workerInput();
-        const air = BlockRuntimeIds.getByName('minecraft:air');
-        const patches = inputs.own === undefined ? inputs.inbound : [inputs.own, ...inputs.inbound];
-        const input: Omit<MergedChunkTaskInput, 'terrain'> & { readonly terrain: ReusableInput } = {
-            ...this.taskInput(pipeline),
-            kind: 'merged-chunk',
-            terrain: reusableInput(this.tileKeyOf(terrain), tile),
-            ...(inputs.own === undefined ? {} : { own: packFeaturePatches([inputs.own]).payload[0]! }),
-            inbound: packFeaturePatches(inputs.inbound).payload,
-            inboundBeforeOwn: inputs.inboundBeforeOwn,
-            translation: translatePalette(
-                [tile.palette, ...patches.map((patch) => paletteOfWrites(patch.blocks))].flat(),
-                (block) => this.bedrockOf(block, pipeline, air),
-                air,
-                this.light.get(pipeline.dimension.id)
-            )
-        };
-
+        const { chunkX, chunkZ } = staged;
         let result;
         try {
             result = await pool.run(
-                { status: 'full', chunkX: cx, chunkZ: cz, dimension: pipeline.dimension.bedrockId, input },
-                this.urgencyOf(pipeline, cx, cz)
+                { status: 'full', chunkX, chunkZ, dimension: pipeline.dimension.bedrockId, ...merge },
+                this.urgencyOf(pipeline, chunkX, chunkZ)
             );
         } catch (error: unknown) {
-            if (this.stopped) throw new GenerationStopped(cx, cz);
+            if (this.stopped) throw new GenerationStopped(chunkX, chunkZ);
             // A pool that cannot merge is not a reason to lose the chunk.
             if (this.abandonStagePool(error)) return undefined;
             throw error;
         }
 
         if (!isMergedChunkParts(result.payload)) {
-            throw new PrismarineGenerationErrors.InvalidMergeResult({ cx, cz });
+            throw new PrismarineGenerationErrors.InvalidMergeResult({ cx: chunkX, cz: chunkZ });
         }
         return result.payload;
+    }
+
+    /**
+     * What a merge task carries: the chunk's tile and patches, by name when the pool keeps them,
+     * and the translation of every block among them.
+     *
+     * @returns Undefined when `full` gathered nothing, as with decoration off.
+     */
+    private mergeTaskOf(
+        staged: GenerationChunk,
+        pipeline: SeededPipeline
+    ): Pick<GenerationTask, 'input' | 'keptInput'> | undefined {
+        const inputOf = (palettes: readonly (readonly RegionBlock[])[], inboundBeforeOwn: number) => {
+            const air = BlockRuntimeIds.getByName('minecraft:air');
+            return {
+                ...this.taskInput(pipeline),
+                kind: 'merged-chunk',
+                inboundBeforeOwn,
+                translation: translatePalette(
+                    palettes.flat(),
+                    (block) => this.bedrockOf(block, pipeline, air),
+                    air,
+                    this.light.get(pipeline.dimension.id)
+                )
+            } satisfies Omit<MergedChunkTaskInput, 'terrain' | 'own' | 'inbound'>;
+        };
+
+        const kept = staged.keptMergeInputs;
+        if (kept !== undefined) {
+            const { own, inbound, inboundBeforeOwn } = kept;
+            const tile = staged.keptTerrain;
+            const stages = own === undefined ? [tile, ...inbound] : [tile, own, ...inbound];
+            return {
+                input: inputOf(
+                    stages.map(({ palette }) => palette),
+                    inboundBeforeOwn
+                ),
+                keptInput: {
+                    terrain: tile.part,
+                    ...(own === undefined ? {} : { own: own.part }),
+                    inbound: inbound.map(({ part }) => part)
+                }
+            };
+        }
+
+        const inputs = staged.mergeInputs;
+        if (inputs === undefined) return undefined;
+        const { own, inbound, inboundBeforeOwn } = inputs;
+        const terrain = staged.terrain.workerInput();
+        const patches = own === undefined ? inbound : [own, ...inbound];
+        return {
+            input: {
+                ...inputOf(
+                    [terrain.palette, ...patches.map((patch) => paletteOfWrites(patch.blocks))],
+                    inboundBeforeOwn
+                ),
+                terrain,
+                ...(own === undefined ? {} : { own: packFeaturePatches([own]).payload[0]! }),
+                inbound: packFeaturePatches(inbound).payload
+            } satisfies MergedChunkTaskInput
+        };
     }
 
     /**
@@ -3704,7 +3807,7 @@ export class DataDrivenGenerator implements Generator {
             minY: pipeline.dimension.minY,
             height: pipeline.dimension.height
         });
-        const parts = this.partsOf(final, pipeline, sections);
+        const parts = this.partsOf(final, this.biomesOf(cx, cz, terrain, pipeline), pipeline, sections);
         // The chunk's first light, from the blocks just built, so the server thread adopts it
         // rather than scanning the chunk (#4127).
         const light = lightSections(cx, cz, sections, input.translation, pipeline.dimension);
@@ -3845,32 +3948,25 @@ export class DataDrivenGenerator implements Generator {
     }
 
     /**
-     * Fills the chunk's biome column from the biome source.
+     * A chunk's biomes, bottom section first, from its terrain tile.
      *
      * The source answers per 4 by 4 by 4 cell, which is how Java stores biomes; Bedrock stores
      * one per block, so each cell fills its 64 blocks. That is the same expansion Geyser does
      * when it translates a Java chunk.
      *
-     * Workers return compact section IDs: one value for a uniform section, or 4096 packed values
-     * for a nonuniform one. Inline generation uses the same packer as its fallback.
+     * A blended tile and a chunk a worker built whole hold their sections. Any other tile carries
+     * the cells its terrain pass sampled, and packing reads those: going back to the biome source
+     * would search the climate tree again for every cell the memo has evicted since.
      */
-    private recordBiomes(
+    private biomesOf(
         cx: number,
         cz: number,
-        chunk: Chunk,
-        pipeline: SeededPipeline,
-        biomeRegion: GenerationRegion
-    ): void {
-        // Built apart and handed over, since a chunk hands out its own column read-only.
-        const biomes = new ChunkBiomes(chunk.getDimension());
-        const sections = subChunkCount(pipeline.dimension);
-        const floor = minSubChunk(pipeline.dimension);
-        // A tile built on this thread carries the cells its terrain pass sampled and no packed
-        // sections, so packing reads those cells: going back to the biome source would search the
-        // climate tree again for every cell the memo has evicted since.
-        const cells = biomeRegion.biomeCells();
+        tile: GenerationRegion,
+        pipeline: SeededPipeline
+    ): MergedChunkParts['biomes'] {
+        const cells = tile.biomeCells();
         const packed =
-            biomeRegion.biomeSection(0) !== undefined
+            tile.biomeSection(0) !== undefined
                 ? undefined
                 : this.packBiomeSections(
                       cx,
@@ -3879,14 +3975,21 @@ export class DataDrivenGenerator implements Generator {
                       cells === undefined ? pipeline.biomeCells : this.cellResolver(cells, pipeline)
                   );
 
-        for (let section = 0; section < sections; section++) {
-            const sectionIds =
-                packed === undefined ? biomeRegion.biomeSection(section) : this.biomeSectionOf(packed, section);
-            if (sectionIds === undefined) {
+        return Array.from({ length: subChunkCount(pipeline.dimension) }, (_, section) => {
+            const ids = packed === undefined ? tile.biomeSection(section) : this.biomeSectionOf(packed, section);
+            if (ids === undefined) {
                 throw new PrismarineGenerationErrors.MissingSectionBiomes({ cx, cz, section });
             }
-            biomes.setSection(floor + section, sectionIds);
-        }
+            return typeof ids === 'number' ? ids : packBiomePalette(ids);
+        });
+    }
+
+    /** Files the chunk's biome column. */
+    private recordBiomes(sections: MergedChunkParts['biomes'], chunk: Chunk): void {
+        // Built apart and handed over, since a chunk hands out its own column read-only.
+        const biomes = new ChunkBiomes(chunk.getDimension());
+        const floor = minSubChunk(chunk.getDimension());
+        for (const [section, ids] of sections.entries()) biomes.setSection(floor + section, ids);
         chunk.setBiomes(biomes);
     }
 
@@ -4002,7 +4105,11 @@ export class DataDrivenGenerator implements Generator {
                       placedFeature: () => undefined
                   }
                 : this.buildDecorationPlan(biomeSource);
-        const holders = new ChunkHolderMap<GenerationChunk>((chunkX, chunkZ) => new GenerationChunk(chunkX, chunkZ));
+        const forget = (keys: readonly string[]): void => this.stagePool?.forget(keys);
+        const holders = new ChunkHolderMap(
+            (chunkX, chunkZ) => new GenerationChunk(chunkX, chunkZ, forget),
+            (chunk) => chunk.drop()
+        );
         const pipeline: SeededPipeline = {
             key,
             dimension,

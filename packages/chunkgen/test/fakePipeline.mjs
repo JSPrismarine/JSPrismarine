@@ -9,6 +9,12 @@
 import { appendFileSync } from 'node:fs';
 import { threadId } from 'node:worker_threads';
 
+/** A task's number: its input, the `value` of it, or the number of the kept result that `value` is. */
+const numberOf = (input) => {
+    if (typeof input !== 'object' || input === null) return Number(input ?? 0);
+    return typeof input.value === 'object' ? new Int32Array(input.value.blocks)[3] : Number(input.value);
+};
+
 export const createGenerationPipeline = (setup) => {
     if (setup?.fail === 'setup') throw new Error('this pipeline refuses to be built');
 
@@ -32,10 +38,7 @@ export const createGenerationPipeline = (setup) => {
             blocks[0] = task.chunkX;
             blocks[1] = task.chunkZ;
             blocks[2] = setup?.seed ?? 0;
-            // A number, or an object whose `value` is one, as a task with a reusable part sends it.
-            blocks[3] = Number(
-                typeof task.input === 'object' && task.input !== null ? task.input.value : (task.input ?? 0)
-            );
+            blocks[3] = numberOf(task.input);
 
             return {
                 payload: { status: task.status, threadId, built, blocks: blocks.buffer },

@@ -198,7 +198,10 @@ export interface GenerationRegionPayload {
     readonly highest: ArrayBuffer;
     /** `Int32Array` of the frozen `WORLD_SURFACE_WG` heights, absent before the fill froze them. */
     readonly frozenSurface?: ArrayBuffer;
-    /** Compact per-section Bedrock biome IDs, transferred separately from the terrain tile. */
+    /**
+     * Compact per-section Bedrock biome IDs, on a tile blended toward old chunks, whose biomes the
+     * source does not answer, and on a whole chunk a worker built. Any other tile has its cells.
+     */
     readonly biomeSections?: ArrayBuffer;
     /** `Uint32Array` offsets delimiting each uniform or nonuniform section in `biomeSections`. */
     readonly biomeSectionOffsets?: ArrayBuffer;
@@ -219,16 +222,6 @@ export interface GenerationRegionPayload {
     /** Bedrock sections already built by a whole-chunk worker. */
     readonly sections?: readonly BedrockSection[];
 }
-
-/**
- * The fields {@link GenerationRegion.transfer} carries that {@link GenerationRegion.workerInput}
- * leaves out, so a transferred payload without them is the tile as a task input.
- */
-export const TRANSFER_ONLY_FIELDS = [
-    'biomeSections',
-    'biomeSectionOffsets',
-    'cached'
-] as const satisfies readonly (keyof GenerationRegionPayload)[];
 
 /**
  * The Java biome of every 4 by 4 by 4 cell of a region's center chunk, sampled once with its
@@ -660,37 +653,16 @@ export class GenerationRegion {
      * @returns The payload and the buffers to pass as the transfer list.
      */
     public transfer(light?: ChunkLight, sections?: readonly BedrockSection[]): GenerationRegionTransfer {
-        this.directTerrainWriting = false;
-        const biomeSections = this.biomeSectionIds;
-        const biomeSectionOffsets = this.biomeSectionOffsets;
         const payload: GenerationRegionPayload = {
-            chunkX: this.chunkX,
-            chunkZ: this.chunkZ,
-            minY: this.minY,
-            height: this.height,
-            radius: this.radius,
-            palette: this.palette,
-            states: this.states.buffer,
-            highest: this.highest.buffer,
-            ...(this.frozenSurface === null ? {} : { frozenSurface: this.frozenSurface.buffer }),
-            ...(biomeSections === undefined || biomeSectionOffsets === undefined
-                ? {}
-                : {
-                      biomeSections: biomeSections.buffer,
-                      biomeSectionOffsets: biomeSectionOffsets.buffer
-                  }),
-            ...(this.centerBiomeCells === undefined ? {} : { biomeCells: this.centerBiomeCells }),
-            blockEntities: [...this.blockEntities],
-            entitySpawns: this.entitySpawns,
-            ...(this.fluidTicks.length === 0 ? {} : { fluidTicks: this.fluidTicks }),
+            ...this.workerInput(),
             ...(light === undefined ? {} : { light }),
             ...(sections === undefined ? {} : { sections })
         };
-
         const transferList = [this.states.buffer, this.highest.buffer];
         if (this.frozenSurface !== null) transferList.push(this.frozenSurface.buffer);
+        const { biomeSections, biomeSectionOffsets } = payload;
         if (biomeSections !== undefined && biomeSectionOffsets !== undefined) {
-            transferList.push(biomeSections.buffer, biomeSectionOffsets.buffer);
+            transferList.push(biomeSections, biomeSectionOffsets);
         }
         if (light !== undefined) transferList.push(...chunkLightBuffers(light));
         if (sections !== undefined) transferList.push(...sectionBuffers(sections));
@@ -709,6 +681,8 @@ export class GenerationRegion {
      */
     public workerInput(): GenerationRegionPayload {
         this.directTerrainWriting = false;
+        const biomeSections = this.biomeSectionIds;
+        const biomeSectionOffsets = this.biomeSectionOffsets;
         return {
             chunkX: this.chunkX,
             chunkZ: this.chunkZ,
@@ -719,6 +693,12 @@ export class GenerationRegion {
             states: this.states.buffer,
             highest: this.highest.buffer,
             ...(this.frozenSurface === null ? {} : { frozenSurface: this.frozenSurface.buffer }),
+            ...(biomeSections === undefined || biomeSectionOffsets === undefined
+                ? {}
+                : {
+                      biomeSections: biomeSections.buffer,
+                      biomeSectionOffsets: biomeSectionOffsets.buffer
+                  }),
             ...(this.centerBiomeCells === undefined ? {} : { biomeCells: this.centerBiomeCells }),
             blockEntities: [...this.blockEntities],
             entitySpawns: this.entitySpawns,
