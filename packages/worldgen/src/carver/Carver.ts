@@ -194,7 +194,7 @@ const recordCarver = (
 
 /** Records the plans of a source chunk's started carvers, in their start order. */
 const recordPlans = (
-    seed: bigint,
+    randoms: CarverRandoms,
     source: SourceChunkCarvers,
     context: WorldGenerationContext,
     sourceChunkX: number,
@@ -203,7 +203,7 @@ const recordPlans = (
     source.started.map((index) => {
         const config = source.carvers[index] as CarverConfig;
         // The carver draws on from where its start draw left the random.
-        const random = largeFeatureRandom(asLong(seed + BigInt(index)), sourceChunkX, sourceChunkZ);
+        const random = randoms.at(index, sourceChunkX, sourceChunkZ);
         isStartChunk(config, random);
         return recordCarver(config, context, random, sourceChunkX, sourceChunkZ);
     });
@@ -446,19 +446,41 @@ export const isStartChunk = (config: CarverConfig, random: RandomSource): boolea
     random.nextFloat() <= config.probability;
 
 /**
+ * The random each carver of a world draws from in each source chunk, seeded as Java's
+ * `WorldgenRandom.setLargeFeatureSeed` seeds it.
+ */
+class CarverRandoms {
+    /** What the seeding draws before it reads the chunk, which is the same for every chunk. */
+    private readonly scales: { readonly seed: bigint; readonly x: bigint; readonly z: bigint }[] = [];
+
+    public constructor(private readonly worldSeed: bigint) {}
+
+    /**
+     * The random of one carver in one source chunk, before its start draw.
+     *
+     * @param index - The carver's place in its biome's list.
+     */
+    public at(index: number, chunkX: number, chunkZ: number): RandomSource {
+        const { seed, x, z } = (this.scales[index] ??= this.scalesOf(index));
+        // The random keeps 48 bits of this, so nothing above a `long` has to be cut off first.
+        return new LegacyRandomSource((BigInt(chunkX) * x) ^ (BigInt(chunkZ) * z) ^ seed);
+    }
+
+    private scalesOf(index: number): { readonly seed: bigint; readonly x: bigint; readonly z: bigint } {
+        const seed = asLong(this.worldSeed + BigInt(index));
+        const random = new LegacyRandomSource(seed);
+        return { seed, x: random.nextLong(), z: random.nextLong() };
+    }
+}
+
+/**
  * Seeds the random of one carver in one source chunk, which is Java's
  * `WorldgenRandom.setLargeFeatureSeed`.
  *
  * @param seed - The world seed plus the carver's index in the biome's carver list.
  */
-export const largeFeatureRandom = (seed: bigint, chunkX: number, chunkZ: number): RandomSource => {
-    const first = new LegacyRandomSource(seed);
-    const xScale = first.nextLong();
-    const zScale = first.nextLong();
-    return new LegacyRandomSource(
-        asLong(asLong(asLong(BigInt(chunkX) * xScale) ^ asLong(BigInt(chunkZ) * zScale)) ^ seed)
-    );
-};
+export const largeFeatureRandom = (seed: bigint, chunkX: number, chunkZ: number): RandomSource =>
+    new CarverRandoms(seed).at(0, chunkX, chunkZ);
 
 /** What {@link carveChunk} needs to sweep the chunks around one target chunk. */
 export interface CarveChunkOptions {
@@ -535,12 +557,15 @@ class RememberedSourceChunk implements SourceChunkCarvers {
 /** The memory {@link createCarverStarts} makes. */
 class CarverMemory implements CarverPlanStarts {
     private readonly chunks = new Array<RememberedSourceChunk | undefined>(CARVER_START_SLOTS);
+    private readonly randoms: CarverRandoms;
     private retainedBytes = 0;
 
     public constructor(
-        private readonly seed: bigint,
+        seed: bigint,
         private readonly carversAt: CarveChunkOptions['carversAt']
-    ) {}
+    ) {
+        this.randoms = new CarverRandoms(seed);
+    }
 
     public at(sourceChunkX: number, sourceChunkZ: number): RememberedSourceChunk {
         const slot = (sourceChunkX & 63) | ((sourceChunkZ & 63) << 6);
@@ -550,7 +575,7 @@ class CarverMemory implements CarverPlanStarts {
         const carvers = this.carversAt(sourceChunkX, sourceChunkZ);
         const started: number[] = [];
         for (let index = 0; index < carvers.length; index++) {
-            const random = largeFeatureRandom(asLong(this.seed + BigInt(index)), sourceChunkX, sourceChunkZ);
+            const random = this.randoms.at(index, sourceChunkX, sourceChunkZ);
             if (isStartChunk(carvers[index] as CarverConfig, random)) started.push(index);
         }
         // The chunk that held the slot leaves with its plans.
@@ -567,7 +592,7 @@ class CarverMemory implements CarverPlanStarts {
             return chunk.plans;
         }
 
-        const recorded = recordPlans(this.seed, chunk, context, sourceChunkX, sourceChunkZ);
+        const recorded = recordPlans(this.randoms, chunk, context, sourceChunkX, sourceChunkZ);
         const bytes = recorded.reduce((sum, plan) => sum + plan.byteLength, 0);
         // The chunk's old plans leave either way; the new ones stay only within the budget.
         this.retainedBytes -= chunk.planBytes;
@@ -631,6 +656,7 @@ export const carversFromNoiseBiome =
  */
 export const carveChunk = (options: CarveChunkOptions): void => {
     const starts = options.starts ?? createCarverStarts(options.seed, options.carversAt);
+    const randoms = new CarverRandoms(options.seed);
     for (let dx = -8; dx <= 8; dx++) {
         for (let dz = -8; dz <= 8; dz++) {
             const sourceChunkX = options.chunkX + dx;
@@ -638,7 +664,7 @@ export const carveChunk = (options: CarveChunkOptions): void => {
             const plans =
                 starts.plansAt?.(sourceChunkX, sourceChunkZ, options.context) ??
                 recordPlans(
-                    options.seed,
+                    randoms,
                     starts.at(sourceChunkX, sourceChunkZ),
                     options.context,
                     sourceChunkX,
