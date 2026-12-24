@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { UNKNOWN_RUNTIME_ID } from '@jsprismarine/protocol';
 import { BlockRuntimeIds } from '../../../block/state/BlockRuntimeIds';
 import BlockStorage from '../../chunk/BlockStorage';
+import { unpackBiomePalette } from '../../chunk/biomePalette';
 import { ChunkBiomes, PLAINS_BIOME } from '../../chunk/ChunkBiomes';
 import SubChunk from '../../chunk/SubChunk';
 import { BLOCK_STATE_VERSION, decodePaletteEntry, encodePaletteEntry, paletteEntryCompound } from './PersistentPalette';
@@ -474,17 +475,16 @@ describe('world', () => {
         });
 
         it('round-trips several biomes in one sub chunk', () => {
-            const biomes = uniformData3D(1, Dimensions.Overworld);
             const mixed = uniformBiomes(1);
             for (let i = 0; i < 4096; i++) mixed[i] = [1, 4, 21, 16][i % 4]!;
-            biomes.palettes[5] = mixed;
+            const biomes = { heightmap: new Uint16Array(256), palettes: [1, 1, 1, 1, 1, mixed] };
 
             const restored = decodeData3D(encodeData3D(biomes, Dimensions.Overworld), Dimensions.Overworld);
 
             const mixedBack = restored.palettes[5];
             if (mixedBack === undefined) throw new Error('the sixth sub chunk was not read back');
             if (typeof mixedBack === 'number') throw new Error('a section of four biomes is not uniform');
-            expect(Array.from(mixedBack.slice(0, 8))).toEqual([1, 4, 21, 16, 1, 4, 21, 16]);
+            expect(Array.from(unpackBiomePalette(mixedBack))).toEqual(Array.from(mixed));
         });
 
         it('reads a record whose tail was left off', () => {

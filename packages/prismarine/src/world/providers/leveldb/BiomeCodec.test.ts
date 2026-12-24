@@ -4,6 +4,7 @@ import BinaryStream from '@jsprismarine/binaryutils';
 import { describe, expect, it } from 'vitest';
 
 import { ChunkBiomes } from '../../chunk/ChunkBiomes';
+import { VALID_BITS_PER_BLOCK, packIndices, packingWalks } from '../../chunk/paletteIndices';
 import { Dimensions } from '../../DimensionType';
 import { decodeData3D, encodeData3D } from './BiomeCodec';
 
@@ -35,11 +36,95 @@ describe('BiomeCodec', () => {
         expect(ChunkBiomes.fromSectionIds(decoded.palettes, Dimensions.Overworld).get(3, 40, 9)).toBe(21);
     });
 
-    describe('a section of one biome', () => {
-        /** A `Data3D` record: an empty heightmap, then the given section bytes. */
-        const record = (...sections: string[]): Buffer =>
-            Buffer.concat([Buffer.alloc(512), Buffer.from(sections.join(''), 'hex')]);
+    /** A `Data3D` record: an empty heightmap, then the given section bytes. */
+    const record = (...sections: string[]): Buffer =>
+        Buffer.concat([Buffer.alloc(512), Buffer.from(sections.join(''), 'hex')]);
 
+    describe('a section of several biomes', () => {
+        /** A section as some program saved it: the index of each block, at a width, into a palette. */
+        const sectionBytes = (indices: ArrayLike<number>, bitsPerBlock: number, palette: readonly number[]): string => {
+            const stream = new BinaryStream();
+            stream.writeByte((bitsPerBlock << 1) | 1);
+            stream.writeWordsLE(packIndices(indices, bitsPerBlock));
+            stream.writeIntLE(palette.length);
+            for (const biome of palette) stream.writeIntLE(biome);
+            return stream.getBuffer().toString('hex');
+        };
+        const load = (section: string): ChunkBiomes =>
+            ChunkBiomes.fromSectionIds(
+                decodeData3D(record(section, 'ff'), Dimensions.Overworld).palettes,
+                Dimensions.Overworld
+            );
+
+        it('reads the biomes of any packing, and holds them as this server packs them', () => {
+            let state = 0x51ed27;
+            const random = (below: number): number => {
+                state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+                return Math.floor((state / 0x1_0000_0000) * below);
+            };
+            for (let round = 0; round < 60; round++) {
+                const bitsPerBlock = VALID_BITS_PER_BLOCK[1 + random(8)]!;
+                // Repeated and unused biomes, ids past 16 bits, and a palette in any order.
+                const size = 1 + random(Math.min(1 << bitsPerBlock, 40));
+                const palette = Array.from({ length: size }, () => random(12) + (random(20) === 0 ? 0x10000 : 0));
+                const run = 1 + random(300);
+                let index = 0;
+                const indices = Array.from({ length: 4096 }, (_, block) =>
+                    block % run === 0 ? (index = random(size)) : index
+                );
+
+                const read = load(sectionBytes(indices, bitsPerBlock, palette));
+
+                const ids = Int32Array.from(indices, (paletteIndex) => palette[paletteIndex]!);
+                const spelledOut = ChunkBiomes.fromSectionIds([ids, ids], Dimensions.Overworld);
+                expect(read.sectionsToEncode()).toEqual(spelledOut.sectionsToEncode());
+                expect(read.toSectionIds()).toEqual(spelledOut.toSectionIds());
+            }
+        });
+
+        it('clears the bits of a word that belong to no block', () => {
+            // At 3 bits a word holds ten blocks and two spare bits, and the last word six blocks.
+            const indices = Array.from({ length: 4096 }, (_, block) => Math.min(4, block >> 8));
+            const clean = Buffer.from(sectionBytes(indices, 3, [7, 6, 5, 4, 3]), 'hex');
+            const dirty = Buffer.from(clean);
+            for (let word = 0; word < 410; word++) dirty[1 + word * 4 + 3]! |= 0xc0;
+            dirty[1 + 409 * 4 + 2]! |= 0xfc;
+
+            expect(load(dirty.toString('hex')).sectionsToEncode()).toEqual(
+                load(clean.toString('hex')).sectionsToEncode()
+            );
+        });
+
+        it('counts the blocks of a section once, and packs none of it again to save and send it', () => {
+            const saved = encodeData3D(
+                { heightmap: new Uint16Array(256), palettes: mixedColumn().sectionsToEncode() },
+                Dimensions.Overworld
+            );
+            packingWalks.count = 0;
+
+            const read = ChunkBiomes.fromSectionIds(
+                decodeData3D(saved, Dimensions.Overworld).palettes,
+                Dimensions.Overworld
+            );
+            read.networkSerialize(new BinaryStream(), 24);
+            const again = encodeData3D(
+                { heightmap: new Uint16Array(256), palettes: read.sectionsToEncode() },
+                Dimensions.Overworld
+            );
+
+            expect(again).toEqual(saved);
+            const mixed = read.sectionsToEncode().filter((section) => typeof section !== 'number');
+            expect(packingWalks.count).toBe(mixed.length);
+        });
+
+        it('names the first block whose index is past the palette', () => {
+            const indices = Array.from({ length: 4096 }, (_, block) => (block === 77 ? 3 : block & 1));
+
+            expect(() => load(sectionBytes(indices, 2, [1, 2]))).toThrow('Biome 77 refers to palette entry 3 of 2');
+        });
+    });
+
+    describe('a section of one biome', () => {
         it('reads the header and the id the game writes, with no palette size between them', () => {
             // As Bedrock Dedicated Server 1.26.51 wrote it: deep dark (24), then the rest inherit.
             const decoded = decodeData3D(record('0118000000', '0101000000', 'ffff'), Dimensions.Overworld);

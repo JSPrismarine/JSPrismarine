@@ -3,7 +3,17 @@
  * form share. They differ only in the header bit and in how the palette entries are written.
  */
 import { isRecord } from '../../utils/isRecord';
-import { BLOCKS_PER_SUBCHUNK, bitsForPaletteSize, packIndices, unpackIndices, wordCountOf } from './paletteIndices';
+import {
+    BLOCKS_PER_SUBCHUNK,
+    bitsForPaletteSize,
+    packIndices,
+    tallyIndices,
+    unpackIndices,
+    wordCountOf
+} from './paletteIndices';
+
+/** The widest biome id a packed section can hold. */
+export const MAX_BIOME_ID = 0xffff;
 
 /** A section's distinct biomes in first-seen order, and its indices packed into 32 bit words. */
 export interface PackedBiomePalette {
@@ -42,6 +52,21 @@ export const packBiomePalette = (biomes: ArrayLike<number>): PackedBiomePalette 
 
     const bitsPerBlock = bitsForPaletteSize(palette.length);
     return { palette, bitsPerBlock, words: packIndices(indices, bitsPerBlock) };
+};
+
+/**
+ * Whether a section of several biomes is packed exactly as {@link packBiomePalette} packs it: at
+ * the width its palette needs, with each biome in the palette once, in the order the blocks first
+ * use them. One that is can be saved and sent as it stands.
+ * @param packed - The section, with the bits that belong to no block clear.
+ */
+export const isPackedInOrder = ({ palette, bitsPerBlock, words }: PackedBiomePalette): boolean => {
+    if (palette.length < 2 || bitsPerBlock !== bitsForPaletteSize(palette.length)) return false;
+    if (new Set(palette).size !== palette.length) return false;
+    if (palette.some((biome) => biome < 0 || biome > MAX_BIOME_ID)) return false;
+
+    const { order } = tallyIndices(words, bitsPerBlock);
+    return order.length === palette.length && order.every((index, place) => index === place);
 };
 
 /** One biome id per block, in the order {@link packBiomePalette} takes them. */

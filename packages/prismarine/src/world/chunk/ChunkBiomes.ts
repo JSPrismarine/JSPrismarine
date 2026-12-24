@@ -3,27 +3,21 @@ import type BinaryStream from '@jsprismarine/binaryutils';
 import { minSubChunk, subChunkCount } from '../Dimension';
 import type { DimensionType } from '../DimensionType';
 import type { PackedBiomePalette } from './biomePalette';
-import { packBiomePalette, unpackBiomePalette } from './biomePalette';
-import { paletteIndexAt } from './paletteIndices';
+import { MAX_BIOME_ID, packBiomePalette, unpackBiomePalette } from './biomePalette';
+import { BLOCKS_PER_SUBCHUNK, VALID_BITS_PER_BLOCK, paletteIndexAt } from './paletteIndices';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 
 /**
  * The biome of every block in one chunk column.
  *
  * Bedrock stores biomes per block rather than per 4x4x4 cell, which is 4096 numbers a sub chunk
- * and 98304 a column. Almost every sub chunk holds one biome, so a section is either a single id
- * or, once something writes a second biome into it, a packed array of ids. A column of one biome
- * therefore costs twenty-four numbers.
+ * and 98304 a column. Almost every sub chunk holds one biome, so a section is a single id until it
+ * holds a second one, and a column of one biome costs twenty-four numbers. A mixed section is
+ * packed as it was generated or saved until a biome is written into it here.
  *
  * The on-disk `Data3D` record and the biome half of a `LevelChunkPacket` are both built from
  * this; see `providers/leveldb/BiomeCodec.ts` for the disk form.
  */
-
-/** How many blocks one sub chunk holds. */
-const BLOCKS_PER_SUBCHUNK = 4096;
-
-/** The widths a Bedrock paletted storage allows. */
-const VALID_BITS_PER_BLOCK = [0, 1, 2, 3, 4, 5, 6, 8, 16];
 
 /**
  * `minecraft:plains`, the biome a column falls back to.
@@ -33,19 +27,15 @@ const VALID_BITS_PER_BLOCK = [0, 1, 2, 3, 4, 5, 6, 8, 16];
  */
 export const PLAINS_BIOME = 1;
 
-/** The widest biome id a packed section can hold. */
-const MAX_BIOME_ID = 0xffff;
-
 /**
  * One sub chunk's biomes: a single id while the section is uniform. A mixed section is one id per
  * block once something wrote to it here, and packed as the save and the wire carry it when a
- * generation worker handed it over that way.
+ * generation worker or the save handed it over that way.
  */
 type Section = number | Uint16Array | PackedBiomePalette;
 
 /**
- * One sub chunk's biomes as the disk codec hands them over: a single id for a uniform section,
- * or one id per block.
+ * One sub chunk's biomes spelled out: a single id for a uniform section, or one id per block.
  *
  * Almost every section of almost every column is uniform, and spelling those out was the single
  * most expensive thing a chunk read did - 24 arrays of 4096 built and scanned per column, only to
@@ -237,20 +227,19 @@ export class ChunkBiomes implements ReadonlyChunkBiomes {
         return this.sections.map((_, index) => this.sectionIds(index));
     }
 
-    /** Rebuilds the column from the per-section ids the disk codec reads. */
-    public static fromSectionIds(ids: readonly BiomeSection[], dimension: DimensionType): ChunkBiomes {
+    /** Rebuilds the column from its sections, spelled out or packed as the disk codec reads them. */
+    public static fromSectionIds(
+        ids: readonly (BiomeSection | PackedBiomePalette)[],
+        dimension: DimensionType
+    ): ChunkBiomes {
         const biomes = new ChunkBiomes(dimension);
 
         for (let index = 0; index < biomes.sections.length; index++) {
             const section = ids[index];
             if (section === undefined) continue;
 
-            if (typeof section === 'number') {
-                biomes.sections[index] = section & MAX_BIOME_ID;
-                continue;
-            }
-
-            biomes.sections[index] = packSection(section);
+            if (typeof section === 'number') biomes.sections[index] = section & MAX_BIOME_ID;
+            else biomes.sections[index] = section instanceof Int32Array ? packSection(section) : section;
         }
 
         return biomes;
