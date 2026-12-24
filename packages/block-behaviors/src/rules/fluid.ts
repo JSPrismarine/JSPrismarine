@@ -3,7 +3,7 @@
  * the nearest drop instead of spreading evenly across a flat floor.
  */
 import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
-import { bedrockLiquidReactionOf, isWashedAway } from '@jsprismarine/blocks';
+import { bedrockHasCollisionOf, bedrockLiquidReactionOf, isWashedAway } from '@jsprismarine/blocks';
 import { bedrockBlockStateToJava, javaBlockFluidKindOf } from '@jsprismarine/mapping';
 
 import { HORIZONTAL_FACES, offset, opposite } from '../geometry';
@@ -25,6 +25,8 @@ import {
 } from '../identifiers';
 import { bareName, stateNumber } from '../state';
 import type { WorldActions } from '../world';
+import { HORIZONTAL_STEPS, NO_HOLE, SlopeSearch } from './slopeSearch';
+import type { SlopeCells } from './slopeSearch';
 
 /** The largest horizontal `liquid_depth` the flowing blocks carry. */
 export const MAX_LIQUID_DEPTH = 7;
@@ -193,12 +195,14 @@ export const removedBlockOf = (
 const sameState = (a: LiquidState | undefined, b: LiquidState | undefined): boolean =>
     a?.kind === b?.kind && a?.amount === b?.amount && a?.falling === b?.falling && a?.source === b?.source;
 
+const WATER_RATES: FluidRates = { dropOff: 1, slopeFindDistance: 4, tickDelay: WATER_SPREAD_TICKS };
+const LAVA_RATES: FluidRates = { dropOff: 2, slopeFindDistance: 2, tickDelay: LAVA_SPREAD_TICKS };
+const NETHER_LAVA_RATES: FluidRates = { dropOff: 1, slopeFindDistance: 4, tickDelay: NETHER_LAVA_SPREAD_TICKS };
+
 /** The Java spread depth, hole-search distance, and tick delay in a dimension. */
 const ratesFor = (kind: LiquidState['kind'], dimension: string): FluidRates => {
-    if (kind === 'water') return { dropOff: 1, slopeFindDistance: 4, tickDelay: WATER_SPREAD_TICKS };
-    return dimension === NETHER
-        ? { dropOff: 1, slopeFindDistance: 4, tickDelay: NETHER_LAVA_SPREAD_TICKS }
-        : { dropOff: 2, slopeFindDistance: 2, tickDelay: LAVA_SPREAD_TICKS };
+    if (kind === 'water') return WATER_RATES;
+    return dimension === NETHER ? NETHER_LAVA_RATES : LAVA_RATES;
 };
 
 /** Whether a block's collision shape fills the cell, with conservative host fallbacks. */
@@ -208,30 +212,6 @@ const isFullCube = (world: WorldActions, block: HookBlock | undefined): boolean 
     if (world.isFullCube !== undefined) return world.isFullCube(block);
     if (world.hasSturdyTopFace !== undefined) return !isWashedAway(block.identifier) && world.hasSturdyTopFace(block);
     return !isWashedAway(block.identifier);
-};
-
-/** The face of `from`'s cell that its neighbor `to` is on. */
-const faceToward = (from: BlockPosition, to: BlockPosition): BlockFace => {
-    if (to.y < from.y) return 'down';
-    if (to.y > from.y) return 'up';
-    if (to.z < from.z) return 'north';
-    if (to.z > from.z) return 'south';
-    return to.x < from.x ? 'west' : 'east';
-};
-
-/**
- * Whether a fluid can move between two neighboring cells, Java's `FlowingFluid.canPassThroughWall`:
- * neither is a full cube, and their shapes leave the face between them open where the host can
- * tell, so a bottom slab keeps its water from the cell below.
- *
- * @javaSource FlowingFluid.canPassThroughWall
- */
-const canPassThroughWall = (world: WorldActions, from: BlockPosition, to: BlockPosition): boolean => {
-    const fromBlock = world.getBlock(from);
-    const toBlock = world.getBlock(to);
-    if (isFullCube(world, fromBlock) || isFullCube(world, toBlock)) return false;
-    if (fromBlock === undefined || toBlock === undefined || world.faceOccludes === undefined) return true;
-    return !world.faceOccludes(fromBlock, toBlock, faceToward(from, to));
 };
 
 /** What a fluid does to a block, by the host's rule when it has one and Bedrock's data otherwise. */
@@ -253,27 +233,119 @@ const isWaterContainer = (world: WorldActions, block: HookBlock | undefined): bo
     block !== undefined && world.setLiquid !== undefined && (world.holdsWater?.(block) ?? false);
 
 /**
+ * What the fluid rules ask about the block in a cell. The block's state decides all of it.
+ *
+ * A fluid looks at a few dozen cells each time it ticks. A host that keeps one of these per block
+ * state, made by {@link fluidCellOf}, answers for a cell with a lookup; see
+ * {@link WorldActions.fluidCells}.
+ */
+export interface FluidCell {
+    /** A block in the state. It stands for every block in it, so its position need not be the cell's. */
+    readonly block: HookBlock;
+    /** The fluid the state itself holds, by {@link liquidStateOf}. */
+    readonly fluid: LiquidState | undefined;
+    /** Whether its collision shape fills the cell. */
+    readonly fullCube: boolean;
+    /** Whether it collides with nothing, so it closes no face of the cell. */
+    readonly shapeless: boolean;
+    /** Whether a flowing fluid may take its place: it is no full cube and does not dam the fluid. */
+    readonly yields: boolean;
+    /** Whether it keeps its place and holds water beside itself; see {@link WorldActions.holdsWater}. */
+    readonly holdsWater: boolean;
+    /**
+     * Whether it is ground a new source may form on, Java's `BlockStateBase.isSolid`. Where the
+     * host cannot say, the full cube test answers, which misses the solid blocks that are not
+     * cubes, such as soul sand and slabs.
+     *
+     * @javaSee BlockBehaviour$BlockStateBase.isSolid
+     */
+    readonly solid: boolean;
+}
+
+/** A world's cells as the fluid rules read them. */
+export interface FluidCells {
+    /** The block's side of a cell, or undefined when the position is not loaded. */
+    at(x: number, y: number, z: number): FluidCell | undefined;
+    /** The fluid of the liquid a cell holds besides its block, or undefined when it holds none. */
+    liquidAt(x: number, y: number, z: number): LiquidState | undefined;
+}
+
+/**
+ * Works out what the fluid rules ask about a block from what the host says of it.
+ *
+ * @param world - The host, whose shape, reaction and container answers are read.
+ * @param block - A block in the state to describe.
+ */
+export const fluidCellOf = (world: WorldActions, block: HookBlock): FluidCell => {
+    const fullCube = isFullCube(world, block);
+    return {
+        block,
+        fluid: liquidStateOf(block),
+        fullCube,
+        shapeless: bedrockHasCollisionOf(block.identifier) === false,
+        yields: !fullCube && canFluidOccupy(world, block),
+        holdsWater: isWaterContainer(world, block),
+        solid: world.isSolid?.(block) ?? fullCube
+    };
+};
+
+/** The cells of a host that keeps none: each is read and described once, for as long as nothing is written. */
+class ReadCells implements FluidCells {
+    private readonly cells = new Map<string, FluidCell | undefined>();
+    private readonly liquids = new Map<string, LiquidState | undefined>();
+
+    public constructor(private readonly world: WorldActions) {}
+
+    public at(x: number, y: number, z: number): FluidCell | undefined {
+        const key = `${x},${y},${z}`;
+        if (!this.cells.has(key)) {
+            const block = this.world.getBlock({ x, y, z });
+            this.cells.set(key, block && fluidCellOf(this.world, block));
+        }
+        return this.cells.get(key);
+    }
+
+    public liquidAt(x: number, y: number, z: number): LiquidState | undefined {
+        const key = `${x},${y},${z}`;
+        if (!this.liquids.has(key)) this.liquids.set(key, liquidStateOf(this.world.getLiquid?.({ x, y, z })));
+        return this.liquids.get(key);
+    }
+}
+
+/** The world's cells, by the host or read block by block. Asked for again after every write. */
+const cellsOf = (world: WorldActions): FluidCells => world.fluidCells?.() ?? new ReadCells(world);
+
+/** {@link fluidAt} over a world's cells. */
+const fluidIn = (cells: FluidCells, x: number, y: number, z: number): LiquidState | undefined =>
+    cells.at(x, y, z)?.fluid ?? cells.liquidAt(x, y, z);
+
+/**
+ * Whether a fluid can move between two neighboring cells, Java's `FlowingFluid.canPassThroughWall`:
+ * neither is a full cube, and their shapes leave the face between them open where the host can
+ * tell, so a bottom slab keeps its water from the cell below. Java also answers for two empty
+ * shapes before it compares any faces.
+ *
+ * @param face - The side of `from` that `to` is on.
+ * @javaSource FlowingFluid.canPassThroughWall
+ */
+const canPassThroughWall = (
+    world: WorldActions,
+    from: FluidCell | undefined,
+    to: FluidCell | undefined,
+    face: BlockFace
+): boolean => {
+    if (from === undefined || to === undefined || from.fullCube || to.fullCube) return false;
+    if (from.shapeless && to.shapeless) return true;
+    return world.faceOccludes?.(from.block, to.block, face) !== true;
+};
+
+/**
  * Java's `canHoldSpecificFluid`: a container takes only a water source, which is
  * `SimpleWaterloggedBlock.canPlaceLiquid` accepting `Fluids.WATER` alone; anything else holds
  * whatever may enter it.
  */
-const canHoldSpecificFluid = (world: WorldActions, block: HookBlock | undefined, fluid: LiquidState): boolean =>
-    !isWaterContainer(world, block) || (fluid.kind === 'water' && fluid.source);
-
-/**
- * {@link canHoldSpecificFluid} for a flowing fluid, which is what the slope search asks about a
- * cell it would pass through or fall into. No container takes one.
- */
-const canHoldFlowing = (world: WorldActions, block: HookBlock | undefined): boolean => !isWaterContainer(world, block);
-
-/**
- * Whether a block is ground a new source may form on, Java's `BlockStateBase.isSolid`. A host that
- * cannot say falls back to the full cube test, which misses the solid blocks that are not cubes,
- * such as soul sand and slabs.
- *
- * @javaSee BlockBehaviour$BlockStateBase.isSolid
- */
-const isSolid = (world: WorldActions, block: HookBlock): boolean => world.isSolid?.(block) ?? isFullCube(world, block);
+const canHoldSpecificFluid = (cell: FluidCell, fluid: LiquidState): boolean =>
+    !cell.holdsWater || (fluid.kind === 'water' && fluid.source);
 
 /** Java's `0.44444445F`, the height from which lava gives way to water. */
 const LAVA_REPLACEABLE_HEIGHT = Math.fround(0.44444445);
@@ -290,16 +362,18 @@ const LAVA_REPLACEABLE_HEIGHT = Math.fround(0.44444445);
  * @javaSee FlowingFluid.getHeight
  */
 const canBeReplacedWith = (
-    world: WorldActions,
-    at: BlockPosition,
-    existing: LiquidState | undefined,
+    cells: FluidCells,
+    x: number,
+    y: number,
+    z: number,
     incoming: LiquidState['kind'],
     direction: BlockFace
 ): boolean => {
+    const existing = fluidIn(cells, x, y, z);
     if (existing === undefined) return true;
     if (existing.kind === 'water') return direction === 'down' && incoming !== 'water';
     if (incoming !== 'water') return false;
-    const height = fluidAt(world, offset(at, 'up'))?.kind === existing.kind ? 1 : Math.fround(existing.amount / 9);
+    const height = fluidIn(cells, x, y + 1, z)?.kind === existing.kind ? 1 : Math.fround(existing.amount / 9);
     return height >= LAVA_REPLACEABLE_HEIGHT;
 };
 
@@ -314,204 +388,120 @@ const sourceConversionEnabled = (world: WorldActions, kind: LiquidState['kind'])
 /** Recomputes the fluid that belongs at a position from its current neighbors. */
 const newLiquidAt = (
     world: WorldActions,
-    at: BlockPosition,
+    cells: FluidCells,
+    x: number,
+    y: number,
+    z: number,
     kind: LiquidState['kind'],
     dimension: string
 ): LiquidState | undefined => {
-    const rates = ratesFor(kind, dimension);
+    const here = cells.at(x, y, z);
     let highestNeighbor = 0;
     let neighborSources = 0;
 
-    for (const direction of HORIZONTAL_FACES) {
-        const neighborAt = offset(at, direction);
-        const neighbor = fluidAt(world, neighborAt);
-        if (neighbor?.kind !== kind || !canPassThroughWall(world, at, neighborAt)) continue;
+    for (let side = 0; side < HORIZONTAL_FACES.length; side++) {
+        const step = HORIZONTAL_STEPS[side]!;
+        const neighborX = x + step.x;
+        const neighborZ = z + step.z;
+        const beside = cells.at(neighborX, y, neighborZ);
+        const neighbor = beside?.fluid ?? cells.liquidAt(neighborX, y, neighborZ);
+        if (neighbor?.kind !== kind || !canPassThroughWall(world, here, beside, HORIZONTAL_FACES[side]!)) continue;
         if (neighbor.source) neighborSources++;
         highestNeighbor = Math.max(highestNeighbor, neighbor.amount);
     }
 
     if (neighborSources >= 2 && sourceConversionEnabled(world, kind)) {
-        const belowAt = offset(at, 'down');
-        const below = world.getBlock(belowAt);
-        if (below !== undefined && (isSolid(world, below) || isSourceOf(fluidAt(world, belowAt), kind))) {
+        const below = cells.at(x, y - 1, z);
+        if (below !== undefined && (below.solid || isSourceOf(below.fluid ?? cells.liquidAt(x, y - 1, z), kind))) {
             return { kind, amount: 8, falling: false, source: true };
         }
     }
 
-    const aboveAt = offset(at, 'up');
-    const above = fluidAt(world, aboveAt);
-    if (above?.kind === kind && canPassThroughWall(world, at, aboveAt)) {
+    const above = cells.at(x, y + 1, z);
+    const fluidAbove = above?.fluid ?? cells.liquidAt(x, y + 1, z);
+    if (fluidAbove?.kind === kind && canPassThroughWall(world, here, above, 'up')) {
         return { kind, amount: 8, falling: true, source: false };
     }
 
-    const amount = highestNeighbor - rates.dropOff;
+    const amount = highestNeighbor - ratesFor(kind, dimension).dropOff;
     if (amount <= 0) return undefined;
     return { kind, amount, falling: false, source: false };
 };
 
-/** A source of one kind, which the incoming fluid cannot overwrite. */
-const isSourceBlockOf = (world: WorldActions, at: BlockPosition, kind: LiquidState['kind']): boolean =>
-    isSourceOf(fluidAt(world, at), kind);
-
-/** Whether fluid may enter a target cell from one position. */
+/** Whether fluid may enter the cell `to` at a position from its neighbor `from`, whose `face` it is on. */
 const canMaybePassThrough = (
     world: WorldActions,
-    from: BlockPosition,
-    to: BlockPosition,
+    cells: FluidCells,
+    from: FluidCell | undefined,
+    to: FluidCell | undefined,
+    x: number,
+    y: number,
+    z: number,
+    face: BlockFace,
     kind: LiquidState['kind']
-): boolean =>
-    !isSourceBlockOf(world, to, kind) &&
-    (canFluidOccupy(world, world.getBlock(to)) || isWaterContainer(world, world.getBlock(to))) &&
-    canPassThroughWall(world, from, to);
+): to is FluidCell =>
+    to !== undefined &&
+    (to.yields || to.holdsWater) &&
+    !isSourceOf(to.fluid ?? cells.liquidAt(x, y, z), kind) &&
+    canPassThroughWall(world, from, to, face);
 
 /**
- * Whether fluid at this position has an opening to fall through: the same fluid below, or a block
- * the flowing fluid may enter.
+ * Whether fluid in a cell has an opening to fall through: the same fluid below, or a block the
+ * flowing fluid may enter.
  *
  * @javaSee FlowingFluid.isWaterHole
  */
-const isHole = (world: WorldActions, at: BlockPosition, kind: LiquidState['kind']): boolean => {
-    const belowAt = offset(at, 'down');
-    if (!canPassThroughWall(world, at, belowAt)) return false;
-    if (fluidAt(world, belowAt)?.kind === kind) return true;
-    const below = world.getBlock(belowAt);
-    return canFluidOccupy(world, below) && canHoldFlowing(world, below);
+const isHole = (
+    world: WorldActions,
+    cells: FluidCells,
+    here: FluidCell | undefined,
+    x: number,
+    y: number,
+    z: number,
+    kind: LiquidState['kind']
+): boolean => {
+    const below = cells.at(x, y - 1, z);
+    if (below === undefined || !canPassThroughWall(world, here, below, 'down')) return false;
+    if ((below.fluid ?? cells.liquidAt(x, y - 1, z))?.kind === kind) return true;
+    return below.yields && !below.holdsWater;
 };
 
-/** What one slope search remembers: whether a cell is a hole, and what a branch found. */
-interface SlopeSearch {
-    readonly keyOf: (at: BlockPosition) => number | string;
-    readonly holes: Map<number | string, boolean>;
-    /** Each branch's answer by cell, the face it came from, and its depth; see {@link branchKeyOf}. */
-    readonly branches: Map<number | string, number>;
+/** The floor around a fluid, as its slope search walks it. */
+class FloorCells implements SlopeCells<FluidCell> {
+    public constructor(
+        private readonly world: WorldActions,
+        private readonly cells: FluidCells,
+        private readonly at: BlockPosition,
+        private readonly kind: LiquidState['kind']
+    ) {}
+
+    /** The search follows a flowing fluid, which neither passes through nor falls into a container. */
+    public enter(dx: number, dz: number): FluidCell | undefined {
+        const { x, y, z } = this.at;
+        const cell = this.cells.at(x + dx, y, z + dz);
+        if (cell === undefined || !cell.yields || cell.holdsWater) return undefined;
+        return isSourceOf(cell.fluid ?? this.cells.liquidAt(x + dx, y, z + dz), this.kind) ? undefined : cell;
+    }
+
+    public passes(from: FluidCell, to: FluidCell, side: number): boolean {
+        return canPassThroughWall(this.world, from, to, HORIZONTAL_FACES[side]!);
+    }
+
+    public isHole(cell: FluidCell, dx: number, dz: number): boolean {
+        const { x, y, z } = this.at;
+        return isHole(this.world, this.cells, cell, x + dx, y, z + dz, this.kind);
+    }
 }
 
-/** A branch's key: its cell's key with the face it came from and its depth, a number for a near cell. */
-const branchKeyOf = (cell: number | string, from: BlockFace, pass: number): number | string =>
-    typeof cell === 'number' ? (cell * 8 + FACE_INDEX[from]) * 16 + pass : `${cell}:${from}:${pass}`;
+const slopes = new SlopeSearch<FluidCell>(
+    Math.max(WATER_RATES.slopeFindDistance, LAVA_RATES.slopeFindDistance, NETHER_LAVA_RATES.slopeFindDistance)
+);
 
-/** A small number per face, for {@link branchKeyOf}. */
-const FACE_INDEX: Readonly<Record<BlockFace, number>> = { north: 0, south: 1, west: 2, east: 3, up: 4, down: 5 };
-
-/** Whether the fluid could fall at a position, answered once per cell of a search. */
-const isHoleIn = (search: SlopeSearch, world: WorldActions, at: BlockPosition, kind: LiquidState['kind']): boolean => {
-    const key = search.keyOf(at);
-    let hole = search.holes.get(key);
-    if (hole === undefined) {
-        hole = isHole(world, at, kind);
-        search.holes.set(key, hole);
-    }
-    return hole;
-};
-
-/**
- * Searches sideways for the nearest hole, without doubling back, through cells the flowing fluid
- * may enter.
- *
- * Java's `getSlopeDistance` walks every path and answers the shortest. A branch's answer depends
- * only on its cell, the face it came from and its depth, and the search writes nothing, so a
- * branch the walk reaches again by another path answers from the first time.
- *
- * @javaSee FlowingFluid.getSlopeDistance
- */
-const slopeDistance = (
-    world: WorldActions,
-    at: BlockPosition,
-    pass: number,
-    from: BlockFace,
-    kind: LiquidState['kind'],
-    limit: number,
-    search: SlopeSearch
-): number => {
-    const branchKey = branchKeyOf(search.keyOf(at), from, pass);
-    const known = search.branches.get(branchKey);
-    if (known !== undefined) return known;
-
-    let lowest = 1000;
-    for (const direction of HORIZONTAL_FACES) {
-        if (direction === from) continue;
-        const testAt = offset(at, direction);
-        if (!canMaybePassThrough(world, at, testAt, kind) || !canHoldFlowing(world, world.getBlock(testAt))) continue;
-
-        if (isHoleIn(search, world, testAt, kind)) {
-            lowest = pass;
-            break;
-        }
-        if (pass < limit) {
-            const found = slopeDistance(world, testAt, pass + 1, opposite(direction), kind, limit, search);
-            if (found < lowest) lowest = found;
-        }
-    }
-    search.branches.set(branchKey, lowest);
-    return lowest;
-};
-
-/** How far a slope search reaches from its start: a lava or water slope distance of 4, plus a step. */
-const SEARCH_REACH = 8;
-const SEARCH_SPAN = SEARCH_REACH * 2 + 1;
-
-/**
- * The world with each position's block and liquid read once, for a search that writes nothing.
- *
- * The slope search visits the same few dozen cells many times over, and each visit reads a cell
- * and its neighbors again. Java's `FlowingFluid.getSpread` keeps the same per-search cache of
- * block states. What the host says about a block it read, whether it is a full cube and how fluid
- * reacts to it, is kept beside it, since the host works that out from the block's state each time.
- *
- * @javaSee FlowingFluid.getSpread
- */
-const searchView = (
-    world: WorldActions,
-    origin: BlockPosition
-): { readonly view: WorldActions; readonly keyOf: (at: BlockPosition) => number | string } => {
-    const blocks = new Map<number | string, HookBlock | undefined>();
-    const liquids = new Map<number | string, HookBlock | undefined>();
-    // The search stays a few blocks from where it started, so a cell's key is its small offset
-    // from there, which is a number rather than a string to build and hash. Anything further
-    // out, which a host's own reads might reach, keeps a string key.
-    const keyOf = (at: BlockPosition): number | string => {
-        const dx = at.x - origin.x + SEARCH_REACH;
-        const dy = at.y - origin.y + 2;
-        const dz = at.z - origin.z + SEARCH_REACH;
-        if (dx < 0 || dx >= SEARCH_SPAN || dz < 0 || dz >= SEARCH_SPAN || dy < 0 || dy > 4) {
-            return `${at.x},${at.y},${at.z}`;
-        }
-        return (dx * SEARCH_SPAN + dz) * 5 + dy;
-    };
-    const remembered = (
-        cache: Map<number | string, HookBlock | undefined>,
-        at: BlockPosition,
-        read: (at: BlockPosition) => HookBlock | undefined
-    ): HookBlock | undefined => {
-        const key = keyOf(at);
-        const cached = cache.get(key);
-        if (cached !== undefined || cache.has(key)) return cached;
-        const block = read(at);
-        cache.set(key, block);
-        return block;
-    };
-    /** One answer per block object, which the caches above hand out once per cell. */
-    const perBlock = <T>(answer: (block: HookBlock) => T): ((block: HookBlock) => T) => {
-        const answers = new Map<HookBlock, T>();
-        return (block) => {
-            if (answers.has(block)) return answers.get(block) as T;
-            const value = answer(block);
-            answers.set(block, value);
-            return value;
-        };
-    };
-    const getLiquid = world.getLiquid;
-    const isFullCubeOf = world.isFullCube;
-    const reactionOf = world.liquidReactionOf;
-    // The prototype keeps every other action the host's world answers, bound to the host as before.
-    const view: WorldActions = Object.create(world);
-    view.getBlock = (at) => remembered(blocks, at, (position) => world.getBlock(position));
-    if (getLiquid !== undefined)
-        view.getLiquid = (at) => remembered(liquids, at, (position) => getLiquid.call(world, position));
-    if (isFullCubeOf !== undefined) view.isFullCube = perBlock((block) => isFullCubeOf.call(world, block));
-    if (reactionOf !== undefined) view.liquidReactionOf = perBlock((block) => reactionOf.call(world, block));
-    return { view, keyOf };
-};
+/** A side a fluid flows to, and the state it takes there. */
+interface SpreadSide {
+    readonly direction: HorizontalFace;
+    readonly next: LiquidState;
+}
 
 /**
  * Finds the lowest-scoring horizontal routes toward holes below the fluid, and the fluid state
@@ -524,54 +514,53 @@ const searchView = (
  * @javaVerified vectors
  */
 const fluidSpreadDirections = (
-    host: WorldActions,
+    world: WorldActions,
     at: BlockPosition,
     kind: LiquidState['kind'],
     dimension: string
-): Map<Extract<BlockFace, 'north' | 'south' | 'east' | 'west'>, LiquidState> => {
-    const { view: world, keyOf } = searchView(host, at);
-    const rates = ratesFor(kind, dimension);
-    const result = new Map<Extract<BlockFace, 'north' | 'south' | 'east' | 'west'>, LiquidState>();
-    const candidates: {
-        readonly direction: HorizontalFace;
-        readonly testAt: BlockPosition;
-        readonly next: LiquidState;
-        readonly replaceable: boolean;
-    }[] = [];
-    for (const direction of HORIZONTAL_FACES) {
-        const testAt = offset(at, direction);
-        if (!canMaybePassThrough(world, at, testAt, kind)) continue;
-        const next = newLiquidAt(world, testAt, kind, dimension);
-        if (next === undefined || !canHoldSpecificFluid(world, world.getBlock(testAt), next)) continue;
-        const replaceable = canBeReplacedWith(world, testAt, fluidAt(world, testAt), kind, direction);
-        candidates.push({ direction, testAt, next, replaceable });
+): readonly SpreadSide[] => {
+    const cells = cellsOf(world);
+    const { x, y, z } = at;
+    const here = cells.at(x, y, z);
+    const open: { readonly side: number; readonly cell: FluidCell; readonly replaceable: boolean }[] = [];
+    let fills = false;
+    for (let side = 0; side < HORIZONTAL_FACES.length; side++) {
+        const step = HORIZONTAL_STEPS[side]!;
+        const direction = HORIZONTAL_FACES[side]!;
+        const cell = cells.at(x + step.x, y, z + step.z);
+        if (!canMaybePassThrough(world, cells, here, cell, x + step.x, y, z + step.z, direction, kind)) continue;
+        const replaceable = canBeReplacedWith(cells, x + step.x, y, z + step.z, kind, direction);
+        open.push({ side, cell, replaceable });
+        if (replaceable) fills = true;
     }
     // Only a side the fluid may replace joins the result, and whether it may reads the world
     // alone, which the searches do not write. With no such side the result is empty whatever the
     // distances come to, so they are not searched for. That is most fluid ticks: a new chunk's
     // settled water, whose sides already hold water of its own kind.
-    if (!candidates.some((candidate) => candidate.replaceable)) return result;
+    if (!fills) return [];
 
-    const search: SlopeSearch = { keyOf, holes: new Map(), branches: new Map() };
-    let lowest = 1000;
-    for (const { direction, testAt, next, replaceable } of candidates) {
-        const distance = isHoleIn(search, world, testAt, kind)
-            ? 0
-            : slopeDistance(world, testAt, 1, opposite(direction), kind, rates.slopeFindDistance, search);
-        if (distance < lowest) result.clear();
-        if (distance <= lowest) {
-            if (replaceable) result.set(direction, next);
-            lowest = distance;
-        }
+    const floor = new FloorCells(world, cells, at, kind);
+    const { slopeFindDistance } = ratesFor(kind, dimension);
+    const result: SpreadSide[] = [];
+    let lowest = NO_HOLE;
+    slopes.begin();
+    for (const { side, cell, replaceable } of open) {
+        const step = HORIZONTAL_STEPS[side]!;
+        const next = newLiquidAt(world, cells, x + step.x, y, z + step.z, kind, dimension);
+        if (next === undefined || !canHoldSpecificFluid(cell, next)) continue;
+        const distance = slopes.distanceFrom(side, cell, floor, slopeFindDistance, lowest);
+        if (distance > lowest) continue;
+        if (distance < lowest) result.length = 0;
+        if (replaceable) result.push({ direction: HORIZONTAL_FACES[side]!, next });
+        lowest = distance;
     }
     return result;
 };
 
 /** Changes lava to obsidian, cobblestone, stone, or basalt when water reaches it. */
 export const applyLavaReactions = (world: WorldActions, at: BlockPosition): boolean => {
-    const lava = world.getBlock(at);
-    const state = liquidStateOf(lava);
-    if (lava === undefined || state?.kind !== 'lava') return true;
+    const state = cellsOf(world).at(at.x, at.y, at.z)?.fluid;
+    if (state?.kind !== 'lava') return true;
 
     const overSoulSoil = bareName(world.getBlock(offset(at, 'down'))?.identifier ?? AIR) === 'soul_soil';
     for (const direction of ['down', 'south', 'north', 'east', 'west'] as const) {
@@ -602,8 +591,9 @@ const spreadTo = (
     target: LiquidState,
     dimension: string
 ): void => {
-    const existing = world.getBlock(at);
-    if (isWaterContainer(world, existing)) {
+    const cell = cellsOf(world).at(at.x, at.y, at.z);
+    const existing = cell?.block;
+    if (cell?.holdsWater) {
         // `SimpleWaterloggedBlock.placeLiquid`: the block stays, and its water ticks from now on.
         if (fluidAt(world, at) !== undefined) return;
         world.setLiquid?.(at, WATER, { liquid_depth: 0 });
@@ -633,9 +623,10 @@ const spreadTo = (
 
 /** Counts same-kind source blocks beside one position. */
 const sourceNeighborCount = (world: WorldActions, at: BlockPosition, kind: LiquidState['kind']): number => {
+    const cells = cellsOf(world);
     let count = 0;
-    for (const direction of HORIZONTAL_FACES) {
-        if (isSourceOf(fluidAt(world, offset(at, direction)), kind)) count++;
+    for (const step of HORIZONTAL_STEPS) {
+        if (isSourceOf(fluidIn(cells, at.x + step.x, at.y, at.z + step.z), kind)) count++;
     }
     return count;
 };
@@ -651,7 +642,7 @@ const spreadToSides = (
     if (neighborAmount <= 0) return [];
 
     const directions: HorizontalFace[] = [];
-    for (const [direction, next] of fluidSpreadDirections(world, at, state.kind, dimension)) {
+    for (const { direction, next } of fluidSpreadDirections(world, at, state.kind, dimension)) {
         spreadTo(world, offset(at, direction), direction, next, dimension);
         directions.push(direction);
     }
@@ -660,26 +651,29 @@ const spreadToSides = (
 
 /** Runs `FlowingFluid.spread`: down first, then toward the lowest sideways holes. */
 const spreadFluid = (world: WorldActions, at: BlockPosition, state: LiquidState, dimension: string): SpreadResult => {
-    const belowAt = offset(at, 'down');
-    if (canMaybePassThrough(world, at, belowAt, state.kind)) {
-        const nextBelow = newLiquidAt(world, belowAt, state.kind, dimension) ?? {
-            kind: state.kind,
+    const cells = cellsOf(world);
+    const { x, y, z } = at;
+    const { kind } = state;
+    const here = cells.at(x, y, z);
+    const below = cells.at(x, y - 1, z);
+    if (
+        canMaybePassThrough(world, cells, here, below, x, y - 1, z, 'down', kind) &&
+        canBeReplacedWith(cells, x, y - 1, z, kind, 'down')
+    ) {
+        const nextBelow = newLiquidAt(world, cells, x, y - 1, z, kind, dimension) ?? {
+            kind,
             amount: 8,
             falling: true,
             source: false
         };
-        if (
-            canBeReplacedWith(world, belowAt, fluidAt(world, belowAt), state.kind, 'down') &&
-            canHoldSpecificFluid(world, world.getBlock(belowAt), nextBelow)
-        ) {
-            spreadTo(world, belowAt, 'down', { ...nextBelow, falling: true }, dimension);
-            const sides =
-                sourceNeighborCount(world, at, state.kind) >= 3 ? spreadToSides(world, at, state, dimension) : [];
+        if (canHoldSpecificFluid(below, nextBelow)) {
+            spreadTo(world, offset(at, 'down'), 'down', { ...nextBelow, falling: true }, dimension);
+            const sides = sourceNeighborCount(world, at, kind) >= 3 ? spreadToSides(world, at, state, dimension) : [];
             return { down: true, sides };
         }
     }
 
-    if (state.source || !isHole(world, at, state.kind)) {
+    if (state.source || !isHole(world, cells, here, x, y, z, kind)) {
         return { down: false, sides: spreadToSides(world, at, state, dimension) };
     }
     return { down: false, sides: [] };
@@ -710,7 +704,8 @@ export const fluidTick = (world: WorldActions, block: HookBlock): SpreadResult =
     if (state === undefined || !applyLavaReactions(world, block.position)) return { down: false, sides: [] };
 
     if (!state.source) {
-        const next = newLiquidAt(world, block.position, state.kind, block.dimension);
+        const { x, y, z } = block.position;
+        const next = newLiquidAt(world, cellsOf(world), x, y, z, state.kind, block.dimension);
         if (next === undefined) {
             world.setBlock(block.position, AIR);
             world.notifyNeighbors(block.position);

@@ -737,6 +737,7 @@ export class World implements Service {
     private readSectionChunks = -1;
     private readSectionSource: Map<number, Chunk> | null = null;
     private readSectionStorage: ReadonlyBlockStorage | null | undefined;
+    private readSectionLiquids: ReadonlyBlockStorage | null | undefined;
     private portalRuntimeIds: Map<number, boolean> | undefined;
     private portalRuntimeIdsRevision: number | undefined;
     private lightChunksCache:
@@ -4517,8 +4518,8 @@ export class World implements Service {
     }
 
     /**
-     * The block layer storage of the section holding a position, for a caller that reads many
-     * blocks out of one section in a row.
+     * One layer's storage of the section holding a position, for a caller that reads many blocks
+     * out of one section in a row.
      *
      * The light engine does: a propagation step reads the six neighbors of a position, and most of
      * them share its section. Walking from the chunk map to the section and its storage for each of
@@ -4527,10 +4528,11 @@ export class World implements Service {
      * @param {number} x - World x.
      * @param {number} y - World y.
      * @param {number} z - World z.
+     * @param {number} [layer=0] - 0 for the blocks, 1 for the liquid a waterlogged block holds.
      * @returns {ReadonlyBlockStorage | null | undefined} The storage; null where the section has no
-     * block layer, which reads as air; undefined where {@link loadedBlockRuntimeIdAt} has no block.
+     * such layer, which reads as air; undefined where {@link loadedBlockRuntimeIdAt} has no block.
      */
-    public loadedBlockStorageAt(x: number, y: number, z: number): ReadonlyBlockStorage | null | undefined {
+    public loadedBlockStorageAt(x: number, y: number, z: number, layer = 0): ReadonlyBlockStorage | null | undefined {
         const sectionX = x >> 4;
         const sectionY = y >> 4;
         const sectionZ = z >> 4;
@@ -4542,21 +4544,20 @@ export class World implements Service {
             this.readSectionChunks === this.loadedChunksRevision &&
             this.readSectionSource === this.chunks
         )
-            return this.readSectionStorage;
+            return layer === 0 ? this.readSectionStorage : this.readSectionLiquids;
 
         const chunk = this.getLoadedChunk(sectionX, sectionZ);
-        const storage =
-            !chunk || y < chunk.getMinY() || y > chunk.getMaxY()
-                ? undefined
-                : (chunk.getSubChunk(sectionY)?.getBlockStorage(0) ?? null);
+        const loaded = chunk !== null && y >= chunk.getMinY() && y <= chunk.getMaxY();
+        const section = loaded ? chunk.getSubChunk(sectionY) : null;
         this.readSectionX = sectionX;
         this.readSectionY = sectionY;
         this.readSectionZ = sectionZ;
         this.readSectionEpoch = BlockStorage.writeEpoch;
         this.readSectionChunks = this.loadedChunksRevision;
         this.readSectionSource = this.chunks;
-        this.readSectionStorage = storage;
-        return storage;
+        this.readSectionStorage = loaded ? (section?.getBlockStorage(0) ?? null) : undefined;
+        this.readSectionLiquids = loaded ? (section?.getBlockStorage(1) ?? null) : undefined;
+        return layer === 0 ? this.readSectionStorage : this.readSectionLiquids;
     }
 
     /**

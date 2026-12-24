@@ -23,6 +23,7 @@ import { BlockBehaviorsErrors } from '@jsprismarine/errors/block-behaviors';
 import type { SupportType } from '@jsprismarine/mapping';
 
 import type { HorizontalFace } from './geometry';
+import type { FluidCells } from './rules/fluid';
 
 /** The state values a behavior writes when it places or rewrites a block. */
 export type BlockStates = Readonly<Record<string, BlockStateValue>>;
@@ -297,6 +298,15 @@ export interface WorldActions {
      * the host keeps one layer only.
      */
     getLiquid?(position: BlockPosition): HookBlock | undefined;
+    /**
+     * The world's cells as the fluid rules read them, for a host that keeps what
+     * {@link import('./rules/fluid').fluidCellOf} works out per block state. The rules read a few
+     * dozen cells for one fluid tick, and a cell they read after a write has to show it.
+     *
+     * @returns Undefined where the host keeps none, as when the member is absent: the rules then
+     *   read each block and ask the host about it.
+     */
+    fluidCells?(): FluidCells | undefined;
     /**
      * Puts a liquid in a position's second storage layer, beside its block, or takes it away for
      * `minecraft:air`. Neighbors are not notified; the caller does that.

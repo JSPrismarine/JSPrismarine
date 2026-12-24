@@ -396,8 +396,14 @@ describe('world', () => {
             place(world, 1, GROUND, 1, WATER);
             expect(blockAt(1, GROUND, 1)).toBe(idOf(WATER));
 
+            // The liquid layer comes from the same kept section, and appears with its first write.
+            expect(world.loadedBlockStorageAt(1, GROUND, 1, 1)).toBeNull();
+            world.setLoadedLiquidRuntimeId(1, GROUND, 1, idOf(WATER), false);
+            expect(world.loadedBlockStorageAt(1, GROUND, 1, 1)?.getRuntimeId(1, GROUND, 1)).toBe(idOf(WATER));
+
             world.replayChunkLeave(0, 0);
             expect(world.loadedBlockStorageAt(1, GROUND, 1)).toBeUndefined();
+            expect(world.loadedBlockStorageAt(1, GROUND, 1, 1)).toBeUndefined();
             expect(blockAt(-1, GROUND, -1)).toBe(world.loadedBlockRuntimeIdAt(-1, GROUND, -1));
         });
 

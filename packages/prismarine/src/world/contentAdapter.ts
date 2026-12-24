@@ -57,6 +57,7 @@ export type WorldBlockGroup = Pick<
     | 'blockChunkIdentityAt'
     | 'blockChunkRevisionAt'
     | 'runtimeIdAt'
+    | 'sections'
     | 'light'
     | 'skyLight'
     | 'blockLight'
@@ -270,6 +271,7 @@ export const worldContentGroups = (options: WorldContentGroupOptions): WorldCont
                 .getLoadedChunk(at.x >> 4, at.z >> 4)
                 ?.getBlockRevision(),
         runtimeIdAt: (at) => live().loadedBlockRuntimeIdAt(at.x, at.y, at.z),
+        sections: () => options.world(),
         // Java's gameplay brightness: the brighter of block light and sky light. A dimension with no
         // sky (the Nether) has no sky light to read, and the End does have one, so its open ground
         // is 15. The dimension's `ambient_light` and `sky_light_factor` are lightmap values: they
