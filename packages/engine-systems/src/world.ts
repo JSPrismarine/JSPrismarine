@@ -160,29 +160,6 @@ export type TickKind = 'block' | 'fluid';
 export interface WorldAccess {
     /** The block at one position. Outside the loaded world, return air. */
     getBlock(at: BlockPosition): BlockRef;
-    /** The runtime id at one position, or undefined when the host has no loaded block there. */
-    getBlockRuntimeId?(at: BlockPosition): number | undefined;
-    /** Resolve a runtime id without first looking up its position. */
-    getBlockByRuntimeId?(runtimeId: number): BlockRef;
-    /** Whether a runtime id receives random ticks, using the host's palette-state facts. */
-    isRandomlyTickingRuntimeId?(runtimeId: number): boolean;
-    /**
-     * A reader for the runtime ids of one 16 by 16 by 16 section, found once for the positions
-     * a random tick draws in it, or undefined when the section is not loaded. Without it each
-     * draw is looked up through {@link getBlockRuntimeId}.
-     * @param origin - The section's lowest corner.
-     */
-    sectionRuntimeIds?(origin: BlockPosition): ((x: number, y: number, z: number) => number) | undefined;
-    /**
-     * A reader for one section's random tick draws: the runtime id of the block at a position when
-     * it takes random ticks, and undefined when it does not. Found once per section, so the host settles
-     * what a runtime id's facts depend on once rather than on every draw. Preferred over
-     * {@link sectionRuntimeIds} with {@link isRandomlyTickingRuntimeId}, and undefined when the
-     * section is not loaded. A host may hand out one reader for every section and point it at the
-     * next one on each call, so a caller uses a reader only until it asks for another.
-     * @param origin - The section's lowest corner.
-     */
-    sectionRandomTickIds?(origin: BlockPosition): ((x: number, y: number, z: number) => number | undefined) | undefined;
     /**
      * Whether the stored block state at one position receives random ticks.
      * Hosts that translate state names for engine behavior can answer from their native state.

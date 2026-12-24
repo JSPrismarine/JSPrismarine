@@ -112,7 +112,10 @@ describe('world', () => {
             for (let y = -64; y < 320; y += 16) quiet.setBlockRuntimeId(0, y, 0, stone);
             quiet.getRandomTickSections();
             const revision = quiet.getBlockRevision();
-            const asked = vi.spyOn(SubChunk.prototype, 'getRevision');
+            const asked = [
+                vi.spyOn(SubChunk.prototype, 'getRevision'),
+                vi.spyOn(SubChunk.prototype, 'getRandomTickMask')
+            ];
 
             // A fluid flowing next door writes every tick.
             busy.setBlockRuntimeId(0, 1, 0, stone);
@@ -120,8 +123,10 @@ describe('world', () => {
             expect(quiet.getBlockRevision()).toBe(revision);
 
             // Each of the 24 sections was asked for both caches before.
-            expect(asked).not.toHaveBeenCalled();
-            asked.mockRestore();
+            for (const spy of asked) {
+                expect(spy).not.toHaveBeenCalled();
+                spy.mockRestore();
+            }
         });
 
         it('sees every write to a sub chunk two chunks hold', () => {

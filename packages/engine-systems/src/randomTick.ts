@@ -86,11 +86,19 @@ export class BlockRandomPositions {
     }
 }
 
-/** One section to draw positions from. */
+/** One section to draw positions from, by its lowest corner. */
 export interface SectionOrigin {
     readonly x: number;
     readonly y: number;
     readonly z: number;
+    /**
+     * Which of the section's blocks take random ticks, for a host that keeps track of them: the
+     * block at `index = (x << 8) | (z << 4) | y`, counted from the corner, is bit `index & 31` of
+     * word `index >> 5`. A draw then tests one bit, and only one that lands on a set bit reads
+     * the world. The host updates the bits as it writes blocks, since what a random tick writes
+     * decides what the draws after it land on.
+     */
+    readonly ticking?: Uint32Array;
 }
 
 /**
@@ -134,45 +142,30 @@ export const runRandomTicks = (
 ): number => {
     if (tickSpeed <= 0) return 0;
     let ticked = 0;
-    const runtimeIdAt = world.getBlockRuntimeId;
-    const blockByRuntimeId = world.getBlockByRuntimeId;
-    const runtimeIdTakesRandomTicks = world.isRandomlyTickingRuntimeId;
     for (const section of sections) {
-        // Found once for the section's draws rather than once a draw.
-        const tickingReader = blockByRuntimeId === undefined ? undefined : world.sectionRandomTickIds?.(section);
-        const sectionReader = tickingReader === undefined ? world.sectionRuntimeIds?.(section) : undefined;
+        const ticking = section.ticking;
         for (let draw = 0; draw < tickSpeed; draw++) {
             // The same draw as `next`, kept as numbers: most positions hold a block that does not
             // tick, and only one that does becomes a position object.
             const value = positions.nextValue();
-            const x = section.x + (value & 15);
-            const y = section.y + ((value >> 16) & 15);
-            const z = section.z + ((value >> 8) & 15);
-            let block: BlockRef;
-            if (tickingReader !== undefined && blockByRuntimeId !== undefined) {
-                const runtimeId = tickingReader(x, y, z);
-                if (runtimeId === undefined) continue;
-                block = blockByRuntimeId.call(world, runtimeId);
-            } else if (
-                runtimeIdAt !== undefined &&
-                blockByRuntimeId !== undefined &&
-                runtimeIdTakesRandomTicks !== undefined
-            ) {
-                const runtimeId =
-                    sectionReader === undefined ? runtimeIdAt.call(world, { x, y, z }) : sectionReader(x, y, z);
-                if (runtimeId === undefined || !runtimeIdTakesRandomTicks.call(world, runtimeId)) continue;
-                block = blockByRuntimeId.call(world, runtimeId);
-            } else {
-                const at = { x, y, z };
-                // Keep hosts' native palette filter so non-ticking blocks skip block conversion.
-                const takesTick = world.isRandomlyTicking?.(at);
-                if (takesTick === false) continue;
-                block = world.getBlock(at);
-                if (takesTick === undefined && !isRandomlyTicking(block)) continue;
+            const x = value & 15;
+            const y = (value >> 16) & 15;
+            const z = (value >> 8) & 15;
+            if (ticking !== undefined) {
+                const index = (x << 8) | (z << 4) | y;
+                if ((ticking[index >> 5]! & (1 << (index & 31))) === 0) continue;
             }
+
+            const at = { x: section.x + x, y: section.y + y, z: section.z + z };
+            // Keep hosts' native palette filter so non-ticking blocks skip block conversion.
+            const takesTick = ticking !== undefined || world.isRandomlyTicking?.(at);
+            if (takesTick === false) continue;
+            const block = world.getBlock(at);
+            if (takesTick === undefined && !isRandomlyTicking(block)) continue;
+
             ticked++;
             // The filter already resolved this state; dispatching it avoids a second chunk read.
-            run({ x, y, z }, block);
+            run(at, block);
         }
     }
     return ticked;

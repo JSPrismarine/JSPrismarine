@@ -15,6 +15,9 @@ import {
     packPaletteIndices
 } from './paletteIndices';
 import type { PackedStorage } from './paletteIndices';
+import { RANDOM_TICK_MASK_WORDS, fillPackedRandomTickMask, fillRandomTickMask, markRandomTick } from './randomTickMask';
+import { BlockStateSchemas } from '../../block/state/BlockStateSchema';
+import { takesRandomTicks } from '../randomTickSections';
 
 /** Marks the one decoder path that has exclusive ownership of its index buffer. */
 const OWNED_INDICES = Symbol('BlockStorage owned indices');
@@ -129,6 +132,13 @@ export default class BlockStorage implements ReadonlyBlockStorage {
      */
     public static writeEpoch = 0;
 
+    /**
+     * Counts what can make one more section take random ticks: the first palette entry of a storage
+     * that does, and a storage or sub chunk put in place. A list of such sections made at the
+     * current value misses none, and none ever leaves it, since a palette only grows.
+     */
+    public static randomTickEpoch = 0;
+
     /** Identical uniform palette/index states share one immutable backing. */
     private static readonly internedUniformStorages = new Map<string, WeakRef<InternedUniformStorage>>();
     private static readonly internedUniformStorageFinalizer = new FinalizationRegistry<{
@@ -177,6 +187,12 @@ export default class BlockStorage implements ReadonlyBlockStorage {
     private uniformityKnown = false;
     /** Keeps the weakly interned backing alive for as long as this wrapper uses it. */
     private internedUniformStorage: InternedUniformStorage | undefined;
+    /** Whether a palette entry takes random ticks, once {@link hasRandomTicks} was asked. */
+    private randomTicking: boolean | undefined;
+    /** The blocks that take random ticks, once {@link getRandomTickMask} was asked. */
+    private randomTickMask: Uint32Array | undefined;
+    /** The block schema revision both answers hold for. */
+    private randomTickRevision = -1;
 
     public constructor({ blocks, palette, [OWNED_INDICES]: ownsIndices }: BlockStorageData) {
         this.airRuntimeId = BlockRuntimeIds.getByName('minecraft:air');
@@ -293,6 +309,7 @@ export default class BlockStorage implements ReadonlyBlockStorage {
         const paletteIndex = this.getOrAddPaletteIndex(runtimeId);
         if (this.packedWords === undefined) this.blocks[slot] = paletteIndex;
         else this.setPackedIndex(slot, paletteIndex);
+        if (this.randomTickMask !== undefined) markRandomTick(this.randomTickMask, slot, takesRandomTicks(runtimeId));
 
         if (previous === this.airRuntimeId && runtimeId !== this.airRuntimeId) this.nonAirBlocks++;
         else if (previous !== this.airRuntimeId && runtimeId === this.airRuntimeId) this.nonAirBlocks--;
@@ -460,6 +477,43 @@ export default class BlockStorage implements ReadonlyBlockStorage {
         return this.packedWords;
     }
 
+    /**
+     * Whether any palette entry takes random ticks, one whose last block was replaced included.
+     */
+    public hasRandomTicks(): boolean {
+        const revision = BlockStateSchemas.getRevision();
+        if (this.randomTicking === undefined || this.randomTickRevision !== revision) {
+            this.randomTickRevision = revision;
+            this.randomTicking = this.palette.some((runtimeId) => takesRandomTicks(runtimeId));
+            if (this.randomTickMask !== undefined) this.fillRandomTicks(this.randomTickMask);
+        }
+        return this.randomTicking;
+    }
+
+    /**
+     * Which blocks take random ticks: the block at XZY linear index `i` is bit `i & 31` of word
+     * `i >> 5`.
+     *
+     * The mask stays this storage's own and follows its writes, so a random tick that keeps it
+     * sees the blocks an earlier one in the same pass placed. The first call builds it.
+     */
+    public getRandomTickMask(): Uint32Array {
+        this.hasRandomTicks();
+        if (this.randomTickMask === undefined) {
+            this.randomTickMask = new Uint32Array(RANDOM_TICK_MASK_WORDS);
+            this.fillRandomTicks(this.randomTickMask);
+        }
+        return this.randomTickMask;
+    }
+
+    private fillRandomTicks(mask: Uint32Array): void {
+        const ticks = new Uint8Array(this.palette.length);
+        for (let index = 0; index < ticks.length; index++)
+            ticks[index] = takesRandomTicks(this.palette[index]!) ? 1 : 0;
+        if (this.packedWords === undefined) fillRandomTickMask(mask, this.blocks, ticks);
+        else fillPackedRandomTickMask(mask, this.packedWords, this.packedBitsPerBlock, ticks);
+    }
+
     /** The palette slot for a runtime id, appending it if this storage has not seen it. */
     private getOrAddPaletteIndex(runtimeId: number): number {
         const existing = this.paletteIndex.get(runtimeId);
@@ -471,6 +525,10 @@ export default class BlockStorage implements ReadonlyBlockStorage {
 
         const index = this.palette.push(runtimeId) - 1;
         this.paletteIndex.set(runtimeId, index);
+        if (this.randomTicking === false && takesRandomTicks(runtimeId)) {
+            this.randomTicking = true;
+            BlockStorage.randomTickEpoch++;
+        }
 
         if (this.packedWords !== undefined) {
             const nextWidth = bitsForPaletteSize(this.palette.length);

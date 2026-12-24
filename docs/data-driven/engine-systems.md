@@ -157,9 +157,9 @@ over, and this server now does too.
 The first test is the player. A chunk is simulated only if a player is within the simulation
 distance of it, which is 10 chunks each way, so 441 chunks around each player. A chunk outside
 every player's radius stays in memory and stays still. **An idle server with nobody online ticks
-zero chunks.** The second test is the section. Inside a simulated chunk, only the sub chunks that
-hold something are drawn for, so the three hundred blocks of air above an Overworld column cost
-nothing.
+zero chunks.** The second test is the section. Inside a simulated chunk, only the sub chunks whose
+palette names a block that takes random ticks are drawn for, so the air above an Overworld column
+and the plain stone under it cost nothing.
 
 Before either test, the server drew in all 24 sections of all 441 loaded chunks whether or not
 anyone was online. Measured over the real loop on a flat world, that was 29.5 ms per tick out of a
@@ -171,12 +171,16 @@ your farms and your mob spawners, and a chunk you walked away from is frozen unt
 A server that ticks every loaded chunk gives players a world where crops grow and ice melts in
 places nobody is standing, which is a different game.
 
-One divergence is worth knowing about. Java skips a section when its palette holds nothing that
-takes random ticks at all; this server skips a section only when it is empty. A sub chunk of solid
-stone is therefore drawn for here and not in Java. Positions are drawn before the block under them
-is checked, in both, so the extra draws do nothing visible by themselves. The draw state is shared
-across the whole world, though, so stepping it more often shifts every later draw, and the exact
-sequence of ticked positions is not Java's.
+The draw state is one counter for the whole world, so three draws spent on a section Java skips
+shift every position drawn after them. One case still does that. Java counts the blocks and fluids
+of a section that take random ticks and stops drawing in it with the last of them. This server goes
+by the palette, which keeps an entry after its last block is replaced, so a sub chunk keeps drawing
+after its last crop is gone.
+
+Most draws in those sections still land on a block that takes no tick. Each section keeps a mask
+with one bit per block, and every block write updates its bit, so such a draw costs one bit test and
+reads nothing from the world. What a random tick writes is in the mask before the next draw, and a
+section that gets its first ticking block during a pass is drawn for from the next tick.
 
 ## Redstone
 

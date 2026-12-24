@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
+import { BlockStateSchemas } from '../block/state/BlockStateSchema';
 import BlockStorage from './chunk/BlockStorage';
 import Chunk from './chunk/Chunk';
 import SubChunk from './chunk/SubChunk';
-import { sectionTakesRandomTicks, takesRandomTicks } from './randomTickSections';
+import { takesRandomTicks } from './randomTickSections';
 
 const idOf = (name: string, states?: Record<string, string | number>): number => {
     const runtimeId = BlockRuntimeIds.tryGetByState(name, states);
@@ -24,6 +25,11 @@ class CountingStorage extends BlockStorage {
         this.blockReads += 1;
         return super.getRuntimeId(bx, by, bz);
     }
+
+    public override getRandomTickMask(): Uint32Array {
+        this.blockReads += 4096;
+        return super.getRandomTickMask();
+    }
 }
 
 /** A sub chunk with one block written into the layer given, the rest air. */
@@ -32,6 +38,18 @@ const sectionHolding = (name: string, states?: Record<string, string | number>, 
     section.setBlock(1, 2, 3, idOf(name, states), layer);
     return section;
 };
+
+/** The linear indices of the blocks a section's mask marks, or undefined for a section that is skipped. */
+const tickingBlocks = (section: SubChunk): number[] | undefined => {
+    const mask = section.getRandomTickMask();
+    if (mask === undefined) return undefined;
+    return Array.from({ length: 4096 }, (_, index) => index).filter(
+        (index) => (mask[index >> 5]! & (1 << (index & 31))) !== 0
+    );
+};
+
+/** The y of each section a chunk's random ticks draw from. */
+const sectionsOf = (chunk: Chunk): number[] => chunk.getRandomTickSections().map(({ y }) => y);
 
 describe('takesRandomTicks', () => {
     it("answers the mapping table, which is Java's `BlockState.isRandomlyTicking`", () => {
@@ -58,32 +76,36 @@ describe('takesRandomTicks', () => {
     });
 });
 
-describe('sectionTakesRandomTicks', () => {
+describe('SubChunk.getRandomTickMask', () => {
     it('skips a section of solid stone, which is the one an empty test kept', () => {
         const section = new SubChunk();
         for (let y = 0; y < 16; y++) section.setBlock(0, y, 0, idOf('minecraft:stone'), 0);
 
         expect(section.isEmpty()).toBe(false);
-        expect(sectionTakesRandomTicks(section)).toBe(false);
+        expect(section.getRandomTickMask()).toBeUndefined();
     });
 
     it('skips an empty section', () => {
-        expect(sectionTakesRandomTicks(new SubChunk())).toBe(false);
+        expect(new SubChunk().getRandomTickMask()).toBeUndefined();
     });
 
     it('draws for a section holding one randomly ticking block among four thousand', () => {
         const section = new SubChunk();
         for (let y = 0; y < 16; y++) section.setBlock(0, y, 0, idOf('minecraft:stone'), 0);
-        section.setBlock(5, 5, 5, idOf('minecraft:wheat'), 0);
+        section.setBlock(5, 6, 7, idOf('minecraft:wheat'), 0);
 
-        expect(sectionTakesRandomTicks(section)).toBe(true);
+        expect(tickingBlocks(section)).toEqual([(5 << 8) | (7 << 4) | 6]);
     });
 
-    it('counts the second block layer, where a waterlogged position keeps its fluid', () => {
-        expect(sectionTakesRandomTicks(sectionHolding('minecraft:wheat', undefined, 1))).toBe(true);
+    it('counts the second block layer, where a waterlogged position keeps its fluid, and ticks none of its blocks', () => {
+        expect(tickingBlocks(sectionHolding('minecraft:wheat', undefined, 1))).toEqual([]);
+        // A sub chunk built from its layers can lack the first one.
+        const liquidOnly = new BlockStorage({});
+        liquidOnly.setBlock(1, 2, 3, idOf('minecraft:wheat'));
+        expect(tickingBlocks(new SubChunk(new Map([[1, liquidOnly]])))).toEqual([]);
     });
 
-    it('keeps answering yes for a palette entry whose last block was replaced', () => {
+    it('keeps drawing for a palette entry whose last block was replaced', () => {
         // Java's `PalettedContainer.maybeHas` has the same slack: the palette keeps the entry,
         // so the section still draws, and the draws land on blocks that take no tick and are
         // discarded. Matching the slack matters because the draw state is shared world-wide.
@@ -91,14 +113,14 @@ describe('sectionTakesRandomTicks', () => {
         section.setBlock(1, 2, 3, idOf('minecraft:stone'), 0);
 
         expect(section.getBlock(1, 2, 3).name).toBe('minecraft:stone');
-        expect(sectionTakesRandomTicks(section)).toBe(true);
+        expect(tickingBlocks(section)).toEqual([]);
     });
 
     it('reads the palette rather than the 4096 blocks', () => {
         const storage = new CountingStorage();
-        storage.setBlock(1, 2, 3, idOf('minecraft:wheat'));
+        storage.setBlock(1, 2, 3, idOf('minecraft:stone'));
 
-        expect(sectionTakesRandomTicks(new SubChunk(new Map([[0, storage]])))).toBe(true);
+        expect(new SubChunk(new Map([[0, storage]])).getRandomTickMask()).toBeUndefined();
         expect(storage.blockReads).toBe(0);
     });
 });
@@ -115,19 +137,39 @@ describe('chunk random-tick section cache', () => {
 
         section.setBlock(1, 2, 3, idOf('minecraft:wheat'), 0);
         const cropSections = chunk.getRandomTickSections();
-        expect(cropSections).toEqual([0]);
-        expect(cropSections).not.toBe(stoneSections);
+        expect(cropSections).toEqual([{ x: 0, y: 0, z: 0, ticking: section.getRandomTickMask() }]);
         expect(chunk.getRandomTickSections()).toBe(cropSections);
     });
 
     it('invalidates when a caller writes through the live block storage', () => {
         const storage = new BlockStorage({});
         const chunk = new Chunk(0, 0, new Map([[0, new SubChunk(new Map([[0, storage]]))]]));
-        expect(chunk.getRandomTickSections()).toEqual([]);
+        expect(sectionsOf(chunk)).toEqual([]);
 
         storage.setBlock(1, 2, 3, idOf('minecraft:wheat'));
 
-        expect(chunk.getRandomTickSections()).toEqual([0]);
+        expect(sectionsOf(chunk)).toEqual([0]);
+    });
+
+    it('sees a block that ticks reach a sub chunk through another chunk that holds it', () => {
+        const section = sectionHolding('minecraft:stone');
+        const first = new Chunk(0, 0, new Map([[2, section]]));
+        const second = new Chunk(1, 0, new Map([[2, section]]));
+        expect([sectionsOf(first), sectionsOf(second)]).toEqual([[], []]);
+
+        second.setBlockRuntimeId(1, 34, 3, idOf('minecraft:wheat'));
+
+        expect([sectionsOf(first), sectionsOf(second)]).toEqual([[32], [32]]);
+    });
+
+    it('asks again once a plugin changed what a block is', () => {
+        const chunk = new Chunk(0, 0, new Map([[0, sectionHolding('minecraft:stone')]]));
+        const before = chunk.getRandomTickSections();
+
+        BlockStateSchemas.reset();
+
+        expect(chunk.getRandomTickSections()).not.toBe(before);
+        expect(sectionsOf(chunk)).toEqual([]);
     });
 });
 
@@ -145,6 +187,6 @@ describe('Chunk.getRandomTickSections', () => {
         expect(chunk.getRandomTickSections()).toBe(before);
 
         chunk.setBlockRuntimeId(2, 5, 2, idOf('minecraft:wheat'));
-        expect(chunk.getRandomTickSections()).toEqual([chunk.getSubChunkEntries().next().value![0]]);
+        expect(sectionsOf(chunk)).toEqual([0]);
     });
 });

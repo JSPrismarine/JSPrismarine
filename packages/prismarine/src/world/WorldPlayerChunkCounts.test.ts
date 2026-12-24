@@ -48,7 +48,12 @@ const worldWith = (
                 unload: () => false,
                 runtime: { index: new EntityIndex(), store: new EntityStore(), remove: () => {} }
             }),
-            systems: { onChunkUnloaded: () => {}, isLightReady: () => true, ticks: new TickScheduler() },
+            systems: {
+                onChunkUnloaded: () => {},
+                isLightReady: () => true,
+                getLightReadyRevision: () => 0,
+                ticks: new TickScheduler()
+            },
             server: { invalidateEntityBlockCaches: () => {}, getLogger: () => ({ error: vi.fn() }) }
         }
     );

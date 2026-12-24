@@ -4,6 +4,7 @@ import type { BlockState } from '../../block/state/BlockState';
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import BlockStorage, { BlockWriteCounter } from './BlockStorage';
 import type { ReadonlyBlockStorage } from './BlockStorage';
+import { RANDOM_TICK_MASK_WORDS } from './randomTickMask';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 
 /**
@@ -27,7 +28,13 @@ export const isSubChunkVersion = (version: number): version is SubChunkVersion =
  */
 export interface ReadonlySubChunk extends Pick<
     SubChunk,
-    'getRevision' | 'isEmpty' | 'getBlock' | 'getBlockRuntimeId' | 'getBlockStorage' | 'networkSerialize'
+    | 'getRevision'
+    | 'isEmpty'
+    | 'getBlock'
+    | 'getBlockRuntimeId'
+    | 'getBlockStorage'
+    | 'getRandomTickMask'
+    | 'networkSerialize'
 > {
     readonly sourceVersion: SubChunkVersion;
     getStorages(): readonly ReadonlyBlockStorage[];
@@ -51,7 +58,7 @@ export default class SubChunk implements ReadonlySubChunk {
 
     public getRevision(): number {
         // Storage objects are exposed by getStorages(), so their own write revisions must
-        // participate in the section revision used by serialization and random-tick caches.
+        // participate in the section revision used by serialization caches.
         let revision = 0;
         for (const index of this.storageOrder) revision += this.storages[index]!.getRevision();
         return revision;
@@ -78,6 +85,7 @@ export default class SubChunk implements ReadonlySubChunk {
         if (this.storages[index] === undefined) this.storageOrder.push(index);
         this.storages[index] = storage;
         BlockStorage.writeEpoch++;
+        BlockStorage.randomTickEpoch++;
         if (this.writeCounter !== undefined) {
             storage.attachWriteCounter(this.writeCounter);
             this.writeCounter.count++;
@@ -104,6 +112,25 @@ export default class SubChunk implements ReadonlySubChunk {
 
     public getStorages(): BlockStorage[] {
         return this.storageOrder.map((index) => this.storages[index]!);
+    }
+
+    /**
+     * Which of the section's blocks take random ticks, or undefined when a random tick skips the
+     * section: Java's `LevelChunkSection.isRandomlyTicking`, over Bedrock's two block layers.
+     *
+     * Both layers count. A waterlogged position keeps its water in the second one, and a palette
+     * entry of either that takes random ticks makes the section worth drawing for, though a draw
+     * only ever ticks a block of the first.
+     *
+     * @returns The first layer's mask, live as {@link BlockStorage.getRandomTickMask} describes.
+     * @javaSource LevelChunkSection.isRandomlyTicking
+     */
+    public getRandomTickMask(): Uint32Array | undefined {
+        for (const index of this.storageOrder) {
+            if (!this.storages[index]!.hasRandomTicks()) continue;
+            return this.storages[0]?.getRandomTickMask() ?? new Uint32Array(RANDOM_TICK_MASK_WORDS);
+        }
+        return undefined;
     }
 
     /**

@@ -6,10 +6,9 @@ import { behaviorFor, vanillaBlockPalette } from '@jsprismarine/blocks';
 import { Vector3 } from '@jsprismarine/math';
 import type { Logger } from '@jsprismarine/logger';
 import { Difficulty, Gametype } from '@jsprismarine/minecraft';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
-import type { RandomTickSectionOrigin } from './WorldSystems';
 import { Block } from '../block/Block';
 import { BlockState } from '../block/state/BlockState';
 import { definitionOf } from '../content/ContentOptions';
@@ -286,96 +285,6 @@ describe('world', () => {
             expect(spawn.relocated).toBe(true);
             expect(spawn.position).toEqual(new Vector3(-11.5, 65, 12.5));
             expect(draws).toBe(4);
-        });
-
-        it('answers random tick draws for blocks a section gains after its first draws', async () => {
-            const world = await flatWorld();
-            const engine = createEngineWorld(world);
-            const origin = { x: 0, y: 48, z: 0 };
-            const wheat = named('minecraft:wheat', { growth: 3 });
-            place(world, 1, GROUND, 1, wheat);
-
-            const first = engine.sectionRandomTickIds!(origin)!;
-            expect(first(1, GROUND, 1)).toBe(idOf(wheat));
-            expect(first(2, GROUND, 2)).toBeUndefined();
-
-            // New palette entries, appended after the section's answers were first kept.
-            place(world, 2, GROUND, 2, wheat);
-            place(world, 3, GROUND, 3, named('minecraft:oak_sapling'));
-            place(world, 4, GROUND, 4, named('minecraft:glass'));
-            const again = engine.sectionRandomTickIds!(origin)!;
-            for (const [x, z] of [
-                [1, 1],
-                [2, 2],
-                [3, 3],
-                [4, 4],
-                [5, 5]
-            ] as const) {
-                const runtimeId = world.loadedBlockRuntimeIdAt(x, GROUND, z)!;
-                expect(again(x, GROUND, z)).toBe(engine.isRandomlyTickingRuntimeId!(runtimeId) ? runtimeId : undefined);
-            }
-            expect(again(3, GROUND, 3)).toBe(idOf(named('minecraft:oak_sapling')));
-        });
-
-        it("reads a section's palette once however many draws land in it", async () => {
-            const world = await flatWorld();
-            const engine = createEngineWorld(world);
-            const wheat = named('minecraft:wheat', { growth: 3 });
-            place(world, 1, GROUND, 1, wheat);
-            const section = world.getLoadedChunk(0, 0)!.getSubChunk(GROUND >> 4);
-            const storage = section?.getBlockStorage(0);
-            if (section === null || storage === undefined) throw new Error('the flat world has no ground section');
-            const origin: RandomTickSectionOrigin = { x: 0, y: (GROUND >> 4) * 16, z: 0, section };
-            // Warm: each palette slot is asked about once, which reads the palette.
-            const warm = engine.sectionRandomTickIds!(origin)!;
-            for (let x = 0; x < 16; x++) warm(x, GROUND, x);
-            const palette = vi.spyOn(storage, 'getPalette');
-            const slots = vi.spyOn(storage, 'getPaletteIndexAt');
-
-            const read = engine.sectionRandomTickIds!(origin)!;
-            for (let draw = 0; draw < 100; draw++) read(draw & 15, GROUND, (draw >> 4) & 15);
-
-            // One palette read for the section, and one slot read for each draw.
-            expect(palette).toHaveBeenCalledTimes(1);
-            expect(slots).toHaveBeenCalledTimes(100);
-            expect(read(1, GROUND, 1)).toBe(idOf(wheat));
-        });
-
-        it('checks the content build once a tick, however many sections it draws from', async () => {
-            const world = await flatWorld();
-            const engine = createEngineWorld(world);
-            const origin = { x: 0, y: 48, z: 0 };
-            const wheat = named('minecraft:wheat', { growth: 3 });
-            place(world, 1, GROUND, 1, wheat);
-            const reads = vi.spyOn(world.getServer(), 'getContent');
-
-            world.setTicks(world.getTicks() + 1);
-            for (let section = 0; section < 10; section++) {
-                expect(engine.sectionRandomTickIds!(origin)!(1, GROUND, 1)).toBe(idOf(wheat));
-            }
-            expect(reads).toHaveBeenCalledTimes(1);
-
-            // The next tick looks again, so a reload between ticks is seen by its first draw.
-            world.setTicks(world.getTicks() + 1);
-            expect(engine.sectionRandomTickIds!(origin)!(1, GROUND, 1)).toBe(idOf(wheat));
-            expect(reads).toHaveBeenCalledTimes(2);
-        });
-
-        it('draws from the section a random tick hands over, without looking its chunk up again', async () => {
-            const world = await flatWorld();
-            const engine = createEngineWorld(world);
-            const wheat = named('minecraft:wheat', { growth: 3 });
-            place(world, 1, GROUND, 1, wheat);
-            const section = world.getLoadedChunk(0, 0)!.getSubChunk(GROUND >> 4);
-            const lookups = vi.spyOn(world, 'getLoadedChunk');
-
-            const origin: RandomTickSectionOrigin = { x: 0, y: (GROUND >> 4) * 16, z: 0, section };
-
-            const read = engine.sectionRandomTickIds!(origin)!;
-
-            expect(read(1, GROUND, 1)).toBe(idOf(wheat));
-            expect(lookups).not.toHaveBeenCalled();
-            lookups.mockRestore();
         });
 
         it('reads a kept section only until a write or a chunk leaving could change it', async () => {

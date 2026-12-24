@@ -25,7 +25,6 @@ import { isLiquid } from '@jsprismarine/block-behaviors';
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
 
 import Chunk from './chunk/Chunk';
-import type { ReadonlySubChunk } from './chunk/SubChunk';
 import type { ReadonlyBlockStorage } from './chunk/BlockStorage';
 import { maxY, minSubChunk, subChunkCount } from './Dimension';
 import type { DimensionType } from './DimensionType';
@@ -85,25 +84,12 @@ export interface WorldSystemsReport {
     readonly light: LightFlushResult;
 }
 
-/** One chunk a random tick visits, and the sub chunk indices worth drawing from. */
+/** One chunk a random tick visits, and the sections of it worth drawing from. */
 export interface RandomTickChunk {
     readonly x: number;
     readonly z: number;
-    /** Sub chunk indices, as the dimension numbers them: the Overworld runs -4 to 19. */
-    readonly sections: Iterable<number>;
-    /**
-     * The chunk itself, when the world has it at hand, so each section's draws read the sub chunk
-     * it already found rather than looking the chunk up by its coordinates once per section.
-     */
-    readonly chunk?: Pick<Chunk, 'getSubChunk'>;
-}
-
-/**
- * A random tick section's corner, with the sub chunk it stands for when the world handed one over.
- * The engine passes it back to {@link WorldSystemsAccess.sectionRandomTickIds} as it was given.
- */
-export interface RandomTickSectionOrigin extends SectionOrigin {
-    readonly section?: ReadonlySubChunk | null;
+    /** In the order they are drawn from. A chunk without any still rolls for its precipitation. */
+    readonly sections: readonly SectionOrigin[];
 }
 
 /** A chunk section's runtime-id palette and the revision that owns it. */
@@ -186,7 +172,7 @@ export interface WorldSystemsView {
      * section of it holds something". Left out, every section of every loaded chunk is drawn
      * for, which is what this did before the world could answer.
      */
-    randomTickChunks?(): Iterable<RandomTickChunk>;
+    randomTickChunks?(): readonly RandomTickChunk[];
     /**
      * One chunk's ice and snow for this tick, which Java runs ahead of the chunk's random block
      * ticks: `speed` rolls, each drawing its column with `nextPosition` from the counter the block
@@ -295,12 +281,9 @@ export class WorldSystems {
     /** Chunks the light ring requires whose first light has not finished, in the order to finish them. */
     private readonly unreadyChunks = new Map<number, { readonly x: number; readonly z: number }>();
     /** Chunks whose first light has finished; see {@link isLightReady}. */
-    /** Section corners by the section list a chunk handed out; see {@link sectionOriginsOf}. */
-    private readonly sectionOrigins = new WeakMap<
-        Iterable<number>,
-        { readonly x: number; readonly z: number; readonly origins: readonly SectionOrigin[] }
-    >();
     private readonly readyChunks = new Set<number>();
+    /** See {@link getLightReadyRevision}. */
+    private lightReadyRevision = 0;
     private readonly lightHintsByChunk = new Map<number, Map<number, { revision: number; hint: LightSectionHint }>>();
 
     public constructor(options: WorldSystemsOptions) {
@@ -345,6 +328,7 @@ export class WorldSystems {
     public onChunkLoaded(chunkX: number, chunkZ: number): void {
         if (!(this.view.shouldInitializeLight?.(chunkX, chunkZ) ?? true)) return;
 
+        this.lightReadyRevision++;
         const key = this.lightChunkKey(chunkX, chunkZ);
         const chunk = { x: chunkX, z: chunkZ };
         // A chunk the model already holds was replaced where it stands, and is computed again. One
@@ -407,6 +391,7 @@ export class WorldSystems {
             this.readyChunks.delete(key);
         }
 
+        this.lightReadyRevision++;
         this.unlitChunks.clear();
         this.unreadyChunks.clear();
         for (const [key, chunk] of required) {
@@ -516,6 +501,16 @@ export class WorldSystems {
     }
 
     /**
+     * Counts the times a chunk {@link isLightReady} said yes to may have come to wait for light
+     * again: one loaded or left, or the light ring moved. In a view that lists its light chunks a
+     * yes stands while the count does, so a caller that keeps its answers asks again only about
+     * the chunks that still wait.
+     */
+    public getLightReadyRevision(): number {
+        return this.lightReadyRevision;
+    }
+
+    /**
      * Whether a chunk's first light has finished: it and the neighbors the light ring requires
      * were taken into the light model, and the light they queued has flooded. Remembers the
      * answer once it is yes.
@@ -586,6 +581,7 @@ export class WorldSystems {
 
     /** Drops a chunk's light. The neighbors keep what it gave them until something changes. */
     public onChunkUnloaded(chunkX: number, chunkZ: number): void {
+        this.lightReadyRevision++;
         this.lighting.onChunkUnloaded(chunkX, chunkZ);
         const key = this.lightChunkKey(chunkX, chunkZ);
         this.litChunks.delete(key);
@@ -736,40 +732,12 @@ export class WorldSystems {
             // Ahead of the chunk's block ticks, because its rolls that come up step the counter
             // the block ticks draw their positions from.
             this.view.tickPrecipitation?.(chunk.x, chunk.z, speed, this.nextRandomPosition);
-            const sections = this.sectionOriginsOf(chunk);
-            if (sections.length === 0) continue;
+            if (chunk.sections.length === 0) continue;
 
-            ticked += this.engine.runRandomTicks(this.randomPositions, sections, speed);
+            ticked += this.engine.runRandomTicks(this.randomPositions, chunk.sections, speed);
         }
 
         return ticked;
-    }
-
-    /**
-     * The corners of a chunk's random tick sections.
-     *
-     * A chunk hands back the same section list until a block write changes it, so the corners
-     * built for that list serve every tick until then, rather than a new object per section per
-     * tick.
-     */
-    private sectionOriginsOf(chunk: RandomTickChunk): readonly SectionOrigin[] {
-        const list = chunk.sections;
-        const known = typeof list === 'object' ? this.sectionOrigins.get(list) : undefined;
-        if (known !== undefined && known.x === chunk.x && known.z === chunk.z) return known.origins;
-
-        // A chunk hands out a new list whenever it swaps a sub chunk or a write changes which
-        // sections tick, so a sub chunk kept with the list's corners is the one at that index.
-        const origins: RandomTickSectionOrigin[] = [];
-        for (const section of list) {
-            origins.push({
-                x: chunk.x * SECTION_SIZE,
-                y: section * SECTION_SIZE,
-                z: chunk.z * SECTION_SIZE,
-                section: chunk.chunk?.getSubChunk(section)
-            });
-        }
-        if (typeof list === 'object') this.sectionOrigins.set(list, { x: chunk.x, z: chunk.z, origins });
-        return origins;
     }
 
     /**
@@ -780,13 +748,17 @@ export class WorldSystems {
      * every section of every loaded chunk, the behavior this had before, so nothing silently
      * stops ticking.
      */
-    private randomTickChunks(): Iterable<RandomTickChunk> {
+    private randomTickChunks(): readonly RandomTickChunk[] {
         const answered = this.view.randomTickChunks?.();
         if (answered !== undefined) return answered;
 
         const floor = minSubChunk(this.view.dimension);
         const sections = Array.from({ length: subChunkCount(this.view.dimension) }, (_unused, at) => floor + at);
-        return Array.from(this.view.loadedChunks(), ({ x, z }) => ({ x, z, sections }));
+        return Array.from(this.view.loadedChunks(), ({ x, z }) => ({
+            x,
+            z,
+            sections: sections.map((y) => ({ x: x * SECTION_SIZE, y: y * SECTION_SIZE, z: z * SECTION_SIZE }))
+        }));
     }
 
     private lightView(): BlockLightView {
