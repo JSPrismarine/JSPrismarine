@@ -157,19 +157,27 @@ export class BatchCodec {
 
     /** The async entry point; small compressed bodies inflate inline, and larger ones use zlib's async API. */
     public async decodeAsync(batch: Buffer): Promise<Buffer[]> {
+        return this.decodeAdaptive(batch);
+    }
+
+    /**
+     * Decodes a batch as {@link BatchCodec.decodeAsync} does, and returns its packets at once when
+     * nothing has to be waited for, so a short gameplay frame costs its caller no promise.
+     * @param batch - The batch, with its id.
+     * @returns The packets, or a promise of them when zlib's async API inflates the body.
+     */
+    public decodeAdaptive(batch: Buffer): Buffer[] | Promise<Buffer[]> {
         const { algorithm, body } = this.split(batch);
-        let payload = body;
+        if (this.compression === null) return BatchCodec.splitPackets(body, this.maxPacketsPerBatch);
 
-        if (this.compression !== null) {
-            // The bound is on compressed input bytes: short gameplay frames avoid pool
-            // contention, while larger transfers keep inflation off the main thread.
-            payload =
-                algorithm !== PacketCompressionAlgorithm.NONE && body.byteLength > SYNC_INFLATE_BODY_LIMIT
-                    ? await this.compression.decompressAsync(algorithm, body)
-                    : this.compression.decompress(algorithm, body);
+        // The bound is on compressed input bytes: short gameplay frames avoid pool
+        // contention, while larger transfers keep inflation off the main thread.
+        if (algorithm !== PacketCompressionAlgorithm.NONE && body.byteLength > SYNC_INFLATE_BODY_LIMIT) {
+            return this.compression
+                .decompressAsync(algorithm, body)
+                .then((payload) => BatchCodec.splitPackets(payload, this.maxPacketsPerBatch));
         }
-
-        return BatchCodec.splitPackets(payload, this.maxPacketsPerBatch);
+        return BatchCodec.splitPackets(this.compression.decompress(algorithm, body), this.maxPacketsPerBatch);
     }
 
     private static frame(algorithm: PacketCompressionAlgorithm, body: Buffer): Buffer {
