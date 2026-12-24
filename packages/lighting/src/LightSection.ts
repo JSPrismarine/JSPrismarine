@@ -80,6 +80,29 @@ export class LightSection {
     }
 
     /**
+     * The directions in which the cell beside one may be darker than a level: a bit each, from the
+     * lowest west, east, north, south, down and up. A cell beside one in another section counts as
+     * darker, since only its own section knows it.
+     * @param {number} index - The cell, as {@link LightSection.getAtIndex} counts it.
+     * @param {number} level - The level to compare with, 0 to 15.
+     */
+    public darkerAround(index: number, level: number): number {
+        const { levels } = this;
+        const byte = index >> 1;
+        // Four of the neighbors stand in the same half of their byte, the ones below and above in the other.
+        const half = (index & 1) << 2;
+        const otherHalf = 4 - half;
+        let darker = 0;
+        if ((index & 0xf00) === 0x000 || ((levels[byte - 0x80]! >> half) & 0xf) < level) darker |= 1;
+        if ((index & 0xf00) === 0xf00 || ((levels[byte + 0x80]! >> half) & 0xf) < level) darker |= 2;
+        if ((index & 0x0f0) === 0x000 || ((levels[byte - 0x08]! >> half) & 0xf) < level) darker |= 4;
+        if ((index & 0x0f0) === 0x0f0 || ((levels[byte + 0x08]! >> half) & 0xf) < level) darker |= 8;
+        if ((index & 0x00f) === 0x000 || ((levels[(index - 1) >> 1]! >> otherHalf) & 0xf) < level) darker |= 16;
+        if ((index & 0x00f) === 0x00f || ((levels[(index + 1) >> 1]! >> otherHalf) & 0xf) < level) darker |= 32;
+        return darker;
+    }
+
+    /**
      * A section holding levels another section exported with {@link LightSection.toBytes}, as a
      * generation worker hands a chunk's first light to the server thread.
      * @param bytes - The packed levels, two cells per byte; copied.
