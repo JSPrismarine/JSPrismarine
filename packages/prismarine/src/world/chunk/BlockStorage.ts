@@ -5,6 +5,7 @@ import type BinaryStream from '@jsprismarine/binaryutils';
 import { RandomTickMask } from '@jsprismarine/engine-systems';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 
+import { blockWriteEpoch, randomTickEpoch } from './Epoch';
 import {
     BLOCKS_PER_SUBCHUNK,
     INDEX_MASK,
@@ -83,14 +84,14 @@ const writeNetworkPalette = (stream: BinaryStream, bitsPerBlock: number, palette
 /**
  * Counts the block writes and storage swaps under one chunk.
  *
- * {@link BlockStorage.writeEpoch} moves on a write anywhere in the process, so a fluid flowing in
+ * {@link blockWriteEpoch} moves on a write anywhere in the process, so a fluid flowing in
  * one chunk made every other chunk sum its section revisions again. A chunk hands its counter to
  * each sub chunk it holds, which hands it to each storage, and reads its own count instead.
  */
 export class BlockWriteCounter {
     /** Writes and swaps counted so far. */
     public count = 0;
-    /** How many of them moved {@link BlockStorage.randomTickEpoch}. */
+    /** How many of them moved {@link randomTickEpoch}. */
     public randomTickChanges = 0;
     /**
      * Set once a sub chunk or storage was handed a second counter. Writes then reach only the
@@ -132,23 +133,6 @@ export type ReadonlyBlockStorage = Pick<
 >;
 
 export default class BlockStorage implements ReadonlyBlockStorage {
-    /**
-     * Counts every block write and storage swap in this process. A chunk whose last block
-     * revision was read at the current value cannot have changed since, so it skips summing its
-     * sections.
-     */
-    public static writeEpoch = 0;
-
-    /**
-     * Counts what makes a list of the sections that take random ticks wrong: a section asked
-     * whether it does gets its first palette entry that does or another storage, or a chunk asked
-     * for its sections gets another sub chunk. A list made at the current value misses none, and
-     * none ever leaves it, since a palette only grows. A write to the biomes of such a chunk counts
-     * too, since they say whether water can freeze there. A chunk nobody asked yet counts nothing as
-     * it is filled.
-     */
-    public static randomTickEpoch = 0;
-
     /** Identical uniform palette/index states share one immutable backing. */
     private static readonly internedUniformStorages = new Map<string, WeakRef<InternedUniformStorage>>();
     private static readonly internedUniformStorageFinalizer = new FinalizationRegistry<{
@@ -311,7 +295,7 @@ export default class BlockStorage implements ReadonlyBlockStorage {
         else if (previous !== this.airRuntimeId && runtimeId === this.airRuntimeId) this.nonAirBlocks--;
         this.revision++;
         this.uniformityKnown = false;
-        BlockStorage.writeEpoch++;
+        blockWriteEpoch.advance();
         if (this.writeCounter !== undefined) this.writeCounter.count++;
         this.packedNetworkStorage = undefined;
     }
@@ -540,7 +524,7 @@ export default class BlockStorage implements ReadonlyBlockStorage {
         paletteIndex.set(runtimeId, index);
         if (this.randomTicking === false && takesRandomTicks(runtimeId)) {
             this.randomTicking = true;
-            BlockStorage.randomTickEpoch++;
+            randomTickEpoch.advance();
             if (this.writeCounter !== undefined) this.writeCounter.randomTickChanges++;
         }
 

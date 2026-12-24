@@ -5,6 +5,7 @@ import type { BlockState } from '../../block/state/BlockState';
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import BlockStorage, { BlockWriteCounter } from './BlockStorage';
 import type { ReadonlyBlockStorage } from './BlockStorage';
+import { blockWriteEpoch, randomTickEpoch } from './Epoch';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 
 /**
@@ -86,8 +87,8 @@ export default class SubChunk implements ReadonlySubChunk {
     private setStorage(index: number, storage: BlockStorage): void {
         if (this.storages[index] === undefined) this.storageOrder.push(index);
         this.storages[index] = storage;
-        BlockStorage.writeEpoch++;
-        if (this.randomTicksAsked) BlockStorage.randomTickEpoch++;
+        blockWriteEpoch.advance();
+        if (this.randomTicksAsked) randomTickEpoch.advance();
         if (this.writeCounter !== undefined) {
             storage.attachWriteCounter(this.writeCounter);
             this.writeCounter.count++;

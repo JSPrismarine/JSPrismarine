@@ -4,9 +4,9 @@ import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
 import { BlockStateSchemas } from '../block/state/BlockStateSchema';
 import { randomTickRows } from '../testing/randomTickChunks.test-utils';
 import type { RandomTickRow } from '../testing/randomTickChunks.test-utils';
-import BlockStorage from './chunk/BlockStorage';
 import Chunk from './chunk/Chunk';
 import { ChunkBiomes } from './chunk/ChunkBiomes';
+import { randomTickEpoch } from './chunk/Epoch';
 import { Dimensions } from './DimensionType';
 import { RandomTickChunkList } from './RandomTickChunks';
 import { takesRandomTicks } from './randomTickSections';
@@ -295,6 +295,6 @@ describe('RandomTickChunkList', () => {
         // A step lists the chunks it changed, and leaves the others where they are in the list.
         expect(listings.length).toBeLessThan(listedChunks / 50);
         expect(simulated.length).toBeGreaterThan(20);
-        expect(BlockStorage.randomTickEpoch).toBeGreaterThan(0);
+        expect(randomTickEpoch.current).toBeGreaterThan(0);
     });
 });

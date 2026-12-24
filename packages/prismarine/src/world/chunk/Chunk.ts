@@ -23,7 +23,8 @@ import type { DimensionType } from '../DimensionType';
 import type { EntitySpawn } from '../EntitySpawn';
 import { ChunkBiomes } from './ChunkBiomes';
 import type { ReadonlyChunkBiomes } from './ChunkBiomes';
-import BlockStorage, { BlockWriteCounter } from './BlockStorage';
+import { BlockWriteCounter } from './BlockStorage';
+import { blockWriteEpoch, randomTickEpoch, tickableEpoch } from './Epoch';
 import SubChunk from './SubChunk';
 import type { ReadonlySubChunk } from './SubChunk';
 import { TickableKind } from './TickableKind';
@@ -202,13 +203,6 @@ interface NetworkSurface {
 const INHABITED_SAVE_TICKS = 1200;
 
 export default class Chunk {
-    /**
-     * Moves when any chunk in the process comes to hold its first block entity of a
-     * {@link TickableKind} or loses its last, so what was read of {@link tickableKinds} holds while
-     * it stands still.
-     */
-    public static tickableEpoch = 0;
-
     private x: number;
     private z: number;
     private hasChanged: boolean;
@@ -230,7 +224,7 @@ export default class Chunk {
     private cachedRandomTickSections: RandomTickSections | undefined;
     /** The block schema revision that answer was made under. */
     private cachedRandomTickSchemaRevision = -1;
-    /** {@link BlockStorage.randomTickEpoch} as it was made. */
+    /** {@link randomTickEpoch} as it was made. */
     private cachedRandomTickEpoch = -1;
     /** How many moves of the epoch had come from this chunk's own storages by then. */
     private cachedRandomTickChanges = -1;
@@ -986,7 +980,7 @@ export default class Chunk {
         if (this.subChunks[offset] !== subChunk) {
             this.subChunkLayoutRevision++;
             // A read that kept the section it last read from must not answer from the old one.
-            BlockStorage.writeEpoch++;
+            blockWriteEpoch.advance();
             this.relistRandomTicks();
         }
         this.subChunks[offset] = subChunk;
@@ -998,7 +992,7 @@ export default class Chunk {
      * take one, in the order the sub chunks were stored.
      *
      * The answer is the same list until a section gets its first block that takes one, the chunk
-     * gets another section or a biome of it is written. {@link BlockStorage.randomTickEpoch} moves
+     * gets another section or a biome of it is written. {@link randomTickEpoch} moves
      * then, so who made something from the list knows when to ask again.
      */
     public getRandomTickSections(): RandomTickSections {
@@ -1007,7 +1001,7 @@ export default class Chunk {
             this.cachedRandomTickSections !== undefined &&
             this.cachedRandomTickSchemaRevision === schemaRevision &&
             // Another chunk may have moved the epoch, which this one's own count tells.
-            (this.cachedRandomTickEpoch === BlockStorage.randomTickEpoch ||
+            (this.cachedRandomTickEpoch === randomTickEpoch.current ||
                 (!this.blockWrites.shared && this.cachedRandomTickChanges === this.blockWrites.randomTickChanges))
         )
             return this.cachedRandomTickSections;
@@ -1019,7 +1013,7 @@ export default class Chunk {
         }
 
         this.cachedRandomTickSchemaRevision = schemaRevision;
-        this.cachedRandomTickEpoch = BlockStorage.randomTickEpoch;
+        this.cachedRandomTickEpoch = randomTickEpoch.current;
         this.cachedRandomTickChanges = this.blockWrites.randomTickChanges;
         this.cachedRandomTickSections = sections;
         return sections;
@@ -1030,7 +1024,7 @@ export default class Chunk {
         if (this.cachedRandomTickSections === undefined) return;
 
         this.cachedRandomTickSections = undefined;
-        BlockStorage.randomTickEpoch++;
+        randomTickEpoch.advance();
     }
 
     /**
@@ -1039,7 +1033,7 @@ export default class Chunk {
      * trusted only while no sub chunk or storage of the chunk was also handed to another.
      */
     private blocksUnwrittenSince(epoch: number, writes: number): boolean {
-        return epoch === BlockStorage.writeEpoch || (!this.blockWrites.shared && writes === this.blockWrites.count);
+        return epoch === blockWriteEpoch.current || (!this.blockWrites.shared && writes === this.blockWrites.count);
     }
 
     /**
@@ -1334,7 +1328,7 @@ export default class Chunk {
             (this.hoppers.length > 0 ? TickableKind.Hopper : 0);
         if (kinds === this.heldTickableKinds) return;
         this.heldTickableKinds = kinds;
-        Chunk.tickableEpoch++;
+        tickableEpoch.advance();
     }
 
     private insertIndexedBlockEntity<T extends BlockEntity>(
@@ -1595,7 +1589,7 @@ export default class Chunk {
 
         let total = this.storedSubChunkCount;
         for (const index of this.subChunkOrder) total += this.subChunkAtIndex(index)!.getRevision();
-        cache.epoch = BlockStorage.writeEpoch;
+        cache.epoch = blockWriteEpoch.current;
         cache.writes = this.blockWrites.count;
         cache.layout = this.subChunkLayoutRevision;
         cache.total = total;
