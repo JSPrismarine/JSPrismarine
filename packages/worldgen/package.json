@@ -36,6 +36,11 @@
                 "import": "./dist/blending/generationVersion.js",
                 "module": "./dist/blending/generationVersion.js"
             },
+            "./carver/CarvePlan": {
+                "types": "./dist/carver/CarvePlan.d.ts",
+                "import": "./dist/carver/CarvePlan.js",
+                "module": "./dist/carver/CarvePlan.js"
+            },
             "./chunk/Aquifer": {
                 "types": "./dist/chunk/Aquifer.d.ts",
                 "import": "./dist/chunk/Aquifer.js",
@@ -91,6 +96,10 @@
         "./blending/generationVersion": {
             "jsprismarine:dist": "./dist/blending/generationVersion.js",
             "default": "./src/blending/generationVersion.ts"
+        },
+        "./carver/CarvePlan": {
+            "jsprismarine:dist": "./dist/carver/CarvePlan.js",
+            "default": "./src/carver/CarvePlan.ts"
         },
         "./chunk/Aquifer": {
             "jsprismarine:dist": "./dist/chunk/Aquifer.js",

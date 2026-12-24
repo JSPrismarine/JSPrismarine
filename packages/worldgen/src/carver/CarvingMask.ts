@@ -71,11 +71,11 @@ export class CarvingMask implements CarverOutput {
 
     /** Reports every run of open blocks, column by column, lowest index first. */
     public visit(visitor: CarvingMaskVisitor): void {
-        let start = this.nextSetBit(0);
+        let start = this.bits.indexOf(1);
         while (start !== -1) {
             const end = this.nextClearBit(start) - 1;
             this.visitSegment(visitor, start, end);
-            start = this.nextSetBit(end + 1);
+            start = this.bits.indexOf(1, end + 1);
         }
     }
 
@@ -97,17 +97,8 @@ export class CarvingMask implements CarverOutput {
         return y - this.minY + (localZ + (localX << 4)) * this.height;
     }
 
-    private nextSetBit(from: number): number {
-        for (let index = from; index < this.bits.length; index++) {
-            if (this.bits[index] === 1) return index;
-        }
-        return -1;
-    }
-
     private nextClearBit(from: number): number {
-        for (let index = from; index < this.bits.length; index++) {
-            if (this.bits[index] === 0) return index;
-        }
-        return this.bits.length;
+        const index = this.bits.indexOf(0, from);
+        return index === -1 ? this.bits.length : index;
     }
 }
