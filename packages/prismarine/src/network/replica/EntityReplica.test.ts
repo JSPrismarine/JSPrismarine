@@ -12,10 +12,11 @@ import { entityViewOf } from '../../entity/data/actorView';
 import type { DataEntity } from '../../entity/data/DataEntity';
 import { EntityRuntime } from '../../entity/data/EntityRuntime';
 import { entityFixture, FLOOR_Y, spawnDeclared, TestEntityWorld } from '../../entity/data/testing';
-import { EntityReplica } from './EntityReplica';
+import { EntityReplica, isAppearanceField } from './EntityReplica';
+import type { HeldEntity } from './EntityReplica';
 import { Item } from '../../item/Item';
 import { enterStore, StorePlayers } from '../../entity/data/storePlayers';
-import { SHOWN_PLAYER_SLOTS } from '../../entity/playerShown';
+import { HAND_SLOT_FIELD, HEAD_YAW_FIELD, SHOWN_PLAYER_SLOTS } from '../../entity/playerShown';
 import { loggedInStorePlayer, storePlayerFixture } from '../../testing/storePlayer.test.helper';
 
 /**
@@ -68,6 +69,24 @@ const tickInto = (runtime: EntityRuntime, replica: EntityReplica, work: () => vo
     const sealed = runtime.store.sealTick();
     if (sealed === undefined) throw new Error('the tick did not seal');
     return replica.read(sealed);
+};
+
+/** The names of the fields `read` looks up of an entity the replica holds. */
+const fieldsRead = (
+    replica: EntityReplica,
+    entity: { readonly id: number },
+    read: (held: HeldEntity) => unknown
+): string[] => {
+    const held = replica.held(BigInt(entity.id));
+    if (held === undefined) throw new Error('the replica holds no such entity');
+    const names = new Set<string>();
+    const fields = new Map(held.fields);
+    fields.get = (name) => {
+        names.add(name);
+        return held.fields.get(name);
+    };
+    read({ ...held, fields });
+    return [...names];
 };
 
 /** Whether two values are deeply equal, as `toEqual` judges them. */
@@ -204,6 +223,33 @@ describe('the entity replica', () => {
             peeks.add(peek?.value);
         }
         expect(peeks).toEqual(new Set([0, IDLE_PEEK]));
+    });
+
+    it('reads how an entity looks from appearance fields alone', () => {
+        const { runtime, content } = entityFixture(new TestEntityWorld(), {}, EXTRA);
+        const replica = new EntityReplica(() => content);
+        const spawned: DataEntity[] = [];
+        tickInto(runtime, replica, () => {
+            for (const identifier of Object.keys(EXTRA)) {
+                const entity = runtime.spawn(identifier, GROUND);
+                if (entity !== undefined) spawned.push(entity);
+            }
+        });
+        expect(spawned).toHaveLength(Object.keys(EXTRA).length);
+
+        const read = spawned.map((entity) => fieldsRead(replica, entity, (held) => replica.appearance(held)));
+        expect(read.flat().filter((name) => !isAppearanceField(name))).toEqual([]);
+        // The synced property its type declares, which no list names.
+        expect(read[0]).toContain('property:jsprismarine:mood');
+
+        // Beside its components a player shows its head and its hand, which its metadata does not carry.
+        const fixture = storePlayerFixture();
+        const players = new EntityReplica(() => fixture.content);
+        const player = loggedInStorePlayer(fixture);
+        tickInto(fixture.runtime, players, () => enterStore(fixture.runtime, new StorePlayers(), player));
+        expect(
+            fieldsRead(players, player, (held) => players.player(held)).filter((name) => !isAppearanceField(name))
+        ).toEqual([HEAD_YAW_FIELD, HAND_SLOT_FIELD]);
     });
 
     it('visits the entities a tick wrote, whatever number it holds', () => {
@@ -399,7 +445,7 @@ describe.skipIf(!process.env.JSP_CONTENT_VANILLA)(
             const counts = replica.counts();
             reportProgress(
                 `entity replica over ${identifiers.length} vanilla types and 20 ticks: ${counts.entities} entities in ${counts.bytes} bytes; ` +
-                    `${counts.entriesRead} entries read and ${counts.views} views built`,
+                    `${counts.entriesRead} entries read and ${counts.appearances} appearances projected`,
                 'Entity replica cost'
             );
             expect(counts.entities).toBe(runtime.store.size);

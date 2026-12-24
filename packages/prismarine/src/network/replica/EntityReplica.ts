@@ -23,7 +23,7 @@ import { componentMetadataFacts, END_CRYSTAL_IDENTIFIER, projectActorMetadata } 
 import { orbValueOf } from '../../entity/data/experienceOrbs';
 import { rocketAttachment, rocketFireworksOf } from '../../entity/data/fireworkRockets';
 import { PLAYER_IDENTIFIER } from '../../entity/playerOverlay';
-import type { EntityView, ShownHealth } from '../../entity/data/actorView';
+import type { EntityAppearance, EntityView, ShownHealth, ShownPose } from '../../entity/data/actorView';
 import { villagerFieldOf } from '../../entity/data/actorView';
 import { villagerViewOf } from '../../entity/data/villagerProfession';
 import { conditionField } from '../../entity/data/DataEntity';
@@ -44,7 +44,7 @@ import { MOB_EQUIPMENT_SLOTS } from '../../entity/equipment';
 import type { MobEquipmentSlot } from '../../entity/equipment';
 import { mobEquipmentAddress } from '../../inventory/EntityInventory';
 import type { SlotAddress } from '../../inventory/EntityInventory';
-import { shownPlayerStateIn, slotKey } from '../../entity/playerShown';
+import { SHOWN_PLAYER_COMPONENTS, shownPlayerStateIn, slotKey } from '../../entity/playerShown';
 import type { ShownPlayerState } from '../../entity/playerShown';
 import type { EntityId } from '../../world/changelog/ChangeEntry';
 import type { SealedTick } from '../../world/changelog/ChangeLog';
@@ -64,6 +64,47 @@ const vehicleIn = (value: PlainData): EntityId | undefined =>
 
 /** The prefix a leash holder's identity carries when the holder is a player. */
 const PLAYER_HOLDER_PREFIX = 'player:';
+
+/** The prefix of the fields an entity's property values are logged as. */
+const PROPERTY_FIELD_PREFIX = 'property:';
+
+/** The field a shell's openness is logged as. */
+const PEEK_FIELD = 'component:minecraft:peek';
+
+/** The field the entity a firework rocket is attached to is logged as. */
+const ATTACHMENT_FIELD = `component:${rocketAttachment.component}`;
+
+/** The fields {@link isAppearanceField} answers for by name. */
+const APPEARANCE_FIELDS: ReadonlySet<string> = new Set([
+    'groups',
+    'fireTicks',
+    conditionField('in_water'),
+    'fuseTicks',
+    'tradeTier',
+    'sleepingPos',
+    'owner',
+    'leash',
+    'nameTag',
+    'color',
+    'beamTarget',
+    'showBottom',
+    'silent',
+    PEEK_FIELD,
+    ATTACHMENT_FIELD,
+    'seat',
+    'steeredBy',
+    'standTicks',
+    'dashCooldown',
+    ...SHOWN_PLAYER_COMPONENTS
+]);
+
+/**
+ * Whether a logged field is one that {@link EntityReplica.appearance} reads, or a component of a
+ * player its metadata shows. An entity none of whose were written looks as it did, with two
+ * exceptions that no field of its own says: its leash's holder came or went, or the content changed.
+ */
+export const isAppearanceField = (field: string): boolean =>
+    APPEARANCE_FIELDS.has(field) || field.startsWith(PROPERTY_FIELD_PREFIX);
 
 /** One entity as the replica holds it, or as it entered within a tick. */
 export type HeldEntity = {
@@ -131,8 +172,8 @@ export type EntityReplicaCounts = {
     readonly bytes: number;
     /** Membership, entity and slot entries read from sealed ticks. */
     readonly entriesRead: number;
-    /** Views built from held fields. */
-    readonly views: number;
+    /** Appearances projected from held fields, alone or as part of a view. */
+    readonly appearances: number;
 };
 
 /** Resolves a player's identity to the runtime id it has in this world, if it is here. */
@@ -160,7 +201,7 @@ export class EntityReplica {
     private readonly leashedEntities = new Set<EntityId>();
     private entered = 0;
     private entriesRead = 0;
-    private views = 0;
+    private appearances = 0;
 
     /**
      * @param content - The content now, whose entity types the component sets resolve against.
@@ -306,13 +347,59 @@ export class EntityReplica {
      */
     public view(entity: EntityRef, playerIdOf?: PlayerIdOf): EntityView | undefined {
         const held = this.resolve(entity);
-        if (held === undefined) return undefined;
-        this.views++;
+        return held === undefined ? undefined : this.viewOf(held, playerIdOf);
+    }
+
+    /** The {@link view} of an entity in hand. */
+    public viewOf(held: HeldEntity, playerIdOf?: PlayerIdOf): EntityView {
+        return {
+            identifier: held.identifier,
+            pose: this.pose(held),
+            velocity: bodyFieldValue('velocity', held.fields.get('velocity') ?? null),
+            onGround: this.onGround(held),
+            health: this.health(held),
+            statusEffects: statusEffectsIn(held.fields.get('statusEffects') ?? null),
+            ...this.appearance(held, playerIdOf)
+        };
+    }
+
+    /** Where an entity stands and faces, as its {@link view} shows it. */
+    public pose({ fields }: HeldEntity): ShownPose {
+        const position = bodyFieldValue('position', fields.get('position') ?? null);
+        const yaw = fields.get('yaw') ?? null;
+        return {
+            x: position.x,
+            y: position.y,
+            z: position.z,
+            yaw: bodyFieldValue('yaw', yaw),
+            // A log written before bodies had a head of their own holds no head yaw; the head
+            // then faces where the body does.
+            headYaw: bodyFieldValue('headYaw', fields.get('headYaw') ?? yaw),
+            pitch: bodyFieldValue('pitch', fields.get('pitch') ?? null)
+        };
+    }
+
+    /** Whether an entity stands on something, as its {@link view} shows it. */
+    public onGround({ fields }: HeldEntity): boolean {
+        return booleanField('condition')(fields.get(conditionField('on_ground')) ?? null);
+    }
+
+    /** An entity's health, as its {@link view} shows it. */
+    public health({ fields }: HeldEntity): ShownHealth | undefined {
+        const health = attributeIn(fields.get('attribute:health') ?? null);
+        return health === null ? undefined : { current: health.current, max: health.max };
+    }
+
+    /**
+     * How an entity looks, as its {@link view} shows it, from the fields {@link isAppearanceField}
+     * names and nothing else the replica holds of it.
+     */
+    public appearance(held: HeldEntity, playerIdOf?: PlayerIdOf): EntityAppearance {
+        this.appearances++;
 
         const value = (name: string): PlainData => held.fields.get(name) ?? null;
         const type = this.typeOf(held.identifier);
         const groups = stringsIn('groups', value('groups'));
-        const position = bodyFieldValue('position', value('position'));
         const beam = bodyFieldValue('beamTarget', value('beamTarget'));
         const sleepingPos = bodyFieldValue('sleepingPos', value('sleepingPos'));
         const metadata = projectActorMetadata(
@@ -342,9 +429,9 @@ export class EntityReplica {
                 spawnBlock: held.spawnBlock,
                 spawnBlockStates: held.spawnBlockStates,
                 orbValue: held.orbValue,
-                peek: peekAmountOf(value('component:minecraft:peek')),
+                peek: peekAmountOf(value(PEEK_FIELD)),
                 fireworks: held.fireworks,
-                attachedTo: attachedEntityIn(value(`component:${rocketAttachment.component}`)),
+                attachedTo: attachedEntityIn(value(ATTACHMENT_FIELD)),
                 seat: bodyFieldValue('seat', value('seat')),
                 steered: bodyFieldValue('steeredBy', value('steeredBy')) !== undefined,
                 // A log written before horses stood and camels dashed holds neither count.
@@ -353,27 +440,9 @@ export class EntityReplica {
             }
         );
 
-        const health = attributeIn(value('attribute:health'));
-        const shownHealth: ShownHealth | undefined =
-            health === null ? undefined : { current: health.current, max: health.max };
         return {
-            identifier: held.identifier,
-            pose: {
-                x: position.x,
-                y: position.y,
-                z: position.z,
-                yaw: bodyFieldValue('yaw', value('yaw')),
-                // A log written before bodies had a head of their own holds no head yaw; the head
-                // then faces where the body does.
-                headYaw: bodyFieldValue('headYaw', value('headYaw') ?? value('yaw')),
-                pitch: bodyFieldValue('pitch', value('pitch'))
-            },
-            velocity: bodyFieldValue('velocity', value('velocity')),
-            onGround: booleanField('condition')(value(conditionField('on_ground'))),
             metadata,
-            health: shownHealth,
             properties: syncedPropertiesOf(propertiesOf(type?.entity.description.properties, held.fields)),
-            statusEffects: statusEffectsIn(value('statusEffects')),
             ...villagerFieldOf(
                 type === undefined
                     ? undefined
@@ -409,7 +478,7 @@ export class EntityReplica {
             for (const [name, value] of fields) bytes += name.length * 2 + estimatePlainBytes(value);
             for (const [key, value] of slots) bytes += key.length * 2 + estimatePlainBytes(value);
         }
-        return { entities: this.entities.size, bytes, entriesRead: this.entriesRead, views: this.views };
+        return { entities: this.entities.size, bytes, entriesRead: this.entriesRead, appearances: this.appearances };
     }
 
     private enter(entity: EntityId, saved: PlainRecord): HeldEntity {
@@ -529,7 +598,7 @@ const propertiesOf = (
     names: (): readonly string[] => [...(definitions?.keys() ?? [])],
     definition: (name: string): PropertyDefinition | undefined => definitions?.get(name),
     get: (name: string): PropertyValue | undefined => {
-        const value = fields.get(`property:${name}`);
+        const value = fields.get(`${PROPERTY_FIELD_PREFIX}${name}`);
         return value === undefined ? undefined : propertyIn(value);
     }
 });

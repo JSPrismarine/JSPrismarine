@@ -190,7 +190,8 @@ const EXTRA = {
             'minecraft:health': { value: 10, max: 10 },
             'minecraft:movement': { value: 0.25 },
             'minecraft:collision_box': { width: 0.6, height: 0.6 },
-            'minecraft:inventory': { container_type: 'horse', inventory_size: 2 }
+            'minecraft:inventory': { container_type: 'horse', inventory_size: 2 },
+            'minecraft:leashable': {}
         },
         component_groups: { grown: { 'minecraft:health': { value: 30, max: 30 } } },
         events: { grow: { add: { component_groups: ['grown'] } } }
@@ -250,7 +251,7 @@ const replicatorOverLog = (players: PlayerSession[]) => {
         if (entity === undefined) throw new Error(`the fixture declares ${identifier}`);
         return entity;
     };
-    return { runtime, replicator, tick, spawn };
+    return { runtime, content, replicator, tick, spawn };
 };
 
 /** The moves in the frames a session was handed, decoded. */
@@ -489,6 +490,71 @@ describe('network', () => {
                 await tick(() => (entity!.body.loveTicks = 600));
 
                 expect(watching.spy.frames).toHaveLength(0);
+            });
+
+            it('projects how an entity looks only for a tick that wrote what its looks are made of', async () => {
+                const { replicator, tick, spawn } = replicatorOverLog([fakePlayer(1001n).player]);
+                let entity: DataEntity | undefined;
+                await tick(() => (entity = spawn()));
+                const { body } = entity!;
+                /** What a tick around `work` made replication do. */
+                const costOf = async (work: () => void) => {
+                    const before = replicator.entityReplicationCounts().visited;
+                    const projected = replicator.entityReplicaCounts().appearances;
+                    await tick(work);
+                    return {
+                        visited: replicator.entityReplicationCounts().visited - before,
+                        projected: replicator.entityReplicaCounts().appearances - projected
+                    };
+                };
+
+                expect(await costOf(() => (body.loveTicks = 600))).toEqual({ visited: 0, projected: 0 });
+                expect(await costOf(() => (body.position = { ...body.position, x: 3.5 }))).toEqual({
+                    visited: 1,
+                    projected: 0
+                });
+                expect(await costOf(() => (body.nameTag = 'Named'))).toEqual({ visited: 1, projected: 1 });
+            });
+
+            it('projects an entity again after its entity types were replaced, at its next write', async () => {
+                const { content, replicator, tick, spawn } = replicatorOverLog([fakePlayer(1001n).player]);
+                let entity: DataEntity | undefined;
+                await tick(() => (entity = spawn()));
+                const { body } = entity!;
+                const projectedBy = async (work: () => void) => {
+                    const before = replicator.entityReplicaCounts().appearances;
+                    await tick(work);
+                    return replicator.entityReplicaCounts().appearances - before;
+                };
+
+                const { registry } = content.entities;
+                registry.rebuild([...registry]);
+                expect(await projectedBy(() => (body.velocity = { x: 0, y: 0.1, z: 0 }))).toBe(0);
+                expect(await projectedBy(() => (body.loveTicks = 600))).toBe(1);
+                expect(await projectedBy(() => (body.loveTicks = 599))).toBe(0);
+            });
+
+            it('shows a mob its leash gone once the holder left, whatever the tick wrote of the mob', async () => {
+                const watching = fakePlayer(1001n);
+                const { runtime, replicator, tick, spawn } = replicatorOverLog([watching.player]);
+                let held: DataEntity | undefined;
+                let holder: DataEntity | undefined;
+                await tick(() => {
+                    held = spawn();
+                    holder = spawn();
+                });
+                await tick(() => runtime.attachLead(holder!.id, held!.id));
+                const projectedBy = async (work: () => void) => {
+                    const before = replicator.entityReplicaCounts().appearances;
+                    await tick(work);
+                    return replicator.entityReplicaCounts().appearances - before;
+                };
+                // Its holder can come and go without a write of its own, so any private write projects it.
+                expect(await projectedBy(() => (held!.body.loveTicks = 600))).toBe(1);
+
+                watching.spy.frames.length = 0;
+                await tick(() => runtime.remove(holder!.id, 'test'));
+                expect(packetsIn(watching.spy.frames).map(({ name }) => name)).toContain('SetActorDataPacket');
             });
 
             it("sends a mob's new equipment as its armor and its held item", async () => {
