@@ -70,12 +70,13 @@ describe('runs of palette slots', () => {
 
 describe('a tile as bytes', () => {
     it('reads back whole, with its blocks in shared memory', () => {
-        const written = tile();
-        const { states, ...rest } = tileFromBytes(tileToBytes(written))!;
+        const { states: _, ...written } = tile();
+        const { states, ...rest } = tileFromBytes(tileToBytes(tile()))!;
 
         expect(states).toBeInstanceOf(SharedArrayBuffer);
         expect(new Uint16Array(states)).toEqual(terrainSlots());
-        expect(rest).toEqual({ ...written, states: undefined });
+        // Strictly, because `toEqual` takes any two buffers for equal.
+        expect(rest).toStrictEqual(written);
     });
 
     it('takes less than a tenth of its blocks', () => {

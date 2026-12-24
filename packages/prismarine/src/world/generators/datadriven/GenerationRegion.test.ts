@@ -833,7 +833,9 @@ describe('transfer', () => {
         const { payload, transferList } = built.transfer();
         // The block states stay where both threads read them, and the two height arrays move.
         expect(payload.states).toBeInstanceOf(SharedArrayBuffer);
-        expect(transferList).toEqual([payload.highest, payload.frozenSurface]);
+        expect(transferList).toHaveLength(2);
+        expect(transferList[0]).toBe(payload.highest);
+        expect(transferList[1]).toBe(payload.frozenSurface);
 
         const landed = GenerationRegion.adopt(structuredClone(payload, { transfer: [...transferList] }), BLOCKS);
 
