@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 import { packBiomePalette } from '../../chunk/biomePalette';
 import { packChunkMarks } from './chunkMarks';
-import type { RegionBlock, RegionChunkPatch } from './GenerationRegion';
-import { GenerationRegion } from './GenerationRegion';
+import type { GenerationRegion, RegionBlock, RegionChunkPatch } from './GenerationRegion';
+import type { FeatureView } from './FeatureView';
+import { openView, terrainTile } from './featureView.test-utils';
 import { createJavaBlockOracle } from './javaBlockOracle';
 import {
     isMergedChunkParts,
@@ -98,38 +99,26 @@ describe('the order a merge lays feature writes in', () => {
             ['minecraft:replaceable_by_trees', { values: ['#minecraft:leaves'] }]
         ])
     );
-    const options = (chunkX: number, radius: number) => ({
-        chunkX,
-        chunkZ: 0,
-        minY: -64,
-        height: 384,
-        radius,
-        seaLevel: 63,
-        seed: 1n,
-        blocks,
-        biomeAt: () => 'minecraft:plains'
-    });
 
     /** One chunk's feature pass over its three by three view, split into the patches it hands out. */
-    const pass = (chunkX: number, write: (region: GenerationRegion) => void): Map<number, RegionChunkPatch> => {
-        const region = new GenerationRegion(options(chunkX, 1));
-        region.beginWriteTracking();
-        write(region);
-        return new Map(region.takeTrackedPatches().map((patch) => [patch.chunkX, patch]));
+    const pass = (chunkX: number, write: (view: FeatureView) => void): Map<number, RegionChunkPatch> => {
+        const view = openView(chunkX, 0);
+        write(view);
+        return new Map(view.takePatches().map((patch) => [patch.chunkX, patch]));
     };
 
     // An oak in chunk 0 and a birch in chunk 1 whose canopies cross the border at x = 15 and 16.
-    const oak = pass(0, (region) => {
-        region.write(14, 70, 4, OAK_LOG);
-        for (const x of [15, 16]) region.write(x, 70, 4, OAK_LEAVES);
+    const oak = pass(0, (view) => {
+        view.write(14, 70, 4, OAK_LOG);
+        for (const x of [15, 16]) view.write(x, 70, 4, OAK_LEAVES);
     });
-    const birch = pass(1, (region) => {
-        region.write(17, 70, 4, OAK_LOG);
-        for (const x of [14, 15, 16]) region.write(x, 70, 4, BIRCH_LEAVES);
+    const birch = pass(1, (view) => {
+        view.write(17, 70, 4, OAK_LOG);
+        for (const x of [14, 15, 16]) view.write(x, 70, 4, BIRCH_LEAVES);
     });
 
     const merged = (chunkX: number, inputs: Parameters<typeof mergeFeatureWrites>[1]): GenerationRegion => {
-        const final = new GenerationRegion(options(chunkX, 0));
+        const final = terrainTile(chunkX, 0, blocks);
         mergeFeatureWrites(final, inputs);
         return final;
     };

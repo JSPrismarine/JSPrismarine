@@ -4,21 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import { carveColumn } from './carveColumn';
 import type { CarveColumnContext } from './carveColumn';
-import { GenerationRegion } from './GenerationRegion';
-import { createJavaBlockOracle } from './javaBlockOracle';
-
-const tile = (): GenerationRegion =>
-    new GenerationRegion({
-        chunkX: 0,
-        chunkZ: 0,
-        minY: -64,
-        height: 384,
-        radius: 0,
-        seaLevel: 63,
-        seed: 1234n,
-        blocks: createJavaBlockOracle(new Map()),
-        biomeAt: () => 'minecraft:plains'
-    });
+import type { GenerationRegion } from './GenerationRegion';
+import { terrainTile } from './featureView.test-utils';
 
 /** An aquifer that answers per y, with a barrier (undefined) wherever the table says so. */
 const aquifer = (byY: Readonly<Record<number, string | undefined>>, scheduleAt: readonly number[] = []): Aquifer => {
@@ -50,7 +37,7 @@ const context = (region: GenerationRegion, water: Aquifer): CarveColumnContext =
 
 describe('carveColumn', () => {
     it('leaves a block the aquifer keeps as a barrier, as applyCarvingMask does', () => {
-        const region = tile();
+        const region = terrainTile(0, 0);
         for (let y = 10; y <= 14; y++) region.writeName(1, y, 1, 'minecraft:stone');
 
         carveColumn(context(region, aquifer({ 12: undefined })), 1, 1, 10, 14);
@@ -60,7 +47,7 @@ describe('carveColumn', () => {
     });
 
     it('writes the aquifer fluid and marks it when the aquifer asks for an update', () => {
-        const region = tile();
+        const region = terrainTile(0, 0);
         for (let y = 10; y <= 12; y++) region.writeName(1, y, 1, 'minecraft:stone');
 
         carveColumn(context(region, aquifer({ 10: 'minecraft:water', 11: 'minecraft:water' }, [10])), 1, 1, 10, 12);
@@ -71,7 +58,7 @@ describe('carveColumn', () => {
     });
 
     it('latches on a barrier grass block and re-surfaces dirt under the next block it opens', () => {
-        const region = tile();
+        const region = terrainTile(0, 0);
         region.writeName(1, 14, 1, 'minecraft:grass_block');
         region.writeName(1, 13, 1, 'minecraft:stone');
         region.writeName(1, 12, 1, 'minecraft:dirt');
@@ -86,7 +73,7 @@ describe('carveColumn', () => {
     });
 
     it('never opens an uncarvable block', () => {
-        const region = tile();
+        const region = terrainTile(0, 0);
         region.writeName(1, -64, 1, 'minecraft:bedrock');
 
         carveColumn(context(region, aquifer({})), 1, 1, -64, -64);

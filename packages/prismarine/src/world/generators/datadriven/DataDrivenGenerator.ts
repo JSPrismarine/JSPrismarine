@@ -116,10 +116,11 @@ import { buildBedrockSections, isBedrockSections } from './bedrockSections';
 import { lightSections } from './sectionsLight';
 import { carveColumn } from './carveColumn';
 import { packChunkMarks, recordChunkMarks } from './chunkMarks';
-import { GenerationRegion, paletteOfWrites } from './GenerationRegion';
+import type { FeatureView } from './FeatureView';
+import { FeatureViews } from './FeatureView';
+import { GenerationRegion } from './GenerationRegion';
 import { packFeaturePatches, unpackFeaturePatches } from './featurePatchWire';
 import type {
-    GenerationRegionOptions,
     GenerationRegionPayload,
     GenerationRegionTransfer,
     PackedBiomeSections,
@@ -649,6 +650,8 @@ interface SeededPipeline {
     readonly carverStarts: CarverPlanStarts;
     readonly climateOf: (biome: string) => BiomeClimate;
     readonly oracle: BlockOracle;
+    /** Opens the view each chunk is decorated in. */
+    readonly featureViews: FeatureViews;
     readonly translator: JavaStateTranslator;
     /** Where every chunk of this world sits on the ladder, and how long each one is kept. */
     readonly holders: ChunkHolderMap<GenerationChunk>;
@@ -1833,8 +1836,10 @@ export class DataDrivenGenerator implements Generator {
 
         const pipeline = this.pipelineFor(key, seed);
         pipeline.structures?.installPlans(structureStartPlans);
-        const tiles = terrain.map((payload) => this.adoptRegion(payload, pipeline));
-        return this.featurePatchesFor(cx, cz, tiles, pipeline, blending);
+        for (const { chunkX, chunkZ, biomeCells } of terrain) {
+            if (biomeCells !== undefined) this.rememberBiomeCells(chunkX, chunkZ, biomeCells, pipeline);
+        }
+        return this.featurePatchesFor(cx, cz, terrain, pipeline, blending);
     }
 
     /**
@@ -2216,47 +2221,26 @@ export class DataDrivenGenerator implements Generator {
         return { y, name: level.baseBlock(x, y, z).name };
     }
 
-    /**
-     * A scratch region, either one chunk wide or the three by three a feature pass writes into.
-     *
-     * @param radius - 0 for a terrain tile and for the region a chunk is promoted out of, 1 for
-     * the feature view, which is Java's `WorldGenRegion` extent.
-     */
-    private createRegion(cx: number, cz: number, radius: number, pipeline: SeededPipeline): GenerationRegion {
-        return new GenerationRegion(this.regionOptions(cx, cz, radius, pipeline));
-    }
-
-    /** Builds the world readers and geometry shared by ordinary and read-through regions. */
-    private regionOptions(cx: number, cz: number, radius: number, pipeline: SeededPipeline): GenerationRegionOptions {
-        return {
+    /** An empty region for one chunk of the pipeline's dimension. */
+    private createRegion(cx: number, cz: number, pipeline: SeededPipeline): GenerationRegion {
+        return new GenerationRegion({
             chunkX: cx,
             chunkZ: cz,
             minY: pipeline.dimension.minY,
             height: pipeline.dimension.height,
-            radius,
-            seaLevel: pipeline.settings.seaLevel,
-            seed: pipeline.randomState.seed,
-            blocks: pipeline.oracle,
-            biomeAt: (x, y, z) => pipeline.biomes.getBiome(x, y, z),
-            ...(this.options.templates === undefined ? {} : { templates: this.options.templates })
-        };
+            blocks: pipeline.oracle
+        });
     }
 
     /**
-     * Rebuilds a transferred region with the world-specific readers this thread owns.
+     * Rebuilds a transferred region with the block facts this thread owns.
      *
      * The biome cells the tile's terrain sampled go into this thread's biome memory, so the
      * feature pass, the biome palette and the Bedrock biome sections read them rather than
      * running the climate search again for cells another thread already resolved.
      */
     private adoptRegion(payload: GenerationRegionPayload, pipeline: SeededPipeline): GenerationRegion {
-        const region = GenerationRegion.adopt(payload, {
-            seaLevel: pipeline.settings.seaLevel,
-            seed: pipeline.randomState.seed,
-            blocks: pipeline.oracle,
-            biomeAt: (x, y, z) => pipeline.biomes.getBiome(x, y, z),
-            ...(this.options.templates === undefined ? {} : { templates: this.options.templates })
-        });
+        const region = GenerationRegion.adopt(payload, pipeline.oracle);
         const cells = region.biomeCells();
         if (cells !== undefined) this.rememberBiomeCells(payload.chunkX, payload.chunkZ, cells, pipeline);
         return region;
@@ -2638,7 +2622,7 @@ export class DataDrivenGenerator implements Generator {
             return chunk;
         }
 
-        const tiles = FEATURE_VIEW_TILES.map(([dx, dz]) => region.neighbor(dx, dz, 'terrain').terrain);
+        const tiles = FEATURE_VIEW_TILES.map(([dx, dz]) => region.neighbor(dx, dz, 'terrain').terrain.workerInput());
         const patches = this.featurePatchesFor(chunk.chunkX, chunk.chunkZ, tiles, pipeline, blending);
         chunk.recordFeatures(new Map(patches.map((patch) => [this.chunkKey(patch.chunkX, patch.chunkZ), patch])));
         return chunk;
@@ -2782,26 +2766,21 @@ export class DataDrivenGenerator implements Generator {
     private featurePatchesFor(
         cx: number,
         cz: number,
-        tiles: readonly GenerationRegion[],
+        tiles: readonly GenerationRegionPayload[],
         pipeline: SeededPipeline,
         blending?: readonly OldChunkRecord[]
     ): readonly RegionChunkPatch[] {
         // Java's feature pass reads biomes from the chunks' palettes, which near an old chunk are
         // the blended ones the terrain pass stored.
         const biomeCells = blendedBiomeCells(blending, pipeline.biomeCells);
-        const options = this.regionOptions(cx, cz, 1, pipeline);
-        const biomes =
-            biomeCells === pipeline.biomeCells ? undefined : new BiomeManager(biomeCells, pipeline.biomes.zoomSeed);
-        const view = GenerationRegion.featureView(
-            biomes === undefined ? options : { ...options, biomeAt: (x, y, z) => biomes.getBiome(x, y, z) },
-            tiles
-        );
+        const blended = biomeCells !== pipeline.biomeCells;
+        const biomes = blended ? new BiomeManager(biomeCells, pipeline.biomes.zoomSeed) : pipeline.biomes;
+        const view = pipeline.featureViews.open(cx, cz, tiles, (x, y, z) => biomes.getBiome(x, y, z));
 
-        if (biomes === undefined) this.rememberChunkBiomes(cx, cz, tiles, pipeline);
+        if (!blended) this.rememberChunkBiomes(cx, cz, tiles, pipeline);
 
-        view.beginWriteTracking();
         this.decorate(cx, cz, view, pipeline, biomeCells);
-        return view.takeTrackedPatches();
+        return view.takePatches();
     }
 
     /**
@@ -2862,7 +2841,7 @@ export class DataDrivenGenerator implements Generator {
         inputs: MergeInputs,
         pipeline: SeededPipeline
     ): GenerationRegion {
-        const final = this.createRegion(cx, cz, 0, pipeline);
+        const final = this.createRegion(cx, cz, pipeline);
         final.copyCenterFrom(terrain);
         mergeFeatureWrites(final, inputs);
         return final;
@@ -3022,7 +3001,7 @@ export class DataDrivenGenerator implements Generator {
         junctions: readonly BeardJunction[] = [],
         blending?: readonly OldChunkRecord[]
     ): Promise<GenerationRegion> {
-        const region = this.createRegion(cx, cz, 0, pipeline);
+        const region = this.createRegion(cx, cz, pipeline);
         const context = this.sampleContexts.acquire();
         try {
             const sampler = new ChunkSampler(pipeline.randomState, {
@@ -3295,14 +3274,13 @@ export class DataDrivenGenerator implements Generator {
     private decorate(
         cx: number,
         cz: number,
-        region: GenerationRegion,
+        view: FeatureView,
         pipeline: SeededPipeline,
         biomeCells: BiomeResolver = pipeline.biomeCells
     ): void {
         const random = new WorldgenRandom();
         const origin = { x: cx * 16, y: pipeline.dimension.minY, z: cz * 16 };
         const populationSeed = random.setDecorationSeed(pipeline.randomState.seed, origin.x, origin.z);
-        const world = region.featureWorld();
         const palette = this.biomePaletteAround(cx, cz, pipeline, biomeCells);
         const starts = pipeline.structures?.startsFor(cx, cz) ?? [];
         const clip = chunkWriteBox(
@@ -3317,7 +3295,7 @@ export class DataDrivenGenerator implements Generator {
         const writer =
             starts.length === 0
                 ? undefined
-                : createRegionStructureWriter(region, pipeline.level, clip, {
+                : createRegionStructureWriter(view, pipeline.level, clip, {
                       seed: pipeline.randomState.seed,
                       shapeChecks,
                       // Java's `WorldGenRegion` seeds its own random at the chunk's corner.
@@ -3326,7 +3304,7 @@ export class DataDrivenGenerator implements Generator {
                       ),
                       placeFeature: (feature, x, y, z) => {
                           const placed = pipeline.placedFeature(feature);
-                          return placed !== undefined && placeFeature(placed, { world }, random, { x, y, z });
+                          return placed !== undefined && placeFeature(placed, { world: view }, random, { x, y, z });
                       }
                   });
         // A loop rather than `forEach`: scriptc 0.4.10 aborts its analysis on this callback over the
@@ -3341,7 +3319,7 @@ export class DataDrivenGenerator implements Generator {
                     const pieceRandom = asStructureRandom(random);
                     // Marked as the structure's, so a neighbor's feature that reaches in here
                     // does not overwrite them at the merge; see `RegionChunkPatch.structureBlocks`.
-                    region.withStructureWrites(() => {
+                    view.withStructureWrites(() => {
                         for (const start of placing) {
                             // Java skips a piece whose box misses the chunk, which is what keeps
                             // a mineshaft's 170 pieces from each running in all thirty chunks it
@@ -3376,7 +3354,7 @@ export class DataDrivenGenerator implements Generator {
                 random.setFeatureSeed(populationSeed, index, stepIndex);
                 placeFeature(
                     feature,
-                    { world, featureBelongsToBiome: this.biomeCheck(pipeline, world, reference) },
+                    { world: view, featureBelongsToBiome: this.biomeCheck(pipeline, view, reference) },
                     random,
                     origin
                 );
@@ -3432,12 +3410,12 @@ export class DataDrivenGenerator implements Generator {
     private rememberChunkBiomes(
         cx: number,
         cz: number,
-        tiles: readonly GenerationRegion[],
+        tiles: readonly GenerationRegionPayload[],
         pipeline: SeededPipeline
     ): void {
         // The tiles come in `FEATURE_VIEW_TILES` order around the chunk being decorated.
         for (const [index, [dx, dz]] of FEATURE_VIEW_TILES.entries()) {
-            const cells = tiles[index]?.biomeCells();
+            const cells = tiles[index]?.biomeCells;
             const key = this.chunkKey(cx + dx, cz + dz);
             if (cells === undefined || pipeline.chunkBiomes.has(key)) continue;
             pipeline.chunkBiomes.set(key, new Set(cells.palette));
@@ -3734,10 +3712,7 @@ export class DataDrivenGenerator implements Generator {
         const patches = own === undefined ? inbound : [own, ...inbound];
         return {
             input: {
-                ...inputOf(
-                    [terrain.palette, ...patches.map((patch) => paletteOfWrites(patch.blocks))],
-                    inboundBeforeOwn
-                ),
+                ...inputOf([terrain.palette, ...patches.map(({ blocks }) => blocks.palette)], inboundBeforeOwn),
                 terrain,
                 ...(own === undefined ? {} : { own: packFeaturePatches([own]).payload[0]! }),
                 inbound: packFeaturePatches(inbound).payload
@@ -4062,6 +4037,14 @@ export class DataDrivenGenerator implements Generator {
             carverStarts: createCarverStarts(seed, carversFromNoiseBiome(resolver, carversOf)),
             climateOf,
             oracle,
+            featureViews: new FeatureViews({
+                minY: dimension.minY,
+                height: dimension.height,
+                seaLevel: settings.seaLevel,
+                seed,
+                blocks: oracle,
+                ...(this.options.templates === undefined ? {} : { templates: this.options.templates })
+            }),
             translator: new JavaStateTranslator(),
             holders,
             // The three bodies close over `pipeline`, which is assigned before any of them can

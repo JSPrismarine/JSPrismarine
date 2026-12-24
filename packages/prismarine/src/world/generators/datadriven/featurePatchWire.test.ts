@@ -2,8 +2,9 @@ import { serialize, deserialize } from 'node:v8';
 
 import { describe, expect, it } from 'vitest';
 
-import type { RegionBlock, RegionBlockWrite, RegionBlockWrites, RegionChunkPatch } from './GenerationRegion';
-import { forEachBlockWrite, PackedBlockWrites } from './GenerationRegion';
+import type { RegionBlock, RegionChunkPatch } from './GenerationRegion';
+import { PackedBlockWrites, packWritePosition } from './GenerationRegion';
+import { writesOf } from './featureView.test-utils';
 import { packFeaturePatches, unpackFeaturePatches } from './featurePatchWire';
 
 const STONE: RegionBlock = { java: { name: 'minecraft:stone', properties: {} } };
@@ -12,12 +13,13 @@ const LOG: RegionBlock = { java: { name: 'minecraft:oak_log', properties: { axis
 const patch = (writes: number): RegionChunkPatch => ({
     chunkX: 3,
     chunkZ: -2,
-    blocks: Array.from({ length: writes }, (_, index) => ({
-        x: 48 + (index % 16),
-        y: -64 + index,
-        z: -32 + (index % 7),
-        block: index % 3 === 0 ? LOG : STONE
-    })),
+    blocks: new PackedBlockWrites(
+        [LOG, STONE],
+        3,
+        -2,
+        Uint32Array.from({ length: writes }, (_, index) => packWritePosition(index % 16, -64 + index, index % 7)),
+        Uint16Array.from({ length: writes }, (_, index) => (index % 3 === 0 ? 0 : 1))
+    ),
     blockEntityRemovals: [{ x: 50, y: 70, z: -30 }],
     blockEntities: [],
     entitySpawns: [],
@@ -31,13 +33,6 @@ const patch = (writes: number): RegionChunkPatch => ({
     ]
 });
 
-/** A patch's writes spelled out, whichever form they are in. */
-const writesOf = (writes: RegionBlockWrites): RegionBlockWrite[] => {
-    const spelled: RegionBlockWrite[] = [];
-    forEachBlockWrite(writes, (x, y, z, block) => spelled.push({ x, y, z, block }));
-    return spelled;
-};
-
 describe('featurePatchWire', () => {
     it('round trips a patch list through the process channel serialization', () => {
         const patches = [patch(1000), patch(0)];
@@ -45,36 +40,43 @@ describe('featurePatchWire', () => {
 
         const unpacked = unpackFeaturePatches(deserialize(serialize(payload)));
 
-        // The writes stay packed; spelled out, they are the ones that went in, in order.
-        for (const each of unpacked) expect(each.blocks).toBeInstanceOf(PackedBlockWrites);
-        expect(unpacked.map((each) => ({ ...each, blocks: writesOf(each.blocks) }))).toEqual(patches);
+        expect(unpacked).toEqual(patches);
+        expect(writesOf(unpacked[0]!).slice(0, 2)).toEqual([
+            { x: 48, y: -64, z: -32, block: LOG },
+            { x: 49, y: -63, z: -31, block: STONE }
+        ]);
     });
 
-    it('packs writes that are already packed, as a patch passed on again is', () => {
-        const once = unpackFeaturePatches(packFeaturePatches([patch(30)]).payload);
-        const twice = unpackFeaturePatches(packFeaturePatches(once).payload);
-
-        expect(twice.map((each) => writesOf(each.blocks))).toEqual([patch(30).blocks]);
-    });
-
-    it('passes packed writes on with their own arrays, and keeps them off the transfer list', () => {
+    it('passes the writes on in the arrays they came in, and lists every buffer for transfer', () => {
         const [once] = unpackFeaturePatches(packFeaturePatches([patch(30)]).payload);
-        if (!(once?.blocks instanceof PackedBlockWrites)) throw new Error('the writes came back unpacked');
+        if (once === undefined) throw new Error('no patch came back');
 
         const { payload, transferList } = packFeaturePatches([once]);
 
-        // The patch still belongs to the chunk that holds it, which a retried merge reads again.
         expect(payload[0]?.palette).toBe(once.blocks.palette);
         expect(payload[0]?.writePositions).toBe(once.blocks.positions.buffer);
         expect(payload[0]?.writeBlocks).toBe(once.blocks.slots.buffer);
-        expect(transferList).not.toContain(once.blocks.positions.buffer);
-        expect(transferList).not.toContain(once.blocks.slots.buffer);
+        expect(transferList).toEqual([
+            payload[0]?.writePositions,
+            payload[0]?.writeBlocks,
+            payload[0]?.structureBlocks
+        ]);
     });
 
-    it('carries one palette entry per distinct block, however many writes there are', () => {
-        const [packed] = packFeaturePatches([patch(5000)]).payload;
+    it('packs only the writes of arrays that share a larger buffer', () => {
+        const whole = patch(30).blocks;
+        const part = new PackedBlockWrites(
+            whole.palette,
+            whole.chunkX,
+            whole.chunkZ,
+            whole.positions.subarray(10, 14),
+            whole.slots.subarray(10, 14)
+        );
 
-        expect(packed?.palette).toHaveLength(2);
+        const [packed] = packFeaturePatches([{ ...patch(0), blocks: part }]).payload;
+
+        expect(packed?.writePositions.byteLength).toBe(4 * 4);
+        expect(writesOf(unpackFeaturePatches([packed])[0]!)).toEqual(writesOf(patch(30)).slice(10, 14));
     });
 
     it('carries a write in 6 bytes: a position within the chunk and a 16-bit slot', () => {
@@ -84,40 +86,14 @@ describe('featurePatchWire', () => {
         expect((packed?.writePositions.byteLength ?? 0) + (packed?.writeBlocks.byteLength ?? 0)).toBe(writes * 6);
     });
 
-    it('keeps 32-bit slots for a palette past 65,536 blocks', () => {
-        const writes = 70_000;
-        const many: RegionChunkPatch = {
-            ...patch(0),
-            blocks: Array.from({ length: writes }, (_, index) => ({
-                x: 48 + (index % 16),
-                y: index >> 8,
-                z: -32 + ((index >> 4) % 16),
-                block: { java: { name: 'minecraft:stone', properties: { n: String(index) } } }
-            }))
-        };
-
-        const [unpacked] = unpackFeaturePatches(deserialize(serialize(packFeaturePatches([many]).payload)));
-
-        expect(writesOf(unpacked?.blocks ?? [])).toEqual(many.blocks);
-    });
-
-    it("refuses to pack a write outside the patch's chunk", () => {
-        const stray: RegionChunkPatch = { ...patch(0), blocks: [{ x: 64, y: 0, z: -32, block: STONE }] };
-
-        expect(() => packFeaturePatches([stray])).toThrowError(RangeError);
-    });
-
-    it('lists every buffer it packed for transfer', () => {
-        const { payload, transferList } = packFeaturePatches([patch(10), patch(20)]);
-
-        expect(transferList).toHaveLength(payload.length * 3);
-    });
-
-    it('refuses a write whose block the palette does not hold', () => {
+    it('refuses a write whose block the palette does not hold, and what is not a patch', () => {
         const [packed] = packFeaturePatches([patch(4)]).payload;
         if (packed === undefined) throw new Error('no patch was packed');
 
         expect(() => unpackFeaturePatches([{ ...packed, palette: [STONE] }])).toThrowError(TypeError);
+        expect(() => unpackFeaturePatches([{ ...packed, writeBlocks: new ArrayBuffer(2) }])).toThrowError(
+            'invalid patch list'
+        );
         expect(() => unpackFeaturePatches([{ chunkX: 0 }])).toThrowError('invalid patch list');
     });
 });

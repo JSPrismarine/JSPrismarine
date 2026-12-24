@@ -50,9 +50,9 @@ class BiomeCellOutOfPalette extends JSPrismarineRangeError {
 }
 
 /**
- * A feature pass wrote more distinct block states than its 16-bit write overlay can name. A
- * 3 by 3 chunk area holds a few hundred, so this is a bug in world generation; report it with
- * the stack trace.
+ * The feature passes of a world met more distinct block states than 16 bits can number. The
+ * terrain, the features and the structure templates of a world name a few hundred, so this is
+ * a bug in world generation; report it with the stack trace.
  */
 class RegionPaletteFull extends JSPrismarineRangeError {
     public static get code(): 'PRISMARINE_REGION_PALETTE_FULL' {
@@ -558,42 +558,6 @@ class DuplicateFeatureTiles extends JSPrismarineRangeError {
 }
 
 /**
- * A feature step was given a gap in the terrain around its chunk. This is a bug in world
- * generation; report it with the stack trace.
- */
-class MissingFeatureTile extends JSPrismarineRangeError {
-    public static get code(): 'PRISMARINE_MISSING_FEATURE_TILE' {
-        return 'PRISMARINE_MISSING_FEATURE_TILE';
-    }
-    public static get domain(): 'prismarine' {
-        return 'prismarine';
-    }
-    public static get module(): 'generation' {
-        return 'generation';
-    }
-    public static get template(): 'A feature view needs every terrain tile in its three by three window.' {
-        return 'A feature view needs every terrain tile in its three by three window.';
-    }
-    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/generation#prismarine-missing-feature-tile' {
-        return 'https://jsprismarine.dev/errors/prismarine/generation#prismarine-missing-feature-tile';
-    }
-
-    public override readonly code = 'PRISMARINE_MISSING_FEATURE_TILE';
-    public override readonly docs =
-        'https://jsprismarine.dev/errors/prismarine/generation#prismarine-missing-feature-tile';
-    readonly #params: Readonly<Record<string, unknown>> = {};
-
-    public constructor(options?: ErrorOptions) {
-        super('A feature view needs every terrain tile in its three by three window.', options);
-    }
-
-    /** The placeholder values the message was built from. */
-    public override get params() {
-        return this.#params;
-    }
-}
-
-/**
  * A feature step was given the wrong number of neighboring chunks. This is a bug in world
  * generation; report it with the stack trace.
  */
@@ -643,8 +607,8 @@ class InvalidFeatureTile extends JSPrismarineRangeError {
     public static get module(): 'generation' {
         return 'generation';
     }
-    public static get template(): 'Feature-view terrain tiles must be radius-zero and match its vertical extent.' {
-        return 'Feature-view terrain tiles must be radius-zero and match its vertical extent.';
+    public static get template(): 'Feature-view terrain tiles must match its vertical extent.' {
+        return 'Feature-view terrain tiles must match its vertical extent.';
     }
     public static get docs(): 'https://jsprismarine.dev/errors/prismarine/generation#prismarine-invalid-feature-tile' {
         return 'https://jsprismarine.dev/errors/prismarine/generation#prismarine-invalid-feature-tile';
@@ -656,7 +620,7 @@ class InvalidFeatureTile extends JSPrismarineRangeError {
     readonly #params: Readonly<Record<string, unknown>> = {};
 
     public constructor(options?: ErrorOptions) {
-        super('Feature-view terrain tiles must be radius-zero and match its vertical extent.', options);
+        super('Feature-view terrain tiles must match its vertical extent.', options);
     }
 
     /** The placeholder values the message was built from. */
@@ -1348,52 +1312,6 @@ class PackedWriteOutOfPalette extends JSPrismarineTypeError {
 
     public constructor(options?: ErrorOptions) {
         super('A packed write names a block its palette does not hold', options);
-    }
-
-    /** The placeholder values the message was built from. */
-    public override get params() {
-        return this.#params;
-    }
-}
-
-/**
- * A feature patch holds a block write outside the chunk it belongs to, so the write cannot be
- * packed as a position within that chunk. This is a bug in world generation; report it with
- * the stack trace.
- */
-class PackedWriteOutsideChunk extends JSPrismarineRangeError {
-    public static get code(): 'PRISMARINE_PACKED_WRITE_OUTSIDE_CHUNK' {
-        return 'PRISMARINE_PACKED_WRITE_OUTSIDE_CHUNK';
-    }
-    public static get domain(): 'prismarine' {
-        return 'prismarine';
-    }
-    public static get module(): 'generation' {
-        return 'generation';
-    }
-    public static get template(): 'A packed write at {x} {y} {z} lies outside its chunk' {
-        return 'A packed write at {x} {y} {z} lies outside its chunk';
-    }
-    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/generation#prismarine-packed-write-outside-chunk' {
-        return 'https://jsprismarine.dev/errors/prismarine/generation#prismarine-packed-write-outside-chunk';
-    }
-
-    public override readonly code = 'PRISMARINE_PACKED_WRITE_OUTSIDE_CHUNK';
-    public override readonly docs =
-        'https://jsprismarine.dev/errors/prismarine/generation#prismarine-packed-write-outside-chunk';
-    readonly #params: { readonly x: unknown; readonly y: unknown; readonly z: unknown } & Readonly<
-        Record<string, unknown>
-    >;
-
-    public constructor(
-        params: { readonly x: unknown; readonly y: unknown; readonly z: unknown },
-        options?: ErrorOptions
-    ) {
-        super(
-            `A packed write at ${String(params?.x)} ${String(params?.y)} ${String(params?.z)} lies outside its chunk`,
-            options
-        );
-        this.#params = params ?? { x: undefined, y: undefined, z: undefined };
     }
 
     /** The placeholder values the message was built from. */
@@ -2755,8 +2673,8 @@ class TerrainNamesIntoUsedRegion extends JSPrismarineError {
     public static get module(): 'generation' {
         return 'generation';
     }
-    public static get template(): 'A terrain name writer requires a fresh, untracked region' {
-        return 'A terrain name writer requires a fresh, untracked region';
+    public static get template(): 'A terrain name writer requires a fresh region' {
+        return 'A terrain name writer requires a fresh region';
     }
     public static get docs(): 'https://jsprismarine.dev/errors/prismarine/generation#prismarine-terrain-names-into-used-region' {
         return 'https://jsprismarine.dev/errors/prismarine/generation#prismarine-terrain-names-into-used-region';
@@ -2768,7 +2686,7 @@ class TerrainNamesIntoUsedRegion extends JSPrismarineError {
     readonly #params: Readonly<Record<string, unknown>> = {};
 
     public constructor(options?: ErrorOptions) {
-        super('A terrain name writer requires a fresh, untracked region', options);
+        super('A terrain name writer requires a fresh region', options);
     }
 
     /** The placeholder values the message was built from. */
@@ -3367,7 +3285,6 @@ export const PrismarineGenerationErrors = Object.freeze({
     IncompleteFeatureTask,
     FeatureTaskTileCountMismatch,
     DuplicateFeatureTiles,
-    MissingFeatureTile,
     FeatureViewTileCountMismatch,
     InvalidFeatureTile,
     FeatureTileOutOfWindow,
@@ -3388,7 +3305,6 @@ export const PrismarineGenerationErrors = Object.freeze({
     OreVeinDensityReference,
     PackedWriteCountMismatch,
     PackedWriteOutOfPalette,
-    PackedWriteOutsideChunk,
     DiskCacheWithoutRegistryFingerprint,
     UncacheableInput,
     NonFiniteCacheInput,

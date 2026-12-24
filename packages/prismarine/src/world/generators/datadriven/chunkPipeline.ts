@@ -252,7 +252,7 @@ const isRegionPayload = (value: unknown): value is GenerationRegionPayload =>
     'height' in value &&
     typeof value.height === 'number' &&
     'radius' in value &&
-    typeof value.radius === 'number' &&
+    value.radius === 0 &&
     'palette' in value &&
     Array.isArray(value.palette) &&
     'states' in value &&

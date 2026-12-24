@@ -44,10 +44,6 @@ const scenarios = {
         description: 'persistent block storage codec',
         args: ['benchmarks/run.mjs', 'benchmarks/blockStorage.bench.ts', '50']
     },
-    'feature-worker': {
-        description: 'feature worker terrain copies',
-        args: ['--expose-gc', 'benchmarks/run.mjs', 'benchmarks/featureWorker.bench.ts', '7']
-    },
     'breeding-navigation': {
         description: 'many-pair breeding route replanning',
         args: ['benchmarks/run.mjs', 'benchmarks/breedingNavigation.bench.ts', '100', '60', '7']

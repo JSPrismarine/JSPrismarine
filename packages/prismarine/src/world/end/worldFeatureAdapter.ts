@@ -2,12 +2,12 @@
  * A `FeatureWorld` over a live, loaded `World`, for the blocks the dragon fight and the end
  * gateways place.
  *
- * World generation decorates chunks through `GenerationRegion.featureWorld()` long before a
- * world exists. Two callers place features into a running world instead: the fight, which places
- * the exit podium on the first scan and later the gateway and re-placed spikes, and a gateway's
- * first use, which builds an island and the return gateway at its exit. This adapter is scoped to
- * those features: they write Java states and read almost nothing back, so the block oracle
- * answers from the state names alone and the biome is the End's.
+ * World generation decorates chunks through `FeatureView` long before a world exists. Two callers
+ * place features into a running world instead: the fight, which places the exit podium on the
+ * first scan and later the gateway and re-placed spikes, and a gateway's first use, which builds
+ * an island and the return gateway at its exit. This adapter is scoped to those features: they
+ * write Java states and read almost nothing back, so the block oracle answers from the state names
+ * alone and the biome is the End's.
  */
 import type { BlockOracle, BlockPos, FeatureWorld, BlockState as JavaBlockState } from '@jsprismarine/features';
 import { blockState } from '@jsprismarine/features';

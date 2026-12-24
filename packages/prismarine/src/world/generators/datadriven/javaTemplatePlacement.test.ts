@@ -1,5 +1,5 @@
 /**
- * Templates stamped into a region, through the vanilla `fossil` feature.
+ * Templates stamped into a feature pass, through the vanilla `fossil` feature.
  *
  * The templates are hand-built rather than read out of the server jar, so the test says what a
  * rotation and a processor list are supposed to do to a known block instead of asserting against
@@ -12,13 +12,13 @@ import { WorldgenRandom, fossil } from '@jsprismarine/features';
 import { ByteOrder, NBTTagCompound, Types } from '@jsprismarine/nbt';
 import { describe, expect, it } from 'vitest';
 
-import { GenerationRegion } from './GenerationRegion';
-import { createJavaBlockOracle } from './javaBlockOracle';
+import type { FeatureView } from './FeatureView';
+import type { RegionChunkPatch } from './GenerationRegion';
+import { openView, patchFor, stoneAround, writesOf } from './featureView.test-utils';
 import { createTemplateSource } from './javaStructureTemplates';
 import type { TemplateSource } from './javaTemplatePlacement';
 
 const SEED = 99n;
-const STONE = { name: 'minecraft:stone', properties: {} };
 
 type Tag = NBTTagCompound | Set<unknown> | Types.StringVal | Types.NumberVal;
 
@@ -117,54 +117,39 @@ const source = (processorLists: Record<string, unknown> = {}): TemplateSource =>
         new Map(Object.entries(processorLists))
     );
 
-const region = (templates?: TemplateSource): GenerationRegion =>
-    new GenerationRegion({
-        chunkX: 0,
-        chunkZ: 0,
-        minY: -64,
-        height: 384,
-        seaLevel: 63,
-        seed: SEED,
-        blocks: createJavaBlockOracle(new Map()),
-        biomeAt: () => 'minecraft:plains',
-        ...(templates === undefined ? {} : { templates })
-    });
+/** Stone from the middle of the world to the sea, so the fossil has something to be buried in. */
+const terrain = stoneAround(0, 0, 0, 63);
 
-/** Fills the window with stone, so the fossil has something to be buried in. */
-const fillStone = (built: GenerationRegion): void => {
-    for (let x = -16; x < 32; x++) {
-        for (let z = -16; z < 32; z++) {
-            for (let y = 0; y <= 63; y++) built.write(x, y, z, STONE);
-        }
-    }
-};
+/** A pass around chunk 0, 0 over that stone. */
+const passWith = (templates?: TemplateSource): FeatureView =>
+    openView(0, 0, terrain, { seed: SEED, ...(templates === undefined ? {} : { templates }) });
 
-/** The one position in the center chunk holding a block out of the template. */
-const templateBlocks = (built: GenerationRegion) => {
-    const found: { x: number; y: number; z: number; name: string; states: Record<string, string | number> }[] = [];
-    built.forEachCenterBlock((localX, y, localZ, block) => {
-        if (block.bedrock === undefined) return;
+/** What the pass left in its own chunk. */
+const ownPatch = (view: FeatureView): RegionChunkPatch => patchFor(view.takePatches(), 0, 0);
 
-        found.push({ x: localX, y, z: localZ, name: block.bedrock.name, states: { ...block.bedrock.states } });
-    });
-    return found;
-};
+/** The blocks in a patch that came out of a template. */
+const templateBlocks = (patch: RegionChunkPatch) =>
+    writesOf(patch).flatMap(({ x, y, z, block }) =>
+        block.bedrock === undefined ? [] : [{ x, y, z, name: block.bedrock.name, states: block.bedrock.states }]
+    );
 
-const placeFossil = (built: GenerationRegion, processors = 'minecraft:empty', overlay = 'minecraft:empty'): boolean =>
+const placeFossil = (
+    view: FeatureView,
+    { processors = 'minecraft:empty', overlay = 'minecraft:empty', seed = SEED } = {}
+): boolean =>
     fossil(['minecraft:fossil/spine_1'], ['minecraft:fossil/spine_1'], processors, overlay, 4).place(
-        built.featureWorld(),
-        new WorldgenRandom(SEED),
+        view,
+        new WorldgenRandom(seed),
         { x: 8, y: 63, z: 8 }
     );
 
 describe('placeTemplate', () => {
     it('buries a fossil as the Bedrock states the template reader resolved', () => {
-        const built = region(source());
-        fillStone(built);
+        const view = passWith(source());
 
-        expect(placeFossil(built)).toBe(true);
+        expect(placeFossil(view)).toBe(true);
 
-        const placed = templateBlocks(built);
+        const placed = templateBlocks(ownPatch(view));
         expect(placed.map((block) => block.name).sort()).toEqual(['minecraft:bone_block', 'minecraft:coal_ore']);
         // Java buries the fossil between 10 and 25 blocks under the column's floor.
         for (const block of placed) expect(block.y).toBeLessThan(63);
@@ -172,19 +157,12 @@ describe('placeTemplate', () => {
 
     it('turns the direction-valued states with the template', () => {
         const axes = new Set<unknown>();
-        // The feature draws its own rotation, so every quarter turn is reached over four seeds.
+        // The feature draws its own rotation, so every quarter turn is reached over a few seeds.
         for (let seed = 0; seed < 8; seed++) {
-            const built = region(source());
-            fillStone(built);
-            fossil(
-                ['minecraft:fossil/spine_1'],
-                ['minecraft:fossil/spine_1'],
-                'minecraft:empty',
-                'minecraft:empty',
-                4
-            ).place(built.featureWorld(), new WorldgenRandom(BigInt(seed)), { x: 8, y: 63, z: 8 });
+            const view = passWith(source());
+            placeFossil(view, { seed: BigInt(seed) });
 
-            for (const block of templateBlocks(built)) {
+            for (const block of templateBlocks(ownPatch(view))) {
                 if (block.name === 'minecraft:bone_block') axes.add(block.states['pillar_axis']);
             }
         }
@@ -193,7 +171,7 @@ describe('placeTemplate', () => {
     });
 
     it('runs the processor list the feature named', () => {
-        const built = region(
+        const view = passWith(
             source({
                 'minecraft:fossil_diamonds': {
                     processors: [
@@ -214,26 +192,23 @@ describe('placeTemplate', () => {
                 }
             })
         );
-        fillStone(built);
 
-        expect(placeFossil(built, 'minecraft:empty', 'minecraft:fossil_diamonds')).toBe(true);
+        expect(placeFossil(view, { overlay: 'minecraft:fossil_diamonds' })).toBe(true);
 
-        const names = new Set(templateBlocks(built).map((block) => block.name));
+        const names = new Set(templateBlocks(ownPatch(view)).map((block) => block.name));
         expect(names.has('minecraft:deepslate_diamond_ore')).toBe(true);
         expect(names.has('minecraft:coal_ore')).toBe(false);
     });
 
     it('places nothing on a server that carries no templates', () => {
-        const built = region();
-        fillStone(built);
+        const view = passWith();
 
-        expect(placeFossil(built)).toBe(false);
-        expect(templateBlocks(built)).toHaveLength(0);
+        expect(placeFossil(view)).toBe(false);
+        expect(view.takePatches()).toEqual([]);
     });
 
     it('places nothing for a template identifier the source does not know', () => {
-        const built = region(source());
-        fillStone(built);
+        const view = passWith(source());
 
         const placed = fossil(
             ['minecraft:fossil/skull_9'],
@@ -241,15 +216,15 @@ describe('placeTemplate', () => {
             'minecraft:empty',
             'minecraft:empty',
             4
-        ).place(built.featureWorld(), new WorldgenRandom(SEED), { x: 8, y: 63, z: 8 });
+        ).place(view, new WorldgenRandom(SEED), { x: 8, y: 63, z: 8 });
 
         expect(placed).toBe(false);
-        expect(templateBlocks(built)).toHaveLength(0);
+        expect(view.takePatches()).toEqual([]);
     });
 
     /** Stamps the suspicious sand at a position in the center chunk, as the desert well does. */
-    const stampSand = (built: GenerationRegion, x: number, processors?: TemplateProcessors): boolean =>
-        built.featureWorld().placeTemplate!({
+    const stampSand = (view: FeatureView, x: number, processors?: TemplateProcessors): boolean =>
+        view.placeTemplate({
             template: 'minecraft:desert_well/suspicious_sand',
             origin: { x, y: 62, z: 8 },
             rotation: 0,
@@ -258,50 +233,44 @@ describe('placeTemplate', () => {
         });
 
     it('records the block entity a template block saved', () => {
-        const built = region(source());
-        fillStone(built);
+        const view = passWith(source());
 
-        expect(stampSand(built, 8)).toBe(true);
+        expect(stampSand(view, 8)).toBe(true);
 
-        const entities = built.centerBlockEntities();
-        expect(entities).toHaveLength(1);
-        expect(entities[0]!.request.id).toBe('minecraft:brushable_block');
+        const { blockEntities } = ownPatch(view);
+        expect(blockEntities).toHaveLength(1);
+        expect(blockEntities[0]!.request.id).toBe('minecraft:brushable_block');
     });
 
     it('appends the loot table of a processor list written inline', () => {
-        const built = region(source());
-        fillStone(built);
+        const view = passWith(source());
 
-        expect(stampSand(built, 8, ARCHAEOLOGY)).toBe(true);
+        expect(stampSand(view, 8, ARCHAEOLOGY)).toBe(true);
 
         // Java writes the desert well's archaeology rule where the feature stands rather than
         // naming a list. A placement that drops it leaves sand with nothing to brush out.
-        expect(built.centerBlockEntities()[0]!.request.lootTable).toBe('minecraft:archaeology/desert_well');
+        expect(ownPatch(view).blockEntities[0]!.request.lootTable).toBe('minecraft:archaeology/desert_well');
     });
 
     it('keeps one placement of a template out of the next', () => {
-        const built = region(source());
-        fillStone(built);
+        const view = passWith(source());
 
         // `append_loot` adds the table to the compound it is handed, and the source keeps the
         // decoded template for the life of the world. The second sand has no rule over it, so a
         // table on it would be the first placement's, baked into the template they share.
-        expect(stampSand(built, 8, ARCHAEOLOGY)).toBe(true);
-        expect(stampSand(built, 10)).toBe(true);
+        expect(stampSand(view, 8, ARCHAEOLOGY)).toBe(true);
+        expect(stampSand(view, 10)).toBe(true);
 
-        const tables = built.centerBlockEntities().map((entity) => entity.request.lootTable);
+        const tables = ownPatch(view).blockEntities.map((entity) => entity.request.lootTable);
         expect(tables.sort()).toEqual(['minecraft:archaeology/desert_well', undefined]);
     });
 
     it('lets a later feature write over a template block', () => {
-        const built = region(source());
-        fillStone(built);
-        placeFossil(built);
+        const view = passWith(source());
+        expect(stampSand(view, 8)).toBe(true);
+        view.write(8, 62, 8, { name: 'minecraft:stone', properties: {} });
 
-        const first = templateBlocks(built)[0]!;
-        built.write(first.x, first.y, first.z, STONE);
-
-        expect(built.blockAt(first.x, first.y, first.z).bedrock).toBeUndefined();
-        expect(built.stateAt(first.x, first.y, first.z).name).toBe('minecraft:stone');
+        expect(view.stateAt(8, 62, 8).name).toBe('minecraft:stone');
+        expect(templateBlocks(ownPatch(view))).toEqual([]);
     });
 });
