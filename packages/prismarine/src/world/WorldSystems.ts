@@ -154,6 +154,12 @@ export interface WorldSystemsView {
      */
     canTickFluids?(chunkX: number, chunkZ: number): boolean;
     /**
+     * A number that changes whenever an answer of {@link canTickFluids} may have changed, so the
+     * chunks that wait at the edge of the loaded area are not asked about again until then. A view
+     * without it is asked every tick about each chunk that has a fluid tick due.
+     */
+    canTickFluidsRevision?(): number;
+    /**
      * Chunks whose simulation distance and guard ring currently require lighting, in the order
      * they should be lit: {@link LIGHT_CHUNKS_PER_TICK} of them are taken in each tick, from the
      * front.
@@ -688,7 +694,8 @@ export class WorldSystems {
                 this.runAt(tick.at, contentHandler);
             },
             SCHEDULED_TICK_BUDGET_PER_TICK,
-            (kind, chunkX, chunkZ) => kind !== 'fluid' || (this.view.canTickFluids?.(chunkX, chunkZ) ?? true)
+            (kind, chunkX, chunkZ) => kind !== 'fluid' || (this.view.canTickFluids?.(chunkX, chunkZ) ?? true),
+            this.view.canTickFluidsRevision?.()
         );
 
         return {

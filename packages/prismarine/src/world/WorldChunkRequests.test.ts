@@ -375,6 +375,30 @@ describe('world chunk requests', () => {
         expect(world.loadedLiquidAt(38, 64, 54)).toBeUndefined();
     });
 
+    it("runs a chunk's fluid ticks only while its eight neighbors are loaded", async () => {
+        const world = testWorld(async (_dimension, x, z) => new Chunk(x, z, new Map(), Dimensions.Overworld));
+        const systems = world.getSystems();
+        const fluids = systems.ticks.list('fluid');
+        const schedule = (tick: number) => fluids.schedule({ x: 36, y: 64, z: 52 }, 'minecraft:water', tick);
+        for (let x = 1; x <= 3; x++) for (let z = 2; z <= 4; z++) if (x !== 3 || z !== 4) await world.getChunk(x, z);
+
+        schedule(1);
+        expect(systems.tick(1).scheduled).toBe(0);
+        // Loaded, and no neighbor of the waiting chunk.
+        await world.getChunk(5, 3);
+        expect(systems.tick(2).scheduled).toBe(0);
+        await world.getChunk(3, 4);
+        expect(systems.tick(3).scheduled).toBe(1);
+
+        // Waits again once a neighbor left, until it is back.
+        expect(world.replayChunkLeave(1, 2)).toBe(true);
+        schedule(4);
+        expect(systems.tick(4).scheduled).toBe(0);
+        await world.getChunk(1, 2);
+        expect(systems.tick(5).scheduled).toBe(1);
+        expect(fluids.count()).toBe(0);
+    });
+
     it('settles the blocks a chunk brings shape updates for, once the chunks beside them are loaded', async () => {
         const water = BlockRuntimeIds.getByName('minecraft:water');
         const torch = BlockRuntimeIds.getByName('minecraft:torch');

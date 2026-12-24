@@ -268,7 +268,10 @@ describe('TickList', () => {
         }
     });
 
-    it('matches the prior drain order while chunks are held, released and cleared', () => {
+    it.each([
+        ['asking about a chunk every game tick', false],
+        ['asking about a chunk once a revision', true]
+    ])('matches the prior drain order while chunks are held, released and cleared, %s', (_, withRevision) => {
         let randomState = 0x7e1d0ff;
         const random = (limit: number): number => {
             randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
@@ -291,15 +294,29 @@ describe('TickList', () => {
                     referenceSchedule(reference, position, type, triggerTick, priority)
                 );
 
+            let ticking = new Set<number>();
+            let revision = 0;
+            const answered = new Set<string>();
+
             for (let currentTick = 1; currentTick <= 16; currentTick++) {
                 for (let index = 0; index < 12; index++) {
                     const position = at(random(64) - 32, random(3), random(64) - 32);
                     schedule(position, `type:${random(4)}`, currentTick + random(4), random(7) - 3);
                 }
                 // Four chunks a side, each of which may tick this game tick or not.
-                const ticking = new Set(Array.from({ length: 16 }, (_, i) => i).filter(() => random(3) > 0));
+                if (random(3) > 0) {
+                    ticking = new Set(Array.from({ length: 16 }, (_, i) => i).filter(() => random(3) > 0));
+                    revision++;
+                }
                 const canTick = (chunkX: number, chunkZ: number) =>
                     ticking.has(((chunkX + 2) & 3) * 4 + ((chunkZ + 2) & 3));
+                const asked = (chunkX: number, chunkZ: number) => {
+                    const question = `${withRevision ? revision : currentTick}:${chunkX},${chunkZ}`;
+                    // A chunk whose last tick ran is forgotten, so it may be asked about again.
+                    if (!canTick(chunkX, chunkZ)) expect(answered).not.toContain(question);
+                    answered.add(question);
+                    return canTick(chunkX, chunkZ);
+                };
                 if (random(4) === 0) {
                     const [chunkX, chunkZ] = [random(4) - 2, random(4) - 2];
                     actual.clearChunk(chunkX, chunkZ);
@@ -318,7 +335,15 @@ describe('TickList', () => {
                 const maxTicks = random(3) === 0 ? random(5) : MAX_SCHEDULED_TICKS_PER_TICK;
                 const actualRun: string[] = [];
                 const referenceRun: string[] = [];
-                expect(actual.tick(currentTick, (tick) => actualRun.push(tickSignature(tick)), maxTicks, canTick)).toBe(
+                expect(
+                    actual.tick(
+                        currentTick,
+                        (tick) => actualRun.push(tickSignature(tick)),
+                        maxTicks,
+                        asked,
+                        withRevision ? revision : undefined
+                    )
+                ).toBe(
                     referenceTick(
                         reference,
                         currentTick,
@@ -331,6 +356,14 @@ describe('TickList', () => {
                 expect(actual.count()).toBe(reference.queue.length);
                 expect(actual.snapshot().map(tickSignature)).toEqual(reference.queue.map(tickSignature));
                 for (const tick of reference.queue) expect(actual.hasScheduledTick(tick.at, tick.type)).toBe(true);
+                for (let chunk = 0; chunk < 16; chunk++) {
+                    const [chunkX, chunkZ] = [(chunk >> 2) - 2, (chunk & 3) - 2];
+                    const inChunk = reference.queue.filter(
+                        (tick) => tick.at.x >> 4 === chunkX && tick.at.z >> 4 === chunkZ
+                    );
+                    expect(actual.ticksInChunk(chunkX, chunkZ).map(tickSignature)).toEqual(inChunk.map(tickSignature));
+                    expect(actual.hasTicksInChunk(chunkX, chunkZ)).toBe(inChunk.length > 0);
+                }
             }
         }
     });
@@ -355,6 +388,37 @@ describe('TickList', () => {
         expect(list.count()).toBe(1000);
     });
 
+    it('asks again about a chunk that may not tick only when the revision of the answers changes', () => {
+        const list = new TickList();
+        for (let index = 0; index < 1000; index++)
+            list.schedule(at(index % 16, index >> 4, 0), 'water', 1 + (index % 5));
+        let asked = 0;
+        let loaded = false;
+        const run = (currentTick: number, revision: number): number =>
+            list.tick(
+                currentTick,
+                () => {},
+                undefined,
+                () => {
+                    asked++;
+                    return loaded;
+                },
+                revision
+            );
+
+        for (let currentTick = 1; currentTick <= 10; currentTick++) expect(run(currentTick, 7)).toBe(0);
+        expect(asked).toBe(1);
+
+        // Another chunk loaded, which changes nothing for this one.
+        expect(run(11, 8)).toBe(0);
+        expect(asked).toBe(2);
+
+        loaded = true;
+        expect(run(12, 9)).toBe(1000);
+        expect(asked).toBe(3);
+        expect(list.count()).toBe(0);
+    });
+
     it('puts back a held tick a restore names, and leaves it held otherwise', () => {
         const list = new TickList();
         list.schedule(at(16), 'water', 1);
@@ -367,8 +431,10 @@ describe('TickList', () => {
 
         list.restore(at(16), 'water', { triggerTick: 4, priority: 0, subTickOrder: 0 });
 
+        const restored = { type: 'water', at: at(16), triggerTick: 4, priority: 0, subTickOrder: 0 };
         expect(list.count()).toBe(1);
-        expect(list.snapshot()).toEqual([{ type: 'water', at: at(16), triggerTick: 4, priority: 0, subTickOrder: 0 }]);
+        expect(list.snapshot()).toEqual([restored]);
+        expect(list.ticksInChunk(1, 0)).toEqual([restored]);
         const ran: string[] = [];
         list.tick(
             4,
@@ -379,21 +445,48 @@ describe('TickList', () => {
         expect(ran).toEqual(['water']);
     });
 
-    it('removes a due prefix with one splice instead of shifting each due tick', () => {
+    it('sorts nothing for a game tick whose ticks were queued in order, however many wait for later ones', () => {
         const list = new TickList();
         const pending = 1000;
         const due = 125;
         for (let index = 0; index < pending; index++) list.schedule(at(index), 'bulk', index < due ? 1 : 2);
 
-        const splice = vi.spyOn(Array.prototype, 'splice');
+        const sort = vi.spyOn(Array.prototype, 'sort');
         try {
             expect(list.tick(1, () => undefined)).toBe(due);
-            expect(splice.mock.calls).toEqual([[0, due]]);
-            // The one prefix splice moves each of the 875 future entries once, regardless of the due count.
-            expect(list.count()).toBe(pending - due);
+            expect(sort).not.toHaveBeenCalled();
         } finally {
-            splice.mockRestore();
+            sort.mockRestore();
         }
+        expect(list.count()).toBe(pending - due);
+    });
+
+    it('tells apart the types at one position and the positions that share a slot', () => {
+        const list = new TickList();
+        const positions = [at(5, 70, 9), at(5 + 1024, 70, 9), at(5, 70, 9 - 1024), at(5, 70 + 2048, 9)];
+        const types = ['water', 'lava', 'fire'];
+        for (const position of positions) for (const type of types) expect(list.schedule(position, type, 3)).toBe(true);
+        for (const position of positions)
+            for (const type of types) expect(list.schedule(position, type, 3)).toBe(false);
+        expect(list.count()).toBe(12);
+
+        list.restore(positions[1]!, 'lava', null);
+        list.clearAt(positions[2]!);
+        const queued = positions.map((position) => types.filter((type) => list.hasScheduledTick(position, type)));
+        expect(queued).toEqual([types, ['water', 'fire'], [], types]);
+
+        // What a handler is told still runs this game tick is the rest of the batch.
+        const rest = list.ticksInChunk(0, 0).length + list.ticksInChunk(64, 0).length;
+        expect(rest).toBe(8);
+        let left = rest;
+        list.tick(3, () => {
+            left--;
+            const waiting = positions.flatMap((position) =>
+                types.filter((type) => list.willTickThisTick(position, type))
+            );
+            expect(waiting).toHaveLength(left);
+        });
+        expect(left).toBe(0);
     });
 
     it('drops queued ticks at a position that was cleared', () => {
@@ -497,6 +590,34 @@ describe('a chunk leaving the tick list', () => {
         list.tick(10, (tick) => ran.push(tick.at));
         // A due batch runs in schedule order, Java's intra-tick drain order.
         expect(ran).toEqual([at(16, 64, 0), at(-1, 64, 0)]);
+    });
+
+    it('reports the ticks it takes off in the order they were queued, held or not', () => {
+        const list = new TickList();
+        list.schedule(at(3, 70, 4), 'minecraft:water', 8);
+        list.schedule(at(1, 70, 1), 'minecraft:water', 2);
+        list.schedule(at(2, 70, 2), 'minecraft:lava', 5);
+        list.tick(
+            2,
+            () => {},
+            undefined,
+            () => false
+        );
+        const reported: number[] = [];
+        list.observer = (change) => reported.push(change.at.x);
+
+        expect(list.clearChunk(0, 0)).toBe(3);
+
+        expect(reported).toEqual([3, 1, 2]);
+        expect(list.count()).toBe(0);
+        expect(
+            list.tick(
+                20,
+                () => {},
+                undefined,
+                () => true
+            )
+        ).toBe(0);
     });
 
     it('reports each tick it takes off and lets the same tick be scheduled again', () => {
