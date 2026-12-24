@@ -161,6 +161,45 @@ describe('hasNearbyLog', () => {
         expect(hasNearbyLog(world, world.block({ x: 0, y: 0, z: 0 }))).toBe(true);
     });
 
+    it('walks straight to the trunk another leaf of the canopy found', () => {
+        const world = createVoxelWorld().overworld;
+        world.fill({ x: 200, y: 0, z: 200 }, { x: 203, y: 2, z: 203 }, 'minecraft:oak_leaves');
+        world.fill({ x: 200, y: -4, z: 200 }, { x: 200, y: 1, z: 200 }, 'minecraft:oak_log');
+        const reads = vi.spyOn(world, 'getBlock');
+        const readsFrom = (leaf: BlockPosition): number => {
+            const block = world.block(leaf);
+            reads.mockClear();
+            expect(hasNearbyLog(world, block)).toBe(true);
+            return reads.mock.calls.length;
+        };
+
+        // The first leaf has nothing to go by. The others are as many blocks from the trunk as they read.
+        expect(readsFrom({ x: 201, y: 0, z: 201 })).toBeGreaterThan(6);
+        expect(readsFrom({ x: 202, y: 0, z: 202 })).toBe(4);
+        expect(readsFrom({ x: 203, y: 1, z: 200 })).toBe(3);
+        expect(readsFrom({ x: 203, y: 1, z: 203 })).toBe(6);
+        // One block higher is a step too far, though leaves lead all the way.
+        expect(hasNearbyLog(world, world.block({ x: 203, y: 2, z: 203 }))).toBe(false);
+    });
+
+    it('does not answer by a trunk that was cut or a way to it that is gone', () => {
+        const world = createVoxelWorld().overworld;
+        const leaf = { x: 303, y: 0, z: 300 };
+        world.fill({ x: 301, y: 0, z: 300 }, leaf, 'minecraft:oak_leaves');
+        world.set({ x: 300, y: 0, z: 300 }, 'minecraft:oak_log');
+        expect(hasNearbyLog(world, world.block(leaf))).toBe(true);
+
+        world.set({ x: 302, y: 0, z: 300 }, 'minecraft:air');
+        expect(hasNearbyLog(world, world.block(leaf))).toBe(false);
+
+        // Another way round holds the leaf up, though the straight one stays shut.
+        world.fill({ x: 301, y: 1, z: 300 }, { x: 303, y: 1, z: 300 }, 'minecraft:oak_leaves');
+        expect(hasNearbyLog(world, world.block(leaf))).toBe(true);
+
+        world.set({ x: 300, y: 0, z: 300 }, 'minecraft:oak_leaves');
+        expect(hasNearbyLog(world, world.block(leaf))).toBe(false);
+    });
+
     it('answers as a plain search does over random canopies, whichever way the host reads a block', () => {
         const leaf = { x: 0, y: 0, z: 0 };
         const dice = createVoxelWorld().overworld;
@@ -183,6 +222,12 @@ describe('hasNearbyLog', () => {
             expect(hasNearbyLog(world, world.block(leaf))).toBe(expected);
             world.shareStates();
             expect(hasNearbyLog(world, world.block(leaf))).toBe(expected);
+
+            // The leaves beside it are in the same columns, so they start from the log it found.
+            for (const near of positionsWithin(2)) {
+                if (world.getBlock(near)?.identifier !== 'minecraft:oak_leaves') continue;
+                expect(hasNearbyLog(world, world.block(near))).toBe(plainlyHasNearbyLog(world, near));
+            }
         }
         // Both answers came up often, so neither passes by never being asked for.
         expect(held).toBeGreaterThan(canopies / 10);
@@ -190,11 +235,14 @@ describe('hasNearbyLog', () => {
     });
 
     it('reads each block in reach of a leaf once, however many leaves lead to it', () => {
+        // No other search was here, so there is no trunk to walk to first.
+        const leaf = { x: 100, y: 0, z: 100 };
         const world = createVoxelWorld().overworld;
-        world.fill({ x: -7, y: -7, z: -7 }, { x: 7, y: 7, z: 7 }, 'minecraft:oak_leaves');
+        world.fill({ x: 93, y: -7, z: 93 }, { x: 107, y: 7, z: 107 }, 'minecraft:oak_leaves');
+        const block = world.block(leaf);
         const reads = vi.spyOn(world, 'getBlock');
 
-        expect(hasNearbyLog(world, world.block({ x: 0, y: 0, z: 0 }))).toBe(false);
+        expect(hasNearbyLog(world, block)).toBe(false);
         expect(reads).toHaveBeenCalledTimes(positionsWithin(MAX_LEAF_DISTANCE).length);
     });
 });
