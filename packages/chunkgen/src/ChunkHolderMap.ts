@@ -23,8 +23,13 @@ export class ChunkHolderMap<TChunk extends StagedChunk> {
      * @param newChunk - Allocates the chunk a new holder starts from, called once per holder on
      * its first step. The server passes the dimension's build height through here, and a test
      * passes a short column.
+     * @param onDropped - Told each chunk the map lets go of, for a caller that holds something on
+     * its behalf. A step still running then goes on, and leaves its result in the same chunk.
      */
-    public constructor(private readonly newChunk: (chunkX: number, chunkZ: number) => TChunk) {}
+    public constructor(
+        private readonly newChunk: (chunkX: number, chunkZ: number) => TChunk,
+        private readonly onDropped?: (chunk: TChunk) => void
+    ) {}
 
     /** How many holders are retained. Zero after every task has released what it took. */
     public get size(): number {
@@ -72,6 +77,8 @@ export class ChunkHolderMap<TChunk extends StagedChunk> {
 
         if (holder.release() > 0) return false;
         this.holders.delete(key);
+        const chunk = holder.current;
+        if (chunk !== undefined) this.onDropped?.(chunk);
         return true;
     }
 

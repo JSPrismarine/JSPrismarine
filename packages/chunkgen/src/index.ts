@@ -95,6 +95,6 @@ export {
     parseCpuMax,
     parseCpuStat
 } from './ConcurrencyGovernor';
-export type { KeepResult } from './reusableInput';
+export type { KeepResult, KeptInput, KeptPart, KeptResult } from './keptResults';
 export type { TaskRunner } from './GenerationPool';
 export type { StepDeclaration } from './ChunkPyramid';

@@ -181,16 +181,18 @@ try {
     stageDifferences = await compare(stagePool);
     hostDifferences = await compare(hostStagePool);
 
-    // Counted, not timed: the host keeps every terrain tile it builds, so no feature or merge
-    // task sends one back to it. Each tile here is built by the host, and the run reads fewer
-    // tiles than the host keeps.
+    // Counted, not timed: the host keeps every terrain tile and patch it builds, so no feature or
+    // merge task sends one back to it or has it built again.
     const hostPool: unknown = Reflect.get(hostStagePool, 'stagePool');
     if (!(hostPool instanceof HostedGenerationPool)) {
         blockPassProblems.push('the generation host pool is not a hosted pool');
     } else {
-        const tiles = hostPool.reusableSentFor('terrain');
-        if (tiles.values !== 0) {
-            blockPassProblems.push(`the generation host pool sent ${tiles.values} tiles back to the host`);
+        const { values, keys } = hostPool.reusableSentFor('terrain');
+        if (values !== 0 || keys !== 0 || hostPool.keptResultsRebuilt !== 0) {
+            blockPassProblems.push(
+                `the generation host pool sent ${values} tiles, named ${keys} it had been sent and had ` +
+                    `${hostPool.keptResultsRebuilt} results built again`
+            );
         }
         // A laid-out start goes with the first feature task its pieces reach, and the adjacent
         // chunks here, which its pieces reach too, name it by key.

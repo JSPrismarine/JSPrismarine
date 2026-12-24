@@ -10,7 +10,8 @@ import type { ChunkStatus, StagedChunk } from '@jsprismarine/chunkgen';
 import { ChunkStatusRegressionError, isOrAfter } from '@jsprismarine/chunkgen';
 
 import type Chunk from '../../chunk/Chunk';
-import type { GenerationRegion, RegionChunkPatch } from './GenerationRegion';
+import type { GenerationRegion, RegionBlock, RegionChunkPatch } from './GenerationRegion';
+import type { KeptPatchAnswer, KeptStage, KeptStageResult } from './keptStages';
 import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/generation';
 
 /**
@@ -19,11 +20,11 @@ import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/gene
  * The merge itself runs wherever the chunk is finished: in a generation worker that already holds
  * the tile, or on the thread that asked when there is none.
  */
-export interface MergeInputs {
+export interface MergeInputs<Patch = RegionChunkPatch> {
     /** The chunk's own feature writes; undefined when its pass wrote nothing into itself. */
-    readonly own: RegionChunkPatch | undefined;
+    readonly own: Patch | undefined;
     /** The patches the eight neighbors' passes wrote into the chunk, in merge order. */
-    readonly inbound: readonly RegionChunkPatch[];
+    readonly inbound: readonly Patch[];
     /**
      * How many of {@link inbound} come from neighbors that decorate before this chunk, north of
      * it or west of it on its row. Its own writes go in after them.
@@ -51,24 +52,40 @@ export class MissingGenerationStateError extends PrismarineGenerationErrors.Miss
  * contents depended on which chunks had been decorated since it was built.
  *
  * `features` leaves the writes the decoration pass made, split by the chunk each one landed in.
- * Its own chunk's share is {@link GenerationChunk.ownFeatureWrites}; the other eight are collected
- * by whichever neighbor is being promoted, through {@link GenerationChunk.featureWritesInto}.
+ * Each is collected by the chunk it landed in when that chunk is promoted, through
+ * {@link GenerationChunk.featureWritesInto}.
  *
  * `full` gathers what the merge lays over the tile, and the chunk is finished from that. Once the
  * Bedrock chunk exists the generator hands out that object and never changes it again, which is
  * the other half of what the old generator got wrong.
+ *
+ * When a stage pool's workers run every status, the pool keeps the tile and the writes, and the
+ * chunk holds a {@link KeptStage} in place of each. The pool lets go of them when the chunk is
+ * {@link GenerationChunk.drop dropped}. A chunk has either the statuses' own results or the kept
+ * ones, never both.
  */
 export class GenerationChunk implements StagedChunk {
     private persistedStatus: ChunkStatus = 'empty';
     private terrainTile: GenerationRegion | undefined;
-    private ownWrites: RegionChunkPatch | undefined;
-    private outbound: ReadonlyMap<string, RegionChunkPatch> = new Map();
+    private writes: ReadonlyMap<string, RegionChunkPatch> = new Map();
     private finished: Chunk | undefined;
     private merge: MergeInputs | undefined;
+    private keptTile: KeptStage | undefined;
+    private keptWrites: ReadonlyMap<string, KeptStage> = new Map();
+    private keptMerge: MergeInputs<KeptStage> | undefined;
+    /** What the pool keeps for this chunk. */
+    private keptResults: KeptStageResult[] = [];
+    private dropped = false;
 
+    /**
+     * @param chunkX - Chunk x coordinate.
+     * @param chunkZ - Chunk z coordinate.
+     * @param forget - Has the stage pool let go of the results it keeps under some keys.
+     */
     public constructor(
         public readonly chunkX: number,
-        public readonly chunkZ: number
+        public readonly chunkZ: number,
+        private readonly forget: (keys: readonly string[]) => void = () => undefined
     ) {}
 
     /** @inheritDoc */
@@ -96,14 +113,21 @@ export class GenerationChunk implements StagedChunk {
         return this.terrainTile;
     }
 
+    /**
+     * The terrain tile, when the stage pool keeps it.
+     *
+     * @throws MissingGenerationStateError when `terrain` has not left one.
+     */
+    public get keptTerrain(): KeptStage {
+        if (this.keptTile === undefined) {
+            throw new MissingGenerationStateError(this.chunkX, this.chunkZ, 'kept terrain tile', this.persistedStatus);
+        }
+        return this.keptTile;
+    }
+
     /** The Bedrock chunk `full` built, or undefined before it has run. */
     public get bedrockChunk(): Chunk | undefined {
         return this.finished;
-    }
-
-    /** What the chunk's own feature pass wrote into its own columns, or undefined when nothing did. */
-    public get ownFeatureWrites(): RegionChunkPatch | undefined {
-        return this.ownWrites;
     }
 
     /** Records the finished terrain tile. Called once, by the `terrain` body. */
@@ -112,25 +136,80 @@ export class GenerationChunk implements StagedChunk {
     }
 
     /**
-     * Records what the decoration pass wrote, split by the chunk each write landed in.
+     * Records the terrain tile a stage pool built and keeps, in place of {@link recordTerrain}.
      *
-     * @param patches - One patch per chunk written to, keyed `<chunkX>,<chunkZ>`. The entry for
-     * this chunk becomes {@link GenerationChunk.ownFeatureWrites} and the rest wait for their
-     * target to be promoted.
+     * @param result - The tile, as later tasks name it.
+     * @param palette - The blocks it is made of.
      */
-    public recordFeatures(patches: ReadonlyMap<string, RegionChunkPatch>): void {
-        this.ownWrites = patches.get(`${this.chunkX},${this.chunkZ}`);
-        this.outbound = patches;
+    public recordKeptTerrain(result: KeptStageResult, palette: readonly RegionBlock[]): void {
+        this.keptTile = { part: { result }, palette };
+        this.own(result);
     }
 
     /**
-     * What this chunk's feature pass wrote into another chunk, or undefined when it wrote nothing.
+     * Records what the decoration pass wrote, split by the chunk each write landed in.
      *
-     * The caller is the other chunk's `full` body, which collects all eight of these and applies
-     * them in a fixed order rather than in the order its neighbors happened to finish.
+     * @param patches - One patch per chunk written to, keyed `<chunkX>,<chunkZ>`, this chunk
+     * included. Each waits for its target to be promoted.
+     */
+    public recordFeatures(patches: ReadonlyMap<string, RegionChunkPatch>): void {
+        this.writes = patches;
+    }
+
+    /**
+     * Records the writes of a decoration pass that a stage pool ran and keeps, in place of
+     * {@link recordFeatures}.
+     *
+     * @param result - The pass's patches, as later tasks name them.
+     * @param patches - What the pool answered of each patch, in the order it keeps them.
+     */
+    public recordKeptFeatures(result: KeptStageResult, patches: readonly KeptPatchAnswer[]): void {
+        this.keptWrites = new Map(
+            patches.map(({ chunkX, chunkZ, palette }, element) => [
+                `${chunkX},${chunkZ}`,
+                { part: { result, element }, palette }
+            ])
+        );
+        this.own(result);
+    }
+
+    /**
+     * What this chunk's feature pass wrote into a chunk, itself included, or undefined when it
+     * wrote nothing there.
+     *
+     * The caller is that chunk's `full` body, which collects all nine of these and applies them in
+     * a fixed order rather than in the order its neighbors happened to finish.
      */
     public featureWritesInto(chunkX: number, chunkZ: number): RegionChunkPatch | undefined {
-        return this.outbound.get(`${chunkX},${chunkZ}`);
+        return this.writes.get(`${chunkX},${chunkZ}`);
+    }
+
+    /** {@link featureWritesInto}, when the stage pool keeps the writes. */
+    public keptWritesInto(chunkX: number, chunkZ: number): KeptStage | undefined {
+        return this.keptWrites.get(`${chunkX},${chunkZ}`);
+    }
+
+    /**
+     * Lets go of what the stage pool keeps for this chunk. Called when its last holder goes.
+     *
+     * A status body can still be running then, since a canceled run releases its holders before its
+     * tasks end. What that body leaves is let go of as it is recorded.
+     */
+    public drop(): void {
+        this.dropped = true;
+        this.letGo();
+    }
+
+    private own(result: KeptStageResult): void {
+        this.keptResults.push(result);
+        if (this.dropped) this.letGo();
+    }
+
+    private letGo(): void {
+        if (this.keptResults.length === 0) return;
+        for (const result of this.keptResults) result.forgotten = true;
+        this.forget(this.keptResults.map(({ key }) => key));
+        this.keptResults = [];
     }
 
     /**
@@ -141,6 +220,7 @@ export class GenerationChunk implements StagedChunk {
     public recordChunk(chunk: Chunk): void {
         this.finished = chunk;
         this.merge = undefined;
+        this.keptMerge = undefined;
     }
 
     /**
@@ -157,5 +237,15 @@ export class GenerationChunk implements StagedChunk {
     /** Records the merge inputs. Called once, by the `full` body. */
     public recordMergeInputs(inputs: MergeInputs): void {
         this.merge = inputs;
+    }
+
+    /** {@link mergeInputs}, when the stage pool keeps the writes. */
+    public get keptMergeInputs(): MergeInputs<KeptStage> | undefined {
+        return this.keptMerge;
+    }
+
+    /** Records the merge inputs the stage pool keeps, in place of {@link recordMergeInputs}. */
+    public recordKeptMergeInputs(inputs: MergeInputs<KeptStage>): void {
+        this.keptMerge = inputs;
     }
 }

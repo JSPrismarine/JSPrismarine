@@ -28,7 +28,8 @@ import Piscina from 'piscina';
 import type { ChunkStatus } from './ChunkStatus';
 import type { GenerationStatsSnapshot, WorkerTaskStats } from './GenerationStats';
 import { GenerationStatsRecorder, workerSampleFields } from './GenerationStats';
-import type { KeepResult } from './reusableInput';
+import type { KeepResult, KeptInput } from './keptResults';
+import { KeptResults } from './keptResults';
 import { unwrapReusable } from './reusableInput';
 import { ChunkgenErrors } from '@jsprismarine/errors/chunkgen';
 import { asError } from '@jsprismarine/errors/common';
@@ -143,9 +144,11 @@ export interface GenerationTask {
      * times.
      */
     readonly input?: unknown;
+    /** Parts of the input that the pool puts in from results it kept, before a worker sees the task. */
+    readonly keptInput?: KeptInput;
     /**
-     * Asks a generation host to keep the result for later tasks to name by key. A pool that keeps
-     * nothing between tasks ignores it.
+     * Asks the pool to keep the result until {@link GenerationPool.forget} names its key, and to
+     * answer with a part of it.
      */
     readonly keepResult?: KeepResult;
 }
@@ -298,6 +301,8 @@ export type TaskRunnerFactory = (options: GenerationPoolOptions) => TaskRunner;
 /** One task in the backlog, waiting for a worker to come free. */
 interface Waiting {
     readonly task: GenerationTask;
+    /** The task's input with its kept parts put in. */
+    readonly input: unknown;
     readonly enqueuedAt: number;
     readonly settle: (result: Promise<GenerationResult>) => void;
     readonly drop: (error: Error) => void;
@@ -623,6 +628,8 @@ export class GenerationPool {
     private backgroundLimit: number | undefined;
     private runningBackground = 0;
     private runningImmediate = 0;
+    /** The results tasks asked to keep, which later tasks take parts of their input from. */
+    private readonly kept = new KeptResults();
 
     /**
      * Why this process cannot run workers, or undefined when it can.
@@ -763,24 +770,51 @@ export class GenerationPool {
      * @param task - The status, the position and whatever else the body reads.
      * @param priority - Which band the task waits in. Defaults to `immediate`, so a caller that
      * has not thought about it gets the behavior it would have had with no queue at all.
-     * @returns What the body produced, with its buffers now owned by this thread.
+     * @returns What the body produced, with its buffers now owned by this thread, or the part of it
+     * {@link GenerationTask.keepResult} asks for.
      * @throws GenerationPoolClosedError when the pool has been shut down, whether that was
      * before the task was asked for or while it was waiting.
      * @throws GenerationCanceledError when {@link GenerationPool.cancel} dropped it.
+     * @throws ReusableMissError when the task names a kept result the pool does not hold, without
+     * the task that builds it.
      * @throws Whatever the body threw, so a worker that fails rejects the request rather than
      * leaving it outstanding forever.
      */
-    public async run(task: GenerationTask, priority: GenerationPriority = 'immediate'): Promise<GenerationResult> {
-        if (this.closed) throw new GenerationPoolClosedError(task.chunkX, task.chunkZ);
+    public run(task: GenerationTask, priority: GenerationPriority = 'immediate'): Promise<GenerationResult> {
+        const result = this.execute(task, priority);
+        const { keepResult } = task;
+        return keepResult === undefined ? result : result.then((whole) => this.kept.keep(whole, keepResult));
+    }
+
+    /** Lets go of kept results that no later task will name. A task already asked for keeps its parts. */
+    public forget(keys: readonly string[]): void {
+        this.kept.forget(keys);
+    }
+
+    /** Runs a task for its whole result. */
+    private async execute(task: GenerationTask, priority: GenerationPriority): Promise<GenerationResult> {
+        this.requireOpen(task);
+        let input = task.input;
+        if (task.keptInput !== undefined) {
+            input = this.kept.fill(input, task.keptInput, (builder) => this.execute(builder, priority));
+            // Only the pool of a replacement host waits here, for a result the lost one kept. The
+            // task joins the backlog after that, so `cancel` and `promote` do not reach it yet.
+            if (input instanceof Promise) input = await input;
+            this.requireOpen(task);
+        }
         if (this.running < this.capacity && this.backgroundRoom(priority)) {
-            return this.dispatch(task, priority, 0);
+            return this.dispatch(task, input, priority, 0);
         }
 
         return new Promise<GenerationResult>((resolve, reject) => {
             this.waiting
                 .get(priority)!
-                .push({ task, enqueuedAt: this.now(), settle: (result) => resolve(result), drop: reject });
+                .push({ task, input, enqueuedAt: this.now(), settle: (result) => resolve(result), drop: reject });
         });
+    }
+
+    private requireOpen(task: GenerationTask): void {
+        if (this.closed) throw new GenerationPoolClosedError(task.chunkX, task.chunkZ);
     }
 
     /**
@@ -865,9 +899,13 @@ export class GenerationPool {
         await this.runner.destroy();
     }
 
-    /** Hands one task to the workers and releases the backlog behind it when it settles. */
+    /**
+     * Hands one task to the workers and releases the backlog behind it when it settles.
+     * @param input - The task's input with its kept parts put in.
+     */
     private dispatch(
         task: GenerationTask,
+        input: unknown,
         priority: GenerationPriority,
         backlogWaitMs: number
     ): Promise<GenerationResult> {
@@ -875,9 +913,11 @@ export class GenerationPool {
         if (priority === 'immediate') this.runningImmediate++;
         else this.runningBackground++;
         const dispatchedAt = this.now();
-        // A worker keeps nothing between tasks, so a reusable part goes as its value.
-        const input = unwrapReusable(task.input);
-        const result = this.runner.run(input === task.input ? task : { ...task, input });
+        // A worker keeps nothing between tasks, so a reusable part goes as its value, and the parts
+        // that came from kept results go without the names they had.
+        const whole = unwrapReusable(input);
+        const { keptInput: _names, ...rest } = task;
+        const result = this.runner.run(whole === task.input ? task : { ...rest, input: whole });
         this.observeWorkerExits();
         const settled = (failed: boolean, reported: GenerationResult | undefined): void => {
             this.stats.record({
@@ -939,7 +979,7 @@ export class GenerationPool {
             const next = tasks.shift();
             if (next === undefined) continue;
 
-            next.settle(this.dispatch(next.task, band, this.now() - next.enqueuedAt));
+            next.settle(this.dispatch(next.task, next.input, band, this.now() - next.enqueuedAt));
             return true;
         }
 

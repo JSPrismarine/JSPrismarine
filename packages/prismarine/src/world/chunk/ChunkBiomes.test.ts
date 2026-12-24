@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Dimensions } from '../DimensionType';
 import { subChunkCount } from '../Dimension';
+import { packBiomePalette } from './biomePalette';
 import { ChunkBiomes, PLAINS_BIOME } from './ChunkBiomes';
 
 /** `minecraft:desert` and `minecraft:jungle` as the client numbers them. */
@@ -115,6 +116,44 @@ describe('world', () => {
             biomes.setSection(4, new Uint16Array(4096).fill(JUNGLE));
 
             expect(biomes.toSectionIds()[4 + 4]).toBe(JUNGLE);
+        });
+
+        it('takes a packed section as a spelled-out one, and encodes it without packing it again', () => {
+            // Three biomes in bands across y, which pack at two bits.
+            const bands = [DESERT, JUNGLE, PLAINS_BIOME, JUNGLE];
+            const ids = Uint16Array.from({ length: 4096 }, (_, index) => bands[index & 3]!);
+            const packed = packBiomePalette(ids);
+            const biomes = new ChunkBiomes(Dimensions.Overworld);
+            const spelledOut = new ChunkBiomes(Dimensions.Overworld);
+            biomes.setSection(4, packed);
+            spelledOut.setSection(4, ids);
+
+            expect(biomes.getRevision()).toBe(1);
+            expect(biomes.sectionsToEncode()[8]).toBe(packed);
+            expect(biomes.toSectionIds()).toEqual(spelledOut.toSectionIds());
+            expect([0, 1, 2, 3].map((y) => biomes.get(9, 64 + y, 5))).toEqual(bands);
+
+            const [stream, expected] = [new BinaryStream(), new BinaryStream()];
+            biomes.networkSerialize(stream, 24);
+            spelledOut.networkSerialize(expected, 24);
+            expect(stream.getBuffer()).toEqual(expected.getBuffer());
+        });
+
+        it('writes one block of a packed section and leaves the packed form alone', () => {
+            const ids = Uint16Array.from({ length: 4096 }, (_, index) => (index < 2048 ? DESERT : JUNGLE));
+            const packed = packBiomePalette(ids);
+            const biomes = new ChunkBiomes(Dimensions.Overworld);
+            biomes.setSection(4, packed);
+
+            biomes.set(0, 64, 0, DESERT);
+            expect(biomes.getRevision()).toBe(1);
+
+            biomes.set(0, 64, 0, JUNGLE);
+            expect(biomes.getRevision()).toBe(2);
+            expect(biomes.get(0, 64, 0)).toBe(JUNGLE);
+            expect(biomes.get(0, 65, 0)).toBe(DESERT);
+            expect(biomes.sectionsToEncode()[8]).toEqual(packBiomePalette(ids.with(0, JUNGLE)));
+            expect(packed).toEqual(packBiomePalette(ids));
         });
 
         it('refuses a section of the wrong length', () => {

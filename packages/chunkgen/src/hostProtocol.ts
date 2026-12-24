@@ -27,6 +27,8 @@ export type HostCommand =
           /** The reusable parts taken out of the task's input, which the host puts back. */
           readonly reusable?: readonly ReusableSlot[];
       }
+    /** Lets go of kept results; see `GenerationTransport.forget`. */
+    | { readonly type: 'forget'; readonly keys: readonly string[] }
     | { readonly type: 'cancel'; readonly ids: readonly number[] }
     | { readonly type: 'promote'; readonly ids: readonly number[]; readonly to: GenerationPriority }
     | { readonly type: 'limit'; readonly limit: number | undefined }

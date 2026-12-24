@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { ChunkHolder } from './ChunkHolder';
 import { ChunkHolderMap } from './ChunkHolderMap';
+import { GENERATION_PYRAMID } from './ChunkPyramid';
 import type { TestChunk } from '../test/TestChunk';
 import { newTestChunk as newChunk } from '../test/TestChunk';
 
@@ -38,6 +39,21 @@ describe('retaining a holder', () => {
         expect(map.release(0, 0)).toBe(true);
         expect(map.get(0, 0)).toBeUndefined();
         expect(map.size).toBe(0);
+    });
+
+    it('says which chunk it dropped, once, and nothing of a holder no step ran on', async () => {
+        const dropped: string[] = [];
+        const map = new ChunkHolderMap(newChunk, ({ chunkX, chunkZ }) => dropped.push(`${chunkX},${chunkZ}`));
+        const stepped = map.acquire(3, 4);
+        map.acquire(3, 4);
+        map.acquire(5, 6);
+        await stepped.applyStep(GENERATION_PYRAMID.stepTo('empty'), (chunk) => chunk);
+
+        map.release(3, 4);
+        expect(dropped).toEqual([]);
+        map.release(3, 4);
+        map.release(5, 6);
+        expect(dropped).toEqual(['3,4']);
     });
 
     it('refuses a release of a chunk nothing holds', () => {

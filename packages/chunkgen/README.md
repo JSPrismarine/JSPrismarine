@@ -254,6 +254,26 @@ and keeps the in-process pool.
 `setBackgroundLimit` caps how many `soon` and `idle` tasks run at once, which is what
 `ConcurrencyGovernor` steers; `immediate` tasks are never limited.
 
+### Keeping results in the pool
+
+A result that only other tasks read can stay in the pool. A task with `keepResult` has its result
+kept under a key and answers with the fields it lists, and a later task names the result in
+`keptInput`, under the input field it fills:
+
+```ts
+const tile = { status: 'terrain', chunkX, chunkZ, dimension: 0, input };
+const kept = { key: 'terrain:0', task: tile };
+const { payload } = await pool.run({ ...tile, keepResult: { key: kept.key, answer: ['palette'] } }, 'soon');
+
+const chunk = { status: 'full', chunkX, chunkZ, dimension: 0, input: {}, keptInput: { terrain: { result: kept } } };
+await pool.run(chunk, 'soon');
+pool.forget([kept.key]);
+```
+
+The worker that runs the second task finds the whole tile in `input.terrain`. A name carries the
+task that builds the result, so a pool that does not hold it, as after a generation host was
+replaced, runs that task again. Results stay until `forget` is called with their keys.
+
 ## Installation
 
 To install `@jsprismarine/chunkgen`, use the following command:

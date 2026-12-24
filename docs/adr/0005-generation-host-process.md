@@ -38,6 +38,10 @@ them, read counters and stats, destroy. `GenerationPool` implements it in proces
 **The host.** `generationHost` is a module run by `child_process.fork` with advanced serialization.
 It builds a `GenerationPool` from the options it is sent, runs tasks, and posts each result back.
 The server sets the child's priority with `os.setPriority(child.pid, PRIORITY_LOW)`.
+(Superseded for the results only other tasks read: since 2026-12-24 a terrain tile and a chunk's
+feature patches stay in the host. The server gets the few fields it reads of each and names the
+result in the tasks that need it
+([Keeping results in the pool](../../packages/chunkgen/README.md#keeping-results-in-the-pool)).)
 
 **Predicates stay on the server.** `cancel` and `promote` take a function, and a function cannot
 cross the channel. The server keeps every outstanding task, applies the predicate to its own
@@ -47,7 +51,8 @@ records, and sends the host the ids to cancel or move.
 and sends the outstanding tasks again. A task is a pure function of the seed, the position, the
 pack data and the status's inputs (ADR 0002, guarantee 1), so a retry returns the same bytes. A
 host that dies repeatedly stops being restarted and the transport falls back to the in-process
-pool.
+pool. (Since 2026-12-24 a new host holds none of the results the old one kept, so a name of such a
+result comes with the task that builds it, and the new host runs that task again.)
 
 **Selection.** `createGenerationTransport` starts a host when the caller allows it and the process
 can fork the generation entry, and otherwise builds the in-process pool and says why.

@@ -23,9 +23,15 @@ export interface GenerationTransport {
      *
      * @param task - The status, the position and whatever else the body reads.
      * @param priority - Which band the task waits in. Defaults to `immediate`.
-     * @returns What the body produced.
+     * @returns What the body produced, or the part of it {@link GenerationTask.keepResult} asks for.
      */
     run(task: GenerationTask, priority?: GenerationPriority): Promise<GenerationResult>;
+
+    /**
+     * Lets go of results that {@link GenerationTask.keepResult} kept and no later task will name. A
+     * task that was already asked for still gets the parts it names.
+     */
+    forget(keys: readonly string[]): void;
 
     /** Drops every waiting task a predicate rejects. @returns How many went. */
     cancel(wanted: (task: GenerationTask) => boolean): number;

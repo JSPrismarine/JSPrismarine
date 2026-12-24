@@ -30,7 +30,9 @@ import { GenerationStatsRecorder, workerSampleFields } from './GenerationStats';
 import type { GenerationTransport } from './GenerationTransport';
 import type { HostCommand, HostEvent } from './hostProtocol';
 import { encodeShared } from './hostProtocol';
-import { encodeReusable, REUSABLE_CAPACITY, ReusableCache } from './reusableInput';
+import type { KeptInput, KeptResult } from './keptResults';
+import { mapKeptParts } from './keptResults';
+import { encodeReusable, REUSABLE_CAPACITY, ReusableCache, unwrapReusable } from './reusableInput';
 import { GENERATION_HOST_ROLE } from './hostRole';
 import { asError } from '@jsprismarine/errors/common';
 import { ChunkgenErrors } from '@jsprismarine/errors/chunkgen';
@@ -64,6 +66,8 @@ interface Outstanding {
     priority: GenerationPriority;
     /** The host process this task was last sent to, so a replacement is sent it once and not twice. */
     sentTo?: ChildProcess;
+    /** Set once a host missed a part the task names, after which it was sent everything it needs. */
+    missed?: boolean;
     readonly startedAt: number;
     readonly resolve: (result: GenerationResult) => void;
     readonly reject: (error: Error) => void;
@@ -101,6 +105,9 @@ export class HostedGenerationPool implements GenerationTransport {
     private limit: number | undefined;
     /** The reusable inputs the host holds, kept in step with the host's own record. */
     private readonly held = new ReusableCache<true>(REUSABLE_CAPACITY);
+    /** The results the host keeps because a task asked it to, until {@link forget} names them. */
+    private readonly heldResults = new Set<string>();
+    private rebuildsAsked = 0;
     private valuesSent = 0;
     /** What each top-level input field sent the host, by value and by key alone. */
     private readonly sentByField = new Map<string, { values: number; keys: number }>();
@@ -167,6 +174,14 @@ export class HostedGenerationPool implements GenerationTransport {
         return { values: sent?.values ?? 0, keys: sent?.keys ?? 0 };
     }
 
+    /**
+     * How many kept results a host was asked to build again over the pool's life, because the host
+     * that kept them is gone.
+     */
+    public get keptResultsRebuilt(): number {
+        return this.rebuildsAsked;
+    }
+
     public get queued(): number {
         return this.fallback?.queued ?? Math.max(0, this.outstanding.size - this.capacity());
     }
@@ -193,6 +208,16 @@ export class HostedGenerationPool implements GenerationTransport {
                 }
             );
         });
+    }
+
+    /** Has the host let go of kept results that no later task will name. */
+    public forget(keys: readonly string[]): void {
+        if (this.fallback !== undefined) {
+            this.fallback.forget(keys);
+            return;
+        }
+        for (const key of keys) this.heldResults.delete(key);
+        this.post({ type: 'forget', keys });
     }
 
     /** Asks the host to drop the waiting tasks a predicate rejects. */
@@ -296,12 +321,52 @@ export class HostedGenerationPool implements GenerationTransport {
                 sent.values++;
             } else sent.keys++;
         }
-        const run = { type: 'run', id: entry.id, task: entry.task, priority: entry.priority } as const;
+        const { keptInput } = entry.task;
+        const missing = new Map<string, KeptResult>();
+        const task =
+            keptInput === undefined ? entry.task : { ...entry.task, keptInput: this.namedFor(keptInput, missing) };
+        this.rebuildsAsked += missing.size;
+        // The host keeps what it builds again unless nothing is left to let go of it, so the next
+        // task only names it.
+        for (const { key, forgotten } of missing.values()) if (forgotten !== true) this.heldResults.add(key);
+        const run = { type: 'run', id: entry.id, task, priority: entry.priority } as const;
         this.post(
-            encoded === undefined
-                ? run
-                : { ...run, task: { ...entry.task, input: encoded.input }, reusable: encoded.slots }
+            encoded === undefined ? run : { ...run, task: { ...task, input: encoded.input }, reusable: encoded.slots }
         );
+    }
+
+    /**
+     * A task's kept parts as this host needs them: by name where it holds the result, and with the
+     * task that builds it where it does not.
+     *
+     * Every name of a missing result carries the task, though several parts may name it. The host
+     * comes to them in the order of the parts, and a task may list a result before the ones that
+     * result was made from. They share one object, which the channel writes once.
+     *
+     * @param kept - The parts to name.
+     * @param missing - The results named with their task so far, by key.
+     */
+    private namedFor(kept: KeptInput, missing: Map<string, KeptResult>): KeptInput {
+        return mapKeptParts(kept, ({ result, ...part }) => ({ ...part, result: this.nameOf(result, missing) }));
+    }
+
+    private nameOf({ key, task, forgotten }: KeptResult, missing: Map<string, KeptResult>): KeptResult {
+        if (task === undefined || this.heldResults.has(key)) return { key };
+        const known = missing.get(key);
+        if (known !== undefined) return known;
+
+        const { keptInput, ...rest } = task;
+        const whole = {
+            key,
+            ...(forgotten === undefined ? {} : { forgotten }),
+            task: {
+                ...rest,
+                input: unwrapReusable(rest.input),
+                ...(keptInput === undefined ? {} : { keptInput: this.namedFor(keptInput, missing) })
+            }
+        };
+        missing.set(key, whole);
+        return whole;
     }
 
     private post(command: HostCommand): void {
@@ -343,6 +408,7 @@ export class HostedGenerationPool implements GenerationTransport {
             this.child = child;
             // A new host holds nothing yet.
             this.held.clear();
+            this.heldResults.clear();
             this.lowerPriority(child);
             let settled = false;
             child.on('message', (event: HostEvent) => {
@@ -400,10 +466,13 @@ export class HostedGenerationPool implements GenerationTransport {
     private settle(event: Extract<HostEvent, { type: 'result' }>): void {
         const entry = this.outstanding.get(event.id);
         if (entry === undefined) return;
-        if (!event.ok && event.error.name === 'ReusableMissError') {
-            // The record and the host disagree, which nothing should cause; starting the record over
-            // sends every value again, and the task with them.
+        if (!event.ok && event.error.name === 'ReusableMissError' && entry.missed !== true) {
+            // The host holds less than the record says, as when the run that was to build a result
+            // again failed there. Starting the record over sends this task again with every value and
+            // with the tasks that build its kept parts. A part missing even then has no such task.
+            entry.missed = true;
             this.held.clear();
+            this.heldResults.clear();
             entry.sentTo = undefined;
             this.send(entry);
             return;
@@ -423,8 +492,8 @@ export class HostedGenerationPool implements GenerationTransport {
                 turnaroundMs,
                 ...workerSampleFields(event.result.workerStats)
             });
-            // The host kept the result under this key before it posted it.
-            if (entry.task.keepResult !== undefined) this.held.put(entry.task.keepResult.key, true);
+            // The host kept the result under this key before it posted what the task asked for.
+            if (entry.task.keepResult !== undefined) this.heldResults.add(entry.task.keepResult.key);
             entry.resolve(event.result);
             return;
         }

@@ -1208,16 +1208,19 @@ describe('transfer', () => {
         expect(transferred.transferList).toContain(ids.buffer);
         expect(transferred.transferList).toContain(offsets.buffer);
         const delivered = structuredClone(transferred.payload, { transfer: [...transferred.transferList] });
-        const landed = GenerationRegion.adopt(delivered, {
+        const options = {
             seaLevel: 63,
             seed: SEED,
             blocks: createJavaBlockOracle(new Map()),
             biomeAt: () => 'minecraft:plains'
-        });
+        };
+        const landed = GenerationRegion.adopt(delivered, options);
 
-        expect(landed.biomeSection(0)).toBe(1);
-        expect(landed.biomeSection(1)).toEqual(nonuniform);
-        expect(landed.workerInput()).not.toHaveProperty('biomeSections');
+        // And on as read-only worker input: a merge takes a blended chunk's biomes from its tile.
+        for (const region of [landed, GenerationRegion.adopt(structuredClone(landed.workerInput()), options)]) {
+            expect(region.biomeSection(0)).toBe(1);
+            expect(region.biomeSection(1)).toEqual(nonuniform);
+        }
     });
 
     it('carries its biome cells through a transfer and as read-only worker input', () => {
