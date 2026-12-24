@@ -27,6 +27,8 @@ import { isRecord } from '@jsprismarine/entities';
 import type { ComponentStateRecord } from '@jsprismarine/entities/componentState';
 import { defineComponentState, stateField } from '@jsprismarine/entities/componentState';
 
+import type { ServerContent } from '../../content/ServerContent';
+import type { ContentBlockChunk } from '../../content/world/adapter';
 import type { StoredItemStack } from '../../inventory/persistence';
 import { isStoredItemStack, itemDropOf } from '../../inventory/persistence';
 import { DamageCause, damageCauseOf } from '../DamageCause';
@@ -65,14 +67,29 @@ const PLAYER_BODY_HEIGHT = 1.8;
 /** How far beyond its box an item looks for a hazard it rests against, such as a cactus's side. */
 const HAZARD_CONTACT = 0.001;
 
-/** The harm of the first hazard among the blocks a stack touches, which are listed from the feet up. */
-const hazardIn = (touched: readonly string[]): string | undefined => {
-    for (const block of touched) {
-        const harm = hazardOf(block);
-        if (harm !== undefined) return harm;
-    }
-    return undefined;
-};
+/** What a stack touches that sets it alight, puts it out or hurts it. */
+interface TouchedBlocks {
+    readonly water: boolean;
+    readonly lava: boolean;
+    readonly fire: boolean;
+    /** The harm of the first hazard it touches, looking from the feet up. */
+    readonly harm: DamageCause | undefined;
+}
+
+/**
+ * What a stack lying still was found to touch, with everything that finding rests on: where the
+ * stack lies, its box and its numbers, and the blocks of the one chunk around it.
+ */
+interface LyingStill {
+    readonly position: EntityPosition;
+    readonly width: number;
+    readonly height: number;
+    readonly tuning: ItemTuning;
+    readonly content: ServerContent;
+    readonly chunk: ContentBlockChunk;
+    readonly revision: number;
+    readonly touched: TouchedBlocks;
+}
 
 /**
  * How fast a stack stuck in a block is pushed out, in blocks a tick. Java's
@@ -144,7 +161,10 @@ const RESISTED_TAGS: Readonly<Record<string, string>> = {
 };
 
 /** A stack as component state holds it: a stored stack, as a plain record. */
-export const isStackState = (value: unknown): value is ComponentStateRecord => isStoredItemStack(value);
+type StackState = ComponentStateRecord & StoredItemStack;
+
+/** Whether an unknown value is a stack as component state holds it. */
+export const isStackState = (value: unknown): value is StackState => isStoredItemStack(value);
 
 /**
  * One dropped stack's state.
@@ -164,7 +184,7 @@ export const ITEM_STATE_FIELD = `component:${itemState.component}`;
  * @returns The stack, or undefined when the state holds none.
  */
 export const itemStackOfState = (state: unknown): StoredItemStack | undefined =>
-    itemState.is(state) && isStoredItemStack(state.stack) ? state.stack : undefined;
+    itemState.is(state) ? state.stack : undefined;
 
 /** What a dropped stack starts with or comes back from a save with. */
 export interface ItemStart {
@@ -275,47 +295,37 @@ export const itemTuningOf = (entity: DataEntity): ItemTuning => {
 /** Whether a data entity is a dropped stack this system runs. */
 export const isDroppedItem = (entity: DataEntity): boolean => entity.instance.hasComponent(ITEM_COMPONENT);
 
-/** A stored stack as a component state record. */
-export const stackRecord = (stack: StoredItemStack): ComponentStateRecord => ({
-    name: stack.name,
-    count: stack.count,
-    ...(stack.meta === undefined ? {} : { meta: stack.meta }),
-    ...(stack.damage === undefined ? {} : { damage: stack.damage }),
-    ...(stack.customName === undefined ? {} : { customName: stack.customName }),
-    ...(stack.lore === undefined ? {} : { lore: [...stack.lore] }),
-    ...(stack.enchantments === undefined ? {} : { enchantments: { ...stack.enchantments } }),
-    ...(stack.contents === undefined
-        ? {}
-        : { contents: stack.contents.map((slot) => (slot === null ? null : stackRecord(slot))) })
-});
+/** The records {@link stackRecord} built, none of which holds a field it would leave out. */
+const stackRecords = new WeakSet<StoredItemStack>();
 
-/** A state record for a stack and the rest of an item's state. */
-const stateRecord = (view: ItemView): Parameters<typeof writeState>[1] => ({
-    stack: stackRecord(view.stack),
-    age: view.age,
-    pickupDelay: view.pickupDelay
-});
+const isStackRecord = (stack: StoredItemStack): stack is StackState => stackRecords.has(stack);
 
-const writeState = (entity: DataEntity, state: NonNullable<ReturnType<typeof readState>>): void =>
-    entity.instance.componentState.set(itemState, state);
-
-const readState = (entity: DataEntity) => entity.instance.componentState.get(itemState);
+/** A stored stack as a component state record: the stack itself when it is one already. */
+export const stackRecord = (stack: StoredItemStack): StackState => {
+    // A stack that only grows older is written back every tick.
+    if (isStackRecord(stack)) return stack;
+    const record: StackState = {
+        name: stack.name,
+        count: stack.count,
+        ...(stack.meta === undefined ? {} : { meta: stack.meta }),
+        ...(stack.damage === undefined ? {} : { damage: stack.damage }),
+        ...(stack.customName === undefined ? {} : { customName: stack.customName }),
+        ...(stack.lore === undefined ? {} : { lore: [...stack.lore] }),
+        ...(stack.enchantments === undefined ? {} : { enchantments: { ...stack.enchantments } }),
+        ...(stack.contents === undefined
+            ? {}
+            : { contents: stack.contents.map((slot) => (slot === null ? null : stackRecord(slot))) })
+    };
+    stackRecords.add(record);
+    return record;
+};
 
 /**
  * A dropped stack's state, or undefined when the entity holds none, which is a stack nothing can
  * be made of.
  */
-export const itemViewOf = (entity: DataEntity): ItemView | undefined => {
-    const state = readState(entity);
-    if (state === undefined || !isStoredItemStack(state.stack)) return undefined;
-    return {
-        stack: state.stack,
-        age: state.age,
-        pickupDelay: state.pickupDelay
-    };
-};
+export const itemViewOf = (entity: DataEntity): ItemView | undefined => entity.instance.componentState.get(itemState);
 
-/** Replaces part of a dropped stack's state, through the one logged write. */
 /**
  * Whether two stacks are the same item with the same data, whatever their counts, so one may
  * draw the other in: Java's `ItemStack.isSameItemSameComponents`, as far as a stack carries. A
@@ -324,12 +334,16 @@ export const itemViewOf = (entity: DataEntity): ItemView | undefined => {
  * @javaSource ItemStack.isSameItemSameComponents
  */
 const sameItem = (left: StoredItemStack, right: StoredItemStack): boolean =>
-    sameDrop(itemDropOf({ ...left, count: 0 }), itemDropOf({ ...right, count: 0 }));
+    left.name === right.name && sameDrop(itemDropOf({ ...left, count: 0 }), itemDropOf({ ...right, count: 0 }));
 
-const updateView = (entity: DataEntity, view: ItemView, change: Partial<ItemView>): ItemView => {
-    const next: ItemView = { ...view, ...change };
-    writeState(entity, stateRecord(next));
-    return next;
+/** Replaces a dropped stack's state, through the one logged write. */
+const writeView = (entity: DataEntity, view: ItemView): ItemView => {
+    entity.instance.componentState.set(itemState, {
+        stack: stackRecord(view.stack),
+        age: view.age,
+        pickupDelay: view.pickupDelay
+    });
+    return view;
 };
 
 /**
@@ -338,14 +352,11 @@ const updateView = (entity: DataEntity, view: ItemView, change: Partial<ItemView
  */
 export const startItem = (entity: DataEntity, start: ItemStart): void => {
     const tuning = itemTuningOf(entity);
-    writeState(
-        entity,
-        stateRecord({
-            stack: start.stack,
-            age: start.age ?? 0,
-            pickupDelay: start.pickupDelay ?? (start.thrown === true ? tuning.thrownPickupDelay : tuning.pickupDelay)
-        })
-    );
+    writeView(entity, {
+        stack: start.stack,
+        age: start.age ?? 0,
+        pickupDelay: start.pickupDelay ?? (start.thrown === true ? tuning.thrownPickupDelay : tuning.pickupDelay)
+    });
     if (start.motion !== undefined) entity.body.velocity = start.motion;
     // Spawned where the stack lies, and reported above it, as BDS reports every item.
     if (start.reported === true) return;
@@ -384,6 +395,10 @@ export interface DroppedItemsHost {
      * @javaSee BlockBehaviour$BlockStateBase.getFluidState
      */
     fluidAt(position: EntityPosition): ItemFluid | null | undefined;
+    /** The one chunk every block within `reach` of a position lies in, as {@link chunkAround} finds it. */
+    chunkAround(position: EntityPosition, reach: number): ContentBlockChunk | undefined;
+    /** The content build the blocks' collision boxes come from. */
+    content(): ServerContent;
     /** The players of the dimension this tick, in the order the world holds them. */
     players(): readonly ItemTaker[];
     /** The lowest block y of the dimension. */
@@ -431,6 +446,9 @@ const squaredChange = (before: EntityPosition, after: EntityPosition): number =>
 
 /** The dropped stacks of one runtime, and the system that runs each of them once a tick. */
 export class DroppedItems {
+    /** The stacks found lying still, which {@link DroppedItems.update} neither moves nor looks around. */
+    private readonly lying = new WeakMap<DataEntity, LyingStill>();
+
     public constructor(private readonly host: DroppedItemsHost) {}
 
     /**
@@ -471,41 +489,91 @@ export class DroppedItems {
      */
     public update(entity: DataEntity): void {
         const tuning = itemTuningOf(entity);
-        let view = itemViewOf(entity);
-        if (view === undefined) {
+        const held = itemViewOf(entity);
+        if (held === undefined) {
             this.host.remove(entity.id, 'invalid_spawn_data');
             return;
         }
 
-        view = updateView(entity, view, {
-            age: view.age + 1,
-            pickupDelay: view.age + 1 >= tuning.despawnAge ? view.pickupDelay : Math.max(0, view.pickupDelay - 1)
+        const age = held.age + 1;
+        const despawns = age >= tuning.despawnAge;
+        const view = writeView(entity, {
+            stack: held.stack,
+            age,
+            pickupDelay: despawns ? held.pickupDelay : Math.max(0, held.pickupDelay - 1)
         });
-        if (view.age >= tuning.despawnAge) {
+        if (despawns) {
             this.host.remove(entity.id, 'despawn');
             return;
         }
 
-        const before = entity.body.velocity;
-        this.move(entity, tuning);
-        // Java's `ItemEntity.tick` has a stack whose speed changed sharply synced at once, so a
-        // client sees it land where it lands rather than at its next update interval.
-        if (squaredChange(before, entity.body.velocity) > SHARP_SPEED_CHANGE_SQUARED) entity.body.needsSync();
-        if (entity.position.y < this.host.minY() - VOID_DEPTH) {
+        const touched = this.lyingStill(entity, tuning) ?? this.moveOn(entity, tuning);
+        if (touched === undefined) {
             this.host.remove(entity.id, 'fell_out_of_world');
             return;
         }
-        const touched = this.touchedBlocks(entity, tuning);
         if (this.ignite(entity, touched) || this.burn(entity, view, touched)) {
             // Lava hisses as it takes a stack and fire does not, which is all a client hears of it.
             // @bdsSee burn-item-in-lava
             // @bdsSee burn-item-in-fire
-            if (touched.some((block) => liquidOf(block) === LAVA)) this.host.burnedAway?.(entity.id, entity.position);
+            if (touched.lava) this.host.burnedAway?.(entity.id, entity.position);
             return;
         }
         this.merge(entity, view, tuning);
         if (entity.removed !== undefined) return;
         this.pickUp(entity, tuning);
+    }
+
+    /**
+     * What a stack found lying still touches, or undefined for one that may move.
+     *
+     * Most stacks lie where they fell for the five minutes they last. One that had no speed and
+     * something under it stays there and touches the same blocks until it is moved or pushed, its
+     * box or its numbers change, or a block does: the chunk's block revision moves with every
+     * write in it, a chunk that left and came back is another object, and another content build
+     * may give the same blocks other shapes.
+     */
+    private lyingStill(entity: DataEntity, tuning: ItemTuning): TouchedBlocks | undefined {
+        const lying = this.lying.get(entity);
+        if (lying === undefined || lying.position !== entity.position || lying.tuning !== tuning) return undefined;
+        const { x, y, z } = entity.body.velocity;
+        if (x !== 0 || y !== 0 || z !== 0) return undefined;
+        const { width, height } = entity.facts.box;
+        if (lying.width !== width || lying.height !== height || lying.content !== this.host.content()) return undefined;
+        const chunk = this.host.chunkAround(entity.position, width / 2 + HAZARD_CONTACT);
+        return chunk === lying.chunk && chunk.getBlockRevision() === lying.revision ? lying.touched : undefined;
+    }
+
+    /**
+     * Moves a stack one tick and reads what it touches where it ends, which it keeps for
+     * {@link DroppedItems.lyingStill} when the stack had no speed and something under it.
+     * @returns Undefined for a stack that fell out of the world.
+     */
+    private moveOn(entity: DataEntity, tuning: ItemTuning): TouchedBlocks | undefined {
+        const before = entity.body.velocity;
+        const still = this.move(entity, tuning);
+        // Java's `ItemEntity.tick` has a stack whose speed changed sharply synced at once, so a
+        // client sees it land where it lands rather than at its next update interval.
+        if (squaredChange(before, entity.body.velocity) > SHARP_SPEED_CHANGE_SQUARED) entity.body.needsSync();
+        const { position } = entity;
+        if (position.y < this.host.minY() - VOID_DEPTH) return undefined;
+
+        const touched = this.touchedBlocks(entity, tuning);
+        const { width, height } = entity.facts.box;
+        // A stack over a chunk's edge has no one chunk whose writes tell when to look again.
+        const chunk = still ? this.host.chunkAround(position, width / 2 + HAZARD_CONTACT) : undefined;
+        if (chunk !== undefined)
+            this.lying.set(entity, {
+                position,
+                width,
+                height,
+                tuning,
+                content: this.host.content(),
+                chunk,
+                revision: chunk.getBlockRevision(),
+                touched
+            });
+        return touched;
     }
 
     /**
@@ -548,7 +616,7 @@ export class DroppedItems {
         const remaining = available - taken;
         if (remaining === 0) this.host.remove(id, 'picked_up');
         else {
-            updateView(entity, view, { stack: { ...view.stack, count: remaining } });
+            writeView(entity, { ...view, stack: { ...view.stack, count: remaining } });
             this.host.stackChanged(id, remaining);
         }
         return { ...view.stack, count: taken };
@@ -570,10 +638,11 @@ export class DroppedItems {
      * writes nothing either. An item at rest in water or lava still takes fluid movement, so a
      * stack on the floor of a pool rises.
      *
+     * @returns Whether the item is at rest: it has no speed and something holds it up.
      * @javaSource ItemEntity.tick
      * @javaSource Entity.move
      */
-    private move(entity: DataEntity, tuning: ItemTuning): void {
+    private move(entity: DataEntity, tuning: ItemTuning): boolean {
         const position = entity.position;
         const motion = entity.body.velocity;
         const { width, height } = entity.facts.box;
@@ -586,10 +655,10 @@ export class DroppedItems {
         const bounds = boxAt(position.x, feet, position.z);
 
         const stuck = boundsHitSolid(bounds, this.cellShape);
-        if (stuck === undefined) return;
+        if (stuck === undefined) return false;
 
         const fluid = this.fluidMotion(bounds);
-        if (fluid === undefined) return;
+        if (fluid === undefined) return false;
         const floating = fluid !== null;
 
         // Fluid movement or gravity runs before a stuck stack is pushed out, so a waterlogged
@@ -610,30 +679,30 @@ export class DroppedItems {
                 { x: position.x, y: feet + height / 2, z: position.z },
                 { x: motionX, y: motionY, z: motionZ }
             );
-            return;
+            return false;
         }
 
         if (!floating && motion.x === 0 && motion.y === 0 && motion.z === 0) {
             const probe = -tuning.groundProbe;
             const below = sweepAxis(bounds, 'y', probe, this.cellShape);
-            if (below !== feet + probe) return;
+            if (below !== feet + probe) return below !== undefined;
         }
 
         const nextFeet = sweepAxis(bounds, 'y', motionY, this.cellShape);
-        if (nextFeet === undefined) return;
+        if (nextFeet === undefined) return false;
         const blockedY = nextFeet !== feet + motionY;
         const landed = blockedY && motionY < 0;
         if (blockedY) motionY = 0;
 
         const minX = sweepAxis(boxAt(position.x, nextFeet, position.z), 'x', motionX, this.cellShape);
-        if (minX === undefined) return;
+        if (minX === undefined) return false;
         let x = position.x + motionX;
         if (minX !== bounds.min.x + motionX) {
             x = minX + half;
             motionX = 0;
         }
         const minZ = sweepAxis(boxAt(x, nextFeet, position.z), 'z', motionZ, this.cellShape);
-        if (minZ === undefined) return;
+        if (minZ === undefined) return false;
         let z = position.z + motionZ;
         if (minZ !== bounds.min.z + motionZ) {
             z = minZ + half;
@@ -648,8 +717,8 @@ export class DroppedItems {
         entity.body.velocity = { x: motionX, y: motionY * tuning.airDrag, z: motionZ };
 
         const next = { x, y: nextFeet + tuning.positionOffset, z };
-        if (next.x === position.x && next.y === position.y && next.z === position.z) return;
-        entity.position = next;
+        if (next.x !== position.x || next.y !== position.y || next.z !== position.z) entity.position = next;
+        return false;
     }
 
     /**
@@ -770,10 +839,9 @@ export class DroppedItems {
      * damage a player standing in the same block takes.
      * @returns Whether the stack burned away.
      */
-    private burn(entity: DataEntity, view: ItemView, touched: readonly string[]): boolean {
-        if (this.host.gameTime() % HAZARD_INTERVAL !== 0) return false;
-        const cause = hazardIn(touched);
-        if (cause === undefined) return false;
+    private burn(entity: DataEntity, view: ItemView, touched: TouchedBlocks): boolean {
+        const cause = touched.harm;
+        if (cause === undefined || this.host.gameTime() % HAZARD_INTERVAL !== 0) return false;
         const damage = HAZARD_DAMAGE[cause];
         if (damage === undefined || view.stack.count <= 0) return false;
         this.hurt(entity, damage, cause);
@@ -790,13 +858,11 @@ export class DroppedItems {
      * @javaSee Entity.lavaIgnite
      * @javaSee BaseFireBlock.fireIgnite
      */
-    private ignite(entity: DataEntity, touched: readonly string[]): boolean {
+    private ignite(entity: DataEntity, touched: TouchedBlocks): boolean {
         const { body } = entity;
-        if (this.resistsDamage(entity, DamageCause.Fire)) {
-            body.fireTicks = 0;
-            return false;
-        }
-        if (touched.some((block) => liquidOf(block) === WATER)) {
+        // A stack that does not burn, away from lava and fire, has nothing to light or to put out.
+        if (body.fireTicks === 0 && !touched.lava && !touched.fire) return false;
+        if (touched.water || this.resistsDamage(entity, DamageCause.Fire)) {
             body.fireTicks = 0;
             return false;
         }
@@ -805,28 +871,32 @@ export class DroppedItems {
             if (entity.removed !== undefined) return true;
             body.fireTicks -= 1;
         }
-        body.fireTicks = igniteByContact(
-            body.fireTicks,
-            touched.some((block) => liquidOf(block) === LAVA),
-            touched.some((block) => block in FIRE_BLOCK_DAMAGE)
-        );
+        body.fireTicks = igniteByContact(body.fireTicks, touched.lava, touched.fire);
         return false;
     }
 
-    /** The blocks the stack's box touches, from the feet up. */
-    private touchedBlocks(entity: DataEntity, tuning: ItemTuning): string[] {
+    /** Reads the blocks the stack's box touches. */
+    private touchedBlocks(entity: DataEntity, tuning: ItemTuning): TouchedBlocks {
         const { x, z } = entity.position;
         const feet = entity.position.y - tuning.positionOffset;
         const half = entity.facts.box.width / 2 + HAZARD_CONTACT;
         const top = feet + entity.facts.box.height;
-        const touched: string[] = [];
+        let water = false;
+        let lava = false;
+        let fire = false;
+        let harm: DamageCause | undefined;
         for (let y = Math.floor(feet - HAZARD_CONTACT); y <= Math.floor(top); y += 1)
             for (let bx = Math.floor(x - half); bx <= Math.floor(x + half); bx += 1)
                 for (let bz = Math.floor(z - half); bz <= Math.floor(z + half); bz += 1) {
                     const block = this.host.blockAt({ x: bx, y, z: bz });
-                    if (block !== undefined) touched.push(block);
+                    if (block === undefined) continue;
+                    const liquid = liquidOf(block);
+                    water ||= liquid === WATER;
+                    lava ||= liquid === LAVA;
+                    fire ||= block in FIRE_BLOCK_DAMAGE;
+                    harm ??= hazardOf(block);
                 }
-        return touched;
+        return { water, lava, fire, harm };
     }
 
     /**
@@ -846,8 +916,8 @@ export class DroppedItems {
      */
     private merge(entity: DataEntity, start: ItemView, tuning: ItemTuning): void {
         let view = start;
-        if (view.stack.count >= this.maxCountOf(view.stack)) return;
         const max = this.maxCountOf(view.stack);
+        if (view.stack.count >= max) return;
         const { x, y, z } = entity.position;
         // Every stack has the item's box, so a neighbor's center is less than a box width plus the
         // range away along x and z, and less than a box height up or down: the two boxes'
@@ -858,19 +928,19 @@ export class DroppedItems {
         // The index answers within a circle, which must take in the corners of the square.
         for (const other of this.host.itemsWithin(x, z, reach * Math.SQRT2)) {
             if (other === entity || other.removed !== undefined || other.id < entity.id) continue;
-            const theirs = itemViewOf(other);
-            if (theirs === undefined) continue;
-            if (!sameItem(theirs.stack, view.stack)) continue;
             const at = other.position;
             if (Math.abs(at.x - x) >= reach || Math.abs(at.z - z) >= reach || Math.abs(at.y - y) >= height) continue;
-            if (view.stack.count + theirs.stack.count > max) continue;
+            const theirs = itemViewOf(other);
+            if (theirs === undefined || view.stack.count + theirs.stack.count > max) continue;
+            // Last, since it compares everything the two stacks carry.
+            if (!sameItem(theirs.stack, view.stack)) continue;
 
             // Java's `ItemEntity.merge`: the longer pickup delay and the younger age, so a stack
             // thrown a moment ago is not handed over at once, nor despawned with an old one.
-            view = updateView(entity, view, {
+            view = writeView(entity, {
                 stack: { ...view.stack, count: view.stack.count + theirs.stack.count },
-                pickupDelay: Math.max(view.pickupDelay, theirs.pickupDelay),
-                age: Math.min(view.age, theirs.age)
+                age: Math.min(view.age, theirs.age),
+                pickupDelay: Math.max(view.pickupDelay, theirs.pickupDelay)
             });
             this.host.remove(other.id, 'merged');
             this.host.stackChanged(entity.id, view.stack.count);
@@ -896,7 +966,7 @@ export class DroppedItems {
                 this.host.remove(entity.id, 'picked_up');
                 return;
             }
-            view = updateView(entity, view, { stack: { ...view.stack, count: left } });
+            view = writeView(entity, { ...view, stack: { ...view.stack, count: left } });
             this.host.stackChanged(entity.id, left);
         }
     }
@@ -906,12 +976,15 @@ export class DroppedItems {
      * stack lies beside the body, and only what lies beyond it counts.
      */
     private reaches(entity: DataEntity, player: ItemTaker, tuning: ItemTuning): boolean {
-        const { x, z } = entity.position;
+        const dx = entity.position.x - player.position.x;
+        const dz = entity.position.z - player.position.z;
+        // Out of reach along one axis is out of reach, which nearly every stack is of every player.
+        if (Math.abs(dx) > tuning.pickupRange || Math.abs(dz) > tuning.pickupRange) return false;
         const lying = entity.position.y - tuning.positionOffset;
         const feet = player.position.y;
         const head = feet + PLAYER_BODY_HEIGHT;
         const dy = lying < feet ? feet - lying : Math.max(0, lying - head);
-        return Math.hypot(x - player.position.x, dy, z - player.position.z) <= tuning.pickupRange;
+        return Math.hypot(dx, dy, dz) <= tuning.pickupRange;
     }
 
     private maxCountOf(stack: StoredItemStack): number {
