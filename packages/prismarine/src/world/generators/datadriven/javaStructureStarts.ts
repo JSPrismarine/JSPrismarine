@@ -599,6 +599,32 @@ export class StructureStartSource {
         const cached = this.startsByChunk.get(key);
         if (cached !== undefined) return cached;
 
+        const found = this.startsReaching(this.sets, chunkX, chunkZ);
+        if (this.startsByChunk.size >= CACHE_LIMIT) this.startsByChunk.clear();
+        this.startsByChunk.set(key, found);
+        return found;
+    }
+
+    /**
+     * Every start of one structure whose pieces reach into a chunk.
+     *
+     * Only the sets that offer the structure are laid out. The chunk may have come from disk, and
+     * then no start around it is known yet: {@link startsFor} would assemble every village and
+     * trial chamber in the window, on the thread that asks, for a question about a monument.
+     */
+    public startsOf(structure: string, chunkX: number, chunkZ: number): readonly StructureStart[] {
+        const starts =
+            this.startsByChunk.get(`${chunkX},${chunkZ}`) ??
+            this.startsReaching(
+                this.sets.filter(({ set }) => set.structures.some((entry) => entry.structure === structure)),
+                chunkX,
+                chunkZ
+            );
+        return starts.filter((start) => start.structure === structure);
+    }
+
+    /** The starts of some sets whose boxes touch a chunk, in the order of the sets. */
+    private startsReaching(sets: readonly NamedStructureSet[], chunkX: number, chunkZ: number): StructureStart[] {
         const range = {
             minChunkX: chunkX - REFERENCE_RADIUS,
             minChunkZ: chunkZ - REFERENCE_RADIUS,
@@ -607,15 +633,12 @@ export class StructureStartSource {
         };
 
         const found: StructureStart[] = [];
-        for (const named of this.sets) {
+        for (const named of sets) {
             for (const candidate of this.candidates.in(named.set.placement, range)) {
                 const start = this.startAt(named, candidate.x, candidate.z);
                 if (start !== null && boxTouchesChunk(start.boundingBox, chunkX, chunkZ)) found.push(start);
             }
         }
-
-        if (this.startsByChunk.size >= CACHE_LIMIT) this.startsByChunk.clear();
-        this.startsByChunk.set(key, found);
         return found;
     }
 

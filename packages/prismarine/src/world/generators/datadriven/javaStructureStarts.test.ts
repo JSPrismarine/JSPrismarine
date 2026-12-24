@@ -245,6 +245,56 @@ describe('StructureStartSource', () => {
         expect(assemblies).toBe(expected.length);
     });
 
+    it('answers the starts of one structure from the sets that offer it, laying out no other set', () => {
+        const offering = (salt: number, ...structures: string[]) => ({
+            placement: { type: 'minecraft:random_spread', spacing: SPACING, separation: 1, salt },
+            structures: structures.map((structure) => ({ structure, weight: 1 }))
+        });
+        const built = new Set<string>();
+        const make = () =>
+            new StructureStartSource({
+                seed: SEED,
+                registries: {
+                    ...registriesOf([HERE], {
+                        'test:mixed': offering(9, 'test:hut', 'test:tower'),
+                        'test:towers': offering(11, 'test:tower')
+                    }),
+                    structures: new Map<string, unknown>(
+                        ['test:hut', 'test:tower'].map((id) => [id, { type: 'test:hut', biomes: [HERE] }])
+                    )
+                },
+                level,
+                templates,
+                isPossibleBiome: (biome) => biome === HERE,
+                builders: new Map<string, StructureBuilder>([['test:hut', hutBuilder]]),
+                onBuildStart: (set) => built.add(set)
+            });
+        const positionsOf = (starts: readonly { set: string; structure: string; chunkX: number; chunkZ: number }[]) =>
+            starts.map(({ set, structure, chunkX, chunkZ }) => ({ set, structure, chunkX, chunkZ }));
+
+        const whole = make();
+        const expected: ReturnType<typeof positionsOf>[] = [];
+        for (let x = 0; x < 16; x++)
+            for (let z = 0; z < 16; z++)
+                expected.push(positionsOf(whole.startsFor(x, z).filter((start) => start.structure === 'test:hut')));
+        expect(new Set(expected.flat().map(({ set }) => set))).toEqual(new Set(['test:huts', 'test:mixed']));
+
+        built.clear();
+        const source = make();
+        // The second pass reads the lists `startsFor` keeps for chunks this source was asked about.
+        for (const known of [false, true]) {
+            const found: ReturnType<typeof positionsOf>[] = [];
+            for (let x = 0; x < 16; x++)
+                for (let z = 0; z < 16; z++) {
+                    if (known) source.startsFor(x, z);
+                    found.push(positionsOf(source.startsOf('test:hut', x, z)));
+                }
+            expect(found).toEqual(expected);
+            if (!known) expect(built).toEqual(new Set(['test:huts', 'test:mixed']));
+        }
+        expect(source.startsOf('test:palace', 0, 0)).toEqual([]);
+    });
+
     it('reports each worker-local start-cache miss, including starts rejected by the biome', () => {
         const builds: Array<{ set: string; chunkX: number; chunkZ: number }> = [];
         const source = new StructureStartSource({

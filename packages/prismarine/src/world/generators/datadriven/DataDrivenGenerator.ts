@@ -2042,15 +2042,19 @@ export class DataDrivenGenerator implements Generator {
         const overrides = this.structureSpawnOverrides.get(identifier);
         if (overrides === undefined) return undefined;
 
-        const starts = this.structureStartsAt(Math.floor(at.x / 16), Math.floor(at.z / 16), seed, key);
-        return starts.some((start) =>
-            overrides.some(
-                (override) =>
-                    override.structure === start.structure &&
-                    (override.boundingBox === 'full'
+        const structures = this.pipelineFor(key, seed).structures;
+        if (structures === undefined) return false;
+
+        const chunkX = Math.floor(at.x / 16);
+        const chunkZ = Math.floor(at.z / 16);
+        return overrides.some(({ structure, boundingBox }) =>
+            structures
+                .startsOf(structure, chunkX, chunkZ)
+                .some((start) =>
+                    boundingBox === 'full'
                         ? boxContains(start.boundingBox, at)
-                        : start.pieces.some((piece) => boxContains(piece.boundingBox, at)))
-            )
+                        : start.pieces.some((piece) => boxContains(piece.boundingBox, at))
+                )
         );
     }
 

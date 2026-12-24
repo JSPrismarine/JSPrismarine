@@ -368,20 +368,26 @@ describe.skipIf(!enabled)('the structures the data-driven overworld generates', 
         CHUNK_TIMEOUT
     );
 
+    /** A block in the middle of the seeded ocean monument's box, and one just outside of it. */
+    const aroundMonument = () => {
+        const monument = generator
+            .structureStartsAt(MONUMENT_CHUNK.x, MONUMENT_CHUNK.z, SEED)
+            .find((start) => start.structure === 'minecraft:monument');
+        if (monument === undefined) throw new Error('the seeded ocean monument did not start');
+
+        const { minX, minY, minZ, maxX, maxY, maxZ } = monument.boundingBox;
+        const inside = {
+            x: Math.floor((minX + maxX) / 2),
+            y: Math.floor((minY + maxY) / 2),
+            z: Math.floor((minZ + maxZ) / 2)
+        };
+        return { inside, outside: { ...inside, x: minX - 1 } };
+    };
+
     it(
         'maps Java structure-only entity IDs before checking override bounds',
         () => {
-            const monument = generator
-                .structureStartsAt(MONUMENT_CHUNK.x, MONUMENT_CHUNK.z, SEED)
-                .find((start) => start.structure === 'minecraft:monument');
-            if (monument === undefined) throw new Error('the seeded ocean monument did not start');
-
-            const inside = {
-                x: Math.floor((monument.boundingBox.minX + monument.boundingBox.maxX) / 2),
-                y: Math.floor((monument.boundingBox.minY + monument.boundingBox.maxY) / 2),
-                z: Math.floor((monument.boundingBox.minZ + monument.boundingBox.maxZ) / 2)
-            };
-            const outside = { ...inside, x: monument.boundingBox.minX - 1 };
+            const { inside, outside } = aroundMonument();
 
             expect(generator.structureSpawnOverrideAt('minecraft:guardian', inside, SEED)).toBe(true);
             expect(generator.structureSpawnOverrideAt('minecraft:guardian', outside, SEED)).toBe(false);
@@ -391,20 +397,24 @@ describe.skipIf(!enabled)('the structures the data-driven overworld generates', 
         CHUNK_TIMEOUT
     );
 
+    it('lays out no other structure to answer a spawn override around a chunk it did not generate', () => {
+        const { inside, outside } = aroundMonument();
+        const built = new Set<string>();
+        const fresh = new DataDrivenGenerator({
+            registries,
+            templates: findJavaTemplateSource(cacheRoot(), registries.processorLists),
+            onStructureStartBuild: (set) => built.add(set)
+        });
+
+        expect(fresh.structureSpawnOverrideAt('minecraft:guardian', inside, SEED)).toBe(true);
+        expect(fresh.structureSpawnOverrideAt('minecraft:guardian', outside, SEED)).toBe(false);
+        expect(built).toEqual(new Set(['minecraft:ocean_monuments']));
+    });
+
     it(
         'forwards guardian spawn overrides through the generator the Overworld stem builds',
         () => {
-            const monument = generator
-                .structureStartsAt(MONUMENT_CHUNK.x, MONUMENT_CHUNK.z, SEED)
-                .find((start) => start.structure === 'minecraft:monument');
-            if (monument === undefined) throw new Error('the seeded ocean monument did not start');
-
-            const inside = {
-                x: Math.floor((monument.boundingBox.minX + monument.boundingBox.maxX) / 2),
-                y: Math.floor((monument.boundingBox.minY + monument.boundingBox.maxY) / 2),
-                z: Math.floor((monument.boundingBox.minZ + monument.boundingBox.maxZ) / 2)
-            };
-            const outside = { ...inside, x: monument.boundingBox.minX - 1 };
+            const { inside, outside } = aroundMonument();
             const overworld: Generator = new GeneratorFactories().build({
                 stem: OVERWORLD_NOISE_STEM,
                 dimension: Dimensions.Overworld,
@@ -645,6 +655,35 @@ describe.skipIf(!enabled)('the structures the data-driven overworld generates', 
             },
             CHUNK_TIMEOUT
         );
+
+        it("lets the fortress's own mobs spawn inside its pieces and nowhere else in its box", () => {
+            const fortress = generator
+                .structureStartsAt(FORTRESS_CHUNK.x, FORTRESS_CHUNK.z, SEED, NETHER_STEM)
+                .find((start) => start.structure === 'minecraft:fortress');
+            if (fortress === undefined) throw new Error('the seeded nether fortress did not start');
+
+            const { minX, minZ, maxX, maxZ } = fortress.boundingBox;
+            const y = fortress.pieces[0]!.boundingBox.minY + 1;
+            const nether = generator.forStem(NETHER_STEM);
+            const found = { pieces: 0, gaps: 0 };
+            for (let x = minX; x <= maxX; x += 5) {
+                for (let z = minZ; z <= maxZ; z += 5) {
+                    const inPiece = fortress.pieces.some(
+                        ({ boundingBox: box }) =>
+                            x >= box.minX &&
+                            x <= box.maxX &&
+                            y >= box.minY &&
+                            y <= box.maxY &&
+                            z >= box.minZ &&
+                            z <= box.maxZ
+                    );
+                    expect(nether.structureSpawnOverrideAt?.('minecraft:blaze', { x, y, z }, SEED)).toBe(inPiece);
+                    found[inPiece ? 'pieces' : 'gaps']++;
+                }
+            }
+            expect(found.pieces).toBeGreaterThan(0);
+            expect(found.gaps).toBeGreaterThan(0);
+        });
 
         it(
             'writes nether bricks and a chest on the nether bridge loot table into a castle chunk',
