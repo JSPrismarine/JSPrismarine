@@ -11,14 +11,7 @@ import { isJavaOnlyGameRule, toNetworkGameRule } from '../world/GameRuleManager'
 import { Position } from '../world/Position';
 import { bedrockMobEffectId } from '../entity/StatusEffect';
 import { statusEffectPacket } from './replica/firstSight';
-import {
-    effectiveViewDistance,
-    isInView,
-    SOUND_RADIUS,
-    toChunk,
-    VIEW_MARGIN_CHUNKS,
-    WORLD_EVENT_RADIUS
-} from '../world/Proximity';
+import { isInView, SOUND_RADIUS, toChunk, WORLD_EVENT_RADIUS } from '../world/Proximity';
 import type { AudienceOptions, World } from '../world/World';
 import type { WorldChangeSink } from '../world/WorldChangeSink';
 import type { EntityId } from '../world/changelog/ChangeEntry';
@@ -132,10 +125,30 @@ interface BlockChange {
     layer: 0 | 1;
 }
 
-/** A packet grouped for the wire, with a stable identity for this flush's encoding cache. */
-interface BlockPacket {
-    readonly key: string;
+/**
+ * What a tick changed in one sub chunk. Its blocks share a column, so a viewer is told about all
+ * of them or none.
+ */
+interface SubChunkChanges {
+    readonly first: BlockChange;
+    /** Every change, {@link first} included, in the order made. */
+    readonly changes: BlockChange[];
+}
+
+/** A block packet as one codec writes it. */
+interface EncodedBlockPacket {
     readonly packet: NetworkPacket<unknown>;
+    readonly buffer: Buffer;
+}
+
+/** The viewers one batch of block changes serves. */
+interface BlockAudience {
+    readonly codec: ProtocolCodec;
+    readonly compressionAlgorithm: ClientConnection['compressionAlgorithm'];
+    readonly compressionThreshold: number;
+    /** What they see of the tick's changes. */
+    readonly subChunks: readonly SubChunkChanges[];
+    readonly sessions: PlayerSession[];
 }
 
 /** Builds the actor pose packet once, before the move is fanned out to tracking sessions. */
@@ -205,10 +218,6 @@ const subChunkOrigin = (position: Vector3): BlockPos =>
         toChunk(position.getZ()) * SUB_CHUNK_SIZE
     );
 
-/** Identifies a change including the fixed flags carried by its wire packet. */
-const blockChangeKey = ({ position, blockRuntimeId, layer }: BlockChange): string =>
-    `${position.getX()},${position.getY()},${position.getZ()},${blockRuntimeId >>> 0},${BLOCK_UPDATE_FLAGS},${layer}`;
-
 /** One change as an entry of a sub chunk's batch, whichever layer it lists the change under. */
 /**
  * The `Sync Message - Entity Unique ID` of a change no actor syncs: -1 as the unsigned field
@@ -248,6 +257,49 @@ const updateBlockPacket = (
     packet.layer = layer === 1 ? UpdateBlockLayerType.Liquid : UpdateBlockLayerType.Normal;
     return packet;
 };
+
+/**
+ * Groups a tick's changes by sub chunk, in the order the tick first changed each.
+ *
+ * Grouping reorders changes across sub chunks. Nothing reads that order: the pending map
+ * is keyed by position, so each position appears once and the result is the same whichever
+ * sub chunk lands first.
+ */
+const bySubChunk = (changes: readonly BlockChange[]): readonly SubChunkChanges[] => {
+    const subChunks = new Map<string, SubChunkChanges>();
+    for (const change of changes) {
+        const key = subChunkKey(change.position);
+        const subChunk = subChunks.get(key);
+        if (subChunk === undefined) subChunks.set(key, { first: change, changes: [change] });
+        else subChunk.changes.push(change);
+    }
+    return [...subChunks.values()];
+};
+
+/**
+ * The Protocol packet for what a tick changed in one sub chunk.
+ *
+ * An `UpdateSubChunkBlocksPacket` for more than one block, which is the packet the protocol has
+ * for exactly this and what keeps a `/fill` from becoming twenty thousand packets in one batch -
+ * a batch that size disconnects a real client. One change keeps its `UpdateBlockPacket`, which is
+ * the shorter of the two for a single block and what a placement or a break sends.
+ * @param subChunk - The changes to put in the packet.
+ * @param toClient - The id the viewers' release writes for each world id.
+ */
+const blockPacket = (
+    { first, changes }: SubChunkChanges,
+    toClient: (runtimeId: number) => number
+): NetworkPacket<unknown> =>
+    changes.length === 1
+        ? updateBlockPacket(first, toClient)
+        : new UpdateSubChunkBlocksPacket({
+              subChunkBlockPosition: subChunkOrigin(first.position),
+              blocksChanged: {
+                  standards: changes.filter(({ layer }) => layer === 0).map(subChunkBlockInfo(toClient)),
+                  // The second layer, the water a waterlogged block holds.
+                  extras: changes.filter(({ layer }) => layer === 1).map(subChunkBlockInfo(toClient))
+              }
+          });
 
 /** A Bedrock move as the plain data another edition's presenter reads. */
 const shownMoveOf = (packet: MoveActorAbsolutePacket): ShownEntityMove => ({
@@ -617,6 +669,7 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         const config = this.server.getConfig();
         const fullFlushFragments = config.getPacketFullFlushFragments?.() ?? false;
         const fragmentCache = fullFlushFragments ? new FullFlushFragmentCache() : undefined;
+        const subChunks = bySubChunk(changes);
 
         // With proximity off every client is told about everything, so the bytes are identical and
         // one compression per protocol version serves every client who speaks it.
@@ -634,7 +687,7 @@ export class NetworkWorldReplicator implements WorldChangeSink {
             const broadcasts = [...byTranslation].map(([translation, connections]) =>
                 broadcastSharedBatches(
                     connections,
-                    this.blockPackets(changes, translation.toClient).map(({ packet }) => packet),
+                    subChunks.map((subChunk) => blockPacket(subChunk, translation.toClient)),
                     this.server.getConfig().getPacketCompressionLevel(),
                     (error) => this.server.getLogger().error(error),
                     // The configured threshold was already negotiated per connection; leave the override unset.
@@ -646,131 +699,86 @@ export class NetworkWorldReplicator implements WorldChangeSink {
             return;
         }
 
-        const changesByChunk = new Map<string, { readonly order: number; readonly change: BlockChange }[]>();
-        for (const [order, change] of changes.entries()) {
-            const chunkX = toChunk(change.position.getX());
-            const chunkZ = toChunk(change.position.getZ());
-            const key = `${chunkX},${chunkZ}`;
-            const bucket = changesByChunk.get(key);
-            const entry = { order, change };
-            if (bucket === undefined) changesByChunk.set(key, [entry]);
-            else bucket.push(entry);
-        }
-
-        const groupsByCodec = new Map<
-            ProtocolCodec,
-            Map<
-                string,
-                {
-                    readonly indices: number[];
-                    readonly sessions: PlayerSession[];
-                    readonly compressionAlgorithm: ClientConnection['compressionAlgorithm'];
-                    readonly compressionThreshold: number;
-                }
-            >
-        >();
+        const audiences: BlockAudience[] = [];
         for (const session of viewers) {
             const viewer = session.getViewPosition();
             const viewDistance = session.getViewDistance();
-            const centerX = toChunk(viewer.getX());
-            const centerZ = toChunk(viewer.getZ());
-            const reach = effectiveViewDistance(viewDistance) + VIEW_MARGIN_CHUNKS;
-            const bucketRadius = Math.ceil(reach);
-            const reachSquared = reach * reach;
-            const visible: { readonly order: number; readonly change: BlockChange }[] = [];
-
-            for (let offsetX = -bucketRadius; offsetX <= bucketRadius; offsetX++) {
-                for (let offsetZ = -bucketRadius; offsetZ <= bucketRadius; offsetZ++) {
-                    if (offsetX * offsetX + offsetZ * offsetZ > reachSquared) continue;
-                    const bucket = changesByChunk.get(`${centerX + offsetX},${centerZ + offsetZ}`);
-                    if (bucket === undefined) continue;
-
-                    for (const entry of bucket) {
-                        if (isInView({ event: entry.change.position, viewer, viewDistance })) visible.push(entry);
-                    }
-                }
-            }
-
+            const visible = subChunks.filter(({ first }) => isInView({ event: first.position, viewer, viewDistance }));
             if (visible.length === 0) continue;
-            visible.sort((left, right) => left.order - right.order);
 
-            const indices = visible.map(({ order }) => order);
-            const connection = session.getConnection();
-            const codec = connection.codec;
-            let groups = groupsByCodec.get(codec);
-            if (groups === undefined) {
-                groups = new Map();
-                groupsByCodec.set(codec, groups);
-            }
-
-            // Compression settings are negotiated per connection, so equal visibility sets
-            // only share a frame when their algorithm and threshold also match.
-            const signature = `${connection.compressionAlgorithm}:${connection.compressionThreshold}:${indices.join(',')}`;
-            const group = groups.get(signature);
-            if (group === undefined)
-                groups.set(signature, {
-                    indices,
-                    sessions: [session],
-                    compressionAlgorithm: connection.compressionAlgorithm,
-                    compressionThreshold: connection.compressionThreshold
+            // Compression settings are negotiated per connection, so viewers of the same sub chunks
+            // only share a batch when their algorithm and threshold also match.
+            const { codec, compressionAlgorithm, compressionThreshold } = session.getConnection();
+            const audience = audiences.find(
+                (candidate) =>
+                    candidate.codec === codec &&
+                    candidate.compressionAlgorithm === compressionAlgorithm &&
+                    candidate.compressionThreshold === compressionThreshold &&
+                    candidate.subChunks.length === visible.length &&
+                    candidate.subChunks.every((subChunk, index) => subChunk === visible[index])
+            );
+            if (audience === undefined)
+                audiences.push({
+                    codec,
+                    compressionAlgorithm,
+                    compressionThreshold,
+                    subChunks: visible,
+                    sessions: [session]
                 });
-            else group.sessions.push(session);
+            else audience.sessions.push(session);
         }
 
         const compressionLevel = this.server.getConfig().getPacketCompressionLevel();
         const sends: Promise<void>[] = [];
-
-        for (const [codec, groups] of groupsByCodec) {
-            const { toClient } = blockTranslationFor(codec.protocolVersion);
-            const encodedPackets = new Map<string, { packet: NetworkPacket<unknown>; buffer: Buffer }>();
-            for (const group of groups.values()) {
-                const visibleChanges = group.indices.map((index) => {
-                    const change = changes[index];
-                    if (change === undefined) throw new PrismarineNetworkErrors.MissingBlockChange({ index });
-                    return change;
-                });
-                // Viewers can see different sets of chunks while sharing some of them. Cache
-                // each complete wire packet so those shared subchunks are encoded once without
-                // changing aggregation, visibility, or the per-viewer packet stream.
-                const packets: NetworkPacket<unknown>[] = [];
-                const buffers: Buffer[] = [];
-                for (const { key, packet } of this.blockPackets(visibleChanges, toClient)) {
-                    let encoded = encodedPackets.get(key);
-                    if (encoded === undefined) {
-                        const prepared = encodePacketsForCodec([packet], codec);
-                        const preparedPacket = prepared.packets[0];
-                        const buffer = prepared.buffers[0];
-                        if (preparedPacket === undefined || buffer === undefined)
-                            throw new PrismarineNetworkErrors.MissingEncodedBlockPacket();
-                        encoded = { packet: preparedPacket, buffer };
-                        encodedPackets.set(key, encoded);
-                    }
-                    packets.push(encoded.packet);
-                    buffers.push(encoded.buffer);
+        // Audiences can see different sets of sub chunks while sharing some of them. Each packet is
+        // encoded once per codec without changing aggregation, visibility, or the per-viewer
+        // packet stream.
+        const encodedByCodec = new Map<ProtocolCodec, Map<SubChunkChanges, EncodedBlockPacket>>();
+        for (const { codec, compressionAlgorithm, compressionThreshold, subChunks: visible, sessions } of audiences) {
+            let encodedPackets = encodedByCodec.get(codec);
+            if (encodedPackets === undefined) {
+                encodedPackets = new Map();
+                encodedByCodec.set(codec, encodedPackets);
+            }
+            const packets: NetworkPacket<unknown>[] = [];
+            const buffers: Buffer[] = [];
+            for (const subChunk of visible) {
+                let encoded = encodedPackets.get(subChunk);
+                if (encoded === undefined) {
+                    const { toClient } = blockTranslationFor(codec.protocolVersion);
+                    const prepared = encodePacketsForCodec([blockPacket(subChunk, toClient)], codec);
+                    const packet = prepared.packets[0];
+                    const buffer = prepared.buffers[0];
+                    if (packet === undefined || buffer === undefined)
+                        throw new PrismarineNetworkErrors.MissingEncodedBlockPacket();
+                    encoded = { packet, buffer };
+                    encodedPackets.set(subChunk, encoded);
                 }
+                packets.push(encoded.packet);
+                buffers.push(encoded.buffer);
+            }
 
-                const batch = encodePacketBatchFromBuffersBySize(packets, buffers, {
-                    compressionLevel,
-                    compressionAlgorithm: group.compressionAlgorithm,
-                    compressionThreshold: group.compressionThreshold,
-                    fullFlushFragments,
-                    fragmentCache,
-                    fragmentCodec: codec
-                });
-                if (batch instanceof Promise) {
-                    const failedPacket = packets[0];
-                    if (failedPacket === undefined) throw new PrismarineNetworkErrors.EmptyBlockChangeBatch();
-                    for (const session of group.sessions) {
-                        sends.push(session.getConnection().sendSharedBatchAsync(batch, failedPacket));
-                    }
-                } else {
-                    for (const session of group.sessions) {
-                        sends.push(
-                            session
-                                .getConnection()
-                                .sendSharedBatch(batch.content, batch.packets, false, batch.packetBuffers)
-                        );
-                    }
+            const batch = encodePacketBatchFromBuffersBySize(packets, buffers, {
+                compressionLevel,
+                compressionAlgorithm,
+                compressionThreshold,
+                fullFlushFragments,
+                fragmentCache,
+                fragmentCodec: codec
+            });
+            if (batch instanceof Promise) {
+                const failedPacket = packets[0];
+                if (failedPacket === undefined) throw new PrismarineNetworkErrors.EmptyBlockChangeBatch();
+                for (const session of sessions) {
+                    sends.push(session.getConnection().sendSharedBatchAsync(batch, failedPacket));
+                }
+            } else {
+                for (const session of sessions) {
+                    sends.push(
+                        session
+                            .getConnection()
+                            .sendSharedBatch(batch.content, batch.packets, false, batch.packetBuffers)
+                    );
                 }
             }
         }
@@ -817,58 +825,6 @@ export class NetworkWorldReplicator implements WorldChangeSink {
             } else if (layer === 0) blocks.set(key, { x, y, z, runtimeId: blockRuntimeId, waterlogged: false });
         }
         if (blocks.size > 0) this.released([session.presenter.showBlocks([...blocks.values()])]);
-    }
-
-    /**
-     * The Protocol packets for a set of block changes.
-     *
-     * One `UpdateSubChunkBlocksPacket` per sub chunk that changed more than one block, which
-     * is the packet the protocol has for exactly this and what keeps a `/fill` from becoming
-     * twenty thousand packets in one batch - a batch that size disconnects a real client. A
-     * sub chunk with one change keeps its `UpdateBlockPacket`, which is the shorter of the two
-     * for a single block and what a placement or a break sends.
-     *
-     * Grouping reorders changes across sub chunks. Nothing reads that order: the pending map
-     * is keyed by position, so each position appears once and the result is the same whichever
-     * sub chunk lands first.
-     * @param {BlockChange[]} changes - What to put in the batch.
-     * @param toClient - The id the viewers' release writes for each world id. The cache keys
-     *   name the world id, which is right because the caller keeps one cache per codec.
-     * @returns Packets and stable cache keys, in sub chunk order.
-     */
-    private blockPackets(changes: readonly BlockChange[], toClient: (runtimeId: number) => number): BlockPacket[] {
-        const bySubChunk = new Map<string, BlockChange[]>();
-        for (const change of changes) {
-            const key = subChunkKey(change.position);
-            const bucket = bySubChunk.get(key);
-            if (bucket === undefined) bySubChunk.set(key, [change]);
-            else bucket.push(change);
-        }
-
-        const packets: BlockPacket[] = [];
-        for (const bucket of bySubChunk.values()) {
-            const single = bucket.length === 1 ? bucket[0] : undefined;
-            if (single !== undefined) {
-                packets.push({ key: `block:${blockChangeKey(single)}`, packet: updateBlockPacket(single, toClient) });
-                continue;
-            }
-
-            const firstChange = bucket[0];
-            if (firstChange === undefined) throw new PrismarineNetworkErrors.EmptyBlockChangeSubChunk();
-            packets.push({
-                key: `subchunk:${subChunkKey(firstChange.position)}:${bucket.map(blockChangeKey).join(';')}`,
-                packet: new UpdateSubChunkBlocksPacket({
-                    subChunkBlockPosition: subChunkOrigin(firstChange.position),
-                    blocksChanged: {
-                        standards: bucket.filter(({ layer }) => layer === 0).map(subChunkBlockInfo(toClient)),
-                        // The second layer, the water a waterlogged block holds.
-                        extras: bucket.filter(({ layer }) => layer === 1).map(subChunkBlockInfo(toClient))
-                    }
-                })
-            });
-        }
-
-        return packets;
     }
 
     /**
