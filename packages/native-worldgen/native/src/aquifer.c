@@ -1,16 +1,19 @@
 /*
- * The noise-driven aquifer of packages/worldgen/src/chunk/Aquifer.ts (NoiseBasedAquifer) for one
- * chunk extent, run over a whole interpolation cell at a time. Its six density functions are point
- * programs from density.c, its cell locations come from Java's Xoroshiro128++ positional random,
- * and every step follows the TypeScript's arithmetic in doubles, so each block gets the same
- * substance and the same fluid-update flag.
+ * The noise-driven aquifer of packages/worldgen/src/chunk/Aquifer.ts (NoiseBasedAquifer). Its six
+ * density functions are point programs from density.c, its cell locations come from Java's
+ * Xoroshiro128++ positional random, and every step follows the TypeScript's arithmetic in doubles,
+ * so each block gets the same substance and the same fluid-update flag.
+ *
+ * A cell's location and fluid, and a column's surface level, are the seed's and no chunk's, so the
+ * caches that hold them last as long as the aquifer.
  */
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "jsp_native_worldgen.h"
+#include "aquifer.h"
+#include "density.h"
 #include "xoroshiro.h"
 
 #define X_RANGE 10
@@ -24,6 +27,8 @@
 #define SAMPLE_OFFSET_Z -5
 #define SURFACE_LEVEL_ADJUSTMENT 8
 #define SIMILARITY_THRESHOLD 25.0
+/* The gap between two squared distances up to which Java's similarity reaches FLOWING_UPDATE_SIMILARITY. */
+#define FLOWING_UPDATE_GAP (Y_SPACING * Y_SPACING - X_RANGE * X_RANGE)
 #define FLUID_LEVEL_CELL_WIDTH 16
 #define FLUID_LEVEL_CELL_HEIGHT 40
 #define FLUID_LEVEL_CELL_MIDDLE 20
@@ -38,44 +43,53 @@
 #define FULL_FLOODEDNESS_FROM -0.3
 #define FULL_FLOODEDNESS_TO 0.8
 #define WAY_BELOW_MIN_Y -32512
-#define LAVA_LEVEL -54
 #define NEIGHBORS 12
-#define MAX_SAFE_INTEGER 9007199254740991.0
 #define SURFACE_SLOTS 1024
+/* The grid cells the aquifer keeps, direct-mapped by this many low bits of each grid coordinate. */
+#define GRID_XZ_BITS 3
+#define GRID_Y_BITS 6
+#define GRID_SLOTS (1 << (2 * GRID_XZ_BITS + GRID_Y_BITS))
 
 enum { PROGRAM_BARRIER, PROGRAM_FLOODEDNESS, PROGRAM_SPREAD, PROGRAM_LAVA, PROGRAM_EXCLUSION, PROGRAM_SURFACE };
 
+/* One cell of the aquifer's jittered grid. */
 typedef struct {
-    int32_t level;
-    uint8_t type;
-} FluidStatus;
+    int32_t grid_x, grid_y, grid_z;
+    /* Where its center lies, and the fluid there. */
+    int32_t x, y, z;
+    FluidStatus status;
+    uint8_t filled;
+} GridCell;
 
-typedef struct {
-    double programs[JWG_AQUIFER_PROGRAMS];
+struct Aquifer {
+    Program *programs[JWG_AQUIFER_PROGRAMS];
     uint64_t seed_lo, seed_hi;
-    FluidStatus lava_status, sea_status;
-    int32_t fluid_threshold;
-    int32_t min_grid_x, min_grid_y, min_grid_z, grid_size_x, grid_size_z, grid_total;
+    GlobalFluid global;
     int32_t skip_sampling_above_y;
-    FluidStatus *statuses;
-    uint8_t *status_known;
-    int32_t *location_x, *location_y, *location_z;
-    uint8_t *location_known;
+    GridCell grid[GRID_SLOTS];
+    /* Surface levels, direct-mapped by the low bits of a column's quart coordinates. */
     int32_t surface_x[SURFACE_SLOTS], surface_z[SURFACE_SLOTS], surface_level[SURFACE_SLOTS];
     uint8_t surface_known[SURFACE_SLOTS];
+    /* The cells around the anchor of the last block that asked for them, in Java's order. */
     int has_anchor;
     int32_t anchor_x, anchor_y, anchor_z;
-    int32_t neighbor_index[NEIGHBORS], neighbor_x[NEIGHBORS], neighbor_y[NEIGHBORS], neighbor_z[NEIGHBORS];
+    const GridCell *neighbors[NEIGHBORS];
+    /* Whether those cells hold one and the same fluid. */
+    int uniform;
+    /* The block aquifer_place asked the density of, its closest cells' fluids and their squared distances. */
+    int32_t x, y, z;
+    FluidStatus closest[4];
+    int32_t distance[4];
+    /* The barrier noise there, sampled at most once a block. */
     double barrier_value;
     int barrier_known;
-    int schedule_fluid_update;
-} Aquifer;
+};
 
 static const int32_t SURFACE_OFFSETS[13][2] = {
     {0, 0}, {-2, -1}, {-1, -1}, {0, -1}, {1, -1}, {-3, 0}, {-2, 0}, {-1, 0}, {1, 0}, {-2, 1}, {-1, 1}, {0, 1}, {1, 1}};
 
-/* math.ts: floorDiv on integers, floor as `Math.floor(v) | 0`, and the maps. */
-static inline int32_t floor_div(int32_t a, int32_t b) { return (int32_t)floor((double)a / b); }
+/* math.ts: floorDiv by a positive integer, floor as `Math.floor(v) | 0`, and the maps. */
+static inline int32_t floor_div(int32_t a, int32_t b) { return a / b - (a % b < 0); }
 static inline int32_t floor_int(double v) { return (int32_t)floor(v); }
 static inline double lerp_d(double alpha, double from, double to) { return from + alpha * (to - from); }
 static inline double map_d(double value, double from_min, double from_max, double to_min, double to_max) {
@@ -89,22 +103,15 @@ static inline double clamped_map(double value, double from_min, double from_max,
 }
 static inline double clamp_d(double value, double min, double max) { return value < min ? min : value > max ? max : value; }
 
-static inline double similarity(double first, double second) { return 1 - (second - first) / SIMILARITY_THRESHOLD; }
+static inline double similarity(int32_t first, int32_t second) { return 1 - (second - first) / SIMILARITY_THRESHOLD; }
 
 static inline int status_equal(FluidStatus a, FluidStatus b) { return a.level == b.level && a.type == b.type; }
-static inline uint8_t status_at(FluidStatus status, int32_t y) { return y < status.level ? status.type : JWG_FLUID_AIR; }
 
 static inline double sample(const Aquifer *a, int program, double x, double y, double z) {
-    return jwg_program_eval(a->programs[program], x, y, z);
+    return program_value(a->programs[program], x, y, z);
 }
 
-static inline FluidStatus global_fluid(const Aquifer *a, int32_t y) {
-    return y < a->fluid_threshold ? a->lava_status : a->sea_status;
-}
-
-static Xoroshiro positional_random(const Aquifer *a, int32_t x, int32_t y, int32_t z) {
-    return xoroshiro_at(a->seed_lo, a->seed_hi, x, y, z);
-}
+static inline FluidStatus global_fluid(const Aquifer *a, int32_t y) { return global_status(a->global, y); }
 
 static inline int32_t grid_x(int32_t block) { return floor_div(block, X_SPACING); }
 static inline int32_t grid_y(int32_t block) { return floor_div(block, Y_SPACING); }
@@ -163,7 +170,7 @@ static uint8_t fluid_type(Aquifer *a, int32_t x, int32_t y, int32_t z, FluidStat
 
 static FluidStatus compute_fluid(Aquifer *a, int32_t x, int32_t y, int32_t z) {
     const FluidStatus global = global_fluid(a, y);
-    double lowest = MAX_SAFE_INTEGER;
+    int32_t lowest = INT32_MAX;
     const int32_t top = y + Y_SPACING;
     const int32_t bottom = y - Y_SPACING;
     int center_under_fluid = 0;
@@ -184,45 +191,39 @@ static FluidStatus compute_fluid(Aquifer *a, int32_t x, int32_t y, int32_t z) {
         }
         if (level < lowest) lowest = level;
     }
-    const int32_t surface = fluid_surface_level(a, x, y, z, global, (int32_t)lowest, center_under_fluid);
+    const int32_t surface = fluid_surface_level(a, x, y, z, global, lowest, center_under_fluid);
     const FluidStatus status = {surface, fluid_type(a, x, y, z, global, surface)};
     return status;
 }
 
-static inline int32_t grid_index(const Aquifer *a, int32_t cell_x, int32_t cell_y, int32_t cell_z) {
-    return ((cell_y - a->min_grid_y) * a->grid_size_z + (cell_z - a->min_grid_z)) * a->grid_size_x +
-           (cell_x - a->min_grid_x);
+/* A cell of the grid, placed by Java's positional random and filled the first time it is seen. */
+static const GridCell *grid_cell(Aquifer *a, int32_t gx, int32_t gy, int32_t gz) {
+    const uint32_t along_xz = (1u << GRID_XZ_BITS) - 1, along_y = (1u << GRID_Y_BITS) - 1;
+    GridCell *c = &a->grid[(((uint32_t)gy & along_y) << (2 * GRID_XZ_BITS)) | (((uint32_t)gz & along_xz) << GRID_XZ_BITS) |
+                           ((uint32_t)gx & along_xz)];
+    if (c->filled && c->grid_x == gx && c->grid_y == gy && c->grid_z == gz) return c;
+    Xoroshiro r = xoroshiro_at(a->seed_lo, a->seed_hi, gx, gy, gz);
+    c->grid_x = gx;
+    c->grid_y = gy;
+    c->grid_z = gz;
+    c->x = gx * X_SPACING + xoroshiro_next_int(&r, X_RANGE);
+    c->y = gy * Y_SPACING + xoroshiro_next_int(&r, Y_RANGE);
+    c->z = gz * Z_SPACING + xoroshiro_next_int(&r, Z_RANGE);
+    c->status = compute_fluid(a, c->x, c->y, c->z);
+    c->filled = 1;
+    return c;
 }
 
-static FluidStatus aquifer_status(Aquifer *a, int32_t index) {
-    if (!a->status_known[index]) {
-        a->statuses[index] = compute_fluid(a, a->location_x[index], a->location_y[index], a->location_z[index]);
-        a->status_known[index] = 1;
-    }
-    return a->statuses[index];
-}
-
-static int load_neighbors(Aquifer *a, int32_t x_anchor, int32_t y_anchor, int32_t z_anchor) {
+/* The twelve cells around an anchor, which take twelve slots, so none of them evicts another. */
+static void load_neighbors(Aquifer *a, int32_t x_anchor, int32_t y_anchor, int32_t z_anchor) {
     int neighbor = 0;
+    a->uniform = 1;
     for (int dx = 0; dx <= 1; dx++) {
         for (int dy = -1; dy <= 1; dy++) {
             for (int dz = 0; dz <= 1; dz++) {
-                const int32_t cx = x_anchor + dx, cy = y_anchor + dy, cz = z_anchor + dz;
-                const int32_t index = grid_index(a, cx, cy, cz);
-                /* A block outside the extent the aquifer was made for has no cell to read. */
-                if (index < 0 || index >= a->grid_total) return 0;
-                if (!a->location_known[index]) {
-                    Xoroshiro r = positional_random(a, cx, cy, cz);
-                    a->location_x[index] = cx * X_SPACING + xoroshiro_next_int(&r, X_RANGE);
-                    a->location_y[index] = cy * Y_SPACING + xoroshiro_next_int(&r, Y_RANGE);
-                    a->location_z[index] = cz * Z_SPACING + xoroshiro_next_int(&r, Z_RANGE);
-                    a->location_known[index] = 1;
-                }
-                a->neighbor_index[neighbor] = index;
-                a->neighbor_x[neighbor] = a->location_x[index];
-                a->neighbor_y[neighbor] = a->location_y[index];
-                a->neighbor_z[neighbor] = a->location_z[index];
-                neighbor++;
+                const GridCell *c = grid_cell(a, x_anchor + dx, y_anchor + dy, z_anchor + dz);
+                a->neighbors[neighbor++] = c;
+                a->uniform = a->uniform && status_equal(c->status, a->neighbors[0]->status);
             }
         }
     }
@@ -230,10 +231,10 @@ static int load_neighbors(Aquifer *a, int32_t x_anchor, int32_t y_anchor, int32_
     a->anchor_x = x_anchor;
     a->anchor_y = y_anchor;
     a->anchor_z = z_anchor;
-    return 1;
 }
 
-static double pressure(Aquifer *a, int32_t x, int32_t y, int32_t z, FluidStatus first, FluidStatus second) {
+static double pressure(Aquifer *a, FluidStatus first, FluidStatus second) {
+    const int32_t y = a->y;
     const uint8_t type1 = status_at(first, y), type2 = status_at(second, y);
     if ((type1 == JWG_FLUID_LAVA && type2 == JWG_FLUID_WATER) || (type1 == JWG_FLUID_WATER && type2 == JWG_FLUID_LAVA))
         return 2;
@@ -251,182 +252,112 @@ static double pressure(Aquifer *a, int32_t x, int32_t y, int32_t z, FluidStatus 
     }
     if (gradient < -2 || gradient > 2) return 2 * (0 + gradient);
     if (!a->barrier_known) {
-        a->barrier_value = sample(a, PROGRAM_BARRIER, x, y, z);
+        a->barrier_value = sample(a, PROGRAM_BARRIER, a->x, y, a->z);
         a->barrier_known = 1;
     }
     return 2 * (a->barrier_value + gradient);
 }
 
-#define FLOWING_UPDATE_SIMILARITY similarity(X_RANGE * X_RANGE, Y_SPACING * Y_SPACING)
+/* What an open block holds, and whether a fluid there wants a tick. */
+static inline uint8_t with_tick(uint8_t fluid, int tick) {
+    return tick && fluid != JWG_FLUID_AIR ? fluid | JWG_FLUID_SCHEDULE : fluid;
+}
 
-/* NoiseBasedAquifer.computeSubstance: the fluid code, or JWG_FLUID_NONE to leave the default block. */
-static uint8_t compute_substance(Aquifer *a, int32_t x, int32_t y, int32_t z, double density, int *ok) {
-    if (density > 0) {
-        a->schedule_fluid_update = 0;
-        return JWG_FLUID_NONE;
-    }
-    const FluidStatus global = global_fluid(a, y);
-    if (y > a->skip_sampling_above_y) {
-        a->schedule_fluid_update = 0;
-        return status_at(global, y);
-    }
-    if (status_at(global, y) == JWG_FLUID_LAVA) {
-        a->schedule_fluid_update = 0;
-        return JWG_FLUID_LAVA;
-    }
+/* NoiseBasedAquifer.computeSubstance for an open block, up to where it reads the density. */
+uint8_t aquifer_place(Aquifer *a, int32_t x, int32_t y, int32_t z) {
+    const uint8_t global = status_at(global_fluid(a, y), y);
+    if (y > a->skip_sampling_above_y || global == JWG_FLUID_LAVA) return global;
     const int32_t xa = grid_x(x + SAMPLE_OFFSET_X), ya = grid_y(y + SAMPLE_OFFSET_Y), za = grid_z(z + SAMPLE_OFFSET_Z);
-    if (!a->has_anchor || xa != a->anchor_x || ya != a->anchor_y || za != a->anchor_z) {
-        if (!load_neighbors(a, xa, ya, za)) {
-            *ok = 0;
-            return JWG_FLUID_NONE;
-        }
-    }
-    double d1 = MAX_SAFE_INTEGER, d2 = MAX_SAFE_INTEGER, d3 = MAX_SAFE_INTEGER, d4 = MAX_SAFE_INTEGER;
-    int32_t c1 = 0, c2 = 0, c3 = 0, c4 = 0;
-    /* The neighbors in Java's order; ties keep it. */
+    if (!a->has_anchor || xa != a->anchor_x || ya != a->anchor_y || za != a->anchor_z) load_neighbors(a, xa, ya, za);
+
+    const int over_lava = status_at(global_fluid(a, y - 1), y - 1) == JWG_FLUID_LAVA;
+    /* Between cells that hold one fluid there is no pressure and nothing to flow, whichever are the closest. */
+    if (a->uniform && !over_lava) return status_at(a->neighbors[0]->status, y);
+
+    int32_t d1 = INT32_MAX, d2 = INT32_MAX, d3 = INT32_MAX, d4 = INT32_MAX;
+    const GridCell *c1 = NULL, *c2 = NULL, *c3 = NULL, *c4 = NULL;
+    /* The neighbors in Java's order; of two as close, the later one goes first. */
     for (int n = 0; n < NEIGHBORS; n++) {
-        const int32_t index = a->neighbor_index[n];
-        const double ox = (double)a->neighbor_x[n] - x, oy = (double)a->neighbor_y[n] - y,
-                     oz = (double)a->neighbor_z[n] - z;
-        const double distance = ox * ox + oy * oy + oz * oz;
+        const GridCell *c = a->neighbors[n];
+        const int32_t ox = c->x - x, oy = c->y - y, oz = c->z - z;
+        const int32_t distance = ox * ox + oy * oy + oz * oz;
         if (d1 >= distance) {
-            c4 = c3; c3 = c2; c2 = c1; c1 = index;
+            c4 = c3; c3 = c2; c2 = c1; c1 = c;
             d4 = d3; d3 = d2; d2 = d1; d1 = distance;
         } else if (d2 >= distance) {
-            c4 = c3; c3 = c2; c2 = index;
+            c4 = c3; c3 = c2; c2 = c;
             d4 = d3; d3 = d2; d2 = distance;
         } else if (d3 >= distance) {
-            c4 = c3; c3 = index;
+            c4 = c3; c3 = c;
             d4 = d3; d3 = distance;
         } else if (d4 >= distance) {
-            c4 = index;
+            c4 = c;
             d4 = distance;
         }
     }
 
-    const FluidStatus s1 = aquifer_status(a, c1);
+    const uint8_t fluid = status_at(c1->status, y);
+    if (similarity(d1, d2) <= 0) {
+        return with_tick(fluid, d2 - d1 <= FLOWING_UPDATE_GAP && !status_equal(c1->status, c2->status));
+    }
+    if (fluid == JWG_FLUID_WATER && over_lava) return with_tick(fluid, 1);
+
+    a->x = x;
+    a->y = y;
+    a->z = z;
+    a->closest[0] = c1->status;
+    a->closest[1] = c2->status;
+    a->closest[2] = c3->status;
+    a->closest[3] = c4->status;
+    a->distance[0] = d1;
+    a->distance[1] = d2;
+    a->distance[2] = d3;
+    a->distance[3] = d4;
+    return AQUIFER_ASKS_DENSITY;
+}
+
+/* The rest of NoiseBasedAquifer.computeSubstance. */
+uint8_t aquifer_press(Aquifer *a, double density) {
+    const FluidStatus s1 = a->closest[0], s2 = a->closest[1], s3 = a->closest[2], s4 = a->closest[3];
+    const int32_t d1 = a->distance[0], d2 = a->distance[1], d3 = a->distance[2], d4 = a->distance[3];
     const double sim12 = similarity(d1, d2);
-    const uint8_t state = status_at(s1, y);
-    if (sim12 <= 0) {
-        a->schedule_fluid_update = sim12 >= FLOWING_UPDATE_SIMILARITY ? !status_equal(s1, aquifer_status(a, c2)) : 0;
-        return state;
-    }
-    if (state == JWG_FLUID_WATER && status_at(global_fluid(a, y - 1), y - 1) == JWG_FLUID_LAVA) {
-        a->schedule_fluid_update = 1;
-        return state;
-    }
     a->barrier_known = 0;
-    const FluidStatus s2 = aquifer_status(a, c2);
-    if (density + sim12 * pressure(a, x, y, z, s1, s2) > 0) {
-        a->schedule_fluid_update = 0;
-        return JWG_FLUID_NONE;
-    }
-    const FluidStatus s3 = aquifer_status(a, c3);
+    if (density + sim12 * pressure(a, s1, s2) > 0) return JWG_FLUID_NONE;
     const double sim13 = similarity(d1, d3);
-    if (sim13 > 0 && density + sim12 * sim13 * pressure(a, x, y, z, s1, s3) > 0) {
-        a->schedule_fluid_update = 0;
-        return JWG_FLUID_NONE;
-    }
+    if (sim13 > 0 && density + sim12 * sim13 * pressure(a, s1, s3) > 0) return JWG_FLUID_NONE;
     const double sim23 = similarity(d2, d3);
-    if (sim23 > 0 && density + sim12 * sim23 * pressure(a, x, y, z, s2, s3) > 0) {
-        a->schedule_fluid_update = 0;
-        return JWG_FLUID_NONE;
-    }
-    const int flow12 = !status_equal(s1, s2);
-    const int flow23 = sim23 >= FLOWING_UPDATE_SIMILARITY && !status_equal(s2, s3);
-    const int flow13 = sim13 >= FLOWING_UPDATE_SIMILARITY && !status_equal(s1, s3);
-    a->schedule_fluid_update = flow12 || flow23 || flow13
-                                   ? 1
-                                   : sim13 >= FLOWING_UPDATE_SIMILARITY &&
-                                         similarity(d1, d4) >= FLOWING_UPDATE_SIMILARITY &&
-                                         !status_equal(s1, aquifer_status(a, c4));
-    return state;
+    if (sim23 > 0 && density + sim12 * sim23 * pressure(a, s2, s3) > 0) return JWG_FLUID_NONE;
+
+    const int flows = !status_equal(s1, s2) || (d3 - d2 <= FLOWING_UPDATE_GAP && !status_equal(s2, s3)) ||
+                      (d3 - d1 <= FLOWING_UPDATE_GAP && !status_equal(s1, s3)) ||
+                      (d4 - d1 <= FLOWING_UPDATE_GAP && !status_equal(s1, s4));
+    return with_tick(status_at(s1, a->y), flows);
 }
 
-static void aquifer_free(Aquifer *a) {
-    if (a == NULL) return;
-    free(a->statuses);
-    free(a->status_known);
-    free(a->location_x);
-    free(a->location_y);
-    free(a->location_z);
-    free(a->location_known);
-    free(a);
-}
-
-double jwg_aquifer_create(
-    const double *programs,
-    double seed_lo_hi,
-    double seed_lo_lo,
-    double seed_hi_hi,
-    double seed_hi_lo,
-    const int32_t *extent,
-    int32_t sea_level,
-    int32_t default_fluid,
-    int32_t skip_sampling_above_y
-) {
-    for (int i = 0; i < JWG_AQUIFER_PROGRAMS; i++) {
-        if (programs[i] == 0) return 0;
-    }
-    if (default_fluid < JWG_FLUID_AIR || default_fluid > JWG_FLUID_OTHER) return 0;
-    const int32_t min_x = extent[0], min_y = extent[1], min_z = extent[2];
-    const int32_t max_x = extent[3], max_y = extent[4], max_z = extent[5];
-    if (max_x < min_x || max_y < min_y || max_z < min_z) return 0;
-    Aquifer *a = calloc(1, sizeof(Aquifer));
-    if (a == NULL) return 0;
-    memcpy(a->programs, programs, sizeof(a->programs));
-    a->seed_lo = ((uint64_t)(uint32_t)seed_lo_hi << 32) | (uint32_t)seed_lo_lo;
-    a->seed_hi = ((uint64_t)(uint32_t)seed_hi_hi << 32) | (uint32_t)seed_hi_lo;
-    a->lava_status.level = LAVA_LEVEL;
-    a->lava_status.type = JWG_FLUID_LAVA;
-    a->sea_status.level = sea_level;
-    a->sea_status.type = (uint8_t)default_fluid;
-    a->fluid_threshold = sea_level < LAVA_LEVEL ? sea_level : LAVA_LEVEL;
-    a->skip_sampling_above_y = skip_sampling_above_y;
-    /* NoiseBasedAquifer's grid: the extent's anchors and one cell beyond them each way. */
-    a->min_grid_x = grid_x(min_x + SAMPLE_OFFSET_X);
-    a->grid_size_x = grid_x(max_x + SAMPLE_OFFSET_X) + 1 - a->min_grid_x + 1;
-    a->min_grid_y = grid_y(min_y + SAMPLE_OFFSET_Y) - 1;
-    const int32_t grid_size_y = grid_y(max_y + SAMPLE_OFFSET_Y) + 1 - a->min_grid_y + 1;
-    a->min_grid_z = grid_z(min_z + SAMPLE_OFFSET_Z);
-    a->grid_size_z = grid_z(max_z + SAMPLE_OFFSET_Z) + 1 - a->min_grid_z + 1;
-    a->grid_total = a->grid_size_x * grid_size_y * a->grid_size_z;
-    const size_t total = (size_t)a->grid_total;
-    a->statuses = malloc(total * sizeof(FluidStatus));
-    a->status_known = calloc(total, 1);
-    a->location_x = malloc(total * sizeof(int32_t));
-    a->location_y = malloc(total * sizeof(int32_t));
-    a->location_z = malloc(total * sizeof(int32_t));
-    a->location_known = calloc(total, 1);
-    if (a->statuses == NULL || a->status_known == NULL || a->location_x == NULL || a->location_y == NULL ||
-        a->location_z == NULL || a->location_known == NULL || (double)(uintptr_t)a >= 9007199254740992.0) {
-        aquifer_free(a);
-        return 0;
-    }
-    return (double)(uintptr_t)a;
-}
-
-void jwg_aquifer_destroy(double handle) {
-    if (handle != 0) aquifer_free((Aquifer *)(uintptr_t)handle);
-}
-
-int32_t jwg_aquifer_fill(double handle, const double *densities, const int32_t *cell, uint8_t *out) {
-    Aquifer *a = (Aquifer *)(uintptr_t)handle;
-    const int32_t first_x = cell[0], first_y = cell[1], first_z = cell[2];
-    const int32_t last_x = cell[3], last_y = cell[4], last_z = cell[5];
-    const int32_t stride_x = cell[6], stride_z = cell[7];
-    int ok = 1;
-    /* The cell walk's order: x, then z, then y from the top down. */
-    for (int32_t x = first_x; x <= last_x; x++) {
-        for (int32_t z = first_z; z <= last_z; z++) {
-            for (int32_t y = last_y; y >= first_y; y--) {
-                const size_t index = (size_t)(x - first_x) * stride_x + (size_t)(z - first_z) * stride_z + (y - first_y);
-                const uint8_t substance = compute_substance(a, x, y, z, densities[index], &ok);
-                if (!ok) return 0;
-                const int schedule = substance != JWG_FLUID_NONE && substance != JWG_FLUID_AIR && a->schedule_fluid_update;
-                out[index] = (uint8_t)(substance | (schedule ? JWG_FLUID_SCHEDULE : 0));
-            }
+int32_t aquifer_enter(Aquifer *a, int32_t min_x, int32_t min_z) {
+    /* NoiseBasedAquifer's constructor: the quart columns the cells around the chunk can lie in. */
+    const int32_t first_x = grid_x(min_x + SAMPLE_OFFSET_X) * X_SPACING, first_z = grid_z(min_z + SAMPLE_OFFSET_Z) * Z_SPACING;
+    const int32_t last_x = (grid_x(min_x + 15 + SAMPLE_OFFSET_X) + 1) * X_SPACING + Y_RANGE;
+    const int32_t last_z = (grid_z(min_z + 15 + SAMPLE_OFFSET_Z) + 1) * Z_SPACING + Y_RANGE;
+    int32_t highest = INT32_MIN;
+    for (int32_t z = first_z; z <= last_z; z += 4) {
+        for (int32_t x = first_x; x <= last_x; x += 4) {
+            const int32_t level = surface_level(a, x, z);
+            if (level > highest) highest = level;
         }
     }
-    return 1;
+    a->skip_sampling_above_y = (grid_y(highest + SURFACE_LEVEL_ADJUSTMENT + Y_SPACING) + 1) * Y_SPACING + Y_SPACING - 2;
+    return a->skip_sampling_above_y;
 }
+
+Aquifer *aquifer_create(const double *programs, const double *seed, GlobalFluid global) {
+    Aquifer *a = calloc(1, sizeof(Aquifer));
+    if (a == NULL) return NULL;
+    for (int i = 0; i < JWG_AQUIFER_PROGRAMS; i++) a->programs[i] = program_of(programs[i]);
+    a->seed_lo = ((uint64_t)(uint32_t)seed[0] << 32) | (uint32_t)seed[1];
+    a->seed_hi = ((uint64_t)(uint32_t)seed[2] << 32) | (uint32_t)seed[3];
+    a->global = global;
+    return a;
+}
+
+void aquifer_free(Aquifer *a) { free(a); }

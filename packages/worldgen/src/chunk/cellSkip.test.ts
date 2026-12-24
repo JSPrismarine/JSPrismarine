@@ -256,11 +256,10 @@ describe('proven interpolation cell skips', () => {
             expect(perBlock.beardifierCalls).toBe(perBlock.sampler.cellCount * perBlock.program.size);
         });
 
-        it.runIf(nativeWorldgen() !== undefined)('runs the cells it pushes in the native library too', () => {
-            const { sampler, program } = walk(true);
+        it.runIf(nativeWorldgen() !== undefined)('fills the cells it pushes in the native library too', () => {
+            const { program } = walk(true);
 
             expect(program.nativeFills).toBe(program.fills);
-            expect(sampler.nativeAquiferCellCount).toBe(sampler.cellCount - sampler.cellSkipStats.cellsSkipped);
         });
     });
 });

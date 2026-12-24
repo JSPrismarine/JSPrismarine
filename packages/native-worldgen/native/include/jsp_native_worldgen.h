@@ -88,7 +88,7 @@ JWG_EXPORT double jwg_climate_find(
 #endif
 
 /* The interface version; the binding refuses a library that answers another. */
-#define JWG_ABI_VERSION 3
+#define JWG_ABI_VERSION 4
 
 /*
  * The number of doubles per layer in jwg_stack_create's params: x, y and z offsets, frequency,
@@ -220,7 +220,7 @@ JWG_EXPORT void jwg_cell_destroy(double handle);
  */
 JWG_EXPORT void jwg_cell_fill(double handle, const double *corners, double *out);
 
-/* The fluid codes jwg_aquifer_fill writes, and the bit that asks for a fluid tick. */
+/* The codes a terrain's blocks go by, and the bit the aquifer sets on one that wants a fluid tick. */
 #define JWG_FLUID_AIR 0
 #define JWG_FLUID_WATER 1
 #define JWG_FLUID_LAVA 2
@@ -234,34 +234,55 @@ JWG_EXPORT void jwg_cell_fill(double handle, const double *corners, double *out)
 #define JWG_AQUIFER_PROGRAMS 6
 
 /*
- * Registers the noise-driven aquifer of one chunk extent. programs holds JWG_AQUIFER_PROGRAMS
- * point program handles; the seed lanes are the aquifer's Xoroshiro positional factory, its low
- * half then its high half, each as unsigned high and low 32 bits; extent holds the lowest block x,
- * y and z, then the highest, inclusive. default_fluid is one of the JWG_FLUID_ codes but NONE, and
- * skip_sampling_above_y is NoiseBasedAquifer's cutoff. Returns its handle, or 0.
+ * Registers the terrain of one dimension. cells is the cell program of its final density, whose
+ * cells have to divide a chunk and the dimension's height evenly, and inputs the point program of
+ * each interpolated cell's input. aquifer holds JWG_AQUIFER_PROGRAMS point programs, or 0 first in
+ * a dimension without an aquifer, and seed the aquifer's Xoroshiro positional factory, its low
+ * half then its high half, each as unsigned high and low 32 bits. settings holds the lowest y, the
+ * height, the sea level, and the default fluid and the default block as JWG_FLUID_ codes: the
+ * fluid not NONE, and the block NONE unless it is one of the others. The programs have to outlive
+ * the terrain. Returns its handle, or 0.
  */
-JWG_EXPORT double jwg_aquifer_create(
-    const double *programs,
-    double seed_lo_hi,
-    double seed_lo_lo,
-    double seed_hi_hi,
-    double seed_hi_lo,
-    const int32_t *extent,
-    int32_t sea_level,
-    int32_t default_fluid,
-    int32_t skip_sampling_above_y
+JWG_EXPORT double jwg_terrain_create(
+    double cells,
+    const double *inputs,
+    const double *aquifer,
+    const double *seed,
+    const int32_t *settings
 );
 
-/* Frees an aquifer. A handle of 0 is ignored. */
-JWG_EXPORT void jwg_aquifer_destroy(double handle);
+/* Frees a terrain. A handle of 0 is ignored. */
+JWG_EXPORT void jwg_terrain_destroy(double handle);
 
 /*
- * Runs the aquifer over one cell's densities, in the cell walk's order. cell holds the first x, y
- * and z, the last, inclusive, and the x and z strides of densities and out, whose y stride is 1.
- * Writes each block's fluid code, with JWG_FLUID_SCHEDULE set where a fluid tick is wanted.
- * Returns 1, or 0 when a block reads a cell outside the extent, which leaves out incomplete.
+ * The words of jwg_terrain_fill's report: how many cells had their density filled in, how many
+ * their corners showed to be all solid and all open, and the codes of the blocks it wrote, in the
+ * order they came up. An open cell counts among the filled ones too where the aquifer asked for
+ * its density.
  */
-JWG_EXPORT int32_t jwg_aquifer_fill(double handle, const double *densities, const int32_t *cell, uint8_t *out);
+#define JWG_TERRAIN_REPORT_WORDS 9
+#define JWG_TERRAIN_REPORT_CODE_COUNT 3
+#define JWG_TERRAIN_REPORT_CODES 4
+
+/*
+ * Fills one chunk's terrain. frame holds the chunk's lowest block x and z, the lowest y and the
+ * height of the columns to write, and the lowest y and the row count of beard, which holds what
+ * the beardifier gives each block of the chunk's columns between those rows, x-major, then z, then
+ * y; it gives 0 elsewhere. Writes 256 columns of blocks in the same layout, each block the place of
+ * its code among the report's plus one, or 0 for air; the highest y of each column that is not
+ * air, or one below the lowest; and the indexes of the blocks that want a fluid tick, in the order
+ * the cell walk comes to them. Returns how many of those there are. Hooks other than the
+ * beardifier answer their neutral constants, so call this only for a context that sets none.
+ */
+JWG_EXPORT int32_t jwg_terrain_fill(
+    double handle,
+    const int32_t *frame,
+    const float *beard,
+    uint16_t *blocks,
+    int32_t *tops,
+    int32_t *ticks,
+    int32_t *report
+);
 
 /* What jwg_surface_chunk writes for a block: a state index, or one of these. */
 #define JWG_SURFACE_UNCHANGED -1

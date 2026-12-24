@@ -39,6 +39,8 @@ static inline double clampd(double value, double min, double max) {
 
 static inline double square_f(double v) { return F(v * v); }
 static inline double cube_f(double v) { return F(F(v * v) * v); }
+static inline double half_negative_f(double v) { return v > 0 ? v : F(v * 0.5); }
+static inline double quarter_negative_f(double v) { return v > 0 ? v : F(v * 0.25); }
 
 /* worldgen's squeeze. */
 static inline double squeeze_f(double v) {

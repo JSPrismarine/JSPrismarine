@@ -168,17 +168,19 @@ vein density once per interpolation cell and skips the cells where it cannot be 
 in vanilla is almost all of them; the blocks and draws stay the same.
 
 **Chunk sampling.** `ChunkSampler` evaluates `final_density` and runs the aquifer over the
-result, for one block, one column or a whole 16 by 16 chunk. `forEachCellBlock` walks the chunk one
-interpolation cell at a time and is what a generator filling a whole chunk should use: it fills
+result, for one block, one column or a whole 16 by 16 chunk. A generator filling a whole chunk should
+ask `fillTerrain(minY, height)` first, which fills it in one call into the native library: each block
+as a number into a list of names, each column's top, and the fluid ticks, all in the order of the cell
+walk. It returns undefined where only TypeScript can give the terrain: without the library, for a
+density the library has no form of, such as the End's islands, and in a chunk that blends with old
+ones. `forEachCellBlock` then walks the chunk one interpolation cell at a time. It fills
 each cell's densities at once through a `CellProgram`, which evaluates the density tree one node at
 a time over the cell's 128 blocks rather than one closure chain per block. The program is flat:
 one record of 32-bit words per distinct node in `CellProgram.nodes`, its constants in
 `CellProgram.constants`. Its `interpolated` nodes fill cells in Java's volume order, the order
-`doFill` builds terrain in. Where the native library loads, a whole cell fills there in one call
-from its `interpolated` cells' corners, with the same bits, and the noise aquifer decides the
-cell's fluids there too, with the same answers as `NoiseBasedAquifer`; a cell whose context sets a
-structure or blending hook runs in TypeScript. `density`, `column`
-and `fill` sample one block at a time in the order of Java's per-block `sampleValue`. The two
+`doFill` builds terrain in. Where the native library loads, the walk fills a whole cell there too
+from its `interpolated` cells' corners, with the same bits, unless the context sets a hook only
+TypeScript can run. `density`, `column` and `fill` sample one block at a time in the order of Java's per-block `sampleValue`. The two
 orders differ in the last bits of a float, so they can differ at a block whose density sits within
 those bits of zero.
 

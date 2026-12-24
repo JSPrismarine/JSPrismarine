@@ -24,7 +24,7 @@ import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/
 import type { ChunkLight } from '@jsprismarine/lighting';
 import { chunkLightBuffers } from '@jsprismarine/lighting/firstLight';
 import type { BedrockBlockState } from '@jsprismarine/structures';
-import type { CellFluids, SurfaceChunk } from '@jsprismarine/worldgen';
+import type { ChunkTerrain, SurfaceChunk } from '@jsprismarine/worldgen';
 
 import type { BedrockSection } from './bedrockSections';
 import { sectionBuffers } from './bedrockSections';
@@ -40,9 +40,6 @@ const READ_THROUGH_TERRAIN = Symbol('GenerationRegion read-through terrain');
 
 const AIR = 'minecraft:air';
 const AIR_STATE: BlockState = { name: AIR, properties: {} };
-/** {@link GenerationRegion.writeTerrainCell}'s mark for a code it skips, and one not yet resolved. */
-const AIR_SLOT = -1;
-const UNRESOLVED_SLOT = -2;
 
 /**
  * The blocks Java 26.3 gives a post-process position, and how far above the block it is.
@@ -509,8 +506,6 @@ export class GenerationRegion {
     private readonly originX: number;
     private readonly originZ: number;
     private readonly states: Uint16Array;
-    /** {@link writeTerrainCell}'s palette slot per block code. */
-    private terrainCellSlots: Int32Array | undefined;
     private terrainSources: readonly (GenerationRegion | undefined)[] | undefined;
     /**
      * A feature view's own writes, one array per terrain tile in `terrainSources` order, made on
@@ -885,16 +880,7 @@ export class GenerationRegion {
      * @returns A terrain writer scoped to this fresh region.
      */
     public createTerrainNameWriter(): (x: number, y: number, z: number, name: string) => boolean {
-        if (
-            this.viewWrites !== undefined ||
-            this.trackingWrites ||
-            this.blockEntities.size !== 0 ||
-            this.heightmapCaches.size !== 0 ||
-            this.frozenSurface !== null ||
-            this.palette.length !== 1
-        ) {
-            throw new PrismarineGenerationErrors.TerrainNamesIntoUsedRegion();
-        }
+        this.requireFreshRegion();
         this.directTerrainWriting = true;
 
         const slots = new Map<string, number>();
@@ -934,53 +920,44 @@ export class GenerationRegion {
     }
 
     /**
-     * Writes one terrain cell the native aquifer decided, within `floor` to `ceiling`: each block
-     * but `minecraft:air`, as {@link createTerrainNameWriter}'s writer would, and a fluid tick
-     * wherever a written block asks for one.
+     * Writes a fresh tile's whole terrain, with the blocks, column ceilings and post-processing
+     * marks that {@link createTerrainNameWriter}'s writer and {@link markForPostProcessing} would
+     * leave for the same blocks in the same order.
      *
-     * A cell's blocks are a handful of names, so each is resolved to its palette slot once, and
-     * while the tile is still fresh the slots go straight into the buffer; after that each block
-     * takes {@link writeName}'s bookkeeping.
-     *
-     * @internal Used only by the datadriven terrain pass, after {@link createTerrainNameWriter}.
+     * @internal Used only by the datadriven terrain pass, before the tile is exposed.
+     * @param terrain - The terrain of this tile's chunk, over exactly the tile's heights.
      */
-    public writeTerrainCell(cell: CellFluids, floor: number, ceiling: number): void {
-        const names = cell.blockNames;
-        const slots = (this.terrainCellSlots ??= new Int32Array(names.length));
-        // Resolved on first use, so new names join the palette in the order the blocks are written,
-        // as they do through the name writer.
-        slots.fill(UNRESOLVED_SLOT);
-        const codes = cell.codes;
-        const scheduleBit = cell.scheduleBit;
-        const lowY = Math.max(cell.firstY, floor, this.minY);
-        const highY = Math.min(cell.lastY, ceiling, this.maxY);
-        for (let x = cell.firstX; x <= cell.lastX; x++) {
-            for (let z = cell.firstZ; z <= cell.lastZ; z++) {
-                const column = this.columnIndex(x, z);
-                if (column === -1) continue;
-                const base = (x - cell.firstX) * cell.strideX + (z - cell.firstZ) * cell.strideZ - cell.firstY;
-                for (let y = highY; y >= lowY; y--) {
-                    const code = codes[base + y]!;
-                    const blockCode = code & ~scheduleBit;
-                    let slot = slots[blockCode]!;
-                    if (slot === UNRESOLVED_SLOT) {
-                        const name = names[blockCode]!;
-                        slot = name === AIR ? AIR_SLOT : this.paletteSlotForName(name);
-                        slots[blockCode] = slot;
-                    }
-                    if (slot === AIR_SLOT) continue;
-                    // The same test the name writer makes: air of another name, or a tile no longer
-                    // fresh, takes the full bookkeeping.
-                    if (!this.directTerrainWriting || this.isAirByPaletteSlot[slot]) {
-                        this.writeName(x, y, z, names[blockCode]!);
-                    } else {
-                        this.states[column * this.height + (y - this.minY)] = slot;
-                        if (y > this.highest[column]!) this.highest[column] = y;
-                    }
-                    // Java's `doFill` marks the fluid the aquifer asked to update for post-processing.
-                    if ((code & scheduleBit) !== 0) this.markForPostProcessing(x, y, z);
-                }
-            }
+    public writeTerrain(terrain: ChunkTerrain): void {
+        this.requireFreshRegion();
+        // The names are distinct and none is air, so on a fresh palette each takes the slot that
+        // the blocks number it by.
+        for (const name of terrain.names) this.paletteSlotForName(name);
+        this.states.set(terrain.blocks);
+        for (let column = 0; column < this.highest.length; column++) {
+            // A fluid can be air of another name, which a column's ceiling does not count.
+            const base = column * this.height;
+            let row = terrain.tops[column]! - this.minY;
+            while (row >= 0 && this.isAirByPaletteSlot[this.states[base + row]!]!) row--;
+            this.highest[column] = this.minY + row;
+        }
+        for (const index of terrain.ticks) {
+            const row = index % this.height;
+            const column = (index - row) / this.height;
+            this.markForPostProcessing(this.originX + (column >> 4), this.minY + row, this.originZ + (column & 15));
+        }
+    }
+
+    /** Throws once anything has been written to the region or read from its heights. */
+    private requireFreshRegion(): void {
+        if (
+            this.viewWrites !== undefined ||
+            this.trackingWrites ||
+            this.blockEntities.size !== 0 ||
+            this.heightmapCaches.size !== 0 ||
+            this.frozenSurface !== null ||
+            this.palette.length !== 1
+        ) {
+            throw new PrismarineGenerationErrors.TerrainNamesIntoUsedRegion();
         }
     }
 

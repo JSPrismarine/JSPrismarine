@@ -57,11 +57,17 @@ export const NativeWorldgenErrors = defineErrors('native-worldgen', {
      */
     CellProgramNotCreated: 'The native worldgen library could not create a cell program of {nodes} nodes',
     /**
-     * The native library refused an aquifer: one of its programs was destroyed, its extent is
-     * empty, its default fluid is not a fluid code, or memory ran out. The worldgen package only
-     * hands over live programs and real extents, so this is a bug; report it.
+     * The native library refused a terrain: one of its programs is missing or was destroyed, its
+     * interpolation cells do not divide a chunk or the dimension's height evenly, its default
+     * fluid or block is not a code the library knows, or memory ran out. The worldgen package
+     * only hands over terrains that fit, so this is a bug; report it.
      */
-    AquiferNotCreated: 'The native worldgen library could not create an aquifer',
+    TerrainNotCreated: 'The native worldgen library could not create a terrain',
+    /**
+     * A terrain fill was handed fewer beardifier values than its rows need, 256 a row; the C would
+     * read past their end. Hand over a whole chunk's columns.
+     */
+    BeardTooSmall: 'A beard of {rows} rows needs 256 values a row; it has {values}',
     /**
      * The native library refused a surface program: an op names a condition, state or vein that
      * does not exist or jumps outside the program, a biome set lies outside the bitsets, a vein's

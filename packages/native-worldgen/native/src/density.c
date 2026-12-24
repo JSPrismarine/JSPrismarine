@@ -8,9 +8,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "jsp_native_worldgen.h"
+#include "density.h"
 #include "js_math.h"
+#include "jsp_native_worldgen.h"
 #include "noise.h"
+#include "range.h"
 
 enum {
     OP_CONSTANT = 0,
@@ -43,6 +45,20 @@ enum {
 #define COLUMN_BITS 5
 #define COLUMN_SLOTS (1 << (2 * COLUMN_BITS))
 
+/* The kinds of a unary record, UNARY_KINDS in pointProgram.ts. */
+enum {
+    UNARY_ABS = 0,
+    UNARY_SQUARE = 1,
+    UNARY_CUBE = 2,
+    UNARY_SQRT = 3,
+    UNARY_HALF_NEGATIVE = 4,
+    UNARY_QUARTER_NEGATIVE = 5,
+    UNARY_RECIPROCAL = 6,
+    UNARY_NEGATE = 7,
+    UNARY_SQUEEZE = 8,
+    UNARY_SIGN = 9
+};
+
 /* An interpolated node's lattice of corner values, direct-mapped by the low bits of each cell index. */
 #define LATTICE_SIDE 16
 #define LATTICE_SLOTS (LATTICE_SIDE * LATTICE_SIDE * LATTICE_SIDE)
@@ -62,23 +78,28 @@ typedef struct {
     double x, z, value;
 } Column;
 
+/* What a point cache knows about its position. */
+enum { POINT_UNKNOWN = 0, POINT_BOUNDED = 1, POINT_SAMPLED = 2 };
+
 typedef struct {
+    /* A point cache's last position, and what is known of its input there. */
     double x, y, z, value;
-    int valid;
+    Range range;
+    int known;
     /* A column cache's slots, or NULL in a cache of another kind. */
     Column *columns;
     /* Allocated on an interpolated node's first sample. */
     Lattice *lattice;
 } Cache;
 
-typedef struct {
+struct Program {
     int32_t node_count, constant_count, link_count, stack_count, cache_count;
     int32_t *nodes;
     double *constants;
     int32_t *links;
     const Stack **stacks;
     Cache *caches;
-} Program;
+};
 
 static inline double lerp_f(double alpha, double from, double to) { return F(from + F(alpha * F(to - from))); }
 
@@ -101,9 +122,9 @@ static inline Column *column_of(const Cache *c, double x, double z) {
     return &c->columns[along_x | (along_z << COLUMN_BITS)];
 }
 
-/* Whether a point cache holds this position's value. */
-static inline int holds(const Cache *c, double x, double y, double z) {
-    return c->valid && c->x == x && c->y == y && c->z == z;
+/* What a point cache knows about a position. */
+static inline int known_at(const Cache *c, double x, double y, double z) {
+    return c->x == x && c->y == y && c->z == z ? c->known : POINT_UNKNOWN;
 }
 
 static double eval(Program *p, int32_t index, double x, double y, double z);
@@ -132,15 +153,15 @@ static double gradient(const Program *p, const int32_t *r, double x, double y, d
 
 static double unary(int32_t kind, double v) {
     switch (kind) {
-        case 0: return fabs(v);
-        case 1: return square_f(v);
-        case 2: return cube_f(v);
-        case 3: return F(sqrt(v));
-        case 4: return v > 0 ? v : F(v * 0.5);
-        case 5: return v > 0 ? v : F(v * 0.25);
-        case 6: return F(1 / v);
-        case 7: return -v;
-        case 8: return squeeze_f(v);
+        case UNARY_ABS: return fabs(v);
+        case UNARY_SQUARE: return square_f(v);
+        case UNARY_CUBE: return cube_f(v);
+        case UNARY_SQRT: return F(sqrt(v));
+        case UNARY_HALF_NEGATIVE: return half_negative_f(v);
+        case UNARY_QUARTER_NEGATIVE: return quarter_negative_f(v);
+        case UNARY_RECIPROCAL: return F(1 / v);
+        case UNARY_NEGATE: return -v;
+        case UNARY_SQUEEZE: return squeeze_f(v);
         default: /* sign, as Math.sign */
             if (v != v) return v;
             return v > 0 ? 1 : v < 0 ? -1 : v;
@@ -280,41 +301,32 @@ static double interpolated(Program *p, const int32_t *r, double x, double y, dou
     return F(q0 + F(alpha_z * F(q1 - q0)));
 }
 
-/* The values a node can take at one position. An unbounded range also stands for NaN. */
-typedef struct {
-    double lo, hi;
-} Range;
-
-static const Range UNBOUNDED = {-INFINITY, INFINITY};
-
-/* The range between two ends, unbounded when either is not finite. */
-static inline Range between(double lo, double hi) { return isfinite(lo) && isfinite(hi) ? (Range){lo, hi} : UNBOUNDED; }
-
-/* The range of left + right, or of left * right. The ends round as the evaluation does, and rounding keeps order. */
-static Range sum_range(Range left, Range right) { return between(F(left.lo + right.lo), F(left.hi + right.hi)); }
-static Range product_range(Range left, Range right) {
-    if (!isfinite(left.lo) || !isfinite(right.lo)) return UNBOUNDED;
-    const double a = F(left.lo * right.lo), b = F(left.lo * right.hi), c = F(left.hi * right.lo), d = F(left.hi * right.hi);
-    return between(fmin(fmin(a, b), fmin(c, d)), fmax(fmax(a, b), fmax(c, d)));
-}
-
 /*
- * The range of a node at one position, for the price of its column caches: old blended noise gives
- * its bound instead of 40 octaves. It follows what terrain's slopes are made of, and leaves every
- * other node unbounded.
+ * A range that holds a node's value at one position, for the price of its column caches: a choice
+ * or a clamp that it decides leaves out the 40 octaves of old blended noise. It follows what a
+ * terrain's density is made of above and beside that noise, and leaves any other node unbounded.
  */
 static Range range(Program *p, int32_t index, double x, double y, double z) {
     const int32_t *r = record(p, index);
     const double *k = p->constants;
     switch (r[0]) {
+        case OP_CONSTANT:
+        case OP_NEUTRAL_HOOK:
         case OP_GRADIENT:
         case OP_CACHE_COLUMN: {
             const double value = eval(p, index, x, y, z);
-            return between(value, value);
+            return range_of(value, value);
         }
         case OP_CACHE_POINT: {
-            const Cache *c = &p->caches[r[2]];
-            return holds(c, x, y, z) ? between(c->value, c->value) : range(p, r[1], x, y, z);
+            Cache *c = &p->caches[r[2]];
+            if (known_at(c, x, y, z) != POINT_UNKNOWN) return c->range;
+            const Range input = range(p, r[1], x, y, z);
+            c->x = x;
+            c->y = y;
+            c->z = z;
+            c->range = input;
+            c->known = POINT_BOUNDED;
+            return input;
         }
         case OP_BLENDED: {
             const double *m = k + r[4];
@@ -324,22 +336,50 @@ static Range range(Program *p, int32_t index, double x, double y, double z) {
             if (!isfinite(reach + stack_bound(p->stacks[r[3]]))) return UNBOUNDED;
             /* The bounds leave room for the rounding of a blend between the two. */
             const double bound = fmax(stack_bound(p->stacks[r[1]]), stack_bound(p->stacks[r[2]]));
-            return between(-bound, bound);
+            return range_of(-bound, bound);
         }
+        case OP_BLEND_DENSITY:
+            return range(p, r[1], x, y, z);
         case OP_UNARY: {
-            /* half_negative and quarter_negative never fall as their input rises. */
-            if (r[2] != 4 && r[2] != 5) return UNBOUNDED;
+            /* Neither falls as its input rises. */
+            if (r[2] != UNARY_HALF_NEGATIVE && r[2] != UNARY_QUARTER_NEGATIVE) return UNBOUNDED;
             const Range input = range(p, r[1], x, y, z);
-            return between(unary(r[2], input.lo), unary(r[2], input.hi));
+            return range_of(unary(r[2], input.lo), unary(r[2], input.hi));
         }
-        case OP_BINARY:
-            if (r[3] == 0) return sum_range(range(p, r[1], x, y, z), range(p, r[2], x, y, z));
-            if (r[3] == 2) return product_range(range(p, r[1], x, y, z), range(p, r[2], x, y, z));
-            return UNBOUNDED;
+        case OP_BINARY: {
+            const Range left = range(p, r[1], x, y, z);
+            switch (r[3]) {
+                case 0: return left.hi == INFINITY ? UNBOUNDED : sum_range(left, range(p, r[2], x, y, z));
+                case 2: return left.hi == INFINITY ? UNBOUNDED : product_range(left, range(p, r[2], x, y, z));
+                case 4: return min_range(left, range(p, r[2], x, y, z));
+                default: return UNBOUNDED;
+            }
+        }
         case OP_BINARY_CONSTANT: {
-            const Range constant = {k[r[2]], k[r[2]]};
-            if (r[3] == 0) return sum_range(range(p, r[1], x, y, z), constant);
-            if (r[3] == 2) return product_range(range(p, r[1], x, y, z), constant);
+            const Range input = range(p, r[1], x, y, z), constant = range_of(k[r[2]], k[r[2]]);
+            switch (r[3]) {
+                case 0: return sum_range(input, constant);
+                case 2: return product_range(input, constant);
+                case 4: return min_range(input, constant);
+                default: return UNBOUNDED;
+            }
+        }
+        case OP_LERP: {
+            const Range weight = range(p, r[1], x, y, z);
+            if (weight.lo != weight.hi) return UNBOUNDED;
+            if (weight.lo == 0) return range(p, r[2], x, y, z);
+            if (weight.lo == 1) return range(p, r[3], x, y, z);
+            const Range first = range(p, r[2], x, y, z);
+            if (first.lo != first.hi || weight.lo < 0) return UNBOUNDED;
+            /* From a fixed first end, the result never falls as the second end rises. */
+            const Range second = range(p, r[3], x, y, z);
+            return range_of(lerp_f(weight.lo, first.lo, second.lo), lerp_f(weight.lo, first.lo, second.hi));
+        }
+        case OP_RANGE_CHOICE: {
+            const double min = k[r[2]], max = k[r[3]];
+            const Range input = range(p, r[1], x, y, z);
+            if (is_inside(input, min, max)) return range(p, r[4], x, y, z);
+            if (is_outside(input, min, max)) return range(p, r[5], x, y, z);
             return UNBOUNDED;
         }
         default:
@@ -355,13 +395,14 @@ static double eval(Program *p, int32_t index, double x, double y, double z) {
             return k[r[1]];
         case OP_CACHE_POINT: {
             Cache *c = &p->caches[r[2]];
-            if (holds(c, x, y, z)) return c->value;
-            double value = eval(p, r[1], x, y, z);
+            if (known_at(c, x, y, z) == POINT_SAMPLED) return c->value;
+            const double value = eval(p, r[1], x, y, z);
             c->x = x;
             c->y = y;
             c->z = z;
             c->value = value;
-            c->valid = 1;
+            c->range = range_of(value, value);
+            c->known = POINT_SAMPLED;
             return value;
         }
         case OP_CACHE_COLUMN: {
@@ -438,8 +479,10 @@ static double eval(Program *p, int32_t index, double x, double y, double z) {
         case OP_CLAMP: {
             const double min = k[r[2]], max = k[r[3]];
             const Range input = range(p, r[1], x, y, z);
-            if (input.hi < min) return min;
-            if (input.lo >= min && input.lo > max) return max;
+            if (isfinite(input.lo)) {
+                if (input.hi < min) return min;
+                if (input.lo >= min && input.lo > max) return max;
+            }
             return clampd(eval(p, r[1], x, y, z), min, max);
         }
         case OP_LERP: {
@@ -453,8 +496,8 @@ static double eval(Program *p, int32_t index, double x, double y, double z) {
         case OP_RANGE_CHOICE: {
             const double min = k[r[2]], max = k[r[3]];
             const Range input = range(p, r[1], x, y, z);
-            if (input.lo >= min && input.hi < max) return eval(p, r[4], x, y, z);
-            if (input.hi < min || input.lo >= max) return eval(p, r[5], x, y, z);
+            if (is_inside(input, min, max)) return eval(p, r[4], x, y, z);
+            if (is_outside(input, min, max)) return eval(p, r[5], x, y, z);
             const double value = eval(p, r[1], x, y, z);
             return eval(p, value >= min && value < max ? r[4] : r[5], x, y, z);
         }
@@ -536,7 +579,7 @@ static int validate(const Program *p) {
                 break;
             case OP_SHIFT: ok = stack_ok(p, r[1]) && r[2] >= 0 && r[2] <= 2; break;
             case OP_BLENDED: ok = stack_ok(p, r[1]) && stack_ok(p, r[2]) && stack_ok(p, r[3]) && constants_ok(p, r[4], 4); break;
-            case OP_UNARY: ok = node_ok(p, r[1]) && r[2] >= 0 && r[2] <= 9; break;
+            case OP_UNARY: ok = node_ok(p, r[1]) && r[2] >= UNARY_ABS && r[2] <= UNARY_SIGN; break;
             case OP_BINARY: ok = node_ok(p, r[1]) && node_ok(p, r[2]) && r[3] >= 0 && r[3] <= 5; break;
             case OP_BINARY_CONSTANT: ok = node_ok(p, r[1]) && constants_ok(p, r[2], 1) && r[3] >= 0 && r[3] <= 5; break;
             case OP_ROUND: ok = node_ok(p, r[1]) && r[2] >= 0 && r[2] <= 3 && (r[3] < 0 || node_ok(p, r[3])); break;
@@ -637,9 +680,11 @@ double jwg_program_create(
 }
 
 void jwg_program_destroy(double handle) {
-    if (handle != 0) program_free((Program *)(uintptr_t)handle);
+    if (handle != 0) program_free(program_of(handle));
 }
 
-double jwg_program_eval(double handle, double x, double y, double z) {
-    return eval((Program *)(uintptr_t)handle, 0, x, y, z);
-}
+double program_value(Program *p, double x, double y, double z) { return eval(p, 0, x, y, z); }
+
+Range program_range(Program *p, double x, double y, double z) { return range(p, 0, x, y, z); }
+
+double jwg_program_eval(double handle, double x, double y, double z) { return program_value(program_of(handle), x, y, z); }

@@ -2,14 +2,16 @@
  * A density function tree evaluated one node at a time over a whole interpolation cell: the
  * interpreter of packages/worldgen/src/density/cellProgram.ts (CellProgram.run) over the same
  * records, with each `interpolated` node filled from its eight corners the way compile.ts's
- * fillCell fills it, in 26.3's lerps or 26.4's `upscale` weights as the record's flag says. Buffers are laid out x-major, then z, then y, as the TypeScript lays them out.
+ * fillCell fills it, in 26.3's lerps or 26.4's `upscale` weights as the record's flag says. Buffers
+ * are laid out x-major, then z, then y, as the TypeScript lays them out.
  */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "jsp_native_worldgen.h"
+#include "cell.h"
 #include "js_math.h"
+#include "jsp_native_worldgen.h"
 
 /* CellOp in cellProgram.ts. */
 enum {
@@ -35,23 +37,24 @@ enum {
     CELL_FALLBACK = 19
 };
 
+/* The beardifier's kind in a hook's record, HOOK_KINDS in cellProgram.ts. */
+#define HOOK_BEARDIFIER 0
+
 /* The largest cell the TypeScript buffers, MAX_INTERPOLATION_BUFFER_VALUES in compile.ts. */
 #define MAX_CELL_VALUES 4096
 
-typedef struct {
-    int32_t node_count, constant_count, cell_count, xz, y, size;
-    int32_t *nodes;
-    double *constants;
-    double *buffers;
-    int32_t *filled_in;
-    int32_t fill_number;
-    double *alpha_xz;
-    double inverse_y;
-    /* 26.4's `upscale` weights, Upscaler.Coefficients.computeTable's (float) i / size and 1 - it. */
-    double *upscale_alpha_xz, *upscale_rest_xz;
-    /* The corners of the fill in progress, eight per interpolated cell. */
-    const double *corners;
-} CellProgram;
+/*
+ * How far rounding moves a block's value from its corners' weighted mean in a cell of up to these
+ * sides. 26.3's running sum rounds once a block, and a corner that counts at all weighs at least
+ * 1 / 64 along y, so the error stays below 2^-11 of the mean where the corners share a sign, and
+ * below 2^-11 of the largest corner where they do not. The limits on a corner keep each step
+ * between the subnormal floats and the overflow.
+ */
+#define MAX_RANGED_XZ 16
+#define MAX_RANGED_Y 64
+#define ROUNDING_SLACK 0x1p-10
+#define SMALLEST_CORNER 0x1p-100
+#define LARGEST_CORNER 0x1p126
 
 static inline const int32_t *cell_record(const CellProgram *p, int32_t index) {
     return p->nodes + (size_t)index * JWG_CELL_WORDS;
@@ -107,6 +110,10 @@ static void fill_upscale(const CellProgram *p, const double *c, double *out) {
     }
 }
 
+static void fill_constant(const CellProgram *p, double value, double *out) {
+    for (int32_t i = 0; i < p->size; i++) out[i] = value;
+}
+
 static void run(CellProgram *p, int32_t index);
 
 static void range_choice(CellProgram *p, const int32_t *r, double *out) {
@@ -141,20 +148,24 @@ static void run(CellProgram *p, int32_t index) {
     double *out = p->buffers + (size_t)index * size;
 
     switch (r[0]) {
-        case CELL_CONSTANT:
-        case CELL_HOOK: {
-            /* A hook runs here only when the context has none, which is its neutral constant. */
-            const double value = p->constants[r[0] == CELL_CONSTANT ? r[1] : r[2]];
-            for (int32_t i = 0; i < size; i++) out[i] = value;
+        case CELL_HOOK:
+            if (r[1] == HOOK_BEARDIFIER && p->inputs->beard != NULL) {
+                memcpy(out, p->inputs->beard, (size_t)size * sizeof(double));
+                return;
+            }
+            /* Any other hook runs here only when the context has none, which is its neutral constant. */
+            fill_constant(p, p->constants[r[2]], out);
             return;
-        }
+        case CELL_CONSTANT:
+            fill_constant(p, p->constants[r[1]], out);
+            return;
         case CELL_COPY:
             run(p, r[1]);
             memmove(out, p->buffers + (size_t)r[1] * size, (size_t)size * sizeof(double));
             return;
         case CELL_INTERPOLATED:
-            if (r[2]) fill_upscale(p, p->corners + (size_t)r[1] * 8, out);
-            else fill_interpolated(p, p->corners + (size_t)r[1] * 8, out);
+            if (r[2]) fill_upscale(p, p->inputs->corners(p->inputs, r[1]), out);
+            else fill_interpolated(p, p->inputs->corners(p->inputs, r[1]), out);
             return;
         case CELL_RANGE_CHOICE:
             range_choice(p, r, out);
@@ -174,10 +185,10 @@ static void run(CellProgram *p, int32_t index) {
             for (int32_t i = 0; i < size; i++) out[i] = cube_f(in[i]);
             return;
         case CELL_HALF_NEGATIVE:
-            for (int32_t i = 0; i < size; i++) out[i] = in[i] > 0 ? in[i] : F(in[i] * 0.5);
+            for (int32_t i = 0; i < size; i++) out[i] = half_negative_f(in[i]);
             return;
         case CELL_QUARTER_NEGATIVE:
-            for (int32_t i = 0; i < size; i++) out[i] = in[i] > 0 ? in[i] : F(in[i] * 0.25);
+            for (int32_t i = 0; i < size; i++) out[i] = quarter_negative_f(in[i]);
             return;
         case CELL_NEGATE:
             for (int32_t i = 0; i < size; i++) out[i] = -in[i];
@@ -224,6 +235,85 @@ static void run(CellProgram *p, int32_t index) {
             for (int32_t i = 0; i < size; i++) out[i] = js_max(in[i], right[i]);
             return;
     }
+}
+
+/* The range with each end moved outward by a part of its own size, which leaves it on its side of 0. */
+static Range slackened(Range r) {
+    return range_of(r.lo - fabs(r.lo) * ROUNDING_SLACK, r.hi + fabs(r.hi) * ROUNDING_SLACK);
+}
+
+/* What the blocks between corners in this range can be. */
+static Range interpolated_range(const CellProgram *p, Range corners) {
+    if (p->xz > MAX_RANGED_XZ || p->y > MAX_RANGED_Y || corners.hi > LARGEST_CORNER) return UNBOUNDED;
+    if (corners.lo < -LARGEST_CORNER) corners.lo = -INFINITY;
+    if (corners.lo >= SMALLEST_CORNER || corners.hi <= -SMALLEST_CORNER) return slackened(corners);
+    const double slack = fmax(fabs(corners.lo), fabs(corners.hi)) * ROUNDING_SLACK + SMALLEST_CORNER;
+    return range_of(corners.lo - slack, corners.hi + slack);
+}
+
+static Range node_range(const CellProgram *p, int32_t index, CellInputs *inputs) {
+    const int32_t *r = cell_record(p, index);
+    const double *k = p->constants;
+    switch (r[0]) {
+        case CELL_CONSTANT: return range_of(k[r[1]], k[r[1]]);
+        case CELL_HOOK:
+            return r[1] == HOOK_BEARDIFIER && inputs->beard != NULL ? inputs->beard_range : range_of(k[r[2]], k[r[2]]);
+        case CELL_INTERPOLATED: return interpolated_range(p, inputs->corner_range(inputs, r[1]));
+    }
+
+    const Range input = node_range(p, r[1], inputs);
+    switch (r[0]) {
+        case CELL_COPY: return input;
+        case CELL_ABS: return abs_range(input);
+        case CELL_SQUARE: return product_range(abs_range(input), abs_range(input));
+        /* None of these three falls as its input rises. */
+        case CELL_CUBE: return range_of(cube_f(input.lo), cube_f(input.hi));
+        case CELL_HALF_NEGATIVE: return range_of(half_negative_f(input.lo), half_negative_f(input.hi));
+        case CELL_QUARTER_NEGATIVE: return range_of(quarter_negative_f(input.lo), quarter_negative_f(input.hi));
+        case CELL_NEGATE: return difference_range(range_of(0, 0), input);
+        case CELL_SQUEEZE: {
+            /* Nor does squeeze but for its last bits. */
+            const Range in_reach = clamp_range(input, -1, 1);
+            return slackened(range_of(isfinite(in_reach.lo) ? squeeze_f(in_reach.lo) : -INFINITY, squeeze_f(in_reach.hi)));
+        }
+        case CELL_CLAMP: return clamp_range(input, k[r[2]], k[r[3]]);
+        case CELL_MIN:
+            /*
+             * The terrain asks whether the density is above 0, which without a beard it is only where
+             * both sides are, so the right side is not asked where the left one may not be.
+             */
+            return input.lo > 0 || inputs->beard != NULL ? min_range(input, node_range(p, r[2], inputs))
+                                                         : range_of(-INFINITY, input.hi);
+        case CELL_RANGE_CHOICE: {
+            const double min = k[r[2]], max = k[r[3]];
+            if (is_inside(input, min, max)) return node_range(p, r[4], inputs);
+            if (is_outside(input, min, max)) return node_range(p, r[5], inputs);
+            return either_range(node_range(p, r[4], inputs), node_range(p, r[5], inputs));
+        }
+    }
+
+    const Range right = node_range(p, r[2], inputs);
+    switch (r[0]) {
+        case CELL_ADD: return sum_range(input, right);
+        case CELL_SUB: return difference_range(input, right);
+        case CELL_MUL_CONSTANT:
+        case CELL_MUL: return product_range(input, right);
+        case CELL_MAX: return max_range(input, right);
+        default: return UNBOUNDED;
+    }
+}
+
+Range cell_range(const CellProgram *p, CellInputs *inputs) { return node_range(p, 0, inputs); }
+
+const double *cell_values(CellProgram *p, CellInputs *inputs) {
+    /* Each fill gets a new number; on the wrap every node is marked unfilled again. */
+    p->fill_number = p->fill_number == INT32_MAX ? 0 : p->fill_number + 1;
+    if (p->fill_number == 0) {
+        for (int32_t i = 0; i < p->node_count; i++) p->filled_in[i] = -1;
+    }
+    p->inputs = inputs;
+    run(p, 0);
+    return p->buffers;
 }
 
 static int node_ok(const CellProgram *p, int32_t v) { return v >= 0 && v < p->node_count; }
@@ -327,17 +417,21 @@ double jwg_cell_create(
 }
 
 void jwg_cell_destroy(double handle) {
-    if (handle != 0) cell_free((CellProgram *)(uintptr_t)handle);
+    if (handle != 0) cell_free(cell_program_of(handle));
+}
+
+/* The inputs of a caller that has every corner at hand, eight per interpolated cell. */
+typedef struct {
+    CellInputs inputs;
+    const double *corners;
+} GivenInputs;
+
+static const double *given_corners(CellInputs *inputs, int32_t cell) {
+    return ((const GivenInputs *)inputs)->corners + (size_t)cell * 8;
 }
 
 void jwg_cell_fill(double handle, const double *corners, double *out) {
-    CellProgram *p = (CellProgram *)(uintptr_t)handle;
-    /* Each fill gets a new number; on the wrap every node is marked unfilled again. */
-    p->fill_number = p->fill_number == INT32_MAX ? 0 : p->fill_number + 1;
-    if (p->fill_number == 0) {
-        for (int32_t i = 0; i < p->node_count; i++) p->filled_in[i] = -1;
-    }
-    p->corners = corners;
-    run(p, 0);
-    memcpy(out, p->buffers, (size_t)p->size * sizeof(double));
+    CellProgram *p = cell_program_of(handle);
+    GivenInputs given = {.inputs = {.corners = given_corners}, .corners = corners};
+    memcpy(out, cell_values(p, &given.inputs), (size_t)p->size * sizeof(double));
 }
