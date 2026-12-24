@@ -33,7 +33,7 @@ one. It is a `BlockWorld`, described below.
 
 | Group | Methods |
 | --- | --- |
-| Blocks | `getBlock`, `setBlock`, `propertiesOf`, `lightDampeningOf`, `flammabilityOf`, `hasBlockTag`, `hasSturdyTopFace`, `isSolid`, `isFaceSturdy`, `fluidCells` |
+| Blocks | `getBlock`, `blockStateAt`, `setBlock`, `propertiesOf`, `lightDampeningOf`, `flammabilityOf`, `hasBlockTag`, `hasSturdyTopFace`, `isSolid`, `isFaceSturdy`, `fluidCells` |
 | Items and entities | `dropItem`, `destroyBlock`, `spawnEntity`, `removeEntity`, `entitiesAt`, `isLivingEntity` |
 | Effects | `playSound`, `spawnParticle` |
 | Scheduling | `scheduleTick(position, delay, kind?, priority?)`, `willTickThisTick` |
@@ -62,6 +62,13 @@ is what the test voxel world does. Fire passes `drops: false` so a burned block 
 still running its break hook. `popBlock` is the one rule that uses the default drop behavior, and the
 piston's popped block, a block that lost its support and a block a falling anvil cleared out of the
 way all go through it.
+
+`blockStateAt(x, y, z)` answers what `getBlock` does, without the position. A rule uses it when it
+reads many blocks to look at what they are, as a leaf does when it searches for its log. The server
+answers with one object for each block state, so a read builds nothing and a rule may keep what a
+state means to it by that object. A host that does the same has to answer with new objects when its
+content changes. On a host that leaves it out, the `blockStateAt` helper in `state.ts` asks
+`getBlock`.
 
 `lightDampeningOf` can read a block state's vanilla `minecraft:light_dampening` value, so rules can
 check how much light a cover blocks without treating every support block as opaque. When a host

@@ -1,7 +1,17 @@
 import type { HookBlock } from '@jsprismarine/blocks';
 import { describe, expect, it } from 'vitest';
 
-import { bareName, hasState, patchStates, setStates, sibling, stateBoolean, stateNumber, stateString } from './state';
+import {
+    bareName,
+    blockStateAt,
+    hasState,
+    patchStates,
+    setStates,
+    sibling,
+    stateBoolean,
+    stateNumber,
+    stateString
+} from './state';
 import { createVoxelWorld } from './voxelWorld';
 import type { WorldActions } from './world';
 
@@ -10,6 +20,24 @@ const block = (states: HookBlock['states']): HookBlock => ({
     position: { x: 0, y: 0, z: 0 },
     dimension: 'minecraft:overworld',
     states
+});
+
+describe('blockStateAt', () => {
+    it('reads the block of a host with nothing shorter, and the shared state of one that has it', () => {
+        const world = createVoxelWorld().overworld;
+        world.set({ x: 1, y: 2, z: 3 }, 'minecraft:oak_log', { pillar_axis: 'x' });
+        world.set({ x: 4, y: 5, z: 6 }, 'minecraft:oak_log', { pillar_axis: 'x' });
+        world.unload({ x: 7, y: 8, z: 9 });
+        const log = { identifier: 'minecraft:oak_log', states: { pillar_axis: 'x' } };
+
+        expect(blockStateAt(world, 1, 2, 3)).toMatchObject(log);
+        expect(blockStateAt(world, 7, 8, 9)).toBeUndefined();
+
+        world.shareStates();
+        expect(blockStateAt(world, 1, 2, 3)).toEqual(log);
+        expect(blockStateAt(world, 4, 5, 6)).toBe(blockStateAt(world, 1, 2, 3));
+        expect(blockStateAt(world, 7, 8, 9)).toBeUndefined();
+    });
 });
 
 describe('stateNumber', () => {

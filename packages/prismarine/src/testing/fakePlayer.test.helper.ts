@@ -202,6 +202,7 @@ export const fakePlayer = ({
         // No chunk is loaded for the store, so its systems read no block.
         getLoadedChunk: () => null,
         loadedBlockRuntimeIdAt: () => undefined,
+        loadedBlockStorageAt: () => undefined,
         getBlockWriteVersion: () => 0,
         getActor: (runtimeId) =>
             entities.entityRuntime(Dimensions.Overworld.name).actors.actorOf(Number(runtimeId)) ?? null,

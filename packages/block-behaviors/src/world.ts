@@ -28,6 +28,9 @@ import type { FluidCells } from './rules/fluid';
 /** The state values a behavior writes when it places or rewrites a block. */
 export type BlockStates = Readonly<Record<string, BlockStateValue>>;
 
+/** A block without the place it stands in, which is what {@link WorldActions.blockStateAt} answers. */
+export type WorldBlockState = Pick<HookBlock, 'identifier' | 'states'>;
+
 /** Java tick priorities used when one block's scheduled change must precede another's. */
 export type BlockTickPriority = 'extremely_high' | 'very_high' | 'high' | 'normal';
 
@@ -288,6 +291,14 @@ export interface WorldActions {
     /** The block at a position, or undefined when the position is not loaded. */
     getBlock(position: BlockPosition): HookBlock | undefined;
     /**
+     * What {@link getBlock} says about a position, less the position, for a rule that reads many
+     * blocks to look at what they are. The server answers with one object for each block state,
+     * wherever the state stands, so a read builds nothing and a rule may keep what a state means
+     * to it by that object. A host that does the same answers with new objects when its content
+     * changes. A host that leaves this out is asked {@link getBlock}.
+     */
+    blockStateAt?(x: number, y: number, z: number): WorldBlockState | undefined;
+    /**
      * The data version of the Java release the world runs, which picks the release's copies of
      * Java code that changed, such as `Mth.sin`. A host without it runs the oldest release's.
      */
@@ -339,7 +350,7 @@ export interface WorldActions {
     /** The `jsprismarine:block_properties` of a block type, defaults included. */
     propertiesOf(identifier: string): BlockProperties;
     /** The block state's vanilla `minecraft:light_dampening` value, when the host can report it. */
-    lightDampeningOf?(block: HookBlock): number;
+    lightDampeningOf?(block: WorldBlockState): number;
     /** The resolved block state's `minecraft:flammable` odds, when content exposes them. */
     flammabilityOf?(block: HookBlock): BlockFlammability | undefined;
     /**

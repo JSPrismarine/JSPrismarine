@@ -186,7 +186,7 @@ export const contentBlockLight = (
 };
 
 /** The `minecraft:light_dampening` value for one block state. */
-const lightDampeningOf = (content: ServerContent, block: HookBlock): number => {
+const lightDampeningOf = (content: ServerContent, block: ContentBlock): number => {
     const runtimeId = runtimeIdOf(content, block);
     return runtimeId === undefined ? DEFAULT_LIGHT_DAMPENING : content.blocks.table.lightFilter[runtimeId]!;
 };
@@ -240,6 +240,31 @@ const blockActionsOf = (
         return block && { identifier: block.identifier, position: at, dimension, level, states: block.states };
     };
 
+    // By runtime id, which is a hash of the block and its states, so it names one state for good. What
+    // the state means is the content's, and a rule may keep that by the object, so another build of
+    // the content starts over.
+    let statesById = new Map<number, ContentBlock>();
+    let statesContent: ServerContent | undefined;
+    const blockStateAt = (x: number, y: number, z: number): ContentBlock | undefined => {
+        const at = { x, y, z };
+        const runtimeId = adapter.blocks.runtimeIdAt?.(at);
+        // Not loaded, or an adapter that has only the whole block to give.
+        if (runtimeId === undefined) return adapter.blocks.get(at);
+
+        const built = content();
+        if (statesContent !== built) {
+            statesContent = built;
+            statesById = new Map();
+        }
+
+        let state = statesById.get(runtimeId);
+        if (state === undefined) {
+            state = adapter.blocks.get(at);
+            if (state !== undefined) statesById.set(runtimeId, state);
+        }
+        return state;
+    };
+
     /**
      * What a tick at a position is filed under: its block, except that a fluid tick names the
      * fluid. Java's `scheduleTick(pos, Fluids.WATER, delay)` names the water, and for a waterlogged
@@ -263,6 +288,7 @@ const blockActionsOf = (
 
     const actions: BlockWorldActions = {
         getBlock: hookBlock,
+        blockStateAt,
         javaDataVersion: () => adapter.level.javaDataVersion,
         getLiquid: (at) => {
             const liquid = adapter.blocks.liquid?.(at);

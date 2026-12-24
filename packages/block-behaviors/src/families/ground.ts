@@ -2,7 +2,7 @@
  * The ground families: soil and the blocks that fall, ice, brittle ice, snow and the
  * dripstone and amethyst cluster.
  */
-import type { BlockFace, BlockPlaceEvent, BlockPosition, HookActor, HookBlock } from '@jsprismarine/blocks';
+import type { BlockFace, BlockPlaceEvent, HookActor, HookBlock } from '@jsprismarine/blocks';
 import { BLOCK_FACES } from '@jsprismarine/blocks';
 
 import { defineFamily } from '../family';
@@ -25,13 +25,14 @@ import {
 } from '../rules/dripstone';
 import { FALL_DELAY, fallOneStep, isFallingBlock, scheduleFall } from '../rules/gravity';
 import { hasSilkTouch } from '../rules/heldItem';
-import { fluidOfBlockAt } from '../rules/fluid';
+import type { LiquidState } from '../rules/fluid';
+import { liquidStateOf } from '../rules/fluid';
 import { dampensLightMoreThan } from '../rules/light';
 import { placementLookingVertical } from '../rules/placement';
 import { snowLayerSurvives } from '../rules/precipitation';
 import { breakBlock, isSolidSupport, multifaceAttachesTo, popBlock, popWithoutAttachment } from '../rules/support';
-import { bareName, hasState, patchStates, setStates, sibling, stateNumber, stateString } from '../state';
-import type { WorldActions } from '../world';
+import { bareName, blockStateAt, hasState, patchStates, setStates, sibling, stateNumber, stateString } from '../state';
+import type { WorldActions, WorldBlockState } from '../world';
 import { dropSelf } from './shared';
 
 /** How far from a crop farmland looks for water before it dries out. */
@@ -89,8 +90,7 @@ export const isHydrated = (world: WorldActions, block: HookBlock): boolean => {
     for (let x = -FARMLAND_WATER_RANGE; x <= FARMLAND_WATER_RANGE; x += 1) {
         for (let z = -FARMLAND_WATER_RANGE; z <= FARMLAND_WATER_RANGE; z += 1) {
             for (let y = 0; y <= 1; y += 1) {
-                const position = { x: block.position.x + x, y: block.position.y + y, z: block.position.z + z };
-                const found = world.getBlock(position);
+                const found = blockStateAt(world, block.position.x + x, block.position.y + y, block.position.z + z);
                 if (found !== undefined && isWater(found.identifier)) return true;
             }
         }
@@ -167,6 +167,32 @@ const OPAQUE_DAMPENING = 15;
  */
 const nextInt = (world: WorldActions, bound: number): number => Math.floor(world.random() * bound);
 
+/** What a block over a lawn means to the grass, which its state alone decides. */
+interface LawnCover {
+    /** Whether it is a single snow layer, which grass lives under whatever else is there. */
+    readonly thinSnow: boolean;
+    /** Whether no light passes through it. */
+    readonly opaque: boolean;
+    /** The fluid the state holds of its own; a waterlogged block's is in the liquid layer. */
+    readonly fluid: LiquidState | undefined;
+}
+
+/** {@link LawnCover} of each state a lawn has met: air and short grass stand over nearly all of one. */
+const lawnCovers = new WeakMap<WorldBlockState, LawnCover>();
+
+const lawnCoverOf = (world: WorldActions, above: WorldBlockState): LawnCover => {
+    let cover = lawnCovers.get(above);
+    if (cover === undefined) {
+        cover = {
+            thinSnow: bareName(above.identifier) === 'snow_layer' && stateNumber(above, 'height') === 0,
+            opaque: dampensLightMoreThan(world, above, OPAQUE_DAMPENING - 1),
+            fluid: liquidStateOf(above)
+        };
+        lawnCovers.set(above, cover);
+    }
+    return cover;
+};
+
 /**
  * Java's `SpreadingSnowyBlock.canStayAlive`, or with `spreading` its `canPropagate`: grass lives
  * under a single snow layer or anything light passes through, and dies under an opaque block or a
@@ -181,16 +207,15 @@ const nextInt = (world: WorldActions, bound: number): number => Math.floor(world
  * @javaSource SpreadingSnowyBlock.canStayAlive
  * @javaSource SpreadingSnowyBlock.canPropagate
  */
-const grassFits = (world: WorldActions, at: BlockPosition, spreading: boolean): boolean => {
-    const abovePosition = offset(at, 'up');
-    const above = world.getBlock(abovePosition);
+const grassFits = (world: WorldActions, x: number, y: number, z: number, spreading: boolean): boolean => {
+    const above = blockStateAt(world, x, y + 1, z);
+    const cover = above === undefined ? undefined : lawnCoverOf(world, above);
     // Grass lives under an unloaded block and under a single snow layer whatever they hold.
-    const covered =
-        above !== undefined && !(bareName(above.identifier) === 'snow_layer' && stateNumber(above, 'height') === 0);
-    if (covered && dampensLightMoreThan(world, above, OPAQUE_DAMPENING - 1)) return false;
+    const covered = cover !== undefined && !cover.thinSnow;
+    if (covered && cover.opaque) return false;
     if (!covered && !spreading) return true;
     // A waterlogged block's water counts, which Bedrock keeps in the position's liquid layer.
-    const fluid = fluidOfBlockAt(world, above, abovePosition);
+    const fluid = cover?.fluid ?? liquidStateOf(world.getLiquid?.({ x, y: y + 1, z }));
     if (covered && fluid?.kind === 'water' && fluid.source) return false;
     return !spreading || fluid?.kind !== 'water';
 };
@@ -304,7 +329,8 @@ export const soilFamily = defineFamily(
             }
 
             if (name !== 'grass_block' && name !== 'mycelium') return;
-            if (!grassFits(world, event.block.position, false)) {
+            const { x, y, z } = event.block.position;
+            if (!grassFits(world, x, y, z, false)) {
                 world.setBlock(event.block.position, sibling(event.block.identifier, 'dirt'));
                 return;
             }
@@ -312,16 +338,13 @@ export const soilFamily = defineFamily(
             // Java's four attempts, each at a block up to one across, three below and one above,
             // with the three `nextInt` draws in Java's order.
             for (let attempt = 0; attempt < GRASS_SPREAD_ATTEMPTS; attempt += 1) {
-                const { x, y, z } = event.block.position;
-                const target = {
-                    x: x + nextInt(world, 3) - 1,
-                    y: y + nextInt(world, 5) - 3,
-                    z: z + nextInt(world, 3) - 1
-                };
-                const block = world.getBlock(target);
-                if (block === undefined || bareName(block.identifier) !== 'dirt') continue;
-                if (!grassFits(world, target, true)) continue;
-                world.setBlock(target, event.block.identifier);
+                const toX = x + nextInt(world, 3) - 1;
+                const toY = y + nextInt(world, 5) - 3;
+                const toZ = z + nextInt(world, 3) - 1;
+                const target = blockStateAt(world, toX, toY, toZ);
+                if (target === undefined || bareName(target.identifier) !== 'dirt') continue;
+                if (!grassFits(world, toX, toY, toZ, true)) continue;
+                world.setBlock({ x: toX, y: toY, z: toZ }, event.block.identifier);
             }
         },
         onEntityFallOn: (event, world) => {

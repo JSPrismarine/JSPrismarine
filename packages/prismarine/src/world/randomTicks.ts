@@ -12,7 +12,7 @@
  * block the content declares an `onRandomTick` for, with its resolved type already captured,
  * because the engine's dispatch is a property read on this record.
  */
-import type { BlockType } from '@jsprismarine/blocks';
+import type { BlockHooks, BlockType, HookBlock } from '@jsprismarine/blocks';
 import type { BlockPosition, BlockRef } from '@jsprismarine/engine-systems';
 import { bedrockBlockStates } from '@jsprismarine/mapping';
 
@@ -37,6 +37,14 @@ export interface ContentRandomTickOptions {
 /** One block's handler, in the shape `@jsprismarine/engine-systems` calls it. */
 type RandomTickHandler = (at: BlockPosition, block: BlockRef) => void;
 
+/** What the random ticks of one block state share. */
+interface TickedState {
+    /** Its states in the palette's words. Every tick of the state hands out this one object. */
+    readonly states: HookBlock['states'];
+    /** Its `onRandomTick` hooks, in dispatch order. */
+    readonly hooks: readonly BlockHooks['onRandomTick'][];
+}
+
 /**
  * Builds the random tick handlers for one world from the content registries.
  *
@@ -53,14 +61,27 @@ export const contentRandomTickHandlers = (
     const { content, world, report } = options;
     const reported = new Set<string>();
 
+    // By the block the engine passes, which is one object for each state until the content or the
+    // palette is replaced.
+    const ticked = new WeakMap<BlockRef, TickedState>();
+    const tickedStateOf = (identifier: string, type: BlockType, block: BlockRef): TickedState => {
+        let state = ticked.get(block);
+        if (state === undefined) {
+            // The engine reads Java state words, but the content type is resolved against
+            // Bedrock's palette model. Convert before resolving the state and its hooks.
+            const states = Object.freeze(bedrockBlockStates(identifier, block.states));
+            state = { states, hooks: type.state(states).content.hooks.handlers('onRandomTick') };
+            ticked.set(block, state);
+        }
+        return state;
+    };
+
     const dispatch = (identifier: string, type: BlockType, at: BlockPosition, block: BlockRef): void => {
         const live = world();
         if (!live) return;
 
-        // The engine reads Java state words, but the content type is resolved against
-        // Bedrock's palette model. Convert before resolving the state and dispatching its hook.
-        const states = bedrockBlockStates(identifier, block.states);
-        type.state(states).content.hooks.dispatch('onRandomTick', {
+        const { states, hooks } = tickedStateOf(identifier, type, block);
+        const event = {
             block: {
                 identifier,
                 position: at,
@@ -69,7 +90,8 @@ export const contentRandomTickHandlers = (
                 states
             },
             tick: live.getTicks()
-        });
+        };
+        for (const hook of hooks) hook(event);
     };
 
     const handlers: Record<string, RandomTickHandler> = {};

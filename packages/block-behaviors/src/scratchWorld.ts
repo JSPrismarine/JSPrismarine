@@ -33,7 +33,7 @@ const SWALLOWED = new Set<string | symbol>([
     'notifyNeighbor'
 ]);
 
-/** A scratch world over `base`, with `getBlock`, `setBlock` and `destroyBlock` over its overlay. */
+/** A scratch world over `base`, with its block reads, `setBlock` and `destroyBlock` over its overlay. */
 export const scratchWorld = (base: WorldActions): WorldActions => {
     const overlay = new Map<string, HookBlock>();
     const write = (position: BlockPosition, identifier: string, states: HookBlock['states'] = {}): void => {
@@ -46,8 +46,11 @@ export const scratchWorld = (base: WorldActions): WorldActions => {
             ...(below?.level === undefined ? {} : { level: below.level })
         });
     };
+    const read = (position: BlockPosition): HookBlock | undefined =>
+        overlay.get(keyOf(position)) ?? base.getBlock(position);
     const own: Partial<WorldActions> = {
-        getBlock: (position) => overlay.get(keyOf(position)) ?? base.getBlock(position),
+        getBlock: read,
+        blockStateAt: (x, y, z) => read({ x, y, z }),
         // The real world's cells do not show the overlay, so the fluid rules read block by block.
         fluidCells: () => undefined,
         setBlock: (position, identifier, states) => write(position, identifier, states),

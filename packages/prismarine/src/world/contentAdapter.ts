@@ -270,7 +270,14 @@ export const worldContentGroups = (options: WorldContentGroupOptions): WorldCont
             live()
                 .getLoadedChunk(at.x >> 4, at.z >> 4)
                 ?.getBlockRevision(),
-        runtimeIdAt: (at) => live().loadedBlockRuntimeIdAt(at.x, at.y, at.z),
+        // Through the section the last read was in: a leaf looking for its log and a mob planning a
+        // path read many blocks of one section in a row.
+        runtimeIdAt: (at) => {
+            const storage = live().loadedBlockStorageAt(at.x, at.y, at.z);
+            return storage === null
+                ? BlockRuntimeIds.getByName('minecraft:air')
+                : storage?.getRuntimeId(at.x, at.y, at.z);
+        },
         sections: () => options.world(),
         // Java's gameplay brightness: the brighter of block light and sky light. A dimension with no
         // sky (the Nether) has no sky light to read, and the End does have one, so its open ground

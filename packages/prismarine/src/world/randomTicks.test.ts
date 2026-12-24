@@ -8,7 +8,7 @@ import { Difficulty } from '@jsprismarine/minecraft';
 import { constantRandom } from '@jsprismarine/predicates';
 import { BlockRandomPositions, runRandomTicks } from '@jsprismarine/engine-systems';
 import type { BlockPosition } from '@jsprismarine/engine-systems';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
 import { definitionOf, definitionsOf } from '../content/ContentOptions';
@@ -400,6 +400,54 @@ describe('contentRandomTickHandlers', () => {
         );
 
         expect(reported).toEqual([]);
+    });
+
+    it('resolves the hooks of a block state once, however often the state ticks', () => {
+        const tick = contentRandomTickHandlers({
+            content,
+            world: () => world,
+            report: (identifier, error) => {
+                throw new Error(`${identifier} threw: ${String(error)}`);
+            }
+        })['minecraft:wheat']!;
+        const engineWorld = createEngineWorld(world);
+        const [young, older] = [0, 3].map((growth, x) => {
+            place(chunk, x, SOIL_Y + 1, 0, 'minecraft:wheat', { growth });
+            return engineWorld.getBlock({ x, y: SOIL_Y + 1, z: 0 });
+        });
+        const resolved = vi.spyOn(content.blocks.types.get('minecraft:wheat')!, 'state');
+
+        // Off its farmland the crop does nothing, so what is counted is the dispatch.
+        for (let repeat = 0; repeat < 3; repeat++) tick({ x: 0, y: SOIL_Y + 1, z: 0 }, young!);
+        expect(resolved).toHaveBeenCalledTimes(1);
+        for (let repeat = 0; repeat < 3; repeat++) tick({ x: 1, y: SOIL_Y + 1, z: 0 }, older!);
+        expect(resolved).toHaveBeenCalledTimes(2);
+        expect(resolved.mock.calls.map(([states]) => states?.['growth'])).toEqual([0, 3]);
+    });
+
+    it('answers a behavior the same block by its state alone, before and after a write', () => {
+        const blocks = content.world.blockWorld.at(Dimensions.Overworld.name);
+        const wheat = { x: 1, y: SOIL_Y + 1, z: 0 };
+        place(chunk, 0, SOIL_Y, 0, 'minecraft:farmland', { moisturized_amount: 7 });
+        place(chunk, 1, SOIL_Y, 0, 'minecraft:farmland', { moisturized_amount: 3 });
+        place(chunk, wheat.x, wheat.y, wheat.z, 'minecraft:wheat', { growth: 2 });
+
+        const expectAgreement = (): void => {
+            // A column past the chunk's edge is not loaded, and the section above holds nothing yet.
+            for (let x = 0; x <= 16; x++) {
+                for (const y of [SOIL_Y, SOIL_Y + 1, SOIL_Y + 17]) {
+                    const whole = blocks.getBlock({ x, y, z: 0 });
+                    expect(blocks.blockStateAt?.(x, y, 0)).toEqual(
+                        whole && { identifier: whole.identifier, states: whole.states }
+                    );
+                }
+            }
+        };
+        expectAgreement();
+        blocks.setBlock(wheat, 'minecraft:wheat', { growth: 6 });
+        blocks.setBlock({ ...wheat, y: SOIL_Y + 17 }, 'minecraft:dirt');
+        expect(blocks.blockStateAt?.(wheat.x, wheat.y, wheat.z)?.states['growth']).toBe(6);
+        expectAgreement();
     });
 
     it('grows a planted crop over the world tick, with nothing else driving it', () => {

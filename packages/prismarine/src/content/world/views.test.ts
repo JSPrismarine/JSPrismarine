@@ -209,6 +209,73 @@ describe('the content world views', () => {
         expect(replacementWrites).toEqual([{ x: 1, y: 2, z: 3 }]);
     });
 
+    it('answers a block state with one object wherever it stands, and builds it once', () => {
+        const { adapter } = stubWorld();
+        const content = contentFor(adapter);
+        const stone: ContentBlock = { identifier: 'minecraft:stone', states: {} };
+        // The runtime ids along x, and the blocks they name. Nothing is loaded past the last one.
+        const row = [7, 8, 7];
+        const named = new Map([
+            [7, stone],
+            [8, LIT_LAMP]
+        ]);
+        const built: ContentPosition[] = [];
+        const actions = contentWorldViews(
+            singleDimension({
+                ...adapter,
+                blocks: {
+                    ...adapter.blocks,
+                    runtimeIdAt: ({ x }) => row[x],
+                    get: (at) => {
+                        built.push(at);
+                        const block = named.get(row[at.x] ?? -1);
+                        return block && { ...block };
+                    }
+                }
+            }),
+            () => content
+        ).blockWorld.at('minecraft:overworld');
+
+        const first = actions.blockStateAt?.(0, 64, 0);
+        expect(first).toEqual(stone);
+        expect(actions.blockStateAt?.(1, 64, 0)).toEqual(LIT_LAMP);
+        expect(actions.blockStateAt?.(2, 64, 0)).toBe(first);
+        expect(actions.blockStateAt?.(0, 70, 5)).toBe(first);
+        expect(built).toHaveLength(2);
+        expect(actions.blockStateAt?.(3, 64, 0)).toBeUndefined();
+
+        row[0] = 8;
+        expect(actions.blockStateAt?.(0, 64, 0)).toBe(actions.blockStateAt?.(1, 64, 0));
+    });
+
+    it('answers a block state with another object once another content build runs', () => {
+        const { adapter } = stubWorld();
+        let content = contentFor(adapter);
+        const actions = contentWorldViews(
+            singleDimension({
+                ...adapter,
+                blocks: { ...adapter.blocks, runtimeIdAt: () => 7, get: () => ({ ...LIT_LAMP }) }
+            }),
+            () => content
+        ).blockWorld.at('minecraft:overworld');
+
+        const first = actions.blockStateAt?.(0, 64, 0);
+        expect(actions.blockStateAt?.(0, 64, 0)).toBe(first);
+
+        // A lawn keeps whether light passes a state by its object, and the content decides that.
+        content = contentFor(adapter);
+        const rebuilt = actions.blockStateAt?.(0, 64, 0);
+        expect(rebuilt).toEqual(first);
+        expect(rebuilt).not.toBe(first);
+    });
+
+    it('answers a block state with the whole block of an adapter that has no runtime ids', () => {
+        const { adapter } = stubWorld();
+        const actions = contentFor(adapter).world.blockWorld.at('minecraft:nether');
+
+        expect(actions.blockStateAt?.(0, 64, 0)).toEqual(LIT_LAMP);
+    });
+
     it('binds restored definition data to the current world adapter', () => {
         const snapshotWorld = stubWorld();
         const snapshotContent = contentFor(snapshotWorld.adapter);

@@ -1,9 +1,14 @@
+import type { BlockPosition } from '@jsprismarine/blocks';
 import { describe, expect, it, vi } from 'vitest';
 
 import { bindFamily, heldItem, silkTouchTool } from '../harness';
+import { offset } from '../geometry';
 import { AIR } from '../identifiers';
+import { fluidAt } from '../rules/fluid';
 import { FALL_DELAY } from '../rules/gravity';
 import { createVoxelWorld } from '../voxelWorld';
+import type { VoxelDimension } from '../voxelWorld';
+import type { BlockStates } from '../world';
 import {
     BRITTLE_ICE_CRACK_SOUND,
     BRITTLE_ICE_TICK_DELAY,
@@ -349,6 +354,100 @@ describe('soilFamily: grass', () => {
         expect(harness.dimension.identifierAt(origin)).toBe('minecraft:grass_block');
         expect(harness.dimension.identifierAt({ x: 1, y: origin.y - 1, z: 0 })).toBe('minecraft:dirt');
         expect(harness.dimension.identifierAt({ x: 0, y: origin.y - 2, z: 1 })).toBe('minecraft:dirt');
+    });
+
+    /** Java's `SpreadingSnowyBlock.randomTick`, over whole blocks and with nothing kept between reads. */
+    const tickPlainly = (world: VoxelDimension, at: BlockPosition): void => {
+        const survives = (position: BlockPosition): boolean => {
+            const above = world.getBlock(offset(position, 'up'));
+            if (above === undefined) return true;
+            if (above.identifier === 'minecraft:snow_layer' && above.states['height'] === 0) return true;
+            const fluid = fluidAt(world, above.position);
+            return !(fluid?.kind === 'water' && fluid.source) && world.lightDampeningOf(above) < 15;
+        };
+        const { identifier } = world.block(at);
+        if (!survives(at)) {
+            world.setBlock(at, 'minecraft:dirt');
+            return;
+        }
+        if (world.lightLevel(offset(at, 'up')) < 9) return;
+        for (let tries = 0; tries < 4; tries += 1) {
+            const target = {
+                x: at.x + Math.floor(world.random() * 3) - 1,
+                y: at.y + Math.floor(world.random() * 5) - 3,
+                z: at.z + Math.floor(world.random() * 3) - 1
+            };
+            if (world.getBlock(target)?.identifier !== 'minecraft:dirt' || !survives(target)) continue;
+            if (fluidAt(world, offset(target, 'up'))?.kind !== 'water') world.setBlock(target, identifier);
+        }
+    };
+
+    it('ticks random ground as the plain rule does, whichever way the host reads a block', () => {
+        const kinds: readonly (readonly [string, BlockStates])[] = [
+            [AIR, {}],
+            ['minecraft:dirt', {}],
+            ['minecraft:dirt', {}],
+            ['minecraft:grass_block', {}],
+            ['minecraft:mycelium', {}],
+            ['minecraft:stone', {}],
+            ['minecraft:short_grass', {}],
+            ['minecraft:oak_fence', {}],
+            ['minecraft:seagrass', { sea_grass_type: 'default' }],
+            ['minecraft:snow_layer', { height: 0 }],
+            ['minecraft:snow_layer', { height: 4 }],
+            ['minecraft:water', { liquid_depth: 0 }],
+            ['minecraft:flowing_water', { liquid_depth: 3 }]
+        ];
+        const cells: BlockPosition[] = [];
+        for (let y = 0; y < 6; y += 1)
+            for (let x = 0; x < 4; x += 1) for (let z = 0; z < 4; z += 1) cells.push({ x, y, z });
+
+        const dice = createVoxelWorld().overworld;
+        let died = 0;
+        let spread = 0;
+        for (let ground = 0; ground < 40; ground += 1) {
+            const plain = createVoxelWorld().overworld;
+            const whole = bindFamily(soilFamily, 'minecraft:grass_block');
+            const shared = bindFamily(soilFamily, 'minecraft:grass_block');
+            shared.dimension.shareStates();
+            const worlds = [plain, whole.dimension, shared.dimension];
+            for (const world of worlds) {
+                for (const clear of ['short_grass', 'oak_fence', 'seagrass', 'snow_layer', 'water', 'flowing_water']) {
+                    world.defineLightDampening(`minecraft:${clear}`, 0);
+                }
+            }
+            for (const at of cells) {
+                const [identifier, states] = kinds[Math.floor(dice.random() * kinds.length)]!;
+                const light = Math.floor(dice.random() * 16);
+                const wet = dice.random() < 0.2;
+                for (const world of worlds) {
+                    world.set(at, identifier, states);
+                    world.setLight(at, light);
+                    if (wet) world.setLiquid(at, 'minecraft:water', { liquid_depth: 0 });
+                }
+            }
+
+            const standing = (world: VoxelDimension): string[] => cells.map((at) => world.identifierAt(at));
+            const before = standing(plain);
+            for (const at of cells) {
+                if (!['minecraft:grass_block', 'minecraft:mycelium'].includes(plain.identifierAt(at))) continue;
+                tickPlainly(plain, at);
+                whole.randomTick(at);
+                shared.randomTick(at);
+            }
+
+            const after = standing(plain);
+            expect(standing(whole.dimension)).toEqual(after);
+            expect(standing(shared.dimension)).toEqual(after);
+            // The same number of draws was made, so the next one is the same.
+            const next = plain.random();
+            expect(whole.dimension.random()).toBe(next);
+            expect(shared.dimension.random()).toBe(next);
+            died += after.filter((name, cell) => name === 'minecraft:dirt' && before[cell] !== name).length;
+            spread += after.filter((name, cell) => before[cell] === 'minecraft:dirt' && before[cell] !== name).length;
+        }
+        expect(died).toBeGreaterThan(0);
+        expect(spread).toBeGreaterThan(0);
     });
 
     it('dies under an opaque block and a water source, and lives under a single snow layer', () => {

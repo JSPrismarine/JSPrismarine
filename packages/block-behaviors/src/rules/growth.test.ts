@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import type { BlockPosition } from '@jsprismarine/blocks';
+import { BLOCK_FACES } from '@jsprismarine/blocks';
+import { describe, expect, it, vi } from 'vitest';
 
+import { offset } from '../geometry';
 import { createVoxelWorld } from '../voxelWorld';
+import type { VoxelDimension } from '../voxelWorld';
 import {
     advanceCounter,
     cropGrowthChance,
@@ -72,6 +76,39 @@ describe('isLogName', () => {
     });
 });
 
+/** The search {@link hasNearbyLog} makes, over whole blocks and one key a position. */
+const plainlyHasNearbyLog = (world: VoxelDimension, leaf: BlockPosition): boolean => {
+    const keyOf = ({ x, y, z }: BlockPosition): string => `${x},${y},${z}`;
+    const seen = new Set([keyOf(leaf)]);
+    let frontier = [leaf];
+    for (let distance = 1; distance <= MAX_LEAF_DISTANCE; distance += 1) {
+        const next: BlockPosition[] = [];
+        for (const at of frontier.flatMap((from) => BLOCK_FACES.map((face) => offset(from, face)))) {
+            if (seen.has(keyOf(at))) continue;
+            seen.add(keyOf(at));
+            const block = world.getBlock(at);
+            if (block === undefined || isLogName(block.identifier)) return true;
+            if (block.identifier.endsWith('_leaves')) next.push(at);
+        }
+        frontier = next;
+    }
+    return false;
+};
+
+/** Every position up to `steps` face steps from the origin, the origin left out. */
+const positionsWithin = (steps: number): BlockPosition[] => {
+    const positions: BlockPosition[] = [];
+    for (let x = -steps; x <= steps; x += 1) {
+        for (let y = -steps; y <= steps; y += 1) {
+            for (let z = -steps; z <= steps; z += 1) {
+                const distance = Math.abs(x) + Math.abs(y) + Math.abs(z);
+                if (distance > 0 && distance <= steps) positions.push({ x, y, z });
+            }
+        }
+    }
+    return positions;
+};
+
 describe('hasNearbyLog', () => {
     it('finds a log through a chain of leaves six blocks long', () => {
         const world = createVoxelWorld().overworld;
@@ -122,5 +159,42 @@ describe('hasNearbyLog', () => {
         world.unload({ x: 1, y: 0, z: 0 });
 
         expect(hasNearbyLog(world, world.block({ x: 0, y: 0, z: 0 }))).toBe(true);
+    });
+
+    it('answers as a plain search does over random canopies, whichever way the host reads a block', () => {
+        const leaf = { x: 0, y: 0, z: 0 };
+        const dice = createVoxelWorld().overworld;
+        const around = positionsWithin(MAX_LEAF_DISTANCE + 1);
+        const canopies = 200;
+        let held = 0;
+        for (let canopy = 0; canopy < canopies; canopy += 1) {
+            const world = createVoxelWorld().overworld;
+            world.set(leaf, 'minecraft:oak_leaves');
+            for (const at of around) {
+                const roll = dice.random();
+                if (roll < 0.4) world.set(at, 'minecraft:oak_leaves');
+                else if (roll < 0.41) world.set(at, 'minecraft:oak_log');
+                else if (roll < 0.5) world.set(at, 'minecraft:stone');
+                else if (roll > 0.998) world.unload(at);
+            }
+
+            const expected = plainlyHasNearbyLog(world, leaf);
+            if (expected) held += 1;
+            expect(hasNearbyLog(world, world.block(leaf))).toBe(expected);
+            world.shareStates();
+            expect(hasNearbyLog(world, world.block(leaf))).toBe(expected);
+        }
+        // Both answers came up often, so neither passes by never being asked for.
+        expect(held).toBeGreaterThan(canopies / 10);
+        expect(held).toBeLessThan((canopies * 9) / 10);
+    });
+
+    it('reads each block in reach of a leaf once, however many leaves lead to it', () => {
+        const world = createVoxelWorld().overworld;
+        world.fill({ x: -7, y: -7, z: -7 }, { x: 7, y: 7, z: 7 }, 'minecraft:oak_leaves');
+        const reads = vi.spyOn(world, 'getBlock');
+
+        expect(hasNearbyLog(world, world.block({ x: 0, y: 0, z: 0 }))).toBe(false);
+        expect(reads).toHaveBeenCalledTimes(positionsWithin(MAX_LEAF_DISTANCE).length);
     });
 });
