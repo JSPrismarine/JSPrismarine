@@ -67,6 +67,38 @@ describe('LightSection', () => {
         }
     });
 
+    it('names the directions in which a cell has a darker neighbor', () => {
+        const section = new LightSection();
+        for (let index = 0; index < SECTION_VOLUME; index++) {
+            section.set(index >> 8, index & 15, (index >> 4) & 15, Math.imul(index, 0x9e3779b1) >>> 28);
+        }
+        const steps = [
+            [-1, 0, 0],
+            [1, 0, 0],
+            [0, 0, -1],
+            [0, 0, 1],
+            [0, -1, 0],
+            [0, 1, 0]
+        ] as const;
+        // A neighbor in another section counts as darker, whatever that section holds.
+        const inside = (at: number): boolean => at >= 0 && at < SECTION_SIZE;
+
+        for (let index = 0; index < SECTION_VOLUME; index++) {
+            const x = index >> 8;
+            const y = index & 15;
+            const z = (index >> 4) & 15;
+            const level = index % 16;
+            const darker = steps.map(([dx, dy, dz]) => {
+                if (!inside(x + dx) || !inside(y + dy) || !inside(z + dz)) return true;
+                return section.get(x + dx, y + dy, z + dz) < level;
+            });
+
+            const answer = section.darkerAround(index, level);
+
+            expect(steps.map((_, direction) => (answer & (1 << direction)) !== 0)).toEqual(darker);
+        }
+    });
+
     it('packs two levels per byte', () => {
         expect(SECTION_VOLUME).toBe(4096);
         expect(new LightSection().byteLength).toBe(SECTION_VOLUME / 2);

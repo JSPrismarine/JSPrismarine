@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { BlockLightView } from './BlockLightView';
 import { LightEngine } from './LightEngine';
+import { LightSection } from './LightSection';
 import { TestBlockLightView, lightBlock } from './testing';
 
 const AIR = lightBlock({});
@@ -129,6 +130,19 @@ describe('LightEngine section reads', () => {
             engine.flush();
         }
         expect(levelsOf(engine)).toEqual(levelsOf(lit(blocks)));
+    });
+
+    it('stays inside a dimension whose floor and ceiling cut through a section', () => {
+        const blocks = new TestBlockLightView({ minY: 3, maxY: 11, hasSkyLight: false });
+        blocks.place(8, 5, 8, LANTERN);
+        const engine = new LightEngine(inSections(blocks).view);
+        engine.onChunkLoaded(0, 0);
+        engine.flush();
+
+        const [section] = engine.exportChunk(0, 0)!.block;
+        const light = LightSection.fromBytes(section!.levels);
+
+        expect([2, 3, 10, 11].map((y) => light.get(8, y, 8))).toEqual([0, 8, 5, 0]);
     });
 
     it('holds back at a chunk the view has not loaded, with or without light stored for it', () => {

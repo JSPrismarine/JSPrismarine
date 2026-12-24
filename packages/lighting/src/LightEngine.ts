@@ -77,12 +77,20 @@ type LightLayer = typeof BLOCK_LAYER | typeof SKY_LAYER;
  */
 const HORIZONTAL_DIRECTIONS = 4;
 const ALL_DIRECTIONS = 6;
-const OFFSET_X = [-1, 1, 0, 0, 0, 0] as const;
-const OFFSET_Z = [0, 0, -1, 1, 0, 0] as const;
-const OFFSET_Y = [0, 0, 0, 0, -1, 1] as const;
+const OFFSET_X = Int8Array.of(-1, 1, 0, 0, 0, 0);
+const OFFSET_Z = Int8Array.of(0, 0, -1, 1, 0, 0);
+const OFFSET_Y = Int8Array.of(0, 0, 0, 0, -1, 1);
+/** A bit for each direction, as {@link LightSection.darkerAround} answers. */
+const EVERY_DIRECTION = (1 << ALL_DIRECTIONS) - 1;
 
 /** The place of a world position in its section, as {@link LightSection.getAtIndex} counts it. */
 const cellOf = (x: number, y: number, z: number): number => ((x & 15) << 8) | ((z & 15) << 4) | (y & 15);
+/** What a step in each direction adds to {@link cellOf} while it stays in the section. */
+const CELL_STEP = Int16Array.of(-0x100, 0x100, -0x10, 0x10, -1, 1);
+/** The bits of a cell that hold the coordinate each direction moves along. */
+const CELL_AXIS = Int16Array.of(0xf00, 0xf00, 0xf0, 0xf0, 0xf, 0xf);
+/** What those bits hold on the face each direction leaves the section through. */
+const CELL_FACE = Int16Array.of(0, 0xf00, 0, 0xf0, 0, 0xf);
 
 /**
  * The server's internal light model: a block light layer that floods out of emitters and a sky
@@ -660,14 +668,23 @@ export class LightEngine {
     }
 
     private read(layer: LightLayer, column: LightColumn, x: number, y: number, z: number): number {
+        return this.levelAt(layer, column, y, cellOf(x, y, z));
+    }
+
+    /**
+     * The level at a position of a column.
+     * @param cell - The position's {@link cellOf}, whose upper eight bits are the block column's
+     *   place in the heightmap.
+     */
+    private levelAt(layer: LightLayer, column: LightColumn, y: number, cell: number): number {
         if (layer === SKY_LAYER) {
             if (!this.hasSkyLight) return 0;
-            if (y >= this.heightAt(column, x, z)) return MAX_LIGHT_LEVEL;
+            if (y >= column.heightmap[cell >> 4]!) return MAX_LIGHT_LEVEL;
         }
 
         const section = (layer === SKY_LAYER ? column.sky : column.block).at(y >> 4);
 
-        return section === undefined ? 0 : section.getAtIndex(cellOf(x, y, z));
+        return section === undefined ? 0 : section.getAtIndex(cell);
     }
 
     private write(layer: LightLayer, column: LightColumn, x: number, y: number, z: number, level: number): void {
@@ -951,23 +968,43 @@ export class LightEngine {
         const column = this.columnAt(x, z);
         if (column === undefined) return;
 
-        const level = this.read(layer, column, x, y, z);
+        const cell = cellOf(x, y, z);
+        const level = this.levelAt(layer, column, y, cell);
         if (level <= 1) return;
 
+        // Every step loses at least one level, so a neighbor as bright as that gains nothing
+        // whatever its block does. Most are, and the block is the dearer read.
+        const ownBlocks = this.blocksOf(column, y >> 4);
+        const ownLight = (layer === SKY_LAYER ? column.sky : column.block).at(y >> 4);
+        const darker =
+            ownBlocks === undefined || ownLight === undefined
+                ? EVERY_DIRECTION
+                : ownLight.darkerAround(cell, level - 1);
         for (let direction = 0; direction < ALL_DIRECTIONS; direction++) {
+            if ((darker & (1 << direction)) === 0) continue;
+
             const neighborX = x + OFFSET_X[direction]!;
             const neighborY = y + OFFSET_Y[direction]!;
             const neighborZ = z + OFFSET_Z[direction]!;
-            const neighborColumn = this.crossInto(column, direction, neighborX, neighborY, neighborZ);
-            if (neighborColumn === undefined) continue;
+            let neighborColumn: LightColumn | undefined = column;
+            let neighborCell = cell + CELL_STEP[direction]!;
+            let neighborLevel = 0;
+            let blocks = ownBlocks;
+            if (blocks !== undefined && (cell & CELL_AXIS[direction]!) !== CELL_FACE[direction]!) {
+                // The step stays in its section, whose light and blocks are at hand.
+                if (neighborY < this.minY || neighborY >= this.maxY) continue;
+                if (layer === SKY_LAYER && neighborY >= column.heightmap[neighborCell >> 4]!) continue;
+                if (ownLight !== undefined) neighborLevel = ownLight.getAtIndex(neighborCell);
+            } else {
+                neighborColumn = this.crossInto(column, direction, neighborX, neighborY, neighborZ);
+                if (neighborColumn === undefined) continue;
+                neighborCell = cellOf(neighborX, neighborY, neighborZ);
+                neighborLevel = this.levelAt(layer, neighborColumn, neighborY, neighborCell);
+                if (neighborLevel >= level - 1) continue;
+                blocks = this.blocksOf(neighborColumn, neighborY >> 4)!;
+            }
 
-            // Every step loses at least one level, so a neighbor this bright gains nothing whatever
-            // its block does. Most are, and the block is the dearer read.
-            const neighborLevel = this.read(layer, neighborColumn, neighborX, neighborY, neighborZ);
-            if (neighborLevel >= level - 1) continue;
-
-            const block = this.blockIn(neighborColumn, neighborX, neighborY, neighborZ);
-            const target = level - Math.max(1, block.lightDampening);
+            const target = level - Math.max(1, blocks.at(neighborCell).lightDampening);
             if (neighborLevel >= target) continue;
 
             this.write(layer, neighborColumn, neighborX, neighborY, neighborZ, target);
