@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { createStructureTemplateStore, TemplatePiece } from './javaStructureTemplatePiece';
 import { createTemplateSource } from './javaStructureTemplates';
 import type { StructureLevel, StructureWriter } from './javaStructureWorld';
+import { structurePieceFromPlan, structurePiecePlanOf } from './javaStructureWorld';
 
 type Tag = NBTTagCompound | Set<unknown> | Types.StringVal | Types.NumberVal | Types.FloatVal;
 
@@ -225,6 +226,28 @@ describe('a template piece', () => {
 
         expect(placeAt(false)).toEqual([64]);
         expect(placeAt(true)).toEqual([69]);
+    });
+
+    it('is rebuilt from its plan where it stood, without reading the template', () => {
+        // The server thread rebuilds every start near a chunk for its terrain and its spawns, and
+        // decoding each template there for the size it already knew was most of what that cost.
+        let read = 0;
+        const files = createTemplateSource(() => new Map([[TEMPLATE, roomTemplate()]]), new Map());
+        const counted = createStructureTemplateStore({
+            ...files,
+            template: (identifier) => {
+                read++;
+                return files.template(identifier);
+            }
+        });
+
+        for (const placement of [{}, { rotation: 'clockwise_90' }, { mirror: 'left_right' }] as const) {
+            const piece = new TemplatePiece({ store: store(), template: TEMPLATE, position: [10, 64, 20], placement });
+            const rebuilt = structurePieceFromPlan(structurePiecePlanOf(piece), { templates: counted });
+
+            expect(rebuilt.boundingBox).toEqual(piece.boundingBox);
+        }
+        expect(read).toBe(0);
     });
 
     it('attaches the block entity a template block carries', () => {

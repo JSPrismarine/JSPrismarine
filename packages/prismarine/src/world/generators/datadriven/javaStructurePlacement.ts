@@ -179,8 +179,9 @@ export class CandidateChunkMemo {
         const tileOf = (chunk: number): number => Math.floor(Math.floor(chunk / placement.spacing) / tileRegions);
         const candidates: ChunkPosition[] = [];
         let tilesRead = 0;
-        for (let tileX = tileOf(range.minChunkX); tileX <= tileOf(range.maxChunkX); tileX++) {
-            for (let tileZ = tileOf(range.minChunkZ); tileZ <= tileOf(range.maxChunkZ); tileZ++) {
+        const { minChunkX, minChunkZ, maxChunkX, maxChunkZ } = range;
+        for (let tileX = tileOf(minChunkX); tileX <= tileOf(maxChunkX); tileX++) {
+            for (let tileZ = tileOf(minChunkZ); tileZ <= tileOf(maxChunkZ); tileZ++) {
                 const key = `${tileX},${tileZ}`;
                 let tile = tiles.get(key);
                 if (tile === undefined) {

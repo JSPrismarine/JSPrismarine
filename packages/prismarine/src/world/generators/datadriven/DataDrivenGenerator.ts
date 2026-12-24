@@ -2381,7 +2381,7 @@ export class DataDrivenGenerator implements Generator {
 
         if (tile === undefined) {
             const build = async (): Promise<GenerationRegion> => {
-                const built = await this.terrainTileFor(chunk.chunkX, chunk.chunkZ, pipeline, persistent);
+                const built = await this.terrainTileFor(chunk, pipeline, persistent);
                 persisted = built.persisted;
                 if (!built.cached) this.recordTerrainTileBuild(chunk.chunkX, chunk.chunkZ, pipeline);
                 const generated = built.tile;
@@ -2496,30 +2496,33 @@ export class DataDrivenGenerator implements Generator {
      * The structure pieces that push the terrain around travel with it as beard pieces. With a
      * stage pool, the workers lay the starts out through {@link installWorkerStructurePlans} and
      * this thread only reads the installed plans, so a jigsaw start that takes a second to assemble
-     * no longer stalls the server tick.
+     * no longer stalls the server tick. The chunk keeps those plans for its feature pass, which
+     * places pieces of the same starts.
      */
     private async terrainTaskFor(
-        cx: number,
-        cz: number,
+        chunk: GenerationChunk,
         pipeline: SeededPipeline,
         persistent?: PersistentTerrainCacheRequest
     ): Promise<GenerationTask & { readonly input: TerrainTaskInput }> {
+        const { chunkX, chunkZ } = chunk;
         if (this.stagePool !== undefined) {
-            const urgency = this.dependentUrgency(pipeline, cx, cz, TERRAIN_READ_RADIUS);
+            const urgency = this.dependentUrgency(pipeline, chunkX, chunkZ, TERRAIN_READ_RADIUS);
             try {
-                await this.installWorkerStructurePlans(cx, cz, pipeline, this.stagePool, urgency);
+                chunk.recordStartPlans(
+                    await this.installWorkerStructurePlans(chunkX, chunkZ, pipeline, this.stagePool, urgency)
+                );
             } catch (error) {
                 // A pool that cannot answer leaves the starts to this thread, as before it existed.
                 if (!this.abandonStagePool(error)) throw error;
             }
         }
 
-        const beard = this.beardInputs(cx, cz, pipeline);
-        const blending = this.oldChunksOf(pipeline)?.recordsAround(cx, cz);
+        const beard = this.beardInputs(chunkX, chunkZ, pipeline);
+        const blending = this.oldChunksOf(pipeline)?.recordsAround(chunkX, chunkZ);
         return {
             status: 'terrain',
-            chunkX: cx,
-            chunkZ: cz,
+            chunkX,
+            chunkZ,
             dimension: pipeline.dimension.bedrockId,
             input: {
                 ...this.taskInput(pipeline),
@@ -2533,20 +2536,20 @@ export class DataDrivenGenerator implements Generator {
 
     /** One chunk's terrain tile, built here or in a worker, for the statuses that run on this thread. */
     private async terrainTileFor(
-        cx: number,
-        cz: number,
+        chunk: GenerationChunk,
         pipeline: SeededPipeline,
         persistent?: PersistentTerrainCacheRequest
     ): Promise<{ readonly tile: GenerationRegion; readonly cached: boolean; readonly persisted: boolean }> {
-        const task = await this.terrainTaskFor(cx, cz, pipeline, persistent);
+        const { chunkX, chunkZ } = chunk;
+        const task = await this.terrainTaskFor(chunk, pipeline, persistent);
         // Built here after all: the record is read here first, since the worker that would have
         // read it never ran, and a tile built here is written by the caller.
         const buildHere = async () => {
             const cache = this.terrainProtoCache;
             if (persistent !== undefined && cache !== undefined) {
                 const payload = await cache.read(persistent.key, {
-                    chunkX: cx,
-                    chunkZ: cz,
+                    chunkX,
+                    chunkZ,
                     minY: pipeline.dimension.minY,
                     height: pipeline.dimension.height
                 });
@@ -2559,7 +2562,7 @@ export class DataDrivenGenerator implements Generator {
                 }
             }
             const { beard, junctions, blending } = task.input;
-            const tile = await this.buildTerrain(cx, cz, pipeline, beard, junctions, blending);
+            const tile = await this.buildTerrain(chunkX, chunkZ, pipeline, beard, junctions, blending);
             return { tile, cached: false, persisted: false };
         };
         const stagePool = this.stagePool;
@@ -2570,7 +2573,7 @@ export class DataDrivenGenerator implements Generator {
         try {
             // Asked for its urgency again: the request may have been promoted while the plans were
             // laid out.
-            result = await pool.run(task, this.dependentUrgency(pipeline, cx, cz, TERRAIN_READ_RADIUS));
+            result = await pool.run(task, this.dependentUrgency(pipeline, chunkX, chunkZ, TERRAIN_READ_RADIUS));
             if (stagePool === undefined) this.poolAnswered = true;
             else this.stagePoolAnswered = true;
         } catch (error) {
@@ -2616,7 +2619,7 @@ export class DataDrivenGenerator implements Generator {
         persistent: PersistentTerrainCacheRequest | undefined
     ): Promise<boolean> {
         const { chunkX, chunkZ } = chunk;
-        const kept = this.keeping(await this.terrainTaskFor(chunkX, chunkZ, pipeline, persistent), KEPT_TILE_ANSWER);
+        const kept = this.keeping(await this.terrainTaskFor(chunk, pipeline, persistent), KEPT_TILE_ANSWER);
         let result;
         try {
             // Asked for its urgency here: the request may have been promoted while the plans were
@@ -2672,19 +2675,11 @@ export class DataDrivenGenerator implements Generator {
         pool: GenerationTransport,
         blending: readonly OldChunkRecord[] | undefined
     ): Promise<void> {
-        const { chunkX, chunkZ } = region.center;
+        const { chunkX, chunkZ, structureStartPlans } = region.center;
         const terrain = FEATURE_VIEW_TILES.map(([dx, dz]) => region.neighbor(dx, dz, 'terrain').keptTerrain.part);
         // A worker that assembled these starts again would repeat the most expensive part of a
-        // start, so the task carries the plans the broker already holds.
-        const structureStartPlans = await this.installWorkerStructurePlans(
-            chunkX,
-            chunkZ,
-            pipeline,
-            pool,
-            this.dependentUrgency(pipeline, chunkX, chunkZ, FEATURE_READ_RADIUS)
-        );
-        // Each laid-out start goes to the generation host once; the chunks its pieces reach name it
-        // by key.
+        // start, so the task carries the plans the chunk's terrain was built with. Each laid-out
+        // start goes to the generation host once; the chunks its pieces reach name it by key.
         const input: Omit<FeatureTaskInput, 'terrain' | 'structureStartPlans'> & {
             readonly structureStartPlans?: readonly (StructureStartPlanEntry | ReusableInput)[];
         } = {
@@ -2705,8 +2700,6 @@ export class DataDrivenGenerator implements Generator {
             },
             KEPT_PATCH_ANSWER
         );
-        // Asked for its urgency again: the request may have been promoted while the plans were laid
-        // out.
         const { payload } = await pool.run(
             kept.task,
             this.dependentUrgency(pipeline, chunkX, chunkZ, FEATURE_READ_RADIUS)
