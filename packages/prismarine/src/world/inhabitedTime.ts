@@ -29,31 +29,47 @@ export interface InhabitedChunk {
     incrementInhabitedTime(): void;
 }
 
-/** Whether a player that counts stands within {@link SPAWNING_REACH} of a chunk's middle. */
-export const playerCloseEnoughForSpawning = (
-    chunkX: number,
-    chunkZ: number,
-    players: readonly InhabitingPlayer[]
-): boolean => {
-    const middleX = chunkX * 16 + 8;
-    const middleZ = chunkZ * 16 + 8;
-    for (const player of players) {
-        if (player.spectator) continue;
-        const dx = middleX - player.x;
-        const dz = middleZ - player.z;
-        if (dx * dx + dz * dz < SPAWNING_REACH * SPAWNING_REACH) return true;
-    }
-    return false;
-};
-
 /**
- * Counts one tick of inhabited time in each of `chunks` a player is close enough to for spawning.
+ * Counts the inhabited time of the chunks a world simulates.
  *
- * @param chunks - The chunks the world simulates this tick.
- * @param players - The world's players.
+ * The world hands in the same list for as long as the chunks in it stay the same, so the middle of
+ * each chunk is worked out once per list.
  */
-export const tickInhabitedTime = (chunks: Iterable<InhabitedChunk>, players: readonly InhabitingPlayer[]): void => {
-    if (!players.some((player) => !player.spectator)) return;
-    for (const chunk of chunks)
-        if (playerCloseEnoughForSpawning(chunk.getX(), chunk.getZ(), players)) chunk.incrementInhabitedTime();
-};
+export class InhabitedTime {
+    private chunks: readonly InhabitedChunk[] = [];
+    private middlesX = new Float64Array(0);
+    private middlesZ = new Float64Array(0);
+
+    /**
+     * Counts one tick of inhabited time in each chunk a player is close enough to for spawning.
+     *
+     * @param chunks - The chunks the world simulates this tick. The middles hold for a list until
+     *   another one comes in, so a caller hands in a new list rather than changing the last one.
+     * @param players - The world's players.
+     */
+    public tick(chunks: readonly InhabitedChunk[], players: readonly InhabitingPlayer[]): void {
+        const counting = players.filter((player) => !player.spectator);
+        if (counting.length === 0) return;
+        if (chunks !== this.chunks) this.readMiddles(chunks);
+
+        for (let index = 0; index < chunks.length; index += 1) {
+            const middleX = this.middlesX[index]!;
+            const middleZ = this.middlesZ[index]!;
+            for (let next = 0; next < counting.length; next += 1) {
+                const player = counting[next]!;
+                const dx = middleX - player.x;
+                const dz = middleZ - player.z;
+                if (dx * dx + dz * dz < SPAWNING_REACH * SPAWNING_REACH) {
+                    chunks[index]!.incrementInhabitedTime();
+                    break;
+                }
+            }
+        }
+    }
+
+    private readMiddles(chunks: readonly InhabitedChunk[]): void {
+        this.chunks = chunks;
+        this.middlesX = Float64Array.from(chunks, (chunk) => chunk.getX() * 16 + 8);
+        this.middlesZ = Float64Array.from(chunks, (chunk) => chunk.getZ() * 16 + 8);
+    }
+}

@@ -54,9 +54,13 @@ export class PortalChunks {
         if (isPortalBlock(after)) this.chunks.add(Chunk.packXZ(x >> 4, z >> 4));
     }
 
+    /** Whether no loaded chunk may hold a portal block. */
+    public get isEmpty(): boolean {
+        return this.chunks.size === 0;
+    }
+
     /** Whether a portal block may stand in any chunk of a span, inclusive on both axes. */
     public mayHoldAny(minChunkX: number, maxChunkX: number, minChunkZ: number, maxChunkZ: number): boolean {
-        if (this.chunks.size === 0) return false;
         for (let chunkX = minChunkX; chunkX <= maxChunkX; chunkX += 1)
             for (let chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ += 1)
                 if (this.chunks.has(Chunk.packXZ(chunkX, chunkZ))) return true;

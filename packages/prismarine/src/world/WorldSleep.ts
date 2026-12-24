@@ -362,6 +362,8 @@ export class WorldSleep {
      * @bdsSee sleep-through-night
      */
     private skipNight(): void {
+        // A night needs at least one sleeper, whatever the rule says.
+        if (this.count.sleeping === 0) return;
         const percentage = this.percentage();
         const players = this.counted();
         if (!enoughSleeping(this.count, percentage) || !enoughDeepSleeping(this.count, players, percentage)) return;

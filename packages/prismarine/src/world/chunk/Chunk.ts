@@ -264,6 +264,8 @@ export default class Chunk {
     private cachedHoppers: readonly Hopper[] | undefined;
     private cachedBrewingStands: readonly BrewingStand[] | undefined;
     private cachedMobSpawners: readonly MobSpawner[] | undefined;
+    /** What {@link tickableKinds} answers. */
+    private heldTickableKinds = 0;
     private blockEntityRevision = 0;
 
     /** Actor changes are separate from block state, so moving one never dirties its block records. */
@@ -1049,7 +1051,6 @@ export default class Chunk {
         const position = blockEntity.getPosition();
         const index = this.blockEntityIndex(position.getX(), position.getY(), position.getZ());
         const previous = this.blockEntities.get(index);
-        const kindsBefore = this.tickableKinds();
         let order = this.blockEntityOrder.get(index);
         if (order === undefined) {
             order = this.nextBlockEntityOrder++;
@@ -1079,7 +1080,7 @@ export default class Chunk {
             this.insertIndexedBlockEntity(this.mobSpawners, { index, order, entity: blockEntity });
         else if (blockEntity instanceof Hopper)
             this.insertIndexedBlockEntity(this.hoppers, { index, order, entity: blockEntity });
-        if (this.tickableKinds() !== kindsBefore) Chunk.tickableEpoch++;
+        this.noteTickableKinds();
 
         this.markChanged();
         this.blockEntityRevision++;
@@ -1118,7 +1119,6 @@ export default class Chunk {
             const order = this.blockEntityOrder.get(index);
             if (order !== undefined) this.removedBlockEntityOrder.set(index, order);
             this.blockEntityOrder.delete(index);
-            const kindsBefore = this.tickableKinds();
             if (removedEntity instanceof Furnace) {
                 this.removeIndexedBlockEntity(this.furnaces, index);
                 this.cachedFurnaces = undefined;
@@ -1132,7 +1132,7 @@ export default class Chunk {
                 this.removeIndexedBlockEntity(this.hoppers, index);
                 this.cachedHoppers = undefined;
             }
-            if (this.tickableKinds() !== kindsBefore) Chunk.tickableEpoch++;
+            this.noteTickableKinds();
             this.markChanged();
             this.blockEntityRevision++;
             this.invalidateNetworkSerialization();
@@ -1312,12 +1312,19 @@ export default class Chunk {
 
     /** Which kinds of block entity with a per-tick update the chunk holds, as {@link TickableKind} bits. */
     public tickableKinds(): number {
-        return (
+        return this.heldTickableKinds;
+    }
+
+    /** Reads {@link tickableKinds} from the lists, after one of them changed. */
+    private noteTickableKinds(): void {
+        const kinds =
             (this.furnaces.length > 0 ? TickableKind.Furnace : 0) |
             (this.brewingStands.length > 0 ? TickableKind.BrewingStand : 0) |
             (this.mobSpawners.length > 0 ? TickableKind.MobSpawner : 0) |
-            (this.hoppers.length > 0 ? TickableKind.Hopper : 0)
-        );
+            (this.hoppers.length > 0 ? TickableKind.Hopper : 0);
+        if (kinds === this.heldTickableKinds) return;
+        this.heldTickableKinds = kinds;
+        Chunk.tickableEpoch++;
     }
 
     private insertIndexedBlockEntity<T extends BlockEntity>(

@@ -139,7 +139,7 @@ import { furnaceScreenData, takeFurnaceExperience, tickFurnace } from './cooking
 import { NO_COOLDOWN_TIME, pushItemsTick } from './hopper';
 import type { HopperClock } from './hopper';
 import { HopperPass } from './hopperWorld';
-import { tickInhabitedTime } from './inhabitedTime';
+import { InhabitedTime } from './inhabitedTime';
 import type { InhabitingPlayer } from './inhabitedTime';
 import { tickSpawner } from './spawners';
 import { boxOf } from '../entity/data/facts';
@@ -778,6 +778,7 @@ export class World implements Service {
     /** The coverage and loaded chunk revisions {@link World.takeLightRingChange} last answered for, added up. */
     private lightRingRevision = -1;
     private readonly tickableChunkIndex = new TickableChunkIndex();
+    private readonly inhabitedTime = new InhabitedTime();
     private simulationChunksCache:
         | { readonly coverageRevision: number; readonly loadedRevision: number; readonly chunks: readonly Chunk[] }
         | undefined;
@@ -1450,25 +1451,15 @@ export class World implements Service {
      * holding the chunk and the next save both see it.
      */
     private tickSpawners(playerChunkRefCounts: PlayerChunkRefCounts): void {
-        // Resolved on the first spawner met rather than up front: most ticks of most worlds
-        // meet none, and this pass should cost them nothing.
-        let random: (() => number) | undefined;
-        let view: BlockView | undefined;
-        let players: readonly Vector3[] | undefined;
+        // Read on the first spawner met rather than up front: most ticks of most worlds meet none,
+        // and this pass should cost them nothing.
+        let around: SpawnerSurroundings | undefined;
 
         for (const chunk of this.tickableChunks(TickableKind.MobSpawner, playerChunkRefCounts)) {
             for (const blockEntity of chunk.getMobSpawners()) {
-                random ??= this.server.getRandom();
-                view ??= new BlockView(this);
-                players ??= this.playerFeet();
-
-                const ticked = tickSpawner(
-                    blockEntity,
-                    this.spawnerSurroundings(blockEntity.getPosition(), view, random, players)
-                );
+                around ??= this.spawnerSurroundings();
+                const ticked = tickSpawner(blockEntity, around);
                 if (ticked === undefined) continue;
-                // A spawner that acts can move a player, so the next one reads where they stand again.
-                players = undefined;
 
                 const identifier = blockEntity.getEntityIdentifier();
                 const live = this.dataEntities();
@@ -1476,9 +1467,11 @@ export class World implements Service {
                     this.server.getLogger().debug(`A spawner asked for ${identifier}, which no data runtime declares`);
                 } else {
                     for (const spawn of ticked.spawns)
-                        live.runtime.spawn(identifier, spawn, { yaw: random() * 360, pitch: 0 });
+                        live.runtime.spawn(identifier, spawn, { yaw: around.random() * 360, pitch: 0 });
                 }
                 writeBlockEntity(this, ticked.tags);
+                // A spawner that acts can move a player, so the next one reads where they stand again.
+                around = undefined;
             }
         }
     }
@@ -1496,46 +1489,53 @@ export class World implements Service {
     }
 
     /** Where this world's players stand, feet first, as a spawner measures its reach to them. */
-    private playerFeet(): Vector3[] {
+    private playerFeet(): ContentPosition[] {
         return this.getViewers().map((session) => {
             const eyes = session.getViewPosition();
-            return new Vector3(eyes.getX(), eyes.getY() - EYE_HEIGHT, eyes.getZ());
+            return { x: eyes.getX(), y: eyes.getY() - EYE_HEIGHT, z: eyes.getZ() };
         });
     }
 
     /**
-     * What one spawner sees of the world around its block, with the box rules Java's `BaseSpawner` reads by.
-     * @param at - The spawner's block.
-     * @param view - The world's blocks.
-     * @param random - The server's random numbers.
-     * @param players - Where the players stand; see {@link playerFeet}.
+     * What the spawners see of this world, with the box rules Java's `BaseSpawner` reads by. It
+     * holds until a player moves, since it reads where they stand once.
      */
-    private spawnerSurroundings(
-        at: Vector3,
-        view: BlockView,
-        random: () => number,
-        players: readonly Vector3[]
-    ): SpawnerSurroundings {
-        const center = new Vector3(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5);
-        // Java inflates the block's own box, so the range reaches one block further on the far side.
-        const inBox = (x: number, y: number, z: number, range: number): boolean =>
-            x >= at.getX() - range &&
-            x <= at.getX() + 1 + range &&
-            y >= at.getY() - range &&
-            y <= at.getY() + 1 + range &&
-            z >= at.getZ() - range &&
-            z <= at.getZ() + 1 + range;
+    private spawnerSurroundings(): SpawnerSurroundings {
+        const view = new BlockView(this);
+        const players = this.playerFeet();
 
         return {
-            random,
-            isPlayerWithin: (range) => players.some((feet) => feet.distanceSquaredTo(center) <= range * range),
-            // Walked in place rather than copied: a count needs no order.
-            countNearby: (identifier, range) => {
-                let count = 0;
-                for (const actor of this.dataEntities().actors.all()) {
-                    const { x, y, z } = actor.entity.position;
-                    if (actor.entity.identifier === identifier && inBox(x, y, z, range)) count += 1;
+            random: this.server.getRandom(),
+            isPlayerWithin: (spawner, range) => {
+                const x = spawner.getX() + 0.5;
+                const y = spawner.getY() + 0.5;
+                const z = spawner.getZ() + 0.5;
+                for (let index = 0; index < players.length; index += 1) {
+                    const feet = players[index]!;
+                    const dx = feet.x - x;
+                    const dy = feet.y - y;
+                    const dz = feet.z - z;
+                    if (dx * dx + dy * dy + dz * dz <= range * range) return true;
                 }
+                return false;
+            },
+            // Walked in place rather than copied: a count needs no order.
+            countNearby: (spawner, identifier, range) => {
+                const x = spawner.getX();
+                const y = spawner.getY();
+                const z = spawner.getZ();
+                // Java inflates the block's own box, so the range reaches one block further on the far side.
+                const inBox = (at: ContentPosition): boolean =>
+                    at.x >= x - range &&
+                    at.x <= x + 1 + range &&
+                    at.y >= y - range &&
+                    at.y <= y + 1 + range &&
+                    at.z >= z - range &&
+                    at.z <= z + 1 + range;
+
+                let count = 0;
+                for (const { entity } of this.dataEntities().actors.all())
+                    if (entity.identifier === identifier && inBox(entity.position)) count += 1;
                 return count;
             },
             canSpawnAt: (x, y, z) =>
@@ -1764,7 +1764,7 @@ export class World implements Service {
         this.tickHoppers(playerChunkRefCounts);
         this.tickBeacons(playerChunkRefCounts);
         this.tickSpawners(playerChunkRefCounts);
-        tickInhabitedTime(this.simulationChunks(playerChunkRefCounts), this.inhabitingPlayers());
+        this.inhabitedTime.tick(this.simulationChunks(playerChunkRefCounts), this.inhabitingPlayers());
         // Java ticks an entity only in a chunk whose light is done. A mob that burns in daylight
         // reads the sky light where it stands on every tick, and that read in a chunk still
         // waiting for its light would finish the light around it inside this tick, once for
@@ -5348,6 +5348,8 @@ export class World implements Service {
      * worth running.
      */
     private touchPortals(entities: readonly StoreActor[]): void {
+        if (this.getPortalChunks().isEmpty) return;
+
         const travel = this.server.getDimensionTravel();
         for (const entity of entities) {
             if (isMidDimensionChange(entity)) continue;
