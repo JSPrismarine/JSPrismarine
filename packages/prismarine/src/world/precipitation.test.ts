@@ -30,6 +30,7 @@ const world = ({
 }: { weather?: BiomeWeather; raining?: boolean; maxSnow?: number; floats?: number[]; ints?: number[] } = {}) => {
     const blocks = new Map<string, ContentBlock>();
     const draws = { floats: 0, ints: 0 };
+    const looks: ContentPosition[] = [];
     const at: PrecipitationWorld = {
         random: {
             nextFloat: () => floats[draws.floats++ % floats.length] ?? 0,
@@ -40,6 +41,7 @@ const world = ({
         minY: -64,
         maxY: 320,
         motionBlockingY: (x, z) => {
+            looks.push({ x, y: 0, z });
             for (let y = 100; y >= -64; y--) {
                 const block = blocks.get(key({ x, y, z }));
                 if (block !== undefined && block.identifier !== 'minecraft:snow_layer') return y + 1;
@@ -47,6 +49,7 @@ const world = ({
             return -64;
         },
         weatherAt: () => weather,
+        weathersIn: () => [undefined, weather],
         blockAt: (position) => blocks.get(key(position)) ?? AIR,
         liquidAt: () => undefined,
         blockLight: () => 0,
@@ -56,7 +59,7 @@ const world = ({
             blocks.set(key(position), block);
         }
     };
-    return { at, blocks, draws };
+    return { at, blocks, draws, looks };
 };
 
 describe('tickPrecipitation', () => {
@@ -130,5 +133,24 @@ describe('tickChunkPrecipitation', () => {
 
         expect(chunk.draws.ints).toBe(3);
         expect(drawn).toEqual([{ x: 37, y: 0, z: 55 }]);
+        expect(chunk.looks).toEqual(drawn);
+    });
+
+    it('draws a column it does not look at where nothing can freeze and nothing falls', () => {
+        for (const { weather, raining, looks } of [
+            { weather: PLAINS, raining: false, looks: 0 },
+            { weather: PLAINS, raining: true, looks: 2 },
+            { weather: SNOWY, raining: false, looks: 2 },
+            // Freezes without rain or snow.
+            { weather: DRY, raining: false, looks: 2 }
+        ]) {
+            const chunk = world({ weather, raining });
+            let drawn = 0;
+
+            tickChunkPrecipitation(chunk.at, 0, 0, 2, (x, y, z) => ({ x: x + drawn++, y, z }));
+
+            expect(drawn).toBe(2);
+            expect(chunk.looks).toHaveLength(looks);
+        }
     });
 });
