@@ -184,6 +184,57 @@ describe('the rule processor', () => {
         expect(run(context({ origin: [100, 0, 0] }))).not.toEqual(run(context()));
     });
 
+    it('draws for every rule of a block from one stream, seeded where the block stands', () => {
+        const oneInThree = (output: string) => ({
+            input_predicate: {
+                predicate_type: 'minecraft:random_block_match',
+                block: 'minecraft:gravel',
+                probability: 1 / 3
+            },
+            location_predicate: { predicate_type: 'minecraft:always_true' },
+            output_state: output
+        });
+        const processor = createProcessor({
+            processor_type: 'minecraft:rule',
+            rules: [oneInThree('minecraft:dirt'), oneInThree('minecraft:coarse_dirt')]
+        });
+        const outcomes = new Set<string>();
+
+        for (let x = 0; x < 64; x++) {
+            const random = createLegacyRandom(positionSeed(x - 40, 71, 9));
+            const expected =
+                random.nextFloat() < 1 / 3
+                    ? 'minecraft:dirt'
+                    : random.nextFloat() < 1 / 3
+                      ? 'minecraft:coarse_dirt'
+                      : 'minecraft:gravel';
+            const input = block({ pos: [x, 7, 4], state: bedrockOf('minecraft:gravel') });
+
+            expect(processor.process(input, context({ origin: [-40, 64, 5] }))?.state).toEqual(bedrockOf(expected));
+            outcomes.add(expected);
+        }
+        expect(outcomes.size).toBe(3);
+    });
+
+    it('reads the world only under a block whose own test passed', () => {
+        const processor = replaceGravel({
+            location_predicate: { predicate_type: 'minecraft:block_match', block: 'minecraft:water' }
+        });
+        const read: string[] = [];
+        const shared = context({
+            origin: [10, 20, 30],
+            blockAt: (at) => {
+                read.push(at.join());
+                return bedrockOf('minecraft:water');
+            }
+        });
+
+        processor.process(block({ pos: [1, 2, 3], state: bedrockOf('minecraft:stone') }), shared);
+        expect(read).toEqual([]);
+        processor.process(block({ pos: [1, 2, 3], state: bedrockOf('minecraft:gravel') }), shared);
+        expect(read).toEqual(['11,22,33']);
+    });
+
     it('agrees with Java on the position hash a processor seeds from', () => {
         // `Mth.getSeed`, checked against `@jsprismarine/worldgen`'s own copy of it.
         expect(positionSeed(0, 0, 0)).toBe(0n);
@@ -255,6 +306,10 @@ describe('the rule processor', () => {
 
         expect(result?.state.name).toBe('minecraft:suspicious_gravel');
         expect(result?.nbt?.getString('LootTable', '')).toBe('minecraft:archaeology/trail_ruins_common');
+
+        // Without a tag lookup no block is known to carry the tag.
+        const untagged = processor.process(block({ state: bedrockOf('minecraft:gravel') }), context());
+        expect(untagged?.state.name).toBe('minecraft:gravel');
     });
 
     it('clears the block entity when the rule says so', () => {

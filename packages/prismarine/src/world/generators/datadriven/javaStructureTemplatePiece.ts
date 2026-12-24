@@ -455,11 +455,12 @@ export class TemplatePiece implements StructurePiece {
             prepared.hasJigsaw && this.options.keepJigsaws !== true ? [JIGSAW_REPLACEMENT, ...named] : named;
         // After the element's own processors, as Java appends the projection's last.
         const chain = this.options.terrainMatching === true ? [...withJigsaws, TERRAIN_MATCHING] : withJigsaws;
+        const template = this.withinChunk(prepared.template, chain, writer);
 
         const processed =
             chain.length === 0
-                ? prepared.template
-                : applyProcessors(prepared.template, chain, {
+                ? template
+                : applyProcessors(template, chain, {
                       origin: this.options.position,
                       // A structure piece sets no random on its placement settings, so each
                       // processor seeds its own from positions, and `capped` from the world seed.
@@ -600,6 +601,37 @@ export class TemplatePiece implements StructurePiece {
             action(this, writer, random, postPlacementAction.data);
         }
         return true;
+    }
+
+    /**
+     * A template without the blocks of columns outside the chunk being written, which no write of
+     * this piece reaches.
+     *
+     * Java runs the whole template through its processors again in every chunk the piece covers and
+     * drops the blocks outside each. A processor answers for a block from that block and its own
+     * position, and moves none sideways, so dropping them first changes nothing, except where
+     * something reads them: a finalizing processor counts over the whole piece, and a piece whose
+     * shapes settle looks at its own blocks across the chunk's border.
+     *
+     * @javaSee StructureTemplate.processBlockInfos
+     */
+    private withinChunk(
+        template: BedrockStructureTemplate,
+        chain: readonly StructureProcessor[],
+        { chunkBox }: StructureWriter
+    ): BedrockStructureTemplate {
+        const { knownShape, wholeFromCenterChunk, position } = this.options;
+        if (chunkBox === undefined || knownShape !== true || wholeFromCenterChunk === true) return template;
+        if (chain.some((processor) => processor.finalize !== undefined)) return template;
+
+        const minX = chunkBox.minX - position[0];
+        const maxX = chunkBox.maxX - position[0];
+        const minZ = chunkBox.minZ - position[2];
+        const maxZ = chunkBox.maxZ - position[2];
+        return {
+            ...template,
+            blocks: template.blocks.filter(({ pos: [x, , z] }) => x >= minX && x <= maxX && z >= minZ && z <= maxZ)
+        };
     }
 
     /**
