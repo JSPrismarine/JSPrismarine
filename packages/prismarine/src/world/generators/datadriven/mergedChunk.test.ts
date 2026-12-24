@@ -6,7 +6,7 @@ import { packBiomePalette } from '../../chunk/biomePalette';
 import { packChunkMarks } from './chunkMarks';
 import type { GenerationRegion, RegionBlock, RegionChunkPatch } from './GenerationRegion';
 import type { FeatureView } from './FeatureView';
-import { openView, terrainTile } from './featureView.test-utils';
+import { contentsOf, openView, terrainTile } from './featureView.test-utils';
 import { createJavaBlockOracle } from './javaBlockOracle';
 import {
     isMergedChunkParts,
@@ -134,11 +134,8 @@ describe('the order a merge lays feature writes in', () => {
         for (const x of [14, 15, 16]) view.write(x, 70, 4, BIRCH_LEAVES);
     });
 
-    const merged = (chunkX: number, inputs: Parameters<typeof mergeFeatureWrites>[1]): GenerationRegion => {
-        const final = terrainTile(chunkX, 0, blocks);
-        mergeFeatureWrites(final, inputs);
-        return final;
-    };
+    const merged = (chunkX: number, inputs: Parameters<typeof mergeFeatureWrites>[1]): GenerationRegion =>
+        mergeFeatureWrites(terrainTile(chunkX, 0, blocks), inputs);
 
     it('lets the tree that decorated second win on both sides of the border', () => {
         // Chunk 1 is east of chunk 0, so it decorates after it in the merge's one order.
@@ -149,6 +146,17 @@ describe('the order a merge lays feature writes in', () => {
         expect(east.stateAt(16, 70, 4)).toEqual(BIRCH_LEAVES);
         // Neither canopy cuts the other tree's trunk.
         expect(west.stateAt(14, 70, 4)).toEqual(OAK_LOG);
+    });
+
+    it('leaves the terrain tile as it was, for the chunks around it to decorate and merge from', () => {
+        const tile = terrainTile(0, 0, blocks);
+        for (let y = 60; y < 70; y++) tile.writeName(14, y, 4, 'minecraft:stone');
+        const before = contentsOf(tile);
+
+        mergeFeatureWrites(tile, { own: oak.get(0), inbound: [birch.get(0)!], inboundBeforeOwn: 0 });
+
+        // Strictly, because `toEqual` takes any two buffers for equal.
+        expect(contentsOf(tile)).toStrictEqual(before);
     });
 });
 

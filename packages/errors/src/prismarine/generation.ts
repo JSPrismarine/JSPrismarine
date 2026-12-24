@@ -203,42 +203,6 @@ class InvalidBlockPassResult extends JSPrismarineTypeError {
 }
 
 /**
- * Generation tried to join regions of different heights. This is a bug in world generation;
- * report it with the stack trace.
- */
-class RegionHeightMismatch extends JSPrismarineRangeError {
-    public static get code(): 'PRISMARINE_REGION_HEIGHT_MISMATCH' {
-        return 'PRISMARINE_REGION_HEIGHT_MISMATCH';
-    }
-    public static get domain(): 'prismarine' {
-        return 'prismarine';
-    }
-    public static get module(): 'generation' {
-        return 'generation';
-    }
-    public static get template(): 'Cannot combine generation regions with different vertical extents' {
-        return 'Cannot combine generation regions with different vertical extents';
-    }
-    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/generation#prismarine-region-height-mismatch' {
-        return 'https://jsprismarine.dev/errors/prismarine/generation#prismarine-region-height-mismatch';
-    }
-
-    public override readonly code = 'PRISMARINE_REGION_HEIGHT_MISMATCH';
-    public override readonly docs =
-        'https://jsprismarine.dev/errors/prismarine/generation#prismarine-region-height-mismatch';
-    readonly #params: Readonly<Record<string, unknown>> = {};
-
-    public constructor(options?: ErrorOptions) {
-        super('Cannot combine generation regions with different vertical extents', options);
-    }
-
-    /** The placeholder values the message was built from. */
-    public override get params() {
-        return this.#params;
-    }
-}
-
-/**
  * A generated chunk is missing a section's biomes. This is a bug in world generation; report it
  * with the stack trace.
  */
@@ -3276,7 +3240,6 @@ export const PrismarineGenerationErrors = Object.freeze({
     InvalidBiomeSectionSize,
     BiomeSectionOffsetsMismatch,
     InvalidBlockPassResult,
-    RegionHeightMismatch,
     MissingSectionBiomes,
     MissingMergeInputs,
     BiomeCellCountMismatch,

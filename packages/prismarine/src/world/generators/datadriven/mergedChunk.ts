@@ -303,10 +303,12 @@ export const isMergedChunkParts = (value: unknown): value is MergedChunkParts =>
  * blocks without seeing the structure pieces this chunk placed, so those pieces are kept, which
  * is the outcome Java reaches in either order.
  *
- * @param final - The chunk's terrain, which the writes land in.
+ * @param terrain - The chunk's terrain tile, which stays as it is for the chunks around it.
  * @param inputs - What the `full` body gathered.
+ * @returns A region of its own: the terrain with the writes over it.
  */
-export const mergeFeatureWrites = (final: GenerationRegion, inputs: MergeInputs): void => {
+export const mergeFeatureWrites = (terrain: GenerationRegion, inputs: MergeInputs): GenerationRegion => {
+    const final = terrain.copy();
     const keep = inputs.own?.structureBlocks ?? [];
     const applyOwn = (): void => {
         if (inputs.own !== undefined) final.applyPatch(inputs.own, { yieldToEarlierWrites: true });
@@ -316,4 +318,5 @@ export const mergeFeatureWrites = (final: GenerationRegion, inputs: MergeInputs)
         final.applyPatch(patch, { keep, yieldToEarlierWrites: true });
     }
     if (inputs.inboundBeforeOwn >= inputs.inbound.length) applyOwn();
+    return final;
 };

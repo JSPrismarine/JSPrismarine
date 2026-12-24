@@ -47,14 +47,6 @@ export const PrismarineGenerationErrors = defineErrors('prismarine/generation', 
         base: TypeError
     },
     /**
-     * Generation tried to join regions of different heights. This is a bug in world generation;
-     * report it with the stack trace.
-     */
-    RegionHeightMismatch: {
-        message: 'Cannot combine generation regions with different vertical extents',
-        base: RangeError
-    },
-    /**
      * A generated chunk is missing a section's biomes. This is a bug in world generation; report it
      * with the stack trace.
      */

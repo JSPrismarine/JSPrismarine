@@ -2,8 +2,8 @@ import type { BlockOracle } from '@jsprismarine/features';
 
 import type { FeatureView, FeatureViewOptions } from './FeatureView';
 import { FeatureViews } from './FeatureView';
-import type { RegionBlock, RegionBlockPosition, RegionChunkPatch } from './GenerationRegion';
-import { GenerationRegion } from './GenerationRegion';
+import type { GenerationRegionPayload, RegionBlock, RegionBlockPosition, RegionChunkPatch } from './GenerationRegion';
+import { columnOfWrite, GenerationRegion, yOfWrite } from './GenerationRegion';
 import { createJavaBlockOracle } from './javaBlockOracle';
 
 /** What every view these helpers open has in common: an Overworld's height and sea level, and no tags. */
@@ -22,6 +22,17 @@ export const terrainTile = (
     blocks: BlockOracle = VIEW_OPTIONS.blocks
 ): GenerationRegion =>
     new GenerationRegion({ chunkX, chunkZ, minY: VIEW_OPTIONS.minY, height: VIEW_OPTIONS.height, blocks });
+
+/**
+ * What a tile holds now, to compare with what it holds later. Its blocks are in shared memory, which
+ * `structuredClone` passes on instead of copying, and Vitest calls any two shared buffers equal.
+ */
+export const contentsOf = (
+    tile: GenerationRegion
+): Omit<GenerationRegionPayload, 'states'> & { readonly states: Uint16Array } => {
+    const { states, ...rest } = tile.workerInput();
+    return { ...structuredClone(rest), states: new Uint16Array(states).slice() };
+};
 
 /** The nine terrain tiles around a chunk in rows of z, each filled before anything reads it. */
 export const tilesAround = (
@@ -84,9 +95,14 @@ export const patchOf = (
 
 /** A patch's writes in order, each with its block. */
 export const writesOf = ({
-    blocks
-}: RegionChunkPatch): Array<RegionBlockPosition & { readonly block: RegionBlock }> => {
-    const writes: Array<RegionBlockPosition & { readonly block: RegionBlock }> = [];
-    blocks.forEach((x, y, z, block) => writes.push({ x, y, z, block }));
-    return writes;
-};
+    blocks: { palette, chunkX, chunkZ, positions, slots }
+}: RegionChunkPatch): Array<RegionBlockPosition & { readonly block: RegionBlock }> =>
+    Array.from(positions, (word, write) => {
+        const column = columnOfWrite(word);
+        return {
+            x: chunkX * 16 + (column >> 4),
+            y: yOfWrite(word),
+            z: chunkZ * 16 + (column & 15),
+            block: palette[slots[write]!]!
+        };
+    });
