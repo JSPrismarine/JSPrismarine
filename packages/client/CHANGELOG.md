@@ -1,5 +1,21 @@
 # @jsprismarine/client
 
+## 0.30.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @jsprismarine/auth@0.30.1
+  - @jsprismarine/errors@0.30.1
+  - @jsprismarine/logger@0.30.1
+  - @jsprismarine/math@0.30.1
+  - @jsprismarine/minecraft@0.30.1
+  - @jsprismarine/nbt@0.30.1
+  - @jsprismarine/nethernet@0.30.1
+  - @jsprismarine/protocol@0.30.1
+  - @jsprismarine/raknet@0.30.1
+  - @jsprismarine/text@0.30.1
+
 ## 0.30.0
 
 ### Patch Changes

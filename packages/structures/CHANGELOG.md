@@ -1,5 +1,15 @@
 # @jsprismarine/structures
 
+## 0.30.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @jsprismarine/binaryutils@0.30.1
+  - @jsprismarine/errors@0.30.1
+  - @jsprismarine/mapping@0.30.1
+  - @jsprismarine/nbt@0.30.1
+
 ## 0.30.0
 
 ### Patch Changes

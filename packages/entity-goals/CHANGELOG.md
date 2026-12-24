@@ -1,5 +1,16 @@
 # @jsprismarine/entity-goals
 
+## 0.30.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @jsprismarine/content@0.30.1
+  - @jsprismarine/entities@0.30.1
+  - @jsprismarine/errors@0.30.1
+  - @jsprismarine/math@0.30.1
+  - @jsprismarine/packs@0.30.1
+
 ## 0.30.0
 
 ### Patch Changes

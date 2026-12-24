@@ -1,5 +1,16 @@
 # @jsprismarine/commands
 
+## 0.30.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @jsprismarine/brigadier@0.30.1
+  - @jsprismarine/errors@0.30.1
+  - @jsprismarine/mapping@0.30.1
+  - @jsprismarine/minecraft@0.30.1
+  - @jsprismarine/text@0.30.1
+
 ## 0.30.0
 
 ### Minor Changes

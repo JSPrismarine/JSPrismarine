@@ -1,5 +1,16 @@
 # @jsprismarine/server-benchmark
 
+## 0.30.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @jsprismarine/client@0.30.1
+  - @jsprismarine/binaryutils@0.30.1
+  - @jsprismarine/logger@0.30.1
+  - @jsprismarine/nbt@0.30.1
+  - @jsprismarine/protocol@0.30.1
+
 ## 0.30.0
 
 ### Patch Changes
