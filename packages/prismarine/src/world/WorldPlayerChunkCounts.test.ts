@@ -421,6 +421,47 @@ describe('world player chunk counts', () => {
         expect(contextTicks).toEqual([0, 1]);
     });
 
+    it('hands a save the ticks of the chunks it writes, block ticks first, each kind in drain order', async () => {
+        const contexts: (ChunkSaveContext | undefined)[] = [];
+        const world = worldWith(
+            [
+                [0, 0],
+                [20, 0],
+                [21, 0]
+            ],
+            true,
+            async (chunk, context) => {
+                contexts.push(context);
+                chunk.markSaved();
+            }
+        );
+        world['players'].set(1, playerAt(world, 0, 0));
+        const { ticks } = world.getSystems();
+        ticks.list('fluid').schedule({ x: 5, y: 60, z: 5 }, 'minecraft:water', 3);
+        ticks.list('fluid').schedule({ x: 325, y: 60, z: 5 }, 'minecraft:water', 9);
+        ticks.list('fluid').schedule({ x: 326, y: 61, z: 5 }, 'minecraft:lava', 4);
+        ticks.list('block').schedule({ x: 327, y: 62, z: 5 }, 'minecraft:repeater', 12);
+
+        await world['unloadDistantChunks']();
+
+        // Only the chunk with ticks was written, and the ticks beside the player were not gathered.
+        expect(contexts.map((context) => context?.pendingTicks?.byChunk)).toEqual([
+            new Map([
+                [
+                    Chunk.packXZ(20, 0),
+                    [
+                        { x: 327, y: 62, z: 5, triggerTick: 12, kind: 'block', type: 'minecraft:repeater' },
+                        { x: 326, y: 61, z: 5, triggerTick: 4, kind: 'fluid', type: 'minecraft:lava' },
+                        { x: 325, y: 60, z: 5, triggerTick: 9, kind: 'fluid', type: 'minecraft:water' }
+                    ]
+                ]
+            ])
+        ]);
+        expect(world.getLoadedChunk(20, 0)).toBeNull();
+        expect(world.getLoadedChunk(21, 0)).toBeNull();
+        expect(ticks.snapshot().fluid.map((tick) => tick.at.x)).toEqual([5]);
+    });
+
     it('saves an unchanged chunk whose stored record still holds fluid ticks before it leaves', async () => {
         const saved: number[] = [];
         const world = worldWith([[20, 0]], true, async (chunk) => {
