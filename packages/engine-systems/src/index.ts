@@ -40,6 +40,8 @@ export {
 export {
     BlockRandomPositions,
     DEFAULT_RANDOM_TICK_SPEED,
+    RandomTickMask,
+    RandomTickSections,
     SECTION_SIZE,
     drawSectionPositions,
     runRandomTicks,

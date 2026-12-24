@@ -75,9 +75,9 @@ import { blockFromContent } from '../block/Block';
 import type { BiomeSearchResult, Generator, ChunkRequestOptions, StructureSearchResult } from './Generator';
 import { GenerationStopped } from './Generator';
 import { createEngineWorld } from './EngineWorld';
-import type { RandomTickChunk, SystemBlock, WorldSystemsOptions } from './WorldSystems';
+import type { SystemBlock, WorldSystemsOptions } from './WorldSystems';
 import { WorldSystems } from './WorldSystems';
-import { RandomTickChunkList } from './RandomTickChunkList';
+import { RandomTickChunkList, RandomTickChunks } from './RandomTickChunks';
 import { DEFAULT_RANDOM_TICK_SPEED } from '@jsprismarine/engine-systems';
 import type { TickKind, Weather } from '@jsprismarine/engine-systems';
 import { showContainerLid } from '../inventory/containerLid';
@@ -4281,16 +4281,16 @@ export class World implements Service {
      * moves every position drawn afterwards.
      * Public for the same reason {@link World.loadedBlockAt} is: {@link WorldSystems} is handed
      * the world's reads rather than the world itself.
-     * @returns {readonly RandomTickChunk[]} One entry per simulated chunk whose light is done,
-     * with its randomly ticking sections, which may be none; see {@link RandomTickChunkList}.
+     * @returns {RandomTickChunks} The simulated chunks whose light is done, each with its randomly
+     * ticking sections, which may be none; see {@link RandomTickChunkList}.
      *
      * @javaSource ServerChunkCache.tickChunks()V
      * @javaSource LevelChunkSection.isRandomlyTicking
      */
-    public randomTickChunks(): readonly RandomTickChunk[] {
+    public randomTickChunks(): RandomTickChunks {
         const playerChunkRefCounts = this.getPlayerChunkRefCounts();
         playerChunkRefCounts.synchronize(this.players);
-        if (this.players.size === 0) return [];
+        if (this.players.size === 0) return new RandomTickChunks();
 
         this.randomTickChunkList ??= new RandomTickChunkList();
         return this.randomTickChunkList.update(this.simulationChunks(playerChunkRefCounts), this.systems);

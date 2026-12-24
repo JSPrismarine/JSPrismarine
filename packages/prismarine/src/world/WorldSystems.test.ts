@@ -6,6 +6,7 @@ import type { BlockPosition } from '@jsprismarine/engine-systems';
 import { createTestWorld } from '@jsprismarine/engine-systems';
 
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
+import { randomTickChunksOf } from '../testing/randomTickChunks.test-utils';
 import Chunk from './chunk/Chunk';
 import { Dimensions } from './DimensionType';
 import { maxY } from './Dimension';
@@ -160,7 +161,7 @@ describe('world', () => {
                     loadedChunks: () => [],
                     shouldInitializeLight: () => false,
                     randomTickSpeed: () => 1,
-                    randomTickChunks: () => [{ x: 0, z: 0, sections: [{ x: 0, y: 0, z: 0 }] }]
+                    randomTickChunks: () => randomTickChunksOf([0, 0, 0])
                 },
                 world: createTestWorld()
             });
@@ -498,7 +499,7 @@ describe('world', () => {
                         randomTickSpeed: () => 1,
                         randomTickChunks: () => {
                             randomTickReads++;
-                            return [];
+                            return randomTickChunksOf();
                         }
                     },
                     world
@@ -963,7 +964,7 @@ describe('world', () => {
                 const systems = new WorldSystems({
                     view: {
                         ...view,
-                        randomTickChunks: () => [{ x: 0, z: 0, sections: [{ x: 0, y: 64, z: 0 }] }]
+                        randomTickChunks: () => randomTickChunksOf([0, 0, 64])
                     },
                     world,
                     randomTickHandlers: { 'minecraft:wheat': () => {} }
@@ -984,10 +985,7 @@ describe('world', () => {
                     view: {
                         ...view,
                         randomTickSpeed: () => 1,
-                        randomTickChunks: () => [
-                            { x: 0, z: 0, sections: [{ x: 0, y: 64, z: 0 }] },
-                            { x: 1, z: 0, sections: [] }
-                        ],
+                        randomTickChunks: () => randomTickChunksOf([0, 0, 64], [1, 0]),
                         tickPrecipitation: (chunkX, chunkZ, speed, nextPosition) => {
                             order.push(`precipitation ${chunkX},${chunkZ} x${speed}`);
                             const at = nextPosition(chunkX * 16, 0, chunkZ * 16);
@@ -1022,7 +1020,10 @@ describe('world', () => {
                     }
                 }
 
-                const systems = new WorldSystems({ view: { ...view, randomTickChunks: () => [] }, world });
+                const systems = new WorldSystems({
+                    view: { ...view, randomTickChunks: () => randomTickChunksOf() },
+                    world
+                });
 
                 expect(systems.tick(1).randomTicked).toBe(0);
             });

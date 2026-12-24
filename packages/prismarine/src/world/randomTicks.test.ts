@@ -25,6 +25,7 @@ import { contentRedstoneUpdateHandlers } from './redstoneUpdates';
 import type { World } from './World';
 import { WorldSystems } from './WorldSystems';
 import { fakeLevel, testWorld } from '../testing/level';
+import { randomTickRows } from '../testing/randomTickChunks.test-utils';
 
 /**
  * A field in a loaded chunk, and the proof that a random tick reaches it.
@@ -73,14 +74,6 @@ const place = (chunk: Chunk, x: number, y: number, z: number, identifier: string
     if (runtimeId === null) throw new Error(`no ${identifier} in state ${JSON.stringify(states)}`);
     chunk.setBlockRuntimeId(x & 0xf, y, z & 0xf, runtimeId);
 };
-
-/** The section that holds the soil, as a random tick is handed it. */
-const soilSection = (chunk: Chunk) => ({
-    x: 0,
-    y: (SOIL_Y >> 4) * 16,
-    z: 0,
-    ticking: chunk.getSubChunk(SOIL_Y >> 4)?.getRandomTickMask()
-});
 
 /** How many of the field's crops have grown past the state they were planted in. */
 const grown = (world: World): number => {
@@ -188,7 +181,7 @@ describe('contentRandomTickHandlers', () => {
         place(chunk, 0, SOIL_Y, 0, 'minecraft:farmland', { moisturized_amount: 7 });
 
         expect(world.getViewers()).toEqual([]);
-        expect(world.randomTickChunks()).toEqual([]);
+        expect(randomTickRows(world.randomTickChunks())).toEqual([]);
     });
 
     it('draws only for the sections that hold anything', () => {
@@ -197,7 +190,7 @@ describe('contentRandomTickHandlers', () => {
         joinPlayer();
 
         // The Overworld is twenty-four sections tall and this chunk has one block in it.
-        expect(world.randomTickChunks()).toEqual([{ x: 0, z: 0, sections: [soilSection(chunk)] }]);
+        expect(randomTickRows(world.randomTickChunks())).toEqual([[0, 0, (SOIL_Y >> 4) * 16]]);
     });
 
     it('skips a chunk whose light is still flooding, as Java ticks a chunk only once it is lit', () => {
@@ -207,10 +200,10 @@ describe('contentRandomTickHandlers', () => {
         // Lit but not flushed: the sky flood is queued behind the per-tick budget.
         world.getSystems().onChunkLoaded(0, 0);
         expect(world.getSystems().lighting.pending.queued).toBeGreaterThan(0);
-        expect(world.randomTickChunks()).toEqual([]);
+        expect(randomTickRows(world.randomTickChunks())).toEqual([]);
 
         world.getSystems().lighting.flush();
-        expect(world.randomTickChunks()).toEqual([{ x: 0, z: 0, sections: [soilSection(chunk)] }]);
+        expect(randomTickRows(world.randomTickChunks())).toEqual([[0, 0, (SOIL_Y >> 4) * 16]]);
     });
 
     it('names every block the content answers a random tick for, and nothing else', () => {

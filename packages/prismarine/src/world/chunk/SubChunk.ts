@@ -1,10 +1,10 @@
 import type BinaryStream from '@jsprismarine/binaryutils';
+import { RandomTickMask } from '@jsprismarine/engine-systems';
 import { Vector3 } from '@jsprismarine/math';
 import type { BlockState } from '../../block/state/BlockState';
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import BlockStorage, { BlockWriteCounter } from './BlockStorage';
 import type { ReadonlyBlockStorage } from './BlockStorage';
-import { RANDOM_TICK_MASK_WORDS } from './randomTickMask';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 
 /**
@@ -45,6 +45,8 @@ export default class SubChunk implements ReadonlySubChunk {
     private readonly storageOrder: number[] = [];
     /** The counter of the chunk this sub chunk sits in, once it is in one. */
     private writeCounter: BlockWriteCounter | undefined;
+    /** Whether {@link getRandomTickMask} was asked, so somebody may still hold what it answered. */
+    private randomTicksAsked = false;
 
     /**
      * The version this sub chunk was read from, so writing it back does not silently upgrade it.
@@ -85,7 +87,7 @@ export default class SubChunk implements ReadonlySubChunk {
         if (this.storages[index] === undefined) this.storageOrder.push(index);
         this.storages[index] = storage;
         BlockStorage.writeEpoch++;
-        BlockStorage.randomTickEpoch++;
+        if (this.randomTicksAsked) BlockStorage.randomTickEpoch++;
         if (this.writeCounter !== undefined) {
             storage.attachWriteCounter(this.writeCounter);
             this.writeCounter.count++;
@@ -125,10 +127,11 @@ export default class SubChunk implements ReadonlySubChunk {
      * @returns The first layer's mask, live as {@link BlockStorage.getRandomTickMask} describes.
      * @javaSource LevelChunkSection.isRandomlyTicking
      */
-    public getRandomTickMask(): Uint32Array | undefined {
+    public getRandomTickMask(): RandomTickMask | undefined {
+        this.randomTicksAsked = true;
         for (const index of this.storageOrder) {
             if (!this.storages[index]!.hasRandomTicks()) continue;
-            return this.storages[0]?.getRandomTickMask() ?? new Uint32Array(RANDOM_TICK_MASK_WORDS);
+            return this.storages[0]?.getRandomTickMask() ?? new RandomTickMask();
         }
         return undefined;
     }

@@ -8,8 +8,8 @@
 
 import type { NeighborUpdates } from './neighborUpdates';
 import { MAX_CHAINED_NEIGHBOR_UPDATES, createNeighborUpdates } from './neighborUpdates';
-import type { BlockRandomPositions, SectionOrigin } from './randomTick';
-import { DEFAULT_RANDOM_TICK_SPEED, runRandomTicks } from './randomTick';
+import type { BlockRandomPositions, RandomTickSections, SectionOrigin } from './randomTick';
+import { runRandomTicks } from './randomTick';
 import { bestNeighborSignal } from './signal';
 import type { BlockPosition, BlockRef, WorldAccess } from './world';
 
@@ -49,11 +49,19 @@ export interface Engine {
      * Run one chunk tick's random ticks.
      *
      * @param positions - The draw source, shared across the world.
-     * @param sections - The randomly ticking sections of the chunk.
+     * @param sections - The randomly ticking sections, those of the chunk or of many.
      * @param tickSpeed - `random_tick_speed`, Java's 3 by default.
+     * @param from - The position of the chunk's first section in `sections`, 0 by default.
+     * @param to - The position after its last one, the end of the list by default.
      * @returns How many positions were ticked.
      */
-    runRandomTicks(positions: BlockRandomPositions, sections: readonly SectionOrigin[], tickSpeed?: number): number;
+    runRandomTicks(
+        positions: BlockRandomPositions,
+        sections: RandomTickSections | readonly SectionOrigin[],
+        tickSpeed?: number,
+        from?: number,
+        to?: number
+    ): number;
 }
 
 /**
@@ -104,8 +112,8 @@ export const createEngine = (world: WorldAccess, options: EngineOptions = {}): E
         updates,
         setBlockAndUpdate,
         updateAround,
-        runRandomTicks(positions, sections, tickSpeed = DEFAULT_RANDOM_TICK_SPEED) {
-            return runRandomTicks(world, positions, sections, dispatchRandomTick, tickSpeed);
+        runRandomTicks(positions, sections, tickSpeed, from, to) {
+            return runRandomTicks(world, positions, sections, dispatchRandomTick, tickSpeed, from, to);
         }
     };
 };
