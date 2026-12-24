@@ -49,7 +49,9 @@ export class FeatureBiomes {
     /** Each chunk's cells, in rows of z and then along x, and undefined where {@link cells} answers. */
     private readonly tiles: readonly (TileCells | undefined)[];
     private readonly cells: BiomeResolver;
-    private readonly manager: BiomeManager;
+    private readonly biomes: BiomeManager;
+    /** {@link FeatureBiomesOptions.biomes} over these cells, once a lookup needs its jitter. */
+    private jittered: BiomeManager | undefined;
 
     /** Reads the biomes around a chunk. */
     public constructor(
@@ -62,7 +64,7 @@ export class FeatureBiomes {
         this.firstQuartZ = (chunkZ - 1) * 4;
         this.quartHeight = height >> 2;
         this.cells = cells;
-        this.manager = biomes.withResolver((quartX, quartY, quartZ) => this.cellAt(quartX, quartY, quartZ));
+        this.biomes = biomes;
 
         const byPlace = new Array<TileCells | undefined>(CHUNKS_ACROSS * CHUNKS_ACROSS);
         const palette = new Set<string>();
@@ -83,7 +85,11 @@ export class FeatureBiomes {
 
     /** The biome at a block position. */
     public getBiome(x: number, y: number, z: number): string {
-        return this.manager.getBiome(x, y, z);
+        const shared = this.sharedBiome(x, y, z);
+        if (shared !== undefined) return shared;
+
+        this.jittered ??= this.biomes.withResolver((quartX, quartY, quartZ) => this.cellAt(quartX, quartY, quartZ));
+        return this.jittered.getBiome(x, y, z);
     }
 
     /**
@@ -105,17 +111,37 @@ export class FeatureBiomes {
         );
     }
 
+    /**
+     * The biome of all eight cells a lookup picks from, or undefined when they hold several or a
+     * tile does not carry them. Only the pick between them takes the jitter, and most lookups are
+     * nowhere near a border.
+     */
+    private sharedBiome(x: number, y: number, z: number): string | undefined {
+        if (!this.staysInside(x, y, z)) return undefined;
+        const cellX = BiomeManager.parentCell(x) - this.firstQuartX;
+        const cellY = BiomeManager.parentCell(y) - this.firstQuartY;
+        const cellZ = BiomeManager.parentCell(z) - this.firstQuartZ;
+        const biome = this.tileBiome(cellX, cellY, cellZ);
+        for (let corner = 1; corner < 8; corner++) {
+            const other = this.tileBiome(cellX + (corner >> 2), cellY + ((corner >> 1) & 1), cellZ + (corner & 1));
+            if (other !== biome) return undefined;
+        }
+        return biome;
+    }
+
     /** The biome of a cell, from the tile it lies in when that tile carries it. */
     private cellAt(quartX: number, quartY: number, quartZ: number): string {
         const x = quartX - this.firstQuartX;
         const y = quartY - this.firstQuartY;
         const z = quartZ - this.firstQuartZ;
-        if (x >= 0 && x < CELLS_ACROSS && y >= 0 && y < this.quartHeight && z >= 0 && z < CELLS_ACROSS) {
-            const tile = this.tiles[(x >> 2) * CHUNKS_ACROSS + (z >> 2)];
-            const biome = tile?.palette[tile.indices[y * 16 + (x & 3) * 4 + (z & 3)]!];
-            if (biome !== undefined) return biome;
-        }
-        return this.cells(quartX, quartY, quartZ);
+        const inside = x >= 0 && x < CELLS_ACROSS && y >= 0 && y < this.quartHeight && z >= 0 && z < CELLS_ACROSS;
+        return (inside ? this.tileBiome(x, y, z) : undefined) ?? this.cells(quartX, quartY, quartZ);
+    }
+
+    /** The biome the tiles carry for one of the nine chunks' cells, counted from their lowest cell. */
+    private tileBiome(x: number, y: number, z: number): string | undefined {
+        const tile = this.tiles[(x >> 2) * CHUNKS_ACROSS + (z >> 2)];
+        return tile?.palette[tile.indices[y * 16 + (x & 3) * 4 + (z & 3)]!];
     }
 
     /** Adds the biomes of a chunk whose tile does not answer for them, cell by cell. */
