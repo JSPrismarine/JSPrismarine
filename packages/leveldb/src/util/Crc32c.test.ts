@@ -2,8 +2,28 @@ import { describe, expect, it } from 'vitest';
 
 import { crc32c, crc32cUpdate, mask, unmask } from './Crc32c';
 
+/** The checksum one bit at a time, straight from the polynomial. */
+const crcBitByBit = (data: Buffer, previous = 0): number => {
+    let crc = ~previous >>> 0;
+    for (const byte of data) {
+        crc ^= byte;
+        for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? (crc >>> 1) ^ 0x82f63b78 : crc >>> 1;
+    }
+    return ~crc >>> 0;
+};
+
 describe('leveldb', () => {
     describe('Crc32c', () => {
+        it('agrees with a bitwise checksum at every length and offset into a word', () => {
+            const bytes = Buffer.from(Array.from({ length: 80 }, (_, i) => (i * 167 + (i >> 2) * 59) & 0xff));
+            for (let start = 0; start < 8; start++) {
+                for (let end = start; end <= bytes.length; end++) {
+                    const data = bytes.subarray(start, end);
+                    expect(crc32cUpdate(data, 0xdeadbeef)).toBe(crcBitByBit(data, 0xdeadbeef));
+                }
+            }
+        });
+
         // The vectors RFC 3720 appendix B.4 publishes for iSCSI, which uses the same polynomial.
         // Getting these right is what tells CRC-32C apart from zlib's CRC-32, and picking the
         // wrong one produces a database the game opens and then reports block by block as corrupt.

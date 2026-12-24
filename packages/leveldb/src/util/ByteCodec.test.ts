@@ -55,6 +55,19 @@ describe('leveldb', () => {
             }
         });
 
+        it('reads a varint64 a double can hold as a plain number', () => {
+            for (const value of [0, 1, 127, 128, 0xffffffff, 0x100000000, Number.MAX_SAFE_INTEGER]) {
+                const reader = new ByteReader(new ByteWriter().varint64(BigInt(value)).finish());
+                expect(reader.varint53()).toBe(value);
+                expect(reader.exhausted).toBe(true);
+            }
+        });
+
+        it('refuses a number that never ends or is broken off', () => {
+            expect(() => new ByteReader(Buffer.alloc(11, 0x80)).varint53()).toThrow(/varint/i);
+            expect(() => new ByteReader(Buffer.alloc(3, 0x80)).varint53()).toThrow();
+        });
+
         it('round-trips a length-prefixed slice', () => {
             const payload = Buffer.from('minecraft:oak_log');
             const reader = new ByteReader(new ByteWriter().lengthPrefixed(payload).finish());

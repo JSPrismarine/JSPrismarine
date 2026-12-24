@@ -110,6 +110,11 @@ export class ByteWriter {
         return Buffer.from(this.buffer.subarray(0, this.offset));
     }
 
+    /** Everything written, without a copy. The caller owns the bytes, so the writer is done with. */
+    public take(): Buffer {
+        return this.buffer.subarray(0, this.offset);
+    }
+
     /** Drops everything written so far, keeping the allocated capacity. */
     public reset(): void {
         this.offset = 0;

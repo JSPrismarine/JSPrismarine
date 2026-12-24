@@ -13,8 +13,8 @@ export const writeBlockHandle = (writer: ByteWriter, handle: BlockHandle): void 
 };
 
 export const readBlockHandle = (reader: ByteReader): BlockHandle => ({
-    offset: Number(reader.varint64()),
-    size: Number(reader.varint64())
+    offset: reader.varint53(),
+    size: reader.varint53()
 });
 
 /** The compression type byte and masked CRC-32C that follow every block in a table. */

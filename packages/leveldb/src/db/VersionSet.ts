@@ -1,5 +1,5 @@
 import { compareBytewise } from '../util/Comparator';
-import { compareInternalKeys, extractUserKey } from '../format/InternalKey';
+import { compareInternalKeys, compareUserKey, extractUserKey } from '../format/InternalKey';
 import type { FileMetaData, VersionEdit } from './VersionEdit';
 import { LeveldbErrors } from '@jsprismarine/errors/leveldb';
 
@@ -120,10 +120,7 @@ export class VersionSet {
     }
 
     private mayContain(file: FileMetaData, userKey: Buffer): boolean {
-        return (
-            compareBytewise(userKey, extractUserKey(file.smallest)) >= 0 &&
-            compareBytewise(userKey, extractUserKey(file.largest)) <= 0
-        );
+        return compareUserKey(file.smallest, userKey) <= 0 && compareUserKey(file.largest, userKey) >= 0;
     }
 
     /** Binary search over a sorted run for the one file whose range covers `userKey`. */
@@ -133,7 +130,7 @@ export class VersionSet {
 
         while (low < high) {
             const middle = (low + high) >>> 1;
-            if (compareBytewise(extractUserKey(files[middle]!.largest), userKey) < 0) {
+            if (compareUserKey(files[middle]!.largest, userKey) < 0) {
                 low = middle + 1;
             } else {
                 high = middle;

@@ -112,6 +112,26 @@ export class ByteReader {
         throw new LeveldbErrors.Varint64Unterminated();
     }
 
+    /**
+     * A 64 bit varint that is a place in a file, so it is far below 2^53 and a plain number holds
+     * it. A point lookup reads two per table, which {@link ByteReader.varint64} would read with a
+     * BigInt per byte.
+     */
+    public varint53(): number {
+        let result = 0;
+        let weight = 1;
+        for (let read = 0; read < 10; read++) {
+            const byte = this.u8();
+            result += (byte & 0x7f) * weight;
+            if ((byte & 0x80) === 0) {
+                return result;
+            }
+            weight *= 128;
+        }
+
+        throw new LeveldbErrors.Varint64Unterminated();
+    }
+
     /** A varint32 length followed by that many bytes. LevelDB calls this a length-prefixed slice. */
     public lengthPrefixed(): Buffer {
         return this.bytes(this.varint32());
