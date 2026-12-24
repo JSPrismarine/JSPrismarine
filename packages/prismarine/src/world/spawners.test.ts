@@ -64,7 +64,7 @@ describe('world', () => {
             const ticked = tickSpawner(
                 spawner,
                 around({
-                    isPlayerWithin: (range) => {
+                    isPlayerWithin: (_spawner, range) => {
                         asked = range;
                         return false;
                     }
@@ -147,7 +147,7 @@ describe('world', () => {
             const ticked = tickSpawner(
                 spawner,
                 around({
-                    countNearby: (identifier, range) => {
+                    countNearby: (_spawner, identifier, range) => {
                         counted.push([identifier, range]);
                         return 6;
                     }
@@ -184,32 +184,40 @@ const idOf = (identifier: string): number => {
     return runtimeId;
 };
 
+/** A zombie spawner at (x, 64, 5) with a delay in ticks. */
+const zombieSpawnerAt = (x: number, delay: number) => {
+    const root = new NBTTagCompound('');
+    root.addValue('id', new Types.StringVal('MobSpawner'));
+    root.addValue('x', new Types.NumberVal(x));
+    root.addValue('y', new Types.NumberVal(64));
+    root.addValue('z', new Types.NumberVal(5));
+    root.addValue('EntityIdentifier', new Types.StringVal('minecraft:zombie'));
+    root.addValue('Delay', new Types.ShortVal(delay));
+    return BlockEntityRegistry.fromNBT(root);
+};
+
 /**
  * A world built by its own constructor around one chunk: a stone floor at 63, a spawner block at
- * (5, 64, 5) carrying a zombie spawner ready to fire, and a recording data runtime.
+ * (5, 64, 5) carrying a zombie spawner ready to fire, and a recording data runtime, whose every
+ * spawn also calls `onSpawn`.
  */
 const worldWithSpawner = ({
     playerAt,
     delay = 0,
-    rolls = [0.75, 0.25, 0.5, 0.5, 0.5]
+    rolls = [0.75, 0.25, 0.5, 0.5, 0.5],
+    onSpawn
 }: {
     playerAt: Vector3;
     delay?: number;
     rolls?: readonly number[];
+    onSpawn?: () => void;
 }) => {
     const chunk = new Chunk(0, 0);
     for (let x = 0; x < 16; x++)
         for (let z = 0; z < 16; z++) chunk.setBlockRuntimeId(x, 63, z, idOf('minecraft:stone'));
     chunk.setBlockRuntimeId(5, 64, 5, idOf('minecraft:mob_spawner'));
 
-    const root = new NBTTagCompound('');
-    root.addValue('id', new Types.StringVal('MobSpawner'));
-    root.addValue('x', new Types.NumberVal(5));
-    root.addValue('y', new Types.NumberVal(64));
-    root.addValue('z', new Types.NumberVal(5));
-    root.addValue('EntityIdentifier', new Types.StringVal('minecraft:zombie'));
-    root.addValue('Delay', new Types.ShortVal(delay));
-    chunk.setBlockEntity(BlockEntityRegistry.fromNBT(root));
+    chunk.setBlockEntity(zombieSpawnerAt(5, delay));
 
     const spawned: { identifier: string; x: number; y: number; z: number }[] = [];
     /** The store entities already standing in the world, through their actors. */
@@ -223,6 +231,7 @@ const worldWithSpawner = ({
         content: () => ({ entities: { registry: { has: () => true, get: () => undefined } } }) as never,
         spawn: (identifier, at) => {
             spawned.push({ identifier, ...at });
+            onSpawn?.();
             return undefined;
         }
     });
@@ -297,6 +306,21 @@ describe('World', () => {
 
             expect(spawned).toEqual([]);
             expect(written()).toEqual([]);
+        });
+
+        it('leaves the next spawner alone when a listener to the first mob sent the player away', () => {
+            const setup = worldWithSpawner({
+                playerAt: new Vector3(8, 64, 8),
+                onSpawn: () => {
+                    setup.world['players'].clear();
+                }
+            });
+            setup.chunk.setBlockEntity(zombieSpawnerAt(10, 0));
+
+            setup.tick();
+
+            // The four mobs of the spawner at x 5, and none from the one at x 10.
+            expect(setup.spawned.map(({ x }) => x)).toEqual([7.5, 7.5, 7.5, 7.5]);
         });
 
         it('counts the delay down for a player in range', () => {

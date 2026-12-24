@@ -76,11 +76,9 @@ describe('TickableChunkIndex', () => {
         for (const kind of Object.values(TickableKind)) xs(index.holding(chunks, kind));
         expect(CountedChunk.asked).toBe(0);
 
-        // A tick writes a hopper back as a new block entity, which changes no chunk's kinds: only the
-        // chunk itself reads them, before and after the write.
+        // A tick writes a hopper back as a new block entity, which changes no chunk's kinds.
         file(chunks[3]!, 'Hopper', 0);
         file(chunks[3]!, 'Hopper', 1);
-        CountedChunk.asked = 0;
         expect(xs(index.holding(chunks, TickableKind.Hopper))).toEqual([3]);
         expect(CountedChunk.asked).toBe(0);
     });

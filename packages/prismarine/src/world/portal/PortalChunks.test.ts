@@ -33,6 +33,7 @@ describe('PortalChunks', () => {
         chunks.chunkLoaded(chunkWith(1, 0, 'minecraft:stone'));
 
         expect(chunks.mayHoldAny(-1, 1, -1, 1)).toBe(false);
+        expect(chunks.isEmpty).toBe(true);
     });
 
     it('holds a chunk once a portal block is written into it, by the block’s world position', () => {
@@ -50,10 +51,12 @@ describe('PortalChunks', () => {
         const chunks = new PortalChunks();
         const chunk = chunkWith(4, 4, 'minecraft:portal');
         chunks.chunkLoaded(chunk);
+        expect(chunks.isEmpty).toBe(false);
 
         chunks.chunkUnloaded(chunk);
 
         expect(chunks.mayHoldAny(4, 4, 4, 4)).toBe(false);
+        expect(chunks.isEmpty).toBe(true);
     });
 
     it('answers for a span reaching over several chunks', () => {

@@ -8,6 +8,7 @@
  *
  * @javaSee BaseSpawner.serverTick
  */
+import type { Vector3 } from '@jsprismarine/math';
 import { Types } from '@jsprismarine/nbt';
 import type { NBTTagCompound } from '@jsprismarine/nbt';
 
@@ -16,14 +17,14 @@ import type { MobSpawner } from '../blockentity/BlockEntities';
 /** How many rows a spawn may land in: the spawner's own, and one above and one below. */
 const SPAWN_ROWS = 3;
 
-/** What a spawner needs to know about the world around it. */
+/** What the spawners of a world need to know about the world around them. */
 export interface SpawnerSurroundings {
     /** A number in [0, 1), rolled for every spawn offset and the next delay. */
     random(): number;
-    /** Whether a player stands within the range of the spawner's center, in blocks. */
-    isPlayerWithin(range: number): boolean;
-    /** How many of the mob stand in the box the spawner's block grows to when inflated by the range. */
-    countNearby(identifier: string, range: number): number;
+    /** Whether a player stands within the range of the center of a spawner's block, in blocks. */
+    isPlayerWithin(spawner: Vector3, range: number): boolean;
+    /** How many of the mob stand in the box a spawner's block grows to when inflated by the range. */
+    countNearby(spawner: Vector3, identifier: string, range: number): number;
     /** Whether a mob can stand with its feet in this block: open here and above, ground below. */
     canSpawnAt(x: number, y: number, z: number): boolean;
     /**
@@ -73,7 +74,8 @@ const nextDelay = (spawner: MobSpawner, random: () => number): number => {
 export const tickSpawner = (spawner: MobSpawner, around: SpawnerSurroundings): SpawnerTick | undefined => {
     const identifier = spawner.getEntityIdentifier();
     if (identifier === '') return undefined;
-    if (!around.isPlayerWithin(spawner.getRequiredPlayerRange())) return undefined;
+    const position = spawner.getPosition();
+    if (!around.isPlayerWithin(position, spawner.getRequiredPlayerRange())) return undefined;
 
     const tags = spawner.toNBT();
     const delay = spawner.getDelay();
@@ -82,12 +84,11 @@ export const tickSpawner = (spawner: MobSpawner, around: SpawnerSurroundings): S
         return { tags, spawns: [] };
     }
 
-    const position = spawner.getPosition();
     const range = spawner.getSpawnRange();
     const spawns: SpawnerSpawn[] = [];
     // Counted once and then kept up with what this cycle adds, which is what Java reads back
     // from the world after each spawn lands.
-    let nearby = around.countNearby(identifier, range);
+    let nearby = around.countNearby(position, identifier, range);
     let crowded = false;
 
     for (let attempt = 0; attempt < spawner.getSpawnCount(); attempt++) {
