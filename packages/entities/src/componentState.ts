@@ -47,8 +47,13 @@ export type ComponentStateShape<F extends Readonly<Record<string, ComponentState
 export interface ComponentStateKey<S extends ComponentStateRecord> {
     /** The component name the state is filed under, such as `minecraft:breathable`. */
     readonly component: string;
-    /** Whether a value has this state's shape. */
-    readonly is: (value: unknown) => value is S;
+    /**
+     * Whether a value has this state's shape.
+     *
+     * @param accepted - A frozen state this guard accepted before. A field the value shares with
+     *   it is not checked again.
+     */
+    readonly is: (value: unknown, accepted?: ComponentStateRecord | null) => value is S;
     /**
      * False for state that means something only in the session that wrote it, such as another
      * entity's runtime id, which the next session draws again. The saved form leaves it out, so
@@ -117,9 +122,13 @@ export const defineComponentState = <const F extends Readonly<Record<string, Com
     const guards = Object.entries(fields);
     return {
         component,
-        is: (value): value is ComponentStateShape<F> => {
+        is: (value, accepted): value is ComponentStateShape<F> => {
             if (!isRecord(value)) return false;
-            for (const [name, guard] of guards) if (!guard(value[name])) return false;
+            for (const [name, guard] of guards) {
+                const field = value[name];
+                if (accepted !== undefined && accepted !== null && field === accepted[name]) continue;
+                if (!guard(field)) return false;
+            }
             return true;
         },
         ...(options.saved === false ? { saved: false } : {})
@@ -321,7 +330,7 @@ export class ComponentStates {
 
     /** The one write path: checks, freezes and reports. It answers as {@link ComponentStates.write} does. */
     private writeSlot(slot: StateSlot, value: ComponentStateRecord | null): boolean {
-        if (value !== null && slot.key !== undefined && !slot.key.is(value)) return false;
+        if (value !== null && slot.key !== undefined && !slot.key.is(value, slot.accepted)) return false;
 
         const before = slot.value;
         if (before === value || (before !== null && value !== null && sameData(before, value))) return true;

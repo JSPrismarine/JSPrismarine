@@ -232,6 +232,35 @@ describe('ComponentStates', () => {
         expect(checks).toBe(2);
     });
 
+    it('checks only the fields a new state does not share with the one before it', () => {
+        const asked: unknown[] = [];
+        const held = defineComponentState('test:held', {
+            stack: (value: unknown): value is { readonly name: string } => {
+                asked.push(value);
+                return isComponentStateRecord(value) && typeof value['name'] === 'string';
+            },
+            age: stateField.number
+        });
+        const states = new ComponentStates({ hasComponent: () => true, written: () => undefined });
+        states.set(held, { stack: { name: 'stone' }, age: 1 });
+        const { stack } = states.get(held)!;
+
+        states.set(held, { stack, age: 2 });
+        expect(states.write('test:held', { stack, age: 'old' })).toBe(false);
+        expect(asked).toHaveLength(1);
+
+        // Another object is looked at, whatever it holds.
+        expect(states.write('test:held', { stack: { name: 3 }, age: 2 })).toBe(false);
+        expect(states.write('test:held', { stack: { name: 'stone' }, age: 3 })).toBe(true);
+        expect(asked).toHaveLength(3);
+
+        // A state that was taken away vouches for nothing.
+        states.clear(held);
+        states.set(held, { stack, age: 4 });
+        expect(asked).toHaveLength(4);
+        expect(states.get(held)).toEqual({ stack: { name: 'stone' }, age: 4 });
+    });
+
     it('checks a state a host wrote before the component declared it', () => {
         const states = new ComponentStates({ hasComponent: () => true, written: () => undefined });
         const mistaken = defineComponentState('test:mistaken', { count: stateField.number });

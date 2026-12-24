@@ -617,6 +617,7 @@ export class EntityInstance extends Instance<EntityHooks, EntityState, EntityTyp
     /** Applies the events already queued without advancing component or goal ticks. */
     public applyQueuedEvents(): void {
         const pending = this.pending;
+        if (pending.length === 0) return;
         this.pending = [];
         for (const effects of pending) this.applyEffects(effects);
     }

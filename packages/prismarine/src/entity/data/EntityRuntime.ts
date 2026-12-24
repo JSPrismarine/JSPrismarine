@@ -2926,6 +2926,7 @@ export class EntityRuntime implements EntityScene {
      * @javaSource Leashable.tickLeash
      */
     private tickLeashes(): void {
+        if (this.leashHolders.size === 0) return;
         for (const [leashedId] of [...this.leashHolders]) {
             const leashed = this.store.get(leashedId);
             const holderId = this.leashHolderIdOf(leashedId);
@@ -10632,7 +10633,7 @@ export class EntityRuntime implements EntityScene {
      * @javaSource LivingEntity.pushEntities
      */
     private cram(entity: DataEntity, crowd: number, unmounted: number): void {
-        if (entity.instance.attributes.get('health') === undefined) return;
+        if (crowd === 0 || entity.instance.attributes.get('health') === undefined) return;
         const rule = this.world.level.gameRule(MAX_ENTITY_CRAMMING);
         const max = typeof rule === 'number' ? rule : DEFAULT_MAX_ENTITY_CRAMMING;
         if (max <= 0 || crowd <= max - 1 || this.world.random.nextInt(4) !== 0) return;
