@@ -2384,21 +2384,20 @@ export class World implements Service {
     }
 
     /**
-     * The world's scheduled block and fluid ticks by chunk, for a save to write with each chunk; see
-     * {@link ChunkSaveContext.pendingTicks}.
+     * The scheduled block and fluid ticks of the chunks a save writes, each chunk's in the order they
+     * would run and its block ticks first; see {@link ChunkSaveContext.pendingTicks}. Ticks elsewhere
+     * in the world are not read: an unload saves a few chunks at a time.
      */
-    private pendingTicksToSave(): PendingTicksToSave {
+    private pendingTicksToSave(chunks: Iterable<Chunk>): PendingTicksToSave {
         const byChunk = new Map<number, TickToSave[]>();
-        for (const kind of TICK_KINDS) {
-            for (const tick of this.systems.ticks.list(kind).snapshot()) {
-                const index = Chunk.packXZ(tick.at.x >> 4, tick.at.z >> 4);
-                let ticks = byChunk.get(index);
-                if (ticks === undefined) {
-                    ticks = [];
-                    byChunk.set(index, ticks);
-                }
-                ticks.push({ ...tick.at, triggerTick: tick.triggerTick, kind, type: tick.type });
-            }
+        for (const chunk of chunks) {
+            const x = chunk.getX();
+            const z = chunk.getZ();
+            const pending: TickToSave[] = [];
+            for (const kind of TICK_KINDS)
+                for (const { at, triggerTick, type } of this.systems.ticks.list(kind).ticksInChunk(x, z))
+                    pending.push({ ...at, triggerTick, kind, type });
+            if (pending.length > 0) byChunk.set(Chunk.packXZ(x, z), pending);
         }
         return { currentTick: this.getTicks(), byChunk };
     }
@@ -5085,7 +5084,7 @@ export class World implements Service {
         if (candidates.length === 0) return;
 
         this.dataEntities().persist();
-        let saveContext = this.chunkSaveContext();
+        let saveContext = this.chunkSaveContext(candidates);
         let contextTick = this.getTicks();
         // Saved one after another, and each saved chunk then waits for the input step to take it
         // out, so a batch leaves at the next step rather than one chunk a tick.
@@ -5095,7 +5094,7 @@ export class World implements Service {
             // waits on it, and a tick can run meanwhile: its fluid ticks and entities moved on.
             if (this.getTicks() !== contextTick) {
                 this.dataEntities().persist();
-                saveContext = this.chunkSaveContext();
+                saveContext = this.chunkSaveContext(candidates);
                 contextTick = this.getTicks();
             }
             const { left } = await this.unloadChunk(chunk, saveContext);
@@ -5364,8 +5363,11 @@ export class World implements Service {
         );
     }
 
-    /** Builds the entity and actor indexes once for every chunk in a save or unload pass. */
-    private chunkSaveContext(): ChunkSaveContext {
+    /**
+     * Builds the entity, actor and scheduled tick indexes once for a save or unload pass.
+     * @param chunks - The chunks the pass may write, whose scheduled ticks the context holds.
+     */
+    private chunkSaveContext(chunks: Iterable<Chunk>): ChunkSaveContext {
         return createChunkSaveContext(
             this.dimension.bedrockId,
             this.actors(),
@@ -5373,7 +5375,7 @@ export class World implements Service {
                 const position = entity.getPosition();
                 return Chunk.packXZ(Math.floor(position.getX() / 16), Math.floor(position.getZ() / 16));
             },
-            this.pendingTicksToSave()
+            this.pendingTicksToSave(chunks)
         );
     }
 
@@ -5750,7 +5752,7 @@ export class World implements Service {
         // A store entity's record is written into its actor's tags once per save rather than once
         // per tick, and the chunk serializer reads it there.
         this.dataEntities().persist();
-        const saveContext = this.chunkSaveContext();
+        const saveContext = this.chunkSaveContext(this.chunks.values());
         for (const chunk of this.chunks.values()) {
             const index = Chunk.packXZ(chunk.getX(), chunk.getZ());
             if (

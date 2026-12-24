@@ -17,9 +17,10 @@ export interface ChunkSaveContext {
     /** The persistent entity with the lowest runtime id for each existing actor id. */
     readonly firstEntityByActorId: ReadonlyMap<bigint, StoreActor>;
     /**
-     * The block and fluid ticks still scheduled in each chunk, by `Chunk.packXZ` index, and
-     * the world tick they are due against. Absent when the caller does not track them, which leaves
-     * what a chunk was saved with alone; present, a chunk missing from the map has none.
+     * The block and fluid ticks still scheduled in each chunk of the pass, by `Chunk.packXZ` index,
+     * and the world tick they are due against. Absent when the caller does not track them, which
+     * leaves what a chunk was saved with alone; present, a chunk of the pass missing from the map has
+     * none. It says nothing about a chunk the pass was not built for.
      */
     readonly pendingTicks?: PendingTicksToSave;
 }
@@ -37,7 +38,7 @@ export interface TickToSave {
     readonly type: string;
 }
 
-/** A world's scheduled ticks, grouped for a save. */
+/** The scheduled ticks of the chunks one pass saves, grouped by chunk. */
 export interface PendingTicksToSave {
     /** The world tick the save is made at, which a saved tick's due tick is read against. */
     readonly currentTick: number;
@@ -50,8 +51,8 @@ export interface PendingTicksToSave {
  * The entities may come in any order. What the indexes hold is put in ascending runtime id order,
  * so a chunk saves its entities in the same order whatever order the world keeps them in.
  *
- * @param pendingTicks - The world's scheduled block and fluid ticks, when it tracks them; see
- *   {@link ChunkSaveContext.pendingTicks}.
+ * @param pendingTicks - The scheduled block and fluid ticks of the pass's chunks, when the caller
+ *   tracks them; see {@link ChunkSaveContext.pendingTicks}.
  */
 export const createChunkSaveContext = (
     dimensionId: number,
