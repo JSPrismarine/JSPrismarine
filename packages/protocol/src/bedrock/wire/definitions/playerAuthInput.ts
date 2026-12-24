@@ -5,12 +5,11 @@
  * input and interaction modes, then five optional sections (item use, an item stack request,
  * block actions, vehicle rotation, predicted vehicle) and three trailing vectors, in the order
  * on Mojang's packet page. An item stack request's action ids changed at protocol 2225, and a
- * wire type has no protocol to consult, so the request is declared twice, once per action id
- * table, under the gates that admit each. Exactly one travels at any version; the other stays
- * `null`, and `PlayerAuthInputPacket` folds the pair back into one `itemStackRequest`.
+ * wire type has no protocol to consult, so the request is versioned: one layout per action id
+ * table, under the gate of the versions that use it.
  * @see https://mojang.github.io/bedrock-protocol-docs/1.26.60/packets/player-auth-input-packet/
  */
-import { definePacket, gated } from '../../../wire/define';
+import { definePacket, versioned } from '../../../wire/define';
 import * as t from '../../../wire/fieldTypes';
 import { blockPosStructure, vector3 } from '../structureTypes';
 import {
@@ -28,7 +27,6 @@ import { protocolVersion as protocolVersion2193 } from '../versions/v2193';
 import { protocolVersion as protocolVersion2225 } from '../versions/v2225';
 import { SINCE_2225, UNTIL_2225 } from '../wireGates';
 
-import type { PayloadOf } from '../../../wire/define';
 import type { ItemStackRequest } from '../structures/ItemStackRequest';
 import type { AuthInputItemUse, PlayerBlockAction } from '../structures/PlayerAuthInput';
 import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
@@ -56,7 +54,9 @@ const inputData = t.custom<Set<number>>(
                 inputFlagCount: INPUT_FLAG_COUNT
             });
         }
-        return new Set(Array.from({ length: flagCount }, () => stream.readVarInt()));
+        const flags = new Set<number>();
+        for (let read = 0; read < flagCount; read += 1) flags.add(stream.readVarInt());
+        return flags;
     }
 );
 
@@ -161,17 +161,13 @@ export const playerAuthInputPacket = definePacket('PlayerAuthInputPacket', {
     delta: vector3,
     /** `Item Use Transaction`: item use this tick, behind a presence byte. */
     itemUseTransaction: t.optional(itemUse),
-    /** `Item Stack Request` up to protocol 2193, with that version's action ids. */
-    itemStackRequestUntil2225: gated<ItemStackRequest | null>(
-        UNTIL_2225,
-        t.optional(itemStackRequestAt(protocolVersion2193)),
-        null
-    ),
-    /** `Item Stack Request` from protocol 2225, with `CraftReservedAction` inserted into the action ids. */
-    itemStackRequestSince2225: gated<ItemStackRequest | null>(
-        SINCE_2225,
-        t.optional(itemStackRequestAt(protocolVersion2225)),
-        null
+    /**
+     * `Item Stack Request`, behind a presence byte: up to protocol 2193 with that version's action
+     * ids, and from 2225 with `CraftReservedAction` inserted into them.
+     */
+    itemStackRequest: versioned<ItemStackRequest | null>(
+        [UNTIL_2225, t.optional(itemStackRequestAt(protocolVersion2193))],
+        [SINCE_2225, t.optional(itemStackRequestAt(protocolVersion2225))]
     ),
     /** `Block Actions`: the block actions this tick, behind a presence byte. */
     blockActions: t.optional(blockActions),
@@ -186,6 +182,3 @@ export const playerAuthInputPacket = definePacket('PlayerAuthInputPacket', {
     /** `Raw Move Vector`: the raw movement direction. */
     rawMoveVector: vec2
 });
-
-/** The payload as the layout carries it: the item stack request under the key its version uses. */
-export type PlayerAuthInputLayoutPayload = PayloadOf<typeof playerAuthInputPacket>;

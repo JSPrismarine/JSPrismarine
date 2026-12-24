@@ -114,6 +114,17 @@ const compileLayout = (
     return { encode, decode };
 };
 
+/**
+ * Gives a decoded payload one field as an own data property, as the compiled decoder's computed
+ * keys make it. Assigning does that for every key but `__proto__`, whose inherited setter an
+ * assignment would run.
+ */
+const setOwn = (payload: Record<string, unknown>, key: string, value: unknown): void => {
+    if (key === '__proto__')
+        Object.defineProperty(payload, key, { value, writable: true, enumerable: true, configurable: true });
+    else payload[key] = value;
+};
+
 const resolve = (definition: PacketDefinition, protocolVersion: number, useCompiler: boolean): WireLayout => {
     const fields: ResolvedField[] = [];
     const absent: Array<readonly [string, unknown]> = [];
@@ -157,20 +168,10 @@ const resolve = (definition: PacketDefinition, protocolVersion: number, useCompi
         decode:
             compiled?.decode ??
             ((stream: BinaryStream): Record<string, unknown> => {
-                // Own data properties, as the compiled decoder's computed keys make: assigning
-                // would run the inherited `__proto__` setter for a field of that name.
                 const payload: Record<string, unknown> = {};
-                const set = (key: string, value: unknown): void => {
-                    Object.defineProperty(payload, key, {
-                        value,
-                        writable: true,
-                        enumerable: true,
-                        configurable: true
-                    });
-                };
-                for (const { key, of } of frozenFields) set(key, of.read(stream));
+                for (const { key, of } of frozenFields) setOwn(payload, key, of.read(stream));
                 for (const [key, fallback] of frozenAbsent)
-                    set(key, Array.isArray(fallback) ? fallback.slice() : fallback);
+                    setOwn(payload, key, Array.isArray(fallback) ? fallback.slice() : fallback);
                 return payload;
             })
         // The walker is type-erased internally; the definition's field map carries the real
