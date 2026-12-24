@@ -252,7 +252,10 @@ export class SurfaceSystem {
             ...(options.biomeColumns === undefined ? {} : { biomeCellAt: options.biomeColumns.resolve })
         });
         const program = compileMaterialRuleProgram(options.rule);
-        const rule = new MaterialRuleInterpreter(program, context);
+        let interpreter: MaterialRuleInterpreter | undefined;
+        // Bound on first use: the native pass answers most chunks without it.
+        const boundRule = (): MaterialRuleInterpreter =>
+            (interpreter ??= new MaterialRuleInterpreter(program, context));
         const heights = surfaceHeightsOf(chunk);
         // The pass and `topMaterial` look biomes up in these columns alone, so the table holds them first.
         options.biomeColumns?.columnsAround(chunk.chunkX, chunk.chunkZ);
@@ -267,10 +270,11 @@ export class SurfaceSystem {
                 blocks,
                 options.biomeColumns,
                 context,
-                rule,
+                boundRule,
                 heights
             );
         } else {
+            const rule = boundRule();
             const column = new Array<string>(chunk.maxY - chunk.minY + 1);
             for (let localX = 0; localX < CHUNK_SIZE; localX++) {
                 for (let localZ = 0; localZ < CHUNK_SIZE; localZ++) {
@@ -318,7 +322,7 @@ export class SurfaceSystem {
                 // Java passes `Integer.MIN_VALUE` for "nothing above"; this pass spells the
                 // same sentinel `-Infinity`, which is what the `water` condition tests for.
                 context.updateY(1, 1, hasFluid ? blockY + 1 : Number.NEGATIVE_INFINITY, blockY);
-                return rule.run(blockX, blockY, blockZ);
+                return boundRule().run(blockX, blockY, blockZ);
             }
         };
     }
@@ -358,7 +362,7 @@ export class SurfaceSystem {
         blocks: SurfaceBlocks,
         biomeColumns: BiomeColumns,
         context: MaterialRuleContext,
-        rule: MaterialRuleInterpreter,
+        boundRule: () => MaterialRuleInterpreter,
         heights: Int32Array
     ): number {
         const chunk = options.chunk;
@@ -454,7 +458,7 @@ export class SurfaceSystem {
                 waterHeight === NativeSurfaceLayout.noWater ? Number.NEGATIVE_INFINITY : waterHeight,
                 blockY
             );
-            this.placeRule(chunk, rule, blockX, blockY, blockZ, chunk.getBlock(blockX, blockY, blockZ));
+            this.placeRule(chunk, boundRule(), blockX, blockY, blockZ, chunk.getBlock(blockX, blockY, blockZ));
         }
 
         for (let index = 0; index < CHUNK_SIZE * CHUNK_SIZE; index++) {

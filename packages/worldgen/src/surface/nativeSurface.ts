@@ -245,14 +245,13 @@ export class NativeSurfacePass {
         frame[2] = minY;
         frame[3] = height;
 
-        // Every cell a block's lookup can pick: the parent cells of x and z shifted by two, one more
-        // each. Nothing stands above the highest block, so the cells end there too.
-        const maxY = minY + height - 1;
+        // Nothing stands above the highest block, so neither box of cells below reaches past it.
+        const highestY = Math.max(minY, Math.min(minY + height - 1, topY));
+        // Every cell a block's lookup can pick: the parent cells of x and z shifted by two, one more each.
         const quartX = (chunkX * 16 - 2) >> 2;
         const quartY = (minY - 2) >> 2;
         const quartZ = (chunkZ * 16 - 2) >> 2;
         const sizeXz = ((chunkX * 16 + 13) >> 2) + 1 - quartX + 1;
-        const highestY = Math.max(minY, Math.min(maxY, topY));
         const sizeY = ((highestY - 2) >> 2) + 1 - quartY + 1;
         frame[4] = quartX;
         frame[5] = quartY;
@@ -287,7 +286,7 @@ export class NativeSurfacePass {
             const cellY = floorDiv(minY, cell.y);
             const cellZ = floorDiv(chunkZ * 16, cell.xz);
             const cellsXz = floorDiv(chunkX * 16 + 15, cell.xz) - cellX + 1;
-            const cellsY = floorDiv(maxY, cell.y) - cellY + 1;
+            const cellsY = floorDiv(highestY, cell.y) - cellY + 1;
             frame[10] = cellX;
             frame[11] = cellY;
             frame[12] = cellZ;
