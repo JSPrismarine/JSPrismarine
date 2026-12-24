@@ -96,7 +96,9 @@ engine.runRandomTicks(positions, sections);
 
 `RandomTickSections` lists the sections side by side, and it can hold those of every chunk from one
 tick to the next. `runRandomTicks` takes the first position and the position after the last one, so
-each chunk draws from its own part of the list.
+each chunk draws from its own part of the list. A host that keeps the list can implement
+`getRandomlyTickedBlock`, which is given the list and the section's place in it, and read the block
+where it stores that section.
 
 ## Explosions
 

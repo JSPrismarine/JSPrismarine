@@ -45,10 +45,8 @@ export const createEngineWorld = (world: World): WorldSystemsAccess & ExplosionW
 
     const dimension = world.getDimension();
 
-    const readBlock = (at: BlockPosition): BlockRef => {
-        const runtimeId = world.loadedBlockRuntimeIdAt(at.x, at.y, at.z);
-        return runtimeId === undefined ? AIR : blockCache.get(runtimeId).block;
-    };
+    const blockOf = (runtimeId: number | undefined): BlockRef =>
+        runtimeId === undefined ? AIR : blockCache.get(runtimeId).block;
 
     /**
      * Writes a block, and runs the updates it causes when the caller asks for them.
@@ -63,7 +61,9 @@ export const createEngineWorld = (world: World): WorldSystemsAccess & ExplosionW
     };
 
     return {
-        getBlock: readBlock,
+        getBlock: (at) => blockOf(world.loadedBlockRuntimeIdAt(at.x, at.y, at.z)),
+        getRandomlyTickedBlock: (at, sections, section) =>
+            blockOf(world.randomlyTickedRuntimeIdAt(sections, section, at.x, at.y, at.z)),
         isRandomlyTicking: (at) => {
             const runtimeId = world.loadedBlockRuntimeIdAt(at.x, at.y, at.z);
             return runtimeId !== undefined && takesRandomTicks(runtimeId);

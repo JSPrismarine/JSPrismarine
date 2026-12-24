@@ -3,6 +3,7 @@ import { RandomTickSections } from '@jsprismarine/engine-systems';
 import { BlockStateSchemas } from '../block/state/BlockStateSchema';
 import BlockStorage from './chunk/BlockStorage';
 import type Chunk from './chunk/Chunk';
+import type { ReadonlySubChunk } from './chunk/SubChunk';
 import type { WorldSystems } from './WorldSystems';
 
 /** The chunks one tick's random ticks visit, in order, and the sections each of them draws from. */
@@ -49,12 +50,14 @@ export class RandomTickChunks {
      * @param at - The position of the first one.
      * @param count - How many there are.
      * @param section - How many sections the chunks before them have.
+     * @returns How many sections went with them.
      */
-    public remove(at: number, count: number, section: number): void {
+    public remove(at: number, count: number, section: number): number {
         this.x.splice(at, count);
         this.z.splice(at, count);
         const sections = this.counts.splice(at, count).reduce((sum, own) => sum + own, 0);
         this.sections.splice(section, sections);
+        return sections;
     }
 }
 
@@ -72,6 +75,8 @@ export class RandomTickChunkList {
     private readonly listed = new RandomTickChunks();
     /** The chunks in {@link listed}, by their position there. */
     private readonly chunks: Chunk[] = [];
+    /** The sub chunk of each section in {@link listed}, by its position there. */
+    private readonly subChunks: (ReadonlySubChunk | null)[] = [];
     /** The simulated chunks left out of {@link listed}, whose light was still coming in. */
     private waiting: readonly Chunk[] = [];
     private simulated: readonly Chunk[] | undefined;
@@ -128,10 +133,7 @@ export class RandomTickChunkList {
                 continue;
             }
 
-            if (!stayed) {
-                chunks.splice(at, 0, chunk);
-                listed.insert(at, section, x, z, chunk.getRandomTickSections());
-            }
+            if (!stayed) this.insert(at, section, chunk);
             section += listed.counts[at]!;
             at++;
         }
@@ -145,9 +147,29 @@ export class RandomTickChunkList {
         return listed;
     }
 
+    /**
+     * The sub chunk of a section in the list, for a random tick that landed on one of its blocks.
+     * A chunk keeps its sub chunks for as long as it stays in memory.
+     * @param sections - The sections the tick draws from.
+     * @param section - The section's position there.
+     * @returns Its sub chunk, or null where the sections are not the ones of this list.
+     */
+    public subChunkOf(sections: RandomTickSections, section: number): ReadonlySubChunk | null {
+        return sections === this.listed.sections ? (this.subChunks[section] ?? null) : null;
+    }
+
+    /** Puts a chunk into the list; see {@link RandomTickChunks.insert}. */
+    private insert(at: number, section: number, chunk: Chunk): void {
+        const sections = chunk.getRandomTickSections();
+        const subChunks = sections.slots.map((_slot, own) => chunk.getSubChunk(sections.corners[own * 3 + 1]! >> 4));
+        this.chunks.splice(at, 0, chunk);
+        this.subChunks.splice(section, 0, ...subChunks);
+        this.listed.insert(at, section, chunk.getX(), chunk.getZ(), sections);
+    }
+
     /** Takes a run of chunks out of the list; see {@link RandomTickChunks.remove}. */
     private remove(at: number, count: number, section: number): void {
         this.chunks.splice(at, count);
-        this.listed.remove(at, count, section);
+        this.subChunks.splice(section, this.listed.remove(at, count, section));
     }
 }

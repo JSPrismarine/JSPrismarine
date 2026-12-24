@@ -3,10 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { behaviorFor, vanillaBlockPalette } from '@jsprismarine/blocks';
+import { RandomTickSections } from '@jsprismarine/engine-systems';
 import { Vector3 } from '@jsprismarine/math';
 import type { Logger } from '@jsprismarine/logger';
 import { Difficulty, Gametype } from '@jsprismarine/minecraft';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
 import { Block } from '../block/Block';
@@ -477,6 +478,52 @@ describe('world', () => {
                     const [x, y, z] = position.split(',').map(Number);
                     expect(stateAt(world, x!, y!, z!, 'growth')).toBeGreaterThan(0);
                 }
+            });
+
+            it('reads a ticked block without looking its chunk up while the chunk stays', async () => {
+                const world = await flatWorld();
+                const crop = named('minecraft:wheat', { growth: 0 });
+                const crops = [
+                    [1, GROUND + 1, 1],
+                    [-1, GROUND + 1, 1],
+                    [1, 200, 1]
+                ] as const;
+                for (const [x, y, z] of crops) place(world, x, y, z, crop);
+                standInPlayer(world);
+                await runTicks(world, 3);
+
+                const { sections } = world.randomTickChunks();
+                expect(sections).toHaveLength(crops.length);
+                /** What the engine reads at a crop, and the block above it as its tick would read it. */
+                const tickedAt = (x: number, y: number, z: number, from = sections) => {
+                    const corner = [x & ~15, y & ~15, z & ~15].join();
+                    const section = crops.findIndex(
+                        (_crop, at) => from.corners.slice(at * 3, at * 3 + 3).join() === corner
+                    );
+                    const ticked = createEngineWorld(world).getRandomlyTickedBlock!({ x, y, z }, from, section);
+                    return [ticked.name, world.loadedBlockStorageAt(x, y + 1, z)?.getRuntimeId(x, y + 1, z)];
+                };
+                const air = BlockRuntimeIds.getByName('minecraft:air');
+                const lookups = vi.spyOn(world, 'getLoadedChunk');
+
+                for (const [x, y, z] of crops) expect(tickedAt(x, y, z)).toEqual(['minecraft:wheat', air]);
+                expect(lookups).not.toHaveBeenCalled();
+
+                place(world, 1, 200, 1, STONE);
+                place(world, 1, 201, 1, crop);
+                lookups.mockClear();
+                expect(tickedAt(1, 200, 1)).toEqual(['minecraft:stone', idOf(crop)]);
+                expect(lookups).not.toHaveBeenCalled();
+
+                // A list of someone else's, where the section stands at another place.
+                const others = RandomTickSections.of(
+                    crops.toReversed().map(([x, y, z]) => ({ x: x & ~15, y: y & ~15, z: z & ~15 }))
+                );
+                expect(tickedAt(1, 200, 1, others)).toEqual(['minecraft:stone', idOf(crop)]);
+
+                world.replayChunkLeave(0, 0);
+                expect(tickedAt(1, 200, 1)).toEqual(['minecraft:air', undefined]);
+                expect(tickedAt(-1, GROUND + 1, 1)).toEqual(['minecraft:wheat', air]);
             });
 
             it('draws nothing at all with nobody in the world', async () => {

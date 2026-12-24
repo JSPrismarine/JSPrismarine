@@ -80,7 +80,7 @@ import { WorldSystems } from './WorldSystems';
 import { RandomTickChunkList } from './RandomTickChunks';
 import type { RandomTickChunks } from './RandomTickChunks';
 import { DEFAULT_RANDOM_TICK_SPEED } from '@jsprismarine/engine-systems';
-import type { TickKind, Weather } from '@jsprismarine/engine-systems';
+import type { RandomTickSections, TickKind, Weather } from '@jsprismarine/engine-systems';
 import { showContainerLid } from '../inventory/containerLid';
 import type { ServerContent } from '../content/ServerContent';
 import type { ContentPosition } from '../content/world/adapter';
@@ -100,6 +100,7 @@ import Chunk from './chunk/Chunk';
 import type { EntitySpawn } from './EntitySpawn';
 import BlockStorage from './chunk/BlockStorage';
 import type { ReadonlyBlockStorage } from './chunk/BlockStorage';
+import type { ReadonlySubChunk } from './chunk/SubChunk';
 import { TickableChunkIndex } from './chunk/TickableChunkIndex';
 import { TickableKind } from './chunk/TickableKind';
 import { DragonFight } from './end/DragonFight';
@@ -765,6 +766,8 @@ export class World implements Service {
           }
         | undefined;
     private loadedChunksRevision = 0;
+    /** What {@link World.loadedChunksRevision} was as {@link World.randomTickChunks} last listed the chunks. */
+    private randomTickChunksRevision = -1;
     /** The section {@link World.loadedBlockStorageAt} read last, and what it was read under. */
     private readSectionX = 0;
     private readSectionY = 0;
@@ -4324,6 +4327,7 @@ export class World implements Service {
 
         // With no player left nothing is simulated, and the list lets go of the chunks it held.
         this.randomTickChunkList ??= new RandomTickChunkList();
+        this.randomTickChunksRevision = this.loadedChunksRevision;
         return this.randomTickChunkList.update(this.simulationChunks(playerChunkRefCounts), this.systems);
     }
 
@@ -4557,6 +4561,35 @@ export class World implements Service {
     }
 
     /**
+     * {@link loadedBlockRuntimeIdAt} for a block a random tick landed on.
+     *
+     * The list {@link randomTickChunks} keeps has each section it draws from, so the block is read
+     * without looking its chunk up, and so are the blocks its tick reads around it in the same
+     * section, through {@link loadedBlockStorageAt}.
+     * @param {RandomTickSections} sections - The sections the tick draws from, that list's or others.
+     * @param {number} section - The position of the block's section there.
+     * @param {number} x - World x.
+     * @param {number} y - World y.
+     * @param {number} z - World z.
+     * @returns {number | undefined} What {@link loadedBlockRuntimeIdAt} answers there.
+     */
+    public randomlyTickedRuntimeIdAt(
+        sections: RandomTickSections,
+        section: number,
+        x: number,
+        y: number,
+        z: number
+    ): number | undefined {
+        // A chunk that left since the list was made reads as unloaded.
+        const sameChunks = this.randomTickChunksRevision === this.loadedChunksRevision;
+        const subChunk = sameChunks ? this.randomTickChunkList?.subChunkOf(sections, section) : undefined;
+        if (!subChunk) return this.loadedBlockRuntimeIdAt(x, y, z);
+
+        this.keepReadSection(x >> 4, y >> 4, z >> 4, subChunk);
+        return subChunk.getBlockRuntimeId(x, y, z);
+    }
+
+    /**
      * One layer's storage of the section holding a position, for a caller that reads many blocks
      * out of one section in a row.
      *
@@ -4587,16 +4620,27 @@ export class World implements Service {
 
         const chunk = this.getLoadedChunk(sectionX, sectionZ);
         const loaded = chunk !== null && y >= chunk.getMinY() && y <= chunk.getMaxY();
-        const section = loaded ? chunk.getSubChunk(sectionY) : null;
-        this.readSectionX = sectionX;
-        this.readSectionY = sectionY;
-        this.readSectionZ = sectionZ;
+        this.keepReadSection(sectionX, sectionY, sectionZ, loaded ? chunk.getSubChunk(sectionY) : undefined);
+        return layer === 0 ? this.readSectionStorage : this.readSectionLiquids;
+    }
+
+    /**
+     * Has {@link loadedBlockStorageAt} answer the next reads in a section with its storages.
+     * @param {number} x - The section's x.
+     * @param {number} y - The section's y.
+     * @param {number} z - The section's z.
+     * @param {ReadonlySubChunk | null | undefined} subChunk - The section; null where its chunk has
+     * none there, undefined where no block is loaded.
+     */
+    private keepReadSection(x: number, y: number, z: number, subChunk: ReadonlySubChunk | null | undefined): void {
+        this.readSectionX = x;
+        this.readSectionY = y;
+        this.readSectionZ = z;
         this.readSectionEpoch = BlockStorage.writeEpoch;
         this.readSectionChunks = this.loadedChunksRevision;
         this.readSectionSource = this.chunks;
-        this.readSectionStorage = loaded ? (section?.getBlockStorage(0) ?? null) : undefined;
-        this.readSectionLiquids = loaded ? (section?.getBlockStorage(1) ?? null) : undefined;
-        return layer === 0 ? this.readSectionStorage : this.readSectionLiquids;
+        this.readSectionStorage = subChunk === undefined ? undefined : (subChunk?.getBlockStorage(0) ?? null);
+        this.readSectionLiquids = subChunk === undefined ? undefined : (subChunk?.getBlockStorage(1) ?? null);
     }
 
     /**
