@@ -96,23 +96,29 @@ export interface SectionOrigin {
 /** How many 32-bit words hold one bit for each block of a section. */
 const MASK_WORDS = SECTION_SIZE ** 3 / 32;
 
+/** How many 32-bit words hold one bit for each part of a section; see {@link partBit}. */
+const PART_WORDS = 4;
+
 /** How many masks share one array of words; see {@link RandomTickMask.words}. */
 const MASKS_PER_ARRAY = 32;
+
+/** Where the blocks of the first mask start in such an array, after the parts of every mask. */
+const FIRST_BLOCKS = MASKS_PER_ARRAY * PART_WORDS;
 
 /** The array the next mask takes its words from, and how many masks took theirs from it. */
 let maskWords = new Int32Array(0);
 let maskWordsTaken = MASKS_PER_ARRAY;
 
 /**
- * The bit of the part a block is in. A part is 8 blocks wide, 8 long and 2 high, so a section has
- * 32 of them and one word can say which hold a block that takes random ticks.
+ * The bit of the part a block is in. A part is 4 blocks wide, 4 long and 2 high, so a section has
+ * 128 of them, and `index >> 10` is the word of its {@link PART_WORDS} the bit is in.
  */
-const partBit = (index: number): number => 1 << (((index >> 7) & 16) | ((index >> 4) & 8) | ((index >> 1) & 7));
+const partBit = (index: number): number => 1 << (((index >> 3) & 24) | ((index >> 1) & 7));
 
 /** {@link RandomTickMask.has} for the mask at `slot` of the words it shares. */
 const isMarked = (words: Int32Array, slot: number, index: number): boolean =>
-    (words[slot]! & partBit(index)) !== 0 &&
-    (words[MASKS_PER_ARRAY + slot * MASK_WORDS + (index >> 5)]! & (1 << (index & 31))) !== 0;
+    (words[slot * PART_WORDS + (index >> 10)]! & partBit(index)) !== 0 &&
+    (words[FIRST_BLOCKS + slot * MASK_WORDS + (index >> 5)]! & (1 << (index & 31))) !== 0;
 
 /**
  * Which of a section's blocks take random ticks, for a host that keeps track of them.
@@ -130,9 +136,9 @@ export class RandomTickMask {
      * and masks made one after the other are mostly read one after the other, so they stand side by
      * side in memory.
      *
-     * First comes one word for each mask, by {@link slot}, with a bit for each part of its section
+     * First come four words for each mask, by {@link slot}, with a bit for each part of its section
      * where a block was marked. The blocks that take random ticks mostly lie in a few layers, so
-     * this word answers most draws. It keeps a bit when the last marked block of the part goes,
+     * these words answer most draws. They keep a bit when the last marked block of the part goes,
      * which costs a look at the blocks and nothing else. Then come the blocks of each mask, one bit
      * for each block, bit `index & 31` of word `index >> 5`.
      */
@@ -142,7 +148,7 @@ export class RandomTickMask {
 
     constructor() {
         if (maskWordsTaken === MASKS_PER_ARRAY) {
-            maskWords = new Int32Array(MASKS_PER_ARRAY * (1 + MASK_WORDS));
+            maskWords = new Int32Array(MASKS_PER_ARRAY * (PART_WORDS + MASK_WORDS));
             maskWordsTaken = 0;
         }
         this.words = maskWords;
@@ -166,7 +172,7 @@ export class RandomTickMask {
      */
     mark(index: number, ticks: boolean): void {
         const { words, slot } = this;
-        const word = MASKS_PER_ARRAY + slot * MASK_WORDS + (index >> 5);
+        const word = FIRST_BLOCKS + slot * MASK_WORDS + (index >> 5);
         const bit = 1 << (index & 31);
         if (!ticks) {
             words[word] = words[word]! & ~bit;
@@ -174,14 +180,16 @@ export class RandomTickMask {
         }
 
         words[word] = words[word]! | bit;
-        words[slot] = words[slot]! | partBit(index);
+        const part = slot * PART_WORDS + (index >> 10);
+        words[part] = words[part]! | partBit(index);
     }
 
     /** Records that no block of the section takes random ticks. */
     clear(): void {
-        const first = MASKS_PER_ARRAY + this.slot * MASK_WORDS;
-        this.words.fill(0, first, first + MASK_WORDS);
-        this.words[this.slot] = 0;
+        const parts = this.slot * PART_WORDS;
+        this.words.fill(0, parts, parts + PART_WORDS);
+        const blocks = FIRST_BLOCKS + this.slot * MASK_WORDS;
+        this.words.fill(0, blocks, blocks + MASK_WORDS);
     }
 }
 
