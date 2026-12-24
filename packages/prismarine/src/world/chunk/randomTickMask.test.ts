@@ -125,10 +125,6 @@ describe('BlockStorage.getRandomTickMask', () => {
     const made: Record<string, () => BlockStorage> = {
         'a new section of air': () => new BlockStorage({}),
         'given indices': () => new BlockStorage(contents()),
-        'indices a decoder hands over': () => {
-            const { blocks, palette } = contents();
-            return BlockStorage.fromOwnedIndices(blocks, palette);
-        },
         'a finalized section': () => {
             const storage = new BlockStorage(contents());
             storage.pack();

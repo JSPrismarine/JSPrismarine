@@ -21,7 +21,7 @@ export const BLOCKS_PER_SUBCHUNK = 4096;
 export const packingWalks = { count: 0 };
 
 /** The index widths Bedrock's storage encodings allow. */
-const VALID_BITS_PER_BLOCK = [0, 1, 2, 3, 4, 5, 6, 8, 16];
+export const VALID_BITS_PER_BLOCK: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 8, 16];
 
 /** The widths shared by Bedrock's persistent and network storage encodings. */
 export const bitsForPaletteSize = (paletteSize: number): number => {
@@ -222,6 +222,32 @@ export interface PackedStorage {
 }
 
 /**
+ * The storage of a section already packed at the width its palette needs.
+ * @param packed - The section: its palette length, width and words.
+ * @param tally - What {@link tallyIndices} counted in those words.
+ * @param isAir - Whether a palette index is air's.
+ */
+export const storageOf = (
+    packed: {
+        readonly paletteLength: number;
+        readonly bitsPerBlock: number;
+        readonly words: Uint32Array<ArrayBuffer>;
+    },
+    { counts, order }: IndexTally,
+    isAir: (paletteIndex: number) => boolean
+): PackedStorage => {
+    let nonAir = 0;
+    for (const paletteIndex of order) if (!isAir(paletteIndex)) nonAir += counts[paletteIndex]!;
+    return {
+        bitsPerBlock: packed.bitsPerBlock,
+        words: packed.words,
+        uniformIndex: order.length === 1 ? order[0]! : null,
+        nonAir,
+        network: networkIndicesOf(packed, order)
+    };
+};
+
+/**
  * Packs a section built as plain indices, as `BlockStorage.pack` and its network serializer would.
  * @param indices - The 4096 palette indices, in XZY order.
  * @param paletteLength - How many entries the palette holds, unused ones included.
@@ -230,14 +256,36 @@ export interface PackedStorage {
 export const packStorage = (indices: ArrayLike<number>, paletteLength: number, airIndex: number): PackedStorage => {
     const bitsPerBlock = bitsForPaletteSize(paletteLength);
     const words = packIndices(indices, bitsPerBlock);
-    const { counts, order } = tallyIndices(words, bitsPerBlock);
-    return {
-        bitsPerBlock,
-        words,
-        uniformIndex: order.length === 1 ? order[0]! : null,
-        nonAir: BLOCKS_PER_SUBCHUNK - (counts[airIndex] ?? 0),
-        network: networkIndicesOf({ paletteLength, bitsPerBlock, words }, order)
-    };
+    return storageOf(
+        { paletteLength, bitsPerBlock, words },
+        tallyIndices(words, bitsPerBlock),
+        (paletteIndex) => paletteIndex === airIndex
+    );
+};
+
+/**
+ * Clears the bits of packed words that belong to no block: the top of every word at a width that
+ * does not divide 32, and the slots of the last word past the last block. This server writes them
+ * as 0, and another program that saved the section may have left anything there.
+ */
+export const clearSpareBits = (words: Uint32Array, bitsPerBlock: number): void => {
+    const perWord = INDICES_PER_WORD[bitsPerBlock]!;
+    const used = perWord * bitsPerBlock;
+    if (used === 32) return;
+
+    const mask = (1 << used) - 1;
+    for (let at = 0; at < words.length; at++) words[at] = words[at]! & mask;
+    const held = BLOCKS_PER_SUBCHUNK % perWord;
+    if (held > 0) words[words.length - 1] = words[words.length - 1]! & ((1 << (held * bitsPerBlock)) - 1);
+};
+
+/** The indices packed words hold, one per block in XZY order. */
+export const unpackIndices = (words: Uint32Array, bitsPerBlock: number): Uint16Array<ArrayBuffer> => {
+    const indices = new Uint16Array(BLOCKS_PER_SUBCHUNK);
+    for (let index = 0; index < BLOCKS_PER_SUBCHUNK; index++) {
+        indices[index] = paletteIndexAt(words, bitsPerBlock, index);
+    }
+    return indices;
 };
 
 /** The buffers a packed storage owns, once each, so a worker moves them rather than copying. */

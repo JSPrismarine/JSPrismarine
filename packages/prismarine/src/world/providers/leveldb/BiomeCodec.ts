@@ -4,6 +4,7 @@ import type { PackedBiomePalette } from '../../chunk/biomePalette';
 import { packBiomePalette } from '../../chunk/biomePalette';
 import { PLAINS_BIOME } from '../../chunk/ChunkBiomes';
 import type { BiomeSection } from '../../chunk/ChunkBiomes';
+import { BLOCKS_PER_SUBCHUNK, VALID_BITS_PER_BLOCK, unpackIndices, wordCountOf } from '../../chunk/paletteIndices';
 import { subChunkCount } from '../../Dimension';
 import type { DimensionType } from '../../DimensionType';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
@@ -21,13 +22,10 @@ import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
  */
 
 const COLUMNS = 256;
-const BLOCKS_PER_SUBCHUNK = 4096;
 export const HEIGHTMAP_BYTES = COLUMNS * 2;
 
 /** The header byte that means this sub chunk reuses the one below it. */
 const INHERIT_HEADER = 0xff;
-
-const VALID_BITS_PER_BLOCK = [0, 1, 2, 3, 4, 5, 6, 8, 16];
 
 /**
  * The header's low bit, which the game sets on every biome section it writes: the palette holds
@@ -48,7 +46,7 @@ export interface Biomes {
 const writePalette = (biomes: number | ArrayLike<number> | PackedBiomePalette, stream: BinaryStream): void => {
     const { palette, bitsPerBlock, words } =
         typeof biomes === 'number'
-            ? { palette: [biomes], bitsPerBlock: 0, words: [] }
+            ? { palette: [biomes], bitsPerBlock: 0, words: new Uint32Array() }
             : 'words' in biomes
               ? biomes
               : packBiomePalette(biomes);
@@ -60,7 +58,7 @@ const writePalette = (biomes: number | ArrayLike<number> | PackedBiomePalette, s
     }
 
     stream.writeByte((bitsPerBlock << 1) | RUNTIME_FLAG);
-    for (const word of words) stream.writeIntLE(word | 0);
+    stream.writeWordsLE(words);
     stream.writeIntLE(palette.length);
     for (const biome of palette) stream.writeIntLE(biome);
 };
@@ -95,18 +93,7 @@ const readPalette = (stream: BinaryStream, below: BiomeSection | null): BiomeSec
         return first;
     }
 
-    const indices = new Uint16Array(BLOCKS_PER_SUBCHUNK);
-    const perWord = Math.floor(32 / bitsPerBlock);
-    const words = Math.ceil(BLOCKS_PER_SUBCHUNK / perWord);
-    const mask = (1 << bitsPerBlock) - 1;
-
-    let position = 0;
-    for (let word = 0; word < words; word++) {
-        const packed = stream.readIntLE();
-        for (let slot = 0; slot < perWord && position < BLOCKS_PER_SUBCHUNK; slot++) {
-            indices[position++] = (packed >>> (bitsPerBlock * slot)) & mask;
-        }
-    }
+    const indices = unpackIndices(stream.readWordsLE(wordCountOf(bitsPerBlock)), bitsPerBlock);
 
     const paletteSize = stream.readIntLE();
     if (paletteSize <= 0) throw new PrismarineWorldErrors.InvalidBiomePaletteCount({ uniformSize: paletteSize });
