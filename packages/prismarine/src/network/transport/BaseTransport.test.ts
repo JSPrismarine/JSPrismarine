@@ -50,6 +50,23 @@ describe('network/transport/BaseTransport', () => {
         expect(order).toStrictEqual(['connect 2', 'connect 1', 'frame 1 x', 'disconnect 1 gone']);
     });
 
+    it("runs no listener inside the wire's own event", async () => {
+        const transport = new ManualTransport();
+        const order: string[] = [];
+        transport.onConnect((connection) => void order.push(`connect ${connection.id}`));
+        transport.onFrame((payload) => void order.push(`frame ${payload.toString()}`));
+
+        transport.connect('a');
+        transport.frame('a', 'x');
+        order.push('event over');
+        await settle();
+        transport.frame('a', 'y');
+        order.push('event over');
+        await settle();
+
+        expect(order).toStrictEqual(['event over', 'connect 1', 'frame x', 'event over', 'frame y']);
+    });
+
     it('keeps delivering to a connection after one of its deliveries fails, and rethrows the failure', async () => {
         const rethrown: (() => void)[] = [];
         vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((callback) => void rethrown.push(callback));

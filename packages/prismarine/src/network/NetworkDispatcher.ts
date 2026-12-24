@@ -24,7 +24,6 @@ import type { RegisteredHandler } from './PacketHandlerRegistry';
 import type { InboundPacketRecord, InboundPacketRecorder } from './InboundPacketTrace';
 import { INPUT_ADMISSION_BUDGET_PER_TICK, InputQueue } from '../input/InputQueue';
 import type { OutboundPacketRecorder } from './OutboundPacketTrace';
-import { Pipeline } from './pipeline/ConnectionPipeline';
 import type { ConnectionId } from './transport/ConnectionId';
 import type { Transport, TransportConnection } from './transport/Transport';
 import { PrismarineNetworkErrors } from '@jsprismarine/errors/prismarine/network';
@@ -295,37 +294,6 @@ export default class NetworkDispatcher<C extends TransportConnection> {
         });
     }
 
-    /**
-     * The inbound pipeline, assembled once and run per frame with the connection the frame
-     * arrived on as the context: split the batch, build each packet through the connection's
-     * codec, pair each packet with its handler, and dispatch. The phase gate runs when the
-     * handler's turn comes, so a packet behind a held input is gated on the phase that input
-     * leaves the connection in, and the packet is decoded and logged only once the gate admits it.
-     *
-     * Nothing is decoded before the gate, so a packet nothing handles, such as a clientbound one
-     * a peer sends back, or one its connection's phase does not accept is dropped without its
-     * body being parsed.
-     *
-     * A packet after one whose handler turned encryption on is dropped with the rest of its frame.
-     * It arrived in the clear, so it proves nothing about the session key: a
-     * `ClientToServerHandshake` batched behind a recorded `Login` would otherwise finish that login
-     * for whoever replayed it.
-     */
-    private readonly inbound: Pipeline<Buffer, never, ClientConnection> = Pipeline.start<Buffer, ClientConnection>()
-        .pipe(async (frame, connection) => {
-            const encrypted = connection.isEncrypted;
-            return (await this.splitBatch(frame, connection)).map((buffer) => ({ buffer, encrypted }));
-        })
-        .pipe(({ buffer, encrypted }, connection) => {
-            if (connection.isEncrypted === encrypted) return this.buildPacket(buffer, connection);
-            this.logger.debug(
-                `Dropped a packet that connection ${connection.getConnectionId()} sent in the clear behind the packet that turned encryption on`
-            );
-            return [];
-        })
-        .pipe((packet) => this.resolveHandler(packet))
-        .pipe((gated, connection) => this.dispatch(gated, connection));
-
     private enqueueFrame(payload: Buffer, id: ConnectionId): Promise<void> {
         const connection = this.sessionManager.get(id);
         if (connection === null) return this.handleFrame(payload, id);
@@ -356,6 +324,24 @@ export default class NetworkDispatcher<C extends TransportConnection> {
         return inbound;
     }
 
+    /**
+     * Splits a frame's batch and, for each packet in turn, builds it through the connection's
+     * codec, pairs it with its handler and routes it. The frame waits only for a handler that runs
+     * now, so the packets of one batch are handled strictly in order: a `RequestNetworkSettings`
+     * and a `Login` arriving in one batch must not both be decoded before the first one's handler
+     * has negotiated the codec.
+     *
+     * The phase gate runs when the handler's turn comes, so a packet behind a held input is gated
+     * on the phase that input leaves the connection in, and the packet is decoded and logged only
+     * once the gate admits it. Nothing is decoded before the gate, so a packet nothing handles,
+     * such as a clientbound one a peer sends back, or one its connection's phase does not accept
+     * is dropped without its body being parsed.
+     *
+     * A packet after one whose handler turned encryption on is dropped with the rest of its frame.
+     * It arrived in the clear, so it proves nothing about the session key: a
+     * `ClientToServerHandshake` batched behind a recorded `Login` would otherwise finish that login
+     * for whoever replayed it.
+     */
     private async handleFrame(payload: Buffer, id: ConnectionId, expectedConnection?: ClientConnection): Promise<void> {
         try {
             const connection = this.sessionManager.get(id);
@@ -364,7 +350,28 @@ export default class NetworkDispatcher<C extends TransportConnection> {
                 return;
             }
 
-            await this.inbound.run(payload, connection);
+            const encrypted = connection.isEncrypted;
+            const split = this.splitBatch(payload, connection);
+            for (const buffer of split instanceof Promise ? await split : split) {
+                if (connection.isEncrypted !== encrypted) {
+                    this.logger.debug(
+                        `Dropped a packet that connection ${connection.getConnectionId()} sent in the clear behind the packet that turned encryption on`
+                    );
+                    continue;
+                }
+
+                const packet = this.buildPacket(buffer, connection);
+                if (packet === undefined) continue;
+                const gated = this.resolveHandler(packet);
+                if (gated === undefined) continue;
+                const target = this.connectionFor(packet, connection);
+                if (target === undefined) continue;
+
+                const routed = this.route(gated, target);
+                if (routed.now) await routed.done;
+                // A live handler's failure is logged where it runs, so this only keeps a stray one visible.
+                else void routed.done.catch((error: unknown) => this.logger.error(error));
+            }
         } catch (error: unknown) {
             this.logger.error(error);
         }
@@ -374,8 +381,13 @@ export default class NetworkDispatcher<C extends TransportConnection> {
      * Inflates one frame into the encoded packets batched inside it.
      * @param decrypt - Whether the frame arrived encrypted. A replayed record is rebuilt from the
      * recorded packet bytes and is plain, whatever the original connection negotiated.
+     * @returns The packets, or a promise of them when the batch is large enough to inflate elsewhere.
      */
-    private async splitBatch(frame: Buffer, connection: ClientConnection, decrypt = true): Promise<readonly Buffer[]> {
+    private splitBatch(
+        frame: Buffer,
+        connection: ClientConnection,
+        decrypt = true
+    ): readonly Buffer[] | Promise<readonly Buffer[]> {
         let payload: Buffer;
         try {
             // First and synchronous: the keystream is continuous, so frames must be decrypted in
@@ -392,14 +404,14 @@ export default class NetworkDispatcher<C extends TransportConnection> {
         }
 
         const batchCodec = connection.hasCompression ? this.compressedBatchCodec : this.uncompressedBatchCodec;
-        return batchCodec.decodeAsync(payload);
+        return batchCodec.decodeAdaptive(payload);
     }
 
     /**
-     * Builds one packet over its bytes without decoding it, or yields nothing for an id the
+     * Builds one packet over its bytes without decoding it, or returns undefined for an id the
      * connection's codec does not know.
      */
-    private buildPacket(buffer: Buffer, connection: ClientConnection): readonly NetworkPacket<unknown>[] {
+    private buildPacket(buffer: Buffer, connection: ClientConnection): NetworkPacket<unknown> | undefined {
         const header = readPacketHeader(buffer);
         const pid = header.id;
 
@@ -408,18 +420,18 @@ export default class NetworkDispatcher<C extends TransportConnection> {
         const packet = connection.codec.createPacket(pid, buffer);
         if (packet === null) {
             this.logger.warn(`Packet 0x${pid.toString(16)} isn't implemented`);
-            return [];
+            return undefined;
         }
         // Read now rather than when the body is decoded, since they choose the connection whose
         // phase gate the packet meets. The decode reads the same ids again.
         packet.senderSubClientId = header.senderSubClientId;
         packet.targetSubClientId = header.targetSubClientId;
 
-        // Keep the packet-local wire bytes only while the packet is in this pipeline. The
-        // recorder copies them after the phase gate and immediately before handler dispatch.
+        // Keep the packet-local wire bytes only until the packet is handled. The recorder copies
+        // them after the phase gate and immediately before handler dispatch.
         this.packetPayloads?.set(packet, buffer);
 
-        return [packet];
+        return packet;
     }
 
     /**
@@ -449,28 +461,14 @@ export default class NetworkDispatcher<C extends TransportConnection> {
         }
     }
 
-    /** Pairs the packet with its handler, or yields nothing when no handler is registered for it. */
-    private resolveHandler(packet: NetworkPacket<unknown>): readonly GatedPacket[] {
+    /** Pairs the packet with its handler, or returns undefined when no handler is registered for it. */
+    private resolveHandler(packet: NetworkPacket<unknown>): GatedPacket | undefined {
         try {
-            return [{ packet, handler: this.packetHandlerRegistry.getHandler(packet.getName()) }];
+            return { packet, handler: this.packetHandlerRegistry.getHandler(packet.getName()) };
         } catch (error: unknown) {
             this.handlerError(packet, error);
-            return [];
+            return undefined;
         }
-    }
-
-    /**
-     * The pipeline's last stage: routes the packet, and lets the frame wait only for a handler
-     * that runs now.
-     */
-    private async dispatch(gated: GatedPacket, connection: ClientConnection): Promise<readonly never[]> {
-        const target = this.connectionFor(gated.packet, connection);
-        if (target === undefined) return [];
-        const routed = this.route(gated, target);
-        if (routed.now) await routed.done;
-        // A live handler's failure is logged where it runs, so this only keeps a stray one visible.
-        else void routed.done.catch((error: unknown) => this.logger.error(error));
-        return [];
     }
 
     /**
@@ -947,13 +945,13 @@ export default class NetworkDispatcher<C extends TransportConnection> {
                 });
             }
 
-            const packet = this.buildPacket(packetPayloads[0]!, connection)[0];
+            const packet = this.buildPacket(packetPayloads[0]!, connection);
             if (packet === undefined || packet.getName() !== record.packetName) {
                 throw new PrismarineNetworkErrors.ReplayPacketNotDecodable({ name: record.packetName });
             }
 
             const gated = this.resolveHandler(packet);
-            if (gated.length !== 1)
+            if (gated === undefined)
                 throw new PrismarineNetworkErrors.ReplayPacketHasNoHandler({ packetName: record.packetName });
 
             const target = this.connectionFor(packet, connection);
@@ -966,7 +964,7 @@ export default class NetworkDispatcher<C extends TransportConnection> {
             }
 
             // This input is already in the source trace; playback must not append it a second time.
-            routed = this.route(gated[0]!, target, false, record.tick + tickOffset);
+            routed = this.route(gated, target, false, record.tick + tickOffset);
             if (routed.now) await routed.done;
             // Settled below; handled here so a step that runs first does not leave it unhandled.
             else void routed.done.catch(() => {});

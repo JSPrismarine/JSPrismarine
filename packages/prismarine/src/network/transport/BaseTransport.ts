@@ -17,8 +17,12 @@ export abstract class BaseTransport<C extends TransportConnection> implements Tr
     private readonly connects = new Subscription<[C]>();
     private readonly disconnects = new Subscription<[ConnectionId, InetAddress, string]>();
     private readonly frames = new Subscription<[Buffer, ConnectionId]>();
-    /** Connect, frames, and close must not overtake one another while handlers await. */
-    private readonly deliveries = new Map<ConnectionId, Promise<void>>();
+    /**
+     * Each connection's deliveries that wait behind the one that runs, oldest first: connect,
+     * frames, and close must not overtake one another while handlers await. A connection with
+     * nothing to deliver has no entry.
+     */
+    private readonly deliveries = new Map<ConnectionId, (() => Promise<void>)[]>();
 
     /** Calls the listener once per accepted connection. */
     public onConnect(listener: Listener<[C]>): void {
@@ -54,7 +58,8 @@ export abstract class BaseTransport<C extends TransportConnection> implements Tr
     }
 
     /**
-     * Queues one delivery behind every earlier one for the same connection.
+     * Queues one delivery behind every earlier one for the same connection. It never runs inside
+     * this call, so a listener does not run in the middle of the wire's own event.
      *
      * A failing delivery is still fatal, as an async listener failure was on the event emitter
      * this replaced, but it does not leave that connection's later deliveries queued forever.
@@ -62,18 +67,27 @@ export abstract class BaseTransport<C extends TransportConnection> implements Tr
      * @param deliver - The delivery, which may await listeners.
      */
     protected enqueue(id: ConnectionId, deliver: () => Promise<void>): void {
-        const previous = this.deliveries.get(id) ?? Promise.resolve();
-        const current = previous.catch(() => {}).then(deliver);
-        this.deliveries.set(id, current);
+        const waiting = this.deliveries.get(id);
+        if (waiting !== undefined) {
+            waiting.push(deliver);
+            return;
+        }
+        const deliveries = [deliver];
+        this.deliveries.set(id, deliveries);
+        void Promise.resolve().then(() => this.runDeliveries(id, deliveries));
+    }
 
-        const clear = () => {
-            if (this.deliveries.get(id) === current) this.deliveries.delete(id);
-        };
-        void current.then(clear, (error: unknown) => {
-            clear();
-            queueMicrotask(() => {
-                throw error;
-            });
-        });
+    /** Runs a connection's deliveries, each to its end before the next, until none waits. */
+    private async runDeliveries(id: ConnectionId, deliveries: (() => Promise<void>)[]): Promise<void> {
+        for (let deliver = deliveries.shift(); deliver !== undefined; deliver = deliveries.shift()) {
+            try {
+                await deliver();
+            } catch (error: unknown) {
+                queueMicrotask(() => {
+                    throw error;
+                });
+            }
+        }
+        this.deliveries.delete(id);
     }
 }
