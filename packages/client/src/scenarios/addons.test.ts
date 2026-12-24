@@ -279,8 +279,12 @@ describe('multiverse', () => {
 
         try {
             await jsp.command(`mv create ${world} minecraft:flat 1`);
-            await jsp.until(attached, `/mv create never created ${world}`, 400);
-            await jsp.tick(20);
+            // A level is listed before its Overworld has loaded, and a move there is refused until then.
+            await jsp.until(
+                () => jsp.server.getWorldManager().getLevel(world)?.loadedWorld('minecraft:overworld') !== undefined,
+                `/mv create never opened ${world}`,
+                400
+            );
 
             const before = changes;
             await player.runCommand(`mv tp ${world}`);
