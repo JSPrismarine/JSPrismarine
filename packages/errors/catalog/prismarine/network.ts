@@ -13,11 +13,6 @@ export const PrismarineNetworkErrors = defineErrors('prismarine/network', {
      */
     EmptyBlockChangeBatch: 'A block-change batch has no packet to report',
     /**
-     * A block change batch was built for a sub-chunk with no changes. This is a bug in the server;
-     * report it with the stack trace.
-     */
-    EmptyBlockChangeSubChunk: 'A block-change subchunk cannot be empty',
-    /**
      * A packet reached its handler without the decoded body the handler reads. This is a bug in the
      * server; report it with the stack trace.
      */
@@ -266,11 +261,6 @@ export const PrismarineNetworkErrors = defineErrors('prismarine/network', {
      * is a bug in the server: report it with the packet's name.
      */
     NotABedrockSession: 'A Bedrock packet reached a session that does not speak Bedrock',
-    /**
-     * Sending block changes lost track of a change. This is a bug in the server; report it with the
-     * stack trace.
-     */
-    MissingBlockChange: 'Missing block change at flush index {index}',
     /**
      * Sending block changes lost an encoded packet. This is a bug in the server; report it with the
      * stack trace.

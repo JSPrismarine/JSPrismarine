@@ -81,42 +81,6 @@ class EmptyBlockChangeBatch extends JSPrismarineError {
 }
 
 /**
- * A block change batch was built for a sub-chunk with no changes. This is a bug in the server;
- * report it with the stack trace.
- */
-class EmptyBlockChangeSubChunk extends JSPrismarineError {
-    public static get code(): 'PRISMARINE_EMPTY_BLOCK_CHANGE_SUB_CHUNK' {
-        return 'PRISMARINE_EMPTY_BLOCK_CHANGE_SUB_CHUNK';
-    }
-    public static get domain(): 'prismarine' {
-        return 'prismarine';
-    }
-    public static get module(): 'network' {
-        return 'network';
-    }
-    public static get template(): 'A block-change subchunk cannot be empty' {
-        return 'A block-change subchunk cannot be empty';
-    }
-    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/network#prismarine-empty-block-change-sub-chunk' {
-        return 'https://jsprismarine.dev/errors/prismarine/network#prismarine-empty-block-change-sub-chunk';
-    }
-
-    public override readonly code = 'PRISMARINE_EMPTY_BLOCK_CHANGE_SUB_CHUNK';
-    public override readonly docs =
-        'https://jsprismarine.dev/errors/prismarine/network#prismarine-empty-block-change-sub-chunk';
-    readonly #params: Readonly<Record<string, unknown>> = {};
-
-    public constructor(options?: ErrorOptions) {
-        super('A block-change subchunk cannot be empty', options);
-    }
-
-    /** The placeholder values the message was built from. */
-    public override get params() {
-        return this.#params;
-    }
-}
-
-/**
  * A packet reached its handler without the decoded body the handler reads. This is a bug in the
  * server; report it with the stack trace.
  */
@@ -2021,43 +1985,6 @@ class NotABedrockSession extends JSPrismarineError {
 }
 
 /**
- * Sending block changes lost track of a change. This is a bug in the server; report it with the
- * stack trace.
- */
-class MissingBlockChange extends JSPrismarineError {
-    public static get code(): 'PRISMARINE_MISSING_BLOCK_CHANGE' {
-        return 'PRISMARINE_MISSING_BLOCK_CHANGE';
-    }
-    public static get domain(): 'prismarine' {
-        return 'prismarine';
-    }
-    public static get module(): 'network' {
-        return 'network';
-    }
-    public static get template(): 'Missing block change at flush index {index}' {
-        return 'Missing block change at flush index {index}';
-    }
-    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/network#prismarine-missing-block-change' {
-        return 'https://jsprismarine.dev/errors/prismarine/network#prismarine-missing-block-change';
-    }
-
-    public override readonly code = 'PRISMARINE_MISSING_BLOCK_CHANGE';
-    public override readonly docs =
-        'https://jsprismarine.dev/errors/prismarine/network#prismarine-missing-block-change';
-    readonly #params: { readonly index: unknown } & Readonly<Record<string, unknown>>;
-
-    public constructor(params: { readonly index: unknown }, options?: ErrorOptions) {
-        super(`Missing block change at flush index ${String(params?.index)}`, options);
-        this.#params = params ?? { index: undefined };
-    }
-
-    /** The placeholder values the message was built from. */
-    public override get params() {
-        return this.#params;
-    }
-}
-
-/**
  * Sending block changes lost an encoded packet. This is a bug in the server; report it with the
  * stack trace.
  */
@@ -3346,7 +3273,6 @@ class JavaVerifyTokenMismatch extends JSPrismarineError {
 export const PrismarineNetworkErrors = Object.freeze({
     DumpFolderOwnedByOtherUser,
     EmptyBlockChangeBatch,
-    EmptyBlockChangeSubChunk,
     ClientCameraAimAssistNotDecoded,
     BookEditNotDecoded,
     FrameTooLargeForNethernet,
@@ -3400,7 +3326,6 @@ export const PrismarineNetworkErrors = Object.freeze({
     EmptyMessage,
     PresenterHasNoSession,
     NotABedrockSession,
-    MissingBlockChange,
     MissingEncodedBlockPacket,
     MissingEncodedMovement,
     MissingMovementBytes,

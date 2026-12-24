@@ -211,6 +211,56 @@ describe('NetworkWorldReplicator block changes', () => {
         }
     });
 
+    it('gives each viewer one packet per sub chunk in its view, in the order the tick first changed each', async () => {
+        const viewers = [
+            { x: 8, z: 8, viewDistance: 1 },
+            { x: 8, z: 8, viewDistance: 3 },
+            { x: -40, z: 72, viewDistance: 2 },
+            { x: 900, z: 900, viewDistance: 8 }
+        ];
+        const { batches, players, replicator } = replicatorFor(viewers);
+        const water = BlockRuntimeIds.getByName('minecraft:water');
+        const stone = BlockRuntimeIds.getByName('minecraft:stone');
+
+        // A fixed walk over 8 x 3 x 8 sub chunks that interleaves them, as long as it visits no
+        // block twice.
+        const changes = Array.from({ length: 384 }, (_, index) => ({
+            position: { x: ((index * 37) % 128) - 64, y: ((index * 23) % 48) + 48, z: ((index * 53) % 128) - 64 },
+            layer: index % 5 === 0 ? (1 as const) : (0 as const)
+        }));
+        sealEntries(
+            replicator,
+            changes.map(({ position, layer }) => blockEntry(position, layer === 1 ? water : stone, layer))
+        );
+        await replicator.flushBlockChanges();
+
+        // The block layer's changes come first, then the second layer's.
+        const pending = [...changes.filter(({ layer }) => layer === 0), ...changes.filter(({ layer }) => layer === 1)];
+        for (const [index, { viewDistance }] of viewers.entries()) {
+            const viewer = players[index]!.getViewPosition();
+            const expected = new Map<string, string[]>();
+            for (const { position, layer } of pending) {
+                const { x, y, z } = position;
+                if (!isInView({ event: new Vector3(x, y, z), viewer, viewDistance })) continue;
+                const subChunk = `${x >> 4},${y >> 4},${z >> 4}`;
+                expected.set(subChunk, [...(expected.get(subChunk) ?? []), `${x},${y},${z}:${layer}`]);
+            }
+            const received = packetsIn(batches[index]!).map((decoded) => {
+                if (decoded.kind === 'block') {
+                    const { x, y, z, layer } = decoded.packet;
+                    return [`${x},${y},${z}:${layer === UpdateBlockLayerType.Liquid ? 1 : 0}`];
+                }
+                const { standards, extras } = decoded.data.blocksChanged;
+                return [
+                    ...standards.map(({ position: { x, y, z } }) => `${x},${y},${z}:0`),
+                    ...extras.map(({ position: { x, y, z } }) => `${x},${y},${z}:1`)
+                ];
+            });
+            expect(received).toEqual([...expected.values()]);
+        }
+        expect(batches.map((sent) => sent.length)).toEqual([1, 1, 1, 0]);
+    });
+
     /**
      * A `/fill` used to go out as one `UpdateBlockPacket` per block, and a real client drops
      * the connection a few seconds after a batch of twenty thousand of them. The sub chunk
