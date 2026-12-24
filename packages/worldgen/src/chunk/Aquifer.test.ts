@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type registryVectorsFile from '../../vectors/26.4/surface-registries.json';
 import { readVectors } from '../../vectors/vectors';
-import { nativeWorldgen } from '../noise/nativeNoise';
 import { RandomState } from '../RandomState';
 import { WorldgenData } from '../WorldgenData';
 import { NoiseBasedAquifer } from './Aquifer';
@@ -49,91 +48,3 @@ describe('the noise aquifer', () => {
         expect(counted).toBeLessThan(3 * reachingCells);
     });
 });
-
-describe.runIf(process.env.JSP_NATIVE_WORLDGEN_REQUIRE === '1' || nativeWorldgen() !== undefined)(
-    'the noise aquifer in the native library',
-    () => {
-        /** Every block the cell walk visits, as `x,y,z state tick`, in visit order. */
-        const walk = (sampler: ChunkSampler): string[] => {
-            const blocks: string[] = [];
-            for (let cell = 0; cell < sampler.cellCount; cell++) {
-                sampler.forEachCellBlock(cell, (x, y, z, state, tick) =>
-                    blocks.push(`${x},${y},${z} ${state} ${tick}`)
-                );
-            }
-            return blocks;
-        };
-
-        it('hands proven and native cells whole to a bulk visitor, with the blocks the per-block visit gives', () => {
-            const state = new RandomState(vanillaData, 1234n, vanillaData.settings('minecraft:overworld'));
-            const perBlock = walk(new ChunkSampler(state, { chunkX: -6, chunkZ: 2 }));
-            const sampler = new ChunkSampler(state, { chunkX: -6, chunkZ: 2 });
-            const bulk: string[] = [];
-            let wholeCells = 0;
-            for (let cell = 0; cell < sampler.cellCount; cell++) {
-                sampler.forEachCellBlock(
-                    cell,
-                    (x, y, z, block, tick) => bulk.push(`${x},${y},${z} ${block} ${tick}`),
-                    (blocks) => {
-                        wholeCells++;
-                        for (let x = blocks.firstX; x <= blocks.lastX; x++) {
-                            for (let z = blocks.firstZ; z <= blocks.lastZ; z++) {
-                                for (let y = blocks.lastY; y >= blocks.firstY; y--) {
-                                    const code =
-                                        blocks.codes[
-                                            (x - blocks.firstX) * blocks.strideX +
-                                                (z - blocks.firstZ) * blocks.strideZ +
-                                                (y - blocks.firstY)
-                                        ]!;
-                                    const block = blocks.blockNames[code & ~blocks.scheduleBit];
-                                    bulk.push(`${x},${y},${z} ${block} ${(code & blocks.scheduleBit) !== 0}`);
-                                }
-                            }
-                        }
-                    }
-                );
-            }
-
-            expect(bulk).toEqual(perBlock);
-            // Every cell arrives whole: the proven ones, and the filled ones the native aquifer decided.
-            expect(wholeCells).toBe(sampler.cellCount);
-        });
-
-        const withAquifers = vanillaData.noiseSettingsIds.filter(
-            (id) => vanillaData.settings(id).aquifers !== undefined
-        );
-
-        it.each(withAquifers)("decides every filled cell of %s with the TypeScript aquifer's answers", (settingsId) => {
-            const settings = vanillaData.settings(settingsId);
-            const native = new RandomState(vanillaData, 1234n, settings);
-            const typescript = new RandomState(vanillaData, 1234n, settings, { nativeNoise: false });
-            const seen = new Set<string>();
-            let ticks = 0;
-            // Overworld chunks of this seed that hold aquifer water, lava from the cell search and
-            // fluid ticks; the other settings share the overworld's layout near the origin.
-            for (const [chunkX, chunkZ] of [
-                [-6, 2],
-                [-2, 6],
-                [3, 5],
-                [4, 3]
-            ] as const) {
-                const nativeSampler = new ChunkSampler(native, { chunkX, chunkZ });
-                const expected = walk(new ChunkSampler(typescript, { chunkX, chunkZ }));
-                const actual = walk(nativeSampler);
-                const mismatches = actual.filter((block, index) => block !== expected[index]);
-                expect(mismatches.slice(0, 5)).toEqual([]);
-                expect(actual.length).toBe(expected.length);
-                expect(nativeSampler.nativeAquiferCellCount).toBe(
-                    nativeSampler.cellCount - nativeSampler.cellSkipStats.cellsSkipped
-                );
-                for (const block of actual) {
-                    seen.add(block.split(' ')[1]!);
-                    if (block.endsWith(' true')) ticks++;
-                }
-            }
-            // The chunks hold the cases the aquifer decides between, so the comparison covers them.
-            expect([...seen]).toEqual(expect.arrayContaining(['minecraft:water', 'minecraft:lava', 'minecraft:air']));
-            expect(ticks).toBeGreaterThan(0);
-        });
-    }
-);

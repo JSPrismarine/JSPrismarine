@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { ChunkSampler, RandomState, WorldgenData } from '@jsprismarine/worldgen';
-import type { RandomStateOptions } from '@jsprismarine/worldgen';
+import type { ChunkTerrain, RandomStateOptions } from '@jsprismarine/worldgen';
 import { expect, it } from 'vitest';
 
 import { checkAllowList } from './allowlist.ts';
@@ -40,6 +40,12 @@ const heightmapOf = (blocks: readonly string[], minY: number): number => {
 /** Expands the dumped runs back into one block identifier per height. */
 const expand = (runs: readonly JavaColumnRun[]): string[] =>
     runs.flatMap((run) => Array.from({ length: run.count }, () => run.block));
+
+/** One column of a chunk the native library filled, from the bottom up. */
+const filledColumn = ({ blocks, names }: ChunkTerrain, localX: number, localZ: number, height: number): string[] => {
+    const start = (localX * 16 + localZ) * height;
+    return Array.from(blocks.subarray(start, start + height), (block) => names[block - 1] ?? 'minecraft:air');
+};
 
 /**
  * The Java worldgen registries the oracle copied out of the jar, parsed, with `extra` density
@@ -80,6 +86,8 @@ const compareTerrain = (
     const settings = data.settings(vectors.settings);
     const state = new RandomState(data, BigInt(vectors.seed), settings, options);
     const sampler = new ChunkSampler(state, { chunkX: vectors.chunkX, chunkZ: vectors.chunkZ });
+    // The server fills whole chunks this way wherever the library loads, and walks their cells elsewhere.
+    const terrain = sampler.fillTerrain(vectors.minY, vectors.height);
 
     const gaps: string[] = [];
     const detail: string[] = [];
@@ -100,6 +108,17 @@ const compareTerrain = (
             caseGaps.push(gap);
             const first = found.findIndex((block, index) => block !== expected[index]);
             const mismatch = `column ${at} first differs at y ${vectors.minY + first}: server ${found[first]}, Java ${expected[first]}`;
+            detail.push(mismatch);
+            caseDetails.push(mismatch);
+        }
+
+        const filled = terrain && filledColumn(terrain, column.x & 15, column.z & 15, vectors.height);
+        if (filled !== undefined && filled.join('\u0000') !== expected.join('\u0000')) {
+            const gap = `blocks:${at}`;
+            gaps.push(gap);
+            caseGaps.push(gap);
+            const first = filled.findIndex((block, index) => block !== expected[index]);
+            const mismatch = `column ${at} of the chunk fill first differs at y ${vectors.minY + first}: server ${filled[first]}, Java ${expected[first]}`;
             detail.push(mismatch);
             caseDetails.push(mismatch);
         }

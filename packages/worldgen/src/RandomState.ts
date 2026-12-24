@@ -90,10 +90,7 @@ export class RandomState {
                 this.nativeProgramsByEvaluator.set(evaluate, native);
                 return evaluate;
             },
-            cellProgram: (records) => {
-                const native = this.nativeLibrary?.createCellProgram(records);
-                return native === undefined ? undefined : (corners, out) => native.fill(corners, out);
-            }
+            cellProgram: (records) => this.nativeLibrary?.createCellProgram(records)
         };
         this.compiler = new DensityFunctionCompiler(environment, options);
     }

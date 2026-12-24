@@ -7,6 +7,7 @@
  */
 import { WorldgenRandom, bonusChest, endGateway, endSpike, monsterRoom } from '@jsprismarine/features';
 import type { HeightmapType } from '@jsprismarine/features';
+import type { ChunkTerrain } from '@jsprismarine/worldgen';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -1115,69 +1116,64 @@ describe('terrain name writer', () => {
         expect(() => built.createTerrainNameWriter()).toThrow('fresh, untracked region');
     });
 
-    describe('a terrain cell the native aquifer decided', () => {
-        /** Codes for a 4 by 8 by 4 cell at (4, -64, 8): every kind of block, with ticks on some fluids. */
-        const NAMES = ['minecraft:air', 'minecraft:water', 'minecraft:lava', 'minecraft:water', 'minecraft:stone'];
-        const SCHEDULE = 0x80;
-        const cellOf = () => {
-            const codes = new Uint8Array(4 * 4 * 8);
-            for (let index = 0; index < codes.length; index++) {
-                const code = (index * 7) % NAMES.length;
-                codes[index] = code === 1 && index % 3 === 0 ? code | SCHEDULE : code;
-            }
-            return {
-                firstX: 4,
-                lastX: 7,
-                firstY: -64,
-                lastY: -57,
-                firstZ: 8,
-                lastZ: 11,
-                strideX: 32,
-                strideZ: 8,
-                codes,
-                blockNames: NAMES,
-                scheduleBit: SCHEDULE
-            };
-        };
-        /** What the terrain pass's per-block visit writes for the same cell. */
-        const writeEachBlock = (region: GenerationRegion, floor: number, ceiling: number): void => {
-            const write = region.createTerrainNameWriter();
-            const cell = cellOf();
-            for (let x = cell.firstX; x <= cell.lastX; x++) {
-                for (let z = cell.firstZ; z <= cell.lastZ; z++) {
-                    for (let y = cell.lastY; y >= cell.firstY; y--) {
-                        const code = cell.codes[(x - 4) * 32 + (z - 8) * 8 + (y + 64)]!;
-                        const name = NAMES[code & ~SCHEDULE]!;
-                        if (y < floor || y > ceiling || name === 'minecraft:air') continue;
-                        write(x, y, z, name);
-                        if ((code & SCHEDULE) !== 0) region.markForPostProcessing(x, y, z);
-                    }
+    describe('a whole terrain', () => {
+        const NAMES = ['minecraft:lava', 'minecraft:stone', CAVE_AIR, 'minecraft:water'];
+        /** A chunk's terrain whose columns mix every kind of block, with air above and between them. */
+        const terrain = (): ChunkTerrain => {
+            const blocks = new Uint16Array(256 * 384);
+            const tops = new Int32Array(256).fill(-65);
+            const ticks: number[] = [];
+            for (let column = 0; column < 255; column++) {
+                for (let row = 0; row < 20 + (column % 7); row++) {
+                    const index = column * 384 + row;
+                    const block = (column * 5 + row * 3) % (NAMES.length + 1);
+                    blocks[index] = block;
+                    if (block !== 0) tops[column] = row - 64;
+                    if (NAMES[block - 1] === 'minecraft:water' && row % 4 === 0) ticks.push(index);
                 }
             }
+            return {
+                codes: [2, 4, 3, 1],
+                names: NAMES,
+                blocks,
+                tops,
+                // Any order the walk may come to them in is the order they are kept in.
+                ticks: Int32Array.from(ticks.toReversed()),
+                filledCells: 0,
+                solidCells: 0,
+                openCells: 0
+            };
         };
 
-        it('leaves the blocks, column tops and fluid ticks the per-block writes leave', () => {
-            // A floor and ceiling inside the cell, so both clip it.
-            const [floor, ceiling] = [-62, -59];
-            const each = terrainTile(0, 0);
-            writeEachBlock(each, floor, ceiling);
-            const whole = terrainTile(0, 0);
-            whole.createTerrainNameWriter();
-            whole.writeTerrainCell(cellOf(), floor, ceiling);
+        it('leaves the blocks, column ceilings and fluid ticks the per-block writes leave', () => {
+            const { names, blocks, ticks } = terrain();
+            const at = (index: number) => {
+                const column = Math.floor(index / 384);
+                return [16 + Math.floor(column / 16), (index % 384) - 64, -32 + (column % 16)] as const;
+            };
+            const each = terrainTile(1, -2);
+            const write = each.createTerrainNameWriter();
+            // The first of each name in the terrain's order, then every block.
+            for (const block of names.keys()) write(...at(blocks.indexOf(block + 1)), names[block]!);
+            for (const [index, block] of blocks.entries()) if (block !== 0) write(...at(index), names[block - 1]!);
+            for (const index of ticks) each.markForPostProcessing(...at(index));
+
+            const whole = terrainTile(1, -2);
+            whole.writeTerrain(terrain());
 
             expect(whole.centerBlockSlots()).toEqual(each.centerBlockSlots());
             expect(whole.centerFluidTicks()).toEqual(each.centerFluidTicks());
             expect(whole.centerFluidTicks().length).toBeGreaterThan(0);
+            // Some columns end in air of another name, below which their ceiling lies.
+            const ceilings = whole.centerBlockSlots().columnTops;
+            expect(terrain().tops.some((top, column) => top > ceilings[column]!)).toBe(true);
         });
 
-        it('tracks each write once the region is no longer a fresh tile', () => {
+        it('refuses a region something has been written to', () => {
             const built = terrainTile(0, 0);
-            built.createTerrainNameWriter();
-            built.beginWriteTracking();
-            built.writeTerrainCell(cellOf(), -64, 319);
+            built.writeName(0, 10, 0, 'minecraft:stone');
 
-            const tracked = built.takeTrackedPatches()[0]?.blocks ?? [];
-            expect(tracked.length).toBe(cellOf().codes.filter((code) => (code & ~SCHEDULE) !== 0).length);
+            expect(() => built.writeTerrain(terrain())).toThrow('fresh, untracked region');
         });
     });
 

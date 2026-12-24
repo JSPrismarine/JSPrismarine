@@ -45,5 +45,6 @@ export * from './surface/SurfaceChunk';
 export * from './surface/SurfaceSystem';
 export * from './surface/VerticalAnchor';
 export * from './WorldgenData';
+export type { ChunkTerrain } from './chunk/TerrainKernel';
 export { DensityVolume } from './density/DensityVolume';
 export { CacheCell } from './density/SampleContext';

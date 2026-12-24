@@ -117,6 +117,10 @@ export class CellProgram {
     public readonly constants: Float64Array;
     /** One buffer of {@link size} values per node, node by node. */
     public readonly buffers: Float64Array;
+    /** What each `interpolated` cell the records read interpolates, in the order they number them. */
+    public readonly cellInputs: readonly DensityFunctionNode[];
+    /** The native fill, when the source has one and no record runs a closure. */
+    public readonly native: CellFill | undefined;
 
     private readonly xz: number;
     private readonly y: number;
@@ -126,8 +130,6 @@ export class CellProgram {
     private readonly samplers: DensitySampler[];
     private readonly cells: InterpolatedCell[];
     private fillNumber = 0;
-    /** The native fill, when the source has one and no record runs a closure. */
-    private readonly nativeFill: CellFill | undefined;
     /** Which hook kinds the records hold, one bit per kind; a cell whose context sets one runs here. */
     private readonly hookKinds: number;
     /** The interpolated cells' corners for the native fill, eight per cell. */
@@ -155,13 +157,14 @@ export class CellProgram {
         this.constants = Float64Array.from(builder.constantValues);
         this.samplers = builder.samplers;
         this.cells = builder.cells;
+        this.cellInputs = builder.cellInputs;
         this.nodeCount = this.nodes.length / CELL_NODE_WORDS;
         this.buffers = new Float64Array(this.nodeCount * this.size);
         this.filledIn = new Int32Array(this.nodeCount).fill(-1);
         this.hookKinds = builder.hookKinds;
         this.corners = new Float64Array(this.cells.length * 8);
         // A fallback record runs a TypeScript closure per position, which a native fill cannot.
-        this.nativeFill =
+        this.native =
             builder.samplers.length === builder.hookSamplers
                 ? source.nativeFill?.({
                       nodes: this.nodes,
@@ -221,11 +224,11 @@ export class CellProgram {
             }
             return;
         }
-        if (this.nativeFill !== undefined && !this.hookSet(context)) {
+        if (this.native !== undefined && !this.hookSet(context)) {
             for (let cell = 0; cell < this.cells.length; cell++) {
                 this.cells[cell]!.corners(context, x0, y0, z0, this.corners, cell * 8);
             }
-            this.nativeFill(this.corners, out);
+            this.native.fill(this.corners, out);
             this.nativeFillCount++;
             return;
         }
@@ -239,9 +242,16 @@ export class CellProgram {
 
     /** Whether the context sets a hook the records hold, which only the TypeScript runs. */
     private hookSet(context: SampleContext): boolean {
+        return (
+            ((this.hookKinds & (1 << HOOK_KINDS.beardifier)) !== 0 && context.beardifier !== undefined) ||
+            this.blendHookSet(context)
+        );
+    }
+
+    /** Whether the context sets a blending hook the records hold, which only the TypeScript runs. */
+    public blendHookSet(context: SampleContext): boolean {
         const kinds = this.hookKinds;
         return (
-            ((kinds & (1 << HOOK_KINDS.beardifier)) !== 0 && context.beardifier !== undefined) ||
             ((kinds & (1 << HOOK_KINDS.blend_alpha)) !== 0 && context.blendAlpha !== undefined) ||
             ((kinds & (1 << HOOK_KINDS.blend_offset)) !== 0 && context.blendOffset !== undefined)
         );
@@ -473,6 +483,8 @@ class ProgramBuilder {
     public readonly constantValues: number[] = [];
     public readonly samplers: DensitySampler[] = [];
     public readonly cells: InterpolatedCell[] = [];
+    /** The input of each of {@link cells}. */
+    public readonly cellInputs: DensityFunctionNode[] = [];
     /** One bit per hook kind the records hold. */
     public hookKinds = 0;
     /** How many of {@link samplers} are hooks' rather than fallbacks'. */
@@ -536,6 +548,7 @@ class ProgramBuilder {
                     return this.fallback(node);
                 }
                 this.cells.push(cell);
+                this.cellInputs.push(node.input);
                 // The native fill weighs the corners itself: 26.4's `upscale` arithmetic where
                 // the third word is set, 26.3's lerps otherwise.
                 return [CellOp.interpolated, this.cells.length - 1, node.upscale === true ? 1 : 0];

@@ -353,31 +353,68 @@ class CellProgramNotCreated extends JSPrismarineError {
 }
 
 /**
- * The native library refused an aquifer: one of its programs was destroyed, its extent is
- * empty, its default fluid is not a fluid code, or memory ran out. The worldgen package only
- * hands over live programs and real extents, so this is a bug; report it.
+ * The native library refused a terrain: one of its programs is missing or was destroyed, its
+ * interpolation cells do not divide a chunk or the dimension's height evenly, its default
+ * fluid or block is not a code the library knows, or memory ran out. The worldgen package
+ * only hands over terrains that fit, so this is a bug; report it.
  */
-class AquiferNotCreated extends JSPrismarineError {
-    public static get code(): 'NATIVE_WORLDGEN_AQUIFER_NOT_CREATED' {
-        return 'NATIVE_WORLDGEN_AQUIFER_NOT_CREATED';
+class TerrainNotCreated extends JSPrismarineError {
+    public static get code(): 'NATIVE_WORLDGEN_TERRAIN_NOT_CREATED' {
+        return 'NATIVE_WORLDGEN_TERRAIN_NOT_CREATED';
     }
     public static get domain(): 'native-worldgen' {
         return 'native-worldgen';
     }
-    public static get template(): 'The native worldgen library could not create an aquifer' {
-        return 'The native worldgen library could not create an aquifer';
+    public static get template(): 'The native worldgen library could not create a terrain' {
+        return 'The native worldgen library could not create a terrain';
     }
-    public static get docs(): 'https://jsprismarine.dev/errors/native-worldgen#native-worldgen-aquifer-not-created' {
-        return 'https://jsprismarine.dev/errors/native-worldgen#native-worldgen-aquifer-not-created';
+    public static get docs(): 'https://jsprismarine.dev/errors/native-worldgen#native-worldgen-terrain-not-created' {
+        return 'https://jsprismarine.dev/errors/native-worldgen#native-worldgen-terrain-not-created';
     }
 
-    public override readonly code = 'NATIVE_WORLDGEN_AQUIFER_NOT_CREATED';
+    public override readonly code = 'NATIVE_WORLDGEN_TERRAIN_NOT_CREATED';
     public override readonly docs =
-        'https://jsprismarine.dev/errors/native-worldgen#native-worldgen-aquifer-not-created';
+        'https://jsprismarine.dev/errors/native-worldgen#native-worldgen-terrain-not-created';
     readonly #params: Readonly<Record<string, unknown>> = {};
 
     public constructor(options?: ErrorOptions) {
-        super('The native worldgen library could not create an aquifer', options);
+        super('The native worldgen library could not create a terrain', options);
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A terrain fill was handed fewer beardifier values than its rows need, 256 a row; the C would
+ * read past their end. Hand over a whole chunk's columns.
+ */
+class BeardTooSmall extends JSPrismarineError {
+    public static get code(): 'NATIVE_WORLDGEN_BEARD_TOO_SMALL' {
+        return 'NATIVE_WORLDGEN_BEARD_TOO_SMALL';
+    }
+    public static get domain(): 'native-worldgen' {
+        return 'native-worldgen';
+    }
+    public static get template(): 'A beard of {rows} rows needs 256 values a row; it has {values}' {
+        return 'A beard of {rows} rows needs 256 values a row; it has {values}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/native-worldgen#native-worldgen-beard-too-small' {
+        return 'https://jsprismarine.dev/errors/native-worldgen#native-worldgen-beard-too-small';
+    }
+
+    public override readonly code = 'NATIVE_WORLDGEN_BEARD_TOO_SMALL';
+    public override readonly docs = 'https://jsprismarine.dev/errors/native-worldgen#native-worldgen-beard-too-small';
+    readonly #params: { readonly rows: unknown; readonly values: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly rows: unknown; readonly values: unknown }, options?: ErrorOptions) {
+        super(
+            `A beard of ${String(params?.rows)} rows needs 256 values a row; it has ${String(params?.values)}`,
+            options
+        );
+        this.#params = params ?? { rows: undefined, values: undefined };
     }
 
     /** The placeholder values the message was built from. */
@@ -432,6 +469,7 @@ export const NativeWorldgenErrors = Object.freeze({
     ClimateTreeNotCreated,
     ProgramNotCreated,
     CellProgramNotCreated,
-    AquiferNotCreated,
+    TerrainNotCreated,
+    BeardTooSmall,
     SurfaceNotCreated
 });

@@ -39,9 +39,12 @@ it, and `find(candidate, ...target)` returns the nearest leaf.
 lays a density tree out as, and `fill(corners, out)` fills a whole interpolation cell from its
 `interpolated` cells' corners with the same bits as the TypeScript interpreter.
 
-`native.createAquifer(source)` registers the noise aquifer of one chunk extent from its six density
-programs, its positional seed and its fluids, and `fill(densities, cell, out)` decides every block of
-an interpolation cell with the same answers as `@jsprismarine/worldgen`'s `NoiseBasedAquifer`.
+`native.createTerrain(source)` registers a dimension's terrain: the cell program of its final density,
+the density program of each input that program interpolates, and the six programs and the positional
+seed of its noise aquifer. `fill(minX, minZ, minY, height, beard)` fills one chunk in one call with
+the blocks, column tops and fluid ticks `@jsprismarine/worldgen`'s `ChunkSampler` walks through, in
+the walk's order. It works out what a cell's density can be from the cell's corners, and fills the
+density in only where that leaves the cell undecided or the aquifer asks for it.
 
 `native.createSurface(source)` registers a material rule program laid out for the surface pass,
 and `chunk(...)` runs it over a chunk's columns with the same blocks as `@jsprismarine/worldgen`'s

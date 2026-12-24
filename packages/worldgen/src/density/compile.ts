@@ -161,7 +161,13 @@ interface NativeEvaluator {
 }
 
 /** Fills a whole cell from its interpolated cells' corners, such as the native cell program. */
-export type CellFill = (corners: Float64Array, out: Float64Array) => void;
+export interface CellFill {
+    /**
+     * @param corners - Eight corner values per interpolated cell, in {@link InterpolatedCell.corners}' order.
+     * @param out - Takes the root's value at every block of the cell, x-major, then z, then y.
+     */
+    fill(corners: Float64Array, out: Float64Array): void;
+}
 
 /** A {@link CellProgram}'s records, as a native interpreter reads them. */
 export interface CellProgramRecords {

@@ -32,6 +32,9 @@ const PARTIAL_FLOODEDNESS_TO = 0.4;
 const FULL_FLOODEDNESS_FROM = -0.3;
 const FULL_FLOODEDNESS_TO = 0.8;
 
+/** The registry name the aquifer random factory is keyed by. */
+export const AQUIFER_SEED = 'minecraft:aquifer';
+
 /** Java's `DimensionType.WAY_BELOW_MIN_Y`, the level that means "no fluid at all". */
 export const WAY_BELOW_MIN_Y = -32512;
 

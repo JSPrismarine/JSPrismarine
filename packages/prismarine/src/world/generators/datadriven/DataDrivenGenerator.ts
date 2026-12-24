@@ -53,7 +53,6 @@ import type {
     BiomeSource,
     BiomeSourceDefinition,
     CarverConfig,
-    CellFluids,
     CarverPlanStarts,
     DensityFunctionNode,
     LocalBiomes,
@@ -3000,6 +2999,45 @@ export class DataDrivenGenerator implements Generator {
         return true;
     }
 
+    /** Writes a chunk's terrain block by block, where {@link ChunkSampler.fillTerrain} has none. */
+    private async walkTerrain(
+        pipeline: SeededPipeline,
+        region: GenerationRegion,
+        sampler: ChunkSampler
+    ): Promise<void> {
+        const writeTerrainName = region.createTerrainNameWriter();
+        const floor = Math.max(pipeline.dimension.minY, pipeline.settings.noiseSettings.minY);
+        const ceiling = Math.min(
+            pipeline.dimension.minY + pipeline.dimension.height - 1,
+            pipeline.settings.noiseSettings.minY + pipeline.settings.noiseSettings.height - 1
+        );
+
+        let lastYield = performance.now();
+        // Cell by cell rather than column by column. A column walk leaves an interpolation
+        // cell after eight blocks and makes the density stack refetch its eight corners, which
+        // a chunk paid 57177 times where the lattice holds 768 cells. The blocks and their
+        // fluid update flags are the same either way; only the order they are asked in moves.
+        const visitBlock = (x: number, y: number, z: number, state: string, scheduleFluidUpdate: boolean): void => {
+            if (y < floor || y > ceiling || state === 'minecraft:air') return;
+            writeTerrainName(x, y, z, state);
+            // Java's `doFill` marks the fluid the aquifer asked to update for post-processing,
+            // which ticks it once the chunk is in a world. The flag is only ever set on fluid.
+            if (scheduleFluidUpdate) region.markForPostProcessing(x, y, z);
+        };
+        for (let cell = 0; cell < sampler.cellCount; cell++) {
+            sampler.forEachCellBlock(cell, visitBlock);
+
+            // A yield is a trip around the event loop, which on a loaded host costs more than
+            // the work it interrupts: a fixed yield every four columns spent most of a preload
+            // waiting to be scheduled again. The budget bounds how long the loop is held
+            // whatever the host's speed, which is the property the yield is here for.
+            if (performance.now() - lastYield >= TERRAIN_YIELD_BUDGET_MS) {
+                await yieldEventLoop();
+                lastYield = performance.now();
+            }
+        }
+    }
+
     /**
      * The noise fill, the surface materials and the carvers for one chunk.
      *
@@ -3060,38 +3098,14 @@ export class DataDrivenGenerator implements Generator {
         if (blendedCells !== pipeline.biomeCells) {
             region.setBiomeSections(this.packBiomeSections(cx, cz, pipeline, blendedCells));
         }
-        const writeTerrainName = region.createTerrainNameWriter();
-        const floor = Math.max(pipeline.dimension.minY, pipeline.settings.noiseSettings.minY);
-        const ceiling = Math.min(
-            pipeline.dimension.minY + pipeline.dimension.height - 1,
-            pipeline.settings.noiseSettings.minY + pipeline.settings.noiseSettings.height - 1
-        );
-
-        let lastYield = performance.now();
-        // Cell by cell rather than column by column. A column walk leaves an interpolation
-        // cell after eight blocks and makes the density stack refetch its eight corners, which
-        // a chunk paid 57177 times where the lattice holds 768 cells. The blocks and their
-        // fluid update flags are the same either way; only the order they are asked in moves.
-        const visitBlock = (x: number, y: number, z: number, state: string, scheduleFluidUpdate: boolean): void => {
-            if (y < floor || y > ceiling || state === 'minecraft:air') return;
-            writeTerrainName(x, y, z, state);
-            // Java's `doFill` marks the fluid the aquifer asked to update for post-processing,
-            // which ticks it once the chunk is in a world. The flag is only ever set on fluid.
-            if (scheduleFluidUpdate) region.markForPostProcessing(x, y, z);
-        };
-        // A cell the native aquifer decided arrives whole, and the region writes it in one loop.
-        const visitCell = (blocks: CellFluids): void => region.writeTerrainCell(blocks, floor, ceiling);
-        for (let cell = 0; cell < sampler.cellCount; cell++) {
-            sampler.forEachCellBlock(cell, visitBlock, visitCell);
-
-            // A yield is a trip around the event loop, which on a loaded host costs more than
-            // the work it interrupts: a fixed yield every four columns spent most of a preload
-            // waiting to be scheduled again. The budget bounds how long the loop is held
-            // whatever the host's speed, which is the property the yield is here for.
-            if (performance.now() - lastYield >= TERRAIN_YIELD_BUDGET_MS) {
-                await yieldEventLoop();
-                lastYield = performance.now();
-            }
+        const terrain = sampler.fillTerrain(region.minY, region.maxY - region.minY + 1);
+        if (terrain === undefined) {
+            await this.walkTerrain(pipeline, region, sampler);
+        } else {
+            region.writeTerrain(terrain);
+            // Nothing else in a tile hands the event loop back, so without this a batch of tiles
+            // would hold it from the first to the last, and a shutdown could not refuse the rest.
+            await yieldEventLoop();
         }
 
         region.freezeSurfaceHeights();

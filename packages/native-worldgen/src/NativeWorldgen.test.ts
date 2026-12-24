@@ -6,8 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NativeLibraryError } from '@jsprismarine/errors/native-library';
 import { NativeWorldgenErrors } from '@jsprismarine/errors/native-worldgen';
 
-import { NativeWorldgen } from './NativeWorldgen';
-import type { NativeNoiseLayer, NativeNoiseStack } from './NativeWorldgen';
+import { NativeFluid, NativeWorldgen } from './NativeWorldgen';
+import type { NativeNoiseLayer, NativeNoiseStack, NativeTerrainSource } from './NativeWorldgen';
 import { nativeWorldgenAvailable } from './testing/library.test-utils';
 
 /** A layer with a shuffled permutation table, the same one for a given seed. */
@@ -194,5 +194,100 @@ describe.runIf(nativeWorldgenAvailable())('the native noise stack', () => {
         stack.destroy();
         stack.destroy();
         expect(() => stack.get3(0.5, 0.5, 0.5)).toThrow(NativeWorldgenErrors.StackDestroyed);
+    });
+});
+
+describe.runIf(nativeWorldgenAvailable())('a native terrain', () => {
+    let library: NativeWorldgen;
+    beforeAll(() => {
+        library = NativeWorldgen.load();
+    });
+    const made: { destroy(): void }[] = [];
+    /** Keeps what a test makes, which has to go before the library does. */
+    const keep = <T extends { destroy(): void }>(native: T): T => {
+        made.push(native);
+        return native;
+    };
+    afterAll(() => {
+        for (const native of made) native.destroy();
+        library.close();
+    });
+
+    /** A sea of 10 rows in a dimension of 16, whose density is one value at every corner of its 4 by 8 cells. */
+    const sourceOf = (density: number, xz = 4): NativeTerrainSource => ({
+        cells: keep(
+            library.createCellProgram({
+                // `interpolated`, the kind 3 of cellProgram.ts, of the first input.
+                nodes: Int32Array.of(3, 0, 0, 0, 0, 0),
+                constants: Float64Array.of(0),
+                cellCount: 1,
+                xz,
+                y: 8
+            })
+        ),
+        inputs: [
+            keep(
+                library.createProgram({
+                    // A constant, the kind 0 of pointProgram.ts.
+                    nodes: Int32Array.of(0, 0, 0, 0, 0, 0),
+                    constants: Float64Array.of(density),
+                    links: Int32Array.of(0),
+                    stacks: [],
+                    cacheSlots: 0
+                })
+            )
+        ],
+        aquifer: undefined,
+        minY: 0,
+        height: 16,
+        seaLevel: 10,
+        defaultFluid: NativeFluid.water,
+        defaultBlock: NativeFluid.none
+    });
+
+    it('fills the sea where the density is not above 0, and the default block where it is', () => {
+        const sea = keep(library.createTerrain(sourceOf(-1))).fill(-16, 32, 0, 16, undefined);
+        expect(sea.codes).toEqual([NativeFluid.water]);
+        expect([...sea.blocks.subarray(0, 16)]).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
+        expect(sea.tops.every((top) => top === 9)).toBe(true);
+        expect(sea.ticks).toHaveLength(0);
+        expect([sea.filledCells, sea.solidCells, sea.openCells]).toEqual([0, 0, 32]);
+
+        const ground = keep(library.createTerrain(sourceOf(0.25))).fill(-16, 32, 4, 20, undefined);
+        expect(ground.codes).toEqual([NativeFluid.none]);
+        // The dimension ends 12 rows above the first asked for.
+        expect(ground.blocks.every((block, index) => block === (index % 20 < 12 ? 1 : 0))).toBe(true);
+        expect(ground.tops.every((top) => top === 15)).toBe(true);
+        expect([ground.filledCells, ground.solidCells, ground.openCells]).toEqual([0, 32, 0]);
+    });
+
+    it('refuses programs that do not make a terrain', () => {
+        const source = sourceOf(1);
+        const aquifer = { programs: source.inputs, seedLanes: [1, 2, 3, 4] } as const;
+        const refused = [
+            { ...source, inputs: [] },
+            { ...source, aquifer },
+            { ...source, height: 12 },
+            { ...source, minY: -4 },
+            { ...source, defaultFluid: NativeFluid.none },
+            { ...source, defaultBlock: 5 },
+            sourceOf(1, 5)
+        ];
+        for (const terrain of refused) {
+            expect(() => library.createTerrain(terrain)).toThrow(NativeWorldgenErrors.TerrainNotCreated);
+        }
+        source.inputs[0]!.destroy();
+        expect(() => library.createTerrain(source)).toThrow(NativeWorldgenErrors.TerrainNotCreated);
+    });
+
+    it('refuses a beard with fewer values than its rows need, and a destroyed terrain', () => {
+        const terrain = keep(library.createTerrain(sourceOf(1)));
+        const beard = (rows: number, values: number) => ({ values: new Float32Array(values), minY: 0, sizeY: rows });
+
+        expect(() => terrain.fill(0, 0, 0, 16, beard(2, 511))).toThrow(NativeWorldgenErrors.BeardTooSmall);
+        expect(() => terrain.fill(0, 0, 0, 16, beard(2, 512))).not.toThrow();
+        terrain.destroy();
+        terrain.destroy();
+        expect(() => terrain.fill(0, 0, 0, 16, undefined)).toThrow(NativeWorldgenErrors.StackDestroyed);
     });
 });

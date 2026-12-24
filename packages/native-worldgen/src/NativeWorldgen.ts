@@ -6,10 +6,22 @@ import { NativeWorldgenErrors } from '@jsprismarine/errors/native-worldgen';
 import { locateLibrary } from './library';
 
 /** The interface version this binding speaks; it must equal the library's `JWG_ABI_VERSION`. */
-export const ABI_VERSION = 3;
+export const ABI_VERSION = 4;
 
 /** The doubles each layer takes in the parameters `jwg_stack_create` reads. */
 const LAYER_PARAMS = 6;
+
+/** The columns of a chunk. */
+const CHUNK_COLUMNS = 256;
+
+/** The programs an aquifer reads, `JWG_AQUIFER_PROGRAMS` in the C. */
+const AQUIFER_PROGRAMS = 6;
+
+/** The words of the report `jwg_terrain_fill` writes, `JWG_TERRAIN_REPORT_*` in the C. */
+const TERRAIN_REPORT = { filled: 0, solid: 1, open: 2, codeCount: 3, codes: 4, words: 9 } as const;
+
+/** What stands in for a beard of no rows, which the library does not read. */
+const NO_BEARD = new Float32Array(1);
 
 /** The C interface (`native/include/jsp_native_worldgen.h`), one method per exported function. */
 interface NativeSymbols {
@@ -66,19 +78,23 @@ interface NativeSymbols {
     ): number;
     jwg_cell_destroy(handle: number): void;
     jwg_cell_fill(handle: number, corners: Float64Array, out: Float64Array): void;
-    jwg_aquifer_create(
-        programs: Float64Array,
-        seedLoHi: number,
-        seedLoLo: number,
-        seedHiHi: number,
-        seedHiLo: number,
-        extent: Int32Array,
-        seaLevel: number,
-        defaultFluid: number,
-        skipSamplingAboveY: number
+    jwg_terrain_create(
+        cells: number,
+        inputs: Float64Array,
+        aquifer: Float64Array,
+        seed: Float64Array,
+        settings: Int32Array
     ): number;
-    jwg_aquifer_destroy(handle: number): void;
-    jwg_aquifer_fill(handle: number, densities: Float64Array, cell: Int32Array, out: Uint8Array): number;
+    jwg_terrain_destroy(handle: number): void;
+    jwg_terrain_fill(
+        handle: number,
+        frame: Int32Array,
+        beard: Float32Array,
+        blocks: Uint16Array,
+        tops: Int32Array,
+        ticks: Int32Array,
+        report: Int32Array
+    ): number;
     jwg_surface_create(
         ops: Int32Array,
         opCount: number,
@@ -126,9 +142,9 @@ const signatures: { readonly [Name in keyof NativeSymbols]: FfiSignature } = {
     jwg_cell_create: ['f64', ['buffer', 'i32', 'buffer', 'i32', 'i32', 'i32', 'i32']],
     jwg_cell_destroy: ['void', ['f64']],
     jwg_cell_fill: ['void', ['f64', 'buffer', 'buffer']],
-    jwg_aquifer_create: ['f64', ['buffer', 'f64', 'f64', 'f64', 'f64', 'buffer', 'i32', 'i32', 'i32']],
-    jwg_aquifer_destroy: ['void', ['f64']],
-    jwg_aquifer_fill: ['i32', ['f64', 'buffer', 'buffer', 'buffer']],
+    jwg_terrain_create: ['f64', ['f64', 'buffer', 'buffer', 'buffer', 'buffer']],
+    jwg_terrain_destroy: ['void', ['f64']],
+    jwg_terrain_fill: ['i32', ['f64', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer']],
     jwg_surface_create: [
         'f64',
         ['buffer', 'i32', 'buffer', 'i32', 'buffer', 'i32', 'i32', 'buffer', 'i32', 'i32', 'f64', 'f64', 'i32']
@@ -198,39 +214,71 @@ export interface NativeSurfaceSource {
     readonly zoomSeed: readonly [number, number];
 }
 
-/** The fluid codes {@link NativeAquifer.fill} writes, `JWG_FLUID_*` in the C. */
+/** The codes {@link NativeTerrain.fill} names a terrain's blocks by, `JWG_FLUID_*` in the C. */
 export const NativeFluid = {
     air: 0,
     water: 1,
     lava: 2,
     /** The dimension's default fluid when it is neither water, lava nor air. */
     other: 3,
-    /** No fluid: the position keeps the dimension's default block. */
-    none: 4,
-    /** Set on a code whose position wants a fluid tick. */
-    schedule: 0x80
+    /** No fluid: the dimension's default block. */
+    none: 4
 } as const;
 
-/** What {@link NativeWorldgen.createAquifer} needs: `@jsprismarine/worldgen`'s noise aquifer for one chunk extent. */
+/** The noise aquifer of a {@link NativeTerrainSource}, as `@jsprismarine/worldgen`'s `NoiseBasedAquifer` reads it. */
 export interface NativeAquiferSource {
     /** The barrier, floodedness, spread, lava, exclusion and surface level programs, in that order. */
-    readonly programs: readonly [
-        NativeDensityProgram,
-        NativeDensityProgram,
-        NativeDensityProgram,
-        NativeDensityProgram,
-        NativeDensityProgram,
-        NativeDensityProgram
-    ];
+    readonly programs: readonly NativeDensityProgram[];
     /** The aquifer's Xoroshiro positional seed as four unsigned 32-bit lanes, low half first. */
     readonly seedLanes: readonly [number, number, number, number];
-    /** The lowest block x, y and z of the extent, then the highest, inclusive. */
-    readonly extent: readonly [number, number, number, number, number, number];
+}
+
+/** What {@link NativeWorldgen.createTerrain} needs: the terrain of one dimension of one seed. */
+export interface NativeTerrainSource {
+    /** The final density's cell program, whose cells divide a chunk and the height evenly. */
+    readonly cells: NativeCellProgram;
+    /** The program of each interpolated cell's input, in the order the cell program numbers them. */
+    readonly inputs: readonly NativeDensityProgram[];
+    /** The dimension's noise aquifer, or undefined where the global fluid fills every open block. */
+    readonly aquifer: NativeAquiferSource | undefined;
+    readonly minY: number;
+    readonly height: number;
     readonly seaLevel: number;
     /** One of {@link NativeFluid}'s codes but `none`. */
     readonly defaultFluid: number;
-    /** The highest y the aquifer samples cells for. */
-    readonly skipSamplingAboveY: number;
+    /** The default block's code: `none`, unless the block is air or one of the fluids. */
+    readonly defaultBlock: number;
+}
+
+/** What the beardifier gives each block of a chunk's columns between two heights; it gives 0 elsewhere. */
+export interface NativeBeard {
+    /** The values, x-major, then z, then y. */
+    readonly values: Float32Array;
+    /** The lowest y they cover. */
+    readonly minY: number;
+    /** How many blocks of each column they cover, which may be none. */
+    readonly sizeY: number;
+}
+
+/** One chunk's terrain, in buffers the next {@link NativeTerrain.fill} writes over. */
+export interface NativeTerrainBlocks {
+    /** The {@link NativeFluid} codes of the blocks written, in the order the cell walk comes to them. */
+    readonly codes: readonly number[];
+    /** Each block's place in `codes` plus one, or 0 for air, x-major, then z, then y. */
+    readonly blocks: Uint16Array;
+    /** The highest y of each column that is not air, or one below the lowest, x-major, then z. */
+    readonly tops: Int32Array;
+    /** The indexes in `blocks` of the fluids that want a tick, in the cell walk's order. */
+    readonly ticks: Int32Array;
+    /**
+     * How many cells had their density filled in, block by block: those their corners leave
+     * undecided, and the open ones where the aquifer asked for it.
+     */
+    readonly filledCells: number;
+    /** How many cells their corners showed to be all solid. */
+    readonly solidCells: number;
+    /** How many cells their corners showed to be all open. */
+    readonly openCells: number;
 }
 
 /** The 32-bit words of one cell program record, `JWG_CELL_WORDS` in the C. */
@@ -318,7 +366,7 @@ export class NativeWorldgen {
     /** Frees a climate tree once it is collected. */
     private readonly climates: FinalizationRegistry<number>;
     private readonly cells: FinalizationRegistry<number>;
-    private readonly aquifers: FinalizationRegistry<number>;
+    private readonly terrains: FinalizationRegistry<number>;
     private readonly surfaces: FinalizationRegistry<number>;
 
     private constructor(bound: BoundNative<NativeSymbols>) {
@@ -326,7 +374,7 @@ export class NativeWorldgen {
         // A program's handle is registered negated, so one registry frees both kinds.
         this.climates = new FinalizationRegistry((handle) => bound.symbols.jwg_climate_destroy(handle));
         this.cells = new FinalizationRegistry((handle) => bound.symbols.jwg_cell_destroy(handle));
-        this.aquifers = new FinalizationRegistry((handle) => bound.symbols.jwg_aquifer_destroy(handle));
+        this.terrains = new FinalizationRegistry((handle) => bound.symbols.jwg_terrain_destroy(handle));
         this.surfaces = new FinalizationRegistry((handle) => bound.symbols.jwg_surface_destroy(handle));
         this.finalizer = new FinalizationRegistry((handle) =>
             handle < 0 ? bound.symbols.jwg_program_destroy(-handle) : bound.symbols.jwg_stack_destroy(handle)
@@ -486,31 +534,40 @@ export class NativeWorldgen {
     }
 
     /**
-     * Registers the noise aquifer of one chunk extent, which decides each position's fluid in C with
-     * the same answers as `@jsprismarine/worldgen`'s `NoiseBasedAquifer`.
-     * @param source - Its programs, seed, extent and fluids.
-     * @returns The aquifer, which keeps its programs alive.
-     * @throws {NativeWorldgenErrors.AquiferNotCreated} When a program is destroyed, the extent is
-     *   empty, the default fluid is not a fluid code, or memory runs out.
+     * Registers the terrain of one dimension, which fills a chunk in C with the same blocks, in the
+     * same order, as `@jsprismarine/worldgen`'s `ChunkSampler`.
+     * @param source - Its programs, height and fluids.
+     * @returns The terrain, which keeps its programs alive.
+     * @throws {NativeWorldgenErrors.TerrainNotCreated} When a program is missing or destroyed, the
+     *   cells do not divide a chunk or the height evenly, a code is out of range, or memory runs out.
      */
-    public createAquifer(source: NativeAquiferSource): NativeAquifer {
+    public createTerrain(source: NativeTerrainSource): NativeTerrain {
         const symbols = this.bound.symbols;
-        const [loHi, loLo, hiHi, hiLo] = source.seedLanes;
-        const handle = symbols.jwg_aquifer_create(
-            Float64Array.from(source.programs, (program) => program.nativeHandle),
-            loHi,
-            loLo,
-            hiHi,
-            hiLo,
-            Int32Array.from(source.extent),
-            source.seaLevel,
-            source.defaultFluid,
-            source.skipSamplingAboveY
-        );
-        if (handle === 0) throw new NativeWorldgenErrors.AquiferNotCreated();
-        const aquifer = new NativeAquifer(symbols, handle, source.programs, () => this.aquifers.unregister(aquifer));
-        this.aquifers.register(aquifer, handle, aquifer);
-        return aquifer;
+        const { cells, inputs, aquifer } = source;
+        // The C reads a first program of 0 as no aquifer.
+        const aquiferPrograms = aquifer?.programs.map((program) => program.nativeHandle) ?? [0];
+        const aquiferFits =
+            aquifer === undefined || (aquiferPrograms.length === AQUIFER_PROGRAMS && !aquiferPrograms.includes(0));
+        const handle =
+            inputs.length * 8 !== cells.cornerCount || !aquiferFits
+                ? 0
+                : symbols.jwg_terrain_create(
+                      cells.nativeHandle,
+                      Float64Array.from([...inputs.map((program) => program.nativeHandle), 0]),
+                      Float64Array.from(aquiferPrograms),
+                      Float64Array.from(aquifer?.seedLanes ?? [0]),
+                      Int32Array.of(
+                          source.minY,
+                          source.height,
+                          source.seaLevel,
+                          source.defaultFluid,
+                          source.defaultBlock
+                      )
+                  );
+        if (handle === 0) throw new NativeWorldgenErrors.TerrainNotCreated();
+        const terrain = new NativeTerrain(symbols, handle, source, () => this.terrains.unregister(terrain));
+        this.terrains.register(terrain, handle, terrain);
+        return terrain;
     }
 
     /**
@@ -721,6 +778,14 @@ export class NativeCellProgram {
         this.symbols.jwg_cell_fill(this.handle, corners, out);
     }
 
+    /**
+     * The program's handle, for native code that runs it. It stays valid until {@link destroy},
+     * so keep this program alive while that code names it; 0 after.
+     */
+    public get nativeHandle(): number {
+        return this.handle;
+    }
+
     /** Frees the program's native memory. Later calls throw. */
     public destroy(): void {
         if (this.handle === 0) return;
@@ -730,50 +795,83 @@ export class NativeCellProgram {
     }
 }
 
-/** A chunk extent's noise aquifer in native memory, made by {@link NativeWorldgen.createAquifer}. */
-export class NativeAquifer {
+/** One dimension's terrain in native memory, made by {@link NativeWorldgen.createTerrain}. */
+export class NativeTerrain {
     private readonly symbols: NativeSymbols;
     private readonly forget: () => void;
-    /** The programs the aquifer runs, held so they live as long as it does. */
-    public readonly programs: readonly NativeDensityProgram[];
+    /** What the terrain was made from, held so its programs live as long as it does. */
+    public readonly source: NativeTerrainSource;
+    private readonly frame = new Int32Array(6);
+    private readonly tops = new Int32Array(CHUNK_COLUMNS);
+    private readonly report = new Int32Array(TERRAIN_REPORT.words);
+    private blocks = new Uint16Array(0);
+    private ticks = new Int32Array(0);
     private handle: number;
 
     /**
-     * Use {@link NativeWorldgen.createAquifer}.
+     * Use {@link NativeWorldgen.createTerrain}.
      * @internal
      */
-    public constructor(
-        symbols: NativeSymbols,
-        handle: number,
-        programs: readonly NativeDensityProgram[],
-        forget: () => void
-    ) {
+    public constructor(symbols: NativeSymbols, handle: number, source: NativeTerrainSource, forget: () => void) {
         this.symbols = symbols;
         this.handle = handle;
-        this.programs = programs;
+        this.source = source;
         this.forget = forget;
     }
 
     /**
-     * Decides the fluid of every block of one cell, x, then z, then y from the top down, the order
-     * the terrain cell walk visits them in.
-     * @param densities - The final density of each block.
-     * @param cell - The first x, y and z, the last, inclusive, and the x and z strides of
-     *   `densities` and `out`, whose y stride is 1.
-     * @param out - Receives each block's {@link NativeFluid} code.
-     * @returns False when a block lies outside the extent, which leaves `out` incomplete.
+     * Fills one chunk's terrain, with every hook but the beardifier at its neutral value.
+     * @param minX - The chunk's lowest block x, and `minZ` its lowest block z.
+     * @param minY - The lowest y to write, and `height` how many rows from there.
+     * @param beard - What the beardifier gives the chunk's blocks, or undefined for 0 everywhere.
+     * @returns The chunk's blocks, valid until the next fill.
      * @throws {NativeWorldgenErrors.StackDestroyed} After {@link destroy}.
+     * @throws {NativeWorldgenErrors.BeardTooSmall} When the beard has fewer values than its rows need.
      */
-    public fill(densities: Float64Array, cell: Int32Array, out: Uint8Array): boolean {
+    public fill(
+        minX: number,
+        minZ: number,
+        minY: number,
+        height: number,
+        beard: NativeBeard | undefined
+    ): NativeTerrainBlocks {
         if (this.handle === 0) throw new NativeWorldgenErrors.StackDestroyed();
-        return this.symbols.jwg_aquifer_fill(this.handle, densities, cell, out) === 1;
+        const rows = beard?.sizeY ?? 0;
+        if (beard !== undefined && beard.values.length < rows * CHUNK_COLUMNS) {
+            throw new NativeWorldgenErrors.BeardTooSmall({ values: beard.values.length, rows });
+        }
+        if (this.blocks.length !== height * CHUNK_COLUMNS) {
+            this.blocks = new Uint16Array(height * CHUNK_COLUMNS);
+            this.ticks = new Int32Array(height * CHUNK_COLUMNS);
+        }
+        this.frame.set([minX, minZ, minY, height, beard?.minY ?? 0, rows]);
+        const { blocks, tops, ticks, report } = this;
+        const tickCount = this.symbols.jwg_terrain_fill(
+            this.handle,
+            this.frame,
+            beard === undefined || rows === 0 ? NO_BEARD : beard.values,
+            blocks,
+            tops,
+            ticks,
+            report
+        );
+        const codesEnd = TERRAIN_REPORT.codes + report[TERRAIN_REPORT.codeCount]!;
+        return {
+            codes: Array.from(report.subarray(TERRAIN_REPORT.codes, codesEnd)),
+            blocks,
+            tops,
+            ticks: ticks.subarray(0, tickCount),
+            filledCells: report[TERRAIN_REPORT.filled]!,
+            solidCells: report[TERRAIN_REPORT.solid]!,
+            openCells: report[TERRAIN_REPORT.open]!
+        };
     }
 
-    /** Frees the aquifer's native memory. Later calls throw. Its programs stay alive. */
+    /** Frees the terrain's native memory. Later calls throw. Its programs stay alive. */
     public destroy(): void {
         if (this.handle === 0) return;
         this.forget();
-        this.symbols.jwg_aquifer_destroy(this.handle);
+        this.symbols.jwg_terrain_destroy(this.handle);
         this.handle = 0;
     }
 }

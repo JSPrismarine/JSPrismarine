@@ -355,10 +355,7 @@ describe.runIf(process.env.JSP_NATIVE_WORLDGEN_REQUIRE === '1' || nativeWorldgen
             const cell = { xz: 4, y: 8 };
             const native = new DensityFunctionCompiler({
                 ...environment,
-                cellProgram: (records) => {
-                    const program = library?.createCellProgram(records);
-                    return program === undefined ? undefined : (corners, out) => program.fill(corners, out);
-                }
+                cellProgram: (records) => library?.createCellProgram(records)
             }).cellProgram(tree, cell);
             const typescript = new DensityFunctionCompiler(environment).cellProgram(tree, cell);
             const origins = chunkCells(0, 0, -64, 64, cell);
@@ -408,10 +405,7 @@ describe.runIf(process.env.JSP_NATIVE_WORLDGEN_REQUIRE === '1' || nativeWorldgen
             const cell = { xz: 4, y: 8 };
             const native = new DensityFunctionCompiler({
                 ...environment,
-                cellProgram: (records) => {
-                    const program = library?.createCellProgram(records);
-                    return program === undefined ? undefined : (corners, out) => program.fill(corners, out);
-                }
+                cellProgram: (records) => library?.createCellProgram(records)
             }).cellProgram(tree, cell);
             const typescript = new DensityFunctionCompiler(environment).cellProgram(tree, cell);
             const origins = chunkCells(0, 0, -64, 64, cell);
@@ -518,10 +512,7 @@ describe.runIf(process.env.JSP_NATIVE_WORLDGEN_REQUIRE === '1' || nativeWorldgen
                     const cell = { xz: 4, y: 8 };
                     const native = new DensityFunctionCompiler({
                         ...environment,
-                        cellProgram: (records) => {
-                            const program = library?.createCellProgram(records);
-                            return program === undefined ? undefined : (corners, out) => program.fill(corners, out);
-                        }
+                        cellProgram: (records) => library?.createCellProgram(records)
                     }).cellProgram(tree, cell);
                     const typescript = new DensityFunctionCompiler(environment).cellProgram(tree, cell);
                     const origins = chunkCells(0, 0, -64, 64, cell);
