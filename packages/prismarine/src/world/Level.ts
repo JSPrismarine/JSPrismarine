@@ -293,8 +293,11 @@ export class Level {
 
     /** The worlds built so far, by dimension id, in build order. */
     private readonly built = new Map<string, BuiltWorld>();
-    /** Ready worlds by dimension type id, because every block read asks; cleared when `built` changes. */
-    private readonly readyByType = new Map<string, World>();
+    /**
+     * The ready world asked for last, by dimension type id, because every block read asks and most
+     * reads in a row are of one world; dropped when `built` changes.
+     */
+    private lastReady: { readonly typeId: string; readonly world: World } | undefined;
 
     /** The provider open and the saved state read, or undefined before {@link Level.enable}. */
     private opened: Promise<void> | undefined;
@@ -560,7 +563,7 @@ export class Level {
             if (border !== undefined)
                 this.storedWorldBorders = { ...this.storedWorldBorders, [entry.world.getDimension().id]: border };
             if (this.built.get(typeId) === entry) this.built.delete(typeId);
-            this.readyByType.clear();
+            this.lastReady = undefined;
             this.retiring.delete(typeId);
         }
     }
@@ -675,11 +678,11 @@ export class Level {
                 .then(
                     () => {
                         entry.isReady = true;
-                        this.readyByType.clear();
+                        this.lastReady = undefined;
                     },
                     (error: unknown) => {
                         if (this.built.get(dimensionId) === entry) this.built.delete(dimensionId);
-                        this.readyByType.clear();
+                        this.lastReady = undefined;
                         throw error;
                     }
                 )
@@ -751,12 +754,12 @@ export class Level {
      * every block it reads, which made the lookup one of the busier calls of a tick.
      */
     public readyWorldOfType(typeId: string): World | undefined {
-        const cached = this.readyByType.get(typeId);
-        if (cached !== undefined) return cached;
+        const last = this.lastReady;
+        if (last !== undefined && last.typeId === typeId) return last.world;
 
         for (const entry of this.built.values()) {
             if (entry.isReady && entry.world.getDimension().id === typeId) {
-                this.readyByType.set(typeId, entry.world);
+                this.lastReady = { typeId, world: entry.world };
                 return entry.world;
             }
         }

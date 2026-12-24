@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { Vector3 } from '@jsprismarine/math';
+import { OVERWORLD_STEM_ID } from '@jsprismarine/worldgen';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Config } from '../config/Config';
@@ -107,6 +108,7 @@ describe('a dimension a script registers', () => {
             level.registerScriptDimension('jsp:void');
             level.settleScriptDimensions(['jsp:void']);
             const before = await level.world('jsp:void');
+            expect(level.readyWorldOfType('jsp:void')).toBe(before);
 
             level.settleScriptDimensions([]);
             level.registerScriptDimension('jsp:void');
@@ -114,7 +116,26 @@ describe('a dimension a script registers', () => {
             const after = await level.world('jsp:void');
 
             expect(after).not.toBe(before);
+            expect(level.readyWorldOfType('jsp:void')).toBe(after);
+            expect(level.readyWorldOfType(Dimensions.Overworld.id)).toBe(level.loadedWorld(OVERWORLD_STEM_ID));
+            expect(level.readyWorldOfType('jsp:void')).toBe(after);
             expect(level.dimensionTypeOf('jsp:void').bedrockId).toBe(FIRST_CUSTOM_DIMENSION_ID);
+        } finally {
+            await level.disable();
+        }
+    });
+
+    it('names no world for a dimension a reload dropped once its world is closed', async () => {
+        const level = await openLevel();
+        try {
+            level.registerScriptDimension('jsp:void');
+            level.settleScriptDimensions(['jsp:void']);
+            const world = await level.world('jsp:void');
+            expect(level.readyWorldOfType('jsp:void')).toBe(world);
+
+            level.settleScriptDimensions([]);
+
+            await expect.poll(() => level.readyWorldOfType('jsp:void'), { timeout: 10_000 }).toBeUndefined();
         } finally {
             await level.disable();
         }
