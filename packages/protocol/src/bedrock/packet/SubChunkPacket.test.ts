@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import NetworkBinaryStream from '../../NetworkBinaryStream';
 import SubChunkHeightmapData, { HeightMapDataType } from '../structure/SubChunkHeightmapData';
@@ -204,6 +204,30 @@ describe('SubChunkPacket', () => {
         const decoded = new SubChunkPacket();
         decoded.codecProtocol = protocol;
         expect(decoded.deserialize(new NetworkBinaryStream(buffer))).toEqual(data);
+    });
+
+    it.each([true, false])('writes a column of terrain without growing the stream twice, heightmaps %s', (mapped) => {
+        const data: SubChunk = {
+            ...PLAIN,
+            entries: Array.from({ length: 24 }, (_unused, y) => ({
+                offset: new SubChunkPosOffset(0, y, 0),
+                result: SubChunkRequestResult.SUCCESS,
+                serializedSubChunk: Buffer.alloc(4000, y),
+                heightMaps: mapped ? BOTH_HEIGHT_MAPS.entries[0]!.heightMaps : new SubChunkHeightmapData(),
+                blobId: 1n
+            }))
+        };
+        const stream = new NetworkBinaryStream();
+        const allocate = vi.spyOn(Buffer, 'allocUnsafe');
+        try {
+            const written = new SubChunkPacket(data).serialize(stream);
+
+            // The packet header's, then the one the whole body goes into.
+            expect(allocate).toHaveBeenCalledTimes(2);
+            expect(new SubChunkPacket().deserialize(new NetworkBinaryStream(written))).toEqual(data);
+        } finally {
+            allocate.mockRestore();
+        }
     });
 
     it.each([

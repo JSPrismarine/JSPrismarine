@@ -37,6 +37,9 @@ export interface LevelChunk {
     isClientBiomeUpdate?: boolean;
 }
 
+/** Room for the fields around the payload and the blob ids: the longest varints and flags they can be. */
+const FIELD_BYTES = 48;
+
 /**
  * One chunk column of terrain.
  *
@@ -68,6 +71,7 @@ export default class LevelChunkPacket extends NetworkPacket<LevelChunk> {
     }
 
     protected serializePayload(stream: NetworkBinaryStream, data: LevelChunk): void {
+        stream.reserveMore(FIELD_BYTES + (data.blobHashes?.length ?? 0) * 8 + data.payload.byteLength);
         layoutAt(levelChunkPacket, this.codecProtocol).encode(stream, {
             chunkX: data.chunkX,
             chunkZ: data.chunkZ,

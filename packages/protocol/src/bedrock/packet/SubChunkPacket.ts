@@ -12,6 +12,11 @@ import type { SINCE_2207_SUB_CHUNK_RESULTS } from '../wire/wireGates';
 export { HeightMapDataType, SubChunkRequestResult };
 export type { SubChunkEntry };
 
+/** Room for the fields in front of the entries: a flag, two varints and three int32. */
+const HEAD_BYTES = 32;
+/** Room for an entry beside its terrain, with both of its heightmaps written out. */
+const ENTRY_FIELD_BYTES = 576;
+
 /** The fields of a `SubChunkPacket`, in wire order. */
 export interface SubChunk {
     /** `Cache Enabled`: the client agreed to blob caching and each entry may carry a `Blob Id`. */
@@ -63,6 +68,14 @@ export default class SubChunkPacket extends NetworkPacket<SubChunk> {
     }
 
     protected serializePayload(stream: NetworkBinaryStream, data: SubChunk): void {
+        // An answer carries up to a column of terrain, which a stream that grows as it is written
+        // copies again at every step.
+        stream.reserveMore(
+            data.entries.reduce(
+                (bytes, { serializedSubChunk }) => bytes + ENTRY_FIELD_BYTES + (serializedSubChunk?.byteLength ?? 0),
+                HEAD_BYTES
+            )
+        );
         // The layout writes whichever of the two gated fields the stamped version admits.
         layoutAt(subChunkPacket, this.codecProtocol).encode(stream, {
             cacheEnabled: data.cacheEnabled,
