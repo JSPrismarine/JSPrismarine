@@ -161,6 +161,38 @@ describe.runIf(available)('density programs in the native library', () => {
             from_value: 1.5,
             to_value: -1.5
         });
+        const blended = {
+            type: 'minecraft:old_blended_noise',
+            xz_scale: 0.25,
+            y_scale: 0.125,
+            xz_factor: 80,
+            y_factor: 160,
+            smear_scale_multiplier: 8
+        };
+        const columnNoise = {
+            type: 'minecraft:cache',
+            input: { type: 'minecraft:slice', axis: 'y', coordinate: 0, input: noise }
+        };
+        /** The overworld's sloped_cheese: a slope from column values, roughened by old blended noise. */
+        const slope = {
+            type: 'minecraft:cache',
+            input: {
+                type: 'minecraft:add',
+                left: {
+                    type: 'minecraft:mul',
+                    left: {
+                        type: 'minecraft:quarter_negative',
+                        input: {
+                            type: 'minecraft:mul',
+                            left: { type: 'minecraft:add', left: gradient('clamp_to_edge', 'y'), right: columnNoise },
+                            right: { type: 'minecraft:add', left: columnNoise, right: 5 }
+                        }
+                    },
+                    right: 4
+                },
+                right: blended
+            }
+        };
         const trees: Record<string, unknown> = {
             'gradients, each tiling along each axis': {
                 type: 'minecraft:add',
@@ -233,9 +265,36 @@ describe.runIf(available)('density programs in the native library', () => {
             'caches by position and by column': {
                 type: 'minecraft:add',
                 left: { type: 'minecraft:cache', input: noise },
-                right: {
-                    type: 'minecraft:cache',
-                    input: { type: 'minecraft:slice', axis: 'y', coordinate: 0, input: noise }
+                right: columnNoise
+            },
+            'a choice and a clamp over a slope, most of them decided by its range': {
+                type: 'minecraft:range_choice',
+                input: slope,
+                min_inclusive: -1_000_000,
+                max_exclusive: 1.5625,
+                when_in_range: { type: 'minecraft:min', left: slope, right: noise },
+                when_out_of_range: {
+                    type: 'minecraft:clamp',
+                    input: {
+                        type: 'minecraft:add',
+                        left: { type: 'minecraft:mul', left: slope, right: -0.64 },
+                        right: 1.5
+                    },
+                    min: 0,
+                    max: 0.5
+                }
+            },
+            'a choice and a clamp over old blended noise that is not a number': {
+                type: 'minecraft:range_choice',
+                input: { type: 'minecraft:add', left: { ...blended, xz_factor: 0 }, right: 1000 },
+                min_inclusive: 0,
+                max_exclusive: 1_000_000,
+                when_in_range: 1,
+                when_out_of_range: {
+                    type: 'minecraft:clamp',
+                    input: { type: 'minecraft:add', left: { ...blended, y_factor: 0 }, right: 1000 },
+                    min: 0,
+                    max: 1
                 }
             },
             'the top surface search': {
@@ -257,14 +316,7 @@ describe.runIf(available)('density programs in the native library', () => {
                     }
                 }
             },
-            'old blended noise': {
-                type: 'minecraft:old_blended_noise',
-                xz_scale: 0.25,
-                y_scale: 0.125,
-                xz_factor: 80,
-                y_factor: 160,
-                smear_scale_multiplier: 8
-            }
+            'old blended noise': blended
         };
 
         for (const [name, json] of Object.entries(trees)) {
@@ -273,6 +325,18 @@ describe.runIf(available)('density programs in the native library', () => {
                 expect(compare(state, tree, positions(500, -64, 384)).slice(0, 5)).toEqual([]);
             });
         }
+
+        it('keeps columns that share a cache slot apart, however often it goes back and forth', () => {
+            const tree = parseDensityFunction(columnNoise, (id) => vanillaData.densityFunction(id));
+            // A slot is picked by x ^ x >> 5 over five bits, and multiples of 33 below 1024 all give 0.
+            const columns = [0, 33, 66, 990].flatMap((x) => [0, 33, 990].map((z) => [x, 64, z] as const));
+            const at = [...columns, ...columns.toReversed(), ...columns].map(([x, y, z]): [number, number, number] => [
+                x,
+                y,
+                z
+            ]);
+            expect(compare(state, tree, at)).toEqual([]);
+        });
     });
 
     // The aquifer's trees run natively too, so a setting with an aquifer makes none either.

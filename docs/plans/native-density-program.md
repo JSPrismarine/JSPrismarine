@@ -58,6 +58,9 @@ Each step is its own pull request, proven by the bit comparison against the clos
 8. **Done: the beard as a chunk volume.** Vanilla's `final_density` adds the beardifier last, to a tree that never reads it. `createBeardifier` adds up each structure piece's and junction's contributions over the chunk before the walk, from a table for each kind of piece, and `CellProgram` adds that volume to a cell the native fill computed without the beardifier. The native aquifer runs in those cells too, since none of its six programs reaches the beardifier.
    - Bits: the volume matches Java's per-block sum over the pieces and junctions for layouts of every adaptation, and the walk builds the same blocks from the volume as from the per-block sampler.
    - Counts: over the 81 terrain tiles around a plains village (seed 1234), 34,224 of the 45,519 cells the walk filled called the beardifier for each block. The walk now fills 25,344, none with such a call, because a cell above or below every piece's reach can be proven empty again.
+9. **Done: fewer octaves.** A sample's eight corners go through the same float operations four at a time. A point program bounds the input of a `range_choice` or a `clamp` from its column values and the noise's amplitudes, and samples `old_blended_noise` only where the bounds leave the answer open. That noise samples one of its two 16-octave limits where its selector is 0 or 1. A column cache holds 1,024 columns, spread so that no two of a chunk's 25 corner columns share a slot, as x and x + 16 did.
+   - Bits: every tree of steps 2 and 3 still matches its closures, and a clamp just inside the largest value an octave can reach returns the true value.
+   - Counts: over 36 overworld terrain tiles (seed 1234), 57,289 octaves a tile, where they took 96,469.
 
 ## Risks
 

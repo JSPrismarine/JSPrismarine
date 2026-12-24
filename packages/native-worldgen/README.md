@@ -28,7 +28,9 @@ stack.destroy();
 
 `native.createProgram(program)` registers a density function tree that `@jsprismarine/worldgen` has
 laid out as records, and `eval(x, y, z)` runs it one position at a time with the same bits as the
-worldgen package's closures.
+worldgen package's closures. Before it samples `old_blended_noise` for a `range_choice` or a
+`clamp`, it bounds the input from the column values and the noise's amplitudes, and it takes no
+sample where the bounds already decide the answer.
 
 `native.createClimate(tree)` registers a biome climate search tree as the worldgen package flattens
 it, and `find(candidate, ...target)` returns the nearest leaf.
@@ -57,7 +59,7 @@ The package carries no library. Its install script downloads the build for the m
 GitHub release `native/manifest.json` names and checks its SHA-256, as
 [`@jsprismarine/native-library`](../native-library/README.md) describes. In a checkout,
 `pnpm --filter @jsprismarine/native-worldgen run build:native` builds it with the system's C
-compiler (`CC` names another).
+compiler, which has to be Clang or GCC 12 or later (`CC` names another).
 
 <!-- fact:nativeWorldgen.environment.table -->
 | Variable                              | What it does                                                     |

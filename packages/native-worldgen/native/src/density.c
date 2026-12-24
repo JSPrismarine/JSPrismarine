@@ -10,6 +10,7 @@
 
 #include "jsp_native_worldgen.h"
 #include "js_math.h"
+#include "noise.h"
 
 enum {
     OP_CONSTANT = 0,
@@ -38,9 +39,9 @@ enum {
     OP_COUNT = 23
 };
 
-/* The column caches are direct-mapped by the low bits of x and z, as SampleContext's are. */
-#define COLUMN_SIDE 16
-#define COLUMN_SLOTS (COLUMN_SIDE * COLUMN_SIDE)
+/* The columns a column cache holds, direct-mapped by COLUMN_BITS bits of x and as many of z. */
+#define COLUMN_BITS 5
+#define COLUMN_SLOTS (1 << (2 * COLUMN_BITS))
 
 /* An interpolated node's lattice of corner values, direct-mapped by the low bits of each cell index. */
 #define LATTICE_SIDE 16
@@ -56,11 +57,16 @@ typedef struct {
     double corners[8];
 } Lattice;
 
+/* A column's value; an empty slot has a NaN x, which equals no position. */
+typedef struct {
+    double x, z, value;
+} Column;
+
 typedef struct {
     double x, y, z, value;
     int valid;
-    double *column_x, *column_z, *column_value;
-    uint8_t *column_filled;
+    /* A column cache's slots, or NULL in a cache of another kind. */
+    Column *columns;
     /* Allocated on an interpolated node's first sample. */
     Lattice *lattice;
 } Cache;
@@ -70,7 +76,7 @@ typedef struct {
     int32_t *nodes;
     double *constants;
     int32_t *links;
-    double *stacks;
+    const Stack **stacks;
     Cache *caches;
 } Program;
 
@@ -83,6 +89,21 @@ static inline int32_t to_int32(double v) {
     double wrapped = fmod(trunc(v), 4294967296.0);
     if (wrapped < 0) wrapped += 4294967296.0;
     return (int32_t)(uint32_t)wrapped;
+}
+
+/*
+ * The slot of a column. Folding a coordinate's next bits into its low ones spreads the quart
+ * columns, whose low two bits are all 0, over every slot.
+ */
+static inline Column *column_of(const Cache *c, double x, double z) {
+    const int32_t mask = (1 << COLUMN_BITS) - 1, ix = to_int32(x), iz = to_int32(z);
+    const int32_t along_x = (ix ^ (ix >> COLUMN_BITS)) & mask, along_z = (iz ^ (iz >> COLUMN_BITS)) & mask;
+    return &c->columns[along_x | (along_z << COLUMN_BITS)];
+}
+
+/* Whether a point cache holds this position's value. */
+static inline int holds(const Cache *c, double x, double y, double z) {
+    return c->valid && c->x == x && c->y == y && c->z == z;
 }
 
 static double eval(Program *p, int32_t index, double x, double y, double z);
@@ -259,6 +280,73 @@ static double interpolated(Program *p, const int32_t *r, double x, double y, dou
     return F(q0 + F(alpha_z * F(q1 - q0)));
 }
 
+/* The values a node can take at one position. An unbounded range also stands for NaN. */
+typedef struct {
+    double lo, hi;
+} Range;
+
+static const Range UNBOUNDED = {-INFINITY, INFINITY};
+
+/* The range between two ends, unbounded when either is not finite. */
+static inline Range between(double lo, double hi) { return isfinite(lo) && isfinite(hi) ? (Range){lo, hi} : UNBOUNDED; }
+
+/* The range of left + right, or of left * right. The ends round as the evaluation does, and rounding keeps order. */
+static Range sum_range(Range left, Range right) { return between(F(left.lo + right.lo), F(left.hi + right.hi)); }
+static Range product_range(Range left, Range right) {
+    if (!isfinite(left.lo) || !isfinite(right.lo)) return UNBOUNDED;
+    const double a = F(left.lo * right.lo), b = F(left.lo * right.hi), c = F(left.hi * right.lo), d = F(left.hi * right.hi);
+    return between(fmin(fmin(a, b), fmin(c, d)), fmax(fmax(a, b), fmax(c, d)));
+}
+
+/*
+ * The range of a node at one position, for the price of its column caches: old blended noise gives
+ * its bound instead of 40 octaves. It follows what terrain's slopes are made of, and leaves every
+ * other node unbounded.
+ */
+static Range range(Program *p, int32_t index, double x, double y, double z) {
+    const int32_t *r = record(p, index);
+    const double *k = p->constants;
+    switch (r[0]) {
+        case OP_GRADIENT:
+        case OP_CACHE_COLUMN: {
+            const double value = eval(p, index, x, y, z);
+            return between(value, value);
+        }
+        case OP_CACHE_POINT: {
+            const Cache *c = &p->caches[r[2]];
+            return holds(c, x, y, z) ? between(c->value, c->value) : range(p, r[1], x, y, z);
+        }
+        case OP_BLENDED: {
+            const double *m = k + r[4];
+            /* A coordinate that is not finite, or a selector without a bound, can make the blend NaN. */
+            const double reach =
+                (fabs(x) + fabs(z)) * (fabs(m[0]) + fabs(m[2])) + fabs(y) * (fabs(m[1]) + fabs(m[3]));
+            if (!isfinite(reach + stack_bound(p->stacks[r[3]]))) return UNBOUNDED;
+            /* The bounds leave room for the rounding of a blend between the two. */
+            const double bound = fmax(stack_bound(p->stacks[r[1]]), stack_bound(p->stacks[r[2]]));
+            return between(-bound, bound);
+        }
+        case OP_UNARY: {
+            /* half_negative and quarter_negative never fall as their input rises. */
+            if (r[2] != 4 && r[2] != 5) return UNBOUNDED;
+            const Range input = range(p, r[1], x, y, z);
+            return between(unary(r[2], input.lo), unary(r[2], input.hi));
+        }
+        case OP_BINARY:
+            if (r[3] == 0) return sum_range(range(p, r[1], x, y, z), range(p, r[2], x, y, z));
+            if (r[3] == 2) return product_range(range(p, r[1], x, y, z), range(p, r[2], x, y, z));
+            return UNBOUNDED;
+        case OP_BINARY_CONSTANT: {
+            const Range constant = {k[r[2]], k[r[2]]};
+            if (r[3] == 0) return sum_range(range(p, r[1], x, y, z), constant);
+            if (r[3] == 2) return product_range(range(p, r[1], x, y, z), constant);
+            return UNBOUNDED;
+        }
+        default:
+            return UNBOUNDED;
+    }
+}
+
 static double eval(Program *p, int32_t index, double x, double y, double z) {
     const int32_t *r = record(p, index);
     const double *k = p->constants;
@@ -267,7 +355,7 @@ static double eval(Program *p, int32_t index, double x, double y, double z) {
             return k[r[1]];
         case OP_CACHE_POINT: {
             Cache *c = &p->caches[r[2]];
-            if (c->valid && c->x == x && c->y == y && c->z == z) return c->value;
+            if (holds(c, x, y, z)) return c->value;
             double value = eval(p, r[1], x, y, z);
             c->x = x;
             c->y = y;
@@ -278,47 +366,43 @@ static double eval(Program *p, int32_t index, double x, double y, double z) {
         }
         case OP_CACHE_COLUMN: {
             /* A tree that ignores y is sampled at Java's y = 0 slice. */
-            Cache *c = &p->caches[r[2]];
-            int32_t slot = (to_int32(x) & (COLUMN_SIDE - 1)) | ((to_int32(z) & (COLUMN_SIDE - 1)) << 4);
-            if (c->column_filled[slot] && c->column_x[slot] == x && c->column_z[slot] == z) return c->column_value[slot];
-            double value = eval(p, r[1], x, 0, z);
-            c->column_x[slot] = x;
-            c->column_z[slot] = z;
-            c->column_value[slot] = value;
-            c->column_filled[slot] = 1;
+            Column *c = column_of(&p->caches[r[2]], x, z);
+            if (c->x == x && c->z == z) return c->value;
+            const double value = eval(p, r[1], x, 0, z);
+            *c = (Column){x, z, value};
             return value;
         }
         case OP_GRADIENT:
             return gradient(p, r, x, y, z);
         case OP_NOISE: {
-            double stack = p->stacks[r[1]];
+            const Stack *stack = p->stacks[r[1]];
             double xz_scale = k[r[5]], y_scale = k[r[5] + 1];
-            if (r[2] < 0) return jwg_stack_get3(stack, x * xz_scale, y * y_scale, z * xz_scale);
+            if (r[2] < 0) return stack_value(stack, x * xz_scale, y * y_scale, z * xz_scale);
             double shift_x = eval(p, r[2], x, y, z);
             if (r[3] < 0) {
                 double shift_z = eval(p, r[4], x, y, z);
-                return jwg_stack_get3(stack, x * xz_scale + shift_x, y * y_scale, z * xz_scale + shift_z);
+                return stack_value(stack, x * xz_scale + shift_x, y * y_scale, z * xz_scale + shift_z);
             }
             double shift_y = eval(p, r[3], x, y, z);
             double shift_z = eval(p, r[4], x, y, z);
-            return jwg_stack_get3(stack, x * xz_scale + shift_x, y * y_scale + shift_y, z * xz_scale + shift_z);
+            return stack_value(stack, x * xz_scale + shift_x, y * y_scale + shift_y, z * xz_scale + shift_z);
         }
         case OP_SHIFT: {
-            double stack = p->stacks[r[1]];
+            const Stack *stack = p->stacks[r[1]];
             switch (r[2]) {
-                case 0: return F(jwg_stack_get3(stack, x * 0.25, y * 0.25, z * 0.25) * 4);
-                case 1: return F(jwg_stack_get3(stack, x * 0.25, 0, z * 0.25) * 4);
-                default: return F(jwg_stack_get3(stack, z * 0.25, x * 0.25, 0) * 4);
+                case 0: return F(stack_value(stack, x * 0.25, y * 0.25, z * 0.25) * 4);
+                case 1: return F(stack_value(stack, x * 0.25, 0, z * 0.25) * 4);
+                default: return F(stack_value(stack, z * 0.25, x * 0.25, 0) * 4);
             }
         }
         case OP_BLENDED: {
             const double *m = k + r[4];
-            double selector = clampd(F(jwg_stack_get3(p->stacks[r[3]], x * m[2], y * m[3], z * m[2]) + 0.5), 0, 1);
-            double low = jwg_stack_get3(p->stacks[r[1]], x * m[0], y * m[1], z * m[0]);
-            double high = jwg_stack_get3(p->stacks[r[2]], x * m[0], y * m[1], z * m[0]);
-            if (selector == 0) return low;
+            const double selector = clampd(F(stack_value(p->stacks[r[3]], x * m[2], y * m[3], z * m[2]) + 0.5), 0, 1);
+            /* A selector at either end picks one noise alone, so the other is not sampled. */
+            if (selector == 0) return stack_value(p->stacks[r[1]], x * m[0], y * m[1], z * m[0]);
+            const double high = stack_value(p->stacks[r[2]], x * m[0], y * m[1], z * m[0]);
             if (selector == 1) return high;
-            return lerp_f(selector, low, high);
+            return lerp_f(selector, stack_value(p->stacks[r[1]], x * m[0], y * m[1], z * m[0]), high);
         }
         case OP_UNARY:
             return unary(r[2], eval(p, r[1], x, y, z));
@@ -351,8 +435,13 @@ static double eval(Program *p, int32_t index, double x, double y, double z) {
             double step = eval(p, r[3], x, y, z);
             return step == 0 ? value : F(round_integer(r[2], F(value / step)) * step);
         }
-        case OP_CLAMP:
-            return clampd(eval(p, r[1], x, y, z), k[r[2]], k[r[3]]);
+        case OP_CLAMP: {
+            const double min = k[r[2]], max = k[r[3]];
+            const Range input = range(p, r[1], x, y, z);
+            if (input.hi < min) return min;
+            if (input.lo >= min && input.lo > max) return max;
+            return clampd(eval(p, r[1], x, y, z), min, max);
+        }
         case OP_LERP: {
             double weight = eval(p, r[1], x, y, z);
             if (weight == 0) return eval(p, r[2], x, y, z);
@@ -362,8 +451,12 @@ static double eval(Program *p, int32_t index, double x, double y, double z) {
             return lerp_f(weight, first, second);
         }
         case OP_RANGE_CHOICE: {
-            double value = eval(p, r[1], x, y, z);
-            return value >= k[r[2]] && value < k[r[3]] ? eval(p, r[4], x, y, z) : eval(p, r[5], x, y, z);
+            const double min = k[r[2]], max = k[r[3]];
+            const Range input = range(p, r[1], x, y, z);
+            if (input.lo >= min && input.hi < max) return eval(p, r[4], x, y, z);
+            if (input.hi < min || input.lo >= max) return eval(p, r[5], x, y, z);
+            const double value = eval(p, r[1], x, y, z);
+            return eval(p, value >= min && value < max ? r[4] : r[5], x, y, z);
         }
         case OP_INTERVAL_SELECT: {
             double value = eval(p, r[1], x, y, z);
@@ -422,7 +515,7 @@ static int links_ok(const Program *p, int32_t start, int32_t count) {
     }
     return 1;
 }
-static int stack_ok(const Program *p, int32_t v) { return v >= 0 && v < p->stack_count && p->stacks[v] != 0; }
+static int stack_ok(const Program *p, int32_t v) { return v >= 0 && v < p->stack_count && p->stacks[v] != NULL; }
 static int cache_ok(const Program *p, int32_t v) { return v >= 0 && v < p->cache_count; }
 
 /* Checks every record's operands, so a malformed program is refused instead of read out of bounds. */
@@ -478,10 +571,7 @@ static void program_free(Program *p) {
     if (p == NULL) return;
     if (p->caches != NULL) {
         for (int32_t i = 0; i < p->cache_count; i++) {
-            free(p->caches[i].column_x);
-            free(p->caches[i].column_z);
-            free(p->caches[i].column_value);
-            free(p->caches[i].column_filled);
+            free(p->caches[i].columns);
             free(p->caches[i].lattice);
         }
     }
@@ -491,6 +581,19 @@ static void program_free(Program *p) {
     free(p->links);
     free(p->stacks);
     free(p);
+}
+
+/* Gives every column cache its slots, all empty. Returns 0 when memory runs out. */
+static int create_columns(Program *p) {
+    for (int32_t i = 0; i < p->node_count; i++) {
+        const int32_t *r = record(p, i);
+        if (r[0] != OP_CACHE_COLUMN || p->caches[r[2]].columns != NULL) continue;
+        Column *columns = malloc(COLUMN_SLOTS * sizeof(Column));
+        if (columns == NULL) return 0;
+        for (int32_t slot = 0; slot < COLUMN_SLOTS; slot++) columns[slot] = (Column){NAN, NAN, 0};
+        p->caches[r[2]].columns = columns;
+    }
+    return 1;
 }
 
 /* A copy of count elements of size bytes, or NULL; at least one byte, so 0 elements still allocate. */
@@ -522,18 +625,11 @@ double jwg_program_create(
     p->nodes = copy_of(nodes, node_count * JWG_PROGRAM_WORDS, sizeof(int32_t));
     p->constants = copy_of(constants, constant_count, sizeof(double));
     p->links = copy_of(links, link_count, sizeof(int32_t));
-    p->stacks = copy_of(stacks, stack_count, sizeof(double));
+    p->stacks = malloc((stack_count > 0 ? (size_t)stack_count : 1) * sizeof(*p->stacks));
     p->caches = calloc(cache_slots > 0 ? (size_t)cache_slots : 1, sizeof(Cache));
-    int ok = p->nodes != NULL && p->constants != NULL && p->links != NULL && p->stacks != NULL && p->caches != NULL;
-    for (int32_t i = 0; ok && i < cache_slots; i++) {
-        Cache *c = &p->caches[i];
-        c->column_x = malloc(COLUMN_SLOTS * sizeof(double));
-        c->column_z = malloc(COLUMN_SLOTS * sizeof(double));
-        c->column_value = malloc(COLUMN_SLOTS * sizeof(double));
-        c->column_filled = calloc(COLUMN_SLOTS, 1);
-        ok = c->column_x != NULL && c->column_z != NULL && c->column_value != NULL && c->column_filled != NULL;
-    }
-    if (!ok || !validate(p) || (double)(uintptr_t)p >= 9007199254740992.0) {
+    const int ok = p->nodes != NULL && p->constants != NULL && p->links != NULL && p->stacks != NULL && p->caches != NULL;
+    for (int32_t i = 0; ok && i < stack_count; i++) p->stacks[i] = stack_of(stacks[i]);
+    if (!ok || !validate(p) || !create_columns(p) || (double)(uintptr_t)p >= 9007199254740992.0) {
         program_free(p);
         return 0;
     }

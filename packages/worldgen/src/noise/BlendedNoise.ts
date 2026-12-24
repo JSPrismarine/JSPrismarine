@@ -123,10 +123,10 @@ export const createBlendedNoiseSampler = (
             0,
             1
         );
-        const low = minLimitNoise.get3(x * xzMultiplier, y * yMultiplier, z * xzMultiplier);
+        // A selector at either end picks one noise alone, so the other is not sampled.
+        if (selector === 0) return minLimitNoise.get3(x * xzMultiplier, y * yMultiplier, z * xzMultiplier);
         const high = maxLimitNoise.get3(x * xzMultiplier, y * yMultiplier, z * xzMultiplier);
-        if (selector === 0) return low;
         if (selector === 1) return high;
-        return lerpF(selector, low, high);
+        return lerpF(selector, minLimitNoise.get3(x * xzMultiplier, y * yMultiplier, z * xzMultiplier), high);
     };
 };
