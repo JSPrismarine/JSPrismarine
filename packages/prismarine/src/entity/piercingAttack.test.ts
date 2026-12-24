@@ -103,7 +103,7 @@ const stage = () => {
             stub<GameRuleManager>({ getGameRule: () => [true, true], findGameRule: () => undefined }),
         getLoadedChunk: () => null,
         getBlockWriteVersion: () => 0,
-        loadedBlockRuntimeIdAt: () => undefined,
+        loadedBlockStorageAt: () => undefined,
         getTicks: () => 0,
         getDayTime: () => 0,
         getActor: (runtimeId: bigint) => live.actors.actorOf(Number(runtimeId)) ?? null,

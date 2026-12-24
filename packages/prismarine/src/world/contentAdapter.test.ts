@@ -151,6 +151,21 @@ describe('the biome a chunk stores', () => {
         chunk.setBlockRuntimeId(at.x, at.y, at.z, air);
         expect(blocks.runtimeIdAt?.(at)).toBe(air);
     });
+
+    it('reads a runtime id out of a section that did not exist at the last read, and none outside the world', () => {
+        const chunk = new Chunk(0, 0);
+        const { blocks } = groupsOver(chunk, contentWith({}));
+        const at = { x: 3, y: 64, z: 9 };
+        const stone = BlockRuntimeIds.getByName('minecraft:stone');
+
+        expect(blocks.runtimeIdAt?.(at)).toBe(BlockRuntimeIds.getByName('minecraft:air'));
+        chunk.setBlockRuntimeId(at.x, at.y, at.z, stone);
+        expect(blocks.runtimeIdAt?.(at)).toBe(stone);
+
+        expect(blocks.runtimeIdAt?.({ ...at, x: 16 })).toBeUndefined();
+        expect(blocks.runtimeIdAt?.({ ...at, y: chunk.getMinY() - 1 })).toBeUndefined();
+        expect(blocks.runtimeIdAt?.({ ...at, y: chunk.getMaxY() + 1 })).toBeUndefined();
+    });
 });
 
 /**

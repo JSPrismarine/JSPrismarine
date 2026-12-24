@@ -25,6 +25,7 @@ import type {
     MinecartContents,
     SoundOptions,
     WorldActions,
+    WorldBlockState,
     WorldEntity
 } from './world';
 import { DEFAULT_BLOCK_PROPERTIES } from './world';
@@ -291,6 +292,26 @@ export class VoxelDimension implements WorldActions {
         return this.block(position);
     }
 
+    /**
+     * The block state at a position, installed by {@link VoxelDimension.shareStates} and absent
+     * until a test calls it, so every other test runs the rules over {@link VoxelDimension.getBlock}.
+     */
+    public blockStateAt?: (x: number, y: number, z: number) => WorldBlockState | undefined;
+
+    /** Answers {@link WorldActions.blockStateAt} from here on, one object for each state, as a server does. */
+    public shareStates(): void {
+        const shared = new Map<string, WorldBlockState>();
+        this.blockStateAt = (x, y, z) => {
+            const block = this.getBlock({ x, y, z });
+            if (block === undefined) return undefined;
+            const { identifier, states } = block;
+            const key = `${identifier} ${JSON.stringify(states)}`;
+            const known = shared.get(key) ?? { identifier, states };
+            shared.set(key, known);
+            return known;
+        };
+    }
+
     /** Writes a block, which is what a behavior does to the world. */
     public setBlock(position: BlockPosition, identifier: string, states: BlockStates = {}): void {
         this.set(position, identifier, states);
@@ -312,7 +333,7 @@ export class VoxelDimension implements WorldActions {
     public hasBlockTag?: (block: HookBlock, tag: string) => boolean | undefined;
 
     /** The light dampening a test gave a block type, or the vanilla default. */
-    public lightDampeningOf(block: HookBlock): number {
+    public lightDampeningOf(block: WorldBlockState): number {
         return this.lightDampening.get(block.identifier) ?? (block.identifier === AIR ? 0 : DEFAULT_LIGHT_DAMPENING);
     }
 

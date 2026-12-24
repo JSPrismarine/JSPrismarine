@@ -9,7 +9,7 @@ import type { BlockStateValue, HookBlock } from '@jsprismarine/blocks';
 import { bedrockBlockStateToJava } from '@jsprismarine/mapping';
 import type { JavaBlockState } from '@jsprismarine/mapping';
 
-import type { BlockStates, WorldActions } from './world';
+import type { BlockStates, WorldActions, WorldBlockState } from './world';
 
 /**
  * The Java state a block maps to, or undefined when it maps to none. A rule that follows a Java
@@ -20,6 +20,14 @@ export const javaStateOf = (block: Pick<HookBlock, 'identifier' | 'states'>): Ja
     const mapped = bedrockBlockStateToJava(block.identifier, block.states);
     return mapped.kind === 'mapped' ? mapped.java : undefined;
 };
+
+/**
+ * The block state at a position, through {@link WorldActions.blockStateAt} where the host has it.
+ *
+ * @returns Undefined when the position is not loaded.
+ */
+export const blockStateAt = (world: WorldActions, x: number, y: number, z: number): WorldBlockState | undefined =>
+    world.blockStateAt === undefined ? world.getBlock({ x, y, z }) : world.blockStateAt(x, y, z);
 
 /** A state value as a number, with 0 and 1 for a boolean. */
 export const stateNumber = (block: Pick<HookBlock, 'states'>, name: string, fallback = 0): number => {

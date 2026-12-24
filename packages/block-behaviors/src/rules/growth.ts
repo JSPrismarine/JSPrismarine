@@ -8,9 +8,9 @@
  */
 import type { BlockFace, HookBlock } from '@jsprismarine/blocks';
 
-import { offset } from '../geometry';
+import { FACE_STEPS, offset } from '../geometry';
 import { randomInt } from '../random';
-import { bareName, setStates, stateNumber } from '../state';
+import { bareName, blockStateAt, setStates, stateNumber } from '../state';
 import type { WorldActions } from '../world';
 
 /** The last `growth` value a crop reaches. */
@@ -164,6 +164,12 @@ const visited = new Uint16Array(GRID_SPAN ** 3);
 let visitedEpoch = 0;
 
 /**
+ * The leaves the running search reached, in order, as x, y and z offsets from the one it started
+ * at. A search is over before the next one starts, so they all use this.
+ */
+const reached = new Int8Array(3 * GRID_SPAN ** 3);
+
+/**
  * Whether a log near enough to hold a leaf block up is within
  * {@link MAX_LEAF_DISTANCE} of it.
  *
@@ -185,15 +191,17 @@ export const hasNearbyLog = (world: WorldActions, block: HookBlock): boolean => 
     }
     visited[cellOf(0, 0, 0)] = visitedEpoch;
 
-    // Offsets from the leaf, three to a cell, so the search allocates no keys and no positions
-    // beyond the one `getBlock` is handed.
-    let frontier = [0, 0, 0];
+    reached[0] = 0;
+    reached[1] = 0;
+    reached[2] = 0;
+    let head = 0;
+    let tail = 3;
     for (let distance = 1; distance <= MAX_LEAF_DISTANCE; distance += 1) {
-        const next: number[] = [];
-        for (let at = 0; at < frontier.length; at += 3) {
-            const fx = frontier[at]!;
-            const fy = frontier[at + 1]!;
-            const fz = frontier[at + 2]!;
+        // What this round appends is one step further out, and waits for the next round.
+        for (const end = tail; head < end; head += 3) {
+            const fx = reached[head]!;
+            const fy = reached[head + 1]!;
+            const fz = reached[head + 2]!;
             for (let step = 0; step < NEIGHBOR_STEPS.length; step += 3) {
                 const dx = fx + NEIGHBOR_STEPS[step]!;
                 const dy = fy + NEIGHBOR_STEPS[step + 1]!;
@@ -202,14 +210,17 @@ export const hasNearbyLog = (world: WorldActions, block: HookBlock): boolean => 
                 if (visited[cell] === visitedEpoch) continue;
                 visited[cell] = visitedEpoch;
 
-                const neighbor = world.getBlock({ x: x + dx, y: y + dy, z: z + dz });
+                const neighbor = blockStateAt(world, x + dx, y + dy, z + dz);
                 if (neighbor === undefined) return true;
                 const kind = canopyKindOf(neighbor.identifier);
                 if (kind === CanopyKind.Log) return true;
-                if (kind === CanopyKind.Leaves) next.push(dx, dy, dz);
+                if (kind !== CanopyKind.Leaves) continue;
+                reached[tail] = dx;
+                reached[tail + 1] = dy;
+                reached[tail + 2] = dz;
+                tail += 3;
             }
         }
-        frontier = next;
     }
     return false;
 };
@@ -263,8 +274,9 @@ export const GROWING_PLANT_MAX_AGE = 25;
  * @returns True when the plant grew.
  */
 export const growPlantHead = (world: WorldActions, block: HookBlock, plant: GrowingPlantHead): boolean => {
-    const target = offset(block.position, plant.direction);
-    const next = world.getBlock(target);
+    const { x, y, z } = block.position;
+    const step = FACE_STEPS[plant.direction];
+    const next = blockStateAt(world, x + step.x, y + step.y, z + step.z);
     if (next === undefined || plant.isPart(bareName(next.identifier))) return false;
 
     const age = stateNumber(block, plant.ageState);
@@ -272,6 +284,7 @@ export const growPlantHead = (world: WorldActions, block: HookBlock, plant: Grow
     if (world.random() >= plant.chance) return false;
     if (!plant.canGrowInto(bareName(next.identifier))) return false;
 
+    const target = offset(block.position, plant.direction);
     const grown = plant.grownHead(world, block, Math.min(age + 1, GROWING_PLANT_MAX_AGE));
     world.setBlock(target, grown.identifier, grown.states);
     if (plant.holdsWater === true) world.setLiquid?.(target, 'minecraft:water', { liquid_depth: 0 });
