@@ -5,6 +5,26 @@ import { WorldgenErrors } from '@jsprismarine/errors/worldgen';
 const CHUNK_SIZE = 16;
 
 /**
+ * A chunk's blocks by number, which the native surface pass reads and writes without a call for
+ * each block.
+ */
+export interface SurfaceBlocks {
+    /** One slot a block, column by column (x-major) from `minY` up. Writing one writes the chunk. */
+    readonly slots: Uint16Array;
+    /** The state identifier behind each slot in use. */
+    states(): readonly string[];
+    /** The slot that stands for a state, or undefined while the chunk has none for it. */
+    slotOf(state: string): number | undefined;
+    /** Gives a state the slot after the last one in use. */
+    addState(state: string): void;
+    /**
+     * Whether the slot is all that changes when this state takes the place of a solid block. The
+     * pass writes any other state, such as one that holds fluid, through {@link SurfaceChunk.setBlock}.
+     */
+    replacesSolid(state: string): boolean;
+}
+
+/**
  * The chunk the surface pass reads and writes.
  *
  * The terrain core returns block states rather than writing them, so this is the seam between
@@ -31,6 +51,11 @@ export interface SurfaceChunk {
      */
     readColumn?(localX: number, localZ: number, out: string[]): void;
     /**
+     * The chunk's own storage, for the native pass. A chunk without it, or one that answers
+     * undefined because it has to see each write, gets its surface from the TypeScript.
+     */
+    blocks?(): SurfaceBlocks | undefined;
+    /**
      * The y of the highest block in a column that is not air, or `minY - 1` when the column is
      * empty. This is Java's `WORLD_SURFACE_WG` heightmap, frozen at the end of the terrain fill.
      */
@@ -50,7 +75,7 @@ export interface BlockArraySurfaceChunkOptions {
 }
 
 /**
- * A chunk held as 256 arrays of block state identifiers.
+ * A chunk held as one array of numbered block states.
  *
  * It takes a copy of the terrain the chunk sampler produced and computes the surface
  * heightmap once, which is what the surface pass needs and all it needs. Java recomputes the
@@ -67,7 +92,10 @@ export class BlockArraySurfaceChunk implements SurfaceChunk {
     /** @inheritDoc */
     public readonly maxY: number;
 
-    private readonly columns: string[][] = [];
+    private readonly height: number;
+    private readonly slots: Uint16Array;
+    private readonly names: string[] = [];
+    private readonly slotsByName = new Map<string, number>();
     private readonly heights: number[] = [];
 
     public constructor(options: BlockArraySurfaceChunkOptions) {
@@ -75,12 +103,13 @@ export class BlockArraySurfaceChunk implements SurfaceChunk {
         this.chunkZ = options.chunkZ;
         this.minY = options.minY;
 
-        let height = 0;
+        const height = options.column(0, 0).length;
+        this.height = height;
+        this.slots = new Uint16Array(CHUNK_SIZE * CHUNK_SIZE * height);
         for (let localX = 0; localX < CHUNK_SIZE; localX++) {
             for (let localZ = 0; localZ < CHUNK_SIZE; localZ++) {
-                const column = [...options.column(localX, localZ)];
-                if (height === 0) height = column.length;
-                else if (column.length !== height) {
+                const column = options.column(localX, localZ);
+                if (column.length !== height) {
                     throw new WorldgenErrors.SurfaceColumnWrongHeight({
                         localX,
                         localZ,
@@ -88,13 +117,10 @@ export class BlockArraySurfaceChunk implements SurfaceChunk {
                         height
                     });
                 }
-                this.columns[localX * CHUNK_SIZE + localZ] = column;
                 let top = this.minY - 1;
-                for (let index = column.length - 1; index >= 0; index--) {
-                    if (column[index] !== AIR) {
-                        top = this.minY + index;
-                        break;
-                    }
+                for (const [index, state] of column.entries()) {
+                    this.slots[this.indexOf(localX, this.minY + index, localZ)] = this.slotFor(state);
+                    if (state !== AIR) top = this.minY + index;
                 }
                 this.heights[localX * CHUNK_SIZE + localZ] = top;
             }
@@ -105,19 +131,33 @@ export class BlockArraySurfaceChunk implements SurfaceChunk {
     /** @inheritDoc */
     public getBlock(x: number, y: number, z: number): string {
         if (y < this.minY || y > this.maxY) return AIR;
-        return (this.column(x, z)[y - this.minY] ?? AIR) as string;
+        return this.names[this.slots[this.indexOf(x, y, z)]!]!;
     }
 
     /** @inheritDoc */
     public setBlock(x: number, y: number, z: number, state: string): void {
         if (y < this.minY || y > this.maxY) return;
-        this.column(x, z)[y - this.minY] = state;
+        this.slots[this.indexOf(x, y, z)] = this.slotFor(state);
     }
 
     /** @inheritDoc */
     public readColumn(localX: number, localZ: number, out: string[]): void {
-        const column = this.column(localX, localZ);
-        for (let index = 0; index < column.length; index++) out[index] = column[index] as string;
+        const start = this.indexOf(localX, this.minY, localZ);
+        for (let index = 0; index < this.height; index++) out[index] = this.names[this.slots[start + index]!]!;
+    }
+
+    /** @inheritDoc */
+    public blocks(): SurfaceBlocks {
+        return {
+            slots: this.slots,
+            states: () => this.names,
+            slotOf: (state) => this.slotsByName.get(state),
+            addState: (state) => {
+                this.slotFor(state);
+            },
+            // The heights stay as they were primed, so a write changes nothing else.
+            replacesSolid: () => true
+        };
     }
 
     /** @inheritDoc */
@@ -125,7 +165,17 @@ export class BlockArraySurfaceChunk implements SurfaceChunk {
         return this.heights[(localX & 15) * CHUNK_SIZE + (localZ & 15)] as number;
     }
 
-    private column(x: number, z: number): string[] {
-        return this.columns[(x & 15) * CHUNK_SIZE + (z & 15)] as string[];
+    private indexOf(x: number, y: number, z: number): number {
+        return ((x & 15) * CHUNK_SIZE + (z & 15)) * this.height + (y - this.minY);
+    }
+
+    /** The slot of a state, which gets the next one the first time the chunk holds it. */
+    private slotFor(state: string): number {
+        let slot = this.slotsByName.get(state);
+        if (slot === undefined) {
+            slot = this.names.push(state) - 1;
+            this.slotsByName.set(state, slot);
+        }
+        return slot;
     }
 }

@@ -1341,6 +1341,33 @@ export class GenerationRegion {
                 // Java's surface pass marks a block it places that holds fluid for post-processing.
                 if (fluidAt(slot)) this.markForPostProcessing(x, y, z);
             },
+            blocks: () => {
+                // Only a terrain tile lays its blocks out this way. One with tracking, a block entity,
+                // a heightmap or air by another name than slot 0's has to see each write.
+                if (
+                    this.radius !== 0 ||
+                    this.viewWrites !== undefined ||
+                    this.trackingWrites ||
+                    this.blockEntities.size !== 0 ||
+                    this.heightmapCaches.size !== 0 ||
+                    this.isAirByPaletteSlot.includes(true, 1)
+                ) {
+                    return undefined;
+                }
+                this.directTerrainWriting = false;
+                return {
+                    slots: this.states,
+                    states: () => this.palette.map((block) => block.java.name),
+                    slotOf: (state) => this.paletteIndex.get(state),
+                    addState: (state) => {
+                        slotOf(state);
+                    },
+                    replacesSolid: (state) => {
+                        const block = { name: state, properties: {} };
+                        return !this.options.blocks.isAir(block) && this.options.blocks.fluid(block) === 'empty';
+                    }
+                };
+            },
             surfaceHeight: (localX, localZ) => {
                 const column = this.columnIndex(this.chunkX * 16 + localX, this.chunkZ * 16 + localZ);
                 return (this.frozenSurface ?? this.highest)[column]!;

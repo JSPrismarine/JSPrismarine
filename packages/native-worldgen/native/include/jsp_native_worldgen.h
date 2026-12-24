@@ -284,7 +284,7 @@ JWG_EXPORT int32_t jwg_terrain_fill(
     int32_t *report
 );
 
-/* What jwg_surface_chunk writes for a block: a state index, or one of these. */
+/* What a rule gives a block: a state index, or one of these. */
 #define JWG_SURFACE_UNCHANGED -1
 /* The block reached a condition the C does not answer; the TypeScript runs it. */
 #define JWG_SURFACE_FALLBACK -2
@@ -293,9 +293,7 @@ JWG_EXPORT int32_t jwg_terrain_fill(
 #define JWG_SURFACE_BARREN 1
 
 /* Condition records: JWG_SURFACE_CONDITION_DOUBLES doubles, the type first. */
-#define JWG_SURFACE_CONDITION_DOUBLES 8
-/* The record's last double: nonzero for a condition that reads the column alone. */
-#define JWG_SURFACE_CONDITION_PER_COLUMN 7
+#define JWG_SURFACE_CONDITION_DOUBLES 7
 /* [type, biome set offset] */
 #define JWG_SURFACE_BIOME 0
 /* [type, stack handle, min, max, is 3d] */
@@ -331,14 +329,24 @@ JWG_EXPORT int32_t jwg_terrain_fill(
 #define JWG_SURFACE_COLUMN_SECONDARY 5
 
 /* The fields of jwg_surface_chunk's frame. */
-#define JWG_SURFACE_FRAME_FIELDS 18
+#define JWG_SURFACE_FRAME_FIELDS 20
+
+/* A state's record: its slot in the chunk, -1 while the chunk has none for it, and whether the pass
+   may put it in place of a solid block, 0 for a state whose write the caller has to make. */
+#define JWG_SURFACE_STATE_FIELDS 2
+
+/* A block handed back: its index, then its state, or JWG_SURFACE_FALLBACK with the stone depth above
+   and below it and its water height (INT32_MIN for none) in the other fields. */
+#define JWG_SURFACE_HANDED_FIELDS 5
 
 /*
  * Registers a material rule program for the surface pass: ops in MaterialRuleProgram's three-word
  * layout, condition and vein records as above, biome_set_words words of membership bitsets of
- * biome_words words each, state_count block states, the jitter seed's high and low halves, and
+ * biome_words words each, state_count block states, the jitter seed's high and low halves,
+ * empty_state: the state of a placeholder no rule replaces, or -1 where the terrain has none, and
  * floor_is_opening: nonzero when a stone_depth ceiling counts the world's floor as an opening, as
- * 26.3 does, and 0 for 26.4, which stops at the lowest block. Returns its handle, or 0 when an op or record names something that does not exist.
+ * 26.3 does, and 0 for 26.4, which stops at the lowest block. Returns its handle, or 0 when an op or
+ * record names something that does not exist.
  */
 JWG_EXPORT double jwg_surface_create(
     const int32_t *ops,
@@ -353,6 +361,7 @@ JWG_EXPORT double jwg_surface_create(
     int32_t state_count,
     double zoom_hi,
     double zoom_lo,
+    int32_t empty_state,
     int32_t floor_is_opening
 );
 
@@ -360,24 +369,34 @@ JWG_EXPORT double jwg_surface_create(
 JWG_EXPORT void jwg_surface_destroy(double handle);
 
 /*
- * Runs the surface pass over one chunk. frame holds the chunk x and z, min y and height, the biome
- * window (lowest quart x, y, z, then its sizes), and the vein cell window (lowest cell x, y, z, its
- * sizes, then the cell's size across x and z and up y). columns holds 256 column records, x-major;
- * blocks one category a block (0 air, 1 water or lava, 2 anything else), column by column from
- * min y up; biomes the window's biome ids, x-major, then z, then y; verdicts each vein's cells in
- * the same order. Writes each block's result to out in the blocks' layout, and for each fallback
- * block its index, stone depth above and below, and water height (INT32_MIN for none) to
- * fallbacks. Returns how many fallbacks it wrote.
+ * Runs the surface pass over one chunk, in the chunk's own array of block slots.
+ *
+ * frame holds the chunk x and z, min y and height, the biome window (lowest quart x, y, z, then its
+ * sizes), the vein cell window (lowest cell x, y, z, its sizes, then the cell's size across x and z
+ * and up y), the next slot the chunk would give a state, and the highest y that can hold a block.
+ * columns holds 256 column records, x-major. slots holds one slot a block, column by column from
+ * min y up, and categories one byte a slot: 0 air, 1 water or lava, 2 any other block, 3 a block
+ * that only stands for whatever a rule places. states holds a record a state. biomes holds two ints
+ * for each cell of the window, x-major, then z, then y: its biome id, and the lowest row from which
+ * its column has that biome up to it. verdicts holds each vein's cells in the same order. spans is
+ * room for three ints for each block of one column, which only the call uses.
+ *
+ * Writes each block a rule replaces into slots. A state without a slot gets the next one, in the
+ * order the states first occur column by column from min y up, and its record says which. The other
+ * blocks go to handed, a record each, and the call returns their number. Those with a state come in
+ * the order above, and the fallbacks column by column from the top down.
  */
 JWG_EXPORT int32_t jwg_surface_chunk(
     double handle,
     const int32_t *frame,
     const double *columns,
-    const uint8_t *blocks,
+    uint16_t *slots,
+    const uint8_t *categories,
+    int32_t *states,
     const int32_t *biomes,
     const uint8_t *verdicts,
-    int32_t *out,
-    int32_t *fallbacks
+    int32_t *spans,
+    int32_t *handed
 );
 
 #endif
