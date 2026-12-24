@@ -46,12 +46,24 @@ export interface ContentRedstoneUpdateHandlers {
  */
 export const contentRedstoneUpdateHandlers = (options: ContentRedstoneUpdateOptions): ContentRedstoneUpdateHandlers => {
     const { content, world, report } = options;
+    /** Whether any state of a block has a redstone hook. Most blocks have none, and are asked beside every write. */
+    const hooked = new Map<string, boolean>();
+    const mayDispatch = (name: string): boolean => {
+        let known = hooked.get(name);
+        if (known === undefined) {
+            const states = content.blocks.types.get(name)?.states ?? [];
+            known = states.some((state) => state.content.hooks.has('onRedstoneUpdate'));
+            hooked.set(name, known);
+        }
+        return known;
+    };
     const reported = new Set<string>();
     const powerByChunk = new Map<string | number, Map<string | number, number>>();
     const dispatching = new Map<string | number, Set<string | number>>();
 
     return {
         shouldDispatch(at, block) {
+            if (!mayDispatch(block.name)) return false;
             const live = world();
             if (live === undefined) return false;
             const stored = live.loadedBlockAt(at.x, at.y, at.z);

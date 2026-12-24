@@ -11,6 +11,55 @@ import type { Level } from './Level';
 import { contentRedstoneUpdateHandlers } from './redstoneUpdates';
 import type { World } from './World';
 
+/** A block type whose states have a redstone hook where `hooked` says so, one state per entry. */
+const typeWith = (...hooked: readonly boolean[]): BlockType => {
+    const states = hooked.map((has, index) =>
+        stub<BlockState>({
+            content: stub<Type<BlockHooks, keyof BlockFlags>>({
+                hooks: new HookTable<BlockHooks>(
+                    has ? [{ source: 'test', handlers: { onRedstoneUpdate: () => undefined } }] : []
+                )
+            }),
+            values: { lit: index === 1 }
+        })
+    );
+    return stub<BlockType>({ states, state: (values) => states[values?.lit === true ? 1 : 0]! });
+};
+
+describe('asking whether a block hears redstone', () => {
+    it('reads the world only for a block with a hook in some state, and then goes by the state standing there', () => {
+        const types = new Map([
+            ['test:stone', typeWith(false, false)],
+            ['test:lamp', typeWith(false, true)]
+        ]);
+        const standing = { name: 'test:lamp', states: { lit: false } };
+        let reads = 0;
+        const { shouldDispatch } = contentRedstoneUpdateHandlers({
+            content: stub<ServerContent>({ blocks: stub<ServerContentBlocks>({ types }) }),
+            world: () =>
+                stub<World>({
+                    loadedBlockAt: () => {
+                        reads += 1;
+                        return standing;
+                    }
+                }),
+            report: () => {}
+        });
+        const at = { x: 1, y: 64, z: 1 };
+
+        expect(shouldDispatch?.(at, { name: 'test:stone', states: {} })).toBe(false);
+        expect(shouldDispatch?.(at, { name: 'test:unknown', states: {} })).toBe(false);
+        expect(reads).toBe(0);
+
+        expect(shouldDispatch?.(at, { name: 'test:lamp', states: {} })).toBe(false);
+        standing.states.lit = true;
+        expect(shouldDispatch?.(at, { name: 'test:lamp', states: {} })).toBe(true);
+        standing.name = 'test:stone';
+        expect(shouldDispatch?.(at, { name: 'test:lamp', states: {} })).toBe(false);
+        expect(reads).toBe(3);
+    });
+});
+
 describe('redstone cache coordinate keys', () => {
     it('invalidates only the changed position, then clears the chunk on unload', () => {
         const powers: { readonly position: string; readonly power: number }[] = [];

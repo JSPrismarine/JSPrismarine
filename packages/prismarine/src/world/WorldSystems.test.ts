@@ -156,7 +156,7 @@ const worldOf = (loaded: ReadonlyArray<{ x: number; z: number }> = [{ x: 0, z: 0
 
             written.push(to.name);
             blocks.set(key(at.x, at.y, at.z), { name: to.name, states: to.states });
-            if (notifyNeighbors) systems?.updateAround(at, { name: to.name, states: to.states });
+            if (notifyNeighbors) systems?.updateAround(at, to);
         }
     };
 
