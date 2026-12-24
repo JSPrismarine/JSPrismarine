@@ -1,5 +1,5 @@
 {
-    "accessesByName": 65313,
+    "accessesByName": 64302,
     "packages": {
         "packages/addon-tools": {
             "unknown-callee": 24,
@@ -21,7 +21,7 @@
             "lost-track": 1
         },
         "packages/binaryutils": {
-            "unknown-callee": 14,
+            "unknown-callee": 13,
             "unknown-object": 10,
             "lost-track": 9
         },
@@ -36,7 +36,7 @@
             "lost-track": 3
         },
         "packages/brigadier": {
-            "unknown-callee": 41,
+            "unknown-callee": 40,
             "unknown-object": 85,
             "lost-track": 45
         },
@@ -54,9 +54,9 @@
             "lost-track": 33
         },
         "packages/console": {
-            "unknown-callee": 142,
-            "unknown-object": 233,
-            "lost-track": 32
+            "unknown-callee": 138,
+            "unknown-object": 223,
+            "lost-track": 28
         },
         "packages/console-protocol": {
             "unknown-callee": 10,
@@ -69,7 +69,7 @@
         },
         "packages/enchantments": {
             "unknown-callee": 20,
-            "unknown-object": 22,
+            "unknown-object": 21,
             "lost-track": 15
         },
         "packages/engine-systems": {
@@ -79,7 +79,7 @@
         },
         "packages/entities": {
             "unknown-callee": 90,
-            "unknown-object": 163,
+            "unknown-object": 160,
             "lost-track": 27
         },
         "packages/entity-brains": {
@@ -88,16 +88,16 @@
             "lost-track": 58
         },
         "packages/entity-goals": {
-            "unknown-callee": 240,
+            "unknown-callee": 236,
             "unknown-object": 302,
             "lost-track": 129
         },
         "packages/errors": {
-            "unknown-callee": 1269,
-            "unknown-object": 3079
+            "unknown-callee": 1262,
+            "unknown-object": 3066
         },
         "packages/features": {
-            "unknown-callee": 117,
+            "unknown-callee": 116,
             "unknown-object": 98,
             "lost-track": 111
         },
@@ -122,13 +122,13 @@
             "lost-track": 2
         },
         "packages/leveldb": {
-            "unknown-callee": 149,
-            "unknown-object": 324,
-            "lost-track": 19
+            "unknown-callee": 146,
+            "unknown-object": 322,
+            "lost-track": 18
         },
         "packages/lighting": {
-            "unknown-callee": 4,
-            "unknown-object": 40,
+            "unknown-callee": 2,
+            "unknown-object": 33,
             "lost-track": 12
         },
         "packages/logger": {
@@ -147,7 +147,7 @@
             "lost-track": 1
         },
         "packages/mapping": {
-            "unknown-callee": 37,
+            "unknown-callee": 35,
             "unknown-object": 73,
             "lost-track": 6
         },
@@ -200,8 +200,8 @@
             "lost-track": 8
         },
         "packages/predicates": {
-            "unknown-callee": 94,
-            "unknown-object": 53,
+            "unknown-callee": 93,
+            "unknown-object": 52,
             "lost-track": 29
         },
         "packages/prismarine": {
@@ -210,9 +210,9 @@
             "lost-track": 1210
         },
         "packages/protocol": {
-            "unknown-callee": 235,
-            "unknown-object": 580,
-            "lost-track": 57
+            "unknown-callee": 234,
+            "unknown-object": 572,
+            "lost-track": 55
         },
         "packages/raknet": {
             "unknown-callee": 115,
@@ -257,7 +257,7 @@
         "packages/worldgen": {
             "unknown-callee": 151,
             "unknown-object": 364,
-            "lost-track": 152
+            "lost-track": 149
         }
     }
 }
