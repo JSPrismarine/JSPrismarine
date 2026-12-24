@@ -55,6 +55,20 @@ describe("Java's Mth.sin and Mth.cos", () => {
         expect(mthTrig(SINCE_ROUNDED_MTH_TRIG)).toBe(ROUNDING_MTH_TRIG);
     });
 
+    it("keeps the low 16 bits of an angle as Java's long cast does, however large it is", () => {
+        const long = (value: number): bigint =>
+            value >= 2 ** 63 ? 2n ** 63n - 1n : value <= -(2 ** 63) ? -(2n ** 63n) : BigInt(Math.trunc(value));
+        for (const magnitude of [1, 40_000, 1e6, 2 ** 31, 3e10, 1e14, 1e17, 8.8e14, 1e25, Infinity]) {
+            for (const angle of [magnitude, -magnitude, magnitude * 1.37]) {
+                const entry = Number(BigInt.asUintN(16, long(angle * 10430.378350470453)));
+                expect([angle, TRUNCATING_MTH_TRIG.sin(angle)]).toEqual([
+                    angle,
+                    Math.fround(Math.sin(entry / 10430.378350470453))
+                ]);
+            }
+        }
+    });
+
     it('reads a NaN angle as table entry 0, as Java casts it', () => {
         expect(TRUNCATING_MTH_TRIG.sin(Number.NaN)).toBe(0);
         expect(TRUNCATING_MTH_TRIG.cos(Number.NaN)).toBe(0);
