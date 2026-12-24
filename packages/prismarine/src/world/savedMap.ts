@@ -265,7 +265,7 @@ export const biomePreviewColors = (
     isWater: (x: number, z: number) => boolean,
     dataVersion?: number
 ): Uint8Array => {
-    const { sin } = mthTrig(dataVersion);
+    const trig = mthTrig(dataVersion);
     const step = 1 << map.scale;
     // Java's integer division, which rounds toward zero for a center west or north of the origin.
     const left = Math.trunc(map.centerX / step) - 64;
@@ -295,7 +295,7 @@ export const biomePreviewColors = (
                 color = MapColors.color_orange;
                 if (wetNeighbors > 7 && z % 2 === 0) {
                     // Java's int arithmetic: `(int) (sin * 7f)` truncates, and so do `/` and `%`.
-                    const band = Math.trunc((x + Math.trunc(Math.fround(sin(z) * 7))) / 8) % 5;
+                    const band = Math.trunc((x + Math.trunc(Math.fround(trig.sin(z) * 7))) / 8) % 5;
                     if (band === 0 || band === 4) brightness = Brightness.LOW;
                     else if (band === 1 || band === 3) brightness = Brightness.NORMAL;
                     else if (band === 2) brightness = Brightness.HIGH;

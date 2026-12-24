@@ -25,58 +25,70 @@ const COS_OFFSET = 16384;
 export const SINCE_ROUNDED_MTH_TRIG = 5130;
 
 /**
+ * Java's `(int) ((long) value & 65535L)`: the value truncated toward zero, saturating as a `long`
+ * does, then its low 16 bits. A `NaN` truncates to 0. `&` truncates the same way and keeps the low
+ * 32 bits of any value a `long` holds.
+ */
+const tableIndex = (value: number): number => {
+    if (value >= 2 ** 63) return SIN_STEPS - 1;
+    if (value <= -(2 ** 63)) return 0;
+    return value & (SIN_STEPS - 1);
+};
+
+/**
  * Java's `Mth.sin` and `Mth.cos` for one release.
  *
  * @javaSee Mth.sin
  * @javaSee Mth.cos
  */
-export interface MthTrig {
+export class MthTrig {
+    /** Java's sine table, built on first use because most callers never need it. */
+    private entries: Float32Array | undefined;
+
+    /** @internal Read one of the releases' two from {@link mthTrig}. */
+    public constructor(
+        /** Whether this is 26.4's lookup, which {@link SINCE_ROUNDED_MTH_TRIG} describes. */
+        private readonly rounds: boolean
+    ) {}
+
     /**
      * Java's `Mth.sin`: a table lookup, not `Math.sin`.
      *
      * @javaSee Mth.sin
      */
-    readonly sin: (radians: number) => number;
+    public sin(radians: number): number {
+        const table = this.entries ?? this.build();
+        if (!this.rounds) return table[tableIndex(radians * STEPS_PER_RADIAN)]!;
+        return radians >= 0
+            ? table[tableIndex(radians * STEPS_PER_RADIAN + 0.5)]!
+            : -table[tableIndex(-radians * STEPS_PER_RADIAN + 0.5)]!;
+    }
+
     /**
      * Java's `Mth.cos`: the same table read a quarter turn along.
      *
      * @javaSee Mth.cos
      */
-    readonly cos: (radians: number) => number;
-}
+    public cos(radians: number): number {
+        const table = this.entries ?? this.build();
+        return this.rounds
+            ? table[tableIndex(Math.abs(radians) * STEPS_PER_RADIAN + COS_OFFSET + 0.5)]!
+            : table[tableIndex(radians * STEPS_PER_RADIAN + COS_OFFSET)]!;
+    }
 
-/** Java's sine table, built on first use because most callers never need it. */
-const lazyTable = (exactQuarterTurns: boolean): (() => Float32Array) => {
-    let table: Float32Array | undefined;
-    return () => {
-        if (table === undefined) {
-            table = new Float32Array(SIN_STEPS);
-            for (let index = 0; index < SIN_STEPS; index++) table[index] = Math.sin(index / STEPS_PER_RADIAN);
-            if (exactQuarterTurns) {
-                table[0] = 0;
-                table[COS_OFFSET] = 1;
-                table[COS_OFFSET * 2] = 0;
-                table[COS_OFFSET * 3] = -1;
-            }
+    private build(): Float32Array {
+        const table = new Float32Array(SIN_STEPS);
+        for (let index = 0; index < SIN_STEPS; index++) table[index] = Math.sin(index / STEPS_PER_RADIAN);
+        if (this.rounds) {
+            table[0] = 0;
+            table[COS_OFFSET] = 1;
+            table[COS_OFFSET * 2] = 0;
+            table[COS_OFFSET * 3] = -1;
         }
+        this.entries = table;
         return table;
-    };
-};
-
-/**
- * Java's `(int) ((long) value & 65535L)`: the value truncated toward zero, saturating as a `long`
- * does, then its low 16 bits. A `NaN` truncates to 0.
- */
-const tableIndex = (value: number): number => {
-    if (Number.isNaN(value)) return 0;
-    const whole = Math.trunc(value);
-    if (Number.isSafeInteger(whole)) return ((whole % SIN_STEPS) + SIN_STEPS) % SIN_STEPS;
-    const long = whole >= 2 ** 63 ? 2n ** 63n - 1n : whole <= -(2 ** 63) ? -(2n ** 63n) : BigInt(whole);
-    return Number(BigInt.asUintN(16, long));
-};
-
-const truncatingTable = lazyTable(false);
-const roundingTable = lazyTable(true);
+    }
+}
 
 /**
  * 26.3's `Mth.sin` and `Mth.cos`, which truncate the scaled angle.
@@ -84,10 +96,7 @@ const roundingTable = lazyTable(true);
  * @javaSee Mth.sin
  * @javaSee Mth.cos
  */
-export const TRUNCATING_MTH_TRIG: MthTrig = {
-    sin: (radians) => truncatingTable()[tableIndex(radians * STEPS_PER_RADIAN)] ?? 0,
-    cos: (radians) => truncatingTable()[tableIndex(radians * STEPS_PER_RADIAN + COS_OFFSET)] ?? 0
-};
+export const TRUNCATING_MTH_TRIG = new MthTrig(false);
 
 /**
  * 26.4's `Mth.sin` and `Mth.cos`, which round the scaled angle and fold a negative angle onto its
@@ -96,13 +105,7 @@ export const TRUNCATING_MTH_TRIG: MthTrig = {
  * @javaSee Mth.sin
  * @javaSee Mth.cos
  */
-export const ROUNDING_MTH_TRIG: MthTrig = {
-    sin: (radians) =>
-        radians >= 0
-            ? (roundingTable()[tableIndex(radians * STEPS_PER_RADIAN + 0.5)] ?? 0)
-            : -(roundingTable()[tableIndex(-radians * STEPS_PER_RADIAN + 0.5)] ?? 0),
-    cos: (radians) => roundingTable()[tableIndex(Math.abs(radians) * STEPS_PER_RADIAN + COS_OFFSET + 0.5)] ?? 0
-};
+export const ROUNDING_MTH_TRIG = new MthTrig(true);
 
 /**
  * Java's `Mth.sin` and `Mth.cos` as the target release computes them.
