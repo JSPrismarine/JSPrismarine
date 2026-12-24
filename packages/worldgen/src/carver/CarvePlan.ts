@@ -3,7 +3,7 @@ import { ELLIPSOID_FIELDS } from '@jsprismarine/native-worldgen';
 import { floor } from '../math';
 import type { CarverOutput } from './CarvingMask';
 
-/** Ellipsoids a recorder has room for before it grows. A vanilla cave opens about 260. */
+/** Ellipsoids a recorder first makes room for. A vanilla cave opens about 260. */
 const INITIAL_ELLIPSOIDS = 512;
 
 /** How much a canyon's walls narrow at each height, from {@link firstY} up. */
@@ -165,11 +165,17 @@ const carveEllipsoid = (
     }
 };
 
-/** Builds a {@link CarvePlan} as a carver walks. */
+/** Builds a {@link CarvePlan} as a carver walks, and then the next one in the same buffer. */
 export class CarvePlanRecorder {
     private readonly tunnels: PlannedTunnel[] = [];
-    private ellipsoids = new Float64Array(INITIAL_ELLIPSOIDS * ELLIPSOID_FIELDS);
+    private ellipsoids = new Float64Array(0);
     private count = 0;
+
+    /** Starts the next plan, without what a walk that failed may have left. */
+    public start(): void {
+        this.tunnels.length = 0;
+        this.count = 0;
+    }
 
     /** Opens a tunnel, which {@link end} closes after its branches. */
     public begin(thickness: number, floorLevel: number): PlannedTunnel {
@@ -209,10 +215,11 @@ export class CarvePlanRecorder {
         tunnel.end = this.count;
     }
 
-    /** Makes the buffer at least `length` doubles long, and at least doubles it when it has to grow. */
+    /** Makes the buffer at least `length` doubles long. */
     private reserve(length: number): void {
         if (length <= this.ellipsoids.length) return;
-        const grown = new Float64Array(Math.max(length, this.ellipsoids.length * 2));
+        const room = Math.max(length, this.ellipsoids.length * 2, INITIAL_ELLIPSOIDS * ELLIPSOID_FIELDS);
+        const grown = new Float64Array(room);
         grown.set(this.ellipsoids);
         this.ellipsoids = grown;
     }
@@ -229,6 +236,7 @@ export class CarvePlanRecorder {
      *   tunnel's floor level, as a cave's do.
      */
     public finish(widths?: CanyonWidths): CarvePlan {
-        return new CarvePlan(this.ellipsoids.slice(0, this.count * ELLIPSOID_FIELDS), this.tunnels, widths);
+        const ellipsoids = this.ellipsoids.slice(0, this.count * ELLIPSOID_FIELDS);
+        return new CarvePlan(ellipsoids, this.tunnels.slice(), widths);
     }
 }

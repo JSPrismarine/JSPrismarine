@@ -76,8 +76,8 @@ const carveDirectly = (
     return mask;
 };
 
-const record = (tunnels: readonly Tunnel[], widths?: CanyonWidths) => {
-    const plan = new CarvePlanRecorder();
+const record = (tunnels: readonly Tunnel[], widths?: CanyonWidths, plan = new CarvePlanRecorder()) => {
+    plan.start();
     const add = (tunnel: Tunnel): void => {
         const opened = plan.begin(tunnel.thickness, tunnel.floorLevel);
         for (const { x, y, z, horizontalRadius, verticalRadius, remaining } of tunnel.ellipsoids) {
@@ -233,5 +233,15 @@ describe('a recorded carver walk', () => {
         }));
         expect(expectSameInEveryChunk([{ thickness: 1, floorLevel: -1, ellipsoids, branches: [] }])).toBeGreaterThan(3);
         expect(record([]).byteLength).toBe(0);
+    });
+
+    it('records one plan after another, without what an unfinished walk left', () => {
+        const recorder = new CarvePlanRecorder();
+        const caves = [[tunnelFrom(new LegacyRandomSource(8n), 8, 0, 8, 96, 1)], [room(8, 0, 8, 3)]];
+        const plans = caves.map((cave) => record(cave, undefined, recorder));
+        recorder.carve(recorder.begin(2, -1), 8, 40, 8, 9, 9, 1);
+        plans.push(...caves.map((cave) => record(cave, undefined, recorder)));
+
+        expect(plans).toEqual([...caves, ...caves].map((cave) => record(cave)));
     });
 });
