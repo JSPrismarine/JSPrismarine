@@ -166,7 +166,12 @@ import { createStructureTemplateStore } from './javaStructureTemplatePiece';
 import { STRUCTURE_BUILDERS } from './javaStructureTypes';
 import type { TemplateSource } from './javaTemplatePlacement';
 import type { JavaRegistry, JavaWorldgenRegistries } from './javaWorldgenData';
-import { fingerprintWorldgenInput, TerrainProtoCache, terrainProtoCacheKey } from './TerrainProtoCache';
+import {
+    fingerprintWorldgenInput,
+    terrainCacheCount,
+    TerrainProtoCache,
+    terrainProtoCacheKey
+} from './TerrainProtoCache';
 import type { TerrainProtoCacheOptions } from './TerrainProtoCache';
 import type { SharedTerrainTileStore } from './SharedTerrainTileStore';
 import { shareRegistryBundle } from './registryBundle';
@@ -255,6 +260,8 @@ export interface DataDrivenGeneratorOptions {
     readonly sharedTerrainRegistryFingerprint?: string;
     /** @internal Optional counter for measuring terrain tile builds across workers. */
     readonly terrainTileBuildStats?: SharedArrayBuffer;
+    /** @internal Where a pool's workers count the persistent cache's bytes; see {@link TerrainProtoCacheOptions.held}. */
+    readonly terrainCacheHeld?: SharedArrayBuffer;
     /**
      * How many chunks of one world are built at once.
      *
@@ -480,13 +487,6 @@ export const isPersistentTerrainCacheRequest = (value: unknown): value is Persis
     typeof value.maxBytes === 'number' &&
     'key' in value &&
     typeof value.key === 'string';
-
-/**
- * Writes between directory scans for a worker's view of the persistent cache. Every worker counts
- * only its own writes between scans, so this bounds how far eight of them can run past the budget
- * together, to about 32 records each, and the scans run on the workers.
- */
-const WORKER_CACHE_WRITES_PER_SCAN = 32;
 
 /**
  * The dimension as a chunk task carries it: the bounds every chunk takes and the two ids the
@@ -1225,7 +1225,8 @@ export class DataDrivenGenerator implements Generator {
             ...(sharedClimateParameters === undefined ? {} : { sharedClimateParameters }),
             carve: this.options.carve !== false,
             structures: this.options.structures !== false,
-            javaTemplates: stages.javaTemplates === true
+            javaTemplates: stages.javaTemplates === true,
+            ...this.terrainCacheSetup()
         } satisfies ChunkPipelineSetup;
         if (stages.host !== 'process') return new GenerationPool({ ...where, setup });
 
@@ -1336,9 +1337,16 @@ export class DataDrivenGenerator implements Generator {
             setup: {
                 registryBundle: shareRegistryBundle(registries),
                 ...(sharedClimateParameters === undefined ? {} : { sharedClimateParameters }),
-                carve: this.options.carve !== false
+                carve: this.options.carve !== false,
+                ...this.terrainCacheSetup()
             } satisfies TerrainPipelineSetup
         });
+    }
+
+    /** What a pool's setup carries for the workers that write the persistent terrain cache, if there is one. */
+    private terrainCacheSetup(): { terrainCacheHeld?: SharedArrayBuffer } {
+        if (this.options.persistentProtoCache === undefined) return {};
+        return { terrainCacheHeld: terrainCacheCount() };
     }
 
     /**
@@ -1912,7 +1920,7 @@ export class DataDrivenGenerator implements Generator {
             cache = new TerrainProtoCache({
                 directory: request.directory,
                 maxBytes: request.maxBytes,
-                writesPerScan: WORKER_CACHE_WRITES_PER_SCAN
+                ...(this.options.terrainCacheHeld === undefined ? {} : { held: this.options.terrainCacheHeld })
             });
             this.workerTerrainCaches.set(request.directory, cache);
         }

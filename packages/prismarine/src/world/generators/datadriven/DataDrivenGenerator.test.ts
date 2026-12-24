@@ -10,7 +10,7 @@
  * pnpm --filter @jsprismarine/prismarine exec vitest run src/world/generators
  * ```
  */
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GenerationPool } from '@jsprismarine/chunkgen';
@@ -23,11 +23,16 @@ import type Chunk from '../../chunk/Chunk';
 import { PLAINS_BIOME } from '../../chunk/ChunkBiomes';
 import { dimensionByName, Dimensions } from '../../DimensionType';
 import { GenerationStopped } from '../../Generator';
-import { DataDrivenGenerator, defaultChunkPipeline } from './DataDrivenGenerator';
+import type { ChunkPipelineSetup } from './chunkPipeline';
+import { createGenerationPipeline } from './chunkPipeline';
+import { DataDrivenGenerator, defaultChunkPipeline, pipelineDimensionOf } from './DataDrivenGenerator';
+import type { TerrainTaskInput } from './DataDrivenGenerator';
 import { bedrockBiomeIdOf } from './javaTranslation';
 import { findJavaWorldgenSources } from './javaWorldgenSources';
 import { loadJavaWorldgenRegistries } from './javaWorldgenData';
 import type { JavaWorldgenRegistries } from './javaWorldgenData';
+import { shareRegistryBundle } from './registryBundle';
+import { terrainCacheCount, terrainProtoCacheKey } from './TerrainProtoCache';
 import { ChunkCompletionQueue } from '../../ChunkCompletionQueue';
 import type { WorldSystemsView } from '../../WorldSystems';
 import { WorldSystems } from '../../WorldSystems';
@@ -156,6 +161,39 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
                 expect(here.built).toEqual([]);
                 expect(here.column).toEqual(written.column);
             });
+        });
+
+        it("adds what each of a pool's workers writes to one count of the directory", async () => {
+            const directory = mkdtempSync(join(root, 'counted-'));
+            const terrainCacheHeld = terrainCacheCount();
+            const setup = {
+                registryBundle: shareRegistryBundle(registries),
+                javaTemplates: false,
+                terrainCacheHeld
+            } satisfies ChunkPipelineSetup;
+
+            for (const chunkX of [0, 1]) {
+                const worker = createGenerationPipeline(setup);
+                await worker.run({
+                    status: 'terrain',
+                    chunkX,
+                    chunkZ: 0,
+                    dimension: 0,
+                    input: {
+                        seed: String(SEED),
+                        noiseSettings: 'minecraft:overworld',
+                        biomeSource: { type: 'minecraft:multi_noise', preset: 'minecraft:overworld' },
+                        dimension: pipelineDimensionOf(Dimensions.Overworld),
+                        beard: [],
+                        junctions: [],
+                        persistentCache: { directory, maxBytes: 64 * 1024 * 1024, key: terrainProtoCacheKey(chunkX) }
+                    } satisfies TerrainTaskInput
+                });
+            }
+
+            const records = readdirSync(directory).map((name) => statSync(join(directory, name)).size);
+            expect(records).toHaveLength(2);
+            expect(new BigInt64Array(terrainCacheHeld)[0]).toBe(BigInt(records[0]! + records[1]!));
         });
 
         it("caches a tile in every dimension of Java's normal preset", async () => {
