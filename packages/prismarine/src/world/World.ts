@@ -2514,8 +2514,12 @@ export class World implements Service {
         // out of the final retained form and pack each section before it enters the loaded world.
         this.measured('chunk-register', () => {
             chunk.packBlockStorage();
+            // One that replaces a chunk in memory takes its place in the load order, so the list that
+            // puts a chunk that loads at the end is read again.
+            if (this.chunks.has(index)) this.simulationChunksCache = undefined;
             this.chunks.set(index, chunk);
             this.loadedChunksRevision++;
+            this.followSimulationChunks(chunk, 'loaded');
             // A block read in the chunk now answers its blocks rather than nothing.
             this.blockWriteVersion = World.nextBlockWriteVersion++;
             this.getPlayerChunkRefCounts().chunkLoaded(chunk);
@@ -4407,6 +4411,29 @@ export class World implements Service {
     }
 
     /**
+     * Keeps {@link simulationChunks} as a chunk loads or leaves while no player's coverage changes.
+     * One that loads goes to the end, where the loaded map has it too, and one that leaves from
+     * outside the simulated area was not listed. Anything else has the list read again.
+     */
+    private followSimulationChunks(chunk: Chunk, change: 'loaded' | 'left'): void {
+        const cached = this.simulationChunksCache;
+        const playerChunkRefCounts = this.getPlayerChunkRefCounts();
+        if (
+            cached?.loadedRevision !== this.loadedChunksRevision - 1 ||
+            cached.coverageRevision !== playerChunkRefCounts.getRevision()
+        )
+            return;
+
+        const simulated = playerChunkRefCounts.simulates(chunk.getX(), chunk.getZ());
+        if (simulated && change === 'left') return;
+        this.simulationChunksCache = {
+            ...cached,
+            loadedRevision: this.loadedChunksRevision,
+            chunks: simulated ? [...cached.chunks, chunk] : cached.chunks
+        };
+    }
+
+    /**
      * The simulated chunks that hold a block entity of a kind, in the order {@link simulationChunks}
      * lists them; see {@link TickableChunkIndex.holding}.
      */
@@ -5289,6 +5316,7 @@ export class World implements Service {
         this.changes.chunkLeft(chunk.getX(), chunk.getZ());
         this.chunks.delete(index);
         this.loadedChunksRevision++;
+        this.followSimulationChunks(chunk, 'left');
         // A block read in the chunk now answers nothing, which a cache keyed on the version notices.
         this.blockWriteVersion = World.nextBlockWriteVersion++;
         this.getPlayerChunkRefCounts().chunkUnloaded(chunk);
