@@ -448,7 +448,8 @@ export default class BlockStorage implements ReadonlyBlockStorage {
      */
     public getPaletteIndexAtIndex(index: number): number {
         if (this.packedWords === undefined) return this.blocks[index]!;
-        return paletteIndexAt(this.packedWords, this.packedBitsPerBlock, index);
+        // Both are integers, which compiled code does not know and would box each for the call.
+        return paletteIndexAt(this.packedWords, this.packedBitsPerBlock | 0, index | 0);
     }
 
     /**

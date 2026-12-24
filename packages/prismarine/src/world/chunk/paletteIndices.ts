@@ -37,18 +37,28 @@ export const bitsForPaletteSize = (paletteSize: number): number => {
 export const INDICES_PER_WORD = Uint8Array.from({ length: 17 }, (_, bits) => (bits === 0 ? 0 : Math.floor(32 / bits)));
 /** The mask of one index at each width, read from a table for the same reason. */
 export const INDEX_MASK = Uint32Array.from({ length: 17 }, (_, bits) => (1 << bits) - 1);
+/**
+ * What a block's index is multiplied by, before a shift right by 16, to find its word at each
+ * width: 65536 over the indices in a word, rounded up. It takes the place of a division.
+ */
+const WORD_FACTOR = Uint16Array.from(INDICES_PER_WORD, (perWord) => (perWord === 0 ? 0 : Math.ceil(65536 / perWord)));
 
 /**
  * The palette index of one block in packed words.
+ *
+ * Most block reads end here, so every value is made an integer first. Where compiled code cannot
+ * tell that a value is one, it calls a helper for each operator.
  * @param words - The packed words.
  * @param bitsPerBlock - Their width; a width of 0 holds index 0 everywhere.
  * @param index - The block's XZY linear index.
  */
-export const paletteIndexAt = (words: ArrayLike<number>, bitsPerBlock: number, index: number): number => {
-    if (bitsPerBlock === 0) return 0;
-    const perWord = INDICES_PER_WORD[bitsPerBlock]!;
-    const wordIndex = (index / perWord) | 0;
-    return (words[wordIndex]! >>> ((index - wordIndex * perWord) * bitsPerBlock)) & INDEX_MASK[bitsPerBlock]!;
+export const paletteIndexAt = (words: Uint32Array, bitsPerBlock: number, index: number): number => {
+    const bits = bitsPerBlock | 0;
+    if (bits === 0) return 0;
+    const block = index | 0;
+    const word = Math.imul(block, WORD_FACTOR[bits]! | 0) >> 16;
+    const slot = (block - Math.imul(word, INDICES_PER_WORD[bits]! | 0)) | 0;
+    return ((words[word]! | 0) >> Math.imul(slot, bits)) & (INDEX_MASK[bits]! | 0);
 };
 
 /** How many words hold a section's indices at a width, the last of them part full at 3, 5 and 6 bits. */
