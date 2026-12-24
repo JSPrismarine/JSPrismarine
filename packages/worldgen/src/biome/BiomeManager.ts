@@ -163,11 +163,6 @@ export class BiomeManager {
         return (block - 2) >> 2;
     }
 
-    /** The biome of one cell, which {@link getBiome} picks among after its jitter. */
-    public cellBiome(quartX: number, quartY: number, quartZ: number): string {
-        return this.resolver(quartX, quartY, quartZ);
-    }
-
     /** Returns the biome identifier at one block position. */
     public getBiome(x: number, y: number, z: number): string {
         const absX = x - 2;

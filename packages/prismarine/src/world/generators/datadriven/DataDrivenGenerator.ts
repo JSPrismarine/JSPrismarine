@@ -78,8 +78,7 @@ import {
     parseBiomeSource,
     parseCarver
 } from '@jsprismarine/worldgen';
-import { createBiomeCellMemo } from '@jsprismarine/worldgen/biome/BiomeSource';
-import type { BiomeCellMemo } from '@jsprismarine/worldgen/biome/BiomeSource';
+import { BiomeColumns } from '@jsprismarine/worldgen/biome/BiomeColumns';
 
 import { UNKNOWN_RUNTIME_ID } from '@jsprismarine/protocol';
 import { BlockRuntimeIds } from '../../../block/state/BlockRuntimeIds';
@@ -627,8 +626,8 @@ interface SeededPipeline {
     readonly biomes: BiomeManager;
     /** The per-cell biome lookup every stage shares, so a cell is resolved once per world. */
     readonly biomeCells: BiomeResolver;
-    /** The memory behind {@link biomeCells}, which an adopted tile's sampled cells are written into. */
-    readonly biomeCellMemo: BiomeCellMemo;
+    /** The table behind {@link biomeCells}, which an adopted tile's sampled cells are written into. */
+    readonly biomeColumns: BiomeColumns;
     readonly possibleBiomes: ReadonlySet<string>;
     /** Every placed feature the dimension can run, indexed by decoration step then by index. */
     readonly featuresByStep: readonly StepFeatures[];
@@ -833,6 +832,9 @@ const BLOCKS_PER_SUBCHUNK = 4096;
 
 /** How many 4 by 4 by 4 biome cells one sub chunk holds. */
 const BIOME_CELLS_PER_SUBCHUNK = 64;
+
+/** How many biome columns a blended chunk's table holds along each side; its surface pass reads six. */
+const BLENDED_COLUMNS_SIDE = 8;
 
 /**
  * How many chunks of one world the generator builds at once by default.
@@ -1788,7 +1790,7 @@ export class DataDrivenGenerator implements Generator {
         const staged = await pipeline.scheduler.generate(cx, cz, 'full');
         const region = this.mergedHere(cx, cz, staged, pipeline);
 
-        region.setBiomeSections(this.packBiomeSections(cx, cz, pipeline));
+        region.setBiomeSections(this.packBiomeSections(this.sampleBiomeCells(cx, cz, pipeline.biomeColumns), pipeline));
         if (this.light.get(pipeline.dimension.id) === undefined) return region.transfer();
 
         const sections = buildBedrockSections(this.sectionsInput(region, pipeline));
@@ -1909,7 +1911,9 @@ export class DataDrivenGenerator implements Generator {
      */
     private withBiomesForTransfer(region: GenerationRegion, cx: number, cz: number, pipeline: SeededPipeline): void {
         if (region.biomeSection(0) !== undefined) return;
-        if (region.biomeCells() === undefined) region.setBiomeCells(this.sampleBiomeCells(cx, cz, pipeline));
+        if (region.biomeCells() === undefined) {
+            region.setBiomeCells(this.sampleBiomeCells(cx, cz, pipeline.biomeColumns));
+        }
     }
 
     /** This thread's view of a persistent cache directory a task named, made on first use. */
@@ -2258,27 +2262,19 @@ export class DataDrivenGenerator implements Generator {
         return region;
     }
 
-    /** Samples the Java biome of each of a chunk's cells, in {@link RegionBiomeCells} order. */
-    private sampleBiomeCells(cx: number, cz: number, pipeline: SeededPipeline): RegionBiomeCells {
-        const minQuartY = pipeline.dimension.minY >> 2;
-        const quartHeight = pipeline.dimension.height >> 2;
-        const indices = new Uint16Array(quartHeight * 16);
-        const palette: string[] = [];
-        const slots = new Map<string, number>();
-        for (let cellY = 0; cellY < quartHeight; cellY++) {
-            for (let cellX = 0; cellX < 4; cellX++) {
-                for (let cellZ = 0; cellZ < 4; cellZ++) {
-                    const biome = pipeline.biomeCells(cx * 4 + cellX, minQuartY + cellY, cz * 4 + cellZ);
-                    let slot = slots.get(biome);
-                    if (slot === undefined) {
-                        slot = palette.length;
-                        palette.push(biome);
-                        slots.set(biome, slot);
-                    }
-                    indices[cellY * 16 + cellX * 4 + cellZ] = slot;
-                }
-            }
-        }
+    /**
+     * The columns a resolver's cells are read through. Blended cells depend on the save, so they get
+     * a table of their own and stay out of the one every other tile reads.
+     */
+    private columnsOf(biomeCells: BiomeResolver, pipeline: SeededPipeline): BiomeColumns {
+        if (biomeCells === pipeline.biomeCells) return pipeline.biomeColumns;
+        const { minY, height } = pipeline.dimension;
+        return new BiomeColumns({ resolver: biomeCells, minY, height, side: BLENDED_COLUMNS_SIDE });
+    }
+
+    /** The Java biome of each of a chunk's cells, in {@link RegionBiomeCells} order. */
+    private sampleBiomeCells(cx: number, cz: number, columns: BiomeColumns): RegionBiomeCells {
+        const { palette, indices } = columns.chunkCells(cx, cz);
         return { palette, indices: indices.buffer };
     }
 
@@ -2306,37 +2302,10 @@ export class DataDrivenGenerator implements Generator {
         };
     }
 
-    /** Writes a tile's sampled biome cells into the pipeline's biome memory. */
+    /** Writes a tile's sampled biome cells into the pipeline's table. */
     private rememberBiomeCells(cx: number, cz: number, cells: RegionBiomeCells, pipeline: SeededPipeline): void {
-        const minQuartY = pipeline.dimension.minY >> 2;
-        const indices = new Uint16Array(cells.indices);
-        for (let cell = 0; cell < indices.length; cell++) {
-            const biome = cells.palette[indices[cell]!];
-            // `setBiomeCells` checked every index against the palette when the region adopted them.
-            if (biome === undefined) continue;
-            pipeline.biomeCellMemo.remember(
-                cx * 4 + ((cell >> 2) & 3),
-                minQuartY + (cell >> 4),
-                cz * 4 + (cell & 3),
-                biome
-            );
-        }
-    }
-
-    /**
-     * Answers a chunk's own cells from the cells its tile carries. Only cells of that chunk may be
-     * asked for; the index is the one {@link RegionBiomeCells} documents.
-     */
-    private cellResolver(cells: RegionBiomeCells, pipeline: SeededPipeline): BiomeResolver {
-        const minQuartY = pipeline.dimension.minY >> 2;
-        const indices = new Uint16Array(cells.indices);
-        return (quartX, quartY, quartZ) => {
-            const biome = cells.palette[indices[(quartY - minQuartY) * 16 + (quartX & 3) * 4 + (quartZ & 3)] ?? -1];
-            if (biome === undefined) {
-                throw new PrismarineGenerationErrors.MissingCellBiome({ quartX, quartY, quartZ });
-            }
-            return biome;
-        };
+        // `setBiomeCells` checked every index against the palette when the region adopted them.
+        pipeline.biomeColumns.remember(cx, cz, { palette: cells.palette, indices: new Uint16Array(cells.indices) });
     }
 
     /**
@@ -2400,7 +2369,7 @@ export class DataDrivenGenerator implements Generator {
                     // A blended tile holds blended biomes the sampled cells would contradict.
                     generated.biomeSection(0) === undefined
                 ) {
-                    generated.setBiomeCells(this.sampleBiomeCells(chunk.chunkX, chunk.chunkZ, pipeline));
+                    generated.setBiomeCells(this.sampleBiomeCells(chunk.chunkX, chunk.chunkZ, pipeline.biomeColumns));
                 }
                 return generated;
             };
@@ -3090,13 +3059,11 @@ export class DataDrivenGenerator implements Generator {
         blender.install(sampler.context);
         // And the chunk's biomes come from `Blender.getBiomeResolver`, which the surface pass
         // then reads through the chunk's own palette.
-        const blendedCells = blendedBiomeCells(blending, pipeline.biomeCells);
-        const biomes =
-            blendedCells === pipeline.biomeCells
-                ? pipeline.biomes
-                : new BiomeManager(blendedCells, pipeline.biomes.zoomSeed);
-        if (blendedCells !== pipeline.biomeCells) {
-            region.setBiomeSections(this.packBiomeSections(cx, cz, pipeline, blendedCells));
+        const biomeColumns = this.columnsOf(blendedBiomeCells(blending, pipeline.biomeCells), pipeline);
+        const isBlended = biomeColumns !== pipeline.biomeColumns;
+        const biomes = isBlended ? new BiomeManager(biomeColumns.resolve, pipeline.biomes.zoomSeed) : pipeline.biomes;
+        if (isBlended) {
+            region.setBiomeSections(this.packBiomeSections(this.sampleBiomeCells(cx, cz, biomeColumns), pipeline));
         }
         const terrain = sampler.fillTerrain(region.minY, region.maxY - region.minY + 1);
         if (terrain === undefined) {
@@ -3112,8 +3079,8 @@ export class DataDrivenGenerator implements Generator {
         // The tile carries its cells anyway, and sampled first they also answer the surface pass's
         // biome conditions for the blocks that read no cell outside them.
         let localBiomes: LocalBiomes | undefined;
-        if (blendedCells === pipeline.biomeCells) {
-            const cells = region.biomeCells() ?? this.sampleBiomeCells(cx, cz, pipeline);
+        if (!isBlended) {
+            const cells = region.biomeCells() ?? this.sampleBiomeCells(cx, cz, biomeColumns);
             region.setBiomeCells(cells);
             localBiomes = this.ownCellsReach(cx, cz, pipeline, cells);
         }
@@ -3121,7 +3088,7 @@ export class DataDrivenGenerator implements Generator {
             chunk: region.surfaceChunk(),
             rule: pipeline.materialRule,
             biomeAt: (x, y, z) => biomes.getBiome(x, y, z),
-            biomeCellAt: (quartX, quartY, quartZ) => biomes.cellBiome(quartX, quartY, quartZ),
+            biomeColumns,
             biomeZoomSeed: biomes.zoomSeed,
             biomeClimate: pipeline.climateOf,
             sampleContext: sampler.context,
@@ -3459,8 +3426,8 @@ export class DataDrivenGenerator implements Generator {
      * Keeps each tile's biome palette from the cells it carries, which are every cell of its chunk
      * sampled from the same source {@link chunkBiomes} reads.
      *
-     * Read one cell at a time instead, the nine chunks cost a decoration pass 13824 memo lookups,
-     * and the cells the direct-mapped memo had lost to collisions over a thousand climate searches.
+     * Read from {@link SeededPipeline.biomeColumns} instead, the nine chunks cost a decoration pass
+     * 144 columns, and a climate search for each one the table had lost to another chunk's.
      */
     private rememberChunkBiomes(
         cx: number,
@@ -3497,17 +3464,7 @@ export class DataDrivenGenerator implements Generator {
             return cached;
         }
 
-        const biomes = new Set<string>();
-        const bottom = pipeline.dimension.minY >> 2;
-        const top = (pipeline.dimension.minY + pipeline.dimension.height - 1) >> 2;
-        for (let quartX = cx * 4; quartX < cx * 4 + 4; quartX++) {
-            for (let quartZ = cz * 4; quartZ < cz * 4 + 4; quartZ++) {
-                for (let quartY = bottom; quartY <= top; quartY++) {
-                    biomes.add(biomeCells(quartX, quartY, quartZ));
-                }
-            }
-        }
-
+        const biomes = new Set(this.columnsOf(biomeCells, pipeline).chunkCells(cx, cz).palette);
         if (blended) return biomes;
         pipeline.chunkBiomes.set(key, biomes);
         this.trimCache(pipeline.chunkBiomes);
@@ -3856,66 +3813,32 @@ export class DataDrivenGenerator implements Generator {
         }
     }
 
-    /** Samples and packs the Bedrock IDs for one chunk's biome sections. */
-    private packBiomeSections(
-        cx: number,
-        cz: number,
-        pipeline: SeededPipeline,
-        biomeCells: BiomeResolver = pipeline.biomeCells
-    ): PackedBiomeSections {
+    /** Packs one chunk's biome cells into the Bedrock ids of its sections. */
+    private packBiomeSections(cells: RegionBiomeCells, pipeline: SeededPipeline): PackedBiomeSections {
+        const indices = new Uint16Array(cells.indices);
+        const bedrockIds = Uint16Array.from(cells.palette, bedrockBiomeIdOf);
         const sections = subChunkCount(pipeline.dimension);
-        const sampled = new Uint16Array(sections * BIOME_CELLS_PER_SUBCHUNK);
-        const uniform = new Uint8Array(sections);
         const offsets = new Uint32Array(sections + 1);
-        let packedLength = 0;
-
+        // Cells come by y first, so a section's cells are one run of the indices.
         for (let section = 0; section < sections; section++) {
-            const sectionMinY = pipeline.dimension.minY + section * 16;
-            const sectionStart = section * BIOME_CELLS_PER_SUBCHUNK;
-            let first: number | undefined;
-            let isUniform = true;
-
-            for (let cellX = 0; cellX < 4; cellX++) {
-                for (let cellZ = 0; cellZ < 4; cellZ++) {
-                    for (let cellY = 0; cellY < 4; cellY++) {
-                        const id = bedrockBiomeIdOf(
-                            biomeCells(
-                                (cx * 16 + cellX * 4) >> 2,
-                                (sectionMinY + cellY * 4) >> 2,
-                                (cz * 16 + cellZ * 4) >> 2
-                            )
-                        );
-                        const cell = sectionStart + (cellX * 4 + cellZ) * 4 + cellY;
-                        sampled[cell] = id;
-                        if (first === undefined) first = id;
-                        else if (id !== first) isUniform = false;
-                    }
-                }
-            }
-
-            offsets[section] = packedLength;
-            uniform[section] = isUniform ? 1 : 0;
-            packedLength += isUniform ? 1 : BLOCKS_PER_SUBCHUNK;
+            const start = section * BIOME_CELLS_PER_SUBCHUNK;
+            const first = bedrockIds[indices[start]!]!;
+            let cell = 1;
+            while (cell < BIOME_CELLS_PER_SUBCHUNK && bedrockIds[indices[start + cell]!] === first) cell++;
+            offsets[section + 1] = offsets[section]! + (cell === BIOME_CELLS_PER_SUBCHUNK ? 1 : BLOCKS_PER_SUBCHUNK);
         }
-        offsets[sections] = packedLength;
 
-        const ids = new Uint16Array(packedLength);
+        const ids = new Uint16Array(offsets[sections]!);
         for (let section = 0; section < sections; section++) {
-            const start = offsets[section]!;
             const cellStart = section * BIOME_CELLS_PER_SUBCHUNK;
-            if (uniform[section] === 1) {
-                ids[start] = sampled[cellStart]!;
-                continue;
-            }
-
-            for (let localX = 0; localX < 16; localX++) {
-                for (let localZ = 0; localZ < 16; localZ++) {
-                    const cell = cellStart + ((localX >> 2) * 4 + (localZ >> 2)) * 4;
-                    const target = start + (localX << 8) + (localZ << 4);
-                    for (let localY = 0; localY < 16; localY++) {
-                        ids[target + localY] = sampled[cell + (localY >> 2)]!;
-                    }
-                }
+            const start = offsets[section]!;
+            const length = offsets[section + 1]! - start;
+            // A uniform section is its one id, which is the first cell's.
+            for (let block = 0; block < length; block++) {
+                const cellX = block >> 10;
+                const cellY = (block >> 2) & 3;
+                const cellZ = (block >> 6) & 3;
+                ids[start + block] = bedrockIds[indices[cellStart + cellY * 16 + cellX * 4 + cellZ]!]!;
             }
         }
 
@@ -3944,7 +3867,7 @@ export class DataDrivenGenerator implements Generator {
      *
      * A blended tile and a chunk a worker built whole hold their sections. Any other tile carries
      * the cells its terrain pass sampled, and packing reads those: going back to the biome source
-     * would search the climate tree again for every cell the memo has evicted since.
+     * would search the climate tree again for every column the table has evicted since.
      */
     private biomesOf(
         cx: number,
@@ -3952,15 +3875,12 @@ export class DataDrivenGenerator implements Generator {
         tile: GenerationRegion,
         pipeline: SeededPipeline
     ): MergedChunkParts['biomes'] {
-        const cells = tile.biomeCells();
         const packed =
             tile.biomeSection(0) !== undefined
                 ? undefined
                 : this.packBiomeSections(
-                      cx,
-                      cz,
-                      pipeline,
-                      cells === undefined ? pipeline.biomeCells : this.cellResolver(cells, pipeline)
+                      tile.biomeCells() ?? this.sampleBiomeCells(cx, cz, pipeline.biomeColumns),
+                      pipeline
                   );
 
         return Array.from({ length: subChunkCount(pipeline.dimension) }, (_, section) => {
@@ -4065,9 +3985,17 @@ export class DataDrivenGenerator implements Generator {
         const climateOf = this.climateLookup();
 
         const biomeSource = this.biomeSourceFor(key);
-        const possibleBiomes = new Set(biomeSource.possibleBiomes());
-        const biomeCellMemo = createBiomeCellMemo(biomeSource.resolver(createClimateSampler(randomState)));
-        const resolver = biomeCellMemo.resolve;
+        const biomeNames = biomeSource.possibleBiomes();
+        const possibleBiomes = new Set(biomeNames);
+        const climate = createClimateSampler(randomState);
+        const biomeColumns = new BiomeColumns({
+            resolver: biomeSource.resolver(climate),
+            minY: dimension.minY,
+            height: dimension.height,
+            columnResolver: (bottom, rows) => biomeSource.columnResolver?.(climate, bottom, rows),
+            biomes: biomeNames
+        });
+        const resolver = biomeColumns.resolve;
         const biomes = new BiomeManager(resolver, BiomeManager.obfuscateSeed(seed));
         const carversOf = this.carverLookup();
         const oracle = createJavaBlockOracle(registries.blockTags);
@@ -4108,7 +4036,7 @@ export class DataDrivenGenerator implements Generator {
             materialRule: this.materialRules.rule(settings.materialRule),
             biomes,
             biomeCells: resolver,
-            biomeCellMemo,
+            biomeColumns,
             possibleBiomes,
             featuresByStep: decoration.featuresByStep,
             biomeDecoration: decoration.biomeDecoration,

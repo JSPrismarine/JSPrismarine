@@ -339,7 +339,7 @@ which is what keeps the surface noise at 256 samples per chunk instead of one pe
 badlands pillars and frozen ocean icebergs are code rather than rules in Java, and they are code
 here too.
 
-Where the native library loads and the caller passes `biomeCellAt` and `biomeZoomSeed`, the program
+Where the native library loads and the caller passes `biomeColumns` and `biomeZoomSeed`, the program
 runs in the library over the whole chunk in one call, with the same blocks: the column walk, the
 conditions, the jittered biome lookup over the chunk's cells and the ore veins. A block that
 reaches a `temperature` condition, a noise that runs in TypeScript or the `bandlands` rule comes

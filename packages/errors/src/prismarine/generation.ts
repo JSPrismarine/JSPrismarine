@@ -284,52 +284,6 @@ class MissingSectionBiomes extends JSPrismarineError {
 }
 
 /**
- * A terrain tile's biome cells have no biome for a cell of their own chunk, so the chunk's
- * biome sections cannot be packed from them. This is a bug in world generation; report it with
- * the stack trace.
- */
-class MissingCellBiome extends JSPrismarineError {
-    public static get code(): 'PRISMARINE_MISSING_CELL_BIOME' {
-        return 'PRISMARINE_MISSING_CELL_BIOME';
-    }
-    public static get domain(): 'prismarine' {
-        return 'prismarine';
-    }
-    public static get module(): 'generation' {
-        return 'generation';
-    }
-    public static get template(): "The tile's biome cells have no biome for cell {quartX}, {quartY}, {quartZ}" {
-        return "The tile's biome cells have no biome for cell {quartX}, {quartY}, {quartZ}";
-    }
-    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/generation#prismarine-missing-cell-biome' {
-        return 'https://jsprismarine.dev/errors/prismarine/generation#prismarine-missing-cell-biome';
-    }
-
-    public override readonly code = 'PRISMARINE_MISSING_CELL_BIOME';
-    public override readonly docs =
-        'https://jsprismarine.dev/errors/prismarine/generation#prismarine-missing-cell-biome';
-    readonly #params: { readonly quartX: unknown; readonly quartY: unknown; readonly quartZ: unknown } & Readonly<
-        Record<string, unknown>
-    >;
-
-    public constructor(
-        params: { readonly quartX: unknown; readonly quartY: unknown; readonly quartZ: unknown },
-        options?: ErrorOptions
-    ) {
-        super(
-            `The tile's biome cells have no biome for cell ${String(params?.quartX)}, ${String(params?.quartY)}, ${String(params?.quartZ)}`,
-            options
-        );
-        this.#params = params ?? { quartX: undefined, quartY: undefined, quartZ: undefined };
-    }
-
-    /** The placeholder values the message was built from. */
-    public override get params() {
-        return this.#params;
-    }
-}
-
-/**
  * A chunk finished generating without the data its neighbors merge from. This is a bug in world
  * generation; report it with the stack trace.
  */
@@ -3406,7 +3360,6 @@ export const PrismarineGenerationErrors = Object.freeze({
     InvalidBlockPassResult,
     RegionHeightMismatch,
     MissingSectionBiomes,
-    MissingCellBiome,
     MissingMergeInputs,
     BiomeCellCountMismatch,
     IncompleteChunkTask,
