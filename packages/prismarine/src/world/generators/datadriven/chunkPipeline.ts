@@ -71,6 +71,8 @@ export interface ChunkPipelineSetup {
     readonly sharedTerrainRegistryFingerprint?: string;
     /** Optional counter for measuring actual terrain tile builds across workers. */
     readonly terrainTileBuildStats?: SharedArrayBuffer;
+    /** Where the workers count what the persistent terrain cache holds, when the parent has one. */
+    readonly terrainCacheHeld?: SharedArrayBuffer;
 }
 
 /**
@@ -154,6 +156,7 @@ const isSetup = (value: unknown): value is ChunkPipelineSetup =>
     (!('sharedTerrainTileStoreBuffer' in value) || value.sharedTerrainTileStoreBuffer instanceof SharedArrayBuffer) &&
     (!('sharedTerrainRegistryFingerprint' in value) || typeof value.sharedTerrainRegistryFingerprint === 'string') &&
     (!('terrainTileBuildStats' in value) || value.terrainTileBuildStats instanceof SharedArrayBuffer) &&
+    (!('terrainCacheHeld' in value) || value.terrainCacheHeld instanceof SharedArrayBuffer) &&
     'sharedTerrainTileStoreBuffer' in value === 'sharedTerrainRegistryFingerprint' in value;
 
 /** Whether a task's input is a chunk task's, checked at the same boundary. */
@@ -326,6 +329,7 @@ export const createGenerationPipeline = (setup: unknown): WorkerPipeline => {
                   sharedTerrainRegistryFingerprint: setup.sharedTerrainRegistryFingerprint
               }),
         ...(setup.terrainTileBuildStats === undefined ? {} : { terrainTileBuildStats: setup.terrainTileBuildStats }),
+        ...(setup.terrainCacheHeld === undefined ? {} : { terrainCacheHeld: setup.terrainCacheHeld }),
         // Read off disk here rather than carried, because the templates are tens of megabytes
         // of structure NBT and a worker reads them once for the life of the process.
         ...(setup.javaTemplates === false

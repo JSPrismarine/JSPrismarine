@@ -22,14 +22,18 @@ const RECORD_SCHEMA_VERSION = 3;
 const GENERATOR_VERSION = 2;
 const STATUS = 'terrain';
 const CACHE_FILE = /^terrain-[a-f0-9]{64}\.bin$/;
-// Writes between full directory scans. Between them the budget is tracked in memory, since
-// listing and statting every record on each write grows with the cache.
-const WRITES_PER_SCAN = 256;
 // The share of the budget an eviction frees the cache down to. Evicting only what one write
 // needed left a full cache full, so the next write was over budget again and listed and statted
 // every record once more: a server whose cache had filled scanned its five thousand records for
 // every tile it generated, which was an eighth of its main thread while players explored.
 const EVICT_TO_SHARE = 0.75;
+// The share of the budget written between two listings, which is what an eviction frees. Only a
+// listing finds what another server writes into the same directory: when a cache waited until its
+// own count was full, two servers filled the directory to twice the budget.
+const LIST_EVERY_SHARE = 1 - EVICT_TO_SHARE;
+// Files a scan stats together. One at a time, this thread and one of the pool that reads the disk
+// went to sleep and woke again for every record.
+const STATS_TOGETHER = 64;
 // Text gathered before it is handed to the hash.
 const HASH_CHUNK_CHARS = 1 << 16;
 
@@ -67,11 +71,15 @@ export interface TerrainProtoCacheOptions {
      */
     readonly codeVersion?: string;
     /**
-     * Writes between full directory scans, 256 when left out. Each cache instance counts only its
-     * own writes between scans, so where several threads write one directory each scans more
-     * often, which bounds how far their writes together can run past `maxBytes`.
+     * A {@link terrainCacheCount} for the caches on several threads that write one directory, which
+     * count its bytes together, so that one of them lists it for all.
+     *
+     * While one lists it, each of the others can have a record on its way that the listing misses,
+     * and together they can pass `maxBytes` by that much. A cache without this counts for itself.
+     * So does another server that writes the same directory, which can take it past `maxBytes` by
+     * a quarter of that before one of the two lists it.
      */
-    readonly writesPerScan?: number;
+    readonly held?: SharedArrayBuffer;
     /** Observe cache events without changing generation behavior. Observer errors are ignored. */
     readonly onEvent?: (event: TerrainProtoCacheEvent) => void;
 }
@@ -93,19 +101,29 @@ interface CacheFile {
     readonly modified: number;
 }
 
+/** The slot of a count that holds the bytes, and the one that says at how many to list the directory. */
+const HELD = 0;
+const LIST_AT = 1;
+
+/** A count of one directory's bytes, for {@link TerrainProtoCacheOptions.held}. */
+export const terrainCacheCount = (): SharedArrayBuffer => new SharedArrayBuffer(2 * BigInt64Array.BYTES_PER_ELEMENT);
+
 /** Reads and writes validated terrain proto records under a fixed byte budget. */
 export class TerrainProtoCache {
     private writeQueue: Promise<void> = Promise.resolve();
     private readonly accessOrder = new Map<string, number>();
     private nextAccessOrder = 1;
-    /** What the directory held at the last scan plus every write since, or undefined before the first scan. */
-    private trackedBytes: number | undefined;
-    private writesSinceScan = 0;
+    /**
+     * Bytes the directory held at the last listing plus every write since, or 0 before the first
+     * one, and the bytes at which the next listing is due.
+     */
+    private readonly count: BigInt64Array;
 
     public constructor(private readonly options: TerrainProtoCacheOptions) {
         if (!Number.isSafeInteger(options.maxBytes) || options.maxBytes < 1) {
             throw new PrismarineGenerationErrors.InvalidTerrainCacheLimit();
         }
+        this.count = new BigInt64Array(options.held ?? terrainCacheCount());
     }
 
     /**
@@ -246,7 +264,7 @@ export class TerrainProtoCache {
             } catch (error) {
                 await this.remove(temporary);
                 // Someone deleted the directory, which the next scan makes again.
-                if (hasErrorCode(error, 'ENOENT')) this.trackedBytes = undefined;
+                if (hasErrorCode(error, 'ENOENT')) Atomics.store(this.count, HELD, 0n);
                 this.emit('skip', bytes.byteLength);
                 return;
             }
@@ -257,24 +275,48 @@ export class TerrainProtoCache {
         }
     }
 
+    /**
+     * Counts one more record into the directory, evicting older ones first when it has no room.
+     *
+     * When a cache on another thread changes the count in the meantime, this starts over from the
+     * new count, so a scan never overwrites what the others added.
+     *
+     * @returns Whether the record fits.
+     */
     private async makeRoom(target: string, incomingBytes: number): Promise<boolean> {
-        // An overwrite counts its old record twice here, which only makes this lean toward a scan.
-        if (
-            this.trackedBytes !== undefined &&
-            this.writesSinceScan < (this.options.writesPerScan ?? WRITES_PER_SCAN) &&
-            this.trackedBytes + incomingBytes <= this.options.maxBytes
-        ) {
-            this.trackedBytes += incomingBytes;
-            this.writesSinceScan += 1;
+        const { maxBytes } = this.options;
+        const incoming = BigInt(incomingBytes);
+        for (;;) {
+            const before = Atomics.load(this.count, HELD);
+            // An overwrite counts its old record twice here, which only makes this lean toward a scan.
+            let after = before + incoming;
+            const list = before === 0n || after > Atomics.load(this.count, LIST_AT);
+            if (list) {
+                const kept = await this.evictFor(target, incomingBytes);
+                if (kept === undefined) return false;
+                after = BigInt(kept) + incoming;
+            }
+            if (Atomics.compareExchange(this.count, HELD, before, after) !== before) continue;
+            if (list) {
+                const next = Number(after) + Math.floor(maxBytes * LIST_EVERY_SHARE);
+                Atomics.store(this.count, LIST_AT, BigInt(Math.min(maxBytes, next)));
+            }
             return true;
         }
+    }
 
+    /**
+     * Lists the directory and removes its oldest records when the incoming one does not fit.
+     *
+     * @returns The bytes the directory still holds, or undefined when the record does not fit.
+     */
+    private async evictFor(target: string, incomingBytes: number): Promise<number | undefined> {
         let files: CacheFile[];
         try {
             await mkdir(this.options.directory, { recursive: true });
             files = await this.files();
         } catch {
-            return false;
+            return undefined;
         }
         this.emit('scan');
 
@@ -296,22 +338,18 @@ export class TerrainProtoCache {
             );
         for (const file of oldestFirst) {
             if (bytesHeld + incomingBytes <= evictTo) break;
-            if (!(await this.remove(file.path))) return false;
+            if (!(await this.remove(file.path))) return undefined;
             bytesHeld -= file.size;
             this.emit('evict', file.size);
         }
 
-        if (bytesHeld + incomingBytes > this.options.maxBytes) return false;
-
-        this.trackedBytes = bytesHeld + incomingBytes;
-        this.writesSinceScan = 0;
-        return true;
+        return bytesHeld + incomingBytes > this.options.maxBytes ? undefined : bytesHeld;
     }
 
     private async files(): Promise<CacheFile[]> {
-        const entries = await readdir(this.options.directory);
+        const names = await readdir(this.options.directory);
         const files: CacheFile[] = [];
-        for (const name of entries) {
+        const add = async (name: string): Promise<void> => {
             const path = join(this.options.directory, name);
             try {
                 const file = await stat(path);
@@ -319,6 +357,9 @@ export class TerrainProtoCache {
             } catch {
                 // A concurrent removal does not affect the budget calculation.
             }
+        };
+        for (let index = 0; index < names.length; index += STATS_TOGETHER) {
+            await Promise.all(names.slice(index, index + STATS_TOGETHER).map(add));
         }
         return files;
     }
@@ -333,13 +374,14 @@ export class TerrainProtoCache {
         return undefined;
     }
 
+    /** Deletes a file and returns whether it is gone, which another cache may have seen to first. */
     private async remove(path: string): Promise<boolean> {
         this.accessOrder.delete(path);
         try {
             await unlink(path);
             return true;
-        } catch {
-            return false;
+        } catch (error) {
+            return hasErrorCode(error, 'ENOENT');
         }
     }
 

@@ -39,6 +39,8 @@ export interface TerrainPipelineSetup {
     readonly sharedClimateParameters?: ReadonlyMap<string, SharedArrayBuffer>;
     /** Whether the carvers run, which is part of Java's `terrain` status. */
     readonly carve: boolean;
+    /** Where the workers count what the persistent terrain cache holds, when the parent has one. */
+    readonly terrainCacheHeld?: SharedArrayBuffer;
 }
 
 /** Raised when the pool hands a worker a task it has no body for. */
@@ -60,7 +62,8 @@ const isSetup = (value: unknown): value is TerrainPipelineSetup =>
     value !== null &&
     'registryBundle' in value &&
     value.registryBundle instanceof SharedArrayBuffer &&
-    (!('sharedClimateParameters' in value) || isSharedClimateParameters(value.sharedClimateParameters));
+    (!('sharedClimateParameters' in value) || isSharedClimateParameters(value.sharedClimateParameters)) &&
+    (!('terrainCacheHeld' in value) || value.terrainCacheHeld instanceof SharedArrayBuffer);
 
 /** Whether a task's input is a terrain task's, checked at the same boundary. */
 const isTerrainInput = (value: unknown): value is TerrainTaskInput =>
@@ -93,6 +96,7 @@ export const createGenerationPipeline = (setup: unknown): WorkerPipeline => {
         ...(setup.sharedClimateParameters === undefined
             ? {}
             : { sharedClimateParameters: setup.sharedClimateParameters }),
+        ...(setup.terrainCacheHeld === undefined ? {} : { terrainCacheHeld: setup.terrainCacheHeld }),
         carve: setup.carve,
         // Nothing above `terrain` runs here, and a worker that laid structures out would repeat
         // work the main thread has already done and cached.

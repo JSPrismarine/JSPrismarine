@@ -10,6 +10,7 @@ import type { GenerationRegionPayload } from './GenerationRegion';
 import {
     canonicalWorldgenInput,
     fingerprintWorldgenInput,
+    terrainCacheCount,
     TerrainProtoCache,
     terrainProtoCacheKey
 } from './TerrainProtoCache';
@@ -42,6 +43,9 @@ const payload = (chunkX: number, chunkZ: number): GenerationRegionPayload => ({
 const identity = (chunkX: number, chunkZ: number) => ({ chunkX, chunkZ, minY: -64, height: 384 });
 
 const key = (chunkX: number): string => terrainProtoCacheKey({ seed: '1234', chunkX });
+
+const bytesIn = (root: string): number =>
+    readdirSync(root).reduce((total, file) => total + statSync(join(root, file)).size, 0);
 
 describe('TerrainProtoCache', () => {
     it('writes an atomic versioned record and reads the same region', async () => {
@@ -197,11 +201,117 @@ describe('TerrainProtoCache', () => {
         // Twenty records fill the budget; the forty after it each need room.
         for (let chunkX = 1; chunkX <= 60; chunkX++) await cache.write(key(chunkX), payload(chunkX, 0));
 
+        // One scan for the first record, and one for each quarter of the budget written after it.
         // Evicting only one record's room scanned once for every write past the budget.
-        expect(scans).toBeLessThanOrEqual(40 / 4);
+        expect(scans).toBeLessThanOrEqual(1 + 60 / 5);
         const heldBytes = readdirSync(root).reduce((total, file) => total + statSync(join(root, file)).size, 0);
         expect(heldBytes).toBeLessThanOrEqual(recordSize * 20);
         await expect(cache.read(key(60), identity(60, 0))).resolves.toMatchObject({ chunkX: 60 });
+    });
+
+    it('lists the directory no more often for several caches that share a count than for one', async () => {
+        const scansOf = async (count: number): Promise<number> => {
+            const root = directory();
+            const calibration = new TerrainProtoCache({ directory: root, maxBytes: 1024 * 1024 });
+            await calibration.write(key(0), payload(0, 0));
+            const recordSize = bytesIn(root);
+            const held = terrainCacheCount();
+            let scans = 0;
+            const caches = Array.from(
+                { length: count },
+                () =>
+                    new TerrainProtoCache({
+                        directory: root,
+                        maxBytes: recordSize * 20,
+                        held,
+                        onEvent: ({ type }) => {
+                            if (type === 'scan') scans += 1;
+                        }
+                    })
+            );
+            const write = (chunkX: number) => caches[chunkX % count]!.write(key(chunkX), payload(chunkX, 0));
+
+            for (let chunkX = 1; chunkX < 20; chunkX++) await write(chunkX);
+            expect(new BigInt64Array(held)[0]).toBe(BigInt(recordSize * 20));
+
+            for (let chunkX = 20; chunkX < 60; chunkX++) await write(chunkX);
+            expect(new BigInt64Array(held)[0]).toBe(BigInt(bytesIn(root)));
+            expect(bytesIn(root)).toBeLessThanOrEqual(recordSize * 20);
+            return scans;
+        };
+
+        const alone = await scansOf(1);
+        // A quarter of the budget is five records.
+        expect(alone).toBeLessThanOrEqual(1 + 60 / 5);
+        expect(await scansOf(3)).toBe(alone);
+    });
+
+    it('finds what another server writes into the same directory before its own count is full', async () => {
+        const root = directory();
+        const calibration = new TerrainProtoCache({ directory: root, maxBytes: 1024 * 1024 });
+        await calibration.write(key(0), payload(0, 0));
+        const recordSize = bytesIn(root);
+        // Two servers with one working directory each count only what they write themselves.
+        const servers = Array.from(
+            { length: 2 },
+            () => new TerrainProtoCache({ directory: root, maxBytes: recordSize * 40 })
+        );
+
+        let most = 0;
+        for (let chunkX = 1; chunkX <= 160; chunkX++) {
+            await servers[chunkX % 2]!.write(key(chunkX), payload(chunkX, 0));
+            most = Math.max(most, bytesIn(root));
+        }
+
+        // Ten records are a quarter of the budget, and one more is the write that finds it full.
+        expect(most).toBeLessThanOrEqual(recordSize * (40 + 10 + 1));
+    });
+
+    it('keeps the budget while several caches fill the directory at once', async () => {
+        const root = directory();
+        const calibration = new TerrainProtoCache({ directory: root, maxBytes: 1024 * 1024 });
+        await calibration.write(key(0), payload(0, 0));
+        const recordSize = bytesIn(root);
+        const held = terrainCacheCount();
+        const events: string[] = [];
+        const writers = Array.from({ length: 3 }, async (_, writer) => {
+            const cache = new TerrainProtoCache({
+                directory: root,
+                maxBytes: recordSize * 20,
+                held,
+                onEvent: ({ type }) => events.push(type)
+            });
+            for (let chunkX = 1; chunkX <= 40; chunkX++) {
+                await cache.write(key(writer * 100 + chunkX), payload(writer * 100 + chunkX, 0));
+            }
+        });
+        await Promise.all(writers);
+
+        // A record that another cache evicted first is no reason to skip a write, and while one
+        // cache scans, each of the other two can have a record on its way.
+        expect(events.filter((type) => type === 'write')).toHaveLength(120);
+        expect(bytesIn(root)).toBeLessThanOrEqual(recordSize * 22);
+    });
+
+    it('lists the directory again when the count it shares says it is full', async () => {
+        const root = directory();
+        const maxBytes = 1024 * 1024;
+        // What a worker leaves that stopped before it had evicted anything.
+        const held = terrainCacheCount();
+        new BigInt64Array(held)[0] = BigInt(maxBytes);
+        const events: string[] = [];
+        const cache = new TerrainProtoCache({
+            directory: root,
+            maxBytes,
+            held,
+            onEvent: ({ type }) => events.push(type)
+        });
+
+        await cache.write(key(1), payload(1, 0));
+        await cache.write(key(2), payload(2, 0));
+
+        expect(events).toEqual(['scan', 'write', 'write']);
+        expect(new BigInt64Array(held)[0]).toBe(BigInt(bytesIn(root)));
     });
 
     it('hashes a large input the same as its pieces written one at a time', () => {
