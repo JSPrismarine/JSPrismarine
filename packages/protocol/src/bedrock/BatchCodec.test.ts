@@ -192,6 +192,21 @@ describe('BatchCodec, once compression is negotiated', () => {
             vi.restoreAllMocks();
         }
     });
+
+    it('answers an adaptive decode at once, and with a promise only when a large body inflates on the pool', async () => {
+        const codec = zlib();
+        const small = [noisyBytes(150), noisyBytes(20)];
+        const large = [noisyBytes(32 * 1024), noisyBytes(20)];
+
+        expect(codec.decodeAdaptive(codec.encode(small))).toStrictEqual(small);
+        const plain = Buffer.concat([Buffer.from([BATCH_PACKET_ID, UNCOMPRESSED_BATCH]), handBuilt(large)]);
+        expect(codec.decodeAdaptive(plain)).toStrictEqual(large);
+        expect(BatchCodec.uncompressed().decodeAdaptive(BatchCodec.uncompressed().encode(large))).toStrictEqual(large);
+
+        const inflating = codec.decodeAdaptive(codec.encode(large));
+        expect(inflating).toBeInstanceOf(Promise);
+        expect(await inflating).toStrictEqual(large);
+    });
 });
 
 describe('BatchCodec, malformed input', () => {
