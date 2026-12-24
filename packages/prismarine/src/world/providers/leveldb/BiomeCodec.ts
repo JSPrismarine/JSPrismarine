@@ -1,10 +1,15 @@
 import BinaryStream from '@jsprismarine/binaryutils';
 
 import type { PackedBiomePalette } from '../../chunk/biomePalette';
-import { packBiomePalette } from '../../chunk/biomePalette';
+import { isPackedInOrder, packBiomePalette } from '../../chunk/biomePalette';
 import { PLAINS_BIOME } from '../../chunk/ChunkBiomes';
-import type { BiomeSection } from '../../chunk/ChunkBiomes';
-import { BLOCKS_PER_SUBCHUNK, VALID_BITS_PER_BLOCK, unpackIndices, wordCountOf } from '../../chunk/paletteIndices';
+import {
+    BLOCKS_PER_SUBCHUNK,
+    VALID_BITS_PER_BLOCK,
+    clearSpareBits,
+    unpackIndices,
+    wordCountOf
+} from '../../chunk/paletteIndices';
 import { subChunkCount } from '../../Dimension';
 import type { DimensionType } from '../../DimensionType';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
@@ -38,9 +43,9 @@ export interface Biomes {
     heightmap: Uint16Array;
     /**
      * One entry per sub chunk, bottom sub chunk first: a single biome id for a uniform section,
-     * or one id per block for a mixed one.
+     * or a mixed one as {@link packBiomePalette} packs it.
      */
-    palettes: BiomeSection[];
+    palettes: (number | PackedBiomePalette)[];
 }
 
 const writePalette = (biomes: number | ArrayLike<number> | PackedBiomePalette, stream: BinaryStream): void => {
@@ -63,14 +68,13 @@ const writePalette = (biomes: number | ArrayLike<number> | PackedBiomePalette, s
     for (const biome of palette) stream.writeIntLE(biome);
 };
 
-const readPalette = (stream: BinaryStream, below: BiomeSection | null): BiomeSection | null => {
+const readPalette = (
+    stream: BinaryStream,
+    below: number | PackedBiomePalette | null
+): number | PackedBiomePalette | null => {
     const header = stream.readByte();
-    if (header === INHERIT_HEADER) {
-        // Nothing follows. The caller repeats whatever the previous sub chunk held.
-        if (below === null) return null;
-
-        return typeof below === 'number' ? below : new Int32Array(below);
-    }
+    // Nothing follows. The caller repeats whatever the previous sub chunk held.
+    if (header === INHERIT_HEADER) return below;
 
     const bitsPerBlock = header >> 1;
     if (!VALID_BITS_PER_BLOCK.includes(bitsPerBlock)) {
@@ -93,14 +97,21 @@ const readPalette = (stream: BinaryStream, below: BiomeSection | null): BiomeSec
         return first;
     }
 
-    const indices = unpackIndices(stream.readWordsLE(wordCountOf(bitsPerBlock)), bitsPerBlock);
+    const words = stream.readWordsLE(wordCountOf(bitsPerBlock));
+    clearSpareBits(words, bitsPerBlock);
 
     const paletteSize = stream.readIntLE();
     if (paletteSize <= 0) throw new PrismarineWorldErrors.InvalidBiomePaletteCount({ uniformSize: paletteSize });
 
     const palette = Array.from({ length: paletteSize }, () => stream.readIntLE());
-    const biomes = new Int32Array(BLOCKS_PER_SUBCHUNK);
 
+    // The game and this server both write a section the way it is held and sent, so its words are
+    // taken over as they are. Any other packing is read a block at a time and packed again.
+    const saved = { palette, bitsPerBlock, words };
+    if (isPackedInOrder(saved)) return saved;
+
+    const biomes = new Uint16Array(BLOCKS_PER_SUBCHUNK);
+    const indices = unpackIndices(words, bitsPerBlock);
     for (let i = 0; i < BLOCKS_PER_SUBCHUNK; i++) {
         const paletteIndex = indices[i]!;
         if (paletteIndex >= paletteSize) {
@@ -110,7 +121,8 @@ const readPalette = (stream: BinaryStream, below: BiomeSection | null): BiomeSec
         biomes[i] = palette[paletteIndex]!;
     }
 
-    return biomes;
+    const packed = packBiomePalette(biomes);
+    return packed.bitsPerBlock === 0 ? packed.palette[0]! : packed;
 };
 
 /**
@@ -143,7 +155,7 @@ export const decodeData3D = (value: Buffer, dimension: DimensionType): Biomes =>
     const heightmap = new Uint16Array(COLUMNS);
     for (let i = 0; i < COLUMNS; i++) heightmap[i] = stream.readUnsignedShortLE();
 
-    const palettes: BiomeSection[] = [];
+    const palettes: Biomes['palettes'] = [];
     const expected = subChunkCount(dimension);
 
     for (let i = 0; i < expected; i++) {
