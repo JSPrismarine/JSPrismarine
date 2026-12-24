@@ -236,6 +236,49 @@ describe('the carver start memory', () => {
         expect(starts.plansAt(source[0], source[1], shifted)).not.toBe(plans);
     });
 
+    it('decides a source chunk again once another has taken its place in the table', () => {
+        const listed = [carverNamed('minecraft:cave')];
+        const asked: number[][] = [];
+        const starts = createCarverStarts(SEED, (x, z) => {
+            asked.push([x, z]);
+            return listed;
+        });
+        const first = starts.at(3, 5).started;
+        starts.at(3, 5);
+        // The table keeps 64 chunks a side, so these two share a slot.
+        starts.at(3 + 64, 5);
+
+        expect(starts.at(3, 5).started).toEqual(first);
+        expect(asked).toEqual([
+            [3, 5],
+            [67, 5],
+            [3, 5]
+        ]);
+    });
+
+    it('stops keeping plans at its budget, and takes an evicted plan out of the count', () => {
+        const cave = carverNamed('minecraft:cave');
+        if (cave.type !== 'cave') throw new Error('expected a cave carver');
+        const crowded: CarverConfig = { ...cave, probability: 1, count: { type: 'constant', value: 1600 } };
+        const starts = createCarverStarts(SEED, () => [crowded]);
+        const budget = 16 * 1024 * 1024;
+        const bytesOf = (plans: readonly { readonly byteLength: number }[]): number =>
+            plans.reduce((sum, plan) => sum + plan.byteLength, 0);
+
+        const first = starts.plansAt(0, 0, context);
+        const second = starts.plansAt(1, 0, context);
+        expect(bytesOf(first)).toBeLessThan(budget);
+        expect(bytesOf(first) + bytesOf(second)).toBeGreaterThan(budget);
+        expect(starts.plansAt(0, 0, context)).toBe(first);
+        // The second chunk's plans did not fit beside the first's, so it records them each time.
+        expect(starts.plansAt(1, 0, context)).not.toBe(second);
+
+        // The chunk that takes the first one's slot frees its bytes with it.
+        const replacement = starts.plansAt(64, 0, context);
+        expect(bytesOf(replacement)).toBeLessThan(budget);
+        expect(starts.plansAt(64, 0, context)).toBe(replacement);
+    });
+
     it('carves the same blocks through a start memory that keeps no plans', () => {
         const listed = [carverNamed('minecraft:cave'), carverNamed('minecraft:canyon')];
         const full = createCarverStarts(SEED, () => listed);

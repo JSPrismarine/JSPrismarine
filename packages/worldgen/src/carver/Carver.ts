@@ -1,10 +1,12 @@
 import type { BiomeResolver } from '../biome/BiomeSource';
 import { typeName } from '../identifier';
-import { f32, floor } from '../math';
+import { f32 } from '../math';
 import { LegacyRandomSource } from '../random/LegacyRandomSource';
 import type { RandomSource } from '../random/RandomSource';
 import { asLong } from '../random/randomSupport';
 import type { WorldGenerationContext } from '../surface/VerticalAnchor';
+import type { CanyonWidths, CarvePlan } from './CarvePlan';
+import { CarvePlanRecorder } from './CarvePlan';
 import type { CarverOutput } from './CarvingMask';
 import type { FloatProvider, HeightProvider, IntProvider } from './providers';
 import {
@@ -174,219 +176,6 @@ export const parseCarver = (source: unknown, path = '<carver>', dataVersion?: nu
     throw new WorldgenErrors.UnknownCarverType({ path, type: JSON.stringify(raw['type']) });
 };
 
-/** Whether a position inside the ellipsoid stays solid. */
-/** Whether an ellipsoid leaves one block of its box alone, from the block's offsets in radii and its y. */
-export type SkipChecker = (xd: number, yd: number, zd: number, y: number) => boolean;
-
-/** Opens an ellipsoid of blocks, clipped to the target chunk. */
-const carveEllipsoid = (
-    chunkX: number,
-    chunkZ: number,
-    x: number,
-    y: number,
-    z: number,
-    horizontalRadius: number,
-    verticalRadius: number,
-    output: CarverOutput,
-    skip: SkipChecker
-): void => {
-    const centerX = chunkX * 16 + 8;
-    const centerZ = chunkZ * 16 + 8;
-    const maxDelta = 16 + horizontalRadius * 2;
-    if (Math.abs(x - centerX) > maxDelta || Math.abs(z - centerZ) > maxDelta) return;
-
-    const chunkMinX = chunkX * 16;
-    const chunkMinZ = chunkZ * 16;
-    const minXIndex = Math.max(floor(x - horizontalRadius) - chunkMinX - 1, 0);
-    const maxXIndex = Math.min(floor(x + horizontalRadius) - chunkMinX, 15);
-    const minY = Math.max(floor(y - verticalRadius) - 1, output.minY);
-    const maxY = Math.min(floor(y + verticalRadius) + 1, output.maxY);
-    const minZIndex = Math.max(floor(z - horizontalRadius) - chunkMinZ - 1, 0);
-    const maxZIndex = Math.min(floor(z + horizontalRadius) - chunkMinZ, 15);
-
-    for (let xIndex = minXIndex; xIndex <= maxXIndex; xIndex++) {
-        const xd = (chunkMinX + xIndex + 0.5 - x) / horizontalRadius;
-        for (let zIndex = minZIndex; zIndex <= maxZIndex; zIndex++) {
-            const zd = (chunkMinZ + zIndex + 0.5 - z) / horizontalRadius;
-            if (xd * xd + zd * zd >= 1) continue;
-            for (let worldY = maxY; worldY > minY; worldY--) {
-                const yd = (worldY - 0.5 - y) / verticalRadius;
-                if (!skip(xd, yd, zd, worldY)) output.carve(xIndex, worldY, zIndex);
-            }
-        }
-    }
-};
-
-/** Whether a tunnel that has `totalSteps - currentStep` steps left can still reach the chunk. */
-const canReach = (
-    chunkX: number,
-    chunkZ: number,
-    x: number,
-    z: number,
-    currentStep: number,
-    totalSteps: number,
-    thickness: number
-): boolean => {
-    const xd = x - (chunkX * 16 + 8);
-    const zd = z - (chunkZ * 16 + 8);
-    const remaining = totalSteps - currentStep;
-    const reach = thickness + 2 + 16;
-    return xd * xd + zd * zd - remaining * remaining <= reach * reach;
-};
-
-const caveSkip = (xd: number, yd: number, zd: number, floorLevel: number): boolean =>
-    yd <= floorLevel ? true : xd * xd + yd * yd + zd * zd >= 1;
-
-/** The numbers of one {@link CarvePlan} event: kind, jump, x, y, z, radii, skip, then the reach inputs. */
-const EVENT_WORDS = 11;
-/** An ellipsoid every target chunk carves, a cave's room. */
-const EVENT_CARVE = 0;
-/** An ellipsoid a target chunk carves only while the tunnel can still reach it. */
-const EVENT_REACHING_CARVE = 1;
-/** The start of a tunnel; its jump is the first event after the tunnel and its branches. */
-const EVENT_TUNNEL = 2;
-
-/**
- * Where a source chunk's carvers open blocks, independent of the chunk being carved.
- *
- * A carver's walk draws from randoms seeded by its source chunk alone, so it is the same for
- * every chunk within eight of it. Only two steps read the target: `canReach`, which ends a tunnel
- * once it can no longer reach the target, and the ellipsoid, which clips to it. A plan records the
- * whole walk once, and {@link replay} applies those two steps for one target.
- */
-export interface CarvePlan {
-    /**
-     * Carves one target chunk: every room, and each tunnel's ellipsoids until the tunnel can no
-     * longer reach the chunk, which also drops the branches it would have split into.
-     */
-    replay(chunkX: number, chunkZ: number, output: CarverOutput): void;
-    /** The bytes the plan holds, which a cache of plans budgets by. */
-    readonly byteLength: number;
-}
-
-/**
- * A {@link CarvePlan} as a flat list of events, {@link EVENT_WORDS} numbers each, in the order Java
- * carves them. Only {@link CarvePlanRecorder} builds one, so the events always nest and jump
- * forward.
- */
-class RecordedCarvePlan implements CarvePlan {
-    public constructor(
-        private readonly events: Float64Array,
-        /** The skip checks the events name, one per cave or canyon. */
-        private readonly skips: readonly SkipChecker[]
-    ) {}
-
-    public get byteLength(): number {
-        return this.events.byteLength;
-    }
-
-    public replay(chunkX: number, chunkZ: number, output: CarverOutput): void {
-        this.replayEvents(0, this.events.length / EVENT_WORDS, chunkX, chunkZ, output);
-    }
-
-    private replayEvents(from: number, to: number, chunkX: number, chunkZ: number, output: CarverOutput): void {
-        const events = this.events;
-        for (let event = from; event < to;) {
-            const at = event * EVENT_WORDS;
-            const kind = events[at]!;
-            if (kind === EVENT_TUNNEL) {
-                const after = events[at + 1]!;
-                this.replayEvents(event + 1, after, chunkX, chunkZ, output);
-                event = after;
-                continue;
-            }
-            // Where the walk found the tunnel could no longer reach the target, it stopped.
-            if (
-                kind === EVENT_REACHING_CARVE &&
-                !canReach(
-                    chunkX,
-                    chunkZ,
-                    events[at + 2]!,
-                    events[at + 4]!,
-                    events[at + 8]!,
-                    events[at + 9]!,
-                    events[at + 10]!
-                )
-            ) {
-                return;
-            }
-            carveEllipsoid(
-                chunkX,
-                chunkZ,
-                events[at + 2]!,
-                events[at + 3]!,
-                events[at + 4]!,
-                events[at + 5]!,
-                events[at + 6]!,
-                output,
-                this.skips[events[at + 7]!]!
-            );
-            event++;
-        }
-    }
-}
-
-/** Builds a {@link CarvePlan} as a carver walks. */
-class CarvePlanRecorder {
-    private readonly words: number[] = [];
-    private readonly skips: SkipChecker[] = [];
-
-    public skip(check: SkipChecker): number {
-        return this.skips.push(check) - 1;
-    }
-
-    public carve(
-        x: number,
-        y: number,
-        z: number,
-        horizontalRadius: number,
-        verticalRadius: number,
-        skip: number
-    ): void {
-        this.words.push(EVENT_CARVE, 0, x, y, z, horizontalRadius, verticalRadius, skip, 0, 0, 0);
-    }
-
-    public reachingCarve(
-        step: number,
-        distance: number,
-        thickness: number,
-        x: number,
-        y: number,
-        z: number,
-        horizontalRadius: number,
-        verticalRadius: number,
-        skip: number
-    ): void {
-        this.words.push(
-            EVENT_REACHING_CARVE,
-            0,
-            x,
-            y,
-            z,
-            horizontalRadius,
-            verticalRadius,
-            skip,
-            step,
-            distance,
-            thickness
-        );
-    }
-
-    /** Opens a tunnel and returns its event, which {@link end} closes. */
-    public begin(): number {
-        this.words.push(EVENT_TUNNEL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-        return this.words.length / EVENT_WORDS - 1;
-    }
-
-    public end(tunnel: number): void {
-        this.words[tunnel * EVENT_WORDS + 1] = this.words.length / EVENT_WORDS;
-    }
-
-    public finish(): CarvePlan {
-        return new RecordedCarvePlan(Float64Array.from(this.words), this.skips);
-    }
-}
-
 /** Records the ellipsoids of one started carver of a source chunk. */
 const recordCarver = (
     config: CarverConfig,
@@ -396,8 +185,10 @@ const recordCarver = (
     sourceChunkZ: number
 ): CarvePlan => {
     const plan = new CarvePlanRecorder();
-    if (config.type === 'cave') recordCave(config, context, random, sourceChunkX, sourceChunkZ, plan);
-    else recordCanyon(config, context, random, sourceChunkX, sourceChunkZ, plan);
+    if (config.type === 'canyon') {
+        return plan.finish(recordCanyon(config, context, random, sourceChunkX, sourceChunkZ, plan));
+    }
+    recordCave(config, context, random, sourceChunkX, sourceChunkZ, plan);
     return plan.finish();
 };
 
@@ -431,10 +222,10 @@ const createTunnel = (
     step: number,
     dist: number,
     yScale: number,
-    plan: CarvePlanRecorder,
-    skip: number
+    floorLevel: number,
+    plan: CarvePlanRecorder
 ): void => {
-    const tunnel = plan.begin();
+    const tunnel = plan.begin(thickness, floorLevel);
     const trig = trigOf(config);
     const random = new LegacyRandomSource(tunnelSeed);
     const splitPoint = random.nextIntBounded(Math.trunc(dist / 2)) + Math.trunc(dist / 4);
@@ -478,8 +269,8 @@ const createTunnel = (
                 currentStep,
                 dist,
                 1,
-                plan,
-                skip
+                floorLevel,
+                plan
             );
             createTunnel(
                 config,
@@ -495,24 +286,22 @@ const createTunnel = (
                 currentStep,
                 dist,
                 1,
-                plan,
-                skip
+                floorLevel,
+                plan
             );
             plan.end(tunnel);
             return;
         }
 
         if (random.nextIntBounded(4) === 0) continue;
-        plan.reachingCarve(
-            currentStep,
-            dist,
-            thickness,
+        plan.carve(
+            tunnel,
             x,
             y,
             z,
             horizontalRadius * horizontalRadiusMultiplier,
             verticalRadius * verticalRadiusMultiplier,
-            skip
+            dist - currentStep
         );
     }
     plan.end(tunnel);
@@ -535,14 +324,16 @@ const recordCave = (
         const verticalRadiusMultiplier = sampleFloat(config.verticalRadiusMultiplier, random);
         const startVerticalRadiusMultiplier = sampleFloat(config.startVerticalRadiusMultiplier, random);
         const floorLevel = sampleFloat(config.floorLevel, random);
-        const skip = plan.skip((xd, yd, zd) => caveSkip(xd, yd, zd, floorLevel));
 
         let tunnels = 1;
         if (random.nextIntBounded(4) === 0) {
             const yScale = sampleFloat(config.roomVerticalRadiusMultiplier, random);
             const roomThickness = f32(1 + f32(random.nextFloat() * 6));
             const horizontalRadius = 1.5 + f32(trigOf(config).sin(f32(Math.PI / 2)) * roomThickness);
-            plan.carve(x + 1, y, z, horizontalRadius, horizontalRadius * yScale, skip);
+            // Java carves a room without asking whether it reaches the target, as if its steps never ran out.
+            const room = plan.begin(0, floorLevel);
+            plan.carve(room, x + 1, y, z, horizontalRadius, horizontalRadius * yScale, Infinity);
+            plan.end(room);
             tunnels += random.nextIntBounded(4);
         }
 
@@ -568,13 +359,14 @@ const recordCave = (
                 0,
                 distance,
                 startVerticalRadiusMultiplier,
-                plan,
-                skip
+                floorLevel,
+                plan
             );
         }
     }
 };
 
+/** Records a canyon and returns how its walls narrow with height. */
 const recordCanyon = (
     config: CanyonCarverConfig,
     context: WorldGenerationContext,
@@ -582,7 +374,7 @@ const recordCanyon = (
     sourceChunkX: number,
     sourceChunkZ: number,
     plan: CarvePlanRecorder
-): void => {
+): CanyonWidths => {
     const startX = sourceChunkX * 16 + random.nextIntBounded(16);
     const startY = sampleHeight(config.y, random, context);
     const startZ = sourceChunkZ * 16 + random.nextIntBounded(16);
@@ -602,11 +394,8 @@ const recordCanyon = (
         widthFactorPerHeight[index] = f32(widthFactor * widthFactor);
     }
 
-    const skip = plan.skip(
-        (xd, yd, zd, y) =>
-            (xd * xd + zd * zd) * (widthFactorPerHeight[y - context.minGenY - 1] as number) + (yd * yd) / 6 >= 1
-    );
-    const tunnel = plan.begin();
+    // A canyon has no floor level; its widths take that part.
+    const tunnel = plan.begin(thickness, 0);
     const trig = trigOf(config);
 
     let x = startX;
@@ -646,9 +435,10 @@ const recordCanyon = (
         );
 
         if (tunnelRandom.nextIntBounded(4) === 0) continue;
-        plan.reachingCarve(currentStep, distance, thickness, x, y, z, horizontalRadius, verticalRadius, skip);
+        plan.carve(tunnel, x, y, z, horizontalRadius, verticalRadius, distance - currentStep);
     }
     plan.end(tunnel);
+    return { factors: widthFactorPerHeight, firstY: context.minGenY + 1 };
 };
 
 /** Whether a chunk starts this carver, which is the first draw the carver's random makes. */
@@ -715,97 +505,95 @@ export interface CarverPlanStarts extends CarverStarts {
     plansAt(sourceChunkX: number, sourceChunkZ: number, context: WorldGenerationContext): readonly CarvePlan[];
 }
 
-/** Source chunks whose plans a {@link CarverStarts} keeps, direct-mapped on the low five bits of x and z. */
-const CARVE_PLAN_SLOTS = 32 * 32;
-
-/**
- * The most plan bytes one {@link CarverStarts} keeps. A vanilla plan holds about 23 KB, and a
- * quarter of source chunks start a carver, so the table stays near 6 MB; a data pack's carver with
- * a large count or probability records bigger plans, which replay as usual but are not kept once
- * the budget is spent.
- */
-const CARVE_PLAN_BUDGET_BYTES = 16 * 1024 * 1024;
-
 /** Source chunks a {@link CarverStarts} holds, direct-mapped on the low six bits of x and z. */
 const CARVER_START_SLOTS = 64 * 64;
 
 /**
- * Creates the memory {@link carveChunk} reads which carvers start where.
- *
- * Each source chunk's start draws are a function of the seed, the carver's index and the chunk
- * alone, and every chunk within eight of it sweeps it again: up to 289 times, each a BigInt
- * random per carver. A colliding chunk evicts the slot, and the stored coordinates are compared
- * before an answer is reused, so an eviction costs a recomputation and never an answer.
+ * The most plan bytes one {@link CarverStarts} keeps. A vanilla plan holds about 13 KB, and a
+ * quarter of source chunks start a carver, so a full table stays near 13 MB; a data pack's carver
+ * with a large count or probability records bigger plans, which replay as usual but are not kept
+ * once the budget is spent.
  */
-export const createCarverStarts = (seed: bigint, carversAt: CarveChunkOptions['carversAt']): CarverPlanStarts => {
-    const keyX = new Int32Array(CARVER_START_SLOTS);
-    const keyZ = new Int32Array(CARVER_START_SLOTS);
-    const entries = new Array<SourceChunkCarvers | undefined>(CARVER_START_SLOTS);
-    const planKeyX = new Int32Array(CARVE_PLAN_SLOTS);
-    const planKeyZ = new Int32Array(CARVE_PLAN_SLOTS);
-    // A plan's geometry depends on the extent its height providers resolved against.
-    const planMinY = new Int32Array(CARVE_PLAN_SLOTS);
-    const planDepth = new Int32Array(CARVE_PLAN_SLOTS);
-    const planBytes = new Float64Array(CARVE_PLAN_SLOTS);
-    const plans = new Array<readonly CarvePlan[] | undefined>(CARVE_PLAN_SLOTS);
-    let retainedBytes = 0;
-    const starts: CarverPlanStarts = {
-        plansAt: (sourceChunkX, sourceChunkZ, context) => {
-            const slot = (sourceChunkX & 31) | ((sourceChunkZ & 31) << 5);
-            const cached = plans[slot];
-            if (
-                cached !== undefined &&
-                planKeyX[slot] === sourceChunkX &&
-                planKeyZ[slot] === sourceChunkZ &&
-                planMinY[slot] === context.minGenY &&
-                planDepth[slot] === context.genDepth
-            ) {
-                return cached;
-            }
+const CARVE_PLAN_BUDGET_BYTES = 16 * 1024 * 1024;
 
-            const recorded = recordPlans(
-                seed,
-                starts.at(sourceChunkX, sourceChunkZ),
-                context,
-                sourceChunkX,
-                sourceChunkZ
-            );
-            const bytes = recorded.reduce((sum, plan) => sum + plan.byteLength, 0);
-            // The slot's old plans leave either way; the new ones stay only within the budget.
-            retainedBytes -= planBytes[slot]!;
-            plans[slot] = undefined;
-            planBytes[slot] = 0;
-            if (retainedBytes + bytes <= CARVE_PLAN_BUDGET_BYTES) {
-                planKeyX[slot] = sourceChunkX;
-                planKeyZ[slot] = sourceChunkZ;
-                planMinY[slot] = context.minGenY;
-                planDepth[slot] = context.genDepth;
-                planBytes[slot] = bytes;
-                plans[slot] = recorded;
-                retainedBytes += bytes;
-            }
-            return recorded;
-        },
-        at: (sourceChunkX, sourceChunkZ) => {
-            const slot = (sourceChunkX & 63) | ((sourceChunkZ & 63) << 6);
-            const cached = entries[slot];
-            if (cached !== undefined && keyX[slot] === sourceChunkX && keyZ[slot] === sourceChunkZ) return cached;
+/** One source chunk of a {@link CarverMemory}. */
+class RememberedSourceChunk implements SourceChunkCarvers {
+    /** Recorded on first use, for the extent the two fields below name. */
+    public plans: readonly CarvePlan[] | undefined;
+    public planMinY = 0;
+    public planDepth = 0;
+    public planBytes = 0;
 
-            const carvers = carversAt(sourceChunkX, sourceChunkZ);
-            const started: number[] = [];
-            for (let index = 0; index < carvers.length; index++) {
-                const random = largeFeatureRandom(asLong(seed + BigInt(index)), sourceChunkX, sourceChunkZ);
-                if (isStartChunk(carvers[index] as CarverConfig, random)) started.push(index);
-            }
-            const entry = { carvers, started };
-            keyX[slot] = sourceChunkX;
-            keyZ[slot] = sourceChunkZ;
-            entries[slot] = entry;
-            return entry;
+    public constructor(
+        public readonly chunkX: number,
+        public readonly chunkZ: number,
+        public readonly carvers: readonly CarverConfig[],
+        public readonly started: readonly number[]
+    ) {}
+}
+
+/** The memory {@link createCarverStarts} makes. */
+class CarverMemory implements CarverPlanStarts {
+    private readonly chunks = new Array<RememberedSourceChunk | undefined>(CARVER_START_SLOTS);
+    private retainedBytes = 0;
+
+    public constructor(
+        private readonly seed: bigint,
+        private readonly carversAt: CarveChunkOptions['carversAt']
+    ) {}
+
+    public at(sourceChunkX: number, sourceChunkZ: number): RememberedSourceChunk {
+        const slot = (sourceChunkX & 63) | ((sourceChunkZ & 63) << 6);
+        const held = this.chunks[slot];
+        if (held !== undefined && held.chunkX === sourceChunkX && held.chunkZ === sourceChunkZ) return held;
+
+        const carvers = this.carversAt(sourceChunkX, sourceChunkZ);
+        const started: number[] = [];
+        for (let index = 0; index < carvers.length; index++) {
+            const random = largeFeatureRandom(asLong(this.seed + BigInt(index)), sourceChunkX, sourceChunkZ);
+            if (isStartChunk(carvers[index] as CarverConfig, random)) started.push(index);
         }
-    };
-    return starts;
-};
+        // The chunk that held the slot leaves with its plans.
+        if (held !== undefined) this.retainedBytes -= held.planBytes;
+        const chunk = new RememberedSourceChunk(sourceChunkX, sourceChunkZ, carvers, started);
+        this.chunks[slot] = chunk;
+        return chunk;
+    }
+
+    public plansAt(sourceChunkX: number, sourceChunkZ: number, context: WorldGenerationContext): readonly CarvePlan[] {
+        const chunk = this.at(sourceChunkX, sourceChunkZ);
+        // A plan's geometry depends on the extent its height providers resolved against.
+        if (chunk.plans !== undefined && chunk.planMinY === context.minGenY && chunk.planDepth === context.genDepth) {
+            return chunk.plans;
+        }
+
+        const recorded = recordPlans(this.seed, chunk, context, sourceChunkX, sourceChunkZ);
+        const bytes = recorded.reduce((sum, plan) => sum + plan.byteLength, 0);
+        // The chunk's old plans leave either way; the new ones stay only within the budget.
+        this.retainedBytes -= chunk.planBytes;
+        chunk.plans = undefined;
+        chunk.planBytes = 0;
+        if (this.retainedBytes + bytes <= CARVE_PLAN_BUDGET_BYTES) {
+            chunk.plans = recorded;
+            chunk.planMinY = context.minGenY;
+            chunk.planDepth = context.genDepth;
+            chunk.planBytes = bytes;
+            this.retainedBytes += bytes;
+        }
+        return recorded;
+    }
+}
+
+/**
+ * Creates the memory {@link carveChunk} reads which carvers start where, and their plans, from.
+ *
+ * Both are a function of the seed, the carver's index and the source chunk alone, and every chunk
+ * within eight of it sweeps it again, up to 289 times. A colliding chunk evicts the slot, and the
+ * stored coordinates are compared before an answer is reused, so an eviction costs a recomputation
+ * and never an answer.
+ */
+export const createCarverStarts = (seed: bigint, carversAt: CarveChunkOptions['carversAt']): CarverPlanStarts =>
+    new CarverMemory(seed, carversAt);
 
 /**
  * Picks a source chunk's carvers from its noise biome, the way Java's
