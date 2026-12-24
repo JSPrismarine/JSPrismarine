@@ -10,7 +10,7 @@
 import { bedrockBlockStateToJava } from '@jsprismarine/mapping';
 import type { BoundingBox } from '@jsprismarine/structures';
 
-import type { GenerationRegion } from './GenerationRegion';
+import type { FeatureView } from './FeatureView';
 import type { StructureLevel, StructureWriter } from './javaStructureWorld';
 import { boxContains } from './javaStructureWorld';
 
@@ -63,7 +63,7 @@ export const chunkWriteBox = (chunkX: number, chunkZ: number, minY: number, maxY
  *   not landed, which is what tells a piece its block went nowhere.
  */
 export const createRegionStructureWriter = (
-    region: GenerationRegion,
+    view: FeatureView,
     level: StructureLevel,
     clip: BoundingBox,
     options: {
@@ -78,7 +78,6 @@ export const createRegionStructureWriter = (
         readonly shapeChecks?: Array<readonly [number, number, number]>;
     } = {}
 ): StructureWriter => {
-    const world = region.featureWorld();
     const { seed, placeFeature, regionRandom, shapeChecks } = options;
 
     /** A writer whose writes are kept to `writeBox`, which is the chunk's box unless widened. */
@@ -89,53 +88,53 @@ export const createRegionStructureWriter = (
         ...(placeFeature === undefined ? {} : { placeFeature }),
         ...(regionRandom === undefined ? {} : { regionRandom }),
         widened: (box) => writerFor(encapsulate(writeBox, box)),
-        blockAt: (x, y, z) => region.stateAt(x, y, z),
+        blockAt: (x, y, z) => view.stateAt(x, y, z),
         setBlock: (x, y, z, state) => {
-            if (!boxContains(writeBox, x, y, z) || !region.write(x, y, z, state)) return false;
+            if (!boxContains(writeBox, x, y, z) || !view.write(x, y, z, state)) return false;
             // Java's `StructurePiece.placeBlock` ticks the fluid a placed block holds, which is
             // what lets a fortress's lava fall and a monument's water settle.
-            if (world.blocks.fluid(region.stateAt(x, y, z)) !== 'empty') region.scheduleFluidTick(x, y, z);
+            if (view.blocks.fluid(view.stateAt(x, y, z)) !== 'empty') view.scheduleFluidTick({ x, y, z });
             // It writes through `WorldGenRegion.setBlock`, which marks a block's post-process
             // position: a ruined portal's magma marks the block above it.
-            region.markPostProcessOf(x, y, z, state.name);
+            view.markPostProcessOf(x, y, z, state.name);
             if (SHAPE_CHECK_BLOCKS.has(state.name)) {
-                region.markForPostProcessing(x, y, z);
+                view.markForPostProcessing({ x, y, z });
                 shapeChecks?.push([x, y, z]);
             }
             return true;
         },
         setBedrockBlock: (x, y, z, state, waterlogged) => {
             if (!boxContains(writeBox, x, y, z)) return false;
-            // The region keeps Java states, and a Java state carries its water in `waterlogged`.
+            // The view keeps Java states, and a Java state carries its water in `waterlogged`.
             const java = waterlogged === true ? bedrockBlockStateToJava(state.name, state.states) : undefined;
             const written =
                 java?.kind === 'mapped' && 'waterlogged' in java.java.properties
-                    ? region.write(x, y, z, {
+                    ? view.write(x, y, z, {
                           name: java.java.name,
                           properties: { ...java.java.properties, waterlogged: 'true' }
                       })
-                    : region.writeBedrock(x, y, z, state);
+                    : view.writeBedrock(x, y, z, state);
             if (!written) return false;
-            region.markPostProcessOf(x, y, z, state.name);
+            view.markPostProcessOf(x, y, z, state.name);
             return true;
         },
         setBlockEntity: (x, y, z, request) => {
-            if (boxContains(writeBox, x, y, z)) world.setBlockEntity?.({ x, y, z }, request);
+            if (boxContains(writeBox, x, y, z)) view.setBlockEntity({ x, y, z }, request);
         },
         spawnEntity: (type, x, y, z, yaw) => {
             // Java clips an entity by the block it stands over, which is what decides the chunk
             // the spawn belongs to as well.
             if (boxContains(writeBox, Math.floor(x), Math.floor(y), Math.floor(z))) {
-                region.spawnEntityAt(type, x, y, z, yaw);
+                view.spawnEntityAt(type, x, y, z, yaw);
             }
         },
         heightAt: (heightmap, x, z) =>
-            // A feature view holds the terrain of the chunks around the one being generated, as
-            // Java's region does; a column past them answers from the noise instead of reading
-            // the bottom of the world.
-            region.holdsColumn(x, z) ? world.getHeight(heightmap, x, z) : level.baseHeight(x, z, heightmap),
-        hasTag: (identifier, tag) => world.blocks.hasTag({ name: identifier, properties: {} }, tag),
-        isFaceSturdy: (state, face) => world.blocks.isSturdy(state, face)
+            // The view holds the terrain of the chunks around the one being generated, as Java's
+            // region does; a column past them answers from the noise instead of reading the
+            // bottom of the world.
+            view.holdsColumn(x, z) ? view.getHeight(heightmap, x, z) : level.baseHeight(x, z, heightmap),
+        hasTag: (identifier, tag) => view.blocks.hasTag({ name: identifier, properties: {} }, tag),
+        isFaceSturdy: (state, face) => view.blocks.isSturdy(state, face)
     });
 
     return writerFor(clip);

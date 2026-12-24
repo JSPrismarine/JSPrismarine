@@ -14,9 +14,9 @@ export const PrismarineGenerationErrors = defineErrors('prismarine/generation', 
      */
     BiomeCellOutOfPalette: { message: 'Biome cell index {index} is outside its palette', base: RangeError },
     /**
-     * A feature pass wrote more distinct block states than its 16-bit write overlay can name. A
-     * 3 by 3 chunk area holds a few hundred, so this is a bug in world generation; report it with
-     * the stack trace.
+     * The feature passes of a world met more distinct block states than 16 bits can number. The
+     * terrain, the features and the structure templates of a world name a few hundred, so this is
+     * a bug in world generation; report it with the stack trace.
      */
     RegionPaletteFull: {
         message: 'A feature view cannot record more than 65534 distinct block states',
@@ -107,14 +107,6 @@ export const PrismarineGenerationErrors = defineErrors('prismarine/generation', 
      */
     DuplicateFeatureTiles: { message: 'A feature view needs distinct terrain tiles.', base: RangeError },
     /**
-     * A feature step was given a gap in the terrain around its chunk. This is a bug in world
-     * generation; report it with the stack trace.
-     */
-    MissingFeatureTile: {
-        message: 'A feature view needs every terrain tile in its three by three window.',
-        base: RangeError
-    },
-    /**
      * A feature step was given the wrong number of neighboring chunks. This is a bug in world
      * generation; report it with the stack trace.
      */
@@ -124,7 +116,7 @@ export const PrismarineGenerationErrors = defineErrors('prismarine/generation', 
      * generation; report it with the stack trace.
      */
     InvalidFeatureTile: {
-        message: 'Feature-view terrain tiles must be radius-zero and match its vertical extent.',
+        message: 'Feature-view terrain tiles must match its vertical extent.',
         base: RangeError
     },
     /**
@@ -251,15 +243,6 @@ export const PrismarineGenerationErrors = defineErrors('prismarine/generation', 
     PackedWriteOutOfPalette: {
         message: 'A packed write names a block its palette does not hold',
         base: TypeError
-    },
-    /**
-     * A feature patch holds a block write outside the chunk it belongs to, so the write cannot be
-     * packed as a position within that chunk. This is a bug in world generation; report it with
-     * the stack trace.
-     */
-    PackedWriteOutsideChunk: {
-        message: 'A packed write at {x} {y} {z} lies outside its chunk',
-        base: RangeError
     },
     /**
      * The terrain cache on disk was opened without the fingerprint that keeps old terrain from
@@ -504,7 +487,7 @@ export const PrismarineGenerationErrors = defineErrors('prismarine/generation', 
      * Terrain was named into a region that already holds blocks. This is a bug in world generation;
      * report it with the stack trace.
      */
-    TerrainNamesIntoUsedRegion: 'A terrain name writer requires a fresh, untracked region',
+    TerrainNamesIntoUsedRegion: 'A terrain name writer requires a fresh region',
     /**
      * The terrain cache was opened without the fingerprints that keep old terrain from being reused
      * after the data changes. This is a bug in world generation; report it with the stack trace.

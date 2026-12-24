@@ -6,67 +6,21 @@
  * names. Translating per write would cost a mapping lookup for each of a chunk's roughly 18000
  * placements, so the whole chunk is built here and translated once at the end.
  *
- * The region can hold one chunk of terrain or a three by three feature view. The latter mirrors
- * Java's `WorldGenRegion`: features read neighboring terrain, and writes beyond the center are
- * returned as chunk patches for those chunks.
+ * The terrain passes write into the region. Structures and features do not: they are placed in a
+ * `FeatureView` over finished regions, and what they wrote comes back here as patches.
  */
-import type {
-    BlockEntityRequest,
-    BlockOracle,
-    BlockPos,
-    BlockState,
-    EntitySpawnOptions,
-    FeatureWorld,
-    HeightmapType,
-    TemplateRequest
-} from '@jsprismarine/features';
-import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
-import type { ChunkLight } from '@jsprismarine/lighting';
-import { chunkLightBuffers } from '@jsprismarine/lighting/firstLight';
+import type { BlockEntityRequest, BlockOracle, BlockPos, BlockState } from '@jsprismarine/features';
 import type { BedrockBlockState } from '@jsprismarine/structures';
 import type { ChunkTerrain, SurfaceChunk } from '@jsprismarine/worldgen';
+import type { ChunkLight } from '@jsprismarine/lighting';
+import { chunkLightBuffers } from '@jsprismarine/lighting/firstLight';
 
 import type { BedrockSection } from './bedrockSections';
 import { sectionBuffers } from './bedrockSections';
-import type { TemplateSource, TemplateTarget } from './javaTemplatePlacement';
-import { placeJavaTemplate } from './javaTemplatePlacement';
 import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/generation';
-
-/** The radius of Java's feature view around its generating chunk. */
-const FEATURE_RADIUS = 1;
-
-/** Keeps feature-view writes sparse while terrain blocks remain in their immutable source tiles. */
-const READ_THROUGH_TERRAIN = Symbol('GenerationRegion read-through terrain');
 
 const AIR = 'minecraft:air';
 const AIR_STATE: BlockState = { name: AIR, properties: {} };
-
-/**
- * The blocks Java 26.3 gives a post-process position, and how far above the block it is.
- *
- * Read from `Blocks`: the two small mushrooms register `postProcessSelf` and soul sand and the
- * magma block register `postProcessAbove`, which is where a bubble column starts. Every other
- * block returns null, so `WorldGenRegion.setBlock` marks nothing for it.
- */
-const JAVA_POST_PROCESS_OFFSETS: ReadonlyMap<string, number> = new Map([
-    ['minecraft:brown_mushroom', 0],
-    ['minecraft:red_mushroom', 0],
-    ['minecraft:soul_sand', 1],
-    ['minecraft:magma_block', 1]
-]);
-
-/**
- * The same offsets by either spelling: a feature or a structure piece writes the Java name, and a
- * template writes the Bedrock one the mapping gives it, `minecraft:magma` for the magma block.
- */
-const POST_PROCESS_OFFSETS: ReadonlyMap<string, number> = (() => {
-    const offsets = new Map(JAVA_POST_PROCESS_OFFSETS);
-    for (const [java, offset] of JAVA_POST_PROCESS_OFFSETS) {
-        const mapped = javaBlockStateToBedrock(java);
-        if (mapped.kind === 'mapped') offsets.set(mapped.bedrock.name, offset);
-    }
-    return offsets;
-})();
 
 /** How a {@link GenerationRegion} is built. */
 export interface GenerationRegionOptions {
@@ -76,26 +30,8 @@ export interface GenerationRegionOptions {
     readonly minY: number;
     /** How many y levels the dimension generates. */
     readonly height: number;
-    /** Chunk radius held in memory; zero is used for cached terrain tiles. Defaults to one. */
-    readonly radius?: number;
-    readonly seaLevel: number;
-    readonly seed: bigint;
-    /** The static block facts, which the features package reads through the world. */
+    /** The static block facts. */
     readonly blocks: BlockOracle;
-    /** The biome at a block position, as the surface pass and the features both read it. */
-    readonly biomeAt: (x: number, y: number, z: number) => string;
-    /**
-     * Java's `Biome.getTemperature(pos) < 0.15`, which is what `freeze_top_layer` acts on.
-     *
-     * @javaSource Biome.getTemperature
-     */
-    readonly isColdEnoughToSnow?: (x: number, y: number, z: number) => boolean;
-    /**
-     * Where the structure templates come from. Absent on a server that carries none, which
-     * makes `template` and `fossil` report that they placed nothing.
-     */
-    readonly templates?: TemplateSource;
-    [READ_THROUGH_TERRAIN]?: true;
 }
 
 /**
@@ -186,7 +122,8 @@ export interface GenerationRegionPayload {
     readonly chunkZ: number;
     readonly minY: number;
     readonly height: number;
-    readonly radius: number;
+    /** How many chunks the region reaches past its own, which the stored tiles carry too. */
+    readonly radius: 0;
     /** The palette the state indices point into. A few hundred entries, not 98304. */
     readonly palette: readonly RegionBlock[];
     /**
@@ -210,7 +147,7 @@ export interface GenerationRegionPayload {
     /** The block entities, each with the state index it is attached to. */
     readonly blockEntities: ReadonlyArray<readonly [index: number, entity: RegionBlockEntity]>;
     readonly entitySpawns: readonly RegionEntitySpawn[];
-    /** The fluid positions to tick once the chunk is in a world; see {@link GenerationRegion.scheduleFluidTick}. */
+    /** The positions to revisit once the chunk is in a world; see {@link RegionFluidTick}. */
     readonly fluidTicks?: readonly RegionFluidTick[];
     /**
      * Set on a terrain task's result when the worker read the tile from the persistent terrain
@@ -243,37 +180,21 @@ export interface GenerationRegionTransfer {
     readonly transferList: readonly ArrayBuffer[];
 }
 
-/** A block state written during decoration, in world coordinates. */
-export interface RegionBlockWrite {
-    readonly x: number;
-    readonly y: number;
-    readonly z: number;
-    readonly block: RegionBlock;
-}
-
 /**
  * How far a packed write's y is shifted to make it unsigned. 24 bits of y leave 8 for the column
  * within the chunk, so a write position is one 32-bit word.
  */
 const PACKED_Y_BIAS = 1 << 23;
 
-/** Whether a packed write list can hold a write at height `y`. */
-export const isPackableY = (y: number): boolean => Number.isInteger(y) && y >= -PACKED_Y_BIAS && y < PACKED_Y_BIAS;
-
-/**
- * One write's position within its chunk as a packed word: y above the bias, then z and x.
- * The caller checks y with {@link isPackableY}.
- */
+/** One write's position within its chunk as a packed word: y above the bias, then z and x. */
 export const packWritePosition = (x: number, y: number, z: number): number =>
     (((y + PACKED_Y_BIAS) << 8) | ((z & 15) << 4) | (x & 15)) >>> 0;
 
 /**
- * A patch's block writes as they cross a worker boundary: each write's position within the
- * patch's chunk as one 32-bit word, and its block as a slot in a palette of the distinct blocks,
- * in write order.
+ * A patch's block writes: each write's position within the patch's chunk as one 32-bit word, and
+ * its block as a slot in a palette of the distinct blocks, in write order.
  *
- * A write as world x, y and z and a 32-bit slot took 16 bytes; this takes 6, or 8 for a palette
- * past 65,536 blocks. Applied as they are, so a patch that arrived from a worker is never spelled
+ * Six bytes a write, in the form they cross a worker boundary in, so no thread ever spells a patch
  * out as one object per write.
  */
 export class PackedBlockWrites {
@@ -290,11 +211,12 @@ export class PackedBlockWrites {
         public readonly chunkX: number,
         public readonly chunkZ: number,
         public readonly positions: Uint32Array,
-        public readonly slots: Uint16Array | Uint32Array
+        public readonly slots: Uint16Array
     ) {
         if (positions.length !== slots.length) throw new PrismarineGenerationErrors.PackedWriteCountMismatch();
-        for (const slot of slots) {
-            if (slot >= palette.length) throw new PrismarineGenerationErrors.PackedWriteOutOfPalette();
+        const blocks = palette.length;
+        for (let index = 0; index < slots.length; index++) {
+            if (slots[index]! >= blocks) throw new PrismarineGenerationErrors.PackedWriteOutOfPalette();
         }
     }
 
@@ -320,22 +242,6 @@ export class PackedBlockWrites {
     }
 }
 
-/** A patch's block writes, one record each or packed as a worker sends them. */
-export type RegionBlockWrites = readonly RegionBlockWrite[] | PackedBlockWrites;
-
-/** Calls `visit` for each of a patch's block writes in order, in either form. */
-export const forEachBlockWrite = (
-    writes: RegionBlockWrites,
-    visit: (x: number, y: number, z: number, block: RegionBlock) => void
-): void => {
-    if (writes instanceof PackedBlockWrites) writes.forEach(visit);
-    else for (const write of writes) visit(write.x, write.y, write.z, write.block);
-};
-
-/** The blocks a patch's writes place: a packed list's palette, or each record's block once. */
-export const paletteOfWrites = (writes: RegionBlockWrites): readonly RegionBlock[] =>
-    writes instanceof PackedBlockWrites ? writes.palette : [...new Set(writes.map((write) => write.block))];
-
 /** A block position in world coordinates. */
 export interface RegionBlockPosition {
     readonly x: number;
@@ -346,8 +252,7 @@ export interface RegionBlockPosition {
 /**
  * A position generation asks the world to revisit once the chunk is in it: the fluid standing
  * there is ticked, and a mark for post-processing also has the block settled against its
- * neighbors. See {@link GenerationRegion.scheduleFluidTick} and
- * {@link GenerationRegion.markForPostProcessing}.
+ * neighbors. See {@link GenerationRegion.markForPostProcessing}.
  */
 export interface RegionFluidTick extends RegionBlockPosition {
     /**
@@ -383,11 +288,11 @@ export const isOptionalFluidTickList = (value: unknown): value is readonly Regio
 export interface RegionChunkPatch {
     readonly chunkX: number;
     readonly chunkZ: number;
-    readonly blocks: RegionBlockWrites;
+    readonly blocks: PackedBlockWrites;
     readonly blockEntityRemovals: readonly RegionBlockEntityRemoval[];
     readonly blockEntities: readonly RegionBlockEntity[];
     readonly entitySpawns: readonly RegionEntitySpawn[];
-    /** The fluid ticks a feature asked for in this chunk; see {@link GenerationRegion.scheduleFluidTick}. */
+    /** The fluid ticks a feature asked for in this chunk; see {@link RegionFluidTick}. */
     readonly fluidTicks?: readonly RegionFluidTick[];
     /**
      * The positions among {@link RegionChunkPatch.blocks} a structure piece wrote.
@@ -400,17 +305,6 @@ export interface RegionChunkPatch {
      * dropped.
      */
     readonly structureBlocks: readonly RegionBlockPosition[];
-}
-
-interface MutableRegionPatch {
-    readonly chunkX: number;
-    readonly chunkZ: number;
-    readonly blocks: RegionBlockWrite[];
-    readonly blockEntityRemovals: RegionBlockEntityRemoval[];
-    readonly blockEntities: RegionBlockEntity[];
-    readonly entitySpawns: RegionEntitySpawn[];
-    readonly fluidTicks: RegionFluidTick[];
-    readonly structureBlocks: RegionBlockPosition[];
 }
 
 /** The ground cover blocks no tag lists: Java 26.3's leaf litter and wildflowers. */
@@ -485,12 +379,11 @@ export const paletteKeyOf = (block: RegionBlock): string =>
     block.bedrock === undefined ? javaPaletteKey(block.java) : bedrockPaletteKey(block.bedrock);
 
 /**
- * A rectangular chunk window of Java block states.
+ * One chunk of Java block states.
  *
  * States are held as indices into a per-region palette, so the buffer is two bytes a block
- * rather than one object reference. {@link surfaceChunk} and {@link featureWorld} project the
- * two seams the generation stages read it through; the two interfaces spell `getBlock`
- * differently, so neither is implemented on the class itself.
+ * rather than one object reference. {@link surfaceChunk} projects the seam the surface pass
+ * writes through.
  */
 export class GenerationRegion {
     /** The lowest y the region holds. */
@@ -501,22 +394,10 @@ export class GenerationRegion {
     private readonly chunkX: number;
     private readonly chunkZ: number;
     private readonly height: number;
-    private readonly radius: number;
-    private readonly width: number;
+    private readonly width = 16;
     private readonly originX: number;
     private readonly originZ: number;
     private readonly states: Uint16Array;
-    private terrainSources: readonly (GenerationRegion | undefined)[] | undefined;
-    /**
-     * A feature view's own writes, one array per terrain tile in `terrainSources` order, made on
-     * the tile's first write. Each holds a palette slot plus one per block of the tile, in the
-     * tile's own index order, and 0 where this view has written nothing.
-     *
-     * A view reads every block of a feature pass, a hundred thousand reads or more, and most of
-     * them miss its writes. A map keyed by block index answered each miss with a hash lookup; an
-     * array answers it with one load.
-     */
-    private readonly viewWrites: (Uint16Array | undefined)[] | undefined;
     private palette: RegionBlock[] = [{ java: AIR_STATE }];
     private paletteIndex = new Map<string, number>([[AIR, 0]]);
     private isAirByPaletteSlot: boolean[] = [];
@@ -524,17 +405,10 @@ export class GenerationRegion {
     private biomeSectionOffsets: Uint32Array<ArrayBuffer> | undefined;
     private centerBiomeCells: RegionBiomeCells | undefined;
 
-    /** Lazily computed heightmaps, one entry per heightmap and region column. */
-    private readonly heightmapCaches = new Map<HeightmapType, Int32Array<ArrayBuffer>>();
-    /** A feature view's worldgen heightmaps, read from its terrain tiles and never invalidated. */
-    private readonly terrainHeightmapCaches = new Map<HeightmapType, Int32Array<ArrayBuffer>>();
-    /** Predicates are shared across lookups so a height query does not allocate a closure. */
-    private readonly heightmapPredicates = new Map<HeightmapType, (state: BlockState) => boolean>();
-
     /** The highest y holding anything other than air, per region column. */
     private readonly highest: Int32Array<ArrayBuffer>;
 
-    /** The block entities features attached, keyed by the same index the states use. */
+    /** The block entities the merged patches brought, keyed by the same index the states use. */
     private blockEntities = new Map<number, RegionBlockEntity>();
 
     /** The entities features asked for, in the order they asked. */
@@ -542,16 +416,6 @@ export class GenerationRegion {
 
     /** The fluid positions to tick once the chunk is in a world, in the order they were asked for. */
     private fluidTicks: RegionFluidTick[] = [];
-
-    private trackingWrites = false;
-    /** Whether the writes arriving now come from a structure piece; see {@link GenerationRegion.withStructureWrites}. */
-    private placingStructure = false;
-    private readonly trackedWrites = new Map<number, RegionBlockWrite>();
-    private readonly trackedStructureWrites = new Map<number, RegionBlockPosition>();
-    private readonly trackedBlockEntityRemovals = new Map<number, RegionBlockEntityRemoval>();
-    private readonly trackedBlockEntities = new Map<number, RegionBlockEntity>();
-    private readonly trackedEntitySpawns: RegionEntitySpawn[] = [];
-    private readonly trackedFluidTicks: RegionFluidTick[] = [];
 
     /** The `WORLD_SURFACE_WG` heights frozen after the terrain fill, as Java freezes them. */
     private frozenSurface: Int32Array<ArrayBuffer> | null = null;
@@ -572,82 +436,17 @@ export class GenerationRegion {
         this.chunkZ = options.chunkZ;
         this.minY = options.minY;
         this.height = options.height;
-        this.radius = options.radius ?? FEATURE_RADIUS;
-        this.width = (this.radius * 2 + 1) * 16;
         this.maxY = options.minY + options.height - 1;
 
-        this.originX = (options.chunkX - this.radius) * 16;
-        this.originZ = (options.chunkZ - this.radius) * 16;
-        const blocks = options[READ_THROUGH_TERRAIN] ? 0 : this.width * this.width * options.height;
+        this.originX = options.chunkX * 16;
+        this.originZ = options.chunkZ * 16;
+        const blocks = this.width * this.width * options.height;
         this.states = new Uint16Array(adopted?.states ?? new SharedArrayBuffer(blocks * Uint16Array.BYTES_PER_ELEMENT));
-        this.terrainSources = undefined;
-        this.viewWrites = options[READ_THROUGH_TERRAIN] ? new Array<Uint16Array | undefined>(9) : undefined;
         this.highest =
             adopted === undefined
                 ? new Int32Array(this.width * this.width).fill(options.minY - 1)
                 : new Int32Array(adopted.highest);
         this.isAirByPaletteSlot = [options.blocks.isAir(AIR_STATE)];
-    }
-
-    /**
-     * Builds a feature view over nine immutable terrain tiles, with only its writes stored locally.
-     *
-     * @internal The terrain tiles are read-only for the life of this view; writes and patches
-     *   belong to this feature pass alone.
-     * @param options - Feature-view geometry and world readers.
-     * @param tiles - The nine completed radius-zero terrain tiles around the center chunk.
-     * @returns An isolated feature view that does not copy the tiles' block-state arrays.
-     */
-    public static featureView(options: GenerationRegionOptions, tiles: readonly GenerationRegion[]): GenerationRegion {
-        if (tiles.length !== 9) throw new PrismarineGenerationErrors.FeatureViewTileCountMismatch();
-
-        const sources: (GenerationRegion | undefined)[] = new Array(9);
-        for (const tile of tiles) {
-            if (tile.radius !== 0 || tile.minY !== options.minY || tile.maxY !== options.minY + options.height - 1) {
-                throw new PrismarineGenerationErrors.InvalidFeatureTile();
-            }
-
-            const relativeX = tile.chunkX - options.chunkX;
-            const relativeZ = tile.chunkZ - options.chunkZ;
-            if (Math.abs(relativeX) > FEATURE_RADIUS || Math.abs(relativeZ) > FEATURE_RADIUS) {
-                throw new PrismarineGenerationErrors.FeatureTileOutOfWindow();
-            }
-            const index = (relativeX + FEATURE_RADIUS) * 3 + relativeZ + FEATURE_RADIUS;
-            if (sources[index] !== undefined) throw new PrismarineGenerationErrors.DuplicateFeatureTiles();
-            sources[index] = tile;
-        }
-
-        if (sources.some((tile) => tile === undefined)) {
-            throw new PrismarineGenerationErrors.MissingFeatureTile();
-        }
-
-        const view = new GenerationRegion({ ...options, radius: FEATURE_RADIUS, [READ_THROUGH_TERRAIN]: true });
-        view.terrainSources = sources;
-
-        for (const tile of tiles) {
-            for (let localX = 0; localX < 16; localX++) {
-                for (let localZ = 0; localZ < 16; localZ++) {
-                    const x = tile.chunkX * 16 + localX;
-                    const z = tile.chunkZ * 16 + localZ;
-                    const sourceColumn = tile.columnIndex(x, z);
-                    const targetColumn = view.columnIndex(x, z);
-                    if (sourceColumn === -1 || targetColumn === -1) continue;
-
-                    view.highest[targetColumn] = tile.highest[sourceColumn]!;
-                    if (tile.frozenSurface !== null) {
-                        view.frozenSurface ??= new Int32Array(view.highest.length).fill(options.minY - 1);
-                        view.frozenSurface[targetColumn] = tile.frozenSurface[sourceColumn]!;
-                    }
-                }
-            }
-
-            for (const blockEntity of tile.centerBlockEntities()) {
-                view.attachBlockEntity({ x: blockEntity.x, y: blockEntity.y, z: blockEntity.z }, blockEntity.request);
-            }
-            view.entitySpawns.push(...tile.centerEntitySpawns());
-        }
-
-        return view;
     }
 
     /**
@@ -698,7 +497,7 @@ export class GenerationRegion {
             chunkZ: this.chunkZ,
             minY: this.minY,
             height: this.height,
-            radius: this.radius,
+            radius: 0,
             palette: this.palette,
             states: this.states.buffer,
             highest: this.highest.buffer,
@@ -723,31 +522,26 @@ export class GenerationRegion {
      * cheaper to rebuild from a few hundred entries than to clone.
      *
      * @param payload - What {@link GenerationRegion.transfer} produced.
-     * @param options - The things that cannot travel: the block oracle, the biome lookup, the
-     * sea level, the seed and the template source. The geometry comes from the payload.
+     * @param blocks - The block facts, which cannot travel.
      * @returns A region over the payload's own bytes. Writing to the region writes to them, so a
      * payload that something else reads too, such as one a worker keeps for its next tasks, is read
      * through the region and never written.
      */
-    public static adopt(
-        payload: GenerationRegionPayload,
-        options: Omit<GenerationRegionOptions, 'chunkX' | 'chunkZ' | 'minY' | 'height' | 'radius'>
-    ): GenerationRegion {
+    public static adopt(payload: GenerationRegionPayload, blocks: BlockOracle): GenerationRegion {
         const region = new GenerationRegion(
             {
-                ...options,
                 chunkX: payload.chunkX,
                 chunkZ: payload.chunkZ,
                 minY: payload.minY,
                 height: payload.height,
-                radius: payload.radius
+                blocks
             },
             payload
         );
 
         region.palette = [...payload.palette];
         region.paletteIndex = new Map(region.palette.map((block, slot) => [paletteKeyOf(block), slot]));
-        region.isAirByPaletteSlot = region.palette.map((block) => options.blocks.isAir(block.java));
+        region.isAirByPaletteSlot = region.palette.map((block) => blocks.isAir(block.java));
         region.frozenSurface = payload.frozenSurface === undefined ? null : new Int32Array(payload.frozenSurface);
         if ((payload.biomeSections === undefined) !== (payload.biomeSectionOffsets === undefined)) {
             throw new PrismarineGenerationErrors.PartialBiomeSections();
@@ -831,35 +625,7 @@ export class GenerationRegion {
     /** The palette entry at a block position, air outside the region. */
     public blockAt(x: number, y: number, z: number): RegionBlock {
         const index = this.indexOf(x, y, z);
-        if (index === -1) return this.palette[0]!;
-
-        const sources = this.terrainSources;
-        if (sources !== undefined) {
-            // `indexOf` has placed the position inside the 3 by 3 view, so it is in one tile.
-            const localX = x - this.originX;
-            const localZ = z - this.originZ;
-            const tile = (localX >> 4) * 3 + (localZ >> 4);
-            const inner = ((localX & 15) * 16 + (localZ & 15)) * this.height + (y - this.minY);
-            const written = this.viewWrites?.[tile]?.[inner] ?? 0;
-            if (written !== 0) return this.palette[written - 1]!;
-
-            // The tiles are radius-zero terrain regions that nothing writes into any more, so
-            // their own slots are the answer; `featureView` checked each one.
-            const source = sources[tile];
-            const block = source === undefined ? undefined : source.palette[source.states[inner]!];
-            return block === undefined || block.java.name === AIR ? this.palette[0]! : block;
-        }
-
-        return this.palette[this.states[index]!]!;
-    }
-
-    /** Writes a state, ignoring a position outside the region. Returns whether it landed. */
-    public write(x: number, y: number, z: number, state: BlockState): boolean {
-        const index = this.indexOf(x, y, z);
-        if (index === -1) return false;
-
-        this.writeResolvedSlot(index, x, y, z, this.paletteSlot(state));
-        return true;
+        return this.palette[index === -1 ? 0 : this.states[index]!]!;
     }
 
     /** Writes a name-only state without allocating a `BlockState` for terrain samples. */
@@ -874,9 +640,9 @@ export class GenerationRegion {
     /**
      * Creates the direct writer for a fresh terrain tile.
      *
-     * Terrain writes happen before heightmap reads, block entities, or write tracking. That lets
-     * this writer update the palette slot and column ceiling directly; later stages use
-     * {@link writeName}, which keeps the full per-write bookkeeping.
+     * Terrain writes happen before any block entity. That lets this writer update the palette slot
+     * and column ceiling directly; later stages use {@link writeName}, which keeps the full
+     * per-write bookkeeping.
      *
      * @internal Used only by the datadriven terrain sampler before the tile is exposed.
      * @returns A terrain writer scoped to this fresh region.
@@ -913,7 +679,7 @@ export class GenerationRegion {
             // keeps the writer correct if a sampler result or caller includes air explicitly.
             if (this.isAirByPaletteSlot[slot]) this.writeResolvedSlot(index, x, y, z, slot);
             else {
-                // Fresh terrain has no heightmap cache, block entities, or tracking to invalidate.
+                // Fresh terrain has no block entity to take away.
                 this.states[index] = slot;
                 if (y > this.highest[column]!) this.highest[column] = y;
             }
@@ -949,114 +715,11 @@ export class GenerationRegion {
         }
     }
 
-    /** Throws once anything has been written to the region or read from its heights. */
+    /** Throws once anything has been written to the region or its surface heights are frozen. */
     private requireFreshRegion(): void {
-        if (
-            this.viewWrites !== undefined ||
-            this.trackingWrites ||
-            this.blockEntities.size !== 0 ||
-            this.heightmapCaches.size !== 0 ||
-            this.frozenSurface !== null ||
-            this.palette.length !== 1
-        ) {
+        if (this.blockEntities.size !== 0 || this.frozenSurface !== null || this.palette.length !== 1) {
             throw new PrismarineGenerationErrors.TerrainNamesIntoUsedRegion();
         }
-    }
-
-    /**
-     * Writes a block a structure template resolved, which is already a Bedrock state.
-     *
-     * The Java view the region keeps beside it is the Bedrock identifier with no properties.
-     * That only decides what a later feature reads back at the position, and the two editions
-     * agree on the identifier for every block a vanilla template places; the chunk gets the
-     * exact Bedrock state.
-     */
-    public writeBedrock(x: number, y: number, z: number, state: BedrockBlockState): boolean {
-        const index = this.indexOf(x, y, z);
-        if (index === -1) return false;
-
-        this.writeResolvedSlot(index, x, y, z, this.bedrockSlot(state));
-        return true;
-    }
-
-    /** Starts collecting decoration writes so neighboring chunks can receive their share. */
-    public beginWriteTracking(): void {
-        this.directTerrainWriting = false;
-        this.trackingWrites = true;
-        this.trackedWrites.clear();
-        this.trackedStructureWrites.clear();
-        this.trackedBlockEntityRemovals.clear();
-        this.trackedBlockEntities.clear();
-        this.trackedEntitySpawns.length = 0;
-        this.trackedFluidTicks.length = 0;
-    }
-
-    /**
-     * Runs a structure piece's placement, marking what it writes as the structure's.
-     *
-     * The marks ride along in the patches as {@link RegionChunkPatch.structureBlocks}. A later
-     * write at the same position by a feature of this pass takes the mark away again, because
-     * that feature saw the structure's block and Java would have let it through too.
-     */
-    public withStructureWrites<T>(place: () => T): T {
-        const wasPlacing = this.placingStructure;
-        this.placingStructure = true;
-        try {
-            return place();
-        } finally {
-            this.placingStructure = wasPlacing;
-        }
-    }
-
-    /** Returns the writes grouped by destination chunk, then stops tracking. */
-    public takeTrackedPatches(): readonly RegionChunkPatch[] {
-        this.trackingWrites = false;
-        const patches = new Map<string, MutableRegionPatch>();
-        const patchFor = (chunkX: number, chunkZ: number): MutableRegionPatch => {
-            const key = `${chunkX},${chunkZ}`;
-            let patch = patches.get(key);
-            if (patch === undefined) {
-                patch = {
-                    chunkX,
-                    chunkZ,
-                    blocks: [],
-                    blockEntityRemovals: [],
-                    blockEntities: [],
-                    entitySpawns: [],
-                    fluidTicks: [],
-                    structureBlocks: []
-                };
-                patches.set(key, patch);
-            }
-            return patch;
-        };
-
-        for (const write of this.trackedWrites.values()) {
-            patchFor(Math.floor(write.x / 16), Math.floor(write.z / 16)).blocks.push(write);
-        }
-        for (const position of this.trackedStructureWrites.values()) {
-            patchFor(Math.floor(position.x / 16), Math.floor(position.z / 16)).structureBlocks.push(position);
-        }
-        for (const removal of this.trackedBlockEntityRemovals.values()) {
-            patchFor(Math.floor(removal.x / 16), Math.floor(removal.z / 16)).blockEntityRemovals.push(removal);
-        }
-        for (const blockEntity of this.trackedBlockEntities.values()) {
-            patchFor(Math.floor(blockEntity.x / 16), Math.floor(blockEntity.z / 16)).blockEntities.push(blockEntity);
-        }
-        for (const spawn of this.trackedEntitySpawns) {
-            patchFor(Math.floor(spawn.x / 16), Math.floor(spawn.z / 16)).entitySpawns.push(spawn);
-        }
-        for (const tick of this.trackedFluidTicks) {
-            patchFor(Math.floor(tick.x / 16), Math.floor(tick.z / 16)).fluidTicks.push(tick);
-        }
-
-        this.trackedWrites.clear();
-        this.trackedStructureWrites.clear();
-        this.trackedBlockEntityRemovals.clear();
-        this.trackedBlockEntities.clear();
-        this.trackedEntitySpawns.length = 0;
-        this.trackedFluidTicks.length = 0;
-        return [...patches.values()];
     }
 
     /** Copies another tile's center terrain and frozen surface heights into this region. */
@@ -1070,8 +733,7 @@ export class GenerationRegion {
         // and sort state properties for every block.
         const destinationSlots = source.palette.map((block, slot) => {
             if (slot === 0) return 0;
-            const destinationSlot =
-                block.bedrock === undefined ? this.paletteSlot(block.java) : this.bedrockSlot(block.bedrock);
+            const destinationSlot = this.paletteSlot(block);
             return block.java.name === AIR ? 0 : destinationSlot;
         });
         for (let localX = 0; localX < 16; localX++) {
@@ -1083,7 +745,6 @@ export class GenerationRegion {
                 if (sourceColumn === -1 || targetColumn === -1) continue;
 
                 const sourceTop = source.highest[sourceColumn]!;
-                let copiedState = false;
                 for (let y = this.minY; y <= sourceTop; y++) {
                     const sourceIndex = sourceColumn * this.height + (y - this.minY);
                     const sourceSlot = source.states[sourceIndex]!;
@@ -1092,22 +753,15 @@ export class GenerationRegion {
                     const targetIndex = targetColumn * this.height + (y - this.minY);
                     const targetSlot = destinationSlots[sourceSlot]!;
                     if (targetSlot === 0) continue;
-                    const block = this.palette[targetSlot]!;
 
                     this.states[targetIndex] = targetSlot;
-                    copiedState = true;
                     this.blockEntities.delete(targetIndex);
-                    if (this.trackingWrites) {
-                        this.trackedBlockEntities.delete(targetIndex);
-                        this.trackedWrites.set(targetIndex, { x, y, z, block });
-                    }
                     if (y > this.highest[targetColumn]!) this.highest[targetColumn] = y;
                 }
-                if (copiedState) this.invalidateHeightmapCache(targetColumn);
             }
         }
         for (const blockEntity of source.centerBlockEntities()) {
-            this.attachBlockEntity({ x: blockEntity.x, y: blockEntity.y, z: blockEntity.z }, blockEntity.request);
+            this.attachBlockEntity(blockEntity);
         }
         this.entitySpawns.push(...source.centerEntitySpawns());
         this.fluidTicks.push(...source.centerFluidTicks());
@@ -1167,7 +821,7 @@ export class GenerationRegion {
             return !soft;
         };
 
-        forEachBlockWrite(patch.blocks, (x, y, z) => {
+        patch.blocks.forEach((x, y, z) => {
             const index = this.indexOf(x, y, z);
             if (index !== -1 && yieldsAt(index, x, y, z)) yielded.add(index);
         });
@@ -1179,16 +833,16 @@ export class GenerationRegion {
         // A patch writes a few distinct blocks thousands of times, so each is resolved to its
         // palette slot, and checked for ground cover, once per patch rather than once per write.
         const resolved = new Map<RegionBlock, { readonly slot: number; readonly groundCover: boolean }>();
-        forEachBlockWrite(patch.blocks, (x, y, z, block) => {
+        patch.blocks.forEach((x, y, z, block) => {
             if (isKept(x, y, z)) return;
             const index = this.indexOf(x, y, z);
             if (index === -1 || yielded.has(index)) return;
             let facts = resolved.get(block);
             if (facts === undefined) {
-                facts =
-                    block.bedrock === undefined
-                        ? { slot: this.paletteSlot(block.java), groundCover: this.isGroundCover(block.java) }
-                        : { slot: this.bedrockSlot(block.bedrock), groundCover: false };
+                facts = {
+                    slot: this.paletteSlot(block),
+                    groundCover: block.bedrock === undefined && this.isGroundCover(block.java)
+                };
                 resolved.set(block, facts);
             }
             // A patch was drawn against terrain that did not hold the blocks another chunk's
@@ -1201,7 +855,7 @@ export class GenerationRegion {
         for (const blockEntity of patch.blockEntities) {
             if (isKept(blockEntity.x, blockEntity.y, blockEntity.z)) continue;
             if (yielded.has(this.indexOf(blockEntity.x, blockEntity.y, blockEntity.z))) continue;
-            this.attachBlockEntity({ x: blockEntity.x, y: blockEntity.y, z: blockEntity.z }, blockEntity.request);
+            this.attachBlockEntity(blockEntity);
         }
         this.entitySpawns.push(...patch.entitySpawns);
         // A tick is kept wherever it lands, as an entity is: it asks the world to look at a
@@ -1229,32 +883,18 @@ export class GenerationRegion {
     private afterWrite(index: number, x: number, y: number, z: number): void {
         // A block entity belongs to the block it was attached to, so overwriting that block
         // takes it away, as Java's `setBlock` does.
-        const removedBlockEntity = this.blockEntities.get(index);
-        if (removedBlockEntity !== undefined) {
-            if (this.trackingWrites) this.trackedBlockEntityRemovals.set(index, { x, y, z });
-            this.blockEntities.delete(index);
-        }
-        if (this.trackingWrites) this.trackedBlockEntities.delete(index);
+        this.blockEntities.delete(index);
 
         const column = this.columnIndex(x, z);
-        this.invalidateHeightmapCache(column);
-        const isAir =
-            this.viewWrites === undefined
-                ? this.isAirByPaletteSlot[this.states[index]!]!
-                : this.options.blocks.isAir(this.blockAt(x, y, z).java);
-        if (!isAir) {
+        if (!this.isAirByPaletteSlot[this.states[index]!]!) {
             if (y > this.highest[column]!) this.highest[column] = y;
         } else if (y === this.highest[column]) {
             // Removing the topmost block drops the column's ceiling to the next one down.
             let nextY = y - 1;
-            if (this.viewWrites === undefined) {
-                let nextIndex = index - 1;
-                while (nextY >= this.minY && this.isAirByPaletteSlot[this.states[nextIndex]!]!) {
-                    nextY--;
-                    nextIndex--;
-                }
-            } else {
-                while (nextY >= this.minY && this.options.blocks.isAir(this.blockAt(x, nextY, z).java)) nextY--;
+            let nextIndex = index - 1;
+            while (nextY >= this.minY && this.isAirByPaletteSlot[this.states[nextIndex]!]!) {
+                nextY--;
+                nextIndex--;
             }
             this.highest[column] = nextY;
         }
@@ -1308,32 +948,22 @@ export class GenerationRegion {
             readColumn: (localX, localZ, out) => {
                 const x = this.chunkX * 16 + localX;
                 const z = this.chunkZ * 16 + localZ;
-                if (this.terrainSources === undefined && this.viewWrites === undefined) {
-                    // A region's own buffer holds a column as consecutive slots, minY first.
-                    const start = this.columnIndex(x, z) * this.height;
-                    for (let index = 0; index < this.height; index++) {
-                        out[index] = this.palette[this.states[start + index]!]!.java.name;
-                    }
-                    return;
+                // The buffer holds a column as consecutive slots, minY first.
+                const start = this.columnIndex(x, z) * this.height;
+                for (let index = 0; index < this.height; index++) {
+                    out[index] = this.palette[this.states[start + index]!]!.java.name;
                 }
-                for (let y = this.minY; y <= this.maxY; y++) out[y - this.minY] = this.stateAt(x, y, z).name;
             },
             setBlock: (x, y, z, state) => {
                 const index = this.indexOf(x, y, z);
                 if (index === -1) return;
                 const slot = slotOf(state);
-                if (
-                    this.viewWrites === undefined &&
-                    !this.trackingWrites &&
-                    this.blockEntities.size === 0 &&
-                    !this.isAirByPaletteSlot[slot]
-                ) {
-                    // The terrain stage's tile has no overlay, tracking or block entity for a write
-                    // to update, and a block that is not air can only raise its column's ceiling.
+                if (this.blockEntities.size === 0 && !this.isAirByPaletteSlot[slot]) {
+                    // The terrain stage's tile has no block entity for a write to take away, and a
+                    // block that is not air can only raise its column's ceiling.
                     this.directTerrainWriting = false;
                     this.states[index] = slot;
                     const column = this.columnIndex(x, z);
-                    this.invalidateHeightmapCache(column);
                     if (y > this.highest[column]!) this.highest[column] = y;
                 } else {
                     this.writeResolvedSlot(index, x, y, z, slot);
@@ -1342,18 +972,8 @@ export class GenerationRegion {
                 if (fluidAt(slot)) this.markForPostProcessing(x, y, z);
             },
             blocks: () => {
-                // Only a terrain tile lays its blocks out this way. One with tracking, a block entity,
-                // a heightmap or air by another name than slot 0's has to see each write.
-                if (
-                    this.radius !== 0 ||
-                    this.viewWrites !== undefined ||
-                    this.trackingWrites ||
-                    this.blockEntities.size !== 0 ||
-                    this.heightmapCaches.size !== 0 ||
-                    this.isAirByPaletteSlot.includes(true, 1)
-                ) {
-                    return undefined;
-                }
+                // A region with a block entity, or air by another name than slot 0's, has to see each write.
+                if (this.blockEntities.size !== 0 || this.isAirByPaletteSlot.includes(true, 1)) return undefined;
                 this.directTerrainWriting = false;
                 return {
                     slots: this.states,
@@ -1375,59 +995,19 @@ export class GenerationRegion {
         };
     }
 
-    /** The seam `@jsprismarine/features` decorates through. */
-    public featureWorld(): FeatureWorld {
-        return {
-            minY: this.minY,
-            height: this.height,
-            seaLevel: this.options.seaLevel,
-            seed: this.options.seed,
-            blocks: this.options.blocks,
-            getBlock: (position) => this.stateAt(position.x, position.y, position.z),
-            setBlock: (position, state, options) => {
-                if (!this.write(position.x, position.y, position.z, state)) return false;
-                if (options?.postProcess !== false)
-                    this.markPostProcessOf(position.x, position.y, position.z, state.name);
-                return true;
-            },
-            getHeight: (heightmap, x, z) => this.heightAt(heightmap, x, z),
-            getBiome: (position) => this.options.biomeAt(position.x, position.y, position.z),
-            setBlockEntity: (position, data) => this.attachBlockEntity(position, data),
-            spawnEntity: (type, position, options) => this.recordEntity(type, position, options),
-            scheduleFluidTick: (position) => this.scheduleFluidTick(position.x, position.y, position.z),
-            markForPostProcessing: (position) => this.markForPostProcessing(position.x, position.y, position.z),
-            placeTemplate: (request) => this.stampTemplate(request),
-            ...(this.options.isColdEnoughToSnow
-                ? {
-                      isColdEnoughToSnow: (position: { x: number; y: number; z: number }) =>
-                          this.options.isColdEnoughToSnow!(position.x, position.y, position.z)
-                  }
-                : {})
-        };
-    }
-
-    /** The block entities attached inside the center chunk, which is the chunk that is kept. */
+    /** The block entities the merged patches attached. */
     public centerBlockEntities(): readonly RegionBlockEntity[] {
-        return [...this.blockEntities.values()].filter((entry) => this.isInCenterChunk(entry.x, entry.z));
+        return [...this.blockEntities.values()];
     }
 
-    /** The entities asked for inside the center chunk, in the order the features asked. */
+    /** The entities the merged patches asked for, in the order the features asked. */
     public centerEntitySpawns(): readonly RegionEntitySpawn[] {
-        return this.entitySpawns.filter((spawn) => this.isInCenterChunk(Math.floor(spawn.x), Math.floor(spawn.z)));
+        return this.entitySpawns;
     }
 
-    /** The fluid ticks asked for inside the center chunk, in the order they were asked for. */
+    /** The fluid ticks and post-processing marks of the chunk, in the order they were asked for. */
     public centerFluidTicks(): readonly RegionFluidTick[] {
-        return this.fluidTicks.filter((tick) => this.isInCenterChunk(tick.x, tick.z));
-    }
-
-    /**
-     * Asks for the fluid at a position to be ticked once the chunk is in a world, a feature's or a
-     * structure piece's `WorldGenLevel.scheduleTick`. The world ticks it only if fluid still
-     * stands there.
-     */
-    public scheduleFluidTick(x: number, y: number, z: number): void {
-        this.recordFluidTick(x, y, z, false);
+        return this.fluidTicks;
     }
 
     /**
@@ -1435,170 +1015,29 @@ export class GenerationRegion {
      * is in a world, Java's `ChunkAccess.markPosForPostProcessing`: the fluid standing there is
      * ticked, and a block that is not itself a fluid is settled against its neighbors.
      *
-     * The noise fill, the carvers and the surface pass mark the fluids they place, a multiface
-     * growth marks each face it places, and a structure piece marks its fences, torches, ladders
-     * and bars.
+     * The noise fill, the carvers and the surface pass mark the fluids they place.
      *
      * @javaSource LevelChunk.postProcessGeneration
      * @javaSource ChunkAccess.markPosForPostProcessing
      */
     public markForPostProcessing(x: number, y: number, z: number): void {
-        this.recordFluidTick(x, y, z, true);
+        if (this.indexOf(x, y, z) !== -1) this.fluidTicks.push({ x, y, z, postProcess: true });
     }
 
     /**
-     * Marks the position a block just written asks post-processing for, Java's
-     * `WorldGenRegion.setBlock` calling `BlockState.getPostProcessPos`: a mushroom marks itself,
-     * and soul sand and magma mark the block above, where a bubble column would rise.
+     * The chunk's blocks as palette slots, for the translation pass.
      *
-     * @param name - The block's name, in Java or Bedrock spelling.
-     */
-    public markPostProcessOf(x: number, y: number, z: number, name: string): void {
-        const offset = POST_PROCESS_OFFSETS.get(name);
-        if (offset !== undefined) this.markForPostProcessing(x, y + offset, z);
-    }
-
-    private recordFluidTick(x: number, y: number, z: number, postProcess: boolean): void {
-        if (this.indexOf(x, y, z) === -1) return;
-
-        const tick: RegionFluidTick = postProcess ? { x, y, z, postProcess } : { x, y, z };
-        this.fluidTicks.push(tick);
-        if (this.trackingWrites) this.trackedFluidTicks.push(tick);
-    }
-
-    /**
-     * The center chunk's blocks as palette slots, for the translation pass.
-     *
-     * A radius-0 region is already exactly the center chunk in exactly this layout, so it hands
-     * its own buffers over rather than copying them. They stay the region's, so a caller reads
-     * them and does not keep them.
+     * The buffers stay the region's, so a caller reads them and does not keep them.
      */
     public centerBlockSlots(): CenterBlockSlots {
-        if (this.radius === 0) return { palette: this.palette, slots: this.states, columnTops: this.highest };
-
-        const slots = new Uint16Array(256 * this.height);
-        const columnTops = new Int32Array(256).fill(this.minY - 1);
-        for (let localX = 0; localX < 16; localX++) {
-            for (let localZ = 0; localZ < 16; localZ++) {
-                const source = this.columnIndex(this.chunkX * 16 + localX, this.chunkZ * 16 + localZ);
-                if (source === -1) continue;
-
-                const target = localX * 16 + localZ;
-                columnTops[target] = this.highest[source]!;
-                slots.set(this.states.subarray(source * this.height, (source + 1) * this.height), target * this.height);
-            }
-        }
-
-        return { palette: this.palette, slots, columnTops };
+        return { palette: this.palette, slots: this.states, columnTops: this.highest };
     }
 
-    /** Every non-air block the center chunk holds, for the translation pass. */
-    public forEachCenterBlock(visit: (localX: number, y: number, localZ: number, block: RegionBlock) => void): void {
-        for (let localX = 0; localX < 16; localX++) {
-            for (let localZ = 0; localZ < 16; localZ++) {
-                const x = this.chunkX * 16 + localX;
-                const z = this.chunkZ * 16 + localZ;
-                const top = this.highest[this.columnIndex(x, z)]!;
-                for (let y = this.minY; y <= top; y++) {
-                    const index = this.indexOf(x, y, z);
-                    const slot = this.states[index]!;
-                    if (!this.isAirByPaletteSlot[slot]!) visit(localX, y, localZ, this.palette[slot]!);
-                }
-            }
-        }
-    }
-
-    /**
-     * Stamps a structure template, which `template` and `fossil` delegate to.
-     *
-     * @returns Whether any block landed, or false on a server that carries no templates, which
-     *   is the same answer the feature gets for a placement the world refused.
-     */
-    private stampTemplate(request: TemplateRequest): boolean {
-        const source = this.options.templates;
-        if (source === undefined) return false;
-
-        const target: TemplateTarget = {
-            blockAt: (x, y, z) => this.stateAt(x, y, z),
-            heightAt: (heightmap, x, z) => this.heightAt(heightmap, x, z),
-            hasTag: (identifier, tag) => this.options.blocks.hasTag({ name: identifier, properties: {} }, tag),
-            write: (x, y, z, state) => {
-                if (!this.writeBedrock(x, y, z, state)) return false;
-                this.markPostProcessOf(x, y, z, state.name);
-                return true;
-            },
-            setBlockEntity: (x, y, z, entity) => this.attachBlockEntity({ x, y, z }, entity)
-        };
-
-        return placeJavaTemplate(request, source, target, this.options.seed);
-    }
-
-    /**
-     * Records a block entity against the block a feature just wrote.
-     *
-     * A position outside the region is dropped, the same way the block write that preceded it
-     * was dropped, so the two never disagree about whether the block is there.
-     */
-    private attachBlockEntity(position: BlockPos, request: BlockEntityRequest): void {
+    /** Records a block entity a patch brought, dropped outside the region as the block under it is. */
+    private attachBlockEntity(blockEntity: RegionBlockEntity): void {
         this.directTerrainWriting = false;
-        const index = this.indexOf(position.x, position.y, position.z);
-        if (index === -1) return;
-
-        const blockEntity = { x: position.x, y: position.y, z: position.z, request };
-        this.blockEntities.set(index, blockEntity);
-        if (this.trackingWrites) {
-            this.trackedBlockEntityRemovals.delete(index);
-            this.trackedBlockEntities.set(index, blockEntity);
-        }
-    }
-
-    /**
-     * Records an entity a feature built its blocks around.
-     *
-     * The feature names a block position, and an entity stands in the middle of its block, which
-     * is where Java's `end_spike` puts the crystal it summons.
-     */
-    private recordEntity(type: string, position: BlockPos, options: EntitySpawnOptions | undefined): void {
-        this.spawnEntityAt(type, position.x + 0.5, position.y, position.z + 0.5, options?.yaw ?? 0, options);
-    }
-
-    /**
-     * Records an entity at the position it stands on, which a structure template saves whole.
-     *
-     * A template's entities sit between blocks: a cushion is saved at y 0.9375 and a villager
-     * in the middle of its block, so the coordinates are taken as given rather than snapped to
-     * the block the entity happens to be over.
-     *
-     * @param options - What the spawn carries beyond its yaw: an end crystal's beam target, its
-     * base plate flag and its invulnerability.
-     */
-    public spawnEntityAt(
-        type: string,
-        x: number,
-        y: number,
-        z: number,
-        yaw: number,
-        options?: Omit<EntitySpawnOptions, 'yaw'>
-    ): void {
-        if (this.indexOf(Math.floor(x), Math.floor(y), Math.floor(z)) === -1) return;
-
-        const spawn: RegionEntitySpawn = {
-            type,
-            x,
-            y,
-            z,
-            yaw,
-            ...(options?.beamTarget === undefined ? {} : { beamTarget: options.beamTarget }),
-            ...(options?.showBottom === undefined ? {} : { showBottom: options.showBottom }),
-            ...(options?.invulnerable === undefined ? {} : { invulnerable: options.invulnerable })
-        };
-        this.entitySpawns.push(spawn);
-        if (this.trackingWrites) this.trackedEntitySpawns.push(spawn);
-    }
-
-    /** Whether a block column belongs to the chunk being generated rather than to a neighbor. */
-    private isInCenterChunk(x: number, z: number): boolean {
-        return x >> 4 === this.chunkX && z >> 4 === this.chunkZ;
+        const index = this.indexOf(blockEntity.x, blockEntity.y, blockEntity.z);
+        if (index !== -1) this.blockEntities.set(index, blockEntity);
     }
 
     private paletteSlotForName(name: string): number {
@@ -1612,148 +1051,18 @@ export class GenerationRegion {
 
     /** Writes one already resolved slot and keeps every per-write region invariant current. */
     private writeResolvedSlot(index: number, x: number, y: number, z: number, slot: number): void {
-        this.writeSlot(index, x, y, z, slot);
-        this.afterWrite(index, x, y, z);
-        this.trackWrite(index, x, y, z);
-    }
-
-    private trackWrite(index: number, x: number, y: number, z: number): void {
-        if (!this.trackingWrites) return;
-
-        this.trackedWrites.set(index, { x, y, z, block: this.blockAt(x, y, z) });
-        if (this.placingStructure) this.trackedStructureWrites.set(index, { x, y, z });
-        else this.trackedStructureWrites.delete(index);
-    }
-
-    /** Writes a palette slot into this region or, for a feature view, into its write overlay. */
-    private writeSlot(index: number, x: number, y: number, z: number, slot: number): void {
         this.directTerrainWriting = false;
-        const overlays = this.viewWrites;
-        if (overlays === undefined) {
-            this.states[index] = slot;
-            return;
-        }
-        // The overlay stores the slot plus one, so a 16-bit slot needs room for it.
-        if (slot >= 0xffff) throw new PrismarineGenerationErrors.RegionPaletteFull();
-        const localX = x - this.originX;
-        const localZ = z - this.originZ;
-        const tile = (localX >> 4) * 3 + (localZ >> 4);
-        const overlay = (overlays[tile] ??= new Uint16Array(16 * 16 * this.height));
-        overlay[((localX & 15) * 16 + (localZ & 15)) * this.height + (y - this.minY)] = slot + 1;
+        this.states[index] = slot;
+        this.afterWrite(index, x, y, z);
     }
 
-    private heightAt(heightmap: HeightmapType, x: number, z: number): number {
-        const column = this.columnIndex(x, z);
-        if (column === -1) return this.minY;
-
-        // Java's `terrain` status keeps the final heightmaps, so once a chunk's terrain is done
-        // nothing updates its two worldgen ones again: a structure's street drops onto the
-        // carved terrain, not onto the floor of the well another piece just placed beside it,
-        // and a feature that asks for `OCEAN_FLOOR_WG` sees the sea floor under a shipwreck.
-        // The terrain tiles under a feature view are exactly that terrain.
-        const sources = this.terrainSources;
-        if (sources !== undefined && (heightmap === 'WORLD_SURFACE_WG' || heightmap === 'OCEAN_FLOOR_WG')) {
-            return this.terrainHeightAt(sources, heightmap, column, x, z);
-        }
-
-        let cache = this.heightmapCaches.get(heightmap);
-        if (cache === undefined) {
-            this.directTerrainWriting = false;
-            // A valid heightmap answer is at least minY, so minY - 1 marks an uncached column.
-            cache = new Int32Array(this.highest.length).fill(this.minY - 1);
-            this.heightmapCaches.set(heightmap, cache);
-        }
-        const cachedHeight = cache[column]!;
-        if (cachedHeight !== this.minY - 1) return cachedHeight;
-
-        const matches = this.heightmapPredicate(heightmap);
-        for (let y = this.highest[column]!; y >= this.minY; y--) {
-            if (matches(this.stateAt(x, y, z))) {
-                cache[column] = y + 1;
-                return y + 1;
-            }
-        }
-
-        cache[column] = this.minY;
-        return this.minY;
-    }
-
-    /** A worldgen heightmap of the terrain tiles under a feature view, which decoration never moves. */
-    private terrainHeightAt(
-        sources: readonly (GenerationRegion | undefined)[],
-        heightmap: 'WORLD_SURFACE_WG' | 'OCEAN_FLOOR_WG',
-        column: number,
-        x: number,
-        z: number
-    ): number {
-        let cache = this.terrainHeightmapCaches.get(heightmap);
-        if (cache === undefined) {
-            // A valid heightmap answer is at least minY, so minY - 1 marks an uncached column.
-            cache = new Int32Array(this.highest.length).fill(this.minY - 1);
-            this.terrainHeightmapCaches.set(heightmap, cache);
-        }
-        const cachedHeight = cache[column]!;
-        if (cachedHeight !== this.minY - 1) return cachedHeight;
-
-        const localX = x - this.originX;
-        const localZ = z - this.originZ;
-        const tile = sources[(localX >> 4) * 3 + (localZ >> 4)];
-        const matches = this.heightmapPredicate(heightmap);
-        let height = this.minY;
-        if (tile !== undefined) {
-            const tileColumn = tile.columnIndex(x, z);
-            for (let y = tile.highest[tileColumn]!; y >= this.minY; y--) {
-                const block = tile.palette[tile.states[tileColumn * this.height + (y - this.minY)]!];
-                if (block !== undefined && matches(block.java)) {
-                    height = y + 1;
-                    break;
-                }
-            }
-        }
-        cache[column] = height;
-        return height;
-    }
-
-    /** Invalidates heightmap answers after a block changes in one column. */
-    private invalidateHeightmapCache(column: number): void {
-        for (const cache of this.heightmapCaches.values()) cache[column] = this.minY - 1;
-    }
-
-    private paletteSlot(state: BlockState): number {
-        const key = javaPaletteKey(state);
-
+    /** The palette slot for a block a tile or a patch brought. */
+    private paletteSlot(block: RegionBlock): number {
+        const key = paletteKeyOf(block);
         const existing = this.paletteIndex.get(key);
         if (existing !== undefined) return existing;
 
-        const slot = this.addPaletteBlock({ java: state });
-        this.paletteIndex.set(key, slot);
-        return slot;
-    }
-
-    /**
-     * The palette slot for a Bedrock state, in its own key space.
-     *
-     * The namespace matters: a Java `minecraft:bone_block[axis=y]` and the Bedrock state a
-     * template resolved to the same block are different entries, because only the second one
-     * reaches the chunk without a mapping lookup.
-     */
-    private bedrockSlot(state: BedrockBlockState): number {
-        const key = bedrockPaletteKey(state);
-
-        const existing = this.paletteIndex.get(key);
-        if (existing !== undefined) return existing;
-
-        // Everything that reads the region back speaks Java: a later structure piece's rule
-        // tests the block it lands on, a feature its ground. A template's block therefore carries
-        // the Java state it stands for, and only a Bedrock-only block keeps its own name.
-        const java = bedrockBlockStateToJava(state.name, state.states);
-        const slot = this.addPaletteBlock({
-            java:
-                java.kind === 'mapped'
-                    ? { name: java.java.name, properties: { ...java.java.properties } }
-                    : { name: state.name, properties: {} },
-            bedrock: state
-        });
+        const slot = this.addPaletteBlock(block);
         this.paletteIndex.set(key, slot);
         return slot;
     }
@@ -1771,44 +1080,11 @@ export class GenerationRegion {
         return column === -1 ? -1 : column * this.height + (y - this.minY);
     }
 
-    /** Whether the region holds a column's terrain: the center chunk's, or a feature view's nine. */
-    public holdsColumn(x: number, z: number): boolean {
-        return this.columnIndex(x, z) !== -1;
-    }
-
     private columnIndex(x: number, z: number): number {
         const localX = x - this.originX;
         const localZ = z - this.originZ;
         if (localX < 0 || localX >= this.width || localZ < 0 || localZ >= this.width) return -1;
 
         return localX * this.width + localZ;
-    }
-
-    private heightmapPredicate(heightmap: HeightmapType): (state: BlockState) => boolean {
-        const cached = this.heightmapPredicates.get(heightmap);
-        if (cached !== undefined) return cached;
-
-        const blocks = this.options.blocks;
-        let matches: (state: BlockState) => boolean;
-        switch (heightmap) {
-            case 'WORLD_SURFACE':
-            case 'WORLD_SURFACE_WG':
-                matches = (state) => !blocks.isAir(state);
-                break;
-            case 'OCEAN_FLOOR':
-            case 'OCEAN_FLOOR_WG':
-                matches = (state) => blocks.isSolid(state);
-                break;
-            case 'MOTION_BLOCKING':
-                matches = (state) => blocks.isSolid(state) || blocks.fluid(state) !== 'empty';
-                break;
-            case 'MOTION_BLOCKING_NO_LEAVES':
-                matches = (state) =>
-                    (blocks.isSolid(state) || blocks.fluid(state) !== 'empty') &&
-                    !blocks.hasTag(state, 'minecraft:leaves');
-                break;
-        }
-        this.heightmapPredicates.set(heightmap, matches);
-        return matches;
     }
 }

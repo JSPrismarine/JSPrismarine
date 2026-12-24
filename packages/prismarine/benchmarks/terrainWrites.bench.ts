@@ -14,12 +14,11 @@ const isPaletteSlotForName = (value: unknown): value is PaletteSlotForName => ty
 
 interface Measurement {
     readonly milliseconds: number;
-    readonly paletteResolutions: number;
     readonly digest: string;
 }
 
-interface WriteMeasurement extends Measurement {
-    readonly writes: number;
+interface TerrainMeasurement extends Measurement {
+    readonly paletteResolutions: number;
 }
 
 const makeRegion = (): GenerationRegion =>
@@ -28,14 +27,10 @@ const makeRegion = (): GenerationRegion =>
         chunkZ: 0,
         minY: -64,
         height: 384,
-        radius: 0,
-        seaLevel: 63,
-        seed: 1234n,
-        blocks: createJavaBlockOracle(new Map()),
-        biomeAt: () => 'minecraft:plains'
+        blocks: createJavaBlockOracle(new Map())
     });
 
-const runTerrain = (useTerrainWriter: boolean): Measurement => {
+const runTerrain = (useTerrainWriter: boolean): TerrainMeasurement => {
     const region = makeRegion();
     let paletteResolutions = 0;
     // Count palette lookup work without putting benchmark instrumentation in the region API.
@@ -70,19 +65,9 @@ const runTerrain = (useTerrainWriter: boolean): Measurement => {
     return { milliseconds, paletteResolutions, digest: digest.toString(16).padStart(8, '0') };
 };
 
-const runSurface = (useFastSurfacePath: boolean): WriteMeasurement => {
+const runSurface = (useFastSurfacePath: boolean): Measurement => {
     const region = makeRegion();
     const surface = useFastSurfacePath ? region.surfaceChunk() : undefined;
-    // This reproduces the former surface bridge: memoize a name-only BlockState, then call write.
-    const states = new Map<string, { readonly name: string; readonly properties: Record<string, never> }>();
-    const writeLegacySurface = (x: number, y: number, z: number, name: string): void => {
-        let state = states.get(name);
-        if (state === undefined) {
-            state = { name, properties: {} };
-            states.set(name, state);
-        }
-        region.write(x, y, z, state);
-    };
     let digest = 2_166_136_261;
     const started = performance.now();
     for (let write = 0; write < WRITE_COUNT; write++) {
@@ -92,18 +77,13 @@ const runSurface = (useFastSurfacePath: boolean): WriteMeasurement => {
         const y = -64 + (write % 384);
         const name = y < 0 ? STONE : y < 24 ? DIRT : column % 11 === 0 ? GRAVEL : STONE;
         if (surface !== undefined) surface.setBlock(x, y, z, name);
-        else writeLegacySurface(x, y, z, name);
+        else region.writeName(x, y, z, name);
     }
     const milliseconds = performance.now() - started;
     for (const slot of region.centerBlockSlots().slots) {
         digest = Math.imul(digest ^ slot, 16_777_619) >>> 0;
     }
-    return {
-        milliseconds,
-        paletteResolutions: states.size,
-        digest: digest.toString(16).padStart(8, '0'),
-        writes: WRITE_COUNT
-    };
+    return { milliseconds, digest: digest.toString(16).padStart(8, '0') };
 };
 
 const measureBest = <M extends Measurement>(run: () => M): M => {
@@ -135,7 +115,7 @@ const surfaceAfter = measureBest(() => runSurface(true));
 if (surfaceBefore.digest !== surfaceAfter.digest) {
     throw new Error(`Surface-write digest changed: ${surfaceBefore.digest} != ${surfaceAfter.digest}`);
 }
-process.stdout.write(`surface rule writes: ${surfaceAfter.writes}\n`);
+process.stdout.write(`surface rule writes: ${WRITE_COUNT}\n`);
 process.stdout.write(`best surface CPU time before: ${surfaceBefore.milliseconds.toFixed(2)} ms\n`);
 process.stdout.write(`best surface CPU time after: ${surfaceAfter.milliseconds.toFixed(2)} ms\n`);
 process.stdout.write(`surface digest: ${surfaceAfter.digest}\n`);
