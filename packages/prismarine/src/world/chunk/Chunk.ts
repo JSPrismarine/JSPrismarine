@@ -173,6 +173,31 @@ export interface ChunkNetworkBlobs {
     };
 }
 
+/** One requested sub chunk as it was last written, and what it was written from. */
+interface SerializedRequestSubChunk {
+    /** The chunk's network revision, which covers the block entities too. */
+    readonly revision: number;
+    readonly subChunk: SubChunk;
+    /** The sub chunk's own revision, which the terrain alone depends on. */
+    readonly subChunkRevision: number;
+    readonly terrain: Buffer;
+    /** The terrain and the block entities behind it, or `terrain` itself when there are none. */
+    readonly bytes: Buffer;
+}
+
+/** The top of each column of a chunk, and what that says about each sub chunk. */
+interface NetworkSurface {
+    /** The chunk's network revision. */
+    readonly revision: number;
+    /** One past each column's highest block, from the dimension's floor and 0 for an empty column, indexed `x * 16 + z`. */
+    readonly tops: Uint16Array;
+    /** The lowest and the highest of `tops`. */
+    readonly lowest: number;
+    readonly highest: number;
+    /** The sub chunks described so far, each shared by every client that asks for it. */
+    readonly subChunks: Map<number, SubChunkHeightmapData>;
+}
+
 /** How often a chunk's inhabited time marks it changed, in ticks: once a minute. */
 const INHABITED_SAVE_TICKS = 1200;
 
@@ -337,11 +362,8 @@ export default class Chunk {
     private serializedNetworkBlobs: ChunkNetworkBlobs | null = null;
     private serializedRequestSkeleton: Buffer | null = null;
     private serializedRequestSkeletonAt = -1;
-    private readonly serializedRequestSubChunks = new Map<
-        number,
-        { readonly revision: number; readonly bytes: Buffer; readonly terrainBytes: number }
-    >();
-    private networkHeightmap: { readonly revision: number; readonly values: Uint16Array } | null = null;
+    private readonly serializedRequestSubChunks = new Map<number, SerializedRequestSubChunk>();
+    private networkSurface: NetworkSurface | null = null;
     private networkRevision = 0;
     private observedSubChunkRevisions: number[] = [];
     private observedStoredSubChunkCount = -1;
@@ -436,7 +458,7 @@ export default class Chunk {
      * the dimension floor so it stays unsigned, indexed `x * 16 + z`.
      */
     public heightmap(): Uint16Array {
-        return new Uint16Array(this.heightmapForNetwork());
+        return new Uint16Array(this.surfaceForNetwork().tops);
     }
 
     /** Writes the biome-and-border tail required by a request-mode LevelChunk. */
@@ -474,11 +496,11 @@ export default class Chunk {
      * @param y - Absolute subchunk index, including client padding for a shallow vanilla dimension.
      */
     public networkSerializeRequestSubChunkParts(y: number): { terrain: Buffer; blockEntities: Buffer } {
-        const { bytes, terrainBytes } = this.serializeRequestSubChunk(y);
-        return { terrain: bytes.subarray(0, terrainBytes), blockEntities: bytes.subarray(terrainBytes) };
+        const { bytes, terrain } = this.serializeRequestSubChunk(y);
+        return { terrain, blockEntities: bytes.subarray(terrain.byteLength) };
     }
 
-    private serializeRequestSubChunk(y: number): { readonly bytes: Buffer; readonly terrainBytes: number } {
+    private serializeRequestSubChunk(y: number): SerializedRequestSubChunk {
         const client = clientRangeOf(this.dimension);
         if (!Number.isInteger(y) || y < minSubChunk(client) || y > maxSubChunk(client)) {
             throw new PrismarineWorldErrors.InvalidSubchunkHeight({ y });
@@ -488,21 +510,43 @@ export default class Chunk {
         const cached = this.serializedRequestSubChunks.get(y);
         if (cached?.revision === revision) return cached;
 
-        const stream = new BinaryStream();
-        (this.subChunkAtIndex(y) ?? Chunk.EMPTY_SUBCHUNK).networkSerialize(stream);
-        const terrainBytes = stream.getBuffer().byteLength;
-
-        if (this.blockEntities.size > 0) {
-            const writer = new NBTWriter(stream, ByteOrder.LITTLE_ENDIAN);
-            writer.setUseVarint(true);
-            for (const blockEntity of this.blockEntities.values()) {
-                if (blockEntity.getPosition().getY() >> 4 === y) writer.writeCompound(blockEntity.toNBT());
-            }
+        // A write in another section moves the chunk's revision and leaves this section's terrain
+        // as it was, so only its block entities are written again.
+        const subChunk = this.subChunkAtIndex(y) ?? Chunk.EMPTY_SUBCHUNK;
+        const subChunkRevision = subChunk.getRevision();
+        let terrain = cached?.terrain;
+        if (terrain === undefined || cached?.subChunk !== subChunk || cached.subChunkRevision !== subChunkRevision) {
+            const stream = new BinaryStream();
+            subChunk.networkSerialize(stream);
+            terrain = stream.getBuffer();
         }
 
-        const serialized = { revision, bytes: stream.getBuffer(), terrainBytes };
+        const serialized: SerializedRequestSubChunk = {
+            revision,
+            subChunk,
+            subChunkRevision,
+            terrain,
+            bytes: this.withBlockEntitiesOf(y, terrain)
+        };
         this.serializedRequestSubChunks.set(y, serialized);
         return serialized;
+    }
+
+    /** A sub chunk's terrain with the block entities that stand in it, or the terrain itself when none does. */
+    private withBlockEntitiesOf(y: number, terrain: Buffer): Buffer {
+        let stream: BinaryStream | undefined;
+        let writer: NBTWriter | undefined;
+        for (const blockEntity of this.blockEntities.values()) {
+            if (blockEntity.getPosition().getY() >> 4 !== y) continue;
+            if (stream === undefined || writer === undefined) {
+                stream = new BinaryStream();
+                stream.write(terrain);
+                writer = new NBTWriter(stream, ByteOrder.LITTLE_ENDIAN);
+                writer.setUseVarint(true);
+            }
+            writer.writeCompound(blockEntity.toNBT());
+        }
+        return stream?.getBuffer() ?? terrain;
     }
 
     /**
@@ -522,36 +566,33 @@ export default class Chunk {
             return new SubChunkHeightmapData(HeightMapDataType.ALL_TOO_HIGH, undefined, HeightMapDataType.ALL_TOO_HIGH);
         }
 
-        const baseY = y * 16;
-        const heightmap: number[][] = Array.from({ length: 16 }, () => new Array<number>(16));
-        let allTooHigh = true;
-        let allTooLow = true;
-        const values = this.heightmapForNetwork();
+        const surface = this.surfaceForNetwork();
+        const described = surface.subChunks.get(y);
+        if (described !== undefined) return described;
 
-        for (let z = 0; z < 16; z++) {
-            for (let x = 0; x < 16; x++) {
-                const relativeTop = values[x * 16 + z]!;
-                const highestY = relativeTop === 0 ? null : this.dimension.minY + relativeTop - 1;
-                if (highestY === null || highestY < baseY) {
-                    allTooHigh = false;
-                    heightmap[z]![x] = -1;
-                } else if (highestY >= baseY + 16) {
-                    allTooLow = false;
-                    heightmap[z]![x] = 16;
-                } else {
-                    allTooHigh = false;
-                    allTooLow = false;
-                    heightmap[z]![x] = highestY - baseY;
+        // A column's top is one past its highest block, counted from the dimension's floor. An empty
+        // column's is 0, which is below every sub chunk, the client's padding under the floor too.
+        const base = y * 16 - this.dimension.minY;
+        const tooLow = Math.max(base, 0);
+        const tooHigh = Math.max(base + 16, 0);
+        const heightMapType =
+            surface.lowest > tooHigh
+                ? HeightMapDataType.ALL_TOO_HIGH
+                : surface.highest <= tooLow
+                  ? HeightMapDataType.ALL_TOO_LOW
+                  : HeightMapDataType.HAS_DATA;
+        let heightMap: number[][] | undefined;
+        if (heightMapType === HeightMapDataType.HAS_DATA) {
+            heightMap = [];
+            for (let z = 0; z < 16; z++) {
+                const row: number[] = [];
+                for (let x = 0; x < 16; x++) {
+                    const top = surface.tops[x * 16 + z]!;
+                    row.push(top <= tooLow ? -1 : top > tooHigh ? 16 : top - 1 - base);
                 }
+                heightMap.push(row);
             }
         }
-
-        const heightMapType = allTooHigh
-            ? HeightMapDataType.ALL_TOO_HIGH
-            : allTooLow
-              ? HeightMapDataType.ALL_TOO_LOW
-              : HeightMapDataType.HAS_DATA;
-        const heightMap = heightMapType === HeightMapDataType.HAS_DATA ? heightmap : undefined;
 
         // The render height map is the same one. Protocol 2225's pinned Bedrock Dedicated Server
         // says so with ALL_COPIED when there is data to copy, and repeats the type when there is
@@ -559,7 +600,9 @@ export default class Chunk {
         // for every section is not what it sends. ALL_TOO_HIGH is repeated by the same reading and
         // was not in the capture.
         const renderType = heightMapType === HeightMapDataType.HAS_DATA ? HeightMapDataType.ALL_COPIED : heightMapType;
-        return new SubChunkHeightmapData(heightMapType, heightMap, renderType);
+        const description = new SubChunkHeightmapData(heightMapType, heightMap, renderType);
+        surface.subChunks.set(y, description);
+        return description;
     }
 
     /**
@@ -575,21 +618,28 @@ export default class Chunk {
         return this.getNetworkSubChunkCount();
     }
 
-    private heightmapForNetwork(): Uint16Array {
+    /** The chunk's surface, found again once anything in the chunk changed. */
+    private surfaceForNetwork(): NetworkSurface {
         const revision = this.getNetworkRevision();
-        if (this.networkHeightmap?.revision === revision) return this.networkHeightmap.values;
+        if (this.networkSurface?.revision === revision) return this.networkSurface;
 
-        const heights = new Uint16Array(256);
-
-        for (let x = 0; x < 16; x++) {
-            for (let z = 0; z < 16; z++) {
-                const highest = this.getHighestBlockAt(x, z);
-                heights[x * 16 + z] = highest === null ? 0 : highest + 1 - this.dimension.minY;
-            }
+        const tops = new Uint16Array(256);
+        let open = tops.length;
+        for (let index = this.getTopEmpty() - 1; open > 0 && index >= this.minSubChunkY; index--) {
+            const storage = this.subChunkAtIndex(index)?.getBlockStorage();
+            if (storage !== undefined) open -= storage.fillColumnTops(tops, index * 16 - this.dimension.minY);
         }
 
-        this.networkHeightmap = { revision, values: heights };
-        return heights;
+        let lowest = tops[0]!;
+        let highest = lowest;
+        for (let column = 1; column < tops.length; column++) {
+            const top = tops[column]!;
+            if (top < lowest) lowest = top;
+            if (top > highest) highest = top;
+        }
+
+        this.networkSurface = { revision, tops, lowest, highest, subChunks: new Map() };
+        return this.networkSurface;
     }
 
     public getX(): number {

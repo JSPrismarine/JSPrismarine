@@ -13,7 +13,8 @@ import {
     bitsForPaletteSize,
     networkIndicesOf,
     packIndices,
-    packPaletteIndices
+    packPaletteIndices,
+    tallyIndices
 } from './paletteIndices';
 import type { PackedStorage } from './paletteIndices';
 import { fillPackedRandomTickMask, fillRandomTickMask } from './randomTickMask';
@@ -121,6 +122,7 @@ export type ReadonlyBlockStorage = Pick<
     | 'getPaletteIndexAt'
     | 'getPaletteIndexAtIndex'
     | 'getPackedIndexWords'
+    | 'fillColumnTops'
     | 'networkSerialize'
     | 'isEmpty'
 >;
@@ -516,6 +518,30 @@ export default class BlockStorage implements ReadonlyBlockStorage {
         else fillPackedRandomTickMask(mask, this.packedWords, this.packedBitsPerBlock, ticks);
     }
 
+    /**
+     * Finds the highest block other than air of each column that has none yet, for a chunk that
+     * asks its sections from the top down.
+     * @param tops - One past each column's highest block, indexed `x * 16 + z`; 0 where none is
+     *   known, which is where this looks.
+     * @param floor - The height of this section's lowest layer, in the units of `tops`.
+     * @returns How many columns it filled in.
+     */
+    public fillColumnTops(tops: Uint16Array, floor: number): number {
+        if (this.isEmpty()) return 0;
+
+        let filled = 0;
+        for (let column = 0; column < tops.length; column++) {
+            if (tops[column] !== 0) continue;
+            for (let y = 15; y >= 0; y--) {
+                if (this.palette[this.getPaletteIndexAtIndex((column << 4) | y)] === this.airRuntimeId) continue;
+                tops[column] = floor + y + 1;
+                filled++;
+                break;
+            }
+        }
+        return filled;
+    }
+
     /** The palette slot for a runtime id, appending it if this storage has not seen it. */
     private getOrAddPaletteIndex(runtimeId: number): number {
         const existing = this.paletteIndex.get(runtimeId);
@@ -571,7 +597,7 @@ export default class BlockStorage implements ReadonlyBlockStorage {
         if (this.packedWords !== undefined) {
             const networkStorage = (this.packedNetworkStorage ??= this.packNetworkStorage());
             stream.writeByte((networkStorage.bitsPerBlock << 1) | 1);
-            for (const word of networkStorage.words) stream.writeIntLE(word | 0);
+            stream.writeWordsLE(networkStorage.words);
             writeNetworkPalette(stream, networkStorage.bitsPerBlock, networkStorage.palette);
             return;
         }
@@ -652,11 +678,12 @@ export default class BlockStorage implements ReadonlyBlockStorage {
             return { bitsPerBlock: 0, palette: this.palette, words: this.packedWords! };
         }
 
-        const network = networkIndicesOf((index) => this.getPaletteIndexAtIndex(index), {
-            paletteLength: this.palette.length,
-            bitsPerBlock: this.packedBitsPerBlock,
-            words: this.packedWords!
-        });
+        const words = this.packedWords!;
+        const bitsPerBlock = this.packedBitsPerBlock;
+        const network = networkIndicesOf(
+            { paletteLength: this.palette.length, bitsPerBlock, words },
+            tallyIndices(words, bitsPerBlock).order
+        );
         return {
             bitsPerBlock: network.bitsPerBlock,
             palette: this.networkPaletteOf(network.order),

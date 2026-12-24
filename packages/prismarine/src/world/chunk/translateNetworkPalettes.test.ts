@@ -7,7 +7,7 @@ import { blockTranslationFor } from '../../network/codec/blockTranslation';
 import { Dimensions } from '../DimensionType';
 import Chunk from './Chunk';
 import SubChunk from './SubChunk';
-import { translateChunkPayload } from './translateNetworkPalettes';
+import { translateChunkPayload, translateRequestSubChunk } from './translateNetworkPalettes';
 
 const at2193 = blockTranslationFor(2193).toClient;
 
@@ -56,5 +56,36 @@ describe('translateChunkPayload', () => {
         const payload = chunk.networkSerialize();
 
         expect(translateChunkPayload(payload, chunk.getNetworkSubChunkCount(), at2193)).toBe(payload);
+    });
+});
+
+describe('translateRequestSubChunk', () => {
+    const older = blockTranslationFor(2193);
+    const chunkOf = (name: string, states: Record<string, number | boolean>): Chunk => {
+        const chunk = new Chunk(0, 0, new Map(), Dimensions.Overworld);
+        chunk.setBlockRuntimeId(1, -64, 1, BlockRuntimeIds.tryGetByState(name, states)!);
+        return chunk;
+    };
+
+    it('translates a sub chunk once for every session on a release, and again once it changes', () => {
+        const chunk = chunkOf('minecraft:fire', { age: 2, 'minecraft:connection_up': true });
+        const bytes = chunk.networkSerializeRequestSubChunk(-4);
+        const translated = translateRequestSubChunk(bytes, older);
+
+        expect(translated).toEqual(translateChunkPayload(bytes, 1, older.toClient));
+        expect(translated).not.toBe(bytes);
+        expect(translateRequestSubChunk(chunk.networkSerializeRequestSubChunk(-4), older)).toBe(translated);
+
+        chunk.setBlockRuntimeId(2, -64, 1, BlockRuntimeIds.getByName('minecraft:stone'));
+        const changed = chunk.networkSerializeRequestSubChunk(-4);
+        expect(translateRequestSubChunk(changed, older)).toEqual(translateChunkPayload(changed, 1, older.toClient));
+    });
+
+    it('hands back the bytes themselves when no id differs', () => {
+        const fire = chunkOf('minecraft:fire', { age: 2 }).networkSerializeRequestSubChunk(-4);
+        const stone = chunkOf('minecraft:stone', {}).networkSerializeRequestSubChunk(-4);
+
+        expect(translateRequestSubChunk(fire, blockTranslationFor(2259))).toBe(fire);
+        expect(translateRequestSubChunk(stone, older)).toBe(stone);
     });
 });

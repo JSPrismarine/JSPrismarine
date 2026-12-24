@@ -5,6 +5,9 @@
  * Plain functions over typed arrays, with no registry behind them, so a generation worker packs a
  * section it built and `BlockStorage` packs one a player changed with the same code, and the two
  * produce the same bytes by construction.
+ *
+ * A typed array read past its end is `undefined`, which compiled code has to allow for wherever the
+ * value is used. The walks over all 4096 blocks turn such a read into an integer once, with `| 0`.
  */
 import { isRecord } from '../../utils/isRecord';
 
@@ -48,16 +51,21 @@ export const paletteIndexAt = (words: ArrayLike<number>, bitsPerBlock: number, i
     return (words[wordIndex]! >>> ((index - wordIndex * perWord) * bitsPerBlock)) & INDEX_MASK[bitsPerBlock]!;
 };
 
+/** How many words hold a section's indices at a width, the last of them part full at 3, 5 and 6 bits. */
+export const wordCountOf = (bitsPerBlock: number): number =>
+    bitsPerBlock === 0 ? 0 : Math.ceil(BLOCKS_PER_SUBCHUNK / INDICES_PER_WORD[bitsPerBlock]!);
+
 /** Packs XZY-ordered palette indices into Bedrock's non-crossing 32 bit word slots. */
 export const packIndices = (indices: ArrayLike<number>, bitsPerBlock: number): Uint32Array<ArrayBuffer> => {
-    if (bitsPerBlock === 0) return new Uint32Array();
+    const words = new Uint32Array(wordCountOf(bitsPerBlock));
+    if (bitsPerBlock === 0) return words;
     packingWalks.count++;
-    const blocksPerWord = Math.floor(32 / bitsPerBlock);
-    const words = new Uint32Array(Math.ceil(BLOCKS_PER_SUBCHUNK / blocksPerWord));
-    for (let index = 0; index < BLOCKS_PER_SUBCHUNK; index++) {
-        const word = Math.floor(index / blocksPerWord);
-        const slot = index % blocksPerWord;
-        words[word] = words[word]! | (indices[index]! << (slot * bitsPerBlock));
+    const perWord = INDICES_PER_WORD[bitsPerBlock]! | 0;
+    for (let at = 0, index = 0; at < words.length; at++) {
+        const end = Math.min(index + perWord, BLOCKS_PER_SUBCHUNK) | 0;
+        let word = 0;
+        for (let shift = 0; index < end; index++, shift += bitsPerBlock) word |= indices[index]! << shift;
+        words[at] = word;
     }
     return words;
 };
@@ -71,28 +79,66 @@ export interface PackedIndices {
 }
 
 /**
- * Packs a section's indices at the width its palette needs, finding in the same pass whether
- * every block holds one index, so finishing a section costs one walk of its blocks.
+ * Packs a section's indices at the width its palette needs, and finds whether every block holds
+ * one index. A mixed section answers that at its first block of another kind.
  * @param indices - The 4096 palette indices, in XZY order.
  * @param paletteLength - How many entries the palette holds, unused ones included.
  */
 export const packPaletteIndices = (indices: ArrayLike<number>, paletteLength: number): PackedIndices => {
     const bitsPerBlock = bitsForPaletteSize(paletteLength);
-    if (bitsPerBlock === 0) return { bitsPerBlock, words: new Uint32Array(), uniformIndex: 0 };
-    packingWalks.count++;
+    const words = packIndices(indices, bitsPerBlock);
+    if (bitsPerBlock === 0) return { bitsPerBlock, words, uniformIndex: 0 };
 
-    const blocksPerWord = Math.floor(32 / bitsPerBlock);
-    const words = new Uint32Array(Math.ceil(BLOCKS_PER_SUBCHUNK / blocksPerWord));
     const first = indices[0]!;
-    let uniform = true;
-    for (let index = 0; index < BLOCKS_PER_SUBCHUNK; index++) {
-        const paletteIndex = indices[index]!;
-        if (paletteIndex !== first) uniform = false;
-        const word = Math.floor(index / blocksPerWord);
-        const slot = index % blocksPerWord;
-        words[word] = words[word]! | (paletteIndex << (slot * bitsPerBlock));
+    let alike = 1;
+    while (alike < BLOCKS_PER_SUBCHUNK && indices[alike] === first) alike++;
+    return { bitsPerBlock, words, uniformIndex: alike === BLOCKS_PER_SUBCHUNK ? first : null };
+};
+
+/** What one walk over a section's packed words finds out about the palette indices in them. */
+export interface IndexTally {
+    /** How many blocks hold each index the width can write, those past the palette's end included. */
+    readonly counts: Uint16Array;
+    /** The indices the blocks hold, in order of first appearance. */
+    readonly order: number[];
+}
+
+/**
+ * Counts the blocks of each palette index in packed words. Blocks run up a column, so a word is
+ * often repeated by the words after it; a run of equal words is decoded once.
+ * @param words - The packed words.
+ * @param bitsPerBlock - Their width.
+ */
+export const tallyIndices = (words: Uint32Array, bitsPerBlock: number): IndexTally => {
+    const counts = new Uint16Array(1 << bitsPerBlock);
+    if (bitsPerBlock === 0) {
+        counts[0] = BLOCKS_PER_SUBCHUNK;
+        return { counts, order: [0] };
     }
-    return { bitsPerBlock, words, uniformIndex: uniform ? first : null };
+
+    packingWalks.count++;
+    const order: number[] = [];
+    const perWord = INDICES_PER_WORD[bitsPerBlock]! | 0;
+    const mask = INDEX_MASK[bitsPerBlock]! | 0;
+    const wordCount = wordCountOf(bitsPerBlock);
+    const fullWords = (BLOCKS_PER_SUBCHUNK / perWord) | 0;
+    for (let at = 0; at < wordCount;) {
+        let word = words[at]! | 0;
+        let next = at + 1;
+        while (next < fullWords && (words[next]! | 0) === word) next++;
+        const run = next - at;
+        // The spare slots of a part full last word belong to no block.
+        const held = at < fullWords ? perWord : BLOCKS_PER_SUBCHUNK - fullWords * perWord;
+        for (let slot = 0; slot < held; slot++) {
+            const paletteIndex = word & mask;
+            const counted = counts[paletteIndex]! | 0;
+            if (counted === 0) order.push(paletteIndex);
+            counts[paletteIndex] = counted + run;
+            word >>= bitsPerBlock;
+        }
+        at = next;
+    }
+    return { counts, order };
 };
 
 /** A section as the network writes it: only the palette entries its blocks use. */
@@ -110,36 +156,54 @@ export interface NetworkIndices<Words extends Uint32Array = Uint32Array> {
  *
  * When that is the persistent palette already, the persistent words are reused rather than packed
  * again.
- * @param indexAt - The persistent palette index of a block, by its XZY linear index.
  * @param packed - The persistent form: its palette length, width and words.
+ * @param order - The order {@link tallyIndices} found in those words.
  */
 export const networkIndicesOf = <Words extends Uint32Array>(
-    indexAt: (index: number) => number,
-    packed: { readonly paletteLength: number; readonly bitsPerBlock: number; readonly words: Words }
+    packed: { readonly paletteLength: number; readonly bitsPerBlock: number; readonly words: Words },
+    order: readonly number[]
 ): NetworkIndices<Words> => {
-    packingWalks.count++;
-    const compactIndices = new Uint16Array(BLOCKS_PER_SUBCHUNK);
-    const order: number[] = [];
-    const compactByPersistent = new Map<number, number>();
-    let keepsOrder = true;
-
-    for (let position = 0; position < BLOCKS_PER_SUBCHUNK; position++) {
-        const persistent = indexAt(position);
-        let compact = compactByPersistent.get(persistent);
-        if (compact === undefined) {
-            compact = order.length;
-            compactByPersistent.set(persistent, compact);
-            order.push(persistent);
-            if (compact !== persistent) keepsOrder = false;
-        }
-        compactIndices[position] = compact;
+    const bitsPerBlock = bitsForPaletteSize(order.length);
+    if (
+        order.length === packed.paletteLength &&
+        bitsPerBlock === packed.bitsPerBlock &&
+        order.every((persistent, compact) => persistent === compact)
+    ) {
+        return { bitsPerBlock, order, words: packed.words };
     }
 
-    const bitsPerBlock = bitsForPaletteSize(order.length);
-    const words =
-        keepsOrder && order.length === packed.paletteLength && bitsPerBlock === packed.bitsPerBlock
-            ? packed.words
-            : packIndices(compactIndices, bitsPerBlock);
+    if (bitsPerBlock === 0) return { bitsPerBlock, order, words: new Uint32Array() };
+
+    const compactOf = new Uint16Array(1 << packed.bitsPerBlock);
+    for (let compact = 0; compact < order.length; compact++) compactOf[order[compact]!] = compact;
+    if (bitsPerBlock !== packed.bitsPerBlock) {
+        const indices = new Uint16Array(BLOCKS_PER_SUBCHUNK);
+        for (let index = 0; index < BLOCKS_PER_SUBCHUNK; index++) {
+            indices[index] = compactOf[paletteIndexAt(packed.words, packed.bitsPerBlock, index)]!;
+        }
+        return { bitsPerBlock, order, words: packIndices(indices, bitsPerBlock) };
+    }
+
+    // The same width, so each word is renumbered in place, and a repeated one is copied.
+    packingWalks.count++;
+    const words = new Uint32Array(wordCountOf(bitsPerBlock));
+    const perWord = INDICES_PER_WORD[bitsPerBlock]! | 0;
+    const mask = INDEX_MASK[bitsPerBlock]! | 0;
+    const fullWords = (BLOCKS_PER_SUBCHUNK / perWord) | 0;
+    let previous = 0;
+    let word = 0;
+    for (let at = 0; at < words.length; at++) {
+        const source = packed.words[at]! | 0;
+        if (at === 0 || at === fullWords || source !== previous) {
+            const held = at < fullWords ? perWord : BLOCKS_PER_SUBCHUNK - fullWords * perWord;
+            word = 0;
+            for (let slot = 0, shift = 0; slot < held; slot++, shift += bitsPerBlock) {
+                word |= (compactOf[(source >> shift) & mask]! | 0) << shift;
+            }
+            previous = source;
+        }
+        words[at] = word;
+    }
     return { bitsPerBlock, order, words };
 };
 
@@ -164,14 +228,16 @@ export interface PackedStorage {
  * @param airIndex - Air's palette index, or -1 for a palette without air.
  */
 export const packStorage = (indices: ArrayLike<number>, paletteLength: number, airIndex: number): PackedStorage => {
-    const packed = packPaletteIndices(indices, paletteLength);
-    let nonAir = 0;
-    for (let index = 0; index < BLOCKS_PER_SUBCHUNK; index++) if (indices[index] !== airIndex) nonAir++;
-    const network =
-        packed.bitsPerBlock === 0
-            ? { bitsPerBlock: 0, order: [0], words: packed.words }
-            : networkIndicesOf((index) => indices[index]!, { paletteLength, ...packed });
-    return { ...packed, nonAir, network };
+    const bitsPerBlock = bitsForPaletteSize(paletteLength);
+    const words = packIndices(indices, bitsPerBlock);
+    const { counts, order } = tallyIndices(words, bitsPerBlock);
+    return {
+        bitsPerBlock,
+        words,
+        uniformIndex: order.length === 1 ? order[0]! : null,
+        nonAir: BLOCKS_PER_SUBCHUNK - (counts[airIndex] ?? 0),
+        network: networkIndicesOf({ paletteLength, bitsPerBlock, words }, order)
+    };
 };
 
 /** The buffers a packed storage owns, once each, so a worker moves them rather than copying. */
