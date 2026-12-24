@@ -150,6 +150,55 @@ const canopyKindOf = (identifier: string): CanopyKind => {
     return kind;
 };
 
+/** What the block at a position is to the leaf search. One the server cannot read counts as a log. */
+const canopyKindAt = (world: WorldActions, x: number, y: number, z: number): CanopyKind => {
+    const state = blockStateAt(world, x, y, z);
+    return state === undefined ? CanopyKind.Log : canopyKindOf(state.identifier);
+};
+
+/** How many places {@link trunks} has along x and along z. */
+const TRUNK_SPAN = 64;
+
+/**
+ * Where the last search from a leaf in each 4 by 4 columns found its log, as x, y and z.
+ *
+ * A canopy hangs on the same trunk for as long as it stands, so the next leaf to ask can walk
+ * straight there instead of looking in every direction. Nothing has to drop a trunk that was cut
+ * or that stands in another world. The walk reads each block it passes, so such a trunk costs a few
+ * reads and changes no answer.
+ */
+const trunks = new Int32Array(3 * TRUNK_SPAN ** 2);
+
+/** Where in {@link trunks} a leaf's columns are. */
+const trunkSlotOf = (x: number, z: number): number =>
+    3 * (((x >> 2) & (TRUNK_SPAN - 1)) * TRUNK_SPAN + ((z >> 2) & (TRUNK_SPAN - 1)));
+
+/**
+ * Whether the straight way from a leaf to a remembered trunk, along x, then z, then y, comes to a
+ * log through leaves alone in {@link MAX_LEAF_DISTANCE} steps. It is one of the ways the search
+ * tries, so a log found on it answers the search. Finding none answers nothing.
+ */
+const walksToTrunk = (world: WorldActions, x: number, y: number, z: number, slot: number): boolean => {
+    const trunkX = trunks[slot]!;
+    const trunkY = trunks[slot + 1]!;
+    const trunkZ = trunks[slot + 2]!;
+    if (Math.abs(trunkX - x) + Math.abs(trunkZ - z) > MAX_LEAF_DISTANCE) return false;
+
+    let atX = x;
+    let atY = y;
+    let atZ = z;
+    for (let distance = 1; distance <= MAX_LEAF_DISTANCE; distance += 1) {
+        if (atX !== trunkX) atX += Math.sign(trunkX - atX);
+        else if (atZ !== trunkZ) atZ += Math.sign(trunkZ - atZ);
+        else if (atY !== trunkY) atY += Math.sign(trunkY - atY);
+        else return false;
+
+        const kind = canopyKindAt(world, atX, atY, atZ);
+        if (kind !== CanopyKind.Leaves) return kind === CanopyKind.Log;
+    }
+    return false;
+};
+
 /** The six face steps as x, y, z triples; the search is order-independent, so the order is free. */
 const NEIGHBOR_STEPS = [0, -1, 0, 0, 1, 0, 0, 0, -1, 0, 0, 1, -1, 0, 0, 1, 0, 0];
 
@@ -184,6 +233,9 @@ const reached = new Int8Array(3 * GRID_SPAN ** 3);
  */
 export const hasNearbyLog = (world: WorldActions, block: HookBlock): boolean => {
     const { x, y, z } = block.position;
+    const slot = trunkSlotOf(x, z);
+    if (walksToTrunk(world, x, y, z, slot)) return true;
+
     visitedEpoch += 1;
     if (visitedEpoch === 0xffff) {
         visited.fill(0);
@@ -210,10 +262,13 @@ export const hasNearbyLog = (world: WorldActions, block: HookBlock): boolean => 
                 if (visited[cell] === visitedEpoch) continue;
                 visited[cell] = visitedEpoch;
 
-                const neighbor = blockStateAt(world, x + dx, y + dy, z + dz);
-                if (neighbor === undefined) return true;
-                const kind = canopyKindOf(neighbor.identifier);
-                if (kind === CanopyKind.Log) return true;
+                const kind = canopyKindAt(world, x + dx, y + dy, z + dz);
+                if (kind === CanopyKind.Log) {
+                    trunks[slot] = x + dx;
+                    trunks[slot + 1] = y + dy;
+                    trunks[slot + 2] = z + dz;
+                    return true;
+                }
                 if (kind !== CanopyKind.Leaves) continue;
                 reached[tail] = dx;
                 reached[tail + 1] = dy;
