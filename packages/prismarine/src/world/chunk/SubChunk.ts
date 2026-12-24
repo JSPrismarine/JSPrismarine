@@ -91,6 +91,7 @@ export default class SubChunk implements ReadonlySubChunk {
         if (this.writeCounter !== undefined) {
             storage.attachWriteCounter(this.writeCounter);
             this.writeCounter.count++;
+            if (this.randomTicksAsked) this.writeCounter.randomTickChanges++;
         }
     }
 

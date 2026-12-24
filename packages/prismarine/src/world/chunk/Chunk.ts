@@ -226,15 +226,14 @@ export default class Chunk {
     /** The block revision and the write counts and layout it was summed under. */
     private readonly blockRevisionCache = { epoch: -1, writes: -1, layout: -1, total: 0 };
     private subChunkLayoutRevision = 0;
-    private cachedRandomTickLayoutRevision = -1;
-    /** The block schema revision the cached sections were asked under. */
-    private cachedRandomTickSchemaRevision = -1;
-    /** The process-wide write count at the last check, which no write has moved since if it still matches. */
-    private cachedRandomTickEpoch = -1;
-    /** This chunk's own write count at the last check. */
-    private cachedRandomTickWrites = -1;
-    /** The sections at the last check, once {@link getRandomTickSections} was asked. */
+    /** The last answer of {@link getRandomTickSections}, until the chunk gets another section or biome. */
     private cachedRandomTickSections: RandomTickSections | undefined;
+    /** The block schema revision that answer was made under. */
+    private cachedRandomTickSchemaRevision = -1;
+    /** {@link BlockStorage.randomTickEpoch} as it was made. */
+    private cachedRandomTickEpoch = -1;
+    /** How many moves of the epoch had come from this chunk's own storages by then. */
+    private cachedRandomTickChanges = -1;
 
     /**
      * The chests, signs and furnaces standing in this chunk, keyed by position.
@@ -998,17 +997,18 @@ export default class Chunk {
      * The sections a random tick draws positions in, each with the live mask of its blocks that
      * take one, in the order the sub chunks were stored.
      *
-     * The list is kept until a block of this chunk is written, and made again then, since a write
-     * can put the first block that ticks in a section. {@link BlockStorage.randomTickEpoch} says
-     * when a list somebody else keeps may be missing one.
+     * The answer is the same list until a section gets its first block that takes one, the chunk
+     * gets another section or a biome of it is written. {@link BlockStorage.randomTickEpoch} moves
+     * then, so who made something from the list knows when to ask again.
      */
     public getRandomTickSections(): RandomTickSections {
         const schemaRevision = BlockStateSchemas.getRevision();
         if (
             this.cachedRandomTickSections !== undefined &&
-            this.cachedRandomTickLayoutRevision === this.subChunkLayoutRevision &&
             this.cachedRandomTickSchemaRevision === schemaRevision &&
-            this.blocksUnwrittenSince(this.cachedRandomTickEpoch, this.cachedRandomTickWrites)
+            // Another chunk may have moved the epoch, which this one's own count tells.
+            (this.cachedRandomTickEpoch === BlockStorage.randomTickEpoch ||
+                (!this.blockWrites.shared && this.cachedRandomTickChanges === this.blockWrites.randomTickChanges))
         )
             return this.cachedRandomTickSections;
 
@@ -1018,17 +1018,19 @@ export default class Chunk {
             if (mask !== undefined) sections.add(this.x * 16, index * 16, this.z * 16, mask);
         }
 
-        this.cachedRandomTickLayoutRevision = this.subChunkLayoutRevision;
         this.cachedRandomTickSchemaRevision = schemaRevision;
-        this.cachedRandomTickEpoch = BlockStorage.writeEpoch;
-        this.cachedRandomTickWrites = this.blockWrites.count;
+        this.cachedRandomTickEpoch = BlockStorage.randomTickEpoch;
+        this.cachedRandomTickChanges = this.blockWrites.randomTickChanges;
         this.cachedRandomTickSections = sections;
         return sections;
     }
 
-    /** Has every kept list of chunks for random ticks made again, if this chunk may be in one. */
+    /** Has who asked for {@link getRandomTickSections} ask again, and get another list. */
     private relistRandomTicks(): void {
-        if (this.cachedRandomTickSections !== undefined) BlockStorage.randomTickEpoch++;
+        if (this.cachedRandomTickSections === undefined) return;
+
+        this.cachedRandomTickSections = undefined;
+        BlockStorage.randomTickEpoch++;
     }
 
     /**

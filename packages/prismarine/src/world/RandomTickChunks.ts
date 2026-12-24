@@ -78,17 +78,27 @@ export class RandomTickChunks {
  *
  * Every simulated chunk is visited each tick, and between two ticks almost nothing about them
  * changes. So the list stays as it is until something it was made from changes, and then a chunk
- * that came, left, or got or lost its light goes in or out where it stands. All of them are listed
- * again for new block schemas, for a section that took no random ticks and now does and for a
- * change of a chunk's biomes. Which blocks of a section take random ticks is not part of the
- * list. It holds the sections' live masks, which every block write keeps right.
+ * that came, left, or got or lost its light goes in or out where it stands. A chunk is listed again
+ * for new block schemas, for a section of it that took no random ticks and now does and for a
+ * change of its biomes. Which blocks of a section take random ticks is not part of the list. It
+ * holds the sections' live masks, which every block write keeps right.
  */
 export class RandomTickChunkList {
     private readonly listed = new RandomTickChunks();
     /** The chunks in {@link listed}, by their position there. */
     private readonly chunks: Chunk[] = [];
+    /** What {@link Chunk.getRandomTickSections} answered as each of them was listed. */
+    private readonly answers: RandomTickSections[] = [];
     /** The sub chunk of each section in {@link listed}, by its position there. */
     private readonly subChunks: (ReadonlySubChunk | null)[] = [];
+    /**
+     * What else a chunk is listed with, by its answer, so that one whose light goes and comes back
+     * is not looked through again. A change of the chunk's sections or biomes changes the answer.
+     */
+    private readonly entries = new WeakMap<
+        RandomTickSections,
+        { readonly subChunks: readonly (ReadonlySubChunk | null)[]; readonly freezes: boolean }
+    >();
     /** The simulated chunks left out of {@link listed}, whose light was still coming in. */
     private waiting: readonly Chunk[] = [];
     private simulated: readonly Chunk[] | undefined;
@@ -96,10 +106,7 @@ export class RandomTickChunkList {
     private schemaRevision = -1;
     private sectionEpoch = -1;
 
-    /**
-     * @param freezes - Whether still water could freeze in a chunk, by its biomes. The list keeps
-     *   the answer for as long as the chunk stays in it as it is.
-     */
+    /** @param freezes - Whether still water could freeze in a chunk, by its biomes. */
     public constructor(private readonly freezes: (chunk: Chunk) => boolean) {}
 
     /**
@@ -129,24 +136,22 @@ export class RandomTickChunkList {
         )
             return listed;
 
-        // The epoch does not say which chunk's sections changed.
-        if (!sameSections) this.remove(0, chunks.length, 0);
-
+        // Chunks keep their order as others come and go, so the list is walked alongside. What stands
+        // between two chunks that stayed goes out of it, which is every chunk that left, one that lost
+        // its light and the old entry of one that changed. A chunk that moved up in the order is not
+        // found again, and is asked like a new one.
         const waiting: Chunk[] = [];
         let at = 0;
         let section = 0;
         for (const chunk of simulated) {
-            // Chunks keep their order as others come and go, so the list is walked alongside, and
-            // those between two that stay go out of it. A chunk that moved up in the order is not
-            // found again, and is asked like a new one.
             const found = chunks[at] === chunk ? at : chunks.indexOf(chunk, at);
-            const stayed = found !== -1;
             if (found > at) this.remove(at, found - at, section);
+            // The epoch does not say which chunk changed. One that did has another answer now.
+            const stayed = found !== -1 && (sameSections || chunk.getRandomTickSections() === this.answers[at]);
 
             const x = stayed ? listed.x[at]! : chunk.getX();
             const z = stayed ? listed.z[at]! : chunk.getZ();
             if (!(stayed && sameLight) && !systems.isLightReady(x, z)) {
-                // One that was listed is not walked past, and goes like those that left.
                 waiting.push(chunk);
                 continue;
             }
@@ -166,8 +171,8 @@ export class RandomTickChunkList {
     }
 
     /**
-     * Whether a section or the biomes of a listed chunk changed after the last {@link update} in a
-     * way that makes the next one list the chunks again.
+     * Whether something changed after the last {@link update} for which the next one asks every
+     * chunk again whether its sections and its biomes are the ones it was listed with.
      */
     public get outdated(): boolean {
         return BlockStorage.randomTickEpoch !== this.sectionEpoch;
@@ -187,15 +192,25 @@ export class RandomTickChunkList {
     /** Puts a chunk into the list; see {@link RandomTickChunks.insert}. */
     private insert(at: number, section: number, chunk: Chunk): void {
         const sections = chunk.getRandomTickSections();
-        const subChunks = sections.slots.map((_slot, own) => chunk.getSubChunk(sections.corners[own * 3 + 1]! >> 4));
+        let entry = this.entries.get(sections);
+        if (entry === undefined) {
+            const subChunks = sections.slots.map((_slot, own) =>
+                chunk.getSubChunk(sections.corners[own * 3 + 1]! >> 4)
+            );
+            entry = { subChunks, freezes: this.freezes(chunk) };
+            this.entries.set(sections, entry);
+        }
+
         this.chunks.splice(at, 0, chunk);
-        this.subChunks.splice(section, 0, ...subChunks);
-        this.listed.insert(at, section, chunk.getX(), chunk.getZ(), sections, this.freezes(chunk));
+        this.answers.splice(at, 0, sections);
+        this.subChunks.splice(section, 0, ...entry.subChunks);
+        this.listed.insert(at, section, chunk.getX(), chunk.getZ(), sections, entry.freezes);
     }
 
     /** Takes a run of chunks out of the list; see {@link RandomTickChunks.remove}. */
     private remove(at: number, count: number, section: number): void {
         this.chunks.splice(at, count);
+        this.answers.splice(at, count);
         this.subChunks.splice(section, this.listed.remove(at, count, section));
     }
 }
