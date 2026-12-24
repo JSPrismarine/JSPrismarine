@@ -147,8 +147,10 @@ there.
 
 **Light computed elsewhere** comes in through `adoptChunk`. `firstLightOf`, from
 `@jsprismarine/lighting/firstLight`, lights one chunk with a fresh engine and no neighbors, which
-a generation worker can run on the chunk it just built. `exportChunk` takes the result out as plain
-data that crosses a thread. `adoptChunk` installs it and re-seeds the border planes both ways: the
+a generation worker can run on the chunk it just built. `firstLightOfColumns` gives the same light for
+a chunk held as flat arrays, a small number for each block and a table of what each number does to
+light, and reads no view. `exportChunk` takes an engine's light out as the same plain data, which
+crosses a thread. `adoptChunk` installs it and re-seeds the border planes both ways: the
 neighbors' planes into the chunk, as `onChunkLoaded` does, and the chunk's own planes out of it,
 sky light included. Light only rises while a chunk floods for the first time, and each cell ends at
 its brightest path from a source whatever order the floods run in. So the adopting engine floods

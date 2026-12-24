@@ -13,9 +13,9 @@ import type { WorldSystemsView } from '../../WorldSystems';
 import { WorldSystems } from '../../WorldSystems';
 import type { BedrockSection } from './bedrockSections';
 import { buildBedrockSections } from './bedrockSections';
-import type { PaletteTranslation } from './mergedChunk';
+import type { CenterBlockSlots } from './GenerationRegion';
 import { paletteLightOf } from './mergedChunk';
-import { lightSections } from './sectionsLight';
+import { lightMergedSlots } from './sectionsLight';
 
 const OVERWORLD = Dimensions.Overworld;
 /** The blocks the terrain draws from: opaque, emitting, see-through and light-dampening ones. */
@@ -43,11 +43,16 @@ const randomFrom = (seed: number): (() => number) => {
     };
 };
 
+/** A chunk as its worker holds it: the blocks the merge left, and the sections built from them. */
+interface BuiltChunk extends CenterBlockSlots {
+    readonly sections: readonly BedrockSection[];
+}
+
 /**
- * One chunk's sections as the worker's block pass builds them: ground at varying heights with
- * caves, emitters and overhangs, over the region palette `MATERIALS` indexes.
+ * One chunk as the worker's block pass builds it: ground at varying heights with caves, emitters
+ * and overhangs, over the region palette `MATERIALS` indexes.
  */
-const sectionsOf = (seed: number): BedrockSection[] => {
+const builtChunk = (seed: number): BuiltChunk => {
     const random = randomFrom(seed);
     const { minY, height } = OVERWORLD;
     const slots = new Uint16Array(256 * height);
@@ -67,7 +72,7 @@ const sectionsOf = (seed: number): BedrockSection[] => {
         if (random() < 0.1) at((top = ground + 4), 1);
         columnTops[column] = top;
     }
-    return buildBedrockSections({
+    const sections = buildBedrockSections({
         kind: 'bedrock-sections',
         slots,
         columnTops,
@@ -77,6 +82,7 @@ const sectionsOf = (seed: number): BedrockSection[] => {
         minY,
         height
     });
+    return { palette: [], slots, columnTops, sections };
 };
 
 /** A chunk built from sections as `DataDrivenGenerator.buildSubChunks` builds it. */
@@ -96,7 +102,7 @@ const chunkOf = (x: number, z: number, sections: readonly BedrockSection[]): Chu
 /** A world of the 3 by 3, whose light model takes each chunk's first light from `firstLight` when given. */
 const worldOf = (
     chunks: ReadonlyMap<string, Chunk>,
-    firstLight?: (x: number, z: number) => ReturnType<typeof lightSections>
+    firstLight?: (x: number, z: number) => ReturnType<typeof lightMergedSlots>
 ) => {
     const view: WorldSystemsView = {
         dimension: OVERWORLD,
@@ -127,24 +133,21 @@ const lightDigest = (systems: WorldSystems, chunkX: number, chunkZ: number): str
 
 describe("a chunk's first light from its generation worker", () => {
     it.each([1, 2])('lights the world as a scan of the same chunks does, seed %i', (seed) => {
-        const sections = new Map(CHUNKS.map(({ x, z }, index) => [`${x},${z}`, sectionsOf(seed * 100 + index)]));
-        const chunks = new Map(CHUNKS.map(({ x, z }) => [`${x},${z}`, chunkOf(x, z, sections.get(`${x},${z}`)!)]));
+        const built = new Map(CHUNKS.map(({ x, z }, index) => [`${x},${z}`, builtChunk(seed * 100 + index)]));
+        const chunks = new Map(
+            CHUNKS.map(({ x, z }) => [`${x},${z}`, chunkOf(x, z, built.get(`${x},${z}`)!.sections)])
+        );
 
         const scanned = worldOf(chunks);
         // The worker reads what each block does to light from the same model the world reads.
-        const translation: PaletteTranslation = {
-            keys: MATERIALS.map(String),
-            runtimeIds: Int32Array.from(MATERIALS),
-            water: new Uint8Array(MATERIALS.length),
-            air: AIR,
-            light: paletteLightOf(MATERIALS, AIR, {
-                hasSkyLight: OVERWORLD.java.hasSkylight,
-                lightOf: (runtimeId) => scanned.lightPropertiesOfRuntimeId(runtimeId)
-            })
-        };
-        const adopted = worldOf(chunks, (x, z) =>
-            lightSections(x, z, sections.get(`${x},${z}`)!, translation, OVERWORLD)
-        );
+        const light = paletteLightOf(MATERIALS, {
+            hasSkyLight: OVERWORLD.java.hasSkylight,
+            lightOf: (runtimeId) => scanned.lightPropertiesOfRuntimeId(runtimeId)
+        });
+        const adopted = worldOf(chunks, (x, z) => {
+            const chunk = built.get(`${x},${z}`)!;
+            return lightMergedSlots(chunk, chunk.sections, Int32Array.from(MATERIALS), light, OVERWORLD);
+        });
 
         for (const { x, z } of CHUNKS) {
             scanned.onChunkLoaded(x, z);
@@ -161,9 +164,10 @@ describe("a chunk's first light from its generation worker", () => {
 
     it('is given up for a scan once a block of the chunk changed after it was computed', () => {
         const light = { heightmap: new Int32Array(256), block: [], sky: [] };
-        const kept = chunkOf(0, 0, sectionsOf(1));
+        const { sections } = builtChunk(1);
+        const kept = chunkOf(0, 0, sections);
         kept.setFirstLight(light);
-        const changed = chunkOf(0, 0, sectionsOf(1));
+        const changed = chunkOf(0, 0, sections);
         changed.setFirstLight(light);
         changed.setBlockRuntimeId(3, 70, 3, MATERIALS[1]!);
 
@@ -173,16 +177,5 @@ describe("a chunk's first light from its generation worker", () => {
         // Taken once: the world takes a chunk in once.
         expect(kept.takeFirstLight()).toBeUndefined();
         expect(changed.takeFirstLight()).toBeUndefined();
-    });
-
-    it('computes no light when the world gave the generator none', () => {
-        const translation: PaletteTranslation = {
-            keys: [],
-            runtimeIds: new Int32Array(),
-            water: new Uint8Array(),
-            air: AIR
-        };
-
-        expect(lightSections(0, 0, sectionsOf(1), translation, OVERWORLD)).toBeUndefined();
     });
 });
