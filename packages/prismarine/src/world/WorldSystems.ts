@@ -15,6 +15,7 @@ import type { Engine, EngineOptions, ScheduledTick, TickKind } from '@jsprismari
 import type { WorldAccess } from '@jsprismarine/engine-systems';
 import {
     DEFAULT_RANDOM_TICK_SPEED,
+    RandomTickSections,
     SECTION_SIZE,
     TickScheduler,
     BlockRandomPositions,
@@ -736,17 +737,17 @@ export class WorldSystems {
         const speed = this.view.randomTickSpeed?.() ?? DEFAULT_RANDOM_TICK_SPEED;
         if (speed <= 0) return 0;
 
-        const { x, z, ends, sections } = this.randomTickChunks();
+        const { x, z, counts, sections } = this.randomTickChunks();
         let ticked = 0;
-        for (let chunk = 0, from = 0; chunk < ends.length; chunk++) {
+        for (let chunk = 0, from = 0; chunk < counts.length; chunk++) {
             // Ahead of the chunk's block ticks, because its rolls that come up step the counter
             // the block ticks draw their positions from.
             this.view.tickPrecipitation?.(x[chunk]!, z[chunk]!, speed, this.nextRandomPosition);
-            const to = ends[chunk]!;
-            if (from === to) continue;
+            const count = counts[chunk]!;
+            if (count === 0) continue;
 
-            ticked += this.engine.runRandomTicks(this.randomPositions, sections, speed, from, to);
-            from = to;
+            ticked += this.engine.runRandomTicks(this.randomPositions, sections, speed, from, from + count);
+            from += count;
         }
 
         return ticked;
@@ -767,9 +768,10 @@ export class WorldSystems {
         const chunks = new RandomTickChunks();
         const floor = minSubChunk(this.view.dimension);
         for (const { x, z } of this.view.loadedChunks()) {
+            const sections = new RandomTickSections();
             for (let at = 0; at < subChunkCount(this.view.dimension); at++)
-                chunks.sections.add(x * SECTION_SIZE, (floor + at) * SECTION_SIZE, z * SECTION_SIZE);
-            chunks.add(x, z);
+                sections.add(x * SECTION_SIZE, (floor + at) * SECTION_SIZE, z * SECTION_SIZE);
+            chunks.add(x, z, sections);
         }
         return chunks;
     }

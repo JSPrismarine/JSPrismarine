@@ -14,21 +14,47 @@ export class RandomTickChunks {
     /** Each chunk's z. */
     public readonly z: number[] = [];
     /**
-     * The position after each chunk's last section in {@link sections}. Its first one follows the
-     * chunk before, and a chunk without any is visited too, for its precipitation.
+     * How many of {@link sections} are each chunk's. They follow those of the chunk before it, and
+     * a chunk without any is visited too, for its precipitation.
      */
-    public readonly ends: number[] = [];
+    public readonly counts: number[] = [];
 
     /** How many chunks there are. */
     public get length(): number {
-        return this.ends.length;
+        return this.counts.length;
     }
 
-    /** Adds a chunk after the others, whose sections are the ones added since the last chunk. */
-    public add(x: number, z: number): void {
-        this.x.push(x);
-        this.z.push(z);
-        this.ends.push(this.sections.length);
+    /** Adds a chunk after the others, with the sections it draws from. */
+    public add(x: number, z: number, sections: RandomTickSections): void {
+        this.insert(this.length, this.sections.length, x, z, sections);
+    }
+
+    /**
+     * Adds a chunk before the one at a position.
+     * @param at - The position.
+     * @param section - How many sections the chunks before it have.
+     * @param x - The chunk's x.
+     * @param z - The chunk's z.
+     * @param sections - The sections it draws from.
+     */
+    public insert(at: number, section: number, x: number, z: number, sections: RandomTickSections): void {
+        this.x.splice(at, 0, x);
+        this.z.splice(at, 0, z);
+        this.counts.splice(at, 0, sections.length);
+        this.sections.splice(section, 0, sections);
+    }
+
+    /**
+     * Takes a run of chunks out, with their sections.
+     * @param at - The position of the first one.
+     * @param count - How many there are.
+     * @param section - How many sections the chunks before them have.
+     */
+    public remove(at: number, count: number, section: number): void {
+        this.x.splice(at, count);
+        this.z.splice(at, count);
+        const sections = this.counts.splice(at, count).reduce((sum, own) => sum + own, 0);
+        this.sections.splice(section, sections);
     }
 }
 
@@ -36,16 +62,16 @@ export class RandomTickChunks {
  * Keeps the {@link RandomTickChunks} of a world from one tick to the next.
  *
  * Every simulated chunk is visited each tick, and between two ticks almost nothing about them
- * changes. So the list is made again only when something it was made from did, which is the
- * simulated chunks, the light of one of them, the block schemas or a section that took no random
- * ticks and now does, and then a chunk that stayed is copied over from the last list. Which
+ * changes. So the list stays as it is until something it was made from changes, and then a chunk
+ * that came, left, or got or lost its light goes in or out where it stands. All of them are listed
+ * again for new block schemas or for a section that took no random ticks and now does. Which
  * blocks of a section take random ticks is not part of the list. It holds the sections' live
  * masks, which every block write keeps right.
  */
 export class RandomTickChunkList {
-    private listed = new RandomTickChunks();
+    private readonly listed = new RandomTickChunks();
     /** The chunks in {@link listed}, by their position there. */
-    private chunks: readonly Chunk[] = [];
+    private readonly chunks: Chunk[] = [];
     /** The simulated chunks left out of {@link listed}, whose light was still coming in. */
     private waiting: readonly Chunk[] = [];
     private simulated: readonly Chunk[] | undefined;
@@ -60,11 +86,13 @@ export class RandomTickChunkList {
      * random tick in it would have its light reads finish that light inside the tick.
      * @param simulated - The simulated chunks, the same array for as long as none came or went.
      * @param systems - The systems that light them.
+     * @returns The list, the same object each time, which the next call changes.
      */
     public update(
         simulated: readonly Chunk[],
         systems: Pick<WorldSystems, 'isLightReady' | 'getLightReadyRevision'>
     ): RandomTickChunks {
+        const { listed, chunks } = this;
         const lightReadyRevision = systems.getLightReadyRevision();
         const schemaRevision = BlockStateSchemas.getRevision();
         const sectionEpoch = BlockStorage.randomTickEpoch;
@@ -76,44 +104,50 @@ export class RandomTickChunkList {
             sameSections &&
             !this.waiting.some((chunk) => systems.isLightReady(chunk.getX(), chunk.getZ()))
         )
-            return this.listed;
+            return listed;
 
-        const last = this.listed;
-        const listed = new RandomTickChunks();
-        const chunks: Chunk[] = [];
+        // The epoch does not say which chunk's sections changed.
+        if (!sameSections) this.remove(0, chunks.length, 0);
+
         const waiting: Chunk[] = [];
-        // Chunks keep their order as others come and go, so the last list is walked alongside. A
-        // chunk that moved up in the order is not found again, and is asked like a new one.
-        let next = 0;
+        let at = 0;
+        let section = 0;
         for (const chunk of simulated) {
-            const at = this.chunks[next] === chunk ? next : this.chunks.indexOf(chunk, next);
-            const stayed = at !== -1;
-            if (stayed) next = at + 1;
+            // Chunks keep their order as others come and go, so the list is walked alongside, and
+            // those between two that stay go out of it. A chunk that moved up in the order is not
+            // found again, and is asked like a new one.
+            const found = chunks[at] === chunk ? at : chunks.indexOf(chunk, at);
+            const stayed = found !== -1;
+            if (found > at) this.remove(at, found - at, section);
 
-            const x = stayed ? last.x[at]! : chunk.getX();
-            const z = stayed ? last.z[at]! : chunk.getZ();
+            const x = stayed ? listed.x[at]! : chunk.getX();
+            const z = stayed ? listed.z[at]! : chunk.getZ();
             if (!(stayed && sameLight) && !systems.isLightReady(x, z)) {
+                // One that was listed is not walked past, and goes like those that left.
                 waiting.push(chunk);
                 continue;
             }
 
-            if (stayed && sameSections) {
-                listed.sections.addRange(last.sections, at === 0 ? 0 : last.ends[at - 1]!, last.ends[at]!);
-            } else {
-                const sections = chunk.getRandomTickSections();
-                listed.sections.addRange(sections, 0, sections.length);
+            if (!stayed) {
+                chunks.splice(at, 0, chunk);
+                listed.insert(at, section, x, z, chunk.getRandomTickSections());
             }
-            listed.add(x, z);
-            chunks.push(chunk);
+            section += listed.counts[at]!;
+            at++;
         }
+        this.remove(at, chunks.length - at, section);
 
-        this.listed = listed;
-        this.chunks = chunks;
         this.waiting = waiting;
         this.simulated = simulated;
         this.lightReadyRevision = lightReadyRevision;
         this.schemaRevision = schemaRevision;
         this.sectionEpoch = sectionEpoch;
         return listed;
+    }
+
+    /** Takes a run of chunks out of the list; see {@link RandomTickChunks.remove}. */
+    private remove(at: number, count: number, section: number): void {
+        this.chunks.splice(at, count);
+        this.listed.remove(at, count, section);
     }
 }

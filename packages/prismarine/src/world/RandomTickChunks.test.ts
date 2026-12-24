@@ -13,8 +13,8 @@ const stone = () => BlockRuntimeIds.getByName('minecraft:stone');
 const wheat = () => BlockRuntimeIds.getByName('minecraft:wheat');
 
 /** A chunk with stone in one section and a crop in the one above. */
-const field = (x: number): Chunk => {
-    const chunk = new Chunk(x, 0);
+const field = (x: number, z = 0): Chunk => {
+    const chunk = new Chunk(x, z);
     chunk.setBlockRuntimeId(1, 5, 1, stone());
     chunk.setBlockRuntimeId(1, 20, 1, wheat());
     return chunk;
@@ -22,7 +22,7 @@ const field = (x: number): Chunk => {
 
 /** Four fields in a row, the list over them and the light the list asks about. */
 const scene = () => {
-    const chunks = [0, 1, 2, 3].map(field);
+    const chunks = [0, 1, 2, 3].map((x) => field(x));
     const unlit = new Set<number>();
     /** The x of each chunk asked for its light, in order. */
     const asked: number[] = [];
@@ -95,6 +95,15 @@ describe('RandomTickChunkList', () => {
         expect(asked).toEqual([]);
     });
 
+    it('lets go of its chunks once none is simulated', () => {
+        const { list, systems, chunks, unlit } = scene();
+        unlit.add(2);
+        list.update(chunks, systems);
+
+        expect(randomTickRows(list.update([], systems))).toEqual([]);
+        expect([list['chunks'], list['waiting']]).toEqual([[], []]);
+    });
+
     it.each<[string, RandomTickRow, (chunk: Chunk) => void]>([
         ['a block', [1, 0, 0, 16], (chunk) => chunk.setBlockRuntimeId(3, 5, 3, wheat())],
         ['a restored block', [1, 0, 0, 16], (chunk) => chunk.restoreBlockRuntimeId(3, 5, 3, wheat())],
@@ -144,12 +153,14 @@ describe('RandomTickChunkList', () => {
     });
 
     it('lists the sections again once a plugin changed what a block is', () => {
-        const { chunks, list, systems } = scene();
-        const first = list.update(chunks, systems);
+        const { chunks, visited } = scene();
+        const rows = visited(chunks);
+        const sections = vi.spyOn(Chunk.prototype, 'getRandomTickSections');
 
         BlockStateSchemas.reset();
 
-        expect(list.update(chunks, systems)).not.toBe(first);
+        expect(visited(chunks)).toEqual(rows);
+        expect(sections).toHaveBeenCalledTimes(chunks.length);
     });
 
     it('asks a chunk for its sections as it comes in, and none of the ones that stay', () => {
@@ -176,19 +187,21 @@ describe('RandomTickChunkList', () => {
         expect(askedFor()).toEqual([1, 4]);
     });
 
-    it('is not made again for a chunk that is still being filled', () => {
-        const { chunks, list, systems } = scene();
-        const first = list.update(chunks, systems);
+    it('is left alone by a chunk that is still being filled', () => {
+        const { chunks, visited } = scene();
+        visited(chunks);
+        const sections = vi.spyOn(Chunk.prototype, 'getRandomTickSections');
 
         const coming = field(4);
         coming.setBlockRuntimeId(3, 50, 3, wheat(), 1);
+        visited(chunks);
+        expect(sections).not.toHaveBeenCalled();
 
-        expect(list.update(chunks, systems)).toBe(first);
         // Once listed, the chunk's own writes count.
         const withIt = [...chunks, coming];
-        expect(randomTickRows(list.update(withIt, systems)).at(-1)).toEqual([4, 0, 16, 48]);
+        expect(visited(withIt).at(-1)).toEqual([4, 0, 16, 48]);
         coming.setBlockRuntimeId(3, 80, 3, wheat());
-        expect(randomTickRows(list.update(withIt, systems)).at(-1)).toEqual([4, 0, 16, 48, 80]);
+        expect(visited(withIt).at(-1)).toEqual([4, 0, 16, 48, 80]);
     });
 
     it('stays right as chunks come, go, move, lose their light and are written to', () => {
@@ -200,13 +213,17 @@ describe('RandomTickChunkList', () => {
         };
         let simulated: readonly Chunk[] = [];
         const anyOf = (): Chunk | undefined => simulated[next(simulated.length)];
-        const listedAgain = new Set<unknown>();
+        const sections = vi.spyOn(Chunk.prototype, 'getRandomTickSections');
+        let listedChunks = 0;
 
         for (let step = 0; step < 800; step++) {
             const chunk = anyOf();
             const action = next(9);
-            if (action < 2 || chunk === undefined) simulated = [...simulated, field(step)];
-            else if (action === 2) simulated = simulated.filter((other) => other !== chunk);
+            // Chunks come and go in runs, as a player crosses into the next one.
+            const run = 1 + next(3);
+            if (action < 2 || chunk === undefined)
+                simulated = [...simulated, ...Array.from({ length: run }, (_, at) => field(step * 3 + at, step))];
+            else if (action === 2) simulated = simulated.toSpliced(simulated.indexOf(chunk), run);
             else if (action === 3) simulated = [...simulated.filter((other) => other !== chunk), chunk];
             else if (action === 4) darken(chunk.getX());
             else if (action === 5) for (const x of unlit) light(x);
@@ -214,7 +231,7 @@ describe('RandomTickChunkList', () => {
             else chunk.setBlockRuntimeId(next(16), next(320), next(16), next(2) === 0 ? stone() : wheat());
 
             const listed = list.update(simulated, systems);
-            listedAgain.add(listed);
+            listedChunks += listed.length;
             expect(randomTickRows(listed)).toEqual(plainRows(simulated, unlit));
             const masks = simulated
                 .filter((other) => !unlit.has(other.getX()))
@@ -226,8 +243,8 @@ describe('RandomTickChunkList', () => {
             expect(listed.sections.words.every((words, at) => words === masks[at]!.words)).toBe(true);
         }
 
-        // Some steps changed nothing the list is made from, so it was not made again for them.
-        expect(listedAgain.size).toBeLessThan(800);
+        // Most steps leave most chunks where they are in the list.
+        expect(sections.mock.calls.length).toBeLessThan(listedChunks / 2);
         expect(simulated.length).toBeGreaterThan(20);
         expect(BlockStorage.randomTickEpoch).toBeGreaterThan(0);
     });
