@@ -847,8 +847,22 @@ export class WorldSystems {
     private ensureLightForRead(x: number, y: number, z: number): void {
         const chunkX = x >> 4;
         const chunkZ = z >> 4;
+        // Nearly every read finds the chunk and its neighbors in the model already.
+        if (!this.lighting.hasChunksAround(chunkX, chunkZ) && !this.takeInLightForRead(x, y, z)) return;
+
+        // A read of a flood still queued behind the per-tick budget would see too little light:
+        // cows refused to spawn for as long as the flood ran. Only the nine chunks that can reach
+        // the read are finished. Flushing the whole queue here ran every chunk a join had just
+        // queued, over a million nodes, inside the tick of the first mob that checked for daylight.
+        if (!this.lighting.isSettledAround(chunkX, chunkZ)) this.lighting.settleAround(chunkX, chunkZ);
+    }
+
+    /** Takes a chunk being read and the neighbors the light ring requires into the model. False when it is not loaded. */
+    private takeInLightForRead(x: number, y: number, z: number): boolean {
+        const chunkX = x >> 4;
+        const chunkZ = z >> 4;
         if (!this.lighting.hasChunk(chunkX, chunkZ)) {
-            if (this.view.blockAt(x, y, z) === undefined) return;
+            if (this.view.blockAt(x, y, z) === undefined) return false;
             this.initializeLightChunk(chunkX, chunkZ);
             if (this.view.shouldInitializeLight?.(chunkX, chunkZ) === false)
                 this.lightReadOutsideRing.push({ x: chunkX, z: chunkZ });
@@ -867,12 +881,7 @@ export class WorldSystems {
                 this.initializeLightChunk(neighborX, neighborZ);
             }
         }
-
-        // A read of a flood still queued behind the per-tick budget would see too little light:
-        // cows refused to spawn for as long as the flood ran. Only the nine chunks that can reach
-        // the read are finished. Flushing the whole queue here ran every chunk a join had just
-        // queued, over a million nodes, inside the tick of the first mob that checked for daylight.
-        if (!this.lighting.isSettledAround(chunkX, chunkZ)) this.lighting.settleAround(chunkX, chunkZ);
+        return true;
     }
 
     private initializeLightChunk(chunkX: number, chunkZ: number): void {

@@ -165,7 +165,8 @@ only the border and ends at the levels a scan gives.
 - **Callers choose which loaded chunks need light, and when.** The Prismarine world announces the
   simulation area and a one-chunk guard ring a few chunks a tick, nearest a player first. A
   light-dependent read of a chunk it has not reached announces and settles that chunk and its
-  neighbors on demand; `hasChunk` tells a caller whether a column is resident.
+  neighbors on demand; `hasChunk` tells a caller whether a column is resident, and `hasChunksAround`
+  whether it and its eight neighbors are.
 - **Deferred work is reconstructed, not stored.** Propagation into an unloaded chunk is dropped and
   rebuilt from the neighbors' borders when that chunk loads. A queue of parked nodes would grow with
   every edit next to an unloaded border and would still need the border pass for chunks that unload
