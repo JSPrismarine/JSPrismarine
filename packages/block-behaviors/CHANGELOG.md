@@ -1,5 +1,18 @@
 # @jsprismarine/block-behaviors
 
+## 0.30.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @jsprismarine/blocks@0.30.1
+  - @jsprismarine/content@0.30.1
+  - @jsprismarine/errors@0.30.1
+  - @jsprismarine/items@0.30.1
+  - @jsprismarine/mapping@0.30.1
+  - @jsprismarine/math@0.30.1
+  - @jsprismarine/packs@0.30.1
+
 ## 0.30.0
 
 ### Patch Changes

@@ -1,5 +1,57 @@
 # @jsprismarine/prismarine
 
+## 0.30.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @jsprismarine/addon-tools@0.30.1
+  - @jsprismarine/advancements@0.30.1
+  - @jsprismarine/auth@0.30.1
+  - @jsprismarine/bedrock-data@0.30.1
+  - @jsprismarine/binaryutils@0.30.1
+  - @jsprismarine/block-behaviors@0.30.1
+  - @jsprismarine/blocks@0.30.1
+  - @jsprismarine/brigadier@0.30.1
+  - @jsprismarine/chunkgen@0.30.1
+  - @jsprismarine/color-parser@0.30.1
+  - @jsprismarine/commands@0.30.1
+  - @jsprismarine/console-protocol@0.30.1
+  - @jsprismarine/content@0.30.1
+  - @jsprismarine/enchantments@0.30.1
+  - @jsprismarine/engine-systems@0.30.1
+  - @jsprismarine/entities@0.30.1
+  - @jsprismarine/entity-brains@0.30.1
+  - @jsprismarine/entity-goals@0.30.1
+  - @jsprismarine/errors@0.30.1
+  - @jsprismarine/features@0.30.1
+  - @jsprismarine/item-behaviors@0.30.1
+  - @jsprismarine/items@0.30.1
+  - @jsprismarine/java-packs@0.30.1
+  - @jsprismarine/kernel@0.30.1
+  - @jsprismarine/leveldb@0.30.1
+  - @jsprismarine/lighting@0.30.1
+  - @jsprismarine/logger@0.30.1
+  - @jsprismarine/loot@0.30.1
+  - @jsprismarine/management-protocol@0.30.1
+  - @jsprismarine/mapping@0.30.1
+  - @jsprismarine/math@0.30.1
+  - @jsprismarine/mcfunction@0.30.1
+  - @jsprismarine/minecraft@0.30.1
+  - @jsprismarine/native-network@0.30.1
+  - @jsprismarine/nbt@0.30.1
+  - @jsprismarine/nethernet@0.30.1
+  - @jsprismarine/packs@0.30.1
+  - @jsprismarine/predicates@0.30.1
+  - @jsprismarine/protocol@0.30.1
+  - @jsprismarine/raknet@0.30.1
+  - @jsprismarine/recipes@0.30.1
+  - @jsprismarine/spawning@0.30.1
+  - @jsprismarine/structures@0.30.1
+  - @jsprismarine/text@0.30.1
+  - @jsprismarine/trading@0.30.1
+  - @jsprismarine/worldgen@0.30.1
+
 ## 0.30.0
 
 ### Patch Changes

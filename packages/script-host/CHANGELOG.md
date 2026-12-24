@@ -1,5 +1,15 @@
 # @jsprismarine/script-host
 
+## 0.30.1
+
+### Patch Changes
+
+- [#4420](https://github.com/JSPrismarine/JSPrismarine/pull/4420) [`d36fd77`](https://github.com/JSPrismarine/JSPrismarine/commit/d36fd775fe9ed2fdb2b5e96e9d502d302fa9018c) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+- Updated dependencies []:
+  - @jsprismarine/errors@0.30.1
+  - @jsprismarine/native-library@0.30.1
+  - @jsprismarine/text@0.30.1
+
 ## 0.30.0
 
 ### Patch Changes

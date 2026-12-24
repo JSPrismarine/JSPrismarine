@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/lighting",
-    "version": "0.30.0",
+    "version": "0.30.1",
     "description": "Server-internal block light and sky light engine for Bedrock worlds",
     "sideEffects": false,
     "publishConfig": {

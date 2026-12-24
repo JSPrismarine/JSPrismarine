@@ -1,5 +1,13 @@
 # @jsprismarine/console-protocol
 
+## 0.30.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @jsprismarine/errors@0.30.1
+  - @jsprismarine/logger@0.30.1
+
 ## 0.30.0
 
 ### Patch Changes
