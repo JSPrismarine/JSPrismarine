@@ -13,8 +13,7 @@ import type { PlayerAuthInput } from '../wire/structures/PlayerAuthInput';
  * block actions, item use, inventory requests, and vehicle input. The server's handlers
  * interpret the decoded input; this packet class only reads and writes the Protocol data.
  * The wire layout lives in the declarative definition, which this class walks at the protocol
- * version stamped on it; the item stack request travels under the key its version's action
- * ids use, and this class folds the pair into one `itemStackRequest`.
+ * version stamped on it.
  * @see https://mojang.github.io/bedrock-protocol-docs/1.26.60/packets/player-auth-input-packet/
  */
 export default class PlayerAuthInputPacket extends NetworkPacket<PlayerAuthInput> {
@@ -28,19 +27,10 @@ export default class PlayerAuthInputPacket extends NetworkPacket<PlayerAuthInput
     }
 
     protected serializePayload(stream: NetworkBinaryStream, data: PlayerAuthInput): void {
-        const { itemStackRequest, ...rest } = data;
-        layoutAt(playerAuthInputPacket, this.codecProtocol).encode(stream, {
-            ...rest,
-            itemStackRequestUntil2225: itemStackRequest,
-            itemStackRequestSince2225: itemStackRequest
-        });
+        layoutAt(playerAuthInputPacket, this.codecProtocol).encode(stream, data);
     }
 
     protected deserializePayload(stream: NetworkBinaryStream): PlayerAuthInput {
-        const { itemStackRequestUntil2225, itemStackRequestSince2225, ...rest } = layoutAt(
-            playerAuthInputPacket,
-            this.codecProtocol
-        ).decode(stream);
-        return { ...rest, itemStackRequest: itemStackRequestUntil2225 ?? itemStackRequestSince2225 };
+        return layoutAt(playerAuthInputPacket, this.codecProtocol).decode(stream);
     }
 }
