@@ -1954,42 +1954,6 @@ class FingerprintWithoutSharedCache extends JSPrismarineTypeError {
 }
 
 /**
- * A worker returned terrain in a shape the shared cache does not read. This is a bug in world
- * generation; report it with the stack trace.
- */
-class InvalidSharedTile extends JSPrismarineTypeError {
-    public static get code(): 'PRISMARINE_INVALID_SHARED_TILE' {
-        return 'PRISMARINE_INVALID_SHARED_TILE';
-    }
-    public static get domain(): 'prismarine' {
-        return 'prismarine';
-    }
-    public static get module(): 'generation' {
-        return 'generation';
-    }
-    public static get template(): 'A shared terrain tile builder returned an invalid payload' {
-        return 'A shared terrain tile builder returned an invalid payload';
-    }
-    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/generation#prismarine-invalid-shared-tile' {
-        return 'https://jsprismarine.dev/errors/prismarine/generation#prismarine-invalid-shared-tile';
-    }
-
-    public override readonly code = 'PRISMARINE_INVALID_SHARED_TILE';
-    public override readonly docs =
-        'https://jsprismarine.dev/errors/prismarine/generation#prismarine-invalid-shared-tile';
-    readonly #params: Readonly<Record<string, unknown>> = {};
-
-    public constructor(options?: ErrorOptions) {
-        super('A shared terrain tile builder returned an invalid payload', options);
-    }
-
-    /** The placeholder values the message was built from. */
-    public override get params() {
-        return this.#params;
-    }
-}
-
-/**
  * A terrain cache key is not a fingerprint. This is a bug in world generation; report it with
  * the stack trace.
  */
@@ -3486,7 +3450,6 @@ export const PrismarineGenerationErrors = Object.freeze({
     SharedCacheNeedsTemplateFingerprint,
     SharedCacheWithoutWholeChunkPool,
     FingerprintWithoutSharedCache,
-    InvalidSharedTile,
     InvalidSharedTileKey,
     InvalidSharedTileOwner,
     SharedCacheWrongSize,

@@ -375,14 +375,6 @@ export const PrismarineGenerationErrors = defineErrors('prismarine/generation', 
         base: TypeError
     },
     /**
-     * A worker returned terrain in a shape the shared cache does not read. This is a bug in world
-     * generation; report it with the stack trace.
-     */
-    InvalidSharedTile: {
-        message: 'A shared terrain tile builder returned an invalid payload',
-        base: TypeError
-    },
-    /**
      * A terrain cache key is not a fingerprint. This is a bug in world generation; report it with
      * the stack trace.
      */
