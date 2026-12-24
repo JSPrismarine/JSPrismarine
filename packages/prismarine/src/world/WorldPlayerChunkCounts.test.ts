@@ -313,6 +313,21 @@ describe('world player chunk counts', () => {
         expect(world.randomTickChunks().x).toEqual([10, 11, 20]);
     });
 
+    it('draws no random ticks with nobody online, though a ticking area keeps its chunks simulated', () => {
+        const world = worldWith([
+            [0, 0],
+            [1, 0]
+        ]);
+        world.setTickingArea('command:farm', { minX: 0, maxX: 1, minZ: 0, maxZ: 0 });
+        expect(world.randomTickChunks().x).toEqual([]);
+
+        world['players'].set(1, playerAt(world, 0, 0));
+        expect(world.randomTickChunks().x).toEqual([0, 1]);
+
+        world['players'].delete(1);
+        expect(world.randomTickChunks().x).toEqual([]);
+    });
+
     it('matches a full coverage recount across randomized moves, radius changes, joins, and leaves', () => {
         const world = worldWith([]);
         const players = world['players'];

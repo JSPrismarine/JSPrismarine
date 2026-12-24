@@ -184,13 +184,15 @@ export interface WorldSystemsView {
     /**
      * One chunk's ice and snow for this tick, which Java runs ahead of the chunk's random block
      * ticks: `speed` rolls, each drawing its column with `nextPosition` from the counter the block
-     * ticks draw from next. Left out, nothing freezes or settles.
+     * ticks draw from next. `freezes` is what {@link RandomTickChunks.freezes} says of the chunk.
+     * Left out, nothing freezes or settles.
      */
     tickPrecipitation?(
         chunkX: number,
         chunkZ: number,
         speed: number,
-        nextPosition: (originX: number, originY: number, originZ: number) => BlockPosition
+        nextPosition: (originX: number, originY: number, originZ: number) => BlockPosition,
+        freezes: boolean
     ): void;
 }
 
@@ -737,12 +739,12 @@ export class WorldSystems {
         const speed = this.view.randomTickSpeed?.() ?? DEFAULT_RANDOM_TICK_SPEED;
         if (speed <= 0) return 0;
 
-        const { x, z, counts, sections } = this.randomTickChunks();
+        const { x, z, freezes, counts, sections } = this.randomTickChunks();
         let ticked = 0;
         for (let chunk = 0, from = 0; chunk < counts.length; chunk++) {
             // Ahead of the chunk's block ticks, because its rolls that come up step the counter
             // the block ticks draw their positions from.
-            this.view.tickPrecipitation?.(x[chunk]!, z[chunk]!, speed, this.nextRandomPosition);
+            this.view.tickPrecipitation?.(x[chunk]!, z[chunk]!, speed, this.nextRandomPosition, freezes[chunk]!);
             const count = counts[chunk]!;
             if (count === 0) continue;
 

@@ -1003,8 +1003,8 @@ describe('world', () => {
                         ...view,
                         randomTickSpeed: () => 1,
                         randomTickChunks: () => randomTickChunksOf([0, 0, 64], [1, 0]),
-                        tickPrecipitation: (chunkX, chunkZ, speed, nextPosition) => {
-                            order.push(`precipitation ${chunkX},${chunkZ} x${speed}`);
+                        tickPrecipitation: (chunkX, chunkZ, speed, nextPosition, freezes) => {
+                            order.push(`precipitation ${chunkX},${chunkZ} x${speed} ${freezes}`);
                             const at = nextPosition(chunkX * 16, 0, chunkZ * 16);
                             order.push(`column ${at.x >> 4},${at.z >> 4}`);
                         }
@@ -1021,10 +1021,10 @@ describe('world', () => {
                 systems.tick(1);
 
                 expect(order).toEqual([
-                    'precipitation 0,0 x1',
+                    'precipitation 0,0 x1 true',
                     'column 0,0',
                     'draw 0,4',
-                    'precipitation 1,0 x1',
+                    'precipitation 1,0 x1 true',
                     'column 1,0'
                 ]);
             });

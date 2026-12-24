@@ -89,6 +89,7 @@ import { MAX_SNOW_ACCUMULATION_HEIGHT } from '../content/world/gameRules';
 import { snowLayerSurvives } from '@jsprismarine/block-behaviors/rules/precipitation';
 import {
     biomeWeatherOf,
+    canFreeze,
     DEFAULT_SNOW_ACCUMULATION_HEIGHT,
     precipitationAt,
     tickChunkPrecipitation
@@ -345,6 +346,9 @@ const LIGHT_GUARD_CHUNKS = 1;
  * `Entity.checkInsideBlocks` deflates the bounding box by `1.0E-6`.
  */
 const BODY_SHRINK = 1e-6;
+
+/** What random ticks visit with nobody online. The same array each time, as {@link RandomTickChunkList.update} asks. */
+const NO_CHUNKS: readonly Chunk[] = [];
 
 /** What a player's chunk coverage reads of its session: where it stands and how far its client sees. */
 type CoveringPlayer = Pick<PlayerSession, 'getViewPosition' | 'getViewDistance'>;
@@ -756,7 +760,9 @@ export class World implements Service {
     /** What {@link World.onBlockWritten} registered, told of every block write after it lands. */
     private blockWriteListeners: Set<BlockWriteListener> | undefined;
     private playerChunkRefCounts: PlayerChunkRefCounts | undefined;
-    private randomTickChunkList: RandomTickChunkList | undefined;
+    /** The list {@link World.randomTickChunks} keeps, with the content that gives its biomes a climate. */
+    private randomTicks:
+        { readonly content: ServerContent | undefined; readonly list: RandomTickChunkList } | undefined;
     /** What {@link World.precipitationWorldThisTick} built, with the tick and content it was built for. */
     private precipitation:
         | {
@@ -991,9 +997,12 @@ export class World implements Service {
                     return typeof value === 'number' ? value : DEFAULT_RANDOM_TICK_SPEED;
                 },
                 randomTickChunks: () => this.randomTickChunks(),
-                tickPrecipitation: (chunkX, chunkZ, speed, nextPosition) => {
+                tickPrecipitation: (chunkX, chunkZ, speed, nextPosition, freezes) => {
                     const world = this.precipitationWorldThisTick();
-                    if (world !== undefined) tickChunkPrecipitation(world, chunkX, chunkZ, speed, nextPosition);
+                    if (world === undefined) return;
+                    // A block tick of a chunk before this one can run a command that fills biomes.
+                    const mayFreeze = freezes || this.randomTicks?.list.outdated === true;
+                    tickChunkPrecipitation(world, chunkX, chunkZ, speed, nextPosition, mayFreeze);
                 }
             },
             world: createEngineWorld(this),
@@ -4325,10 +4334,20 @@ export class World implements Service {
         const playerChunkRefCounts = this.getPlayerChunkRefCounts();
         playerChunkRefCounts.synchronize(this.players);
 
-        // With no player left nothing is simulated, and the list lets go of the chunks it held.
-        this.randomTickChunkList ??= new RandomTickChunkList();
+        const content = this.server.getContent?.();
+        if (this.randomTicks === undefined || this.randomTicks.content !== content) {
+            const worldgen = content?.definitions.worldgen ?? new Map<string, never>();
+            const ceiling = maxY(this.dimension) + 1;
+            const list = new RandomTickChunkList((chunk) =>
+                canFreeze(worldgen, chunk.getBiomes(), ceiling, this.getSeaLevel())
+            );
+            this.randomTicks = { content, list };
+        }
         this.randomTickChunksRevision = this.loadedChunksRevision;
-        return this.randomTickChunkList.update(this.simulationChunks(playerChunkRefCounts), this.systems);
+        // An empty server draws nothing, not even where a ticking area keeps chunks simulated, and
+        // the list lets go of the chunks it held.
+        const simulated = this.players.size === 0 ? NO_CHUNKS : this.simulationChunks(playerChunkRefCounts);
+        return this.randomTicks.list.update(simulated, this.systems);
     }
 
     /**
@@ -4370,10 +4389,6 @@ export class World implements Service {
             maxY: level.maxY,
             motionBlockingY: (x, z) => blocks.motionBlockingY?.(x, z) ?? level.minY,
             weatherAt: (at) => this.biomeWeatherAt(at),
-            weathersIn: (chunkX, chunkZ) => {
-                const biomes = this.getLoadedChunk(chunkX, chunkZ)?.getBiomes().distinctIds() ?? [];
-                return biomes.map((biome) => biomeWeatherOf(content.definitions.worldgen, biome));
-            },
             blockAt: (at) => blocks.get(at),
             liquidAt: (at) => blocks.liquid?.(at),
             blockLight: (at) => blocks.blockLight?.(at) ?? 0,
@@ -4582,7 +4597,7 @@ export class World implements Service {
     ): number | undefined {
         // A chunk that left since the list was made reads as unloaded.
         const sameChunks = this.randomTickChunksRevision === this.loadedChunksRevision;
-        const subChunk = sameChunks ? this.randomTickChunkList?.subChunkOf(sections, section) : undefined;
+        const subChunk = sameChunks ? this.randomTicks?.list.subChunkOf(sections, section) : undefined;
         if (!subChunk) return this.loadedBlockRuntimeIdAt(x, y, z);
 
         this.keepReadSection(x >> 4, y >> 4, z >> 4, subChunk);

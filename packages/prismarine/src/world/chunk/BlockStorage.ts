@@ -141,8 +141,9 @@ export default class BlockStorage implements ReadonlyBlockStorage {
      * Counts what makes a list of the sections that take random ticks wrong: a section asked
      * whether it does gets its first palette entry that does or another storage, or a chunk asked
      * for its sections gets another sub chunk. A list made at the current value misses none, and
-     * none ever leaves it, since a palette only grows. A chunk nobody asked yet counts nothing as
-     * it is filled.
+     * none ever leaves it, since a palette only grows. A write to the biomes of such a chunk counts
+     * too, since they say whether the list has to look for water that freezes there. A chunk nobody
+     * asked yet counts nothing as it is filled.
      */
     public static randomTickEpoch = 0;
 

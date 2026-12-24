@@ -54,10 +54,18 @@ describe('world precipitation', () => {
     it('looks at the columns of a chunk while one of its biomes can freeze, and of every chunk in the rain', () => {
         const looks = new Set<string>();
         let weather = 'clear';
+        /** What to do as the first chunk of a tick rolls, as a command one of its blocks runs would. */
+        let onFirstRoll: (() => void) | undefined;
         const entityRuntime = inertEntityRuntime();
         const facts = entityRuntime.runtime.world;
         Object.assign(facts.level, { weather: () => weather });
-        Object.assign(facts.random, { nextInt: () => 0 });
+        Object.assign(facts.random, {
+            nextInt: () => {
+                onFirstRoll?.();
+                onFirstRoll = undefined;
+                return 0;
+            }
+        });
         Object.assign(facts.blocks, {
             motionBlockingY: (x: number, z: number) => {
                 looks.add(`${x >> 4},${z >> 4}`);
@@ -65,16 +73,15 @@ describe('world precipitation', () => {
             }
         });
         const content = testContent();
-        const worldgen = new Map([
-            ['biome/minecraft:plains', definitionOf('worldgen', 'minecraft:plains', { temperature: 0.8 })],
-            ['biome/minecraft:snowy_plains', definitionOf('worldgen', 'minecraft:snowy_plains', { temperature: 0 })]
-        ]);
-        const world = litWorld(
-            testEntityServer({
-                entityRuntime,
-                content: { ...content, definitions: { ...content.definitions, worldgen } }
-            })
-        );
+        const withPlainsAt = (temperature: number) => {
+            const worldgen = new Map([
+                ['biome/minecraft:plains', definitionOf('worldgen', 'minecraft:plains', { temperature })],
+                ['biome/minecraft:snowy_plains', definitionOf('worldgen', 'minecraft:snowy_plains', { temperature: 0 })]
+            ]);
+            return { ...content, definitions: { ...content.definitions, worldgen } };
+        };
+        const server = testEntityServer({ entityRuntime, content: withPlainsAt(0.8) });
+        const world = litWorld(server);
         const looksInTick = (tick: number): string[] => {
             looks.clear();
             world.getLevel().setTicks(tick);
@@ -89,7 +96,18 @@ describe('world precipitation', () => {
         expect(looksInTick(2)).toEqual(['1,2']);
         chunk?.setBiomes(new ChunkBiomes(Dimensions.Overworld));
         expect(looksInTick(3)).toEqual([]);
+        onFirstRoll = () => chunk?.setBiome(19, 250, 37, 12);
+        expect(looksInTick(4)).toContain('1,2');
+        expect(looksInTick(5)).toEqual(['1,2']);
+
+        const reloaded = withPlainsAt(0);
+        Object.assign(server, { getContent: () => reloaded });
+        expect(looksInTick(6)).toHaveLength(25);
+        const warmAgain = withPlainsAt(0.8);
+        Object.assign(server, { getContent: () => warmAgain });
+        expect(looksInTick(7)).toEqual(['1,2']);
+
         weather = 'rain';
-        expect(looksInTick(4)).toHaveLength(25);
+        expect(looksInTick(8)).toHaveLength(25);
     });
 });

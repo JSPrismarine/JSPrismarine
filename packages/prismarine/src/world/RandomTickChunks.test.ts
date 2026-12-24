@@ -6,6 +6,8 @@ import { randomTickRows } from '../testing/randomTickChunks.test-utils';
 import type { RandomTickRow } from '../testing/randomTickChunks.test-utils';
 import BlockStorage from './chunk/BlockStorage';
 import Chunk from './chunk/Chunk';
+import { ChunkBiomes } from './chunk/ChunkBiomes';
+import { Dimensions } from './DimensionType';
 import { RandomTickChunkList } from './RandomTickChunks';
 import { takesRandomTicks } from './randomTickSections';
 
@@ -34,13 +36,16 @@ const scene = () => {
         },
         getLightReadyRevision: () => revision
     };
-    const list = new RandomTickChunkList();
+    /** The x of each chunk whose biomes are too warm for ice. */
+    const warm = new Set<number>();
+    const list = new RandomTickChunkList((chunk) => !warm.has(chunk.getX()));
 
     return {
         chunks,
         systems,
         asked,
         unlit,
+        warm,
         list,
         visited: (simulated: readonly Chunk[]) => randomTickRows(list.update(simulated, systems)),
         /** Takes a chunk's light away, as a neighbor that loads does. */
@@ -187,6 +192,28 @@ describe('RandomTickChunkList', () => {
         expect(askedFor()).toEqual([1, 4]);
     });
 
+    it('says of each chunk whether its water can freeze, and asks again once its biomes are written', () => {
+        const { chunks, list, systems, warm } = scene();
+        warm.add(1).add(3);
+        const freezes = (): boolean[] => [...list.update(chunks, systems).freezes];
+        expect(freezes()).toEqual([true, false, true, false]);
+
+        for (const write of [
+            (chunk: Chunk) => chunk.setBiome(17, 250, 2, 12),
+            (chunk: Chunk) => chunk.fillBiomeColumn(17, 2, 12),
+            (chunk: Chunk) => chunk.setBiomes(new ChunkBiomes(Dimensions.Overworld))
+        ]) {
+            warm.delete(1);
+            write(chunks[1]!);
+            expect(freezes()).toEqual([true, true, true, false]);
+
+            warm.add(1);
+            write(chunks[1]!);
+            expect(freezes()).toEqual([true, false, true, false]);
+        }
+        expect(list.update(chunks.slice(1), systems).freezes).toEqual([false, true, false]);
+    });
+
     it('is left alone by a chunk that is still being filled', () => {
         const { chunks, visited } = scene();
         visited(chunks);
@@ -205,7 +232,8 @@ describe('RandomTickChunkList', () => {
     });
 
     it('stays right as chunks come, go, move, lose their light and are written to', () => {
-        const { unlit, list, systems, darken, light } = scene();
+        const { unlit, warm, list, systems, darken, light } = scene();
+        for (let x = 0; x < 2400; x += 3) warm.add(x);
         let state = 7;
         const next = (bound: number): number => {
             state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -237,6 +265,7 @@ describe('RandomTickChunkList', () => {
                 .filter((other) => !unlit.has(other.getX()))
                 .flatMap((other) => Array.from(other.getSubChunkEntries(), ([, section]) => section))
                 .filter((section) => section.getRandomTickMask() !== undefined);
+            expect(listed.freezes).toEqual(listed.x.map((x) => x % 3 !== 0));
             const { words, slots } = listed.sections;
             expect(slots).toEqual(ticking.map((section) => section.getRandomTickMask()?.slot));
             for (const [at, section] of ticking.entries()) {

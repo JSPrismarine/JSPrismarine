@@ -14,6 +14,8 @@ export class RandomTickChunks {
     public readonly x: number[] = [];
     /** Each chunk's z. */
     public readonly z: number[] = [];
+    /** Whether still water could freeze in each chunk, so that its precipitation has to look. */
+    public readonly freezes: boolean[] = [];
     /**
      * How many of {@link sections} are each chunk's. They follow those of the chunk before it, and
      * a chunk without any is visited too, for its precipitation.
@@ -25,9 +27,9 @@ export class RandomTickChunks {
         return this.counts.length;
     }
 
-    /** Adds a chunk after the others, with the sections it draws from. */
+    /** Adds a chunk after the others, with the sections it draws from. Its water could freeze. */
     public add(x: number, z: number, sections: RandomTickSections): void {
-        this.insert(this.length, this.sections.length, x, z, sections);
+        this.insert(this.length, this.sections.length, x, z, sections, true);
     }
 
     /**
@@ -37,10 +39,19 @@ export class RandomTickChunks {
      * @param x - The chunk's x.
      * @param z - The chunk's z.
      * @param sections - The sections it draws from.
+     * @param freezes - Whether still water could freeze in it.
      */
-    public insert(at: number, section: number, x: number, z: number, sections: RandomTickSections): void {
+    public insert(
+        at: number,
+        section: number,
+        x: number,
+        z: number,
+        sections: RandomTickSections,
+        freezes: boolean
+    ): void {
         this.x.splice(at, 0, x);
         this.z.splice(at, 0, z);
+        this.freezes.splice(at, 0, freezes);
         this.counts.splice(at, 0, sections.length);
         this.sections.splice(section, 0, sections);
     }
@@ -55,6 +66,7 @@ export class RandomTickChunks {
     public remove(at: number, count: number, section: number): number {
         this.x.splice(at, count);
         this.z.splice(at, count);
+        this.freezes.splice(at, count);
         const sections = this.counts.splice(at, count).reduce((sum, own) => sum + own, 0);
         this.sections.splice(section, sections);
         return sections;
@@ -67,9 +79,9 @@ export class RandomTickChunks {
  * Every simulated chunk is visited each tick, and between two ticks almost nothing about them
  * changes. So the list stays as it is until something it was made from changes, and then a chunk
  * that came, left, or got or lost its light goes in or out where it stands. All of them are listed
- * again for new block schemas or for a section that took no random ticks and now does. Which
- * blocks of a section take random ticks is not part of the list. It holds the sections' live
- * masks, which every block write keeps right.
+ * again for new block schemas, for a section that took no random ticks and now does and for a
+ * change of a chunk's biomes. Which blocks of a section take random ticks is not part of the
+ * list. It holds the sections' live masks, which every block write keeps right.
  */
 export class RandomTickChunkList {
     private readonly listed = new RandomTickChunks();
@@ -83,6 +95,12 @@ export class RandomTickChunkList {
     private lightReadyRevision = -1;
     private schemaRevision = -1;
     private sectionEpoch = -1;
+
+    /**
+     * @param freezes - Whether still water could freeze in a chunk, by its biomes. The list keeps
+     *   the answer for as long as the chunk stays in it as it is.
+     */
+    public constructor(private readonly freezes: (chunk: Chunk) => boolean) {}
 
     /**
      * The chunks to visit now, in the order they are simulated in.
@@ -148,6 +166,14 @@ export class RandomTickChunkList {
     }
 
     /**
+     * Whether a section or the biomes of a listed chunk changed after the last {@link update} in a
+     * way that makes the next one list the chunks again.
+     */
+    public get outdated(): boolean {
+        return BlockStorage.randomTickEpoch !== this.sectionEpoch;
+    }
+
+    /**
      * The sub chunk of a section in the list, for a random tick that landed on one of its blocks.
      * A chunk keeps its sub chunks for as long as it stays in memory.
      * @param sections - The sections the tick draws from.
@@ -164,7 +190,7 @@ export class RandomTickChunkList {
         const subChunks = sections.slots.map((_slot, own) => chunk.getSubChunk(sections.corners[own * 3 + 1]! >> 4));
         this.chunks.splice(at, 0, chunk);
         this.subChunks.splice(section, 0, ...subChunks);
-        this.listed.insert(at, section, chunk.getX(), chunk.getZ(), sections);
+        this.listed.insert(at, section, chunk.getX(), chunk.getZ(), sections, this.freezes(chunk));
     }
 
     /** Takes a run of chunks out of the list; see {@link RandomTickChunks.remove}. */
