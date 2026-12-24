@@ -167,6 +167,20 @@ describe('random source state', () => {
         expect([restored.nextGaussian(), restored.nextLong().toString()]).toEqual(expected);
     });
 
+    it('saves the legacy state as the 48-bit number Java steps, whichever bits are set', () => {
+        for (const state of [0n, 1n, 0xffffn, 0x10000n, 1n << 47n, 0xdeadbeefcafen, (1n << 48n) - 1n]) {
+            // The constructor scrambles its seed with the multiplier, so this seed lands on the state.
+            const random = new LegacyRandomSource(state ^ 25214903917n);
+            const saved = random.saveState();
+            expect(saved.seed).toBe(Number(state));
+
+            const expected = take(4, () => random.nextInt());
+            const restored = new LegacyRandomSource(5n);
+            restored.restoreState(saved);
+            expect(take(4, () => restored.nextInt())).toEqual(expected);
+        }
+    });
+
     it('restores xoroshiro lanes and cached Gaussian across JSON serialization', () => {
         const first = XoroshiroRandomSource.fromSeed(-1234n);
         first.nextGaussian();
