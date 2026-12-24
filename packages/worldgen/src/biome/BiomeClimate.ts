@@ -65,6 +65,12 @@ const modifyTemperature = (climate: BiomeClimate, x: number, z: number): number 
     return climate.baseTemperature;
 };
 
+/** The highest y where a biome does not get colder with height. */
+const snowLevelOf = (seaLevel: number): number => seaLevel + 17;
+
+/** How much colder a biome is some blocks above {@link snowLevelOf}. */
+const coolingAt = (height: number): number => f32(f32(height * f32(0.05)) / 40);
+
 /**
  * The temperature of a biome at one block position.
  *
@@ -73,15 +79,42 @@ const modifyTemperature = (climate: BiomeClimate, x: number, z: number): number 
  */
 export const biomeTemperature = (climate: BiomeClimate, x: number, y: number, z: number, seaLevel: number): number => {
     const adjusted = modifyTemperature(climate, x, z);
-    const snowLevel = seaLevel + 17;
+    const snowLevel = snowLevelOf(seaLevel);
     if (y <= snowLevel) return adjusted;
     const variation = f32(temperatureNoise.get2(f32(x / 8), f32(z / 8)) * 8);
-    return f32(adjusted - f32(f32(f32(f32(variation + y) - snowLevel) * f32(0.05)) / 40));
+    return f32(adjusted - coolingAt(f32(f32(variation + y) - snowLevel)));
 };
+
+/** The temperature under which precipitation falls as snow. */
+const SNOW_BELOW = f32(0.15);
 
 /** Whether precipitation at a position falls as snow, which is Java's `coldEnoughToSnow`. */
 export const coldEnoughToSnow = (climate: BiomeClimate, x: number, y: number, z: number, seaLevel: number): boolean =>
-    biomeTemperature(climate, x, y, z, seaLevel) < f32(0.15);
+    biomeTemperature(climate, x, y, z, seaLevel) < SNOW_BELOW;
+
+/**
+ * More blocks than the noise in {@link biomeTemperature} adds to a height. A simplex sample is the
+ * sum of three corners, each under 0.911, and the noise is eight times that.
+ */
+const HEIGHT_NOISE_BOUND = 22;
+
+/**
+ * Whether {@link coldEnoughToSnow} could be true anywhere in a biome. It samples no noise, so a
+ * caller that knows the biomes of an area can ask it before it looks at the blocks there.
+ *
+ * @param climate - The biome.
+ * @param maxY - One past the highest block y of the dimension.
+ * @param seaLevel - The dimension's sea level.
+ * @returns False only when the biome is too warm at every block below `maxY`. A biome the
+ *   `frozen` modifier bends always gets true.
+ */
+export const canBeColdEnoughToSnow = (
+    { baseTemperature, temperatureModifier }: BiomeClimate,
+    maxY: number,
+    seaLevel: number
+): boolean =>
+    temperatureModifier === 'frozen' ||
+    baseTemperature - coolingAt(Math.max(0, maxY + HEIGHT_NOISE_BOUND - snowLevelOf(seaLevel))) < SNOW_BELOW;
 
 /** Whether a frozen ocean's icebergs sit two blocks lower here than their noise asks for. */
 export const shouldMeltFrozenOceanIcebergSlightly = (

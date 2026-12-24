@@ -60,7 +60,7 @@ const indexOf = (x: number, y: number, z: number): number => ((x & 0xf) << 8) | 
  */
 export type ReadonlyChunkBiomes = Pick<
     ChunkBiomes,
-    'getRevision' | 'get' | 'sectionIds' | 'toSectionIds' | 'sectionsToEncode' | 'networkSerialize'
+    'getRevision' | 'get' | 'distinctIds' | 'sectionIds' | 'toSectionIds' | 'sectionsToEncode' | 'networkSerialize'
 >;
 
 /**
@@ -75,6 +75,8 @@ export class ChunkBiomes implements ReadonlyChunkBiomes {
     private readonly sections: PackedSection[];
     /** Each mixed section's palette and words, with the column revision they were packed at. */
     private readonly packed: ({ readonly revision: number; readonly palette: PackedBiomePalette } | undefined)[] = [];
+    /** The answer of {@link distinctIds}, with the column revision it was made at. */
+    private distinct: { readonly revision: number; readonly ids: readonly number[] } | undefined;
     private revision = 0;
 
     /**
@@ -97,6 +99,19 @@ export class ChunkBiomes implements ReadonlyChunkBiomes {
         if (section === undefined) return PLAINS_BIOME;
 
         return typeof section === 'number' ? section : section[indexOf(x, y, z)]!;
+    }
+
+    /** Every biome the column has a block of, each once. The list is made again after a write. */
+    public distinctIds(): readonly number[] {
+        if (this.distinct?.revision === this.revision) return this.distinct.ids;
+
+        const ids = new Set<number>();
+        for (const section of this.sectionsToEncode()) {
+            if (typeof section === 'number') ids.add(section);
+            else for (const id of section.palette) ids.add(id);
+        }
+        this.distinct = { revision: this.revision, ids: [...ids] };
+        return this.distinct.ids;
     }
 
     /** Replaces the biome at a position, with x and z chunk-local and y in world coordinates. */

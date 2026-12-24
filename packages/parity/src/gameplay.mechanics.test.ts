@@ -944,6 +944,7 @@ const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
                 maxY: 320,
                 motionBlockingY: () => 64,
                 weatherAt: () => weather,
+                weathersIn: () => [weather],
                 blockAt: (at) => blocks.get(key(at)) ?? { identifier: 'minecraft:air', states: {} },
                 liquidAt: () => undefined,
                 blockLight: () => 0,

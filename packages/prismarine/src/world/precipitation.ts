@@ -15,7 +15,7 @@ import {
 } from '@jsprismarine/mapping';
 import type { RandomSource } from '@jsprismarine/predicates';
 import type { BiomeClimate } from '@jsprismarine/worldgen';
-import { coldEnoughToSnow, parseBiomeClimate } from '@jsprismarine/worldgen';
+import { canBeColdEnoughToSnow, coldEnoughToSnow, parseBiomeClimate } from '@jsprismarine/worldgen';
 
 import type { ContentBlock, ContentPosition } from '../content/world/adapter';
 
@@ -42,18 +42,18 @@ export interface BiomeWeather {
 }
 
 /** Each worldgen registry's biome weathers, by Bedrock biome, read once each. */
-const weathers = new WeakMap<object, Map<string, BiomeWeather | undefined>>();
+const weathers = new WeakMap<object, Map<string | number, BiomeWeather | undefined>>();
 
 /**
  * The weather of a Bedrock biome, read from the `worldgen/biome` document of the Java biome it
  * stands for: its `temperature`, `temperature_modifier` and `has_precipitation`.
  * @param worldgen - The pack stack's `worldgen` registry, keyed `biome/<id>` for a biome.
- * @param bedrockBiome - The Bedrock biome identifier.
+ * @param bedrockBiome - The Bedrock biome, by its identifier or by the number a chunk stores.
  * @returns Undefined for a biome Java has no name for, or no document.
  */
 export const biomeWeatherOf = (
     worldgen: ReadonlyMap<string, { readonly data: unknown }>,
-    bedrockBiome: string
+    bedrockBiome: string | number
 ): BiomeWeather | undefined => {
     let known = weathers.get(worldgen);
     if (known === undefined) weathers.set(worldgen, (known = new Map()));
@@ -64,7 +64,7 @@ export const biomeWeatherOf = (
     const weather =
         typeof document === 'object' && document !== null
             ? {
-                  climate: parseBiomeClimate(document, biome.kind === 'mapped' ? biome.java : bedrockBiome),
+                  climate: parseBiomeClimate(document, biome.kind === 'mapped' ? biome.java : String(bedrockBiome)),
                   hasPrecipitation: Reflect.get(document, 'has_precipitation') !== false
               }
             : undefined;
@@ -90,6 +90,8 @@ export interface PrecipitationWorld {
     motionBlockingY(x: number, z: number): number;
     /** The weather of the biome at a block, or undefined where the biome is not known. */
     weatherAt(at: ContentPosition): BiomeWeather | undefined;
+    /** The weather of each biome a chunk has a block of, as {@link weatherAt} gives it; none when it is not loaded. */
+    weathersIn(chunkX: number, chunkZ: number): readonly (BiomeWeather | undefined)[];
     /** The block at a position, or undefined when its chunk is not loaded. */
     blockAt(at: ContentPosition): ContentBlock | undefined;
     /** The liquid a waterlogged block holds, or undefined for none. */
@@ -191,8 +193,10 @@ export const tickPrecipitation = (world: PrecipitationWorld, x: number, z: numbe
     const weather = world.weatherAt(top);
     if (weather === undefined) return;
 
-    const ice = bedrockOf('minecraft:ice');
-    if (ice !== undefined && shouldFreeze(world, weather, below)) world.setBlock(below, ice);
+    if (shouldFreeze(world, weather, below)) {
+        const ice = bedrockOf('minecraft:ice');
+        if (ice !== undefined) world.setBlock(below, ice);
+    }
     if (!world.raining()) return;
 
     const maxLayers = world.maxSnowAccumulation();
@@ -215,9 +219,17 @@ export const tickPrecipitation = (world: PrecipitationWorld, x: number, z: numbe
     if (states !== undefined) world.setBlock(below, { identifier: block.identifier, states });
 };
 
+/** Whether still water could freeze in some column of a chunk, at whatever height its top is. */
+const canFreeze = (world: PrecipitationWorld, chunkX: number, chunkZ: number): boolean =>
+    world
+        .weathersIn(chunkX, chunkZ)
+        .some((weather) => weather !== undefined && canBeColdEnoughToSnow(weather.climate, world.maxY, world.seaLevel));
+
 /**
  * One chunk's precipitation for one tick: `speed` rolls, each one in {@link PRECIPITATION_ODDS}
  * acting at a column drawn from the random tick counter, which a roll that misses leaves alone.
+ * Under a clear sky the weather only freezes water, so a chunk too warm for ice draws the column
+ * and does not look at it.
  * @param world - The dimension.
  * @param chunkX - The chunk's x.
  * @param chunkZ - The chunk's z.
@@ -235,6 +247,6 @@ export const tickChunkPrecipitation = (
     for (let roll = 0; roll < speed; roll++) {
         if (world.random.nextInt(PRECIPITATION_ODDS) !== 0) continue;
         const at = nextPosition(chunkX * 16, 0, chunkZ * 16);
-        tickPrecipitation(world, at.x, at.z);
+        if (world.raining() || canFreeze(world, chunkX, chunkZ)) tickPrecipitation(world, at.x, at.z);
     }
 };

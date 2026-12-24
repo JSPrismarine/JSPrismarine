@@ -4250,9 +4250,9 @@ export class World implements Service {
      */
     private biomeWeatherAt(at: ContentPosition): BiomeWeather | undefined {
         const content = this.server.getContent?.();
-        if (content === undefined) return undefined;
-        const biome = this.biomeAt(at);
-        return biome === undefined ? undefined : biomeWeatherOf(content.definitions.worldgen, biome);
+        const chunk = this.getLoadedChunk(at.x >> 4, at.z >> 4);
+        if (content === undefined || chunk === null) return undefined;
+        return biomeWeatherOf(content.definitions.worldgen, chunk.getBiome(at.x, at.y, at.z));
     }
 
     /**
@@ -4335,6 +4335,10 @@ export class World implements Service {
             maxY: level.maxY,
             motionBlockingY: (x, z) => blocks.motionBlockingY?.(x, z) ?? level.minY,
             weatherAt: (at) => this.biomeWeatherAt(at),
+            weathersIn: (chunkX, chunkZ) => {
+                const biomes = this.getLoadedChunk(chunkX, chunkZ)?.getBiomes().distinctIds() ?? [];
+                return biomes.map((biome) => biomeWeatherOf(content.definitions.worldgen, biome));
+            },
             blockAt: (at) => blocks.get(at),
             liquidAt: (at) => blocks.liquid?.(at),
             blockLight: (at) => blocks.blockLight?.(at) ?? 0,

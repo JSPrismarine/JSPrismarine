@@ -130,6 +130,44 @@ describe('world', () => {
             expect(() => biomes.set(0, 0, 0, 70000)).toThrow(RangeError);
         });
 
+        it('lists each biome of the column once, whatever wrote it', () => {
+            const PLAINS_AND_JUNGLE = new Uint16Array(4096).fill(PLAINS_BIOME);
+            PLAINS_AND_JUNGLE[77] = JUNGLE;
+            const RIVER = 7;
+            const biomes = new ChunkBiomes(Dimensions.Overworld);
+            expect(biomes.distinctIds()).toEqual([PLAINS_BIOME]);
+
+            const writes: [() => void, number[]][] = [
+                [() => biomes.set(1, 70, 2, DESERT), [PLAINS_BIOME, DESERT]],
+                [() => biomes.set(3, 70, 2, JUNGLE), [PLAINS_BIOME, DESERT, JUNGLE]],
+                [() => biomes.fillSection(4, RIVER), [PLAINS_BIOME, RIVER]],
+                [() => biomes.setSection(4, PLAINS_BIOME), [PLAINS_BIOME]],
+                [() => biomes.setSection(-1, PLAINS_AND_JUNGLE), [PLAINS_BIOME, JUNGLE]],
+                [() => biomes.fillColumn(4, 13, DESERT), [PLAINS_BIOME, DESERT, JUNGLE]]
+            ];
+            for (const [write, expected] of writes) {
+                write();
+                expect([...biomes.distinctIds()].sort((left, right) => left - right)).toEqual(expected);
+            }
+
+            const saved = ChunkBiomes.fromSectionIds(biomes.toSectionIds(), Dimensions.Overworld);
+            expect(saved.distinctIds()).toEqual(biomes.distinctIds());
+            const stream = new BinaryStream();
+            biomes.networkSerialize(stream, subChunkCount(Dimensions.Overworld));
+            const received = ChunkBiomes.networkDeserialize(new BinaryStream(stream.getBuffer()), Dimensions.Overworld);
+            expect(received.distinctIds()).toEqual(biomes.distinctIds());
+        });
+
+        it('keeps the list of its biomes until the column changes', () => {
+            const biomes = new ChunkBiomes(Dimensions.Overworld);
+            const listed = biomes.distinctIds();
+            biomes.set(1, 70, 2, PLAINS_BIOME);
+
+            expect(biomes.distinctIds()).toBe(listed);
+            biomes.set(1, 70, 2, DESERT);
+            expect(biomes.distinctIds()).not.toBe(listed);
+        });
+
         it('writes a uniform section as a header and one id, with no word data', () => {
             const stream = new BinaryStream();
             new ChunkBiomes(Dimensions.Overworld).networkSerialize(stream, 1);
