@@ -102,6 +102,40 @@ describe('ServerSocket', () => {
         expect(vi.getTimerCount()).toBe(0);
     });
 
+    it('ticks only while it has sessions', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+        const server = new ServerSocket(1, false, serverName, logger, {}, 'copy', undefined, new FakeSource());
+        let ticks = 0;
+        server.on('tick', () => ticks++);
+        /** One tick interval, and the event loop turn in which the pass it starts runs. */
+        const interval = async () => {
+            vi.advanceTimersByTime(RAKNET_TICK_INTERVAL_MS);
+            await new Promise<void>((resolve) => setImmediate(resolve));
+        };
+
+        server.start('127.0.0.1', 0);
+        await interval();
+        const idle = ticks;
+        expect(vi.getTimerCount()).toBe(0);
+        await interval();
+        expect(ticks).toBe(idle);
+
+        server.addSession({ address: '127.0.0.1', port: 19132, family: 'IPv4', size: 0 }, 1400, 1n);
+        const [session] = server.getSessions();
+        const updated = vi.spyOn(session!, 'update');
+        for (let passes = 0; passes < 3; passes++) await interval();
+        expect(updated).toHaveBeenCalledTimes(3);
+        expect(ticks).toBe(idle + 3);
+
+        server.removeSession(session!);
+        await interval();
+        expect(updated).toHaveBeenCalledTimes(3);
+        expect(vi.getTimerCount()).toBe(0);
+
+        server.kill();
+        await new Promise<void>((resolve) => setImmediate(resolve));
+    });
+
     it('processes an ACK queued during a retransmission stall before session updates', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
         const source = new FakeSource();

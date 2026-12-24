@@ -16,6 +16,11 @@ export default class WorkerEventQueue {
         private readonly maxPendingBytes: number
     ) {}
 
+    /** Whether events are staged, waiting for the ring to have room. */
+    public get waiting(): boolean {
+        return this.pending.length > 0;
+    }
+
     /** Writes immediately only when no older event is waiting; otherwise stages this event. */
     public write(parts: readonly Buffer[]): boolean {
         if (this.pending.length === 0 && this.ring.tryWriteParts(parts)) return true;

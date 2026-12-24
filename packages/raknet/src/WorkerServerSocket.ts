@@ -407,6 +407,8 @@ export default class WorkerServerSocket extends EventEmitter implements RakNetLi
             const metrics = this.outbound.getMetrics();
             throw new RakNetBackpressureError(metrics.queuedBytes, metrics.capacity);
         }
+        // The worker sleeps while there is nothing to read, and reads on for as long as there is.
+        if (this.outbound.claimWake()) this.worker?.postMessage({ type: 'wake' });
     }
 
     private handleWorkerMessage(message: unknown): void {

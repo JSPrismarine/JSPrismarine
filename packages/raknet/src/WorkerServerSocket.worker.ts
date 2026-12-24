@@ -10,6 +10,7 @@ import type { WorkerSharedPort } from './RingDatagramSource';
 import ServerSocket from './ServerSocket';
 import SharedByteRing from './SharedByteRing';
 import WorkerEventQueue from './WorkerEventQueue';
+import WorkerPump from './WorkerPump';
 import { ServerName } from './utils/ServerName';
 import type { ServerNameSnapshot } from './utils/ServerName';
 import type { SocketBufferOptions } from './SocketBuffers';
@@ -179,14 +180,15 @@ const writeEvent = (type: number, id: number, address: string, port: number, pay
     header.writeUInt16LE(port, 5);
     header.writeUInt16LE(addressBytes.byteLength, 7);
     const parts = [header, addressBytes, payload];
-    if (pendingEvents.write(parts)) return;
+    if (pendingEvents.write(parts)) {
+        if (pendingEvents.waiting) pump.retry();
+        return;
+    }
 
     workerLogger.error(`Inbound worker ring and ${MAX_PENDING_BYTES}-byte staging queue are full`);
     const session = sessionsById.get(id);
     if (session && !session.isClosing()) session.disconnectImmediate('network worker inbound queue overflow');
 };
-
-const drainPending = (): void => pendingEvents.drain();
 
 server.on('openConnection', (session: RakNetSession) => {
     const id = nextSessionId++;
@@ -222,10 +224,11 @@ server.on('raw', (buffer: Buffer, address: { getAddress(): string; getPort(): nu
     writeEvent(EVENT_RAW, 0, address.getAddress(), address.getPort(), buffer);
 });
 
-const drainCommands = (): void => {
-    for (;;) {
+/** Carries out the main thread's commands in order. @returns Whether there were any. */
+const drainCommands = (): boolean => {
+    for (let found = false; ; found = true) {
         const command = inbound.tryRead();
-        if (command === null || command.byteLength === 0) return;
+        if (command === null || command.byteLength === 0) return found;
 
         const type = command[0]!;
         if (type === COMMAND_FRAME && command.byteLength >= 8) {
@@ -314,12 +317,14 @@ const updateMetrics = (): void => {
     if (sampled) Atomics.notify(metrics, 2);
 };
 
-const pumpTimer = setInterval(() => {
-    drainPending();
-    drainCommands();
-    updateMetrics();
-}, 1);
-pumpTimer.unref();
+const pump = new WorkerPump(inbound, () => {
+    pendingEvents.drain();
+    return drainCommands() || pendingEvents.waiting;
+});
+
+// Only a session's acknowledgments and retransmissions move the figures, so a server without one
+// has nothing to report.
+server.on('tick', updateMetrics);
 
 server.once('listening', (port: number) => {
     workerPort.postMessage({ type: 'ready', port, serverGuid: server.getServerGuid().toString() });
@@ -334,9 +339,14 @@ workerPort.on('message', (message: unknown) => {
     if (typeof message !== 'object' || message === null || !('type' in message)) return;
     if (message.type === 'stop') {
         drainCommands();
-        clearInterval(pumpTimer);
+        pump.stop();
         server.kill();
         workerPort.close();
+        return;
+    }
+
+    if (message.type === 'wake') {
+        pump.wake();
         return;
     }
 
@@ -361,6 +371,9 @@ workerPort.on('message', (message: unknown) => {
 });
 
 workerPort.on('close', () => {
-    clearInterval(pumpTimer);
+    pump.stop();
     server.kill();
 });
+
+// Commands may have been written before this thread could hear of them.
+pump.wake();

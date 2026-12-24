@@ -63,6 +63,7 @@ export default class ServerSocket extends EventEmitter implements RakNetListener
      * @see https://github.com/facebookarchive/RakNet/blob/master/Source/RakPeer.cpp#L3912 (GetRemoteSystemIndex)
      */
     private readonly sessions: Map<string, RakNetSession> = new Map();
+    /** The next pass over the sessions, or undefined while there are none and nothing is due. */
     private ticker: NodeJS.Timeout | undefined;
     /** Set by {@link kill}; stops the tick loop and blocks any further send. */
     private stopped = false;
@@ -143,57 +144,65 @@ export default class ServerSocket extends EventEmitter implements RakNetListener
                 }
             );
 
+        // Start ticking
+        this.tick(RAKNET_TICK_INTERVAL_MS);
+    }
+
+    /**
+     * Updates the sessions after `delay`, then every tick interval for as long as there are any;
+     * {@link addSession} starts it again. Emits `tick` after each pass.
+     */
+    private tick(delay: number): void {
         // Each tick schedules the next one, so the handle has to be re-captured every
         // time: storing only the first meant clearTimeout later cleared a handle that had
         // already fired, and the loop went on ticking against a closed socket.
-        const tick = (delay: number) => {
-            this.ticker = setTimeout(
-                () => {
+        this.ticker = setTimeout(
+            () => {
+                if (this.stopped) return;
+
+                // Let the poll phase read queued UDP first. Otherwise a timer expiring
+                // after a blocked game tick can retransmit an already-acknowledged frame
+                // or time out a session whose traffic is waiting in the kernel buffer.
+                setImmediate(() => {
                     if (this.stopped) return;
 
-                    // Let the poll phase read queued UDP first. Otherwise a timer expiring
-                    // after a blocked game tick can retransmit an already-acknowledged frame
-                    // or time out a session whose traffic is waiting in the kernel buffer.
-                    setImmediate(() => {
-                        if (this.stopped) return;
+                    const started = monotonicNow();
 
-                        const started = monotonicNow();
-
-                        // Rescheduled from `finally`, and each session isolated from the next. This
-                        // is the only thing driving acknowledgment, retransmissions and timeouts
-                        // for *every* connection, so a single session throwing used to stop all of
-                        // them permanently - the loop simply never reached its own next call.
-                        try {
-                            // One reading for the whole pass: sessions in the same tick should be
-                            // judged against the same instant, not against a clock that advances
-                            // between them.
-                            for (const session of this.sessions.values()) {
-                                try {
-                                    session.update(started);
-                                } catch (error: unknown) {
-                                    this.logger.error(
-                                        `Session update failed for client=${session.getAddress()}, error=${
-                                            error instanceof Error ? error.message : String(error)
-                                        }`
-                                    );
-                                }
+                    // Rescheduled from `finally`, and each session isolated from the next. This
+                    // is the only thing driving acknowledgment, retransmissions and timeouts
+                    // for *every* connection, so a single session throwing used to stop all of
+                    // them permanently - the loop simply never reached its own next call.
+                    try {
+                        // One reading for the whole pass: sessions in the same tick should be
+                        // judged against the same instant, not against a clock that advances
+                        // between them.
+                        for (const session of this.sessions.values()) {
+                            try {
+                                session.update(started);
+                            } catch (error: unknown) {
+                                this.logger.error(
+                                    `Session update failed for client=${session.getAddress()}, error=${
+                                        error instanceof Error ? error.message : String(error)
+                                    }`
+                                );
                             }
-                        } finally {
-                            // The interval is what the next pass should *start* after, so the work
-                            // just done comes out of it. Sleeping a flat interval afterwards made the
-                            // real period `interval + work`, which meant the polling rate fell away
-                            // precisely as sessions were added and the work grew.
-                            if (!this.stopped) tick(RAKNET_TICK_INTERVAL_MS - (monotonicNow() - started));
                         }
-                    });
-                },
-                Math.max(0, delay)
-            );
-            this.ticker.unref();
-        };
-
-        // Start ticking
-        tick(RAKNET_TICK_INTERVAL_MS);
+                        this.emit('tick');
+                    } finally {
+                        // The interval is what the next pass should *start* after, so the work
+                        // just done comes out of it. Sleeping a flat interval afterwards made the
+                        // real period `interval + work`, which meant the polling rate fell away
+                        // precisely as sessions were added and the work grew.
+                        this.ticker = undefined;
+                        if (!this.stopped && this.sessions.size > 0) {
+                            this.tick(RAKNET_TICK_INTERVAL_MS - (monotonicNow() - started));
+                        }
+                    }
+                });
+            },
+            Math.max(0, delay)
+        );
+        this.ticker.unref();
     }
 
     private handleMessage(msg: Buffer, rinfo: RemoteInfo): void {
@@ -344,6 +353,7 @@ export default class ServerSocket extends EventEmitter implements RakNetListener
             key,
             new RakNetSession(this, mtuSize, rinfo, incomingGuid, RakNetRole.SERVER, this.sessionOptions)
         );
+        if (this.ticker === undefined && !this.stopped) this.tick(RAKNET_TICK_INTERVAL_MS);
         this.logger.verbose(`Session created for client=${rinfo.address}:${rinfo.port}, mtu=${mtuSize}`);
         this.serverName.setSessionCount(this.sessions.size);
     }
