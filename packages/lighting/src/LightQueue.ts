@@ -12,19 +12,39 @@ export interface LightNode {
     level: number;
 }
 
-const COMPACT_THRESHOLD = 8192;
+const COMPACT_THRESHOLD = 2048;
 
-/** The nodes queued in one chunk column, four numbers per node, the oldest at `head`. */
-interface ColumnNodes {
-    readonly items: number[];
-    head: number;
+/** How many nodes one chunk column has queued, in every queue of an engine together. */
+export interface QueuedColumn {
+    nodes: number;
 }
 
 /**
- * A queue of light nodes, kept per chunk column as flat arrays of numbers, four per node.
+ * The nodes queued in one chunk column, the oldest at `head`.
+ *
+ * A node is one number: y above the 12 bits that hold its place in the chunk's x and z and its
+ * level. A dimension's y never leaves -2048 to 2047, so it stays a small integer.
+ */
+class ColumnNodes {
+    public readonly nodes: number[] = [];
+    public head = 0;
+
+    public constructor(
+        public readonly key: number,
+        /** World x of the chunk's lowest block. */
+        public readonly baseX: number,
+        /** World z of the chunk's lowest block. */
+        public readonly baseZ: number,
+        /** The engine's count for the chunk, which holds this column's nodes for as long as it has any. */
+        public readonly queued: QueuedColumn
+    ) {}
+}
+
+/**
+ * A queue of light nodes, kept per chunk column as a flat array with one number per node.
  *
  * A light flood enqueues one node per block it touches, so the queue is the engine's hottest
- * allocation site. Packing the fields into `number[]`s and handing out a single reused
+ * allocation site. Packing a node into a number and handing out a single reused
  * {@link LightNode} keeps a flood of a hundred thousand blocks from allocating a hundred thousand
  * objects.
  *
@@ -37,11 +57,11 @@ export class LightQueue {
     /** The columns that hold a node, in the order each got its first. */
     private readonly columns = new Map<number, ColumnNodes>();
     private count = 0;
-    /** The column the last push went to. A flood pushes into one column many times in a row. */
-    private pushKey = Number.NaN;
+    /** The column the last push went to and its chunk. A flood pushes into one column many times in a row. */
     private pushColumn: ColumnNodes | undefined;
+    private pushChunkX = 0;
+    private pushChunkZ = 0;
     /** The column {@link LightQueue.shift} is emptying. */
-    private frontKey = Number.NaN;
     private front: ColumnNodes | undefined;
     private readonly cursor: LightNode = { x: 0, y: 0, z: 0, level: 0 };
 
@@ -49,7 +69,7 @@ export class LightQueue {
      * @param byColumn - Counts of queued nodes by chunk column, shared by every queue of one
      *   engine, so it can say which columns still have light to settle without asking each queue.
      */
-    public constructor(private readonly byColumn?: Map<number, number>) {}
+    public constructor(private readonly byColumn: Map<number, QueuedColumn> = new Map()) {}
 
     /** The number of nodes waiting. */
     public get size(): number {
@@ -64,19 +84,19 @@ export class LightQueue {
      * @param {number} level - The level the node carries; 0 for an increase node.
      */
     public push(x: number, y: number, z: number, level = 0): void {
-        const key = columnKeyOf(x >> 4, z >> 4);
-        let column = key === this.pushKey ? this.pushColumn : this.columns.get(key);
-        if (column === undefined) {
-            column = { items: [], head: 0 };
-            this.columns.set(key, column);
+        const chunkX = x >> 4;
+        const chunkZ = z >> 4;
+        let column = this.pushColumn;
+        if (column === undefined || chunkX !== this.pushChunkX || chunkZ !== this.pushChunkZ) {
+            column = this.columnFor(chunkX, chunkZ);
+            this.pushColumn = column;
+            this.pushChunkX = chunkX;
+            this.pushChunkZ = chunkZ;
         }
-        this.pushKey = key;
-        this.pushColumn = column;
 
-        column.items.push(x, y, z, level);
+        column.nodes.push((y << 12) | ((x & 15) << 8) | ((z & 15) << 4) | level);
+        column.queued.nodes++;
         this.count++;
-        const counts = this.byColumn;
-        if (counts !== undefined) counts.set(key, (counts.get(key) ?? 0) + 1);
     }
 
     /**
@@ -88,14 +108,14 @@ export class LightQueue {
     public shift(): LightNode | undefined {
         let column = this.front;
         if (column === undefined) {
-            const first = this.columns.entries().next();
+            const first = this.columns.values().next();
             if (first.done === true) return undefined;
 
-            [this.frontKey, column] = first.value;
+            column = first.value;
             this.front = column;
         }
 
-        this.take(this.frontKey, column);
+        this.take(column);
         return this.cursor;
     }
 
@@ -130,17 +150,16 @@ export class LightQueue {
             let found = false;
             for (let chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
                 for (let chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
-                    const key = columnKeyOf(chunkX, chunkZ);
-                    const column = this.columns.get(key);
+                    const column = this.columns.get(columnKeyOf(chunkX, chunkZ));
                     if (column === undefined) continue;
 
                     found = true;
                     // What `visit` appends to this column waits for the column's next turn. The
                     // column is let go with its last node, and by then this turn is over.
-                    for (let turn = (column.items.length - column.head) >> 2; turn > 0; turn--) {
+                    for (let turn = column.nodes.length - column.head; turn > 0; turn--) {
                         if (count >= limit) return count;
 
-                        this.take(key, column);
+                        this.take(column);
                         count++;
                         visit(this.cursor);
                     }
@@ -150,32 +169,43 @@ export class LightQueue {
         }
     }
 
-    /** Moves a column's oldest node into the cursor, and lets the column go with its last node. */
-    private take(key: number, column: ColumnNodes): void {
-        const { items } = column;
-        const head = column.head;
-        const cursor = this.cursor;
-        cursor.x = items[head]!;
-        cursor.y = items[head + 1]!;
-        cursor.z = items[head + 2]!;
-        cursor.level = items[head + 3]!;
-        column.head = head + 4;
-        this.count--;
+    /** The column a node in a chunk joins, a new one when the queue holds no node there. */
+    private columnFor(chunkX: number, chunkZ: number): ColumnNodes {
+        const key = columnKeyOf(chunkX, chunkZ);
+        const known = this.columns.get(key);
+        if (known !== undefined) return known;
 
-        const counts = this.byColumn;
-        if (counts !== undefined) {
-            const left = (counts.get(key) ?? 1) - 1;
-            if (left === 0) counts.delete(key);
-            else counts.set(key, left);
+        let queued = this.byColumn.get(key);
+        if (queued === undefined) {
+            queued = { nodes: 0 };
+            this.byColumn.set(key, queued);
         }
+        const column = new ColumnNodes(key, chunkX << 4, chunkZ << 4, queued);
+        this.columns.set(key, column);
+        return column;
+    }
 
-        if (column.head === items.length) {
-            this.columns.delete(key);
+    /** Moves a column's oldest node into the cursor, and lets the column go with its last node. */
+    private take(column: ColumnNodes): void {
+        const { nodes } = column;
+        const node = nodes[column.head]!;
+        const cursor = this.cursor;
+        cursor.x = column.baseX | ((node >> 8) & 15);
+        cursor.y = node >> 12;
+        cursor.z = column.baseZ | ((node >> 4) & 15);
+        cursor.level = node & 15;
+        column.head++;
+        this.count--;
+        column.queued.nodes--;
+        if (column.queued.nodes === 0) this.byColumn.delete(column.key);
+
+        if (column.head === nodes.length) {
+            this.columns.delete(column.key);
             // Neither may be reached again: the next push to this column starts a new one.
-            if (key === this.pushKey) this.pushColumn = undefined;
-            if (key === this.frontKey) this.front = undefined;
-        } else if (column.head >= COMPACT_THRESHOLD && column.head * 2 >= items.length) {
-            items.splice(0, column.head);
+            if (column === this.pushColumn) this.pushColumn = undefined;
+            if (column === this.front) this.front = undefined;
+        } else if (column.head >= COMPACT_THRESHOLD && column.head * 2 >= nodes.length) {
+            nodes.splice(0, column.head);
             column.head = 0;
         }
     }

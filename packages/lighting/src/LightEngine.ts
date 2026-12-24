@@ -1,7 +1,8 @@
-import type { BlockLightProperties, BlockLightView, LightSectionHint } from './BlockLightView';
+import type { BlockLightProperties, BlockLightView, LightSectionBlocks, LightSectionHint } from './BlockLightView';
 import { CHUNK_COLUMN_COUNT, CHUNK_SIZE, chunkOf, columnKeyOf, heightmapIndexOf } from './coordinates';
+import { LightColumn, LightSections } from './LightColumn';
 import { LightQueue } from './LightQueue';
-import type { LightNode } from './LightQueue';
+import type { LightNode, QueuedColumn } from './LightQueue';
 import { LightSection, MAX_LIGHT_LEVEL, SECTION_SIZE, SECTION_VOLUME } from './LightSection';
 import { LightingErrors } from '@jsprismarine/errors/lighting';
 
@@ -70,22 +71,18 @@ const SKY_LAYER = 1;
 
 type LightLayer = typeof BLOCK_LAYER | typeof SKY_LAYER;
 
-interface LightColumn {
-    /**
-     * For each of the 256 block columns, one past the y of the highest block with a dampening
-     * above 0. Everything at or above it has sky light 15 and is not stored.
-     */
-    readonly heightmap: Int32Array;
-    readonly blockSections: Map<number, LightSection>;
-    readonly skySections: Map<number, LightSection>;
-}
-
-/** The six neighbor offsets, the four horizontal ones first so a loop can stop after them. */
+/**
+ * The six neighbor offsets, the four horizontal ones first so a loop can stop after them. They come
+ * in opposite pairs, so the direction back is the direction with its lowest bit flipped.
+ */
 const HORIZONTAL_DIRECTIONS = 4;
 const ALL_DIRECTIONS = 6;
 const OFFSET_X = [-1, 1, 0, 0, 0, 0] as const;
 const OFFSET_Z = [0, 0, -1, 1, 0, 0] as const;
 const OFFSET_Y = [0, 0, 0, 0, -1, 1] as const;
+
+/** The place of a world position in its section, as {@link LightSection.getAtIndex} counts it. */
+const cellOf = (x: number, y: number, z: number): number => ((x & 15) << 8) | ((z & 15) << 4) | (y & 15);
 
 /**
  * The server's internal light model: a block light layer that floods out of emitters and a sky
@@ -120,7 +117,7 @@ export class LightEngine {
     private lastChunkZ = Number.NaN;
     private lastColumn: LightColumn | undefined;
     /** Queued nodes of all four queues by chunk column; see {@link LightEngine.isSettledAround}. */
-    private readonly queuedByColumn = new Map<number, number>();
+    private readonly queuedByColumn = new Map<number, QueuedColumn>();
     private readonly increaseQueues = [
         new LightQueue(this.queuedByColumn),
         new LightQueue(this.queuedByColumn)
@@ -140,8 +137,22 @@ export class LightEngine {
     private lastMarkedSection = 0;
     private lastMarkedX = 0;
     private lastMarkedZ = 0;
+    private readonly minY: number;
+    private readonly maxY: number;
+    private readonly hasSkyLight: boolean;
+    /** The y of the dimension's lowest section, and how many sections tall it is. */
+    private readonly lowestSection: number;
+    private readonly sectionCount: number;
+    /** Counts the flushes and chunk scans, for {@link LightEngine.blocksOf} to tell one from the next. */
+    private pass = 0;
 
-    public constructor(private readonly view: BlockLightView) {}
+    public constructor(private readonly view: BlockLightView) {
+        this.minY = view.minY;
+        this.maxY = view.maxY;
+        this.hasSkyLight = view.hasSkyLight;
+        this.lowestSection = view.minY >> 4;
+        this.sectionCount = ((view.maxY - 1) >> 4) - this.lowestSection + 1;
+    }
 
     /** Whether this engine currently holds lighting for a chunk column. */
     public hasChunk(chunkX: number, chunkZ: number): boolean {
@@ -201,7 +212,6 @@ export class LightEngine {
      * engine has not been told about.
      */
     public getSkyLight(x: number, y: number, z: number): number {
-        if (!this.view.hasSkyLight) return 0;
         const column = this.columnAt(x, z);
 
         return column === undefined ? 0 : this.read(SKY_LAYER, column, x, y, z);
@@ -228,10 +238,10 @@ export class LightEngine {
         sectionY: number,
         chunkZ: number
     ): Uint8Array | undefined {
-        if (layer === 'sky' && !this.view.hasSkyLight) return undefined;
+        if (layer === 'sky' && !this.hasSkyLight) return undefined;
         const column = this.columns.get(columnKeyOf(chunkX, chunkZ));
         if (column === undefined) return undefined;
-        const section = (layer === 'sky' ? column.skySections : column.blockSections).get(sectionY);
+        const section = (layer === 'sky' ? column.sky : column.block).at(sectionY);
         const baseY = sectionY << 4;
         const levels = new Uint8Array(SECTION_VOLUME);
         let lit = false;
@@ -262,25 +272,27 @@ export class LightEngine {
      * @param {number} chunkZ - The chunk z.
      */
     public onChunkLoaded(chunkX: number, chunkZ: number): void {
-        const key = columnKeyOf(chunkX, chunkZ);
-        this.awaitingChunks.delete(key);
-
-        const column: LightColumn = {
-            heightmap: new Int32Array(CHUNK_COLUMN_COUNT).fill(this.view.minY),
-            blockSections: new Map(),
-            skySections: new Map()
-        };
-        this.columns.set(key, column);
-        this.forgetLastColumn();
+        this.pass++;
+        const column = this.fileColumn(
+            chunkX,
+            chunkZ,
+            new Int32Array(CHUNK_COLUMN_COUNT).fill(this.minY),
+            this.noSections(),
+            this.noSections()
+        );
 
         const baseX = chunkX * CHUNK_SIZE;
         const baseZ = chunkZ * CHUNK_SIZE;
-        const sectionHints = new Map<number, LightSectionHint | undefined>();
+        // Asked of the view once a section, and null for one it has not been asked about.
+        const hints: (LightSectionHint | null | undefined)[] = Array.from({ length: this.sectionCount }, () => null);
         const hintAt = (sectionY: number): LightSectionHint | undefined => {
-            if (!sectionHints.has(sectionY)) {
-                sectionHints.set(sectionY, this.view.sectionHintAt?.(chunkX, sectionY, chunkZ));
+            const place = sectionY - this.lowestSection;
+            let hint = hints[place];
+            if (hint === null) {
+                hint = this.view.sectionHintAt?.(chunkX, sectionY, chunkZ);
+                hints[place] = hint;
             }
-            return sectionHints.get(sectionY);
+            return hint;
         };
         for (let localX = 0; localX < CHUNK_SIZE; localX++) {
             for (let localZ = 0; localZ < CHUNK_SIZE; localZ++) {
@@ -288,15 +300,15 @@ export class LightEngine {
             }
         }
 
-        if (this.view.hasSkyLight) {
+        if (this.hasSkyLight) {
             for (let localX = 0; localX < CHUNK_SIZE; localX++) {
                 for (let localZ = 0; localZ < CHUNK_SIZE; localZ++) {
-                    this.seedSkySources(baseX + localX, baseZ + localZ);
+                    this.seedSkySources(column, baseX + localX, baseZ + localZ);
                 }
             }
         }
 
-        this.seedNeighborBorders(chunkX, chunkZ);
+        this.seedNeighborBorders(column);
     }
 
     /**
@@ -314,14 +326,12 @@ export class LightEngine {
         const column = this.columns.get(columnKeyOf(chunkX, chunkZ));
         if (column === undefined) return undefined;
 
-        const sectionsOf = (sections: Map<number, LightSection>): SectionLight[] =>
-            [...sections]
-                .filter(([, section]) => !section.isEmpty())
-                .map(([y, section]) => ({ y, levels: section.toBytes() }));
+        const lightOf = (sections: LightSections): SectionLight[] =>
+            sections.lit().map(([y, section]) => ({ y, levels: section.toBytes() }));
         return {
             heightmap: column.heightmap.slice(),
-            block: sectionsOf(column.blockSections),
-            sky: sectionsOf(column.skySections)
+            block: lightOf(column.block),
+            sky: lightOf(column.sky)
         };
     }
 
@@ -355,25 +365,20 @@ export class LightEngine {
                 expected: CHUNK_COLUMN_COUNT
             });
         }
-        const key = columnKeyOf(chunkX, chunkZ);
-        this.awaitingChunks.delete(key);
-
-        const column: LightColumn = {
-            heightmap: light.heightmap.slice(),
-            blockSections: new Map(light.block.map(({ y, levels }) => [y, LightSection.fromBytes(levels)])),
-            skySections: new Map(light.sky.map(({ y, levels }) => [y, LightSection.fromBytes(levels)]))
-        };
-        this.columns.set(key, column);
-        this.forgetLastColumn();
+        const block = this.noSections();
+        for (const { y, levels } of light.block) block.put(y, LightSection.fromBytes(levels));
+        const sky = this.noSections();
+        for (const { y, levels } of light.sky) sky.put(y, LightSection.fromBytes(levels));
+        const column = this.fileColumn(chunkX, chunkZ, light.heightmap.slice(), block, sky);
 
         // A scan marks every section its flood writes; these were written somewhere else.
         const baseX = chunkX * CHUNK_SIZE;
         const baseZ = chunkZ * CHUNK_SIZE;
-        for (const sectionY of column.blockSections.keys()) this.markChanged(BLOCK_LAYER, baseX, sectionY, baseZ);
-        for (const sectionY of column.skySections.keys()) this.markChanged(SKY_LAYER, baseX, sectionY, baseZ);
+        for (const sectionY of block.ys()) this.markChanged(BLOCK_LAYER, baseX, sectionY, baseZ);
+        for (const sectionY of sky.ys()) this.markChanged(SKY_LAYER, baseX, sectionY, baseZ);
 
-        this.seedNeighborBorders(chunkX, chunkZ);
-        this.seedOwnBorders(chunkX, chunkZ);
+        this.seedNeighborBorders(column);
+        this.seedOwnBorders(column);
     }
 
     /**
@@ -384,8 +389,14 @@ export class LightEngine {
      * @param {number} chunkZ - The chunk z.
      */
     public onChunkUnloaded(chunkX: number, chunkZ: number): void {
-        this.columns.delete(columnKeyOf(chunkX, chunkZ));
-        this.changed.delete(columnKeyOf(chunkX, chunkZ));
+        const key = columnKeyOf(chunkX, chunkZ);
+        const column = this.columns.get(key);
+        this.columns.delete(key);
+        for (let direction = 0; direction < HORIZONTAL_DIRECTIONS; direction++) {
+            const beside = column?.beside[direction];
+            if (beside !== undefined) beside.beside[direction ^ 1] = undefined;
+        }
+        this.changed.delete(key);
         this.lastMarkedLayer = -1;
         this.forgetLastColumn();
     }
@@ -457,7 +468,7 @@ export class LightEngine {
         newState: BlockLightProperties
     ): void {
         const { x, y, z } = position;
-        if (y < this.view.minY || y >= this.view.maxY) return;
+        if (y < this.minY || y >= this.maxY) return;
         if (oldState.lightEmission === newState.lightEmission && oldState.lightDampening === newState.lightDampening) {
             return;
         }
@@ -466,7 +477,7 @@ export class LightEngine {
         if (column === undefined) return;
 
         this.changeBlockLight(column, x, y, z, newState);
-        if (this.view.hasSkyLight) this.changeSkyLight(column, x, y, z, oldState, newState);
+        if (this.hasSkyLight) this.changeSkyLight(column, x, y, z, oldState, newState);
     }
 
     /**
@@ -486,6 +497,7 @@ export class LightEngine {
             throw new LightingErrors.InvalidFlushBudget({ budget });
         }
 
+        this.pass++;
         let processed = 0;
         while (processed < budget) {
             if (this.decreaseQueues[BLOCK_LAYER].size > 0) this.stepDecrease(BLOCK_LAYER);
@@ -525,6 +537,7 @@ export class LightEngine {
             throw new LightingErrors.InvalidSettleBudget({ budget });
         }
 
+        this.pass++;
         let processed = 0;
         if (this.queuedByColumn.size > 0) {
             for (const layer of [BLOCK_LAYER, SKY_LAYER] as const) {
@@ -577,20 +590,84 @@ export class LightEngine {
         this.lastColumn = undefined;
     }
 
+    /** The light of a layer nothing has lit yet. */
+    private noSections(): LightSections {
+        return new LightSections(this.lowestSection, this.sectionCount);
+    }
+
+    /** Files a chunk's light, in place of any the engine held for it, and joins it to the columns beside it. */
+    private fileColumn(
+        chunkX: number,
+        chunkZ: number,
+        heightmap: Int32Array,
+        block: LightSections,
+        sky: LightSections
+    ): LightColumn {
+        const key = columnKeyOf(chunkX, chunkZ);
+        const column = new LightColumn(chunkX, chunkZ, heightmap, block, sky, this.sectionCount);
+        this.awaitingChunks.delete(key);
+        this.columns.set(key, column);
+        for (let direction = 0; direction < HORIZONTAL_DIRECTIONS; direction++) {
+            const beside = this.columns.get(columnKeyOf(chunkX + OFFSET_X[direction]!, chunkZ + OFFSET_Z[direction]!));
+            column.beside[direction] = beside;
+            if (beside !== undefined) beside.beside[direction ^ 1] = column;
+        }
+        this.forgetLastColumn();
+        return column;
+    }
+
+    /** The column holding a position one step from a column's own blocks: the column itself or the one beside it. */
+    private columnToward(column: LightColumn, direction: number, x: number, z: number): LightColumn | undefined {
+        return chunkOf(x) === column.chunkX && chunkOf(z) === column.chunkZ ? column : column.beside[direction];
+    }
+
+    /**
+     * One section's blocks, or `undefined` when the view has not loaded the chunk. The view is asked
+     * once a section for each flush or scan, during which no block changes.
+     */
+    private blocksOf(column: LightColumn, sectionY: number): LightSectionBlocks | undefined {
+        const { blocks } = column;
+        if (column.pass !== this.pass) {
+            column.pass = this.pass;
+            blocks.fill(undefined);
+        }
+        const place = sectionY - this.lowestSection;
+        let section = blocks[place];
+        if (section === undefined) {
+            section = this.readSection(column.chunkX, sectionY, column.chunkZ);
+            blocks[place] = section;
+        }
+        return section;
+    }
+
+    private readSection(chunkX: number, sectionY: number, chunkZ: number): LightSectionBlocks | undefined {
+        const { view } = this;
+        if (view.sectionAt !== undefined) return view.sectionAt(chunkX, sectionY, chunkZ);
+
+        const baseX = chunkX * CHUNK_SIZE;
+        const baseY = sectionY * SECTION_SIZE;
+        const baseZ = chunkZ * CHUNK_SIZE;
+        const corner = view.blockAt(baseX, Math.max(baseY, this.minY), baseZ);
+        if (corner === undefined) return undefined;
+        // The view answers for the whole chunk or for none of it.
+        return {
+            at: (index) => view.blockAt(baseX + (index >> 8), baseY + (index & 15), baseZ + ((index >> 4) & 15))!
+        };
+    }
+
     private heightAt(column: LightColumn, x: number, z: number): number {
         return column.heightmap[heightmapIndexOf(x & 15, z & 15)]!;
     }
 
     private read(layer: LightLayer, column: LightColumn, x: number, y: number, z: number): number {
         if (layer === SKY_LAYER) {
-            if (!this.view.hasSkyLight) return 0;
+            if (!this.hasSkyLight) return 0;
             if (y >= this.heightAt(column, x, z)) return MAX_LIGHT_LEVEL;
         }
 
-        const sections = layer === SKY_LAYER ? column.skySections : column.blockSections;
-        const section = sections.get(y >> 4);
+        const section = (layer === SKY_LAYER ? column.sky : column.block).at(y >> 4);
 
-        return section === undefined ? 0 : section.get(x & 15, y & 15, z & 15);
+        return section === undefined ? 0 : section.getAtIndex(cellOf(x, y, z));
     }
 
     private write(layer: LightLayer, column: LightColumn, x: number, y: number, z: number, level: number): void {
@@ -598,23 +675,23 @@ export class LightEngine {
         // there would be either redundant or a bug; drop it either way.
         if (layer === SKY_LAYER && y >= this.heightAt(column, x, z)) return;
 
-        const sections = layer === SKY_LAYER ? column.skySections : column.blockSections;
+        const sections = layer === SKY_LAYER ? column.sky : column.block;
         const sectionY = y >> 4;
-        let section = sections.get(sectionY);
+        let section = sections.at(sectionY);
         if (section === undefined) {
             if (level === 0) return;
             section = new LightSection();
-            sections.set(sectionY, section);
+            sections.put(sectionY, section);
         }
 
-        if (section.get(x & 15, y & 15, z & 15) === level) return;
+        if (section.getAtIndex(cellOf(x, y, z)) === level) return;
         section.set(x & 15, y & 15, z & 15, level);
         this.markChanged(layer, x, sectionY, z);
     }
 
-    /** The level a block holds on its own: its emission for block light, nothing for sky light. */
-    private sourceLevel(layer: LightLayer, block: BlockLightProperties): number {
-        return layer === SKY_LAYER ? 0 : Math.min(block.lightEmission, MAX_LIGHT_LEVEL);
+    /** The block light a block holds on its own. */
+    private sourceLevel(block: BlockLightProperties): number {
+        return Math.min(block.lightEmission, MAX_LIGHT_LEVEL);
     }
 
     /**
@@ -632,29 +709,31 @@ export class LightEngine {
         z: number,
         hintAt: (sectionY: number) => LightSectionHint | undefined
     ): void {
-        let height = this.view.minY;
-        const top = Math.min(this.view.topOfColumn?.(x, z) ?? this.view.maxY, this.view.maxY);
+        let height = this.minY;
+        const top = Math.min(this.view.topOfColumn?.(x, z) ?? this.maxY, this.maxY);
 
-        for (let sectionY = (top - 1) >> 4; sectionY >= this.view.minY >> 4; sectionY--) {
+        for (let sectionY = (top - 1) >> 4; sectionY >= this.lowestSection; sectionY--) {
             const hint = hintAt(sectionY);
             if (hint?.allTransparent && !hint.mayEmit) continue;
             // Under the height, a section that emits nothing has nothing left to find: most of a
             // column is stone, and this is what keeps a chunk load from reading all of it.
-            if (hint?.mayEmit === false && height !== this.view.minY) continue;
+            if (hint?.mayEmit === false && height !== this.minY) continue;
 
-            const fromY = Math.max(this.view.minY, sectionY << 4);
+            const blocks = this.blocksOf(column, sectionY);
+            if (blocks === undefined) continue;
+
+            const fromY = Math.max(this.minY, sectionY << 4);
             const toY = Math.min(top, (sectionY + 1) << 4);
             for (let y = toY - 1; y >= fromY; y--) {
-                const block = this.view.blockAt(x, y, z);
-                if (block === undefined) continue;
+                const block = blocks.at(cellOf(x, y, z));
 
-                if (!hint?.allTransparent && height === this.view.minY && block.lightDampening > 0) {
+                if (!hint?.allTransparent && height === this.minY && block.lightDampening > 0) {
                     height = y + 1;
                     if (hint?.mayEmit === false) break;
                 }
 
                 if (hint?.mayEmit !== false && block.lightEmission > 0) {
-                    this.write(BLOCK_LAYER, column, x, y, z, this.sourceLevel(BLOCK_LAYER, block));
+                    this.write(BLOCK_LAYER, column, x, y, z, this.sourceLevel(block));
                     this.increaseQueues[BLOCK_LAYER].push(x, y, z);
                 }
             }
@@ -672,16 +751,13 @@ export class LightEngine {
      * seed range is therefore the column's own height up to the tallest of its four neighbors, which
      * is the local relief rather than the height of the world.
      */
-    private seedSkySources(x: number, z: number): void {
-        const column = this.columnAt(x, z);
-        if (column === undefined) return;
-
+    private seedSkySources(column: LightColumn, x: number, z: number): void {
         const height = this.heightAt(column, x, z);
         let top = height + 1;
         for (let direction = 0; direction < HORIZONTAL_DIRECTIONS; direction++) {
             const neighborX = x + OFFSET_X[direction]!;
             const neighborZ = z + OFFSET_Z[direction]!;
-            const neighbor = this.columnAt(neighborX, neighborZ);
+            const neighbor = this.columnToward(column, direction, neighborX, neighborZ);
             if (neighbor === undefined) continue;
 
             const neighborHeight = this.heightAt(neighbor, neighborX, neighborZ);
@@ -695,15 +771,16 @@ export class LightEngine {
      * Re-seeds the four border planes of a chunk that just loaded, from the neighbor's side, so the
      * light already standing next to the chunk flows into it.
      */
-    private seedNeighborBorders(chunkX: number, chunkZ: number): void {
-        const baseX = chunkX * CHUNK_SIZE;
-        const baseZ = chunkZ * CHUNK_SIZE;
+    private seedNeighborBorders(column: LightColumn): void {
+        const baseX = column.chunkX * CHUNK_SIZE;
+        const baseZ = column.chunkZ * CHUNK_SIZE;
         const last = CHUNK_SIZE - 1;
+        const [west, east, north, south] = column.beside;
 
-        this.seedBorderPlane(baseX - 1, baseX - 1, baseZ, baseZ + last);
-        this.seedBorderPlane(baseX + CHUNK_SIZE, baseX + CHUNK_SIZE, baseZ, baseZ + last);
-        this.seedBorderPlane(baseX, baseX + last, baseZ - 1, baseZ - 1);
-        this.seedBorderPlane(baseX, baseX + last, baseZ + CHUNK_SIZE, baseZ + CHUNK_SIZE);
+        this.seedBorderPlane(west, baseX - 1, baseX - 1, baseZ, baseZ + last);
+        this.seedBorderPlane(east, baseX + CHUNK_SIZE, baseX + CHUNK_SIZE, baseZ, baseZ + last);
+        this.seedBorderPlane(north, baseX, baseX + last, baseZ - 1, baseZ - 1);
+        this.seedBorderPlane(south, baseX, baseX + last, baseZ + CHUNK_SIZE, baseZ + CHUNK_SIZE);
     }
 
     /**
@@ -716,33 +793,38 @@ export class LightEngine {
      * sky sources of the edge columns are queued again too: computed alone, they reached only as
      * high as the chunk's own columns, where a neighbor's taller column needs them as high as its own.
      */
-    private seedOwnBorders(chunkX: number, chunkZ: number): void {
-        const baseX = chunkX * CHUNK_SIZE;
-        const baseZ = chunkZ * CHUNK_SIZE;
+    private seedOwnBorders(column: LightColumn): void {
+        const baseX = column.chunkX * CHUNK_SIZE;
+        const baseZ = column.chunkZ * CHUNK_SIZE;
         const last = CHUNK_SIZE - 1;
 
-        this.seedBorderPlane(baseX, baseX, baseZ, baseZ + last, true);
-        this.seedBorderPlane(baseX + last, baseX + last, baseZ, baseZ + last, true);
-        this.seedBorderPlane(baseX, baseX + last, baseZ, baseZ, true);
-        this.seedBorderPlane(baseX, baseX + last, baseZ + last, baseZ + last, true);
+        this.seedBorderPlane(column, baseX, baseX, baseZ, baseZ + last, true);
+        this.seedBorderPlane(column, baseX + last, baseX + last, baseZ, baseZ + last, true);
+        this.seedBorderPlane(column, baseX, baseX + last, baseZ, baseZ, true);
+        this.seedBorderPlane(column, baseX, baseX + last, baseZ + last, baseZ + last, true);
     }
 
-    private seedBorderPlane(fromX: number, toX: number, fromZ: number, toZ: number, storedSky = false): void {
-        const column = this.columnAt(fromX, fromZ);
+    private seedBorderPlane(
+        column: LightColumn | undefined,
+        fromX: number,
+        toX: number,
+        fromZ: number,
+        toZ: number,
+        storedSky = false
+    ): void {
         if (column === undefined) return;
 
         // Keep the former x/z/y enqueue order while avoiding an empty-height scan when no light
         // section exists there. Empty sections are dropped after their last level goes dark.
-        const litSections = (sections: Map<number, LightSection>) =>
-            [...sections.entries()].filter(([, section]) => !section.isEmpty()).sort(([a], [b]) => a - b);
-        const blockSections = litSections(column.blockSections);
-        const skySections = storedSky && this.view.hasSkyLight ? litSections(column.skySections) : [];
+        const upward = (sections: LightSections) => sections.lit().sort(([a], [b]) => a - b);
+        const blockSections = upward(column.block);
+        const skySections = storedSky && this.hasSkyLight ? upward(column.sky) : [];
 
         for (let x = fromX; x <= toX; x++) {
             for (let z = fromZ; z <= toZ; z++) {
                 this.seedLitCells(BLOCK_LAYER, blockSections, x, z);
                 this.seedLitCells(SKY_LAYER, skySections, x, z);
-                if (this.view.hasSkyLight) this.seedSkySources(x, z);
+                if (this.hasSkyLight) this.seedSkySources(column, x, z);
             }
         }
     }
@@ -754,12 +836,11 @@ export class LightEngine {
         x: number,
         z: number
     ): void {
+        const queue = this.increaseQueues[layer];
         for (const [sectionY, section] of sections) {
-            const fromY = Math.max(this.view.minY, sectionY << 4);
-            const toY = Math.min(this.view.maxY, (sectionY + 1) << 4);
-            for (let y = fromY; y < toY; y++) {
-                if (section.get(x & 15, y & 15, z & 15) > 1) this.increaseQueues[layer].push(x, y, z);
-            }
+            const fromY = Math.max(this.minY, sectionY << 4);
+            const toY = Math.min(this.maxY, (sectionY + 1) << 4);
+            for (let y = fromY; y < toY; y++) if (section.getAtIndex(cellOf(x, y, z)) > 1) queue.push(x, y, z);
         }
     }
 
@@ -771,7 +852,7 @@ export class LightEngine {
         newState: BlockLightProperties
     ): void {
         const previous = this.read(BLOCK_LAYER, column, x, y, z);
-        const emission = Math.min(newState.lightEmission, MAX_LIGHT_LEVEL);
+        const emission = this.sourceLevel(newState);
         this.write(BLOCK_LAYER, column, x, y, z, emission);
 
         if (previous > emission) this.decreaseQueues[BLOCK_LAYER].push(x, y, z, previous);
@@ -818,7 +899,7 @@ export class LightEngine {
         }
 
         if (newHeight === oldHeight) this.increaseQueues[SKY_LAYER].push(x, y, z);
-        else this.seedSkySources(x, z);
+        else this.seedSkySources(column, x, z);
         this.pushNeighbors(SKY_LAYER, x, y, z);
     }
 
@@ -837,18 +918,18 @@ export class LightEngine {
         if (isBlocking) return y >= height ? y + 1 : height;
         if (!wasBlocking || y !== height - 1) return height;
 
-        for (let scan = y - 1; scan >= this.view.minY; scan--) {
+        for (let scan = y - 1; scan >= this.minY; scan--) {
             const block = this.view.blockAt(x, scan, z);
             if (block !== undefined && block.lightDampening > 0) return scan + 1;
         }
 
-        return this.view.minY;
+        return this.minY;
     }
 
     private pushNeighbors(layer: LightLayer, x: number, y: number, z: number): void {
         for (let direction = 0; direction < ALL_DIRECTIONS; direction++) {
             const neighborY = y + OFFSET_Y[direction]!;
-            if (neighborY < this.view.minY || neighborY >= this.view.maxY) continue;
+            if (neighborY < this.minY || neighborY >= this.maxY) continue;
 
             this.increaseQueues[layer].push(x + OFFSET_X[direction]!, neighborY, z + OFFSET_Z[direction]!);
         }
@@ -877,14 +958,17 @@ export class LightEngine {
             const neighborX = x + OFFSET_X[direction]!;
             const neighborY = y + OFFSET_Y[direction]!;
             const neighborZ = z + OFFSET_Z[direction]!;
-            const block = this.crossable(neighborX, neighborY, neighborZ);
-            if (block === undefined) continue;
+            const neighborColumn = this.crossInto(column, direction, neighborX, neighborY, neighborZ);
+            if (neighborColumn === undefined) continue;
 
+            // Every step loses at least one level, so a neighbor this bright gains nothing whatever
+            // its block does. Most are, and the block is the dearer read.
+            const neighborLevel = this.read(layer, neighborColumn, neighborX, neighborY, neighborZ);
+            if (neighborLevel >= level - 1) continue;
+
+            const block = this.blockIn(neighborColumn, neighborX, neighborY, neighborZ);
             const target = level - Math.max(1, block.lightDampening);
-            if (target <= 0) continue;
-
-            const neighborColumn = this.columnAt(neighborX, neighborZ)!;
-            if (this.read(layer, neighborColumn, neighborX, neighborY, neighborZ) >= target) continue;
+            if (neighborLevel >= target) continue;
 
             this.write(layer, neighborColumn, neighborX, neighborY, neighborZ, target);
             this.increaseQueues[layer].push(neighborX, neighborY, neighborZ);
@@ -894,14 +978,14 @@ export class LightEngine {
     /** Takes away the light one queued position gave its neighbors, and queues what fills in again. */
     private decrease(layer: LightLayer, node: LightNode): void {
         const { x, y, z, level: removed } = node;
+        const column = this.columnAt(x, z);
         for (let direction = 0; direction < ALL_DIRECTIONS; direction++) {
             const neighborX = x + OFFSET_X[direction]!;
             const neighborY = y + OFFSET_Y[direction]!;
             const neighborZ = z + OFFSET_Z[direction]!;
-            const block = this.crossable(neighborX, neighborY, neighborZ);
-            if (block === undefined) continue;
+            const neighborColumn = this.crossInto(column, direction, neighborX, neighborY, neighborZ);
+            if (neighborColumn === undefined) continue;
 
-            const neighborColumn = this.columnAt(neighborX, neighborZ)!;
             const neighborLevel = this.read(layer, neighborColumn, neighborX, neighborY, neighborZ);
             if (neighborLevel === 0) continue;
 
@@ -912,7 +996,10 @@ export class LightEngine {
                 continue;
             }
 
-            const source = this.sourceLevel(layer, block);
+            const source =
+                layer === SKY_LAYER
+                    ? 0
+                    : this.sourceLevel(this.blockIn(neighborColumn, neighborX, neighborY, neighborZ));
             this.write(layer, neighborColumn, neighborX, neighborY, neighborZ, source);
             this.decreaseQueues[layer].push(neighborX, neighborY, neighborZ, neighborLevel);
             if (source > 0) this.increaseQueues[layer].push(neighborX, neighborY, neighborZ);
@@ -920,23 +1007,32 @@ export class LightEngine {
     }
 
     /**
-     * The block a propagation step may cross into, or `undefined` when it may not: outside the
+     * The column a propagation step may cross into, or `undefined` when it may not: outside the
      * dimension, in a chunk the view has not loaded, or in a column the engine does not hold. The
      * last two cases record the column so the step runs when the chunk arrives, which is what keeps
      * an unloaded neighbor from behaving like a wall: the light next to the border keeps its level
      * instead of being darkened against an imaginary surface.
+     *
+     * @param from - The column of the position the step leaves, when the engine holds it.
      */
-    private crossable(x: number, y: number, z: number): BlockLightProperties | undefined {
-        if (y < this.view.minY || y >= this.view.maxY) return undefined;
+    private crossInto(
+        from: LightColumn | undefined,
+        direction: number,
+        x: number,
+        y: number,
+        z: number
+    ): LightColumn | undefined {
+        if (y < this.minY || y >= this.maxY) return undefined;
 
-        if (this.columnAt(x, z) === undefined) {
-            this.awaitingChunks.add(columnKeyOf(chunkOf(x), chunkOf(z)));
-            return undefined;
-        }
+        const column = from === undefined ? this.columnAt(x, z) : this.columnToward(from, direction, x, z);
+        if (column !== undefined && this.blocksOf(column, y >> 4) !== undefined) return column;
 
-        const block = this.view.blockAt(x, y, z);
-        if (block === undefined) this.awaitingChunks.add(columnKeyOf(chunkOf(x), chunkOf(z)));
+        this.awaitingChunks.add(columnKeyOf(chunkOf(x), chunkOf(z)));
+        return undefined;
+    }
 
-        return block;
+    /** The block at a position {@link LightEngine.crossInto} let a step into. */
+    private blockIn(column: LightColumn, x: number, y: number, z: number): BlockLightProperties {
+        return this.blocksOf(column, y >> 4)!.at(cellOf(x, y, z));
     }
 }

@@ -19,6 +19,20 @@ const indexOf = (x: number, y: number, z: number): number => {
     return (x << 8) | (z << 4) | y;
 };
 
+/** How many of a section's packed levels are above 0, counted eight levels at a time. */
+const countLit = (levels: Uint8Array): number => {
+    const words = new Uint32Array(levels.buffer, levels.byteOffset, levels.byteLength / 4);
+    let lit = 0;
+    for (let at = 0; at < words.length; at++) {
+        const word = words[at]!;
+        // The lowest bit of each level's four says whether any of them is set, and the product adds
+        // the eight of them up in the highest four bits.
+        const set = (word | (word >>> 1) | (word >>> 2) | (word >>> 3)) & 0x11111111;
+        lit += Math.imul(set, 0x11111111) >>> 28;
+    }
+    return lit;
+};
+
 /**
  * One light layer of one chunk section, 16 by 16 by 16 levels of 0 to 15 packed two per byte.
  *
@@ -77,10 +91,7 @@ export class LightSection {
         }
         const section = new LightSection();
         section.levels.set(bytes);
-        for (const byte of bytes) {
-            if ((byte & 0xf) !== 0) section.litBlocks++;
-            if (byte >> 4 !== 0) section.litBlocks++;
-        }
+        section.litBlocks = countLit(section.levels);
         return section;
     }
 

@@ -86,3 +86,20 @@ describe('LightSection', () => {
         expect(() => section.get(0, -1, 0)).toThrow(RangeError);
     });
 });
+
+describe('LightSection.fromBytes', () => {
+    it('knows how many of the levels it was given are lit', () => {
+        const source = new LightSection();
+        const cells = [0, 1, 2, 15, 16, 255, 256, 2047, 2048, 4095];
+        for (const [at, index] of cells.entries()) source.set(index >> 8, index & 15, (index >> 4) & 15, (at % 15) + 1);
+
+        const copy = LightSection.fromBytes(source.toBytes());
+        for (const index of cells) {
+            expect(copy.isEmpty()).toBe(false);
+            copy.set(index >> 8, index & 15, (index >> 4) & 15, 0);
+        }
+        expect(copy.isEmpty()).toBe(true);
+        expect(LightSection.fromBytes(new Uint8Array(2048)).isEmpty()).toBe(true);
+        expect(source.isEmpty()).toBe(false);
+    });
+});

@@ -1,4 +1,4 @@
-export type { BlockLightProperties, BlockLightView, LightSectionHint } from './BlockLightView';
+export type { BlockLightProperties, BlockLightView, LightSectionBlocks, LightSectionHint } from './BlockLightView';
 export { LightEngine } from './LightEngine';
 export type {
     BlockPosition,
