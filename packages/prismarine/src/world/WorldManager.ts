@@ -115,8 +115,9 @@ export default class WorldManager implements Service {
     private readonly playerLevels: PlayerLevels;
     /** The sessions whose player a transfer from another level brought into the level they are in. */
     private readonly transferred = new WeakSet<PlayerSession>();
-    /** Each dimension name asked for, resolved to the dimension type id it names; the table never changes. */
-    private readonly dimensionIds = new Map<string, string>();
+    /** The dimension name asked for last, and the dimension type id it names; the table never changes. */
+    private lastDimension = '';
+    private lastDimensionId = '';
     /**
      * The `level-name` level, which a joining player enters first, and its Overworld; unset
      * until {@link enable} names them, which is later than a console accepts commands.
@@ -928,14 +929,13 @@ export default class WorldManager implements Service {
         return this.levelOf(level)?.builtWorldOfType(this.dimensionTypeId(dimension));
     }
 
-    /** The dimension type id a dimension name means, a vanilla Bedrock spelling resolved once. */
+    /** The dimension type id a dimension name means, resolved once for the reads in a row that use it. */
     private dimensionTypeId(dimension: string): string {
-        let wanted = this.dimensionIds.get(dimension);
-        if (wanted === undefined) {
-            wanted = dimensionByName(dimension)?.id ?? dimension;
-            this.dimensionIds.set(dimension, wanted);
+        if (dimension !== this.lastDimension) {
+            this.lastDimension = dimension;
+            this.lastDimensionId = dimensionByName(dimension)?.id ?? dimension;
         }
-        return wanted;
+        return this.lastDimensionId;
     }
 
     /** A level by folder name, or the entry level when none is named; none before it loads. */
