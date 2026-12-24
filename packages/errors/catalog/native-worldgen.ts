@@ -69,6 +69,13 @@ export const NativeWorldgenErrors = defineErrors('native-worldgen', {
      */
     BeardTooSmall: 'A beard of {rows} rows needs 256 values a row; it has {values}',
     /**
+     * A tunnel walk was handed only part of Java's sine table, or a surface pass fewer slots than
+     * its chunk has blocks; the C would read or write past their end. Hand over the whole
+     * `MthTrig.table`, and lend one slot for each block of the chunk's 256 columns from
+     * `SurfaceChunk.blocks`.
+     */
+    BufferTooSmall: 'The native worldgen library needs {needed} values in {buffer}; it was given {length}',
+    /**
      * The native library refused a surface program: an op names a condition, state or vein that
      * does not exist or jumps outside the program, a biome set lies outside the bitsets, a vein's
      * program is destroyed, or memory ran out. The worldgen package lays out only whole programs,

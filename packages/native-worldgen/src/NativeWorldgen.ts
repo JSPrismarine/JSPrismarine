@@ -353,6 +353,9 @@ const TUNNEL_FIELDS = 2;
 /** A tunnel and the two branches it can split into, `JWG_MAX_TUNNELS` in the C. */
 const MAX_TUNNELS = 3;
 
+/** The entries of Java's sine table, `JWG_SINE_STEPS` in the C. */
+const SINE_STEPS = 65536;
+
 /** What {@link NativeWorldgen.walkTunnel} needs: where one tunnel of a cave starts, and the shape it has. */
 export interface NativeTunnelStart {
     /** The seed of the tunnel's own random, which reads its low 48 bits. */
@@ -720,8 +723,10 @@ export class NativeWorldgen {
      * @param sines - Java's sine table, all 65,536 entries of it.
      * @param rounds - Whether an angle reads the entry nearest to it, as in 26.4, rather than the one below.
      * @returns The tunnel, then its branches. Their ellipsoids lie in memory the next call reuses.
+     * @throws {NativeWorldgenErrors.BufferTooSmall} When the table has fewer entries.
      */
     public walkTunnel(start: NativeTunnelStart, sines: Float32Array, rounds: boolean): NativeTunnel[] {
+        requireLength('sines', sines, SINE_STEPS);
         // One tunnel or two branches open at most one ellipsoid each at a step.
         const room = start.distance * 2 * ELLIPSOID_FIELDS;
         if (this.ellipsoids.length < room) this.ellipsoids = new Float64Array(room);
@@ -758,6 +763,11 @@ export class NativeWorldgen {
         this.bound.close();
     }
 }
+
+/** Refuses an array with fewer values than the C reads or writes. */
+const requireLength = (buffer: string, { length }: ArrayLike<number>, needed: number): void => {
+    if (length < needed) throw new NativeWorldgenErrors.BufferTooSmall({ buffer, length, needed });
+};
 
 /** Whether the first `aLength` and `bLength` elements of two views share any byte. */
 const overlaps = (a: Float64Array, aLength: number, b: Float64Array, bLength: number): boolean => {
@@ -1046,6 +1056,7 @@ export class NativeSurface {
      * header lays out each buffer.
      * @returns How many blocks it handed back.
      * @throws {NativeWorldgenErrors.StackDestroyed} After {@link destroy}.
+     * @throws {NativeWorldgenErrors.BufferTooSmall} When `slots` ends before the chunk's last column.
      */
     public chunk(
         frame: Int32Array,
@@ -1059,6 +1070,8 @@ export class NativeSurface {
         handed: Int32Array
     ): number {
         if (this.handle === 0) throw new NativeWorldgenErrors.StackDestroyed();
+        // The one buffer the caller does not make itself: a chunk lends its own.
+        requireLength('slots', slots, CHUNK_COLUMNS * frame[3]!);
         return this.symbols.jwg_surface_chunk(
             this.handle,
             frame,

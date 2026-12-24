@@ -424,6 +424,49 @@ class BeardTooSmall extends JSPrismarineError {
 }
 
 /**
+ * A tunnel walk was handed only part of Java's sine table, or a surface pass fewer slots than
+ * its chunk has blocks; the C would read or write past their end. Hand over the whole
+ * `MthTrig.table`, and lend one slot for each block of the chunk's 256 columns from
+ * `SurfaceChunk.blocks`.
+ */
+class BufferTooSmall extends JSPrismarineError {
+    public static get code(): 'NATIVE_WORLDGEN_BUFFER_TOO_SMALL' {
+        return 'NATIVE_WORLDGEN_BUFFER_TOO_SMALL';
+    }
+    public static get domain(): 'native-worldgen' {
+        return 'native-worldgen';
+    }
+    public static get template(): 'The native worldgen library needs {needed} values in {buffer}; it was given {length}' {
+        return 'The native worldgen library needs {needed} values in {buffer}; it was given {length}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/native-worldgen#native-worldgen-buffer-too-small' {
+        return 'https://jsprismarine.dev/errors/native-worldgen#native-worldgen-buffer-too-small';
+    }
+
+    public override readonly code = 'NATIVE_WORLDGEN_BUFFER_TOO_SMALL';
+    public override readonly docs = 'https://jsprismarine.dev/errors/native-worldgen#native-worldgen-buffer-too-small';
+    readonly #params: { readonly needed: unknown; readonly buffer: unknown; readonly length: unknown } & Readonly<
+        Record<string, unknown>
+    >;
+
+    public constructor(
+        params: { readonly needed: unknown; readonly buffer: unknown; readonly length: unknown },
+        options?: ErrorOptions
+    ) {
+        super(
+            `The native worldgen library needs ${String(params?.needed)} values in ${String(params?.buffer)}; it was given ${String(params?.length)}`,
+            options
+        );
+        this.#params = params ?? { needed: undefined, buffer: undefined, length: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * The native library refused a surface program: an op names a condition, state or vein that
  * does not exist or jumps outside the program, a biome set lies outside the bitsets, a vein's
  * program is destroyed, or memory ran out. The worldgen package lays out only whole programs,
@@ -471,5 +514,6 @@ export const NativeWorldgenErrors = Object.freeze({
     CellProgramNotCreated,
     TerrainNotCreated,
     BeardTooSmall,
+    BufferTooSmall,
     SurfaceNotCreated
 });
