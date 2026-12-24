@@ -184,14 +184,15 @@ class VeinShape {
     public readonly cells: Int32Array;
     public count = 0;
 
-    /** Java's `BitSet` of the cells it has come to, over the same key. */
+    /** Java's `BitSet` of the cells it has come to, one row of the box along z after another. */
     private readonly tested: Uint8Array;
     /** Each sphere's center and radius, four numbers a sphere. The radius of a dropped one is -1. */
     private readonly spheres: Float64Array;
     /** How far along the line each sphere sits, and what the sine makes of its drawn size there. */
     private readonly steps: Float64Array;
     private readonly swells: Float64Array;
-    /** One sphere's squared distances along z, level by level. */
+    /** One sphere's squared distances along y and z, by the offset of a cell in the box. */
+    private readonly ySquares: Float64Array;
     private readonly zSquares: Float64Array;
 
     public constructor(
@@ -206,10 +207,11 @@ class VeinShape {
         this.spheres = new Float64Array(size * 4);
         this.steps = Float64Array.from({ length: size }, (_, index) => f32(index / size));
         this.swells = this.steps.map((step) => f32(trig.sin(f32(f32(Math.PI) * step)) + 1));
+        this.ySquares = new Float64Array(this.sizeY);
         this.zSquares = new Float64Array(this.sizeXZ + 1);
 
-        // A cell is at most `sizeXZ` along x and z and `sizeY - 2` along y, so its key fits.
-        this.tested = new Uint8Array(this.sizeXZ + this.sizeY * this.sizeXZ + this.sizeXZ * this.sizeXZ * this.sizeY);
+        // A cell is at most `sizeXZ` along x and z and `sizeY - 2` along y, so its row fits.
+        this.tested = new Uint8Array(this.sizeXZ * this.sizeY * (this.sizeXZ + 1));
         this.cells = new Int32Array(this.tested.length);
     }
 
@@ -233,7 +235,7 @@ class VeinShape {
         lowestY: number,
         highestY: number
     ): void {
-        const { size, spheres, tested, sizeXZ, sizeY, cells, zSquares } = this;
+        const { size, spheres, tested, sizeXZ, cells, ySquares, zSquares } = this;
         for (let index = 0; index < size; index++) {
             const step = this.steps[index]!;
             const scale = (random.nextDouble() * size) / 16;
@@ -259,26 +261,33 @@ class VeinShape {
             const maxY = Math.max(Math.floor(centerY + radius), minY);
             const maxZ = Math.max(Math.floor(centerZ + radius), minZ);
 
-            for (let z = minZ; z <= maxZ; z++) {
-                const zd = (z + 0.5 - centerZ) / radius;
-                zSquares[z - minZ] = zd * zd;
+            const lowY = Math.max(minY, lowestY) - yStart;
+            const highY = Math.min(maxY, highestY) - yStart;
+            for (let dy = lowY; dy <= highY; dy++) {
+                const yd = (yStart + dy + 0.5 - centerY) / radius;
+                ySquares[dy] = yd * yd;
             }
-            for (let x = minX; x <= maxX; x++) {
-                const xd = (x + 0.5 - centerX) / radius;
-                if (xd * xd >= 1) continue;
-                for (let y = Math.max(minY, lowestY); y <= maxY && y <= highestY; y++) {
-                    const yd = (y + 0.5 - centerY) / radius;
-                    const xySquare = xd * xd + yd * yd;
+            const lowZ = minZ - zStart;
+            const highZ = maxZ - zStart;
+            for (let dz = lowZ; dz <= highZ; dz++) {
+                const zd = (zStart + dz + 0.5 - centerZ) / radius;
+                zSquares[dz] = zd * zd;
+            }
+            for (let dx = minX - xStart; dx <= maxX - xStart; dx++) {
+                const xd = (xStart + dx + 0.5 - centerX) / radius;
+                const xSquare = xd * xd;
+                if (xSquare >= 1) continue;
+                for (let dy = lowY; dy <= highY; dy++) {
+                    const xySquare = xSquare + ySquares[dy]!;
                     if (xySquare >= 1) continue;
-                    for (let z = minZ; z <= maxZ; z++) {
-                        if (xySquare + zSquares[z - minZ]! >= 1) continue;
-                        const dx = x - xStart;
-                        const dy = y - yStart;
-                        const dz = z - zStart;
-                        const key = dx + dy * sizeXZ + dz * sizeXZ * sizeY;
-                        if (tested[key] === 1) continue;
-                        tested[key] = 1;
-                        cells[count++] = dx | (dy << CELL_BITS) | (dz << (2 * CELL_BITS));
+                    // Java's key is `dx + dy * sizeXZ` plus a multiple of `dz`, so the last column of
+                    // one level shares its row with the first column of the next, and here it does too.
+                    const row = (dx + dy * sizeXZ) * (sizeXZ + 1);
+                    const cell = dx | (dy << CELL_BITS);
+                    for (let dz = lowZ; dz <= highZ; dz++) {
+                        if (xySquare + zSquares[dz]! >= 1 || tested[row + dz] === 1) continue;
+                        tested[row + dz] = 1;
+                        cells[count++] = cell | (dz << (2 * CELL_BITS));
                     }
                 }
             }
