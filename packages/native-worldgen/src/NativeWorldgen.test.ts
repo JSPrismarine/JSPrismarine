@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NativeLibraryError } from '@jsprismarine/errors/native-library';
 import { NativeWorldgenErrors } from '@jsprismarine/errors/native-worldgen';
 
-import { NativeFluid, NativeWorldgen } from './NativeWorldgen';
+import { NativeFluid, NativeSurfaceLayout, NativeWorldgen } from './NativeWorldgen';
 import type { NativeNoiseLayer, NativeNoiseStack, NativeTerrainSource } from './NativeWorldgen';
 import { nativeWorldgenAvailable } from './testing/library.test-utils';
 
@@ -289,5 +289,74 @@ describe.runIf(nativeWorldgenAvailable())('a native terrain', () => {
         terrain.destroy();
         terrain.destroy();
         expect(() => terrain.fill(0, 0, 0, 16, undefined)).toThrow(NativeWorldgenErrors.StackDestroyed);
+    });
+});
+
+describe.runIf(nativeWorldgenAvailable())('an array shorter than the C reads or writes', () => {
+    let library: NativeWorldgen;
+    beforeAll(() => {
+        library = NativeWorldgen.load();
+    });
+    afterAll(() => library.close());
+
+    it('is refused as the sine table of a tunnel', () => {
+        const start = {
+            seed: 5n,
+            x: 0,
+            y: 40,
+            z: 0,
+            horizontalRadiusMultiplier: 1,
+            verticalRadiusMultiplier: 1,
+            thickness: 0.5,
+            horizontalRotation: 1,
+            verticalRotation: 0.25,
+            distance: 100,
+            yScale: 1
+        };
+        expect(library.walkTunnel(start, new Float32Array(65_536), true)).toHaveLength(1);
+        expect(() => library.walkTunnel(start, new Float32Array(65_535), true)).toThrow(
+            NativeWorldgenErrors.BufferTooSmall
+        );
+    });
+
+    it('is refused as the blocks of a chunk, before anything past its end is written', () => {
+        const height = 16;
+        // One op, OP_BLOCK in the C, which puts state 0 in place of every solid block.
+        const surface = library.createSurface({
+            ops: Int32Array.of(2, 0, 0),
+            conditions: new Float64Array(0),
+            biomeSets: new Uint32Array(0),
+            biomeWords: 0,
+            veins: new Float64Array(0),
+            programs: [],
+            stateCount: 1,
+            zoomSeed: [0, 0]
+        });
+        const frame = new Int32Array(NativeSurfaceLayout.frameFields);
+        frame[3] = height;
+        // Slot 1 holds stone, and the state that replaces it gets the next slot, 2.
+        frame[18] = 2;
+        frame[19] = height - 1;
+        const columns = new Float64Array(256 * NativeSurfaceLayout.columnFields);
+        for (let column = 0; column < 256; column++) columns[column * NativeSurfaceLayout.columnFields] = height - 1;
+        const memory = new Uint16Array(256 * height + 1).fill(1);
+        const run = (length: number): number =>
+            surface.chunk(
+                frame,
+                columns,
+                memory.subarray(0, length),
+                Uint8Array.of(0, 2),
+                Int32Array.of(-1, 1),
+                new Int32Array(0),
+                new Uint8Array(0),
+                new Int32Array(height * NativeSurfaceLayout.spanFields),
+                new Int32Array(256 * height * NativeSurfaceLayout.handedFields)
+            );
+
+        expect(() => run(256 * height - 1)).toThrow(NativeWorldgenErrors.BufferTooSmall);
+        expect(memory.every((slot) => slot === 1)).toBe(true);
+        expect(run(256 * height)).toBe(0);
+        expect(memory.lastIndexOf(2)).toBe(256 * height - 1);
+        surface.destroy();
     });
 });
