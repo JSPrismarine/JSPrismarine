@@ -1,22 +1,22 @@
 /**
  * Bounded persistence for immutable terrain-status proto chunks.
  *
- * The record is a small JSON header followed by a V8-serialized region payload. The payload
+ * The record is a small JSON header followed by the bytes {@link tileToBytes} writes. The payload
  * checksum rejects partial or altered records before the generator adopts any buffers.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { deserialize, serialize } from 'node:v8';
 
-import { isOptionalFluidTickList } from './GenerationRegion';
+import { hasErrorCode } from '../../../utils/hasErrorCode';
 import type { GenerationRegionPayload } from './GenerationRegion';
+import { tileFromBytes, tileToBytes } from './packedTile';
 import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/generation';
 
 const RECORD_MAGIC = 'jsprismarine-terrain-proto';
 // Bump when the record header or serialized region shape changes. 2: a tile carries the fluid
-// ticks its terrain marked, which a record written before had dropped.
-const RECORD_SCHEMA_VERSION = 2;
+// ticks its terrain marked, which a record written before had dropped. 3: its block states are runs.
+const RECORD_SCHEMA_VERSION = 3;
 // Bump when the terrain status algorithm changes without a record-shape change. 2: a carver
 // leaves an aquifer barrier where it is, where a tile written before had opened it.
 const GENERATOR_VERSION = 2;
@@ -118,12 +118,6 @@ export class TerrainProtoCache {
         const path = this.pathFor(key);
         let bytes: Buffer;
         try {
-            const file = await stat(path);
-            if (!file.isFile() || file.size > this.options.maxBytes) {
-                await this.remove(path);
-                this.emit('invalidate', file.size);
-                return undefined;
-            }
             bytes = await readFile(path);
         } catch {
             this.emit('miss');
@@ -171,20 +165,20 @@ export class TerrainProtoCache {
         const payloadDigest = createHash('sha256').update(payloadBytes).digest('hex');
         if (payloadDigest !== headerValue.payloadDigest) return this.reject(path, 'corrupt', bytes.byteLength);
 
-        let payloadValue: unknown;
+        let payload: GenerationRegionPayload | undefined;
         try {
-            payloadValue = deserialize(payloadBytes);
+            payload = tileFromBytes(payloadBytes);
         } catch {
             return this.reject(path, 'corrupt', bytes.byteLength);
         }
 
-        if (!isGenerationRegionPayload(payloadValue) || !matchesIdentity(payloadValue, expected)) {
+        if (payload === undefined || !matchesIdentity(payload, expected)) {
             return this.reject(path, 'invalidate', bytes.byteLength);
         }
 
         this.touch(path);
         this.emit('hit', bytes.byteLength);
-        return payloadValue;
+        return payload;
     }
 
     /**
@@ -195,11 +189,11 @@ export class TerrainProtoCache {
      * its turn behind earlier writes.
      */
     public async write(key: string, payload: GenerationRegionPayload): Promise<void> {
-        if (!isCacheKey(key) || !isGenerationRegionPayload(payload)) return;
+        if (!isCacheKey(key)) return;
 
         let payloadBytes: Buffer;
         try {
-            payloadBytes = serialize(payload);
+            payloadBytes = tileToBytes(payload);
         } catch {
             this.emit('skip');
             return;
@@ -239,7 +233,6 @@ export class TerrainProtoCache {
         }
 
         try {
-            await mkdir(this.options.directory, { recursive: true });
             const target = this.pathFor(key);
             if (!(await this.makeRoom(target, bytes.byteLength))) {
                 this.emit('skip', bytes.byteLength);
@@ -250,8 +243,10 @@ export class TerrainProtoCache {
             try {
                 await writeFile(temporary, bytes, { flag: 'wx' });
                 await rename(temporary, target);
-            } catch {
+            } catch (error) {
                 await this.remove(temporary);
+                // Someone deleted the directory, which the next scan makes again.
+                if (hasErrorCode(error, 'ENOENT')) this.trackedBytes = undefined;
                 this.emit('skip', bytes.byteLength);
                 return;
             }
@@ -276,6 +271,7 @@ export class TerrainProtoCache {
 
         let files: CacheFile[];
         try {
+            await mkdir(this.options.directory, { recursive: true });
             files = await this.files();
         } catch {
             return false;
@@ -489,65 +485,6 @@ const isCacheHeader = (value: unknown): value is CacheHeader =>
     typeof value.key === 'string' &&
     'payloadDigest' in value &&
     typeof value.payloadDigest === 'string';
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
-
-const isStringRecord = (value: unknown): value is Record<string, string> =>
-    isRecord(value) && Object.values(value).every((entry) => typeof entry === 'string');
-
-const isGenerationRegionPayload = (value: unknown): value is GenerationRegionPayload => {
-    if (
-        !isRecord(value) ||
-        typeof value.chunkX !== 'number' ||
-        !Number.isSafeInteger(value.chunkX) ||
-        typeof value.chunkZ !== 'number' ||
-        !Number.isSafeInteger(value.chunkZ) ||
-        typeof value.minY !== 'number' ||
-        !Number.isSafeInteger(value.minY) ||
-        typeof value.height !== 'number' ||
-        !Number.isSafeInteger(value.height) ||
-        value.height === 0 ||
-        Math.abs(value.height) > 4096 ||
-        value.radius !== 0 ||
-        !Array.isArray(value.palette) ||
-        value.palette.length < 1 ||
-        value.palette.length > 65536 ||
-        !(value.states instanceof ArrayBuffer) ||
-        !(value.highest instanceof ArrayBuffer) ||
-        !Array.isArray(value.blockEntities) ||
-        !Array.isArray(value.entitySpawns)
-    ) {
-        return false;
-    }
-
-    const volume = 16 * 16 * Math.abs(value.height);
-    if (value.states.byteLength !== volume * Uint16Array.BYTES_PER_ELEMENT) return false;
-    if (value.highest.byteLength !== 16 * 16 * Int32Array.BYTES_PER_ELEMENT) return false;
-    if (value.frozenSurface !== undefined && !(value.frozenSurface instanceof ArrayBuffer)) return false;
-    if (value.biomeSections !== undefined && !(value.biomeSections instanceof ArrayBuffer)) return false;
-    if (value.biomeSectionOffsets !== undefined && !(value.biomeSectionOffsets instanceof ArrayBuffer)) return false;
-    if ((value.biomeSections === undefined) !== (value.biomeSectionOffsets === undefined)) return false;
-    if (!isOptionalFluidTickList(value.fluidTicks)) return false;
-    if (
-        value.biomeCells !== undefined &&
-        !(
-            isRecord(value.biomeCells) &&
-            value.biomeCells.indices instanceof ArrayBuffer &&
-            Array.isArray(value.biomeCells.palette) &&
-            value.biomeCells.palette.every((biome) => typeof biome === 'string')
-        )
-    ) {
-        return false;
-    }
-
-    return value.palette.every(
-        (entry) =>
-            isRecord(entry) &&
-            isRecord(entry.java) &&
-            typeof entry.java.name === 'string' &&
-            isStringRecord(entry.java.properties)
-    );
-};
 
 const matchesIdentity = (payload: GenerationRegionPayload, expected: TerrainProtoIdentity): boolean =>
     payload.chunkX === expected.chunkX &&

@@ -1,14 +1,13 @@
 /**
  * A bounded, process-local cache for immutable terrain-status tiles shared by worker threads.
  *
- * Each slot holds one V8-serialized region payload. A worker claims a slot with an atomic owner
- * token, writes the key and payload while the slot is hidden, then publishes `READY` last. The
- * parent clears claims only after the owning worker exits, so a slow live worker is never
+ * Each slot holds the bytes {@link tileToBytes} writes for one tile. A worker claims a slot with an
+ * atomic owner token, writes the key and payload while the slot is hidden, then publishes `READY`
+ * last. The parent clears claims only after the owning worker exits, so a slow live worker is never
  * mistaken for an abandoned one.
  */
-import { deserialize, serialize } from 'node:v8';
-
 import type { GenerationRegionPayload } from './GenerationRegion';
+import { tileFromBytes, tileToBytes } from './packedTile';
 import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/generation';
 
 const MAGIC = 0x4a53_5054;
@@ -294,8 +293,7 @@ export class SharedTerrainTileStore {
 
         let serialized: Buffer;
         try {
-            if (!isTerrainPayload(payload)) throw new PrismarineGenerationErrors.InvalidSharedTile();
-            serialized = serialize(payload);
+            serialized = tileToBytes(payload);
         } catch {
             this.releaseClaim(slot, owner);
             return payload;
@@ -345,8 +343,7 @@ export class SharedTerrainTileStore {
             ) {
                 return undefined;
             }
-            const value: unknown = deserialize(serialized);
-            return isTerrainPayload(value) ? value : undefined;
+            return tileFromBytes(serialized);
         } catch {
             return undefined;
         }
@@ -433,30 +430,4 @@ const validateOwnerThreadId = (ownerThreadId: number): void => {
     if (!Number.isSafeInteger(ownerThreadId) || ownerThreadId < 0 || ownerThreadId > MAX_OWNER_THREAD_ID) {
         throw new PrismarineGenerationErrors.InvalidSharedTileOwner();
     }
-};
-
-const isTerrainPayload = (value: unknown): value is GenerationRegionPayload => {
-    if (typeof value !== 'object' || value === null) return false;
-    return (
-        'chunkX' in value &&
-        typeof value.chunkX === 'number' &&
-        'chunkZ' in value &&
-        typeof value.chunkZ === 'number' &&
-        'minY' in value &&
-        typeof value.minY === 'number' &&
-        'height' in value &&
-        typeof value.height === 'number' &&
-        'radius' in value &&
-        value.radius === 0 &&
-        'palette' in value &&
-        Array.isArray(value.palette) &&
-        'states' in value &&
-        value.states instanceof ArrayBuffer &&
-        'highest' in value &&
-        value.highest instanceof ArrayBuffer &&
-        'blockEntities' in value &&
-        Array.isArray(value.blockEntities) &&
-        'entitySpawns' in value &&
-        Array.isArray(value.entitySpawns)
-    );
 };

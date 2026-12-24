@@ -71,6 +71,24 @@ describe('TerrainProtoCache', () => {
         expect(events).toContain('hit');
     });
 
+    it('makes its directory again when someone removed it', async () => {
+        const root = join(directory(), 'terrain');
+        const events: string[] = [];
+        const cache = new TerrainProtoCache({
+            directory: root,
+            maxBytes: 1024 * 1024,
+            onEvent: ({ type }) => events.push(type)
+        });
+        await cache.write(key(1), payload(1, 0));
+        rmSync(root, { recursive: true });
+
+        await cache.write(key(2), payload(2, 0));
+        await cache.write(key(3), payload(3, 0));
+
+        expect(events).toEqual(['scan', 'write', 'skip', 'scan', 'write']);
+        await expect(cache.read(key(3), identity(3, 0))).resolves.toMatchObject({ chunkX: 3 });
+    });
+
     it('keeps the biome cells a tile sampled, so a cache hit does not search the climate again', async () => {
         const cache = new TerrainProtoCache({ directory: directory(), maxBytes: 1024 * 1024 });
         const indices = new Uint16Array((384 >> 2) * 16).fill(1);
