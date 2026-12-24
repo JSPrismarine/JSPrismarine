@@ -1,6 +1,9 @@
 import assert from 'assert';
 import { BinaryutilsErrors } from '@jsprismarine/errors/binaryutils';
 
+/** Whether this host keeps a typed array's words with the low byte first, as the little-endian wire does. */
+const HOST_IS_LITTLE_ENDIAN = new Uint8Array(Uint16Array.of(1).buffer)[0] === 1;
+
 /**
  * A high-performance binary stream for reading and writing binary data.
  *
@@ -433,6 +436,32 @@ export class BinaryStream {
         this.ensureCapacity(4);
         this.writeBuffer!.writeUInt32LE(v, this.writeIndex);
         this.writeIndex += 4;
+    }
+
+    /**
+     * Reads a run of 32 bit little-endian unsigned numbers in one copy, for packed data such as a
+     * chunk section's palette indices.
+     * @param count - How many numbers to read.
+     * @returns The numbers, in an array of their own.
+     * @throws AssertionError when the run goes past the end.
+     */
+    public readWordsLE(count: number): Uint32Array<ArrayBuffer> {
+        const bytes = this.read(count * Uint32Array.BYTES_PER_ELEMENT);
+        const words = new Uint32Array(count);
+        new Uint8Array(words.buffer).set(bytes);
+        if (!HOST_IS_LITTLE_ENDIAN) Buffer.from(words.buffer).swap32();
+        return words;
+    }
+
+    /**
+     * Writes a run of 32 bit little-endian unsigned numbers in one copy, the bytes
+     * {@link writeUnsignedIntLE} writes for each.
+     * @param words - The numbers to write.
+     */
+    public writeWordsLE(words: Uint32Array): void {
+        const start = this.writeIndex;
+        this.write(new Uint8Array(words.buffer, words.byteOffset, words.byteLength));
+        if (!HOST_IS_LITTLE_ENDIAN) this.writeBuffer!.subarray(start, this.writeIndex).swap32();
     }
 
     /**
