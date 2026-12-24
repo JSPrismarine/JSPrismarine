@@ -313,6 +313,13 @@ const DISPLAY_ENTITY = { DisplayEntityWidth: 0.8, DisplayEntityHeight: 0.8, Disp
 export class MobSpawner extends BlockEntity {
     public static override readonly ID = 'MobSpawner';
 
+    // The two fields a spawner is asked for on every tick, with or without a player near it.
+    private readonly entityIdentifier = this.extra.getString('EntityIdentifier', '');
+    private readonly requiredPlayerRange = this.extra.getShort(
+        'RequiredPlayerRange',
+        SPAWNER_RATE_DEFAULTS.RequiredPlayerRange
+    );
+
     public static fromNBT(nbt: NBTTagCompound): MobSpawner {
         const { position, extra } = this.takeCommon(nbt);
         return new MobSpawner(position, extra);
@@ -320,7 +327,7 @@ export class MobSpawner extends BlockEntity {
 
     /** The mob it spawns, as a Bedrock identifier, or the empty string for a spawner with none. */
     public getEntityIdentifier(): string {
-        return this.extra.getString('EntityIdentifier', '');
+        return this.entityIdentifier;
     }
 
     /** Ticks until the next spawn cycle. */
@@ -350,7 +357,7 @@ export class MobSpawner extends BlockEntity {
 
     /** How close a player has to be for the spawner to run at all, in blocks. */
     public getRequiredPlayerRange(): number {
-        return this.extra.getShort('RequiredPlayerRange', SPAWNER_RATE_DEFAULTS.RequiredPlayerRange);
+        return this.requiredPlayerRange;
     }
 
     /** How far out a spawn may land, horizontally, in blocks. */
