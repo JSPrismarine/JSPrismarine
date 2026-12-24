@@ -77,7 +77,8 @@ import { GenerationStopped } from './Generator';
 import { createEngineWorld } from './EngineWorld';
 import type { LightRingChange, SystemBlock, WorldSystemsOptions } from './WorldSystems';
 import { WorldSystems } from './WorldSystems';
-import { RandomTickChunkList, RandomTickChunks } from './RandomTickChunks';
+import { RandomTickChunkList } from './RandomTickChunks';
+import type { RandomTickChunks } from './RandomTickChunks';
 import { DEFAULT_RANDOM_TICK_SPEED } from '@jsprismarine/engine-systems';
 import type { TickKind, Weather } from '@jsprismarine/engine-systems';
 import { showContainerLid } from '../inventory/containerLid';
@@ -4318,8 +4319,8 @@ export class World implements Service {
     public randomTickChunks(): RandomTickChunks {
         const playerChunkRefCounts = this.getPlayerChunkRefCounts();
         playerChunkRefCounts.synchronize(this.players);
-        if (this.players.size === 0) return new RandomTickChunks();
 
+        // With no player left nothing is simulated, and the list lets go of the chunks it held.
         this.randomTickChunkList ??= new RandomTickChunkList();
         return this.randomTickChunkList.update(this.simulationChunks(playerChunkRefCounts), this.systems);
     }

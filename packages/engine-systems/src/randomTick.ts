@@ -236,18 +236,17 @@ export class RandomTickSections {
     }
 
     /**
-     * Adds a run of another list's sections after the others.
+     * Takes a run of sections out and puts those of another list in their place, as an array's
+     * `splice` does.
      *
-     * @param other - The list they are in.
-     * @param from - The position of the first one there.
-     * @param to - The position after the last one.
+     * @param from - The position of the first section to take out.
+     * @param count - How many to take out.
+     * @param added - The list whose sections go in, or nothing to only take some out.
      */
-    addRange(other: RandomTickSections, from: number, to: number): void {
-        for (let at = from; at < to; at++) {
-            this.corners.push(other.corners[at * 3]!, other.corners[at * 3 + 1]!, other.corners[at * 3 + 2]!);
-            this.words.push(other.words[at]);
-            this.slots.push(other.slots[at]!);
-        }
+    splice(from: number, count: number, added?: RandomTickSections): void {
+        this.corners.splice(from * 3, count * 3, ...(added?.corners ?? []));
+        this.words.splice(from, count, ...(added?.words ?? []));
+        this.slots.splice(from, count, ...(added?.slots ?? []));
     }
 }
 

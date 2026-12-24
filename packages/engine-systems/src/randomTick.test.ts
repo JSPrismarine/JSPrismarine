@@ -180,21 +180,25 @@ describe('RandomTickMask', () => {
 });
 
 describe('RandomTickSections', () => {
-    it('lists sections by corner, and copies a run of another list with its masks', () => {
+    it('lists sections by corner, and swaps a run of them for another list with its masks', () => {
         const masks = [new RandomTickMask(), new RandomTickMask()];
+        const added = new RandomTickSections();
+        added.add(-16, 0, 32);
+        added.add(48, 16, -80, masks[1]);
         const sections = new RandomTickSections();
         sections.add(0, -64, 16, masks[0]);
-        sections.add(-16, 0, 32);
-        sections.add(48, 16, -80, masks[1]);
+        for (const y of [0, 16, 32]) sections.add(0, y, 16);
 
-        const copied = RandomTickSections.of([{ x: 1, y: 2, z: 3 }]);
-        copied.addRange(sections, 1, 3);
-        copied.addRange(sections, 0, 0);
+        sections.splice(1, 2, added);
 
-        expect(copied).toHaveLength(3);
-        expect(copied.corners).toEqual([1, 2, 3, -16, 0, 32, 48, 16, -80]);
-        expect([copied.words[1], copied.words[2]]).toEqual([undefined, masks[1]!.words]);
-        expect(copied.slots[2]).toBe(masks[1]!.slot);
+        expect(sections).toHaveLength(4);
+        expect(sections.corners).toEqual([0, -64, 16, -16, 0, 32, 48, 16, -80, 0, 32, 16]);
+        expect(sections.words).toEqual([masks[0]!.words, undefined, masks[1]!.words, undefined]);
+        expect(sections.slots).toEqual([masks[0]!.slot, 0, masks[1]!.slot, 0]);
+
+        sections.splice(0, 3);
+        expect(sections.corners).toEqual([0, 32, 16]);
+        expect([sections.words, sections.slots]).toEqual([[undefined], [0]]);
     });
 });
 
