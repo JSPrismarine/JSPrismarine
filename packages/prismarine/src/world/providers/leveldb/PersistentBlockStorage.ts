@@ -14,7 +14,7 @@ import {
     unpackIndices,
     wordCountOf
 } from '../../chunk/paletteIndices';
-import { decodePaletteEntry, encodePaletteEntry } from './PersistentPalette';
+import { decodePaletteEntry, encodePaletteEntry, paletteEntryBytes } from './PersistentPalette';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 
 /**
@@ -42,6 +42,12 @@ const indicesOf = (storage: ReadonlyBlockStorage): Uint16Array => {
 export const encodePersistentStorage = (storage: ReadonlyBlockStorage, stream: BinaryStream): void => {
     const palette = storage.getPalette();
     const bitsPerBlock = bitsForPaletteSize(palette.length);
+    stream.reserveMore(
+        palette.reduce(
+            (bytes, runtimeId) => bytes + paletteEntryBytes(runtimeId).byteLength,
+            1 + wordCountOf(bitsPerBlock) * 4 + 4
+        )
+    );
 
     // Low bit 0: this palette is NBT, not runtime ids.
     stream.writeByte(bitsPerBlock << 1);

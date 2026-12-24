@@ -137,11 +137,12 @@ export const encodeData3D = (
     },
     dimension: DimensionType
 ): Buffer => {
-    const stream = new BinaryStream();
+    const expected = subChunkCount(dimension);
+    // What a column of uniform sections takes, which almost every column is.
+    const stream = new BinaryStream(undefined, 0, COLUMNS * 2 + expected * 5);
 
     for (let i = 0; i < COLUMNS; i++) stream.writeUnsignedShortLE(biomes.heightmap[i] ?? 0);
 
-    const expected = subChunkCount(dimension);
     for (let i = 0; i < expected; i++) {
         writePalette(biomes.palettes[i] ?? PLAINS_BIOME, stream);
     }

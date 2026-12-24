@@ -68,7 +68,8 @@ export const translateChunkPayload = (
     toClient: (id: number) => number
 ): Buffer => {
     const input = new BinaryStream(payload);
-    const output = new BinaryStream();
+    // An id is sent in about as many bytes whichever release numbers it.
+    const output = new BinaryStream(undefined, 0, payload.byteLength + 64);
     let changed = false;
     for (let index = 0; index < subChunkCount; index++) {
         if (copySubChunk(input, output, toClient)) changed = true;

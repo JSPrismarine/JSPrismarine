@@ -57,6 +57,9 @@ const EMPTY_BLOCKS = new Uint8Array();
  */
 const MAX_PALETTE_SIZE = 65536;
 
+/** The most bytes a 32 bit varint takes. */
+const MAX_VARINT_BYTES = 5;
+
 /**
  * Writes a network storage's palette. A zero-bit storage is one runtime id with no count before
  * it: the client takes a count there for the id, and every byte after it, the next layer and
@@ -573,10 +576,11 @@ export default class BlockStorage implements ReadonlyBlockStorage {
     /** Writes only palette states used by this section, with zero bits for a uniform section. */
     public networkSerialize(stream: BinaryStream): void {
         if (this.packedWords !== undefined) {
-            const networkStorage = (this.packedNetworkStorage ??= this.packNetworkStorage());
-            stream.writeByte((networkStorage.bitsPerBlock << 1) | 1);
-            stream.writeWordsLE(networkStorage.words);
-            writeNetworkPalette(stream, networkStorage.bitsPerBlock, networkStorage.palette);
+            const { bitsPerBlock, words, palette } = (this.packedNetworkStorage ??= this.packNetworkStorage());
+            stream.reserveMore(1 + words.byteLength + MAX_VARINT_BYTES * (1 + palette.length));
+            stream.writeByte((bitsPerBlock << 1) | 1);
+            stream.writeWordsLE(words);
+            writeNetworkPalette(stream, bitsPerBlock, palette);
             return;
         }
 

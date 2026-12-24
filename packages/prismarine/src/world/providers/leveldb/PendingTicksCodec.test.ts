@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { BlockRuntimeIds } from '../../../block/state/BlockRuntimeIds';
 import { decodePendingTicks, encodePendingTicks } from './PendingTicksCodec';
@@ -69,6 +69,20 @@ describe('the PendingTicks record', () => {
                 { x: 5, y: 319, z: -1, name: 'minecraft:sand', time: 0n }
             ]
         });
+    });
+
+    it('writes the ticks of a flooded chunk into one allocation', () => {
+        const runtimeId = BlockRuntimeIds.getByName('minecraft:water');
+        const ticks = Array.from({ length: 500 }, (_unused, x) => ({ x, y: 62, z: -x, runtimeId, time: x }));
+        encodePendingTicks(0, ticks);
+
+        const allocate = vi.spyOn(Buffer, 'allocUnsafe');
+        try {
+            encodePendingTicks(0, ticks);
+            expect(allocate).toHaveBeenCalledTimes(1);
+        } finally {
+            allocate.mockRestore();
+        }
     });
 
     it('writes nothing for a chunk with no ticks, which a writer deletes the record for', () => {
