@@ -1,4 +1,4 @@
-import type { BlockOracle, BlockState, HeightmapType } from '@jsprismarine/features';
+import type { BlockNumbers, BlockOracle, BlockState, HeightmapType } from '@jsprismarine/features';
 import { bedrockBlockStateToJava } from '@jsprismarine/mapping';
 import type { BedrockBlockState } from '@jsprismarine/structures';
 
@@ -66,11 +66,11 @@ export const HEIGHTMAP_TESTS: Readonly<Record<HeightmapType, HeightmapTest>> = {
  * Nothing is ever removed or renumbered. The blocks are those the terrain, the feature documents
  * and the structure templates name, a few hundred in a vanilla world.
  */
-export class BlockTable {
+export class BlockTable implements BlockNumbers {
     /** The block each number stands for. Number 0 is plain air. */
     public readonly blocks: RegionBlock[] = [{ java: AIR }];
     /** Each block's Java state, which is what the rest of generation reads it back as. */
-    public readonly states: BlockState[] = [AIR];
+    private readonly states: BlockState[] = [AIR];
 
     private readonly numbers = new Map<string, number>([[paletteKeyOf({ java: AIR }), 0]]);
     private readonly numbersByState = new Map<BlockState, number>();
@@ -113,6 +113,11 @@ export class BlockTable {
             this.numbersByBedrockState.set(state, number);
         }
         return number;
+    }
+
+    /** The Java state a number stands for. */
+    public stateOf(number: number): BlockState {
+        return this.states[number]!;
     }
 
     /** Whether a block is air, cave air or void air. */

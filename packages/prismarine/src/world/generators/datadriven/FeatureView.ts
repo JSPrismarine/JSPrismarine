@@ -11,6 +11,7 @@ import type {
     BlockOracle,
     BlockPos,
     BlockState,
+    BulkBlockAccess,
     EntitySpawnOptions,
     FeatureWorld,
     HeightmapType,
@@ -46,14 +47,15 @@ const COLUMNS = TILES * TILE_COLUMNS;
 
 /** One heightmap as a view keeps it. */
 interface ViewHeightmap {
-    /** Where its answers are in {@link ViewMemory.heights}, counted in maps. */
+    /** Which of a column's places in {@link ViewMemory.heights} is its answer's. */
     readonly slot: number;
     readonly test: HeightmapTest;
     /** Whether it reads the terrain alone, past everything the pass wrote. */
     readonly terrainOnly: boolean;
 }
 
-/** How many heightmaps a write can move. Their slots come before those of the two it cannot. */
+/** How many heightmaps there are, and how many a write can move. Those have the lowest slots. */
+const HEIGHTMAP_COUNT = 6;
 const LIVE_HEIGHTMAPS = 4;
 
 /**
@@ -125,8 +127,8 @@ class ViewMemory {
     /** The indices the pass wrote, in the order it first wrote each. */
     public written = new Int32Array(4096);
     public writtenCount = 0;
-    /** Every heightmap's answers, column by column, {@link ViewHeightmap.slot} by slot. */
-    public readonly heights = new Int32Array(Object.keys(HEIGHTMAPS).length * COLUMNS);
+    /** Each column's answers side by side, one for every {@link ViewHeightmap.slot}. */
+    public readonly heights = new Int32Array(COLUMNS * HEIGHTMAP_COUNT);
 
     public constructor(height: number) {
         this.overlay = new Uint16Array(COLUMNS * height);
@@ -216,14 +218,15 @@ export class FeatureViews {
  * `tile * 256 + localX * 16 + localZ`, with the tiles in rows of z and then along x. A tile's own
  * buffer has the same order within the tile, so one position is found the same way in both.
  */
-export class FeatureView implements FeatureWorld {
+export class FeatureView implements FeatureWorld, BulkBlockAccess {
     public readonly minY: number;
     public readonly height: number;
     public readonly seaLevel: number;
     public readonly seed: bigint;
     public readonly blocks: BlockOracle;
+    /** @inheritDoc */
+    public readonly numbers: BlockTable;
 
-    private readonly table: BlockTable;
     private readonly originX: number;
     private readonly originZ: number;
 
@@ -232,13 +235,15 @@ export class FeatureView implements FeatureWorld {
     /** The block number behind each palette slot of each tile. */
     private readonly tileNumbers: Uint16Array[] = [];
     /** The highest y holding anything but air in each column of the terrain. */
-    private readonly terrainTops = new Int32Array(COLUMNS);
+    private readonly terrainTops: Int32Array = new Int32Array(COLUMNS);
+    /** The most a terrain heightmap can answer in each tile. */
+    private readonly terrainCeilings: Int32Array = new Int32Array(TILES);
     /** A y in each column that only air stands above, whatever the pass has written. */
     private readonly tops: Int32Array;
     /** {@link ViewMemory.overlay} and {@link ViewMemory.heights}. */
     private readonly overlay: Uint16Array;
     private readonly heights: Int32Array;
-    /** What a column's place in {@link ViewMemory.heights} holds until someone asks for its height. */
+    /** What a place in {@link ViewMemory.heights} holds until someone asks for its answer. */
     private readonly unknownHeight: number;
 
     /** Where a block entity stands, whether the terrain came with it or this pass attached it. */
@@ -268,7 +273,7 @@ export class FeatureView implements FeatureWorld {
         this.seaLevel = seaLevel;
         this.seed = seed;
         this.blocks = blocks;
-        this.table = views.table;
+        this.numbers = views.table;
         this.originX = (chunkX - RADIUS) * 16;
         this.originZ = (chunkZ - RADIUS) * 16;
         // An answer is at least minY.
@@ -279,11 +284,20 @@ export class FeatureView implements FeatureWorld {
 
         for (const [index, tile] of tiles.entries()) {
             this.tileSlots.push(new Uint16Array(tile.states));
-            this.tileNumbers.push(Uint16Array.from(tile.palette, (block) => this.table.numberOfBlock(block)));
-            this.terrainTops.set(new Int32Array(tile.highest), index * TILE_COLUMNS);
+            this.tileNumbers.push(Uint16Array.from(tile.palette, (block) => this.numbers.numberOfBlock(block)));
+            const tops = new Int32Array(tile.highest);
+            this.terrainTops.set(tops, index * TILE_COLUMNS);
+            let ceiling = minY;
+            for (let column = 0; column < TILE_COLUMNS; column++) ceiling = Math.max(ceiling, tops[column]! + 1);
+            this.terrainCeilings[index] = ceiling;
             for (const [, { x, y, z }] of tile.blockEntities) this.blockEntities.add(this.indexOf(x, y, z));
         }
         this.tops = this.terrainTops.slice();
+    }
+
+    /** @inheritDoc */
+    public get bulk(): BulkBlockAccess {
+        return this;
     }
 
     /** @inheritDoc */
@@ -293,10 +307,14 @@ export class FeatureView implements FeatureWorld {
 
     /** The state at a block position, air outside the view. */
     public stateAt(x: number, y: number, z: number): BlockState {
+        return this.numbers.stateOf(this.getNumber(x, y, z));
+    }
+
+    /** @inheritDoc */
+    public getNumber(x: number, y: number, z: number): number {
         const column = this.columnOf(x, z);
         const level = y - this.minY;
-        const number = column === -1 || level < 0 || level >= this.height ? 0 : this.numberIn(column, level);
-        return this.table.states[number]!;
+        return column === -1 || level < 0 || level >= this.height ? 0 : this.numberIn(column, level);
     }
 
     /** @inheritDoc */
@@ -309,12 +327,36 @@ export class FeatureView implements FeatureWorld {
 
     /** Writes a state, ignoring a position outside the view. Returns whether it landed. */
     public write(x: number, y: number, z: number, state: BlockState): boolean {
-        return this.place(x, y, z, this.table.numberOf(state));
+        return this.setNumber(x, y, z, this.numbers.numberOf(state));
     }
 
     /** Writes a block a structure template resolved, which is already a Bedrock state. */
     public writeBedrock(x: number, y: number, z: number, state: BedrockBlockState): boolean {
-        return this.place(x, y, z, this.table.numberOfBedrock(state));
+        return this.setNumber(x, y, z, this.numbers.numberOfBedrock(state));
+    }
+
+    /** @inheritDoc */
+    public setNumber(x: number, y: number, z: number, number: number): boolean {
+        const column = this.columnOf(x, z);
+        const level = y - this.minY;
+        if (column === -1 || level < 0 || level >= this.height) return false;
+
+        const index = column * this.height + level;
+        if (this.overlay[index] === 0) this.memory.recordWrite(index);
+        this.overlay[index] = number + 1;
+
+        if (this.placingStructure) this.structureBlocks.add(index);
+        else this.structureBlocks.delete(index);
+
+        // A block entity belongs to the block it was attached to, so overwriting that block
+        // takes it away, as Java's `setBlock` does.
+        if (this.blockEntities.delete(index)) {
+            this.removedBlockEntities.add(index);
+            this.attachedBlockEntities.delete(index);
+        }
+
+        this.updateHeights(column, y, number);
+        return true;
     }
 
     /** @inheritDoc */
@@ -322,22 +364,39 @@ export class FeatureView implements FeatureWorld {
         const column = this.columnOf(x, z);
         if (column === -1) return this.minY;
 
-        const { slot, test, terrainOnly } = HEIGHTMAPS[heightmap];
-        const known = this.heights[slot * COLUMNS + column]!;
-        if (known !== this.unknownHeight) return known;
+        return this.heightIn(column, HEIGHTMAPS[heightmap]);
+    }
 
-        let y = terrainOnly ? this.terrainTops[column]! : this.tops[column]!;
-        while (
-            y >= this.minY &&
-            !this.table.matches(
-                test,
-                terrainOnly ? this.terrainNumberIn(column, y - this.minY) : this.numberIn(column, y - this.minY)
-            )
-        ) {
-            y--;
+    /** @inheritDoc */
+    public reachesHeight(
+        heightmap: HeightmapType,
+        y: number,
+        minX: number,
+        minZ: number,
+        maxX: number,
+        maxZ: number
+    ): boolean {
+        // No column answers less, inside the view or outside it.
+        if (y <= this.minY) return true;
+
+        const map = HEIGHTMAPS[heightmap];
+        const fromX = Math.max(minX - this.originX, 0);
+        const fromZ = Math.max(minZ - this.originZ, 0);
+        const toX = Math.min(maxX - this.originX, WIDTH - 1);
+        const toZ = Math.min(maxZ - this.originZ, WIDTH - 1);
+        for (let tileX = fromX >> 4; tileX <= toX >> 4; tileX++) {
+            for (let tileZ = fromZ >> 4; tileZ <= toZ >> 4; tileZ++) {
+                const tile = tileX * TILES_ACROSS + tileZ;
+                if (map.terrainOnly && this.terrainCeilings[tile]! < y) continue;
+                for (let x = Math.max(fromX, tileX * 16); x <= toX && x >> 4 === tileX; x++) {
+                    for (let z = Math.max(fromZ, tileZ * 16); z <= toZ && z >> 4 === tileZ; z++) {
+                        const column = (tile << 8) | ((x & 15) << 4) | (z & 15);
+                        if (this.heightIn(column, map) >= y) return true;
+                    }
+                }
+            }
         }
-        this.heights[slot * COLUMNS + column] = y + 1;
-        return y + 1;
+        return false;
     }
 
     /** @inheritDoc */
@@ -505,7 +564,7 @@ export class FeatureView implements FeatureWorld {
                     (this.originX >> 4) + Math.floor(tile / TILES_ACROSS),
                     (this.originZ >> 4) + (tile % TILES_ACROSS),
                     writeCounts[tile]!,
-                    this.table
+                    this.numbers
                 );
                 byTile[tile] = patch;
                 inOrder.push(patch);
@@ -540,40 +599,37 @@ export class FeatureView implements FeatureWorld {
         return inOrder.map((patch) => patch.build());
     }
 
-    /** Puts a block at a position and keeps everything the view knows about its column current. */
-    private place(x: number, y: number, z: number, number: number): boolean {
-        const column = this.columnOf(x, z);
-        const level = y - this.minY;
-        if (column === -1 || level < 0 || level >= this.height) return false;
-
-        const index = column * this.height + level;
-        if (this.overlay[index] === 0) this.memory.recordWrite(index);
-        this.overlay[index] = number + 1;
-
-        if (this.placingStructure) this.structureBlocks.add(index);
-        else this.structureBlocks.delete(index);
-
-        // A block entity belongs to the block it was attached to, so overwriting that block
-        // takes it away, as Java's `setBlock` does.
-        if (this.blockEntities.delete(index)) {
-            this.removedBlockEntities.add(index);
-            this.attachedBlockEntities.delete(index);
-        }
-
-        this.updateHeights(column, y, number);
-        return true;
-    }
-
     /** Keeps a column's top and its cached heights true after a write at `y`. */
     private updateHeights(column: number, y: number, number: number): void {
-        for (let at = column; at < LIVE_HEIGHTMAPS * COLUMNS; at += COLUMNS) {
+        const first = column * HEIGHTMAP_COUNT;
+        for (let at = first; at < first + LIVE_HEIGHTMAPS; at++) {
             // The block under a height is the topmost its map counts, so a write below that one
             // leaves the height as it is.
             if (y >= this.heights[at]! - 1) this.heights[at] = this.unknownHeight;
         }
         // Taking the topmost block away leaves the top where it was, which costs the next height a
         // few air blocks to look through.
-        if (y > this.tops[column]! && !this.table.isAir(number)) this.tops[column] = y;
+        if (y > this.tops[column]! && !this.numbers.isAir(number)) this.tops[column] = y;
+    }
+
+    /** What a heightmap answers in a column. */
+    private heightIn(column: number, { slot, test, terrainOnly }: ViewHeightmap): number {
+        const at = column * HEIGHTMAP_COUNT + slot;
+        const known = this.heights[at]!;
+        if (known !== this.unknownHeight) return known;
+
+        let y = terrainOnly ? this.terrainTops[column]! : this.tops[column]!;
+        while (
+            y >= this.minY &&
+            !this.numbers.matches(
+                test,
+                terrainOnly ? this.terrainNumberIn(column, y - this.minY) : this.numberIn(column, y - this.minY)
+            )
+        ) {
+            y--;
+        }
+        this.heights[at] = y + 1;
+        return y + 1;
     }
 
     /** The number of the block at a level of a column, as the pass has left it. */
@@ -584,8 +640,11 @@ export class FeatureView implements FeatureWorld {
 
     /** The number of the terrain's block at a level of a column. */
     private terrainNumberIn(column: number, level: number): number {
-        const tile = column >> 8;
-        return this.tileNumbers[tile]![this.tileSlots[tile]![(column & 255) * this.height + level]!]!;
+        const slots = this.tileSlots[column >> 8];
+        const numbers = this.tileNumbers[column >> 8];
+        // A column of the view is in one of its nine tiles.
+        if (slots === undefined || numbers === undefined) return 0;
+        return numbers[slots[(column & 255) * this.height + level]!]!;
     }
 
     /** A block's index in the view, or -1 for a position outside it. */
@@ -632,17 +691,17 @@ class PatchBuilder {
         private readonly chunkX: number,
         private readonly chunkZ: number,
         writes: number,
-        private readonly table: BlockTable
+        private readonly numbers: BlockTable
     ) {
         this.positions = new Uint32Array(writes);
         this.slots = new Uint16Array(writes);
-        this.slotsByNumber = new Uint16Array(writes === 0 ? 0 : table.blocks.length);
+        this.slotsByNumber = new Uint16Array(writes === 0 ? 0 : numbers.blocks.length);
     }
 
     public addWrite(position: number, number: number): void {
         let slot = this.slotsByNumber[number]!;
         if (slot === 0) {
-            slot = this.palette.push(this.table.blocks[number]!);
+            slot = this.palette.push(this.numbers.blocks[number]!);
             this.slotsByNumber[number] = slot;
         }
         this.positions[this.length] = position;

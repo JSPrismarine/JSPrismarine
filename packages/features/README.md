@@ -128,6 +128,10 @@ testing it, `scheduleFluidTick` for the spring and the geode, and `markForPostPr
 the faces `multiface_growth` places. When one is absent the feature does the visible part and
 skips the rest rather than failing.
 
+`bulk` is optional for another reason. A world that stores its blocks as numbers offers them there
+as they are, and the ore, which reads thousands of blocks in one chunk, reads and writes numbers
+through it. In a world without it the ore uses `getBlock` and `setBlock` and places the same blocks.
+
 `setBlock` takes an optional third argument. `{ postProcess: false }` is a write Java makes past
 `WorldGenRegion.setBlock`, which the ore feature does through `BulkSectionAccess`, so the world
 does not mark the position the block asks post-processing for: the block above soul sand or a

@@ -17,7 +17,7 @@ describe('BlockTable', () => {
         expect(table.numberOfBlock({ java: state('minecraft:oak_log', { axis: 'y' }) })).toBe(log);
         expect(table.numberOf(state('minecraft:oak_log', { axis: 'x' }))).not.toBe(log);
         expect(table.numberOf(state('minecraft:oak_stairs', { facing: 'east', half: 'top' }))).toBe(stairs);
-        expect(table.states[log]).toEqual(state('minecraft:oak_log', { axis: 'y' }));
+        expect(table.stateOf(log)).toEqual(state('minecraft:oak_log', { axis: 'y' }));
     });
 
     it('keeps air at 0 and tells it from the other two airs', () => {
@@ -42,12 +42,12 @@ describe('BlockTable', () => {
 
         expect(bedrock).not.toBe(java);
         expect(table.numberOfBedrock({ ...placed, states: { deprecated: 0, pillar_axis: 'y' } })).toBe(bedrock);
-        expect(table.numberOfBlock({ java: table.states[java]!, bedrock: placed })).toBe(bedrock);
-        expect(table.states[bedrock]).toEqual(table.states[java]);
+        expect(table.numberOfBlock({ java: table.stateOf(java), bedrock: placed })).toBe(bedrock);
+        expect(table.stateOf(bedrock)).toEqual(table.stateOf(java));
         expect(table.blocks[bedrock]?.bedrock).toBe(placed);
         // A block only Bedrock has keeps its own name.
         const own = table.numberOfBedrock({ name: 'example:only_here', states: {} });
-        expect(table.states[own]).toEqual(state('example:only_here'));
+        expect(table.stateOf(own)).toEqual(state('example:only_here'));
     });
 
     it('answers each heightmap as the oracle would, asking once a block', () => {

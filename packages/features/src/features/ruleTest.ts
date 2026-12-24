@@ -18,6 +18,12 @@ import { FeaturesErrors } from '@jsprismarine/errors/features';
  */
 export type RuleTest = (blocks: BlockOracle, state: BlockState, position: BlockPos, random: RandomSource) => boolean;
 
+/**
+ * What a {@link RuleTest} answers for a state wherever the state is, or undefined when the height
+ * decides. An answer can be remembered for the block.
+ */
+export type StateRuleTest = (blocks: BlockOracle, state: BlockState) => boolean | undefined;
+
 /** The ten types Java 26.3 registers in `rule_test`. */
 export type RuleTestTypeName =
     | 'always_true'
@@ -35,25 +41,10 @@ export type RuleTestTypeName =
 export const parseRuleTest = (source: unknown, path: string): RuleTest => {
     const raw = asObject(source, path);
     const type = predicateTypeNameOf(raw['predicate_type'], path);
+    const plain = parsePlainRuleTest(type, raw, path);
+    if (plain !== undefined) return plain;
+
     switch (type) {
-        case 'always_true':
-            return () => true;
-
-        case 'block_match': {
-            const block = normalizeIdentifier(raw['block'], `${path}.block`);
-            return (_blocks, state) => state.name === block;
-        }
-
-        case 'blockstate_match': {
-            const wanted = blockStateKey(parseBlockState(raw['block_state'], `${path}.block_state`));
-            return (_blocks, state) => blockStateKey(state) === wanted;
-        }
-
-        case 'tag_match': {
-            const tag = normalizeIdentifier(raw['tag'], `${path}.tag`);
-            return (blocks, state) => blocks.hasTag(state, tag);
-        }
-
         case 'random_block_match': {
             const block = normalizeIdentifier(raw['block'], `${path}.block`);
             const probability = asNumber(raw['probability'], `${path}.probability`);
@@ -96,10 +87,88 @@ export const parseRuleTest = (source: unknown, path: string): RuleTest => {
 const parseRuleList = (source: unknown, path: string): RuleTest[] =>
     asArray(source, path).map((entry, index) => parseRuleTest(entry, `${path}[${index}]`));
 
+/** Reads one of the four types that look at the state and at nothing else. */
+const parsePlainRuleTest = (
+    type: string,
+    raw: Record<string, unknown>,
+    path: string
+): ((blocks: BlockOracle, state: BlockState) => boolean) | undefined => {
+    switch (type) {
+        case 'always_true':
+            return () => true;
+
+        case 'block_match': {
+            const block = normalizeIdentifier(raw['block'], `${path}.block`);
+            return (_blocks, state) => state.name === block;
+        }
+
+        case 'blockstate_match': {
+            const wanted = blockStateKey(parseBlockState(raw['block_state'], `${path}.block_state`));
+            return (_blocks, state) => blockStateKey(state) === wanted;
+        }
+
+        case 'tag_match': {
+            const tag = normalizeIdentifier(raw['tag'], `${path}.tag`);
+            return (blocks, state) => blocks.hasTag(state, tag);
+        }
+
+        default:
+            return undefined;
+    }
+};
+
+/**
+ * Reads a `rule_test` document for what it says of a state alone. A document that draws gives
+ * nothing, because its draws have to be made every time it is asked.
+ */
+const parseStateRuleTest = (source: unknown, path: string): StateRuleTest | undefined => {
+    const raw = asObject(source, path);
+    const type = predicateTypeNameOf(raw['predicate_type'], path);
+    switch (type) {
+        case 'height_match':
+            return () => undefined;
+
+        case 'not': {
+            const inner = parseStateRuleTest(raw['rule'], `${path}.rule`);
+            if (inner === undefined) return undefined;
+            return (blocks, state) => {
+                const answer = inner(blocks, state);
+                return answer === undefined ? undefined : !answer;
+            };
+        }
+
+        case 'any_of':
+        case 'all_of': {
+            const rules: StateRuleTest[] = [];
+            for (const [index, entry] of asArray(raw['rules'], `${path}.rules`).entries()) {
+                const rule = parseStateRuleTest(entry, `${path}.rules[${index}]`);
+                if (rule === undefined) return undefined;
+                rules.push(rule);
+            }
+            // One rule that holds settles `any_of`, and one that fails settles `all_of`.
+            const settling = type === 'any_of';
+            return (blocks, state) => {
+                let answer: boolean | undefined = !settling;
+                for (const rule of rules) {
+                    const said = rule(blocks, state);
+                    if (said === settling) return settling;
+                    if (said === undefined) answer = undefined;
+                }
+                return answer;
+            };
+        }
+
+        default:
+            return parsePlainRuleTest(type, raw, path);
+    }
+};
+
 /** A rule test paired with the state to write when it holds, Java's `BlockReplacement`. */
 export interface BlockReplacement {
     /** What the block already there has to be. */
     readonly target: RuleTest;
+    /** What {@link target} says of a state alone. Left out for a target that draws. */
+    readonly targetState?: StateRuleTest;
     /** What to write in its place. */
     readonly state: BlockState;
 }
@@ -107,8 +176,10 @@ export interface BlockReplacement {
 /** Reads a `{"target": ..., "state": ...}` replacement. */
 export const parseBlockReplacement = (source: unknown, path: string): BlockReplacement => {
     const raw = asObject(source, path);
+    const targetState = parseStateRuleTest(raw['target'], `${path}.target`);
     return {
         target: parseRuleTest(raw['target'], `${path}.target`),
+        ...(targetState === undefined ? {} : { targetState }),
         state: parseBlockState(raw['state'], `${path}.state`)
     };
 };
