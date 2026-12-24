@@ -10,6 +10,7 @@ import {
     mixStafford13,
     positionalSeed,
     seedFromHashOf,
+    SILVER_RATIO_64,
     upgradeSeedTo128bit
 } from './randomSupport';
 import { Xoroshiro128PlusPlus, XoroshiroRandomSource } from './XoroshiroRandomSource';
@@ -346,6 +347,13 @@ class BigIntOracle {
     }
 }
 
+/** The first Gaussian a new source draws once it has given `longs` longs. */
+const gaussianAfter = (seed: bigint, longs: number): number => {
+    const fresh = XoroshiroRandomSource.fromSeed(seed);
+    for (let drawn = 0; drawn < longs; drawn++) fresh.nextLong();
+    return fresh.nextGaussian();
+};
+
 describe('the lane implementation against the BigInt oracle', () => {
     const seedCases: readonly (readonly [bigint, bigint])[] = [
         [0n, 0n],
@@ -426,8 +434,28 @@ describe('the lane implementation against the BigInt oracle', () => {
             for (let draw = 0; draw < 256; draw++) {
                 const bits = bitCounts[draw % bitCounts.length] ?? 0;
                 expect(actual.nextBits(bits)).toBe(oracle.nextHighBits(bits));
+                expect(actual.nextHigh()).toBe(oracle.nextHighBits(32));
             }
             expect(actual.nextLong()).toBe(oracle.nextLong());
+        }
+    });
+
+    it('reseeds to the stream a source built from the seed starts, with no Gaussian left over', () => {
+        const reseeded = new XoroshiroRandomSource(1n, 2n);
+        let seed = 0x5851f42d4c957f2dn;
+        const seeds = [0n, 1n, -1n, 2n ** 63n - 1n, -(2n ** 63n), SILVER_RATIO_64];
+        for (let index = 0; index < 500; index++) {
+            seed = asLong(seed * 6364136223846793005n + 1442695040888963407n);
+            seeds.push(seed);
+        }
+        for (const value of seeds) {
+            // An odd number of Gaussians leaves one cached, which a reseed has to drop.
+            reseeded.nextGaussian();
+            reseeded.setSeed(value);
+            const { seedLo, seedHi } = upgradeSeedTo128bit(value);
+            const oracle = new BigIntOracle(seedLo, seedHi);
+            expect([reseeded.nextLong(), reseeded.nextLong()]).toEqual([oracle.nextLong(), oracle.nextLong()]);
+            expect(reseeded.nextGaussian()).toBe(gaussianAfter(value, 2));
         }
     });
 

@@ -1689,70 +1689,6 @@ class EmptyWeightedStateProvider extends JSPrismarineRangeError {
     }
 }
 
-/**
- * A generation random source was saved that is neither of Java's two algorithms. This is a bug
- * in the code that built the source.
- */
-class UnsupportedRandomSource extends JSPrismarineTypeError {
-    public static get code(): 'FEATURES_UNSUPPORTED_RANDOM_SOURCE' {
-        return 'FEATURES_UNSUPPORTED_RANDOM_SOURCE';
-    }
-    public static get domain(): 'features' {
-        return 'features';
-    }
-    public static get template(): 'WorldgenRandom has an unsupported random source' {
-        return 'WorldgenRandom has an unsupported random source';
-    }
-    public static get docs(): 'https://jsprismarine.dev/errors/features#features-unsupported-random-source' {
-        return 'https://jsprismarine.dev/errors/features#features-unsupported-random-source';
-    }
-
-    public override readonly code = 'FEATURES_UNSUPPORTED_RANDOM_SOURCE';
-    public override readonly docs = 'https://jsprismarine.dev/errors/features#features-unsupported-random-source';
-    readonly #params: Readonly<Record<string, unknown>> = {};
-
-    public constructor(options?: ErrorOptions) {
-        super('WorldgenRandom has an unsupported random source', options);
-    }
-
-    /** The placeholder values the message was built from. */
-    public override get params() {
-        return this.#params;
-    }
-}
-
-/**
- * A saved world generation random state was written by the other algorithm, so it belongs to a
- * different world or the save is damaged.
- */
-class RandomStateAlgorithmMismatch extends JSPrismarineTypeError {
-    public static get code(): 'FEATURES_RANDOM_STATE_ALGORITHM_MISMATCH' {
-        return 'FEATURES_RANDOM_STATE_ALGORITHM_MISMATCH';
-    }
-    public static get domain(): 'features' {
-        return 'features';
-    }
-    public static get template(): 'WorldgenRandom state does not match its algorithm' {
-        return 'WorldgenRandom state does not match its algorithm';
-    }
-    public static get docs(): 'https://jsprismarine.dev/errors/features#features-random-state-algorithm-mismatch' {
-        return 'https://jsprismarine.dev/errors/features#features-random-state-algorithm-mismatch';
-    }
-
-    public override readonly code = 'FEATURES_RANDOM_STATE_ALGORITHM_MISMATCH';
-    public override readonly docs = 'https://jsprismarine.dev/errors/features#features-random-state-algorithm-mismatch';
-    readonly #params: Readonly<Record<string, unknown>> = {};
-
-    public constructor(options?: ErrorOptions) {
-        super('WorldgenRandom state does not match its algorithm', options);
-    }
-
-    /** The placeholder values the message was built from. */
-    public override get params() {
-        return this.#params;
-    }
-}
-
 /** The errors `@jsprismarine/features` throws. */
 export const FeaturesErrors = Object.freeze({
     BiasedToBottomMaxBelowMin,
@@ -1805,7 +1741,5 @@ export const FeaturesErrors = Object.freeze({
     WeightedListHasNoElements,
     EmptyWeightedListInt,
     WeightedSelectionPastEnd,
-    EmptyWeightedStateProvider,
-    UnsupportedRandomSource,
-    RandomStateAlgorithmMismatch
+    EmptyWeightedStateProvider
 });

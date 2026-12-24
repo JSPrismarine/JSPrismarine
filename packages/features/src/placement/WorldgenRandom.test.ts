@@ -1,3 +1,4 @@
+import { upgradeSeedTo128bit, Xoroshiro128PlusPlus } from '@jsprismarine/worldgen';
 import { describe, expect, it } from 'vitest';
 
 import { randomBetweenInclusive, randomWeighted, WorldgenRandom } from './WorldgenRandom';
@@ -49,6 +50,34 @@ describe('WorldgenRandom', () => {
         expect(worldgen.nextFloat()).not.toBe(legacy.nextFloat());
     });
 
+    it('draws what java.util.Random derives from the high bits of each output', () => {
+        // Java's formulas over the BigInt generator, one output a `next(bits)`.
+        const seed = -8_123_456_789_012_345n;
+        const { seedLo, seedHi } = upgradeSeedTo128bit(seed);
+        const generator = new Xoroshiro128PlusPlus(seedLo, seedHi);
+        const next = (bits: number): number =>
+            Number(BigInt.asIntN(32, BigInt.asUintN(64, generator.nextLong()) >> BigInt(64 - bits)));
+        const bounded = (bound: number): number => {
+            if ((bound & (bound - 1)) === 0) return Number((BigInt(bound) * BigInt(next(31))) >> 31n);
+            for (;;) {
+                const sample = next(31);
+                const value = sample % bound;
+                if (((sample - value + (bound - 1)) | 0) >= 0) return value;
+            }
+        };
+
+        const random = new WorldgenRandom(seed);
+        const bounds = [1, 2, 3, 7, 16, 100, 1 << 20, 1 << 30, 0x40000001, 0x7fffffff];
+        for (let draw = 0; draw < 5000; draw++) {
+            const bound = bounds[draw % bounds.length] ?? 1;
+            expect(random.nextIntBounded(bound)).toBe(bounded(bound));
+            expect(random.nextInt()).toBe(next(32));
+            expect(random.nextFloat()).toBe(Math.fround(next(24) * Math.fround(5.9604645e-8)));
+            expect(random.nextDouble()).toBe((next(26) * 2 ** 27 + next(27)) * 1.110223e-16);
+            expect(random.nextBoolean()).toBe(next(1) !== 0);
+        }
+    });
+
     it('reseeds rather than continuing the stream', () => {
         const random = new WorldgenRandom(5n);
         const first = random.nextInt();
@@ -67,6 +96,27 @@ describe('WorldgenRandom', () => {
         restored.restoreState(state);
 
         expect([restored.nextGaussian(), restored.nextLong().toString()]).toEqual(expected);
+    });
+
+    it('keeps the cached Gaussian across a reseed, as Java does', () => {
+        const random = new WorldgenRandom(77n);
+        const reference = new WorldgenRandom(77n);
+        reference.nextGaussian();
+        const cached = reference.nextGaussian();
+
+        random.nextGaussian();
+        random.setSeed(5n);
+
+        expect(random.nextGaussian()).toBe(cached);
+        expect(random.nextInt()).toBe(new WorldgenRandom(5n).nextInt());
+    });
+
+    it('leaves the stream as it was when a state is refused', () => {
+        const random = new WorldgenRandom(1234n);
+        const state = random.saveState();
+
+        expect(() => random.restoreState({ ...state, gaussian: { version: 2 } })).toThrow(TypeError);
+        expect(random.saveState()).toEqual(state);
     });
 
     it('does not restore a state from another backing algorithm', () => {
