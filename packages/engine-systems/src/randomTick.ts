@@ -294,8 +294,8 @@ export const runRandomTicks = (
     to: number = sections.length
 ): number => {
     if (tickSpeed <= 0) return 0;
-    const { corners, words, slots } =
-        sections instanceof RandomTickSections ? sections : RandomTickSections.of(sections);
+    const listed = sections instanceof RandomTickSections ? sections : RandomTickSections.of(sections);
+    const { corners, words, slots } = listed;
     let ticked = 0;
     for (let section = from; section < to; section++) {
         const mask = words[section];
@@ -315,7 +315,9 @@ export const runRandomTicks = (
             // Keep hosts' native palette filter so non-ticking blocks skip block conversion.
             const takesTick = mask !== undefined || world.isRandomlyTicking?.(at);
             if (takesTick === false) continue;
-            const block = world.getBlock(at);
+            const block =
+                (mask === undefined ? undefined : world.getRandomlyTickedBlock?.(at, listed, section)) ??
+                world.getBlock(at);
             if (takesTick === undefined && !isRandomlyTicking(block)) continue;
 
             ticked++;

@@ -252,6 +252,41 @@ describe('runRandomTicks', () => {
         expect(masked.ticked.length).toBeGreaterThan(100);
     });
 
+    it('reads a marked block by its section in the list where the host can', () => {
+        const world = createTestWorld();
+        const corners = [0, 16, 32, 48].map((y) => ({ x: 0, y, z: 0 }));
+        const lit = new BlockRandomPositions(5);
+        for (const corner of corners)
+            for (let placed = 0; placed < 1500; placed++)
+                world.place(lit.next(corner.x, corner.y, corner.z), block('minecraft:lava'));
+        const { sections } = maskedSections(world, corners.slice(1));
+        // One section the host keeps no mask for, whose blocks it is asked for by position.
+        sections.splice(0, 0, RandomTickSections.of(corners.slice(0, 1)));
+        const listed: number[] = [];
+        const positioned: number[] = [];
+        const host: WorldAccess = {
+            ...world,
+            getBlock(at) {
+                positioned.push(at.y >> 4);
+                return world.getBlock(at);
+            },
+            getRandomlyTickedBlock(at, from, section) {
+                expect(from).toBe(sections);
+                expect(at.y >> 4).toBe(section);
+                listed.push(section);
+                return world.getBlock(at);
+            }
+        };
+
+        const positions = new BlockRandomPositions();
+        let ticked = 0;
+        for (let pass = 0; pass < 50; pass++) ticked += runRandomTicks(host, positions, sections, () => {}, 3, 0, 3);
+
+        expect(new Set(listed)).toEqual(new Set([1, 2]));
+        expect(new Set(positioned)).toEqual(new Set([0]));
+        expect(ticked).toBeGreaterThan(listed.length);
+    });
+
     it('lets what a random tick writes decide what the draws after it land on', () => {
         const world = createTestWorld();
         const corner = { x: 0, y: 0, z: 0 };

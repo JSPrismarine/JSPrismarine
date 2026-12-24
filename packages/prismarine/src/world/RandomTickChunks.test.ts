@@ -233,14 +233,16 @@ describe('RandomTickChunkList', () => {
             const listed = list.update(simulated, systems);
             listedChunks += listed.length;
             expect(randomTickRows(listed)).toEqual(plainRows(simulated, unlit));
-            const masks = simulated
+            const ticking = simulated
                 .filter((other) => !unlit.has(other.getX()))
-                .flatMap((other) =>
-                    Array.from(other.getSubChunkEntries(), ([, section]) => section.getRandomTickMask())
-                )
-                .filter((mask) => mask !== undefined);
-            expect(listed.sections.slots).toEqual(masks.map(({ slot }) => slot));
-            expect(listed.sections.words.every((words, at) => words === masks[at]!.words)).toBe(true);
+                .flatMap((other) => Array.from(other.getSubChunkEntries(), ([, section]) => section))
+                .filter((section) => section.getRandomTickMask() !== undefined);
+            const { words, slots } = listed.sections;
+            expect(slots).toEqual(ticking.map((section) => section.getRandomTickMask()?.slot));
+            for (const [at, section] of ticking.entries()) {
+                expect(words[at]).toBe(section.getRandomTickMask()?.words);
+                expect(list.subChunkOf(listed.sections, at)).toBe(section);
+            }
         }
 
         // Most steps leave most chunks where they are in the list.

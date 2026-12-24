@@ -8,6 +8,8 @@
 
 import type { BlockStateValue } from '@jsprismarine/blocks';
 
+import type { RandomTickSections } from './randomTick';
+
 export type { BlockStateValue };
 
 /** A block position in world coordinates, with integer components. */
@@ -165,6 +167,16 @@ export interface WorldAccess {
      * Hosts that translate state names for engine behavior can answer from their native state.
      */
     isRandomlyTicking?(at: BlockPosition): boolean;
+    /**
+     * {@link getBlock} for a random tick that landed on a block a `RandomTickMask` marks. A host
+     * that keeps its list of sections from one tick to the next can keep where each one's blocks
+     * are beside it, and find the block by the section's place in the list.
+     *
+     * @param at - The block's position.
+     * @param sections - The list the driver was given, which need not be the one the host keeps.
+     * @param section - The position of the block's section in that list.
+     */
+    getRandomlyTickedBlock?(at: BlockPosition, sections: RandomTickSections, section: number): BlockRef;
     /**
      * Replace the block at one position.
      *
