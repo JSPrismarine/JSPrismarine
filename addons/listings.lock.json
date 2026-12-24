@@ -136,6 +136,11 @@
                 "license": "(MIT OR MPL-2.0)",
                 "tags": [],
                 "authors": [],
+                "readme": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.1.0.md",
+                    "sha256": "a6724af579f27756f24de45c15d14a3be002c8faeb9e0ce653fb1e3ff6ce8c22"
+                },
+                "screenshots": [],
                 "commands": [
                     {
                         "name": "jsp:mv",
@@ -178,12 +183,7 @@
                             }
                         ]
                     }
-                ],
-                "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.1.0.md",
-                    "sha256": "a6724af579f27756f24de45c15d14a3be002c8faeb9e0ce653fb1e3ff6ce8c22"
-                },
-                "screenshots": []
+                ]
             },
             "versions": [
                 {
