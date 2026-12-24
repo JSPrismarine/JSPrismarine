@@ -233,17 +233,20 @@ jobs:
             - name: 🌙 Publish nightly release
               if: ${{ steps.release_cadence.outputs.publish == 'true' }}
               run: |
+                  # The macOS .app bundle only exists when the darwin build ran on macOS; on
+                  # Linux the darwin executable is cross-compiled without its .app bundle.
+                  files=(dist/prismarine-* dist/highlights.md)
+                  if compgen -G 'dist/JSPrismarine-*.app.zip' > /dev/null; then
+                      files+=(dist/JSPrismarine-*.app.zip dist/JSPrismarine-*.app.zip.sig)
+                  fi
                   tag="jsprismarine@${BUILD_VERSION}"
                   title="JSPrismarine ${BUILD_VERSION}"
                   if gh release view "$tag" >/dev/null 2>&1; then
                       gh release edit "$tag" --title "$title" --notes-file dist/highlights.md --prerelease
-                      gh release upload "$tag" dist/prismarine-* dist/JSPrismarine-*.app.zip dist/JSPrismarine-*.app.zip.sig dist/highlights.md --clobber
+                      gh release upload "$tag" "${files[@]}" --clobber
                   else
                       gh release create "$tag" \
-                          dist/prismarine-* \
-                          dist/JSPrismarine-*.app.zip \
-                          dist/JSPrismarine-*.app.zip.sig \
-                          dist/highlights.md \
+                          "${files[@]}" \
                           --target "$GITHUB_SHA" \
                           --title "$title" \
                           --prerelease \

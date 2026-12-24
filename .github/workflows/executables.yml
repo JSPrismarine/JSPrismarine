@@ -84,8 +84,11 @@ jobs:
         strategy:
             matrix:
                 target: ${{ fromJSON(inputs.targets) }}
-        # `--aot` compiles only for the platform it runs on, so every target runs on a runner of
-        # its own. A musl target compiles in an Alpine container on the runner of its architecture.
+        # `--aot --target` cross-compiles, so Linux targets run on Linux runners and musl targets
+        # compile in an Alpine container on the runner of their architecture. The darwin executable
+        # also cross-compiles on Linux: Bun's `--target` produces the darwin binary from any host.
+        # Only the .app bundle needs macOS tools (codesign, sips, iconutil, ditto), so packaging
+        # is skipped on Linux runners.
         # Blacksmith equivalents: blacksmith-2vcpu-ubuntu-2404, blacksmith-6vcpu-macos-latest and
         # blacksmith-2vcpu-windows-2025.
         runs-on: >-
@@ -94,7 +97,7 @@ jobs:
                 "bun-linux-arm64": "ubuntu-24.04-arm",
                 "bun-linux-x64-musl": "ubuntu-latest",
                 "bun-linux-arm64-musl": "ubuntu-24.04-arm",
-                "bun-darwin-arm64": "macos-latest",
+                "bun-darwin-arm64": "ubuntu-latest",
                 "bun-windows-x64": "windows-latest"
             }')[matrix.target] }}
         env:
@@ -183,7 +186,10 @@ jobs:
                   output="dist/prismarine-${BUILD_TARGET#bun-}"
                   node .github/scripts/build-aot.mjs "$BUILD_TARGET" "$output"
                   node .github/scripts/smoke-executable.mjs "$BUILD_TARGET" "$output"
-                  if [[ "$BUILD_TARGET" == bun-darwin-* ]]; then
+                  # package-macos-app.mjs runs codesign, sips, iconutil, ditto and clang against
+                  # Apple frameworks, so it only works on a macOS runner. On Linux the darwin
+                  # executable is cross-compiled without its .app bundle.
+                  if [[ "$BUILD_TARGET" == bun-darwin-* && "$RUNNER_OS" == "macOS" ]]; then
                       node .github/scripts/package-macos-app.mjs "$output" "${BUILD_TARGET##*-}"
                   fi
 

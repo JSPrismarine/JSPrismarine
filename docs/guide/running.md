@@ -32,7 +32,7 @@ nightly builds of `master`.
 | Linux, x64 | `prismarine-linux-x64` |
 | Linux, ARM64 | `prismarine-linux-arm64` |
 | Linux with musl (Alpine), x64 or ARM64 | `prismarine-linux-x64-musl`, `prismarine-linux-arm64-musl` |
-| macOS, Apple silicon | `prismarine-darwin-arm64`, or the app in `JSPrismarine-arm64.app.zip` |
+| macOS, Apple silicon | `prismarine-darwin-arm64` |
 | Windows, x64 | `prismarine-windows-x64.exe` |
 
 Nightly pre-releases are built for fewer platforms: Linux x64, macOS on Apple silicon and Windows
@@ -52,10 +52,7 @@ chmod +x prismarine-linux-x64
 .\prismarine-windows-x64.exe
 ```
 
-The macOS builds are signed ad hoc, not notarized by Apple, so macOS refuses to open one a browser
-downloaded. Clear the download flag once with `xattr -d com.apple.quarantine prismarine-darwin-arm64`
-(or the app's name), or Control-click the app and choose **Open**. On Windows, SmartScreen may warn
-about an unrecognized app; choose **More info**, then **Run anyway**.
+The macOS executable is cross-compiled on Linux and is not code-signed, so macOS refuses to open one a browser downloaded. Clear the download flag once with `xattr -d com.apple.quarantine prismarine-darwin-arm64` before opening it. On Windows, SmartScreen may warn about an unrecognized app; choose **More info**, then **Run anyway**.
 
 The first start needs a network connection and takes a minute. The server unpacks the data it
 carries (Mojang's Java Edition world generation data and this project's packs) into
