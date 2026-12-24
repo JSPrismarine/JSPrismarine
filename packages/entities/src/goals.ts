@@ -250,7 +250,8 @@ export class GoalScheduler {
     }
 
     private usesDisabledFlag(slot: GoalSlot): boolean {
-        return slot.flagIndices.some((index) => this.disabled[index] === true);
+        for (const index of slot.flagIndices) if (this.disabled[index] === true) return true;
+        return false;
     }
 
     private canTakeFlags(slot: GoalSlot): boolean {

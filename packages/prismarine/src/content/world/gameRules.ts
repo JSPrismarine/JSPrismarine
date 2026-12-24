@@ -9,6 +9,7 @@
  */
 import { gameRule } from '@jsprismarine/commands';
 import { JAVA_GAME_RULES } from '@jsprismarine/commands/gamerules';
+import type { GameRule } from '@jsprismarine/commands/gamerules';
 
 import type { ContentLevelFacts } from './adapter';
 import { PrismarineContentErrors } from '@jsprismarine/errors/prismarine/content';
@@ -125,6 +126,9 @@ export const fireSpreadRadius = (value: boolean | number | undefined): number =>
     return value === false ? 0 : DEFAULT_FIRE_SPREAD_RADIUS;
 };
 
+/** The spellings of each rule asked about so far. Several rules are read on every tick. */
+const spellingsOf = new Map<GameRule, readonly string[]>();
+
 /**
  * Every spelling one game rule might be stored under, the 1.21.11 id first.
  *
@@ -139,7 +143,12 @@ export const fireSpreadRadius = (value: boolean | number | undefined): number =>
 export const gameRuleSpellings = (name: string): readonly string[] => {
     const rule = gameRule(name);
     if (rule === undefined) return [name];
-    return [rule.name, ...rule.legacyNames, ...(rule.bedrockName === undefined ? [] : [rule.bedrockName])];
+    let spellings = spellingsOf.get(rule);
+    if (spellings === undefined) {
+        spellings = [rule.name, ...rule.legacyNames, ...(rule.bedrockName === undefined ? [] : [rule.bedrockName])];
+        spellingsOf.set(rule, spellings);
+    }
+    return spellings;
 };
 
 /**
