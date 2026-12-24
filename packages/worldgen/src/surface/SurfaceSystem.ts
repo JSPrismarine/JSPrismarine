@@ -15,7 +15,7 @@ import { compileMaterialRuleProgram, MaterialRuleInterpreter } from './MaterialR
 import type { MaterialRuleProgram } from './MaterialRuleProgram';
 import { NativeSurfacePass } from './nativeSurface';
 import { NativeSurfaceLayout } from '@jsprismarine/native-worldgen';
-import type { SurfaceChunk } from './SurfaceChunk';
+import type { SurfaceBlocks, SurfaceChunk } from './SurfaceChunk';
 import type { WorldGenerationContext } from './VerticalAnchor';
 import { createWorldGenerationContext } from './VerticalAnchor';
 
@@ -253,20 +253,30 @@ export class SurfaceSystem {
         });
         const program = compileMaterialRuleProgram(options.rule);
         const rule = new MaterialRuleInterpreter(program, context);
-        const column = new Array<string>(chunk.maxY - chunk.minY + 1);
+        const heights = surfaceHeightsOf(chunk);
         // The pass and `topMaterial` look biomes up in these columns alone, so the table holds them first.
         options.biomeColumns?.columnsAround(chunk.chunkX, chunk.chunkZ);
 
         const native = this.nativePass(options, program, context);
+        const blocks = native === undefined ? undefined : chunk.blocks?.();
         let handedBack: number | undefined;
-        if (native !== undefined && options.biomeColumns !== undefined) {
-            handedBack = this.buildSurfaceNatively(options, native, options.biomeColumns, context, rule, column);
+        if (native !== undefined && blocks !== undefined && options.biomeColumns !== undefined) {
+            handedBack = this.buildSurfaceNatively(
+                options,
+                native,
+                blocks,
+                options.biomeColumns,
+                context,
+                rule,
+                heights
+            );
         } else {
+            const column = new Array<string>(chunk.maxY - chunk.minY + 1);
             for (let localX = 0; localX < CHUNK_SIZE; localX++) {
                 for (let localZ = 0; localZ < CHUNK_SIZE; localZ++) {
                     const blockX = minBlockX + localX;
                     const blockZ = minBlockZ + localZ;
-                    const startingHeight = chunk.surfaceHeight(localX, localZ) + 1;
+                    const startingHeight = heights[localX * CHUNK_SIZE + localZ]! + 1;
                     const surfaceBiome = options.biomeAt(blockX, startingHeight, blockZ);
                     if (surfaceBiome === ERODED_BADLANDS) {
                         this.erodedBadlandsExtension(chunk, blockX, blockZ, startingHeight);
@@ -275,8 +285,8 @@ export class SurfaceSystem {
                     context.updateXZ(
                         blockX,
                         blockZ,
-                        this.surfaceGradientX(chunk, localX, localZ),
-                        this.surfaceGradientZ(chunk, localX, localZ)
+                        surfaceGradientX(heights, localX, localZ),
+                        surfaceGradientZ(heights, localX, localZ)
                     );
                     this.buildColumn(chunk, context, rule, column, blockX, blockZ, startingHeight);
 
@@ -302,8 +312,8 @@ export class SurfaceSystem {
                 context.updateXZ(
                     blockX,
                     blockZ,
-                    this.surfaceGradientX(chunk, localX, localZ),
-                    this.surfaceGradientZ(chunk, localX, localZ)
+                    surfaceGradientX(heights, localX, localZ),
+                    surfaceGradientZ(heights, localX, localZ)
                 );
                 // Java passes `Integer.MIN_VALUE` for "nothing above"; this pass spells the
                 // same sentinel `-Infinity`, which is what the `water` condition tests for.
@@ -337,102 +347,91 @@ export class SurfaceSystem {
     }
 
     /**
-     * The pass over a whole chunk in the native library: each column's badlands pillars, records
-     * and categories first, then one call for every column, then the blocks it hands back run on
-     * the interpreter and the frozen ocean icebergs. Each column reads and writes only itself, so
-     * the order across columns does not change a block.
+     * The pass over a whole chunk in the native library: each column's badlands pillar and record
+     * first, then one call that writes every column into the chunk's own blocks, then the blocks it
+     * hands back and the frozen ocean icebergs. Each column reads and writes only itself, so the
+     * order across columns does not change a block.
      */
     private buildSurfaceNatively(
         options: BuildSurfaceOptions,
         native: NativeSurfacePass,
+        blocks: SurfaceBlocks,
         biomeColumns: BiomeColumns,
         context: MaterialRuleContext,
         rule: MaterialRuleInterpreter,
-        column: string[]
+        heights: Int32Array
     ): number {
         const chunk = options.chunk;
         const minBlockX = chunk.chunkX * CHUNK_SIZE;
         const minBlockZ = chunk.chunkZ * CHUNK_SIZE;
         const height = chunk.maxY - chunk.minY + 1;
-        const records = native.columnRecords();
-        const blocks = native.blockCategories(height);
+        const records = native.columns;
         const surfaceBiomes = new Array<string>(CHUNK_SIZE * CHUNK_SIZE);
-        const minSurfaceLevels = new Float64Array(CHUNK_SIZE * CHUNK_SIZE);
         const fields = NativeSurfaceLayout.columnFields;
-        // Which blocks hold the solid placeholder, for the settings where an unmatched rule
-        // leaves air; the C reports only that it changed nothing.
-        const placeholders = this.placesSolid ? new Uint8Array(CHUNK_SIZE * CHUNK_SIZE * height) : undefined;
 
+        let topY = chunk.minY;
         for (let localX = 0; localX < CHUNK_SIZE; localX++) {
             for (let localZ = 0; localZ < CHUNK_SIZE; localZ++) {
                 const index = localX * CHUNK_SIZE + localZ;
                 const blockX = minBlockX + localX;
                 const blockZ = minBlockZ + localZ;
-                const startingHeight = chunk.surfaceHeight(localX, localZ) + 1;
+                const startingHeight = heights[index]! + 1;
+                topY = Math.max(topY, startingHeight);
                 const surfaceBiome = options.biomeAt(blockX, startingHeight, blockZ);
                 surfaceBiomes[index] = surfaceBiome;
                 if (surfaceBiome === ERODED_BADLANDS) {
-                    this.erodedBadlandsExtension(chunk, blockX, blockZ, startingHeight);
+                    topY = Math.max(topY, this.erodedBadlandsExtension(chunk, blockX, blockZ, startingHeight));
                 }
-                const gradientX = this.surfaceGradientX(chunk, localX, localZ);
-                const gradientZ = this.surfaceGradientZ(chunk, localX, localZ);
+                const gradientX = surfaceGradientX(heights, localX, localZ);
+                const gradientZ = surfaceGradientZ(heights, localX, localZ);
                 context.updateXZ(blockX, blockZ, gradientX, gradientZ);
-                const minSurfaceLevel = context.getMinSurfaceLevel();
-                minSurfaceLevels[index] = minSurfaceLevel;
                 const record = index * fields;
                 records[record] = startingHeight;
                 records[record + 1] = context.surfaceDepth;
                 records[record + 2] = gradientX;
                 records[record + 3] = gradientZ;
-                records[record + 4] = minSurfaceLevel;
+                records[record + 4] = context.getMinSurfaceLevel();
                 records[record + 5] = context.getSurfaceSecondary();
-
-                if (chunk.readColumn !== undefined) chunk.readColumn(localX, localZ, column);
-                else
-                    for (let y = chunk.minY; y <= chunk.maxY; y++)
-                        column[y - chunk.minY] = chunk.getBlock(blockX, y, blockZ);
-                const base = index * height;
-                for (let y = 0; y < height; y++) blocks[base + y] = NativeSurfacePass.categoryOf(column[y]!);
-                if (placeholders !== undefined) {
-                    for (let y = 0; y < height; y++) placeholders[base + y] = column[y] === this.defaultBlock ? 1 : 0;
-                }
             }
         }
 
-        let topY = chunk.minY;
-        for (let index = 0; index < CHUNK_SIZE * CHUNK_SIZE; index++) {
-            topY = Math.max(topY, records[index * fields]!);
-        }
-        const result = native.run(
+        const handed = native.run(
             chunk.chunkX,
             chunk.chunkZ,
             chunk.minY,
             height,
             topY,
+            blocks,
             biomeColumns,
             context.sampleContext
         );
-        const { states, names } = result;
-        for (let index = 0; index < CHUNK_SIZE * CHUNK_SIZE; index++) {
-            const blockX = minBlockX + (index >> 4);
-            const blockZ = minBlockZ + (index & 15);
-            const base = index * height;
-            for (let y = 0; y < height; y++) {
-                const state = states[base + y]!;
-                if (state >= 0) chunk.setBlock(blockX, chunk.minY + y, blockZ, names[state]!);
-                else if (state === NativeSurfaceLayout.unchanged && placeholders?.[base + y] === 1) {
-                    chunk.setBlock(blockX, chunk.minY + y, blockZ, AIR);
-                }
+        const handedFields = NativeSurfaceLayout.handedFields;
+        const handedRecords = handed.records;
+
+        // The writes that change more than a slot, which the chunk makes itself.
+        let fallbackCount = 0;
+        for (let entry = 0; entry < handed.count; entry++) {
+            const block = handedRecords[entry * handedFields]!;
+            const state = handedRecords[entry * handedFields + 1]!;
+            if (state === NativeSurfaceLayout.fallback) {
+                fallbackCount++;
+                continue;
             }
+            const index = Math.floor(block / height);
+            chunk.setBlock(
+                minBlockX + (index >> 4),
+                chunk.minY + (block % height),
+                minBlockZ + (index & 15),
+                handed.names[state]!
+            );
         }
 
         // The blocks that reached a condition only the TypeScript answers, with their counters.
-        const fallbacks = result.fallbacks;
-        const fallbackFields = NativeSurfaceLayout.fallbackFields;
         let lastColumn = -1;
-        for (let entry = 0; entry < result.fallbackCount; entry++) {
-            const at = entry * fallbackFields;
-            const block = fallbacks[at]!;
+        for (let entry = 0; entry < handed.count; entry++) {
+            const at = entry * handedFields;
+            if (handedRecords[at + 1] !== NativeSurfaceLayout.fallback) continue;
+            const block = handedRecords[at]!;
             const index = Math.floor(block / height);
             const localX = index >> 4;
             const localZ = index & 15;
@@ -443,38 +442,48 @@ export class SurfaceSystem {
                 context.updateXZ(
                     blockX,
                     blockZ,
-                    this.surfaceGradientX(chunk, localX, localZ),
-                    this.surfaceGradientZ(chunk, localX, localZ)
+                    surfaceGradientX(heights, localX, localZ),
+                    surfaceGradientZ(heights, localX, localZ)
                 );
                 lastColumn = index;
             }
-            const waterHeight = fallbacks[at + 3]!;
+            const waterHeight = handedRecords[at + 4]!;
             context.updateY(
-                fallbacks[at + 1]!,
-                fallbacks[at + 2]!,
+                handedRecords[at + 2]!,
+                handedRecords[at + 3]!,
                 waterHeight === NativeSurfaceLayout.noWater ? Number.NEGATIVE_INFINITY : waterHeight,
                 blockY
             );
-            const state = rule.run(blockX, blockY, blockZ);
-            if (state !== undefined) chunk.setBlock(blockX, blockY, blockZ, state);
-            else if (placeholders?.[block] === 1) chunk.setBlock(blockX, blockY, blockZ, AIR);
+            this.placeRule(chunk, rule, blockX, blockY, blockZ, chunk.getBlock(blockX, blockY, blockZ));
         }
 
         for (let index = 0; index < CHUNK_SIZE * CHUNK_SIZE; index++) {
             const surfaceBiome = surfaceBiomes[index]!;
             if (!FROZEN_OCEANS.has(surfaceBiome)) continue;
-            const localX = index >> 4;
-            const localZ = index & 15;
             this.frozenOceanExtension(
                 chunk,
                 options.biomeClimate(surfaceBiome),
-                minSurfaceLevels[index]!,
-                minBlockX + localX,
-                minBlockZ + localZ,
-                chunk.surfaceHeight(localX, localZ) + 1
+                records[index * fields + 4]!,
+                minBlockX + (index >> 4),
+                minBlockZ + (index & 15),
+                heights[index]! + 1
             );
         }
-        return result.fallbackCount;
+        return fallbackCount;
+    }
+
+    /** Runs the rule on the block the context stands on, which holds `old`, and writes what it places. */
+    private placeRule(
+        chunk: SurfaceChunk,
+        rule: MaterialRuleInterpreter,
+        x: number,
+        y: number,
+        z: number,
+        old: string
+    ): void {
+        const state = rule.run(x, y, z);
+        if (state !== undefined) chunk.setBlock(x, y, z, state);
+        else if (this.placesSolid && old === this.defaultBlock) chunk.setBlock(x, y, z, AIR);
     }
 
     private buildColumn(
@@ -528,47 +537,35 @@ export class SurfaceSystem {
 
             stoneAboveDepth++;
             context.updateY(stoneAboveDepth, y - nextCeilingStoneY + 1, waterHeight, y);
-            if (y >= chunk.minY && y <= chunk.maxY) {
-                const state = rule.run(blockX, y, blockZ);
-                if (state !== undefined) chunk.setBlock(blockX, y, blockZ, state);
-                else if (this.placesSolid && old === this.defaultBlock) chunk.setBlock(blockX, y, blockZ, AIR);
-            }
+            if (y >= chunk.minY && y <= chunk.maxY) this.placeRule(chunk, rule, blockX, y, blockZ, old);
         }
     }
 
-    private surfaceGradientX(chunk: SurfaceChunk, localX: number, localZ: number): number {
-        return (
-            chunk.surfaceHeight(Math.min(localX + 1, 15), localZ) - chunk.surfaceHeight(Math.max(localX - 1, 0), localZ)
-        );
-    }
-
-    private surfaceGradientZ(chunk: SurfaceChunk, localX: number, localZ: number): number {
-        return (
-            chunk.surfaceHeight(localX, Math.min(localZ + 1, 15)) - chunk.surfaceHeight(localX, Math.max(localZ - 1, 0))
-        );
-    }
-
-    /** Grows the stone pillars that stand above an eroded badlands column. */
-    private erodedBadlandsExtension(chunk: SurfaceChunk, blockX: number, blockZ: number, height: number): void {
+    /**
+     * Grows the stone pillar that stands above an eroded badlands column.
+     * @returns The y of its top, or `height` where none grows.
+     */
+    private erodedBadlandsExtension(chunk: SurfaceChunk, blockX: number, blockZ: number, height: number): number {
         const pillarBuffer = Math.min(
             Math.abs(this.badlandsSurfaceNoise.get3(blockX, 0, blockZ) * 8.25),
             f32(this.badlandsPillarNoise.get3(blockX * 0.2, 0, blockZ * 0.2) * 15)
         );
-        if (pillarBuffer <= 0) return;
+        if (pillarBuffer <= 0) return height;
 
         const pillarFloor = Math.abs(this.badlandsPillarRoofNoise.get3(blockX * 0.75, 0, blockZ * 0.75) * 1.5);
         const extensionTop = 64 + Math.min(pillarBuffer * pillarBuffer * 2.5, Math.ceil(pillarFloor * 50) + 24);
         const startY = floor(extensionTop);
-        if (height > startY) return;
+        if (height > startY) return height;
 
         for (let y = startY; y >= chunk.minY; y--) {
             const old = chunk.getBlock(blockX, y, blockZ);
             if (old === this.defaultBlock) break;
-            if (old === WATER) return;
+            if (old === WATER) return height;
         }
         for (let y = startY; y >= chunk.minY && chunk.getBlock(blockX, y, blockZ) === AIR; y--) {
             chunk.setBlock(blockX, y, blockZ, this.defaultBlock);
         }
+        return startY;
     }
 
     /** Grows the packed ice and snow of a frozen ocean iceberg. */
@@ -616,6 +613,21 @@ export class SurfaceSystem {
         }
     }
 }
+
+/** The frozen surface height of every column, x-major. */
+const surfaceHeightsOf = (chunk: SurfaceChunk): Int32Array => {
+    const heights = new Int32Array(CHUNK_SIZE * CHUNK_SIZE);
+    for (let index = 0; index < heights.length; index++) heights[index] = chunk.surfaceHeight(index >> 4, index & 15);
+    return heights;
+};
+
+/** How much the terrain rises across a column in x, its own chunk's columns deciding at the edge. */
+const surfaceGradientX = (heights: Int32Array, localX: number, localZ: number): number =>
+    heights[Math.min(localX + 1, 15) * CHUNK_SIZE + localZ]! - heights[Math.max(localX - 1, 0) * CHUNK_SIZE + localZ]!;
+
+/** How much the terrain rises across a column in z, its own chunk's columns deciding at the edge. */
+const surfaceGradientZ = (heights: Int32Array, localX: number, localZ: number): number =>
+    heights[localX * CHUNK_SIZE + Math.min(localZ + 1, 15)]! - heights[localX * CHUNK_SIZE + Math.max(localZ - 1, 0)]!;
 
 /** Whether a block state is one of the two fluids the terrain pass can leave in a column. */
 const isFluid = (state: string): boolean => state === WATER || state === 'minecraft:lava';

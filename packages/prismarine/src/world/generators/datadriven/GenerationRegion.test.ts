@@ -1109,6 +1109,78 @@ describe('terrain name writer', () => {
         expect(built.centerBlockEntities()).toEqual([]);
     });
 
+    describe('the storage it lends the native surface pass', () => {
+        it('leaves what a write of each block leaves where a slot replaces a solid block', () => {
+            const each = terrainTile(0, 0);
+            const lent = terrainTile(0, 0);
+            for (const built of [each, lent]) {
+                for (let y = -62; y <= -58; y++) built.writeName(1, y, 2, 'minecraft:stone');
+            }
+            each.surfaceChunk().setBlock(1, -60, 2, 'minecraft:dirt');
+            each.surfaceChunk().setBlock(1, -58, 2, 'minecraft:grass_block');
+
+            const blocks = lent.surfaceChunk().blocks?.();
+            expect(blocks?.states()).toEqual(['minecraft:air', 'minecraft:stone']);
+            for (const [y, state] of [
+                [-60, 'minecraft:dirt'],
+                [-58, 'minecraft:grass_block']
+            ] as const) {
+                expect(blocks?.slotOf(state)).toBeUndefined();
+                blocks?.addState(state);
+                blocks?.slots.set([blocks.slotOf(state)!], (1 * 16 + 2) * 384 + y + 64);
+            }
+
+            expect(lent.stateAt(1, -60, 2).name).toBe('minecraft:dirt');
+            expect(lent.centerBlockSlots()).toEqual(each.centerBlockSlots());
+        });
+
+        it('keeps the writes that move a column top or tick a fluid', () => {
+            const blocks = terrainTile(0, 0).surfaceChunk().blocks?.();
+            const kept = ['minecraft:sand', 'minecraft:air', 'minecraft:cave_air', 'minecraft:water', 'minecraft:lava'];
+            expect(kept.map((state) => blocks?.replacesSolid(state))).toEqual([true, false, false, false, false]);
+        });
+
+        it.each<[string, () => GenerationRegion]>([
+            ['a view wider than its chunk', () => region()],
+            [
+                'tracked writes',
+                () => {
+                    const built = terrainTile(0, 0);
+                    built.beginWriteTracking();
+                    return built;
+                }
+            ],
+            [
+                'a block entity',
+                () => {
+                    const built = terrainTile(0, 0);
+                    const position = { x: 0, y: -61, z: 0 };
+                    built.featureWorld().setBlock(position, { name: 'minecraft:chest', properties: {} });
+                    built.featureWorld().setBlockEntity?.(position, { id: 'minecraft:chest' });
+                    return built;
+                }
+            ],
+            [
+                'a heightmap',
+                () => {
+                    const built = terrainTile(0, 0);
+                    built.featureWorld().getHeight('OCEAN_FLOOR', 0, 0);
+                    return built;
+                }
+            ],
+            [
+                'a second kind of air',
+                () => {
+                    const built = terrainTile(0, 0);
+                    built.writeName(0, -61, 0, CAVE_AIR);
+                    return built;
+                }
+            ]
+        ])('lends nothing with %s, which has to see each write', (_, make) => {
+            expect(make().surfaceChunk().blocks?.()).toBeUndefined();
+        });
+    });
+
     it('refuses direct terrain writes after the region becomes observable', () => {
         const built = terrainTile(0, 0);
         built.writeName(0, 10, 0, 'minecraft:stone');

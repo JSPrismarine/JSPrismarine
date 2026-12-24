@@ -1,4 +1,4 @@
-import { NativeSurfaceCondition, NativeSurfaceLayout } from '@jsprismarine/native-worldgen';
+import { NativeSurfaceCategory, NativeSurfaceCondition, NativeSurfaceLayout } from '@jsprismarine/native-worldgen';
 import type { NativeDensityProgram, NativeSurface } from '@jsprismarine/native-worldgen';
 
 import type { BiomeColumns } from '../biome/BiomeColumns';
@@ -12,28 +12,26 @@ import { LegacyPositionalRandomFactory } from '../random/LegacyRandomSource';
 import { XoroshiroPositionalRandomFactory } from '../random/XoroshiroRandomSource';
 import type { RandomState } from '../RandomState';
 import type { MaterialRuleProgram } from './MaterialRuleProgram';
+import type { SurfaceBlocks } from './SurfaceChunk';
 import type { WorldGenerationContext } from './VerticalAnchor';
 import { resolveAnchorY } from './VerticalAnchor';
-
-/** The column categories the C walk reads. */
-const CATEGORY_AIR = 0;
-const CATEGORY_FLUID = 1;
-const CATEGORY_SOLID = 2;
 
 /** A vein the C places, and the bound its cell verdicts come from. */
 interface VeinSetup {
     readonly cellBound: OreVeinCellBound | undefined;
 }
 
-/** One chunk's surface results: each block's state index, unchanged or fallback, and the fallbacks. */
-export interface NativeSurfaceResult {
-    /** One entry a block, column by column (x-major) from min y up. */
-    readonly states: Int32Array;
-    /** The state each index names. */
+/** The blocks of one chunk the C leaves to its caller; it wrote all others into the chunk. */
+export interface HandedBlocks {
+    /**
+     * {@link NativeSurfaceLayout.handedFields} values per block: those with a state in the order a
+     * pass that writes each column from the bottom up reaches them, and the fallbacks column by
+     * column from the top down.
+     */
+    readonly records: Int32Array;
+    readonly count: number;
+    /** The state each state index names. */
     readonly names: readonly string[];
-    /** {@link NativeSurfaceLayout.fallbackFields} values per fallback block. */
-    readonly fallbacks: Int32Array;
-    readonly fallbackCount: number;
 }
 
 /**
@@ -43,25 +41,30 @@ export interface NativeSurfaceResult {
  * `bandlands` rule; a block that reaches one comes back for {@link MaterialRuleInterpreter}.
  */
 export class NativeSurfacePass {
+    /** The column record of each column, x-major, which the caller fills before {@link run}. */
+    public readonly columns = new Float64Array(256 * NativeSurfaceLayout.columnFields);
     private readonly frame = new Int32Array(NativeSurfaceLayout.frameFields);
-    private columns: Float64Array | undefined;
-    private blocks: Uint8Array | undefined;
-    private states: Int32Array | undefined;
-    private fallbacks: Int32Array | undefined;
+    private readonly states: Int32Array;
+    private spans = new Int32Array(0);
+    private handed = new Int32Array(0);
     private biomes = new Int32Array(0);
     private verdicts = new Uint8Array(0);
 
     private constructor(
         private readonly surface: NativeSurface,
-        /** The state each result index names: the program's states, then each vein's three. */
+        /** The state each state index names, each one once. */
         private readonly names: readonly string[],
         /** An id for each biome a `biome` condition names; any other biome is {@link otherBiome}. */
         private readonly biomeIds: ReadonlyMap<string, number>,
         private readonly otherBiome: number,
         private readonly veins: readonly VeinSetup[],
         /** The cell the vein verdicts are counted in, when any vein has a bound. */
-        private readonly verdictCell: { readonly xz: number; readonly y: number } | undefined
-    ) {}
+        private readonly verdictCell: { readonly xz: number; readonly y: number } | undefined,
+        /** The block that only stands for whatever a rule places, when the terrain has one. */
+        private readonly placeholder: string | undefined
+    ) {
+        this.states = new Int32Array(names.length * NativeSurfaceLayout.stateFields);
+    }
 
     /**
      * Lays a program out for the C, or answers undefined where it cannot run there: the library
@@ -110,7 +113,6 @@ export class NativeSurfacePass {
                     record[2] = condition.minThreshold;
                     record[3] = condition.maxThreshold;
                     record[4] = condition.is3d ? 1 : 0;
-                    record[NativeSurfaceLayout.conditionPerColumn] = condition.is3d ? 0 : 1;
                     break;
                 }
                 case 'vertical_gradient': {
@@ -141,11 +143,9 @@ export class NativeSurfacePass {
                     break;
                 case 'steep':
                     record[0] = NativeSurfaceCondition.steep;
-                    record[NativeSurfaceLayout.conditionPerColumn] = 1;
                     break;
                 case 'hole':
                     record[0] = NativeSurfaceCondition.hole;
-                    record[NativeSurfaceLayout.conditionPerColumn] = 1;
                     break;
                 case 'above_preliminary_surface':
                     record[0] = NativeSurfaceCondition.abovePreliminarySurface;
@@ -163,6 +163,11 @@ export class NativeSurfacePass {
         });
 
         const names = [...program.states];
+        /** The index of a state, one for each name, since the chunk has one slot for it. */
+        const stateIndex = (state: string): number => {
+            const index = names.indexOf(state);
+            return index === -1 ? names.push(state) - 1 : index;
+        };
         const veinRandom = randomState.randomFactory(ORE_VEIN_SEED);
         const veinLanes = veinRandom instanceof XoroshiroPositionalRandomFactory ? veinRandom.seedLanes : undefined;
         if (program.oreVeins.length > 0 && veinLanes === undefined) return undefined;
@@ -191,13 +196,16 @@ export class NativeSurfacePass {
             record[1] = richness.nativeHandle;
             record[2] = gap.nativeHandle;
             record[3] = rule.rawOreChance;
-            record[4] = names.push(rule.oreBlock) - 1;
-            record[5] = names.push(rule.rawOreBlock) - 1;
-            record[6] = names.push(rule.fillerBlock) - 1;
+            record[4] = stateIndex(rule.oreBlock);
+            record[5] = stateIndex(rule.rawOreBlock);
+            record[6] = stateIndex(rule.fillerBlock);
             record.set(veinLanes!, 7);
             record[11] = hasVerdicts ? 1 : 0;
         }
 
+        const { settings } = randomState;
+        const placeholder = settings.materialRulePlacesSolid === true ? settings.defaultBlock : undefined;
+        const emptyState = placeholder === undefined ? undefined : stateIndex(AIR);
         const unsignedSeed = BigInt.asUintN(64, zoomSeed);
         const surface = library.createSurface({
             ops: program.ops,
@@ -207,33 +215,19 @@ export class NativeSurfacePass {
             veins,
             programs,
             stateCount: names.length,
-            floorIsOpening: randomState.settings.materialRulePlacesSolid !== true,
+            ...(emptyState === undefined ? {} : { emptyState }),
+            floorIsOpening: settings.materialRulePlacesSolid !== true,
             zoomSeed: [Number(unsignedSeed >> 32n), Number(unsignedSeed & 0xffffffffn)]
         });
-        return new NativeSurfacePass(surface, names, biomeIds, otherBiome, veinSetups, verdictCell);
-    }
-
-    /** The column record of one column, which the caller fills before {@link run}. */
-    public columnRecords(): Float64Array {
-        return (this.columns ??= new Float64Array(256 * NativeSurfaceLayout.columnFields));
-    }
-
-    /** The category buffer of a chunk `height` blocks tall, which the caller fills before {@link run}. */
-    public blockCategories(height: number): Uint8Array {
-        if (this.blocks === undefined || this.blocks.length !== 256 * height)
-            this.blocks = new Uint8Array(256 * height);
-        return this.blocks;
-    }
-
-    /** The category of one block state, as the C walk reads it. */
-    public static categoryOf(state: string): number {
-        return state === AIR ? CATEGORY_AIR : state === WATER || state === LAVA ? CATEGORY_FLUID : CATEGORY_SOLID;
+        return new NativeSurfacePass(surface, names, biomeIds, otherBiome, veinSetups, verdictCell, placeholder);
     }
 
     /**
-     * Runs the pass over one chunk whose column records and categories are filled.
-     * @param topY - The highest starting height of any column, above which no block is run.
+     * Runs the pass over one chunk whose {@link columns} are filled, writing into its blocks.
+     * @param topY - The highest starting height or badlands pillar of any column.
+     * @param blocks - The chunk's storage.
      * @param biomeColumns - The biome cells the C's jittered lookup picks among.
+     * @returns The blocks left to the caller. The next run reuses the record buffer.
      */
     public run(
         chunkX: number,
@@ -241,9 +235,10 @@ export class NativeSurfacePass {
         minY: number,
         height: number,
         topY: number,
+        blocks: SurfaceBlocks,
         biomeColumns: BiomeColumns,
         sampleContext: SampleContext
-    ): NativeSurfaceResult {
+    ): HandedBlocks {
         const frame = this.frame;
         frame[0] = chunkX;
         frame[1] = chunkZ;
@@ -251,21 +246,22 @@ export class NativeSurfacePass {
         frame[3] = height;
 
         // Every cell a block's lookup can pick: the parent cells of x and z shifted by two, one more
-        // each. The walk runs no block above a column's starting height, so neither do the cells.
+        // each. Nothing stands above the highest block, so the cells end there too.
         const maxY = minY + height - 1;
         const quartX = (chunkX * 16 - 2) >> 2;
         const quartY = (minY - 2) >> 2;
         const quartZ = (chunkZ * 16 - 2) >> 2;
         const sizeXz = ((chunkX * 16 + 13) >> 2) + 1 - quartX + 1;
-        const sizeY = ((Math.max(minY, Math.min(maxY, topY)) - 2) >> 2) + 1 - quartY + 1;
+        const highestY = Math.max(minY, Math.min(maxY, topY));
+        const sizeY = ((highestY - 2) >> 2) + 1 - quartY + 1;
         frame[4] = quartX;
         frame[5] = quartY;
         frame[6] = quartZ;
         frame[7] = sizeXz;
         frame[8] = sizeY;
         frame[9] = sizeXz;
-        const biomeCount = sizeXz * sizeXz * sizeY;
-        if (this.biomes.length < biomeCount) this.biomes = new Int32Array(biomeCount);
+        const biomeInts = sizeXz * sizeXz * sizeY * NativeSurfaceLayout.biomeFields;
+        if (this.biomes.length < biomeInts) this.biomes = new Int32Array(biomeInts);
         const starts = biomeColumns.columnsAround(chunkX, chunkZ);
         // Read after the columns, since resolving one can name a biome for the first time.
         const programIds = Int32Array.from(biomeColumns.names, (biome) => this.biomeIds.get(biome) ?? this.otherBiome);
@@ -274,7 +270,15 @@ export class NativeSurfacePass {
         let index = 0;
         for (let column = 0; column < starts.length; column++) {
             const start = starts[column]! + quartY - bottom;
-            for (let y = 0; y < sizeY; y++) biomes[index++] = programIds[ids[start + y]!]!;
+            let previous = -1;
+            let low = 0;
+            for (let y = 0; y < sizeY; y++) {
+                const biome = programIds[ids[start + y]!]!;
+                if (biome !== previous) low = y;
+                previous = biome;
+                biomes[index++] = biome;
+                biomes[index++] = low;
+            }
         }
 
         const cell = this.verdictCell;
@@ -312,20 +316,46 @@ export class NativeSurfacePass {
             });
         }
 
-        const blockCount = 256 * height;
-        if (this.states === undefined || this.states.length !== blockCount) {
-            this.states = new Int32Array(blockCount);
-            this.fallbacks = new Int32Array(blockCount * NativeSurfaceLayout.fallbackFields);
+        const inUse = blocks.states();
+        const nextSlot = inUse.length;
+        const categories = Uint8Array.from(inUse, (state) => this.categoryOf(state));
+        const { names, states } = this;
+        for (let state = 0; state < names.length; state++) {
+            states[state * 2] = blocks.slotOf(names[state]!) ?? -1;
+            states[state * 2 + 1] = blocks.replacesSolid(names[state]!) ? 1 : 0;
         }
-        const fallbackCount = this.surface.chunk(
+        frame[18] = nextSlot;
+        frame[19] = highestY;
+
+        if (this.spans.length < height * NativeSurfaceLayout.spanFields) {
+            this.spans = new Int32Array(height * NativeSurfaceLayout.spanFields);
+            this.handed = new Int32Array(256 * height * NativeSurfaceLayout.handedFields);
+        }
+        const count = this.surface.chunk(
             frame,
-            this.columnRecords(),
-            this.blockCategories(height),
+            this.columns,
+            blocks.slots,
+            categories,
+            states,
             biomes,
             this.verdicts,
-            this.states,
-            this.fallbacks!
+            this.spans,
+            this.handed
         );
-        return { states: this.states, names: this.names, fallbacks: this.fallbacks!, fallbackCount };
+
+        // The states the C gave a slot to, which the chunk has to number the same way.
+        const added: string[] = [];
+        for (let state = 0; state < names.length; state++) {
+            const slot = states[state * 2]!;
+            if (slot >= nextSlot) added[slot - nextSlot] = names[state]!;
+        }
+        for (const state of added) blocks.addState(state);
+        return { records: this.handed, count, names };
+    }
+
+    private categoryOf(state: string): number {
+        if (state === AIR) return NativeSurfaceCategory.air;
+        if (state === WATER || state === LAVA) return NativeSurfaceCategory.fluid;
+        return state === this.placeholder ? NativeSurfaceCategory.placeholder : NativeSurfaceCategory.solid;
     }
 }

@@ -16,13 +16,17 @@ import type { ClimateEntry } from '../biome/Climate';
 import { ClimateParameterList } from '../biome/Climate';
 import { createClimateSampler } from '../biome/ClimateSampler';
 import { ChunkSampler } from '../chunk/ChunkSampler';
+import { AIR, LAVA, WATER } from '../chunk/FluidPicker';
 import { compileOreVeinRule, ORE_VEIN_SEED } from '../chunk/oreVein';
 import type { DensitySampler } from '../density/compile';
 import { SampleContext } from '../density/SampleContext';
 import { nativeWorldgen } from '../noise/nativeNoise';
+import type { RandomSource } from '../random/RandomSource';
+import { XoroshiroRandomSource } from '../random/XoroshiroRandomSource';
 import { RandomState } from '../RandomState';
 import { WorldgenData } from '../WorldgenData';
 import { MATERIAL_CONDITION_TYPES, MATERIAL_RULE_TYPES, MaterialRuleData } from './MaterialRule';
+import type { MaterialConditionNode, MaterialRuleNode } from './MaterialRule';
 import { BlockArraySurfaceChunk } from './SurfaceChunk';
 import type { SurfaceChunk } from './SurfaceChunk';
 import { SurfaceSystem } from './SurfaceSystem';
@@ -155,7 +159,8 @@ const runPass = (
         surfaceHeight: (localX, localZ) => chunk.surfaceHeight(localX, localZ),
         ...(variant.blockByBlock
             ? {}
-            : { readColumn: (localX: number, localZ: number, out: string[]) => chunk.readColumn(localX, localZ, out) })
+            : { readColumn: (localX: number, localZ: number, out: string[]) => chunk.readColumn(localX, localZ, out) }),
+        ...(variant.native ? { blocks: () => chunk.blocks() } : {})
     };
     const pass = new SurfaceSystem(built.randomState).buildSurface({
         chunk: view,
@@ -220,6 +225,12 @@ const runsOf = (chunk: BlockArraySurfaceChunk, blockX: number, blockZ: number): 
     }
     return runs;
 };
+
+/** Every column of a chunk as runs, which compares two chunks block by block. */
+const allRunsOf = (chunk: BlockArraySurfaceChunk): string[][] =>
+    Array.from({ length: 16 * 16 }, (_, index) =>
+        runsOf(chunk, chunk.chunkX * 16 + (index >> 4), chunk.chunkZ * 16 + (index & 15))
+    );
 
 /**
  * These read the pinned Java Edition server jar,
@@ -368,6 +379,7 @@ describe('the surface pass over whole columns', () => {
                 for (const column of dimension.columns.entries) {
                     expect(runsOf(native.chunk, column.x, column.z)).toEqual(column.runs);
                 }
+                expect(allRunsOf(native.chunk)).toEqual(allRunsOf(chunk));
                 // The pass ran in the C wherever the library loads, handing back only the blocks that
                 // reach a condition it does not answer.
                 expect(native.pass.handedBack !== undefined).toBe(nativeWorldgen() !== undefined);
@@ -604,4 +616,232 @@ describe('the ore vein rule', () => {
             expect(actual.samples, id).toBeLessThan(expected.samples / 4);
         }
     });
+});
+
+describe('the native pass against the TypeScript one', () => {
+    /** A chunk whose iron vein reaches the block right under cells that cannot hold any of it. */
+    const CHUNK_X = 0;
+    const CHUNK_Z = 1;
+    const MIN_Y = -64;
+    const HEIGHT = 160;
+    /** The biomes of the random chunks. A frozen ocean also grows icebergs after the rules ran. */
+    const BIOMES = ['minecraft:plains', 'minecraft:desert', 'minecraft:frozen_ocean', 'minecraft:snowy_slopes'];
+    const NOISES = ['minecraft:gravel', 'minecraft:ice', 'minecraft:surface', 'minecraft:surface_swamp'];
+    const PLACED = ['minecraft:dirt', 'minecraft:sand', 'minecraft:deepslate', 'minecraft:stone', WATER, AIR];
+    const TERRAIN = ['minecraft:stone', 'minecraft:stone', 'minecraft:stone', 'minecraft:granite', AIR, WATER, LAVA];
+    const VEINS = ['minecraft:overworld/iron_ore_vein', 'minecraft:overworld/copper_ore_vein'];
+
+    const pick = <T>(random: RandomSource, values: readonly T[]): T => values[random.nextIntBounded(values.length)]!;
+    const between = (random: RandomSource, low: number, high: number): number =>
+        low + random.nextIntBounded(high - low + 1);
+
+    const randomCondition = (random: RandomSource): MaterialConditionNode => {
+        const type = pick(random, MATERIAL_CONDITION_TYPES);
+        const surfaceDepthMultiplier = between(random, -2, 2);
+        const addStoneDepth = random.nextBoolean();
+        const y = between(random, MIN_Y, MIN_Y + HEIGHT);
+        switch (type) {
+            case 'biome':
+                return { type, biomes: BIOMES.filter(() => random.nextBoolean()) };
+            case 'noise_threshold': {
+                const minThreshold = random.nextDouble() - 0.8;
+                const maxThreshold = minThreshold + random.nextDouble();
+                return { type, noise: pick(random, NOISES), minThreshold, maxThreshold, is3d: random.nextBoolean() };
+            }
+            case 'vertical_gradient':
+                return {
+                    type,
+                    randomName: 'minecraft:deepslate',
+                    trueAtAndBelow: { type: 'absolute', y },
+                    falseAtAndAbove: { type: 'absolute', y: y + between(random, 1, 12) }
+                };
+            case 'y_above':
+                return { type, anchor: { type: 'absolute', y }, surfaceDepthMultiplier, addStoneDepth };
+            case 'water':
+                return { type, offset: between(random, -8, 2), surfaceDepthMultiplier, addStoneDepth };
+            case 'stone_depth':
+                return {
+                    type,
+                    offset: between(random, 0, 6),
+                    addSurfaceDepth: random.nextBoolean(),
+                    secondaryDepthRange: pick(random, [0, 6, 20]),
+                    surfaceType: pick(random, ['floor', 'ceiling'] as const)
+                };
+            case 'not':
+                return { type, invert: randomCondition(random) };
+            default:
+                return { type };
+        }
+    };
+
+    const randomRule = (random: RandomSource, depth: number): MaterialRuleNode => {
+        const roll = random.nextIntBounded(12);
+        if (roll === 0) return { type: 'bandlands' };
+        if (roll === 1) return materialRuleData.rule(pick(random, VEINS));
+        if (depth === 0 || roll < 4) return { type: 'block', resultState: pick(random, PLACED) };
+        if (roll < 9) return randomBranch(random, depth);
+        return { type: 'sequence', sequence: [randomBranch(random, depth), randomRule(random, depth - 1)] };
+    };
+
+    const randomBranch = (random: RandomSource, depth: number): MaterialRuleNode => ({
+        type: 'condition',
+        ifTrue: randomCondition(random),
+        thenRun: randomRule(random, depth - 1)
+    });
+
+    /** Runs of random blocks, whose ends give each column its own depths, ceilings and water. */
+    const randomTerrain = (random: RandomSource): string[][] =>
+        Array.from({ length: 16 * 16 }, () => {
+            const column: string[] = [];
+            while (column.length < HEIGHT) {
+                const state = pick(random, TERRAIN);
+                for (let run = between(random, 1, 24); run > 0 && column.length < HEIGHT; run--) column.push(state);
+            }
+            return column;
+        });
+
+    /** One biome for each block of 2 by 8 by 2 cells, so some lookups have one answer and some a choice. */
+    const biomeCell = (x: number, y: number, z: number): string => {
+        const hash = Math.imul(x >> 1, 73_856_093) ^ Math.imul(y >> 3, 19_349_663) ^ Math.imul(z >> 1, 83_492_791);
+        return BIOMES[(hash >>> 7) % BIOMES.length]!;
+    };
+
+    /** The settings before 26.4, whose stone stays where no rule places, or 26.4's, where it turns to air. */
+    const randomStateOf = (placesSolid: boolean): RandomState => {
+        const { materialRulePlacesSolid: _placesSolid, ...settings } = worldgenData.settings('minecraft:overworld');
+        return new RandomState(
+            worldgenData,
+            SEED,
+            placesSolid ? { ...settings, materialRulePlacesSolid: true } : settings
+        );
+    };
+
+    const chunkOf = (terrain: readonly string[][]): BlockArraySurfaceChunk =>
+        new BlockArraySurfaceChunk({
+            chunkX: CHUNK_X,
+            chunkZ: CHUNK_Z,
+            minY: MIN_Y,
+            column: (localX, localZ) => terrain[localX * 16 + localZ]!
+        });
+
+    const build = (randomState: RandomState, chunk: SurfaceChunk, rule: MaterialRuleNode, native: boolean) => {
+        const biomes = new BiomeManager(biomeCell, BiomeManager.obfuscateSeed(SEED));
+        return new SurfaceSystem(randomState).buildSurface({
+            chunk,
+            rule,
+            biomeAt: (x, y, z) => biomes.getBiome(x, y, z),
+            biomeClimate,
+            sampleContext: new SampleContext(),
+            biomeColumns: new BiomeColumns({ resolver: biomeCell, minY: MIN_Y, height: HEIGHT }),
+            biomeZoomSeed: biomes.zoomSeed,
+            native
+        });
+    };
+
+    /** The blocks a pass replaced, column by column from the bottom up. */
+    const replacedIn = (terrain: readonly string[][], chunk: BlockArraySurfaceChunk): [string, string][] => {
+        const replaced: [string, string][] = [];
+        terrain.forEach((column, index) => {
+            for (const [offset, before] of column.entries()) {
+                const [x, y, z] = [CHUNK_X * 16 + (index >> 4), MIN_Y + offset, CHUNK_Z * 16 + (index & 15)];
+                const state = chunk.getBlock(x, y, z);
+                if (state !== before) replaced.push([`${x} ${y} ${z}`, state]);
+            }
+        });
+        return replaced;
+    };
+
+    describe.each([
+        ['stone the rules replace', false],
+        ['a placeholder that turns to air where no rule places', true]
+    ] as const)('over %s', (_, placesSolid) => {
+        it.each(Array.from({ length: 24 }, (_, seed) => seed))('places the same blocks for random rule %i', (seed) => {
+            const random = XoroshiroRandomSource.fromSeed(BigInt(seed));
+            const randomState = randomStateOf(placesSolid);
+            const terrain = randomTerrain(random);
+            const rule: MaterialRuleNode = {
+                type: 'sequence',
+                sequence: Array.from({ length: 8 }, () => randomBranch(random, 3))
+            };
+            const inC = chunkOf(terrain);
+            const inTypeScript = chunkOf(terrain);
+            const pass = build(randomState, inC, rule, true);
+            expect(pass.handedBack !== undefined).toBe(nativeWorldgen() !== undefined);
+            expect(build(randomState, inTypeScript, rule, false).handedBack).toBeUndefined();
+            expect(allRunsOf(inC), JSON.stringify(rule)).toEqual(allRunsOf(inTypeScript));
+        });
+    });
+
+    it('places the same ore vein blocks down whole columns of stone', () => {
+        const terrain = Array.from({ length: 16 * 16 }, () => new Array<string>(HEIGHT).fill('minecraft:stone'));
+        const randomState = randomStateOf(false);
+        const rule = materialRuleData.rule('minecraft:overworld/iron_ore_vein');
+        const inC = chunkOf(terrain);
+        const inTypeScript = chunkOf(terrain);
+        build(randomState, inC, rule, true);
+        build(randomState, inTypeScript, rule, false);
+        expect(replacedIn(terrain, inTypeScript).length).toBeGreaterThan(0);
+        expect(allRunsOf(inC)).toEqual(allRunsOf(inTypeScript));
+    });
+
+    /** Four states by height, over terrain that starts with stone and granite. */
+    const layers: MaterialRuleNode = {
+        type: 'sequence',
+        sequence: [
+            [40, 'minecraft:sand'],
+            [8, WATER],
+            [-20, 'minecraft:dirt']
+        ].map(([y, resultState]): MaterialRuleNode => ({
+            type: 'condition',
+            ifTrue: {
+                type: 'y_above',
+                anchor: { type: 'absolute', y: Number(y) },
+                surfaceDepthMultiplier: 0,
+                addStoneDepth: false
+            },
+            thenRun: { type: 'block', resultState: String(resultState) }
+        }))
+    };
+
+    it('numbers the states it brings in by where they first stand, column by column from the bottom up', () => {
+        const terrain = randomTerrain(XoroshiroRandomSource.fromSeed(1n));
+        const chunk = chunkOf(terrain);
+        const before = [...chunk.blocks().states()];
+        build(randomStateOf(true), chunk, layers, true);
+        const placed = replacedIn(terrain, chunk).map(([, state]) => state);
+        expect(new Set(placed).size).toBe(4);
+        if (nativeWorldgen() === undefined) return;
+        expect(chunk.blocks().states()).toEqual([...new Set([...before, ...placed])]);
+    });
+
+    it.skipIf(nativeWorldgen() === undefined)(
+        'leaves each state the chunk has to see to the chunk, in that order',
+        () => {
+            const terrain = randomTerrain(XoroshiroRandomSource.fromSeed(2n));
+            const chunk = chunkOf(terrain);
+            const seen: [string, string][] = [];
+            build(
+                randomStateOf(true),
+                {
+                    chunkX: CHUNK_X,
+                    chunkZ: CHUNK_Z,
+                    minY: chunk.minY,
+                    maxY: chunk.maxY,
+                    getBlock: (x, y, z) => chunk.getBlock(x, y, z),
+                    setBlock: (x, y, z, state) => {
+                        seen.push([`${x} ${y} ${z}`, state]);
+                        chunk.setBlock(x, y, z, state);
+                    },
+                    surfaceHeight: (localX, localZ) => chunk.surfaceHeight(localX, localZ),
+                    blocks: () => ({ ...chunk.blocks(), replacesSolid: (state) => state !== WATER && state !== AIR })
+                },
+                layers,
+                true
+            );
+            const replaced = replacedIn(terrain, chunk);
+            expect(seen).toEqual(replaced.filter(([, state]) => state === WATER || state === AIR));
+            expect(seen.length).toBeGreaterThan(0);
+            expect(seen.length).toBeLessThan(replaced.length);
+        }
+    );
 });

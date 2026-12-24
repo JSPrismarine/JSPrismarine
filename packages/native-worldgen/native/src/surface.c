@@ -1,10 +1,13 @@
 /*
- * The surface pass of packages/worldgen/src/surface/SurfaceSystem.ts over a whole chunk: each
- * column walked from the top down as buildColumn walks it, and each solid block run through the
- * material rule program of surface/MaterialRuleProgram.ts. The biome of a block comes from its
- * jittered lookup as biome/BiomeManager.ts makes it, the ore veins from chunk/oreVein.ts. A block
- * that reaches a condition the C does not answer is handed back, with its counters, for the
- * TypeScript interpreter.
+ * The surface pass of packages/worldgen/src/surface/SurfaceSystem.ts over a whole chunk, in the
+ * chunk's own array of block slots: each column walked from the top down as buildColumn walks it,
+ * and each solid block run through the material rule program of surface/MaterialRuleProgram.ts. The
+ * biome of a block comes from its jittered lookup as biome/BiomeManager.ts makes it, the ore veins
+ * from chunk/oreVein.ts. A block that reaches a condition the C does not answer is handed back,
+ * with its counters, for the TypeScript interpreter.
+ *
+ * Most blocks get the answer of the block above them. Each test therefore also says how far down
+ * its answer holds, and the rule runs once for all the blocks that every test on its way agrees on.
  */
 #include <math.h>
 #include <stdint.h>
@@ -18,10 +21,16 @@
 enum { OP_TEST = 0, OP_TEST_NOT = 1, OP_BLOCK = 2, OP_BANDLANDS = 3, OP_ORE_VEIN = 4, OP_END = 5 };
 #define OP_WORDS 3
 
-/* The column categories the walk reads. */
-enum { BLOCK_AIR = 0, BLOCK_FLUID = 1, BLOCK_SOLID = 2 };
+/* The block categories the walk reads, one for each slot of the chunk. Solid ones sort last. */
+enum { BLOCK_AIR = 0, BLOCK_FLUID = 1, BLOCK_SOLID = 2, BLOCK_PLACEHOLDER = 3 };
 
 #define NO_WATER INT32_MIN
+/* How far down an answer holds that no block below in the column can change. */
+#define WHOLE_COLUMN INT32_MIN
+/* Java's DimensionType.WAY_BELOW_MIN_Y, the ceiling height of a run with no opening below it. */
+#define WAY_BELOW_MIN_Y (-2048)
+/* The ints of one span: its lowest and highest block, counted from min y, and its result. */
+#define SPAN_FIELDS 3
 #define JITTER_SIDE 16
 #define JITTER_HEIGHT 128
 #define JITTER_SLOTS (JITTER_SIDE * JITTER_SIDE * JITTER_HEIGHT)
@@ -48,35 +57,54 @@ typedef struct {
     Vein *veins;
     int32_t vein_count;
     uint64_t zoom_hi, zoom_lo;
+    /* The state of a placeholder that no rule replaced, or -1 where the terrain holds none. */
+    int32_t empty_state;
     /* 1 when a stone_depth ceiling counts the world's floor as an opening (26.3), 0 for 26.4. */
     int32_t floor_is_opening;
     /* Each lattice point's jitter, as BiomeManager.jitterAt caches it. */
     int32_t jitter_x[JITTER_SLOTS], jitter_y[JITTER_SLOTS], jitter_z[JITTER_SLOTS];
     double jitter[JITTER_SLOTS * 3];
     uint8_t jitter_filled[JITTER_SLOTS];
-    /* Each condition's last answer, keyed by the block counter, or the column counter for a
-       condition that reads the column alone. */
-    int64_t *answered_at;
+    /* Each condition's last answer in the column being walked, and the lowest y it holds for. */
     uint8_t *answers;
-    int64_t block_counter, column_counter;
+    int32_t *answer_lows;
 } Surface;
+
+/* One cell of the biome window: its biome, and the lowest row of its column with that biome all the
+   way up to it. */
+typedef struct {
+    int32_t id, low;
+} BiomeCell;
 
 /* What one chunk call reads; the fields its frame and buffers carry. */
 typedef struct {
     int32_t chunk_x, chunk_z, min_y, height;
     int32_t biome_x0, biome_y0, biome_z0, biome_sx, biome_sy, biome_sz;
     int32_t cell_x0, cell_y0, cell_z0, cell_sx, cell_sy, cell_sz, cell_xz, cell_y;
-    const int32_t *biomes;
+    const BiomeCell *biomes;
     const uint8_t *verdicts;
-    /* The block being run. */
-    int32_t x, y, z, stone_above, stone_below, water_height;
     const double *column;
-    int biome_known;
-    int32_t biome;
+    /* The block being run. */
+    int32_t x, y, z;
+    /* The run of solid blocks it is in: the lowest one, y plus the stone depth above y, which is the
+       same for the whole run, the lowest block above the next opening, and the water over it. */
+    int32_t run_low, depth_top, ceiling, water_height;
+    /* The biome last looked up in this column, and the lowest y it holds for. */
+    int32_t biome, biome_low;
     int fallback;
 } Frame;
 
-static inline int32_t floor_div(int32_t a, int32_t b) { return (int32_t)floor((double)a / b); }
+static inline int32_t floor_div(int32_t a, int32_t b) { return a / b - (a % b != 0 && (a < 0) != (b < 0)); }
+
+/* A y the caller found by arithmetic, or the bottom of the run when it lies below that. */
+static inline int32_t in_run(const Frame *f, double y) { return y > f->run_low ? (int32_t)y : f->run_low; }
+
+/* Whether y >= limit, and the lowest y with the same answer. */
+static inline int at_or_above(int32_t y, double limit, int32_t *low) {
+    const int holds = y >= limit;
+    *low = holds && limit > WHOLE_COLUMN ? (int32_t)ceil(limit) : WHOLE_COLUMN;
+    return holds;
+}
 
 /* BiomeManager.jitterAt: a lattice point's three jitter offsets, from the native jitter bits. */
 static const double *jitter_at(Surface *s, int32_t x, int32_t y, int32_t z) {
@@ -94,10 +122,34 @@ static const double *jitter_at(Surface *s, int32_t x, int32_t y, int32_t z) {
     return out;
 }
 
-/* BiomeManager.getBiome: the nearest of the eight cells around the block after the jitter. */
-static int32_t biome_at(Surface *s, Frame *f) {
+/*
+ * BiomeManager.getBiome: the nearest of the eight cells around the block after the jitter. Where
+ * those cells agree the jitter cannot change the answer, and it holds down to the last row on which
+ * the four columns still do.
+ */
+static void find_biome(Surface *s, Frame *f) {
     const int32_t abs_x = f->x - 2, abs_y = f->y - 2, abs_z = f->z - 2;
     const int32_t px = abs_x >> 2, py = abs_y >> 2, pz = abs_z >> 2;
+    const int32_t qx = px - f->biome_x0, qy = py - f->biome_y0, qz = pz - f->biome_z0;
+    if (qx < 0 || qx + 1 >= f->biome_sx || qy < 0 || qy + 1 >= f->biome_sy || qz < 0 || qz + 1 >= f->biome_sz) {
+        f->fallback = 1;
+        return;
+    }
+    /* The upper cell of each column: two in z, then the two next in x. */
+    const BiomeCell *upper[4];
+    int agree = 1;
+    int32_t low = 0;
+    for (int i = 0; i < 4; i++) {
+        upper[i] = f->biomes + ((size_t)(qx + (i >> 1)) * f->biome_sz + qz + (i & 1)) * f->biome_sy + qy + 1;
+        agree &= upper[i]->id == upper[0]->id;
+        if (upper[i]->low > low) low = upper[i]->low;
+    }
+    if (agree && low <= qy) {
+        f->biome = upper[0]->id;
+        f->biome_low = (f->biome_y0 + low) * 4 + 2;
+        return;
+    }
+
     const double fract_x = (abs_x & 3) / 4.0, fract_y = (abs_y & 3) / 4.0, fract_z = (abs_z & 3) / 4.0;
     int best_corner = 0;
     double best = INFINITY;
@@ -114,27 +166,47 @@ static int32_t biome_at(Surface *s, Frame *f) {
             best_corner = corner;
         }
     }
-    const int32_t qx = ((best_corner & 4) == 0 ? px : px + 1) - f->biome_x0;
-    const int32_t qy = ((best_corner & 2) == 0 ? py : py + 1) - f->biome_y0;
-    const int32_t qz = ((best_corner & 1) == 0 ? pz : pz + 1) - f->biome_z0;
-    if (qx < 0 || qx >= f->biome_sx || qy < 0 || qy >= f->biome_sy || qz < 0 || qz >= f->biome_sz) {
-        f->fallback = 1;
-        return -1;
-    }
-    return f->biomes[((size_t)qx * f->biome_sz + qz) * f->biome_sy + qy];
+    const BiomeCell *cell = upper[(best_corner & 4) / 2 + (best_corner & 1)];
+    f->biome = (best_corner & 2) == 0 ? cell[-1].id : cell->id;
+    f->biome_low = f->y;
 }
 
-static int condition_holds(Surface *s, Frame *f, const Condition *c) {
+/* A vertical gradient: true up to one height, false from another, and one draw a block between. */
+static int gradient_holds(const Frame *f, const double *v, int32_t *low) {
+    const double true_y = v[1], false_y = v[2];
+    if (f->y <= true_y) {
+        *low = WHOLE_COLUMN;
+        return 1;
+    }
+    if (f->y >= false_y) {
+        *low = (int32_t)fmax(ceil(false_y), floor(true_y) + 1);
+        return 0;
+    }
+    *low = f->y;
+    /* math.ts's map(y, trueAtAndBelow, falseAtAndAbove, 1, 0). */
+    const double probability = 1 + ((f->y - true_y) / (false_y - true_y)) * (0 - 1);
+    const uint64_t first = ((uint64_t)(uint32_t)v[3] << 32) | (uint32_t)v[4];
+    if ((int32_t)v[0] == JWG_SURFACE_VERTICAL_GRADIENT_LEGACY)
+        return legacy_first_float(first, f->x, f->y, f->z) < probability;
+    const uint64_t second = ((uint64_t)(uint32_t)v[5] << 32) | (uint32_t)v[6];
+    Xoroshiro r = xoroshiro_at(first, second, f->x, f->y, f->z);
+    return xoroshiro_next_float(&r) < probability;
+}
+
+/*
+ * Whether a condition holds for the block being run. low is the lowest y with the same answer: no
+ * lower than the run where the answer reads the run's counters or its water.
+ */
+static int condition_holds(Surface *s, Frame *f, const Condition *c, int32_t *low) {
     const double *v = c->values;
     const double *column = f->column;
     const double surface_depth = column[JWG_SURFACE_COLUMN_DEPTH];
+    *low = f->run_low;
     switch ((int32_t)v[0]) {
         case JWG_SURFACE_BIOME: {
-            if (!f->biome_known) {
-                f->biome = biome_at(s, f);
-                f->biome_known = 1;
-            }
+            if (f->y < f->biome_low) find_biome(s, f);
             if (f->fallback) return 0;
+            *low = f->biome_low;
             const int32_t id = f->biome;
             if (id < 0 || id >= s->biome_words * 32) return 0;
             const uint32_t *set = s->biome_sets + (size_t)v[1];
@@ -142,45 +214,47 @@ static int condition_holds(Surface *s, Frame *f, const Condition *c) {
         }
         case JWG_SURFACE_NOISE: {
             const double value = jwg_stack_get3(v[1], f->x, v[4] != 0 ? f->y : 0, f->z);
+            *low = v[4] != 0 ? f->y : WHOLE_COLUMN;
             return value >= v[2] && value <= v[3];
         }
-        case JWG_SURFACE_VERTICAL_GRADIENT: {
-            const double true_y = v[1], false_y = v[2];
-            if (f->y <= true_y) return 1;
-            if (f->y >= false_y) return 0;
-            /* math.ts's map(y, trueAtAndBelow, falseAtAndAbove, 1, 0). */
-            const double probability = 1 + ((f->y - true_y) / (false_y - true_y)) * (0 - 1);
-            const uint64_t lo = ((uint64_t)(uint32_t)v[3] << 32) | (uint32_t)v[4];
-            const uint64_t hi = ((uint64_t)(uint32_t)v[5] << 32) | (uint32_t)v[6];
-            Xoroshiro r = xoroshiro_at(lo, hi, f->x, f->y, f->z);
-            return xoroshiro_next_float(&r) < probability;
+        case JWG_SURFACE_VERTICAL_GRADIENT:
+        case JWG_SURFACE_VERTICAL_GRADIENT_LEGACY: return gradient_holds(f, v, low);
+        case JWG_SURFACE_Y_ABOVE: {
+            const double limit = v[1] + surface_depth * v[2];
+            return v[3] != 0 ? f->depth_top >= limit : at_or_above(f->y, limit, low);
         }
-        case JWG_SURFACE_VERTICAL_GRADIENT_LEGACY: {
-            const double true_y = v[1], false_y = v[2];
-            if (f->y <= true_y) return 1;
-            if (f->y >= false_y) return 0;
-            const double probability = 1 + ((f->y - true_y) / (false_y - true_y)) * (0 - 1);
-            const uint64_t seed = ((uint64_t)(uint32_t)v[3] << 32) | (uint32_t)v[4];
-            return legacy_first_float(seed, f->x, f->y, f->z) < probability;
+        case JWG_SURFACE_WATER: {
+            if (f->water_height == NO_WATER) return 1;
+            const double limit = (double)f->water_height + v[1] + surface_depth * v[2];
+            if (v[3] != 0) return f->depth_top >= limit;
+            const int holds = f->y >= limit;
+            if (holds) *low = in_run(f, ceil(limit));
+            return holds;
         }
-        case JWG_SURFACE_Y_ABOVE:
-            return f->y + (v[3] != 0 ? f->stone_above : 0) >= v[1] + surface_depth * v[2];
-        case JWG_SURFACE_WATER:
-            return f->water_height == NO_WATER ||
-                   f->y + (v[3] != 0 ? f->stone_above : 0) >= (double)f->water_height + v[1] + surface_depth * v[2];
         case JWG_SURFACE_STEEP:
+            *low = WHOLE_COLUMN;
             return column[JWG_SURFACE_COLUMN_GRADIENT_X] <= -4 || column[JWG_SURFACE_COLUMN_GRADIENT_Z] >= 4;
         case JWG_SURFACE_HOLE:
+            *low = WHOLE_COLUMN;
             return surface_depth <= 0;
         case JWG_SURFACE_ABOVE_PRELIMINARY_SURFACE:
-            return f->y >= column[JWG_SURFACE_COLUMN_MIN_SURFACE_LEVEL];
+            return at_or_above(f->y, column[JWG_SURFACE_COLUMN_MIN_SURFACE_LEVEL], low);
         case JWG_SURFACE_STONE_DEPTH: {
-            const int32_t stone_depth = v[4] != 0 ? f->stone_below : f->stone_above;
             const double depth = v[2] != 0 ? surface_depth : 0;
             /* math.ts's map(secondary, -1, 1, 0, range), truncated. */
             const double secondary =
                 v[3] == 0 ? 0 : trunc(0 + ((column[JWG_SURFACE_COLUMN_SECONDARY] - -1) / (1 - -1)) * (v[3] - 0));
-            return stone_depth <= 1 + v[1] + depth + secondary;
+            const double limit = 1 + v[1] + depth + secondary;
+            if (v[4] != 0) {
+                /* The depth below shrinks on the way down, so only a false answer can end. */
+                const int holds = f->y - f->ceiling + 1 <= limit;
+                if (!holds) *low = in_run(f, f->ceiling + limit);
+                return holds;
+            }
+            /* The depth above grows on the way down, so only a true answer can end. */
+            const int holds = f->depth_top - f->y <= limit;
+            if (holds) *low = in_run(f, f->depth_top - limit);
+            return holds;
         }
         default:
             /* Temperature, or a condition the TypeScript could not hand over. */
@@ -189,21 +263,20 @@ static int condition_holds(Surface *s, Frame *f, const Condition *c) {
     }
 }
 
-/* A condition's answer for the block being run, computed once per block. */
+/* A condition's answer for the block being run, computed once for all the blocks it holds for. */
 static int test(Surface *s, Frame *f, int32_t index) {
-    const Condition *c = &s->conditions[index];
-    /* Counters are kept apart by sign: columns count up from 1, blocks down from -2. */
-    const int64_t key = c->values[JWG_SURFACE_CONDITION_PER_COLUMN] != 0 ? s->column_counter : -s->block_counter - 1;
-    if (s->answered_at[index] == key) return s->answers[index];
-    const int holds = condition_holds(s, f, c);
+    if (f->y >= s->answer_lows[index]) return s->answers[index];
+    int32_t low;
+    const int holds = condition_holds(s, f, &s->conditions[index], &low);
     if (f->fallback) return 0;
-    s->answered_at[index] = key;
+    s->answer_lows[index] = low;
     s->answers[index] = (uint8_t)holds;
     return holds;
 }
 
-/* chunk/oreVein.ts's placer: the state it places, or JWG_SURFACE_UNCHANGED. */
-static int32_t ore_vein(Surface *s, Frame *f, int32_t index) {
+/* chunk/oreVein.ts's placer: the state it places or JWG_SURFACE_UNCHANGED, and the lowest y with
+   the same answer. */
+static int32_t ore_vein(const Surface *s, const Frame *f, int32_t index, int32_t *low) {
     const Vein *v = &s->veins[index];
     if (v->has_verdicts) {
         const int32_t cx = floor_div(f->x, f->cell_xz) - f->cell_x0;
@@ -211,10 +284,16 @@ static int32_t ore_vein(Surface *s, Frame *f, int32_t index) {
         const int32_t cz = floor_div(f->z, f->cell_xz) - f->cell_z0;
         if (cx >= 0 && cx < f->cell_sx && cy >= 0 && cy < f->cell_sy && cz >= 0 && cz < f->cell_sz) {
             const size_t cells = (size_t)f->cell_sx * f->cell_sy * f->cell_sz;
-            if (f->verdicts[cells * index + ((size_t)cx * f->cell_sz + cz) * f->cell_sy + cy] == JWG_SURFACE_BARREN)
+            const uint8_t *verdicts = f->verdicts + cells * index + ((size_t)cx * f->cell_sz + cz) * f->cell_sy;
+            if (verdicts[cy] == JWG_SURFACE_BARREN) {
+                int32_t lowest = cy;
+                while (lowest > 0 && verdicts[lowest - 1] == JWG_SURFACE_BARREN) lowest--;
+                *low = (f->cell_y0 + lowest) * f->cell_y;
                 return JWG_SURFACE_UNCHANGED;
+            }
         }
     }
+    *low = f->y;
     const double density = jwg_program_eval(v->density, f->x, f->y, f->z);
     if (density <= 0) return JWG_SURFACE_UNCHANGED;
     Xoroshiro r = xoroshiro_at(v->seed_lo, v->seed_hi, f->x, f->y, f->z);
@@ -226,10 +305,12 @@ static int32_t ore_vein(Surface *s, Frame *f, int32_t index) {
     return v->filler;
 }
 
-/* MaterialRuleInterpreter.run: the state the rule places, unchanged, or a fallback. */
-static int32_t run_rule(Surface *s, Frame *f) {
-    s->block_counter++;
-    f->biome_known = 0;
+/*
+ * MaterialRuleInterpreter.run: the state the rule places, unchanged, or a fallback. low is the lowest
+ * y of the run that every test on the way answered the same for, so the rule places the same there.
+ */
+static int32_t run_rule(Surface *s, Frame *f, int32_t *low) {
+    int32_t lowest = f->run_low;
     f->fallback = 0;
     int32_t op = 0;
     for (;;) {
@@ -238,22 +319,28 @@ static int32_t run_rule(Surface *s, Frame *f) {
             case OP_TEST:
             case OP_TEST_NOT: {
                 const int holds = test(s, f, r[1]);
-                if (f->fallback) return JWG_SURFACE_FALLBACK;
+                if (f->fallback) {
+                    *low = f->y;
+                    return JWG_SURFACE_FALLBACK;
+                }
+                if (s->answer_lows[r[1]] > lowest) lowest = s->answer_lows[r[1]];
                 op = (holds != 0) == (r[0] == OP_TEST) ? op + 1 : r[2];
                 break;
             }
-            case OP_BLOCK:
-                return r[1];
+            case OP_BLOCK: *low = lowest; return r[1];
             case OP_ORE_VEIN: {
-                const int32_t state = ore_vein(s, f, r[1]);
-                if (state != JWG_SURFACE_UNCHANGED) return state;
+                int32_t vein_low;
+                const int32_t state = ore_vein(s, f, r[1], &vein_low);
+                if (vein_low > lowest) lowest = vein_low;
+                if (state != JWG_SURFACE_UNCHANGED) {
+                    *low = lowest;
+                    return state;
+                }
                 op = r[2];
                 break;
             }
-            case OP_BANDLANDS:
-                return JWG_SURFACE_FALLBACK;
-            default:
-                return JWG_SURFACE_UNCHANGED;
+            case OP_BANDLANDS: *low = f->y; return JWG_SURFACE_FALLBACK;
+            default: *low = lowest; return JWG_SURFACE_UNCHANGED;
         }
     }
 }
@@ -264,8 +351,8 @@ static void surface_free(Surface *s) {
     free(s->conditions);
     free(s->biome_sets);
     free(s->veins);
-    free(s->answered_at);
     free(s->answers);
+    free(s->answer_lows);
     free(s);
 }
 
@@ -282,10 +369,11 @@ double jwg_surface_create(
     int32_t state_count,
     double zoom_hi,
     double zoom_lo,
+    int32_t empty_state,
     int32_t floor_is_opening
 ) {
     if (op_count <= 0 || condition_count < 0 || biome_set_words < 0 || biome_words < 0 || vein_count < 0 ||
-        state_count < 0)
+        state_count < 0 || empty_state >= state_count)
         return 0;
     Surface *s = calloc(1, sizeof(Surface));
     if (s == NULL) return 0;
@@ -295,15 +383,16 @@ double jwg_surface_create(
     s->vein_count = vein_count;
     s->zoom_hi = (uint32_t)zoom_hi;
     s->zoom_lo = (uint32_t)zoom_lo;
+    s->empty_state = empty_state;
     s->floor_is_opening = floor_is_opening ? 1 : 0;
     s->ops = malloc((size_t)op_count * OP_WORDS * sizeof(int32_t));
     s->conditions = malloc((condition_count > 0 ? (size_t)condition_count : 1) * sizeof(Condition));
     s->biome_sets = malloc((biome_set_words > 0 ? (size_t)biome_set_words : 1) * sizeof(uint32_t));
     s->veins = malloc((vein_count > 0 ? (size_t)vein_count : 1) * sizeof(Vein));
-    s->answered_at = malloc((condition_count > 0 ? (size_t)condition_count : 1) * sizeof(int64_t));
-    s->answers = calloc(condition_count > 0 ? (size_t)condition_count : 1, 1);
+    s->answers = malloc(condition_count > 0 ? (size_t)condition_count : 1);
+    s->answer_lows = malloc((condition_count > 0 ? (size_t)condition_count : 1) * sizeof(int32_t));
     if (s->ops == NULL || s->conditions == NULL || s->biome_sets == NULL || s->veins == NULL ||
-        s->answered_at == NULL || s->answers == NULL) {
+        s->answers == NULL || s->answer_lows == NULL) {
         surface_free(s);
         return 0;
     }
@@ -311,7 +400,6 @@ double jwg_surface_create(
     if (condition_count > 0)
         memcpy(s->conditions, conditions, (size_t)condition_count * JWG_SURFACE_CONDITION_DOUBLES * sizeof(double));
     if (biome_set_words > 0) memcpy(s->biome_sets, biome_sets, (size_t)biome_set_words * sizeof(uint32_t));
-    for (int32_t i = 0; i < condition_count; i++) s->answered_at[i] = 0;
     for (int32_t i = 0; i < vein_count; i++) {
         const double *v = veins + (size_t)i * JWG_SURFACE_VEIN_DOUBLES;
         Vein *vein = &s->veins[i];
@@ -370,11 +458,13 @@ int32_t jwg_surface_chunk(
     double handle,
     const int32_t *frame,
     const double *columns,
-    const uint8_t *blocks,
+    uint16_t *slots,
+    const uint8_t *categories,
+    int32_t *states,
     const int32_t *biomes,
     const uint8_t *verdicts,
-    int32_t *out,
-    int32_t *fallbacks
+    int32_t *spans,
+    int32_t *handed
 ) {
     Surface *s = (Surface *)(uintptr_t)handle;
     Frame f;
@@ -397,63 +487,95 @@ int32_t jwg_surface_chunk(
     f.cell_sz = frame[15];
     f.cell_xz = frame[16] > 0 ? frame[16] : 1;
     f.cell_y = frame[17] > 0 ? frame[17] : 1;
-    f.biomes = biomes;
+    f.biomes = (const BiomeCell *)biomes;
     f.verdicts = verdicts;
     const int32_t height = f.height, min_y = f.min_y;
-    int32_t fallback_count = 0;
+    int32_t next_slot = frame[18];
+    const int32_t top = frame[19] - min_y;
+    int32_t handed_count = 0;
 
     for (int32_t column = 0; column < 256; column++) {
-        const int32_t local_x = column >> 4, local_z = column & 15;
-        const uint8_t *categories = blocks + (size_t)column * height;
-        int32_t *states = out + (size_t)column * height;
+        const int32_t first = column * height;
+        uint16_t *blocks = slots + first;
         f.column = columns + (size_t)column * JWG_SURFACE_COLUMN_FIELDS;
-        f.x = f.chunk_x * 16 + local_x;
-        f.z = f.chunk_z * 16 + local_z;
-        s->column_counter++;
-        for (int32_t i = 0; i < height; i++) states[i] = JWG_SURFACE_UNCHANGED;
+        f.x = f.chunk_x * 16 + (column >> 4);
+        f.z = f.chunk_z * 16 + (column & 15);
+        f.biome_low = INT32_MAX;
+        for (int32_t i = 0; i < s->condition_count; i++) s->answer_lows[i] = INT32_MAX;
 
-        /* SurfaceSystem.buildColumn. */
-        int32_t stone_above = 0, water_height = NO_WATER;
-        int64_t next_ceiling = INT64_MAX;
-        const int32_t starting = (int32_t)f.column[JWG_SURFACE_COLUMN_STARTING_HEIGHT];
-        for (int32_t y = starting; y >= min_y; y--) {
-            const uint8_t old = y - min_y < height ? categories[y - min_y] : BLOCK_AIR;
-            if (old == BLOCK_AIR) {
+        /* SurfaceSystem.buildColumn, a run of solid blocks at a time. at counts blocks from min y. */
+        int32_t span_count = 0;
+        int32_t stone_above = 0;
+        f.water_height = NO_WATER;
+        const int32_t starting = (int32_t)f.column[JWG_SURFACE_COLUMN_STARTING_HEIGHT] - min_y;
+        if (starting < top) {
+            /* No rule runs above the starting height, so none replaces a placeholder there. */
+            spans[0] = starting + 1;
+            spans[1] = top;
+            spans[2] = JWG_SURFACE_UNCHANGED;
+            span_count = 1;
+        }
+        int32_t at = starting < height ? starting : height - 1;
+        while (at >= 0) {
+            const uint8_t category = categories[blocks[at]];
+            if (category == BLOCK_AIR) {
                 stone_above = 0;
-                water_height = NO_WATER;
+                f.water_height = NO_WATER;
+                at--;
                 continue;
             }
-            if (old == BLOCK_FLUID) {
-                if (water_height == NO_WATER) water_height = y + 1;
+            if (category == BLOCK_FLUID) {
+                if (f.water_height == NO_WATER) f.water_height = min_y + at + 1;
+                at--;
                 continue;
             }
-            if (next_ceiling >= y) {
-                /* Java's DimensionType.WAY_BELOW_MIN_Y, for no opening below. */
-                next_ceiling = -2048;
-                for (int32_t look = y - 1; look >= min_y - s->floor_is_opening; look--) {
-                    const uint8_t next = look >= min_y ? categories[look - min_y] : BLOCK_AIR;
-                    if (next != BLOCK_SOLID) {
-                        next_ceiling = look + 1;
-                        break;
-                    }
+            int32_t bottom = at;
+            while (bottom > 0 && categories[blocks[bottom - 1]] >= BLOCK_SOLID) bottom--;
+            f.run_low = min_y + bottom;
+            f.depth_top = stone_above + min_y + at + 1;
+            f.ceiling = bottom > 0 || s->floor_is_opening ? f.run_low : WAY_BELOW_MIN_Y;
+            stone_above += at - bottom + 1;
+            while (at >= bottom) {
+                f.y = min_y + at;
+                int32_t low;
+                const int32_t state = run_rule(s, &f, &low);
+                if (state == JWG_SURFACE_FALLBACK) {
+                    int32_t *entry = handed + (size_t)handed_count++ * JWG_SURFACE_HANDED_FIELDS;
+                    entry[0] = first + at;
+                    entry[1] = JWG_SURFACE_FALLBACK;
+                    entry[2] = f.depth_top - f.y;
+                    entry[3] = f.y - f.ceiling + 1;
+                    entry[4] = f.water_height;
+                } else {
+                    int32_t *span = spans + (size_t)span_count++ * SPAN_FIELDS;
+                    span[0] = low - min_y;
+                    span[1] = at;
+                    span[2] = state;
                 }
+                at = low - min_y - 1;
             }
-            stone_above++;
-            f.y = y;
-            f.stone_above = stone_above;
-            f.stone_below = (int32_t)(y - next_ceiling + 1);
-            f.water_height = water_height;
-            const int32_t state = run_rule(s, &f);
-            states[y - min_y] = state;
-            if (state == JWG_SURFACE_FALLBACK) {
-                int32_t *entry = fallbacks + (size_t)fallback_count * 4;
-                entry[0] = column * height + (y - min_y);
-                entry[1] = f.stone_above;
-                entry[2] = f.stone_below;
-                entry[3] = water_height;
-                fallback_count++;
+        }
+
+        /* From the lowest span up, since a state gets its slot at its first block in that order. */
+        while (span_count > 0) {
+            const int32_t *span = spans + (size_t)--span_count * SPAN_FIELDS;
+            const int unchanged = span[2] == JWG_SURFACE_UNCHANGED;
+            const int32_t state = unchanged ? s->empty_state : span[2];
+            if (state < 0) continue;
+            int32_t *record = states + (size_t)state * JWG_SURFACE_STATE_FIELDS;
+            for (int32_t i = span[0]; i <= span[1]; i++) {
+                /* A block no rule matched stays, unless it only stood for whatever a rule would place. */
+                if (unchanged && categories[blocks[i]] != BLOCK_PLACEHOLDER) continue;
+                if (record[0] < 0) record[0] = next_slot++;
+                if (record[1] != 0) {
+                    blocks[i] = (uint16_t)record[0];
+                    continue;
+                }
+                int32_t *entry = handed + (size_t)handed_count++ * JWG_SURFACE_HANDED_FIELDS;
+                entry[0] = first + i;
+                entry[1] = state;
             }
         }
     }
-    return fallback_count;
+    return handed_count;
 }

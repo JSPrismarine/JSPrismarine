@@ -108,6 +108,7 @@ interface NativeSymbols {
         stateCount: number,
         zoomHi: number,
         zoomLo: number,
+        emptyState: number,
         floorIsOpening: number
     ): number;
     jwg_surface_destroy(handle: number): void;
@@ -115,11 +116,13 @@ interface NativeSymbols {
         handle: number,
         frame: Int32Array,
         columns: Float64Array,
-        blocks: Uint8Array,
+        slots: Uint16Array,
+        categories: Uint8Array,
+        states: Int32Array,
         biomes: Int32Array,
         verdicts: Uint8Array,
-        out: Int32Array,
-        fallbacks: Int32Array
+        spans: Int32Array,
+        handed: Int32Array
     ): number;
 }
 
@@ -147,30 +150,48 @@ const signatures: { readonly [Name in keyof NativeSymbols]: FfiSignature } = {
     jwg_terrain_fill: ['i32', ['f64', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer']],
     jwg_surface_create: [
         'f64',
-        ['buffer', 'i32', 'buffer', 'i32', 'buffer', 'i32', 'i32', 'buffer', 'i32', 'i32', 'f64', 'f64', 'i32']
+        ['buffer', 'i32', 'buffer', 'i32', 'buffer', 'i32', 'i32', 'buffer', 'i32', 'i32', 'f64', 'f64', 'i32', 'i32']
     ],
     jwg_surface_destroy: ['void', ['f64']],
-    jwg_surface_chunk: ['i32', ['f64', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer']]
+    jwg_surface_chunk: [
+        'i32',
+        ['f64', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer']
+    ]
 };
 
 /** The layout of the surface program's records and results, `JWG_SURFACE_*` in the C. */
 export const NativeSurfaceLayout = {
-    /** A block the rule leaves alone. */
-    unchanged: -1,
-    /** A block that reached a condition the C does not answer, which the TypeScript runs. */
+    /** The state of a block handed back because it reached a condition the C does not answer. */
     fallback: -2,
     /** A vein cell whose density cannot be positive anywhere. */
     barren: 1,
-    conditionDoubles: 8,
-    /** The condition record's word that is nonzero for a condition that reads the column alone. */
-    conditionPerColumn: 7,
+    conditionDoubles: 7,
     veinDoubles: 12,
     columnFields: 6,
-    frameFields: 18,
-    /** The doubles of one fallback entry: block index, stone depth above and below, water height. */
-    fallbackFields: 4,
-    /** The water height a fallback entry gives where no fluid sits above. */
+    frameFields: 20,
+    /** The ints of one state: its slot in the chunk or -1, and whether the C may write it in place. */
+    stateFields: 2,
+    /** The ints of one biome cell: its id, and the lowest row its column has that id from up to it. */
+    biomeFields: 2,
+    /** The ints the C notes down for each block of the column it walks. */
+    spanFields: 3,
+    /**
+     * The ints of one block handed back: its index and its state, then for a fallback the stone
+     * depth above and below and the water height.
+     */
+    handedFields: 5,
+    /** The water height a fallback has where no fluid sits above. */
     noWater: -2147483648
+} as const;
+
+/** What a chunk's slot holds to the surface pass, the category byte `jwg_surface_chunk` reads. */
+export const NativeSurfaceCategory = {
+    air: 0,
+    /** Water or lava. */
+    fluid: 1,
+    solid: 2,
+    /** The solid block that only stands for whatever a rule places, and is air where none does. */
+    placeholder: 3
 } as const;
 
 /** The condition record types of the surface program. */
@@ -204,6 +225,8 @@ export interface NativeSurfaceSource {
     /** The density, richness and gap programs the vein records name, kept alive with the program. */
     readonly programs: readonly NativeDensityProgram[];
     readonly stateCount: number;
+    /** The state a placeholder becomes where no rule places anything; absent without placeholders. */
+    readonly emptyState?: number;
     /**
      * Whether a `stone_depth` ceiling counts the world's floor as an opening, as 26.3's surface
      * pass does by looking one block below the world. 26.4's terrain pass stops at the lowest
@@ -593,6 +616,7 @@ export class NativeWorldgen {
             source.stateCount,
             source.zoomSeed[0],
             source.zoomSeed[1],
+            source.emptyState ?? -1,
             source.floorIsOpening === false ? 0 : 1
         );
         if (handle === 0) throw new NativeWorldgenErrors.SurfaceNotCreated();
@@ -901,21 +925,35 @@ export class NativeSurface {
     }
 
     /**
-     * Runs the surface pass over one chunk; `jwg_surface_chunk` in the C header lays out each buffer.
-     * @returns How many fallback entries it wrote.
+     * Runs the surface pass over one chunk, in the chunk's own `slots`; `jwg_surface_chunk` in the C
+     * header lays out each buffer.
+     * @returns How many blocks it handed back.
      * @throws {NativeWorldgenErrors.StackDestroyed} After {@link destroy}.
      */
     public chunk(
         frame: Int32Array,
         columns: Float64Array,
-        blocks: Uint8Array,
+        slots: Uint16Array,
+        categories: Uint8Array,
+        states: Int32Array,
         biomes: Int32Array,
         verdicts: Uint8Array,
-        out: Int32Array,
-        fallbacks: Int32Array
+        spans: Int32Array,
+        handed: Int32Array
     ): number {
         if (this.handle === 0) throw new NativeWorldgenErrors.StackDestroyed();
-        return this.symbols.jwg_surface_chunk(this.handle, frame, columns, blocks, biomes, verdicts, out, fallbacks);
+        return this.symbols.jwg_surface_chunk(
+            this.handle,
+            frame,
+            columns,
+            slots,
+            categories,
+            states,
+            biomes,
+            verdicts,
+            spans,
+            handed
+        );
     }
 
     /** Frees the program's native memory. Later calls throw. Its density programs stay alive. */

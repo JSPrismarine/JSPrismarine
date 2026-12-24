@@ -47,8 +47,9 @@ the walk's order. It works out what a cell's density can be from the cell's corn
 density in only where that leaves the cell undecided or the aquifer asks for it.
 
 `native.createSurface(source)` registers a material rule program laid out for the surface pass,
-and `chunk(...)` runs it over a chunk's columns with the same blocks as `@jsprismarine/worldgen`'s
-`MaterialRuleInterpreter`, handing back the blocks that reach a condition it does not answer.
+and `chunk(...)` runs it over a chunk in the chunk's own array of block slots, with the same blocks
+as `@jsprismarine/worldgen`'s `MaterialRuleInterpreter`. It hands back the blocks that reach a
+condition it does not answer and those whose new state the chunk has to write itself.
 
 `native.biomeJitter(seedHi, seedLo, x, y, z)` returns the jitter bits Java's `BiomeManager` draws
 for one biome lattice point, packed into one number.
