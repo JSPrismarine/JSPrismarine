@@ -253,7 +253,7 @@ const isRegionPayload = (value: unknown): value is GenerationRegionPayload =>
     'palette' in value &&
     Array.isArray(value.palette) &&
     'states' in value &&
-    value.states instanceof ArrayBuffer &&
+    (value.states instanceof SharedArrayBuffer || value.states instanceof ArrayBuffer) &&
     'highest' in value &&
     value.highest instanceof ArrayBuffer &&
     (!('frozenSurface' in value) || value.frozenSurface === undefined || value.frozenSurface instanceof ArrayBuffer) &&

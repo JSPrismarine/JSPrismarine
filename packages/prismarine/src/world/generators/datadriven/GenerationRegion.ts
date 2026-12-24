@@ -192,8 +192,11 @@ export interface GenerationRegionPayload {
     readonly radius: number;
     /** The palette the state indices point into. A few hundred entries, not 98304. */
     readonly palette: readonly RegionBlock[];
-    /** `Uint16Array` of palette slots, indexed the way the region indexes its own. */
-    readonly states: ArrayBuffer;
+    /**
+     * `Uint16Array` of palette slots, indexed the way the region indexes its own. The thread that
+     * built the tile puts them in shared memory, so its pool's other threads read the same bytes.
+     */
+    readonly states: ArrayBufferLike;
     /** `Int32Array` of the highest non-air y per column. */
     readonly highest: ArrayBuffer;
     /** `Int32Array` of the frozen `WORLD_SURFACE_WG` heights, absent before the fill froze them. */
@@ -505,7 +508,7 @@ export class GenerationRegion {
     private readonly width: number;
     private readonly originX: number;
     private readonly originZ: number;
-    private states: Uint16Array<ArrayBuffer>;
+    private readonly states: Uint16Array;
     /** {@link writeTerrainCell}'s palette slot per block code. */
     private terrainCellSlots: Int32Array | undefined;
     private terrainSources: readonly (GenerationRegion | undefined)[] | undefined;
@@ -534,7 +537,7 @@ export class GenerationRegion {
     private readonly heightmapPredicates = new Map<HeightmapType, (state: BlockState) => boolean>();
 
     /** The highest y holding anything other than air, per region column. */
-    private highest: Int32Array<ArrayBuffer>;
+    private readonly highest: Int32Array<ArrayBuffer>;
 
     /** The block entities features attached, keyed by the same index the states use. */
     private blockEntities = new Map<number, RegionBlockEntity>();
@@ -562,7 +565,14 @@ export class GenerationRegion {
     /** The positions a patch has written, which a later neighbor's patch yields to; see {@link ApplyPatchOptions.yieldToEarlierWrites}. */
     private readonly patchWritten = new Set<number>();
 
-    public constructor(private readonly options: GenerationRegionOptions) {
+    /**
+     * @param options - The geometry and the readers of the world around it.
+     * @param adopted - The buffers of a finished tile to read, in place of an empty region's own.
+     */
+    public constructor(
+        private readonly options: GenerationRegionOptions,
+        adopted?: Pick<GenerationRegionPayload, 'states' | 'highest'>
+    ) {
         this.chunkX = options.chunkX;
         this.chunkZ = options.chunkZ;
         this.minY = options.minY;
@@ -573,10 +583,14 @@ export class GenerationRegion {
 
         this.originX = (options.chunkX - this.radius) * 16;
         this.originZ = (options.chunkZ - this.radius) * 16;
-        this.states = new Uint16Array(options[READ_THROUGH_TERRAIN] ? 0 : this.width * this.width * options.height);
+        const blocks = options[READ_THROUGH_TERRAIN] ? 0 : this.width * this.width * options.height;
+        this.states = new Uint16Array(adopted?.states ?? new SharedArrayBuffer(blocks * Uint16Array.BYTES_PER_ELEMENT));
         this.terrainSources = undefined;
         this.viewWrites = options[READ_THROUGH_TERRAIN] ? new Array<Uint16Array | undefined>(9) : undefined;
-        this.highest = new Int32Array(this.width * this.width).fill(options.minY - 1);
+        this.highest =
+            adopted === undefined
+                ? new Int32Array(this.width * this.width).fill(options.minY - 1)
+                : new Int32Array(adopted.highest);
         this.isAirByPaletteSlot = [options.blocks.isAir(AIR_STATE)];
     }
 
@@ -645,8 +659,8 @@ export class GenerationRegion {
      * Packs the region for `postMessage` and gives its buffers up.
      *
      * The region is spent once this returns, whether or not the caller posts the payload: the
-     * buffers are already promised to the other side. What travels is the palette and three flat
-     * arrays, which is 18 microseconds for a column against 76 structured-cloned.
+     * buffers are already promised to the other side. The palette and the lists are cloned, the
+     * height and biome arrays move, and the block states do neither when they are in shared memory.
      *
      * @param light - First light computed for the chunk, if the worker has a light table.
      * @param sections - Bedrock sections already built by the worker.
@@ -658,7 +672,8 @@ export class GenerationRegion {
             ...(light === undefined ? {} : { light }),
             ...(sections === undefined ? {} : { sections })
         };
-        const transferList = [this.states.buffer, this.highest.buffer];
+        const transferList = [this.highest.buffer];
+        if (this.states.buffer instanceof ArrayBuffer) transferList.push(this.states.buffer);
         if (this.frozenSurface !== null) transferList.push(this.frozenSurface.buffer);
         const { biomeSections, biomeSectionOffsets } = payload;
         if (biomeSections !== undefined && biomeSectionOffsets !== undefined) {
@@ -715,26 +730,29 @@ export class GenerationRegion {
      * @param payload - What {@link GenerationRegion.transfer} produced.
      * @param options - The things that cannot travel: the block oracle, the biome lookup, the
      * sea level, the seed and the template source. The geometry comes from the payload.
-     * @returns A region owning the payload's bytes. The payload is spent.
+     * @returns A region over the payload's own bytes. Writing to the region writes to them, so a
+     * payload that something else reads too, such as one a worker keeps for its next tasks, is read
+     * through the region and never written.
      */
     public static adopt(
         payload: GenerationRegionPayload,
         options: Omit<GenerationRegionOptions, 'chunkX' | 'chunkZ' | 'minY' | 'height' | 'radius'>
     ): GenerationRegion {
-        const region = new GenerationRegion({
-            ...options,
-            chunkX: payload.chunkX,
-            chunkZ: payload.chunkZ,
-            minY: payload.minY,
-            height: payload.height,
-            radius: payload.radius
-        });
+        const region = new GenerationRegion(
+            {
+                ...options,
+                chunkX: payload.chunkX,
+                chunkZ: payload.chunkZ,
+                minY: payload.minY,
+                height: payload.height,
+                radius: payload.radius
+            },
+            payload
+        );
 
         region.palette = [...payload.palette];
         region.paletteIndex = new Map(region.palette.map((block, slot) => [paletteKeyOf(block), slot]));
         region.isAirByPaletteSlot = region.palette.map((block) => options.blocks.isAir(block.java));
-        region.states = new Uint16Array(payload.states);
-        region.highest = new Int32Array(payload.highest);
         region.frozenSurface = payload.frozenSurface === undefined ? null : new Int32Array(payload.frozenSurface);
         if ((payload.biomeSections === undefined) !== (payload.biomeSectionOffsets === undefined)) {
             throw new PrismarineGenerationErrors.PartialBiomeSections();

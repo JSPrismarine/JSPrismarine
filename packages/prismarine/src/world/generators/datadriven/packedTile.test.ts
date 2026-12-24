@@ -50,7 +50,7 @@ describe('runs of palette slots', () => {
         ['the highest slot over more blocks than one run holds', new Uint16Array(VOLUME).fill(65535)],
         ['no blocks', new Uint16Array(0)]
     ])('read back as they were for %s', (_name, slots) => {
-        expect(unpackSlots(packSlots(slots), slots.length)).toEqual(slots);
+        expect(unpackSlots(packSlots(slots), slots.length)).toEqual(new Uint16Array(slots));
     });
 
     it('take one word for each stretch of the same slot', () => {
@@ -69,12 +69,24 @@ describe('runs of palette slots', () => {
 });
 
 describe('a tile as bytes', () => {
-    it('reads back whole', () => {
-        expect(tileFromBytes(tileToBytes(tile()))).toEqual(tile());
+    it('reads back whole, with its blocks in shared memory', () => {
+        const written = tile();
+        const { states, ...rest } = tileFromBytes(tileToBytes(written))!;
+
+        expect(states).toBeInstanceOf(SharedArrayBuffer);
+        expect(new Uint16Array(states)).toEqual(terrainSlots());
+        expect(rest).toEqual({ ...written, states: undefined });
     });
 
     it('takes less than a tenth of its blocks', () => {
         expect(tileToBytes(tile()).byteLength).toBeLessThan((VOLUME * Uint16Array.BYTES_PER_ELEMENT) / 10);
+    });
+
+    it('writes the same bytes from shared memory as from ordinary memory', () => {
+        const shared = new Uint16Array(new SharedArrayBuffer(VOLUME * Uint16Array.BYTES_PER_ELEMENT));
+        shared.set(terrainSlots());
+
+        expect(tileToBytes({ ...tile(), states: shared.buffer })).toEqual(tileToBytes(tile()));
     });
 
     it('is refused when it is not a tile', () => {
