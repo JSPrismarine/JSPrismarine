@@ -777,11 +777,12 @@ const liveHost = (
     },
     stepOn: (at, entity) => {
         const world = options.liveWorld();
-        if (world !== undefined) dispatchStepOn(options.content(), world, at, stepActorOf(entity));
+        if (world !== undefined) dispatchStepOn(options.content(), world, at, () => stepActorOf(entity));
     },
     standOn: (at, entity, sneaking) => {
         const world = options.liveWorld();
-        if (world !== undefined) dispatchStepOn(options.content(), world, at, stepActorOf(entity, sneaking), true);
+        if (world !== undefined)
+            dispatchStepOn(options.content(), world, at, () => stepActorOf(entity, sneaking), true);
     },
     showDeath: (id, stage) => options.liveWorld()?.showEntityDeath({ getRuntimeId: () => BigInt(id) }, stage),
     startDeathAnimation: (id) => {

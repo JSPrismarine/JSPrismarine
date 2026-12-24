@@ -136,6 +136,34 @@ export const bodyIntersectsMedia = (
     return [water, lava];
 };
 
+/** A block of cells, as the lowest and the highest one along each axis. */
+export interface CellRange {
+    readonly minX: number;
+    readonly minY: number;
+    readonly minZ: number;
+    readonly maxX: number;
+    readonly maxY: number;
+    readonly maxZ: number;
+}
+
+/**
+ * The cells a body's box overlaps by more than a touch.
+ * @param position - The body's feet, centered horizontally.
+ * @param box - The body's box.
+ */
+export const cellsOfBody = (position: EntityPosition, box: EntityBox): CellRange => ({
+    minX: Math.floor(position.x - box.width / 2 + COLLISION_EPSILON),
+    minY: Math.floor(position.y + COLLISION_EPSILON),
+    minZ: Math.floor(position.z - box.width / 2 + COLLISION_EPSILON),
+    maxX: Math.floor(position.x + box.width / 2 - COLLISION_EPSILON),
+    maxY: Math.floor(position.y + box.height - COLLISION_EPSILON),
+    maxZ: Math.floor(position.z + box.width / 2 - COLLISION_EPSILON)
+});
+
+/** Whether a cell is one of a range's. */
+export const rangeHolds = (range: CellRange, x: number, y: number, z: number): boolean =>
+    x >= range.minX && x <= range.maxX && y >= range.minY && y <= range.maxY && z >= range.minZ && z <= range.maxZ;
+
 /**
  * Whether any block a body's box overlaps passes a test, such as being a cobweb.
  * @param position - The body's feet, centered horizontally.
@@ -147,12 +175,7 @@ export const bodyTouchesBlock = (
     box: EntityBox,
     matches: (block: EntityPosition) => boolean
 ): boolean => {
-    const minX = Math.floor(position.x - box.width / 2 + COLLISION_EPSILON);
-    const maxX = Math.floor(position.x + box.width / 2 - COLLISION_EPSILON);
-    const minY = Math.floor(position.y + COLLISION_EPSILON);
-    const maxY = Math.floor(position.y + box.height - COLLISION_EPSILON);
-    const minZ = Math.floor(position.z - box.width / 2 + COLLISION_EPSILON);
-    const maxZ = Math.floor(position.z + box.width / 2 - COLLISION_EPSILON);
+    const { minX, minY, minZ, maxX, maxY, maxZ } = cellsOfBody(position, box);
     for (let x = minX; x <= maxX; x += 1)
         for (let y = minY; y <= maxY; y += 1)
             for (let z = minZ; z <= maxZ; z += 1) if (matches({ x, y, z })) return true;

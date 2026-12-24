@@ -124,6 +124,43 @@ describe("a living body's fall", () => {
         }
     });
 
+    it('ends in water on a tick the body does not drop in', () => {
+        const world = new TestEntityWorld();
+        const { runtime } = entityFixture(world, {}, { 'minecraft:pig': pig });
+        const entity = runtime.spawn('minecraft:pig', { x: 0.5, y: FLOOR_Y + 15, z: 0.5 });
+        if (entity === undefined) throw new Error('the fixture declares minecraft:pig');
+        let tick = 0;
+        /** Runs the world and returns the highest the body got. */
+        const run = (ticks: number): number => {
+            let highest = -Infinity;
+            for (let step = 0; step < ticks; step += 1) {
+                tick += 1;
+                world.advance();
+                runtime.tick(tick);
+                highest = Math.max(highest, entity.position.y);
+            }
+            return highest;
+        };
+        run(8);
+
+        // Thrown back up through water that is there for one tick.
+        const met = entity.position.y;
+        const water = [0, 1].map((up) => ({ x: 0, y: Math.floor(met) + up, z: 0 }));
+        entity.body.velocity = { x: 0, y: 0.5, z: 0 };
+        for (const cell of water) world.setBlock(cell, 'minecraft:water');
+        run(1);
+        expect(entity.position.y).toBeGreaterThan(met);
+        expect(entity.body.conditions.has('in_water')).toBe(true);
+        for (const cell of water) world.setBlock(cell, 'minecraft:air');
+        const highest = run(40);
+
+        // Only the drop after the water counts, less the three blocks a body falls for free.
+        const falls = world.commits.filter(
+            (commit) => commit.target.id === entity.id && commit.intent.cause === 'fall'
+        );
+        expect(falls.map((commit) => commit.taken)).toEqual([Math.floor(highest - (FLOOR_Y + 1) - 3)]);
+    });
+
     it('costs nothing when the fallDamage game rule is off', () => {
         expect(drop('minecraft:pig', 10, { fallDamage: false }).falls).toEqual([]);
     });

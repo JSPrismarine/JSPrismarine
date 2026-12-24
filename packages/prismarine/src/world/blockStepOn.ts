@@ -12,39 +12,65 @@
  * @javaSee Entity.applyEffectsFromBlocks(Ljava/util/List;Z)V
  * @javaSee Entity.checkInsideBlocks(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/InsideBlockEffectApplier$StepBasedCollector;Lit/unimi/dsi/fastutil/longs/LongSet;I)I
  */
-import type { HookActor } from '@jsprismarine/blocks';
+import type { BlockState, HookActor } from '@jsprismarine/blocks';
 import type { BlockPosition } from '@jsprismarine/engine-systems';
 
 import type { ServerContent } from '../content/ServerContent';
 import type { World } from './World';
 
 /**
+ * What each block state a body has stepped on resolves to in a content build, by runtime id: its
+ * state there, or null when that one declares no `onStepOn`. Every body on the ground asks each
+ * tick, and next to no block has the hook. A build's hooks never change, and another build is
+ * another entry.
+ */
+const steppedOn = new WeakMap<ServerContent, Map<number, BlockState | null>>();
+
+/** The state of the block at a position, when it declares `onStepOn`. */
+const hookedStateAt = (content: ServerContent, world: World, at: BlockPosition): BlockState | undefined => {
+    const runtimeId = world.loadedBlockRuntimeIdAt(at.x, at.y, at.z);
+    if (runtimeId === undefined) return undefined;
+    let states = steppedOn.get(content);
+    if (states === undefined) {
+        states = new Map();
+        steppedOn.set(content, states);
+    }
+    let state = states.get(runtimeId);
+    if (state === undefined) {
+        const stored = world.loadedBlockAt(at.x, at.y, at.z);
+        const read = stored === undefined ? undefined : content.blocks.types.get(stored.name)?.state(stored.states);
+        state = read !== undefined && read.content.hooks.has('onStepOn') ? read : null;
+        states.set(runtimeId, state);
+    }
+    return state ?? undefined;
+};
+
+/**
  * Runs the `onStepOn` hook of the block at a position for an entity that moved into it, or that
  * stands on it when `standing` is true.
  *
+ * @param actor - Describes the entity, for a block that declares the hook.
  * @returns Whether the block there declares the hook.
  */
 export const dispatchStepOn = (
     content: ServerContent,
     world: World,
     at: BlockPosition,
-    actor: HookActor,
+    actor: () => HookActor,
     standing = false
 ): boolean => {
-    const stored = world.loadedBlockAt(at.x, at.y, at.z);
-    if (stored === undefined) return false;
-    const state = content.blocks.types.get(stored.name)?.state(stored.states);
-    if (state === undefined || !state.content.hooks.has('onStepOn')) return false;
+    const state = hookedStateAt(content, world, at);
+    if (state === undefined) return false;
 
     state.content.hooks.dispatch('onStepOn', {
         block: {
-            identifier: stored.name,
+            identifier: state.type.identifier,
             position: at,
             dimension: world.getDimension().name,
             level: world.getLevel().name,
             states: state.values
         },
-        entity: actor,
+        entity: actor(),
         ...(standing ? { standing } : {})
     });
     return true;

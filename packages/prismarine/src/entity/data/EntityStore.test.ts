@@ -172,6 +172,11 @@ class Planned extends Error {}
 class FaultyWorld extends TestEntityWorld {
     public failing: (at: { readonly x: number }) => boolean = () => false;
 
+    /** Writes a block far from every entity, so a body standing still reads the blocks around it again. */
+    public touchBlocks(): void {
+        this.setBlock({ x: 900, y: FLOOR_Y, z: 900 }, 'minecraft:stone');
+    }
+
     public override get world(): EntityWorldFacts {
         const facts = super.world;
         return {
@@ -618,6 +623,7 @@ describe('the entity store', () => {
 
             for (let failure = 1; failure <= ENTITY_FAILURE_LIMIT; failure += 1) {
                 loveAtStart = faulty.body.loveTicks;
+                world.touchBlocks();
                 const before = runtime.savedFormOf(faulty);
                 const healthyLove = healthy.body.loveTicks;
                 beginMeasuredTick(runtime.store);
@@ -801,6 +807,7 @@ describe('the entity store', () => {
             // would run a grace out, but only the five that finished count.
             for (let tick = 1; tick <= 10; tick += 1) {
                 world.failing = () => tick % 2 === 0;
+                world.touchBlocks();
                 beginMeasuredTick(runtime.store);
                 runtime.tick(tick);
                 runtime.store.sealTick();
@@ -809,6 +816,30 @@ describe('the entity store', () => {
 
             expect(runtime.store.has(entity.id)).toBe(true);
             expect(runtime.damage(blow)).toMatchObject({ committed: false, rejectedBy: 'hit_grace' });
+        });
+
+        it('wets a body standing in water again after an undone update took the condition back', () => {
+            const world = new FaultyWorld();
+            const { runtime, reports } = entityFixture(world, {}, EXTRA);
+            const entity = spawnLogged(runtime);
+            for (let tick = 1; tick <= 3; tick += 1) runtime.tick(tick);
+            const { position } = entity;
+
+            // The update finds the water, and the read of what holds the body up then throws.
+            world.setBlock({ x: 0, y: FLOOR_Y + 1, z: 0 }, 'minecraft:water');
+            world.failing = () => entity.body.conditions.has('in_water');
+            beginMeasuredTick(runtime.store);
+            runtime.tick(4);
+            runtime.store.sealTick();
+            expect(reports.filter((line) => line.includes('threw in its update'))).toHaveLength(1);
+            expect(entity.body.conditions.has('in_water')).toBe(false);
+            expect(entity.position).toBe(position);
+
+            world.failing = () => false;
+            beginMeasuredTick(runtime.store);
+            runtime.tick(5);
+            runtime.store.sealTick();
+            expect(entity.body.conditions.has('in_water')).toBe(true);
         });
 
         it('keeps the grace of a mob whose removal was undone', () => {
