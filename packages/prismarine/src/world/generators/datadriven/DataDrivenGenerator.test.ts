@@ -910,6 +910,19 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
         CHUNK_TIMEOUT * 4
     );
 
+    /**
+     * Has a generator build its pipeline for a tile, then watches the climate searches its biome
+     * source makes from there on, for single cells and for whole columns.
+     */
+    const watchClimateSearches = async (generator: DataDrivenGenerator, tileX: number, tileZ: number) => {
+        const bound = vi.spyOn(MultiNoiseBiomeSource.prototype, 'resolver');
+        await generator.buildTerrainTile(tileX, tileZ, SEED, []);
+        const source = bound.mock.contexts[0];
+        bound.mockRestore();
+        if (!(source instanceof MultiNoiseBiomeSource)) throw new Error('the overworld bound no climate source');
+        return { cells: vi.spyOn(source.parameters, 'find'), columns: vi.spyOn(source.parameters, 'findColumn') };
+    };
+
     it('reads the biomes of a feature pass from the cells its terrain tiles carry', async () => {
         const center = { x: 10, z: 4 };
         const builder = new DataDrivenGenerator({ registries });
@@ -920,68 +933,57 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
             }
         }
 
-        // A tile far from the nine builds the generator's pipeline, which binds the biome source,
-        // so the climate lookups its memo does not answer can be counted from then on.
         const generator = new DataDrivenGenerator({ registries });
-        const bound = vi.spyOn(MultiNoiseBiomeSource.prototype, 'resolver');
-        await generator.buildTerrainTile(center.x + 64, center.z, SEED, []);
-        const source = bound.mock.contexts[0];
-        bound.mockRestore();
-        if (!(source instanceof MultiNoiseBiomeSource)) throw new Error('the overworld bound no climate source');
-        const searches = vi.spyOn(source.parameters, 'find');
+        const searches = await watchClimateSearches(generator, center.x + 64, center.z);
 
         generator.buildFeatureTile(center.x, center.z, SEED, tiles);
 
-        // The nine tiles carry every cell of their chunks. Read cell by cell, the biome palette
-        // of the nine missed the memo for over a thousand of them; what is left is the jittered biome
-        // lookups that reach past the tiles.
-        const cellsPerChunk = (Dimensions.Overworld.height / 4) * 16;
-        expect(searches.mock.calls.length).toBeLessThan(cellsPerChunk / 8);
+        // The nine tiles carry every cell of their chunks, so no column is searched again. What is
+        // left is a cell for each jittered lookup that reaches past the tiles or past their heights.
+        expect(searches.columns).not.toHaveBeenCalled();
+        expect(searches.cells.mock.calls.length).toBeLessThan(tiles.length * 16);
     });
 
     describe('the biomes of a chunk generated on this thread', () => {
         const side = 3;
-        let ownCellSearches = 0;
+        /** The biome columns the terrain passes read: their own chunk's and the ring around it. */
+        const readColumns = new Set<string>();
+        let columnSearches = 0;
+        let cellSearches = 0;
 
         // Generating the block is the slow part and the only thing the assertion waits on.
         beforeAll(
             async () => {
-                const generator = new DataDrivenGenerator({ registries });
-                // A tile far from the chunks under test binds the biome source and its climate
-                // sampler, so every climate search from then on can be counted with its cell.
-                const bound = vi.spyOn(MultiNoiseBiomeSource.prototype, 'resolver');
-                await generator.buildTerrainTile(200, 0, SEED, []);
-                const sampler = bound.mock.calls[0]?.[0];
-                bound.mockRestore();
-                if (sampler === undefined) throw new Error('the overworld bound no climate source');
-                const samples = vi.spyOn(sampler, 'sample');
+                const generator = new DataDrivenGenerator({
+                    registries,
+                    onTerrainTileBuild: (_dimension, _seed, cx, cz) => {
+                        for (let quartX = cx * 4 - 1; quartX <= cx * 4 + 4; quartX++) {
+                            for (let quartZ = cz * 4 - 1; quartZ <= cz * 4 + 4; quartZ++) {
+                                readColumns.add(`${quartX},${quartZ}`);
+                            }
+                        }
+                    }
+                });
+                const searches = await watchClimateSearches(generator, 200, 0);
+                readColumns.clear();
 
                 for (let x = 0; x < side; x++) {
                     for (let z = 0; z < side; z++) await generator.generateChunk(x, z, SEED);
                 }
                 generator.stopGenerating();
-                ownCellSearches = samples.mock.calls.filter(
-                    ([quartX, , quartZ]) =>
-                        quartX >> 2 >= 0 && quartX >> 2 < side && quartZ >> 2 >= 0 && quartZ >> 2 < side
-                ).length;
-                samples.mockRestore();
+                columnSearches = searches.columns.mock.calls.length;
+                cellSearches = searches.cells.mock.calls.length;
             },
             CHUNK_TIMEOUT * side * side
         );
 
         it('are packed from the cells the terrain pass sampled, without searching the climate again', () => {
-            // Each cell of a chunk is searched once by its terrain pass. What else reaches a chunk's
-            // own cells is the jittered lookups of carvers, the surface and the decoration of the
-            // chunks around it, where the memo has evicted the cell. Translation also repacked every
-            // cell from the biome source, which took this to 21,211 for 13,824 cells; packing from
-            // the tile's cells leaves about 15,400. The surface pass also reads the eight cells
-            // around each block it folds a biome condition over, which holds more cells in the memo
-            // and evicts more: 15,700 to 16,800 here. Which cells collide depends on the order the
-            // terrain passes interleave in, which their wall-clock yields decide, so the count moves
-            // between runs and the bound leaves room for that while still failing at 21,211.
-            const cells = side * side * (Dimensions.Overworld.height / 4) * 16;
-            expect(ownCellSearches).toBeGreaterThanOrEqual(cells);
-            expect(ownCellSearches).toBeLessThan(cells * 1.3);
+            // A pass finds the columns its neighbors searched, and decoration and translation search none.
+            expect(columnSearches).toBe(readColumns.size);
+            // Single cells are for carvers and structure starts, which ask about chunks that have no
+            // terrain yet, and for jittered lookups past the dimension's heights. All of the block's
+            // together are fewer than the cells of one chunk.
+            expect(cellSearches).toBeLessThan((Dimensions.Overworld.height / 4) * 16);
         });
     });
 

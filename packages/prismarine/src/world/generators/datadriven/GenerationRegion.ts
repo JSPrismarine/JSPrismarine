@@ -797,8 +797,10 @@ export class GenerationRegion {
                 indicesCount: indices.length
             });
         }
-        for (const index of indices) {
-            if (index >= cells.palette.length) throw new PrismarineGenerationErrors.BiomeCellOutOfPalette({ index });
+        const paletteSize = cells.palette.length;
+        for (let cell = 0; cell < indices.length; cell++) {
+            const index = indices[cell]!;
+            if (index >= paletteSize) throw new PrismarineGenerationErrors.BiomeCellOutOfPalette({ index });
         }
         this.centerBiomeCells = cells;
     }

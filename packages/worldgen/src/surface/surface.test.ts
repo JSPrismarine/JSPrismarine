@@ -8,6 +8,7 @@ import type registryVectorsFile from '../../vectors/26.4/surface-registries.json
 import { readVectors } from '../../vectors/vectors';
 import type { BiomeClimate, BiomeClimateLookup } from '../biome/BiomeClimate';
 import { parseBiomeClimate } from '../biome/BiomeClimate';
+import { BiomeColumns } from '../biome/BiomeColumns';
 import { BiomeManager } from '../biome/BiomeManager';
 import type { BiomeSource } from '../biome/BiomeSource';
 import { MultiNoiseBiomeSource, TheEndBiomeSource } from '../biome/BiomeSource';
@@ -107,13 +108,24 @@ const buildChunk = (settingsId: string, biomeSourceName: string) => {
     return { randomState, settings, grid, biomeSourceName };
 };
 
+/** How a run answers and reads, which must not change a block it places. */
+interface PassVariant {
+    /** Answers the biome conditions of the inner blocks from the biomes of the chunk's own cells. */
+    readonly ownCells?: boolean;
+    /** Answers biome conditions from a block's eight candidate cells. */
+    readonly candidateCells?: boolean;
+    /** Hides the chunk's column reads, so the pass reads one block at a time. */
+    readonly blockByBlock?: boolean;
+    /** Lets the pass run in the native library, which it otherwise lacks the jitter seed for. */
+    readonly native?: boolean;
+    /** The height the table of biome columns covers, the dimension's by default. */
+    readonly tableHeight?: number;
+}
+
 const runPass = (
     built: ReturnType<typeof buildChunk>,
     rule: ReturnType<MaterialRuleData['parseRule']>,
-    withOwnCells = false,
-    withCandidateCells = false,
-    blockByBlock = false,
-    nativePass = false
+    variant: PassVariant = {}
 ) => {
     const chunk = new BlockArraySurfaceChunk({
         chunkX: columnVectors.chunkX,
@@ -124,6 +136,8 @@ const runPass = (
     const source = createBiomeSource(built.biomeSourceName);
     const resolver = source.resolver(createClimateSampler(built.randomState, new SampleContext()));
     const biomes = new BiomeManager(resolver, BiomeManager.obfuscateSeed(SEED));
+    const { minY, height } = built.settings.noiseSettings;
+    const biomeColumns = new BiomeColumns({ resolver, minY, height: variant.tableHeight ?? height });
     let lookups = 0;
     let reads = 0;
     // The pass's view of the chunk, which counts single-block reads and offers column reads
@@ -139,7 +153,7 @@ const runPass = (
         },
         setBlock: (x, y, z, state) => chunk.setBlock(x, y, z, state),
         surfaceHeight: (localX, localZ) => chunk.surfaceHeight(localX, localZ),
-        ...(blockByBlock
+        ...(variant.blockByBlock
             ? {}
             : { readColumn: (localX: number, localZ: number, out: string[]) => chunk.readColumn(localX, localZ, out) })
     };
@@ -152,17 +166,10 @@ const runPass = (
         },
         biomeClimate,
         sampleContext: new SampleContext(),
-        ...(withOwnCells ? { localBiomes: ownCellsBox(built, resolver) } : {}),
+        ...(variant.ownCells ? { localBiomes: ownCellsBox(built, resolver) } : {}),
         // The candidate-cell runs measure the TypeScript fold, so they keep the pass in TypeScript.
-        ...(withCandidateCells
-            ? { biomeCellAt: (x: number, y: number, z: number) => biomes.cellBiome(x, y, z), native: false }
-            : {}),
-        ...(nativePass
-            ? {
-                  biomeCellAt: (x: number, y: number, z: number) => biomes.cellBiome(x, y, z),
-                  biomeZoomSeed: biomes.zoomSeed
-              }
-            : {})
+        ...(variant.candidateCells ? { biomeColumns, native: false } : {}),
+        ...(variant.native ? { biomeColumns, biomeZoomSeed: biomes.zoomSeed } : {})
     });
     return { chunk, pass, lookups, reads };
 };
@@ -195,8 +202,8 @@ const ownCellsBox = (built: ReturnType<typeof buildChunk>, resolver: (x: number,
 const runRule = (
     built: ReturnType<typeof buildChunk>,
     rule: ReturnType<MaterialRuleData['parseRule']>,
-    nativePass = false
-): BlockArraySurfaceChunk => runPass(built, rule, false, false, false, nativePass).chunk;
+    native = false
+): BlockArraySurfaceChunk => runPass(built, rule, { native }).chunk;
 
 /** Turns a built column into the `"<y> <count> <block>"` runs the vector file holds. */
 const runsOf = (chunk: BlockArraySurfaceChunk, blockX: number, blockZ: number): string[] => {
@@ -302,16 +309,22 @@ describe('the surface pass over whole columns', () => {
             let withOwnCells: ReturnType<typeof runPass>;
             let withCandidateCells: ReturnType<typeof runPass>;
             let native: ReturnType<typeof runPass>;
+            let shortTable: ReturnType<typeof runPass>;
             let byColumn: ReturnType<typeof runPass>;
             let blockByBlock: ReturnType<typeof runPass>;
             beforeAll(() => {
                 const built = buildChunk(dimension.settings, dimension.biomeSource);
-                byColumn = runPass(built, materialRuleData.rule(dimension.materialRule));
+                const rule = materialRuleData.rule(dimension.materialRule);
+                byColumn = runPass(built, rule);
                 ({ chunk, lookups } = byColumn);
-                blockByBlock = runPass(built, materialRuleData.rule(dimension.materialRule), false, false, true);
-                withOwnCells = runPass(built, materialRuleData.rule(dimension.materialRule), true);
-                withCandidateCells = runPass(built, materialRuleData.rule(dimension.materialRule), true, true);
-                native = runPass(built, materialRuleData.rule(dimension.materialRule), false, false, false, true);
+                blockByBlock = runPass(built, rule, { blockByBlock: true });
+                withOwnCells = runPass(built, rule, { ownCells: true });
+                withCandidateCells = runPass(built, rule, { ownCells: true, candidateCells: true });
+                native = runPass(built, rule, { native: true });
+                shortTable = runPass(built, rule, {
+                    native: true,
+                    tableHeight: built.settings.noiseSettings.height - 16
+                });
             }, 120_000);
 
             it("places the same blocks when a block's eight candidate cells answer its biome conditions", () => {
@@ -359,6 +372,13 @@ describe('the surface pass over whole columns', () => {
                 // reach a condition it does not answer.
                 expect(native.pass.handedBack !== undefined).toBe(nativeWorldgen() !== undefined);
                 expect(native.pass.handedBack ?? 0).toBeLessThan(16 * 16 * 16);
+            });
+
+            it('keeps the pass in TypeScript where the biome table ends below the chunk', () => {
+                expect(shortTable.pass.handedBack).toBeUndefined();
+                for (const column of dimension.columns.entries) {
+                    expect(runsOf(shortTable.chunk, column.x, column.z)).toEqual(column.runs);
+                }
             });
 
             it('places the same block as Java in every column, from bedrock to sky', () => {

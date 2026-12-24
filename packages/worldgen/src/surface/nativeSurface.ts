@@ -1,6 +1,7 @@
 import { NativeSurfaceCondition, NativeSurfaceLayout } from '@jsprismarine/native-worldgen';
 import type { NativeDensityProgram, NativeSurface } from '@jsprismarine/native-worldgen';
 
+import type { BiomeColumns } from '../biome/BiomeColumns';
 import { isBarrenVeinCell, ORE_VEIN_SEED } from '../chunk/oreVein';
 import type { OreVeinCellBound } from '../chunk/oreVein';
 import { AIR, LAVA, WATER } from '../chunk/FluidPicker';
@@ -232,7 +233,7 @@ export class NativeSurfacePass {
     /**
      * Runs the pass over one chunk whose column records and categories are filled.
      * @param topY - The highest starting height of any column, above which no block is run.
-     * @param biomeCellAt - The unjittered biome of a cell, which the C's jittered lookup picks among.
+     * @param biomeColumns - The biome cells the C's jittered lookup picks among.
      */
     public run(
         chunkX: number,
@@ -240,7 +241,7 @@ export class NativeSurfacePass {
         minY: number,
         height: number,
         topY: number,
-        biomeCellAt: (quartX: number, quartY: number, quartZ: number) => string,
+        biomeColumns: BiomeColumns,
         sampleContext: SampleContext
     ): NativeSurfaceResult {
         const frame = this.frame;
@@ -265,15 +266,15 @@ export class NativeSurfacePass {
         frame[9] = sizeXz;
         const biomeCount = sizeXz * sizeXz * sizeY;
         if (this.biomes.length < biomeCount) this.biomes = new Int32Array(biomeCount);
+        const starts = biomeColumns.columnsAround(chunkX, chunkZ);
+        // Read after the columns, since resolving one can name a biome for the first time.
+        const programIds = Int32Array.from(biomeColumns.names, (biome) => this.biomeIds.get(biome) ?? this.otherBiome);
+        const { ids, bottom } = biomeColumns;
         const biomes = this.biomes;
         let index = 0;
-        for (let x = 0; x < sizeXz; x++) {
-            for (let z = 0; z < sizeXz; z++) {
-                for (let y = 0; y < sizeY; y++) {
-                    const biome = biomeCellAt(quartX + x, quartY + y, quartZ + z);
-                    biomes[index++] = this.biomeIds.get(biome) ?? this.otherBiome;
-                }
-            }
+        for (let column = 0; column < starts.length; column++) {
+            const start = starts[column]! + quartY - bottom;
+            for (let y = 0; y < sizeY; y++) biomes[index++] = programIds[ids[start + y]!]!;
         }
 
         const cell = this.verdictCell;

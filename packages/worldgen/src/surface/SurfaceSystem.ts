@@ -1,5 +1,6 @@
 import type { BiomeClimateLookup } from '../biome/BiomeClimate';
 import { shouldMeltFrozenOceanIcebergSlightly } from '../biome/BiomeClimate';
+import type { BiomeColumns } from '../biome/BiomeColumns';
 import { AIR, WATER } from '../chunk/FluidPicker';
 import type { DensityFunctionNode } from '../density/DensityFunction';
 import { SampleContext } from '../density/SampleContext';
@@ -118,13 +119,13 @@ export interface BuildSurfaceOptions {
     /** The biome at a block position, which has to vary per column. */
     readonly biomeAt: (x: number, y: number, z: number) => string;
     /**
-     * The unjittered biome of one cell, when `biomeAt` reads a `BiomeManager` over these
-     * cells. It lets a `biome` condition answer for a block whose candidate cells all agree.
+     * The unjittered biome cells, when `biomeAt` reads a `BiomeManager` over them. They let a
+     * `biome` condition answer for a block whose candidate cells all agree.
      */
-    readonly biomeCellAt?: (quartX: number, quartY: number, quartZ: number) => string;
+    readonly biomeColumns?: BiomeColumns;
     /**
      * The seed of the jitter `biomeAt`'s `BiomeManager` applies, `BiomeManager.zoomSeed`. With it and
-     * `biomeCellAt`, the pass runs in the native library where it loads.
+     * `biomeColumns`, the pass runs in the native library where it loads.
      */
     readonly biomeZoomSeed?: bigint;
     /** False keeps the pass in TypeScript where the native library would run it. */
@@ -248,16 +249,18 @@ export class SurfaceSystem {
             sampleContext: options.sampleContext ?? new SampleContext(),
             ...(options.possibleBiomes === undefined ? {} : { possibleBiomes: options.possibleBiomes }),
             ...(options.localBiomes === undefined ? {} : { localBiomes: options.localBiomes }),
-            ...(options.biomeCellAt === undefined ? {} : { biomeCellAt: options.biomeCellAt })
+            ...(options.biomeColumns === undefined ? {} : { biomeCellAt: options.biomeColumns.resolve })
         });
         const program = compileMaterialRuleProgram(options.rule);
         const rule = new MaterialRuleInterpreter(program, context);
         const column = new Array<string>(chunk.maxY - chunk.minY + 1);
+        // The pass and `topMaterial` look biomes up in these columns alone, so the table holds them first.
+        options.biomeColumns?.columnsAround(chunk.chunkX, chunk.chunkZ);
 
         const native = this.nativePass(options, program, context);
         let handedBack: number | undefined;
-        if (native !== undefined && options.biomeCellAt !== undefined) {
-            handedBack = this.buildSurfaceNatively(options, native, options.biomeCellAt, context, rule, column);
+        if (native !== undefined && options.biomeColumns !== undefined) {
+            handedBack = this.buildSurfaceNatively(options, native, options.biomeColumns, context, rule, column);
         } else {
             for (let localX = 0; localX < CHUNK_SIZE; localX++) {
                 for (let localZ = 0; localZ < CHUNK_SIZE; localZ++) {
@@ -312,16 +315,18 @@ export class SurfaceSystem {
 
     /**
      * The native pass for a program, made once per program and jitter seed; undefined where the
-     * library does not load, the caller asked for TypeScript, cannot give the biome cells and the
-     * jitter seed, or the context reads the cell walk's interpolation buffers.
+     * library does not load, the caller asked for TypeScript, cannot give the jitter seed and biome
+     * cells for the whole chunk, or the context reads the cell walk's interpolation buffers.
      */
     private nativePass(
         options: BuildSurfaceOptions,
         program: MaterialRuleProgram,
         context: MaterialRuleContext
     ): NativeSurfacePass | undefined {
-        const zoomSeed = options.biomeZoomSeed;
-        if (options.native === false || options.biomeCellAt === undefined || zoomSeed === undefined) return undefined;
+        const { biomeColumns, biomeZoomSeed: zoomSeed, chunk } = options;
+        if (options.native === false || biomeColumns === undefined || zoomSeed === undefined) return undefined;
+        // A column's surface biome is looked up one block above its highest.
+        if (!biomeColumns.spans(chunk.minY, chunk.maxY + 1)) return undefined;
         // The C samples interpolated trees per block, as a context with its buffers off does.
         if (context.sampleContext.interpolationBuffersEnabled) return undefined;
         const cached = this.nativePasses.get(program);
@@ -340,7 +345,7 @@ export class SurfaceSystem {
     private buildSurfaceNatively(
         options: BuildSurfaceOptions,
         native: NativeSurfacePass,
-        biomeCellAt: (quartX: number, quartY: number, quartZ: number) => string,
+        biomeColumns: BiomeColumns,
         context: MaterialRuleContext,
         rule: MaterialRuleInterpreter,
         column: string[]
@@ -404,7 +409,7 @@ export class SurfaceSystem {
             chunk.minY,
             height,
             topY,
-            biomeCellAt,
+            biomeColumns,
             context.sampleContext
         );
         const { states, names } = result;
