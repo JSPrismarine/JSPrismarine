@@ -1,5 +1,5 @@
 import { redstoneConductivity } from '@jsprismarine/blocks';
-import { bedrockBlockPropertiesOf, javaBlockStates } from '@jsprismarine/mapping';
+import { javaBlockStates } from '@jsprismarine/mapping';
 
 import { describe, expect, it } from 'vitest';
 
@@ -9,7 +9,7 @@ import { testContent } from '../testing/entityServer';
 import { createEngineBlockCache } from './EngineBlockCache';
 
 describe('EngineBlockCache', () => {
-    it('caches immutable block refs, content states, and Bedrock random-tick facts by runtime id', () => {
+    it('caches immutable block refs and content states by runtime id', () => {
         const content = testContent();
         const cache = createEngineBlockCache(() => content);
         const states = [
@@ -29,9 +29,6 @@ describe('EngineBlockCache', () => {
             expect(first.block.states).toEqual(javaBlockStates(state.name, state.properties));
             expect(Object.isFrozen(first.block)).toBe(true);
             expect(Object.isFrozen(first.block.states)).toBe(true);
-            expect(first.randomTicking).toBe(
-                bedrockBlockPropertiesOf(state.name, state.properties)?.randomTick ?? false
-            );
             expect(first.contentState).toBe(content.blocks.types.get(state.name)?.state(state.properties));
             expect(first.block.redstoneConductor).toBe(
                 first.contentState?.content.params(redstoneConductivity)?.redstoneConductor
@@ -59,50 +56,5 @@ describe('EngineBlockCache', () => {
             BlockStateSchemas.reset();
             BlockRuntimeIds.reset();
         }
-    });
-
-    it('checks the content build once per random tick lookup, however many ids it answers', () => {
-        const content = testContent();
-        let contentReads = 0;
-        const cache = createEngineBlockCache(() => {
-            contentReads++;
-            return content;
-        });
-        const runtimeIds = [
-            BlockRuntimeIds.getByName('minecraft:stone'),
-            BlockRuntimeIds.get(BlockStateSchemas.get('minecraft:wheat')!.createState({ growth: 3 })),
-            BlockRuntimeIds.getByName('minecraft:grass_block')
-        ];
-
-        const ticks = cache.randomTickingLookup();
-        const answers = Array.from({ length: 300 }, (_, draw) => ticks(runtimeIds[draw % runtimeIds.length]!));
-
-        expect(contentReads).toBe(1);
-        // The same answers `get` gives, read through the content check it makes on every call.
-        expect(answers.slice(0, runtimeIds.length)).toEqual(runtimeIds.map((id) => cache.get(id).randomTicking));
-    });
-
-    it('answers a random tick lookup kept past a content reload from the new build', () => {
-        let content = testContent();
-        const cache = createEngineBlockCache(() => content);
-        const wheat = BlockRuntimeIds.get(BlockStateSchemas.get('minecraft:wheat')!.createState({ growth: 3 }));
-        const ticks = cache.randomTickingLookup();
-        const before = ticks(wheat);
-
-        content = { ...content };
-        cache.get(wheat);
-
-        expect(ticks(wheat)).toBe(before);
-        expect(cache.randomTickingLookup()(wheat)).toBe(cache.get(wheat).randomTicking);
-    });
-
-    it('hands out one random tick lookup for as long as the content build stands', () => {
-        let content = testContent();
-        const cache = createEngineBlockCache(() => content);
-        const first = cache.randomTickingLookup();
-
-        expect(cache.randomTickingLookup()).toBe(first);
-        content = { ...content };
-        expect(cache.randomTickingLookup()).not.toBe(first);
     });
 });

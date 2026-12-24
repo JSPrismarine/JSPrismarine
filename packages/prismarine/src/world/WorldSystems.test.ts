@@ -160,7 +160,7 @@ describe('world', () => {
                     loadedChunks: () => [],
                     shouldInitializeLight: () => false,
                     randomTickSpeed: () => 1,
-                    randomTickChunks: () => [{ x: 0, z: 0, sections: [0] }]
+                    randomTickChunks: () => [{ x: 0, z: 0, sections: [{ x: 0, y: 0, z: 0 }] }]
                 },
                 world: createTestWorld()
             });
@@ -695,6 +695,50 @@ describe('world', () => {
                 expect(systems.isLightReady(1, 1)).toBe(true);
             });
 
+            it('moves the readiness revision whenever a ready chunk stops being ready', () => {
+                const { chunks, blocks, systems } = ringOf(1);
+                const ready = () => chunks.filter(({ x, z }) => systems.isLightReady(x, z)).length;
+                const finish = (): void => {
+                    for (let tick = 1; ready() < chunks.length; tick++) systems.tick(tick);
+                };
+                const changes: readonly [string, () => void][] = [
+                    ['a chunk left', () => systems.onChunkUnloaded(1, 1)],
+                    ['it came back', () => systems.onChunkLoaded(1, 1)],
+                    [
+                        'one with a source in it replaced it where it stands',
+                        () => {
+                            blocks.set(key(24, 41, 24), GLOWSTONE);
+                            systems.onChunkLoaded(1, 1);
+                        }
+                    ]
+                ];
+
+                for (const [what, change] of changes) {
+                    // A chunk that left has nothing to finish until it is back.
+                    if (what !== 'it came back') finish();
+                    const before = systems.getLightReadyRevision();
+                    change();
+                    expect({ what, ready: ready() }).not.toEqual({ what, ready: chunks.length });
+                    expect({ what, told: systems.getLightReadyRevision() !== before }).toEqual({ what, told: true });
+                }
+            });
+
+            it('leaves the readiness revision alone while light comes in and while a block changes', () => {
+                const { chunks, blocks, systems } = ringOf(1);
+                // The first pass finds the ring, which is a change of its own.
+                systems.tick(1);
+                const before = systems.getLightReadyRevision();
+                for (let tick = 2; tick < 20; tick++) systems.tick(tick);
+                for (const { x, z } of chunks) expect(systems.isLightReady(x, z)).toBe(true);
+
+                blocks.set(key(8, 41, 8), GLOWSTONE);
+                systems.onBlockChanged({ x: 8, y: 41, z: 8 }, AIR, GLOWSTONE);
+                systems.tick(20);
+
+                expect(systems.getLightReadyRevision()).toBe(before);
+                for (const { x, z } of chunks) expect(systems.isLightReady(x, z)).toBe(true);
+            });
+
             it('is not ready in a chunk while a neighbor the ring requires waits to be taken in', () => {
                 const { chunks, systems } = ringOf(1);
                 expect(chunks.length).toBeGreaterThan(LIGHT_CHUNKS_PER_TICK);
@@ -917,7 +961,10 @@ describe('world', () => {
                 // Java's two halves: one chunk is held by a player ticket, and one section of it
                 // holds anything. The other chunk is loaded and still.
                 const systems = new WorldSystems({
-                    view: { ...view, randomTickChunks: () => [{ x: 0, z: 0, sections: [4] }] },
+                    view: {
+                        ...view,
+                        randomTickChunks: () => [{ x: 0, z: 0, sections: [{ x: 0, y: 64, z: 0 }] }]
+                    },
                     world,
                     randomTickHandlers: { 'minecraft:wheat': () => {} }
                 });
@@ -925,35 +972,6 @@ describe('world', () => {
                 // Three draws in one section rather than three in each of 24 sections of two
                 // chunks, and all of them inside the section the world named.
                 expect(systems.tick(1).randomTicked).toBe(3);
-            });
-
-            it("keeps a chunk's section corners while its section list is unchanged", () => {
-                const { view, world } = worldOf();
-                const seen: BlockPosition[] = [];
-                let sections = [4, 5];
-                const systems = new WorldSystems({
-                    view: { ...view, randomTickChunks: () => [{ x: 0, z: 0, sections }] },
-                    world: {
-                        ...world,
-                        sectionRuntimeIds: (origin) => {
-                            seen.push(origin);
-                            return undefined;
-                        }
-                    }
-                });
-
-                systems.tick(1);
-                systems.tick(2);
-                // The same two corner objects both ticks: nothing new per section per tick.
-                expect(seen).toHaveLength(4);
-                expect(seen[2]).toBe(seen[0]);
-                expect(seen[3]).toBe(seen[1]);
-
-                // A chunk hands out a new list when a write changes it, and gets new corners.
-                sections = [4];
-                systems.tick(3);
-                expect(seen[4]).not.toBe(seen[0]);
-                expect(seen[4]).toEqual({ x: 0, y: 64, z: 0 });
             });
 
             it("rolls each chunk's precipitation ahead of its block ticks, from the counter they share, a chunk with no ticking section too", () => {
@@ -965,8 +983,9 @@ describe('world', () => {
                 const systems = new WorldSystems({
                     view: {
                         ...view,
+                        randomTickSpeed: () => 1,
                         randomTickChunks: () => [
-                            { x: 0, z: 0, sections: [4] },
+                            { x: 0, z: 0, sections: [{ x: 0, y: 64, z: 0 }] },
                             { x: 1, z: 0, sections: [] }
                         ],
                         tickPrecipitation: (chunkX, chunkZ, speed, nextPosition) => {
@@ -977,9 +996,9 @@ describe('world', () => {
                     },
                     world: {
                         ...world,
-                        sectionRuntimeIds: (origin) => {
-                            order.push(`section ${origin.x >> 4},${origin.y >> 4}`);
-                            return undefined;
+                        isRandomlyTicking: (at) => {
+                            order.push(`draw ${at.x >> 4},${at.y >> 4}`);
+                            return false;
                         }
                     }
                 });
@@ -987,10 +1006,10 @@ describe('world', () => {
                 systems.tick(1);
 
                 expect(order).toEqual([
-                    'precipitation 0,0 x3',
+                    'precipitation 0,0 x1',
                     'column 0,0',
-                    'section 0,4',
-                    'precipitation 1,0 x3',
+                    'draw 0,4',
+                    'precipitation 1,0 x1',
                     'column 1,0'
                 ]);
             });

@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import { BlockRandomPositions, DEFAULT_RANDOM_TICK_SPEED, drawSectionPositions, runRandomTicks } from './randomTick';
+import type { SectionOrigin } from './randomTick';
+import { isRandomlyTicking } from './blockRules';
 import { createTestWorld } from './testWorld';
 import type { BlockPosition, WorldAccess } from './world';
 import { block, positionKey } from './world';
+
+/** The mask a host keeps for a section, worked out block by block. */
+const maskOf = (world: WorldAccess, corner: SectionOrigin): Uint32Array => {
+    const ticking = new Uint32Array(128);
+    for (let index = 0; index < 4096; index++) {
+        const at = { x: corner.x + (index >> 8), y: corner.y + (index & 15), z: corner.z + ((index >> 4) & 15) };
+        if (isRandomlyTicking(world.getBlock(at))) ticking[index >> 5]! |= 1 << (index & 31);
+    }
+    return ticking;
+};
 
 describe('BlockRandomPositions', () => {
     it('defaults to Java random_tick_speed of 3', () => {
@@ -104,83 +116,61 @@ describe('runRandomTicks', () => {
         expect(ticked).toEqual([{ x: 7, y: 11, z: 12 }]);
     });
 
-    it("looks each section up once and reads its draws through the host's section reader", () => {
+    it('tests a draw against the mask of its section, and reads only the blocks that tick', () => {
         const base = createTestWorld();
-        let sectionLookups = 0;
-        let positionLookups = 0;
-        const reads: string[] = [];
-        // 1 is a runtime id that ticks, at the one position that holds lava; 0 is air.
-        const runtimeIdAt = (at: BlockPosition) => (positionKey(at) === '7,11,12' ? 1 : 0);
-        const world: WorldAccess = {
-            ...base,
-            getBlockRuntimeId: (at) => {
-                positionLookups++;
-                return runtimeIdAt(at);
-            },
-            getBlockByRuntimeId: (runtimeId) => block(runtimeId === 1 ? 'minecraft:lava' : 'minecraft:air'),
-            isRandomlyTickingRuntimeId: (runtimeId) => runtimeId === 1,
-            sectionRuntimeIds: () => {
-                sectionLookups++;
-                return (x, y, z) => {
-                    reads.push(positionKey({ x, y, z }));
-                    return runtimeIdAt({ x, y, z });
-                };
-            }
-        };
-        const ticked: BlockPosition[] = [];
-        const sections = [
+        const lit = new BlockRandomPositions(1234);
+        const corners = [
             { x: 0, y: 0, z: 0 },
-            { x: 0, y: 16, z: 0 }
+            { x: 0, y: 16, z: 0 },
+            { x: -16, y: -64, z: 32 }
         ];
-
-        runRandomTicks(world, new BlockRandomPositions(), sections, (at) => ticked.push(at));
-
-        expect(sectionLookups).toBe(2);
-        expect(reads).toHaveLength(2 * DEFAULT_RANDOM_TICK_SPEED);
-        expect(positionLookups).toBe(0);
-        expect(ticked).toEqual([{ x: 7, y: 11, z: 12 }]);
-    });
-
-    it("reads each section's draws through the host's random tick reader, with no check per draw", () => {
-        const base = createTestWorld();
-        let readers = 0;
-        let tickChecks = 0;
-        // 1 is a runtime id that ticks, at the one position that holds lava; 0 is air.
-        const runtimeIdAt = (at: BlockPosition) => (positionKey(at) === '7,11,12' ? 1 : 0);
+        for (const corner of corners)
+            for (let placed = 0; placed < 1500; placed++)
+                base.place(lit.next(corner.x, corner.y, corner.z), block('minecraft:lava'));
+        let reads = 0;
         const host: WorldAccess = {
             ...base,
-            getBlockRuntimeId: runtimeIdAt,
-            getBlockByRuntimeId: (runtimeId) => block(runtimeId === 1 ? 'minecraft:lava' : 'minecraft:air'),
-            isRandomlyTickingRuntimeId: (runtimeId) => {
-                tickChecks++;
-                return runtimeId === 1;
+            getBlock(at) {
+                reads++;
+                return base.getBlock(at);
             }
         };
-        const withReader: WorldAccess = {
-            ...host,
-            sectionRandomTickIds: () => {
-                readers++;
-                return (x, y, z) => (runtimeIdAt({ x, y, z }) === 1 ? 1 : undefined);
-            }
-        };
-        const sections = [
-            { x: 0, y: 0, z: 0 },
-            { x: 0, y: 16, z: 0 }
-        ];
-        const tickedWith = (world: WorldAccess): BlockPosition[] => {
+        const tickedOver = (sections: readonly SectionOrigin[]) => {
+            const positions = new BlockRandomPositions(99);
             const ticked: BlockPosition[] = [];
-            runRandomTicks(world, new BlockRandomPositions(), sections, (at) => ticked.push(at));
-            return ticked;
+            reads = 0;
+            for (let pass = 0; pass < 200; pass++) runRandomTicks(host, positions, sections, (at) => ticked.push(at));
+            return { ticked, reads, state: positions.snapshot() };
         };
 
-        const expected = tickedWith(host);
-        const checksPerDraw = tickChecks;
-        tickChecks = 0;
+        const plain = tickedOver(corners);
+        const masked = tickedOver(corners.map((corner) => ({ ...corner, ticking: maskOf(base, corner) })));
 
-        expect(tickedWith(withReader)).toEqual(expected);
-        expect(readers).toBe(sections.length);
-        expect(tickChecks).toBe(0);
-        expect(checksPerDraw).toBe(sections.length * DEFAULT_RANDOM_TICK_SPEED);
+        expect(masked.ticked).toEqual(plain.ticked);
+        expect(masked.state).toBe(plain.state);
+        expect(plain.reads).toBe(200 * corners.length * DEFAULT_RANDOM_TICK_SPEED);
+        expect(masked.reads).toBe(masked.ticked.length);
+        expect(masked.ticked.length).toBeGreaterThan(100);
+    });
+
+    it('lets what a random tick writes decide what the draws after it land on', () => {
+        const world = createTestWorld();
+        const corner = { x: 0, y: 0, z: 0 };
+        const drawn = drawSectionPositions(new BlockRandomPositions(), corner, 3);
+        world.place(drawn[0]!, block('minecraft:lava'));
+        world.place(drawn[1]!, block('minecraft:lava'));
+        const ticking = maskOf(world, corner);
+
+        const ticked: BlockPosition[] = [];
+        runRandomTicks(world, new BlockRandomPositions(), [{ ...corner, ticking }], (at) => {
+            ticked.push(at);
+            // The first tick cools the block the second draw lands on and melts the third's.
+            world.place(drawn[1]!, block('minecraft:stone'));
+            world.place(drawn[2]!, block('minecraft:lava'));
+            ticking.set(maskOf(world, corner));
+        });
+
+        expect(ticked).toEqual([drawn[0], drawn[2]]);
     });
 
     it('draws nothing when the tick speed is zero', () => {

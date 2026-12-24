@@ -7,6 +7,7 @@ import { Vector3 } from '@jsprismarine/math';
 import { Difficulty } from '@jsprismarine/minecraft';
 import { constantRandom } from '@jsprismarine/predicates';
 import { BlockRandomPositions, runRandomTicks } from '@jsprismarine/engine-systems';
+import type { BlockPosition } from '@jsprismarine/engine-systems';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
@@ -72,6 +73,14 @@ const place = (chunk: Chunk, x: number, y: number, z: number, identifier: string
     if (runtimeId === null) throw new Error(`no ${identifier} in state ${JSON.stringify(states)}`);
     chunk.setBlockRuntimeId(x & 0xf, y, z & 0xf, runtimeId);
 };
+
+/** The section that holds the soil, as a random tick is handed it. */
+const soilSection = (chunk: Chunk) => ({
+    x: 0,
+    y: (SOIL_Y >> 4) * 16,
+    z: 0,
+    ticking: chunk.getSubChunk(SOIL_Y >> 4)?.getRandomTickMask()
+});
 
 /** How many of the field's crops have grown past the state they were planted in. */
 const grown = (world: World): number => {
@@ -157,6 +166,22 @@ describe('contentRandomTickHandlers', () => {
         });
     });
 
+    /** Puts one player on the chunk, whose ticket keeps it ticking. */
+    const joinPlayer = (): void => {
+        Object.assign(world, {
+            players: new Map([
+                [
+                    1n,
+                    {
+                        isConnected: () => true,
+                        getViewPosition: () => new Vector3(8, 0, 8),
+                        getViewDistance: () => 0
+                    }
+                ]
+            ])
+        });
+    };
+
     it('simulates nothing on an empty server, however much of the world is loaded', () => {
         // Java's `ServerLevel.tickChunks` visits only the chunks a player ticket holds, which is
         // why nobody's crops grow while they are logged off - and why an idle server is free.
@@ -169,37 +194,15 @@ describe('contentRandomTickHandlers', () => {
     it('draws only for the sections that hold anything', () => {
         place(chunk, 0, SOIL_Y, 0, 'minecraft:farmland', { moisturized_amount: 7 });
         // One player, standing on the chunk, so the ticket half of the rule is satisfied.
-        Object.assign(world, {
-            players: new Map([
-                [
-                    1n,
-                    {
-                        isConnected: () => true,
-                        getViewPosition: () => new Vector3(8, 0, 8),
-                        getViewDistance: () => 0
-                    }
-                ]
-            ])
-        });
+        joinPlayer();
 
         // The Overworld is twenty-four sections tall and this chunk has one block in it.
-        expect(world.randomTickChunks()).toEqual([{ x: 0, z: 0, sections: [SOIL_Y >> 4], chunk }]);
+        expect(world.randomTickChunks()).toEqual([{ x: 0, z: 0, sections: [soilSection(chunk)] }]);
     });
 
     it('skips a chunk whose light is still flooding, as Java ticks a chunk only once it is lit', () => {
         place(chunk, 0, SOIL_Y, 0, 'minecraft:farmland', { moisturized_amount: 7 });
-        Object.assign(world, {
-            players: new Map([
-                [
-                    1n,
-                    {
-                        isConnected: () => true,
-                        getViewPosition: () => new Vector3(8, 0, 8),
-                        getViewDistance: () => 0
-                    }
-                ]
-            ])
-        });
+        joinPlayer();
 
         // Lit but not flushed: the sky flood is queued behind the per-tick budget.
         world.getSystems().onChunkLoaded(0, 0);
@@ -207,7 +210,7 @@ describe('contentRandomTickHandlers', () => {
         expect(world.randomTickChunks()).toEqual([]);
 
         world.getSystems().lighting.flush();
-        expect(world.randomTickChunks()).toEqual([{ x: 0, z: 0, sections: [SOIL_Y >> 4], chunk }]);
+        expect(world.randomTickChunks()).toEqual([{ x: 0, z: 0, sections: [soilSection(chunk)] }]);
     });
 
     it('names every block the content answers a random tick for, and nothing else', () => {
@@ -234,18 +237,65 @@ describe('contentRandomTickHandlers', () => {
         place(chunk, cocoa.x, cocoa.y, cocoa.z, 'minecraft:cocoa', { age: 2, direction: 2 });
         place(chunk, stem.x, stem.y, stem.z, 'minecraft:melon_stem', { facing_direction: 2, growth: 7 });
 
-        const ticked: string[] = [];
         const engineWorld = createEngineWorld(world);
-        expect(
-            runRandomTicks(
-                engineWorld,
-                new BlockRandomPositions(),
-                [{ x: 0, y: 0, z: 0 }],
-                (at) => ticked.push(`${at.x},${at.y},${at.z}`),
-                3
-            )
-        ).toBe(1);
-        expect(ticked).toEqual([`${pitcher.x},${pitcher.y},${pitcher.z}`]);
+        // Once from the section's mask, and once from the world's own answer block by block.
+        for (const sections of [chunk.getRandomTickSections(), [{ x: 0, y: 0, z: 0 }]]) {
+            const ticked: string[] = [];
+            expect(
+                runRandomTicks(
+                    engineWorld,
+                    new BlockRandomPositions(),
+                    sections,
+                    (at) => ticked.push(`${at.x},${at.y},${at.z}`),
+                    3
+                )
+            ).toBe(1);
+            expect(ticked).toEqual([`${pitcher.x},${pitcher.y},${pitcher.z}`]);
+        }
+    });
+
+    it('draws what a random tick wrote in the same tick, and the section it woke from the next one', () => {
+        const positions = new BlockRandomPositions();
+        const drawn = [0, 1, 2].map(() => positions.next(0, 0, 0));
+        const [first, second, third] = [drawn[0]!, drawn[1]!, drawn[2]!];
+        for (const at of [first, second]) place(chunk, at.x, at.y, at.z, 'minecraft:wheat');
+        joinPlayer();
+
+        const ticked: BlockPosition[] = [];
+        const systems = new WorldSystems({
+            view: {
+                dimension: Dimensions.Overworld,
+                blockAt: (x, y, z) => world.loadedBlockAt(x, y, z),
+                loadedChunks: () => [{ x: 0, z: 0 }],
+                randomTickSpeed: () => 3,
+                randomTickChunks: () => world.randomTickChunks()
+            },
+            world: createEngineWorld(world),
+            randomTickHandlers: {
+                'minecraft:wheat': (at) => {
+                    ticked.push(at);
+                    if (ticked.length > 1) return;
+                    place(chunk, second.x, second.y, second.z, 'minecraft:air');
+                    place(chunk, third.x, third.y, third.z, 'minecraft:wheat');
+                    for (let column = 0; column < 256; column++)
+                        chunk.fillColumn(
+                            column >> 4,
+                            column & 15,
+                            16,
+                            31,
+                            BlockRuntimeIds.getByName('minecraft:wheat')
+                        );
+                }
+            }
+        });
+
+        systems.tick(1);
+        expect(ticked).toEqual([first, third]);
+        expect(systems.getRandomTickState()).toBe(positions.snapshot());
+
+        ticked.length = 0;
+        systems.tick(2);
+        expect(ticked.filter(({ y }) => y >= 16)).toHaveLength(3);
     });
 
     it('runs a scheduled content hook through the world tick', () => {

@@ -1,3 +1,4 @@
+import type { SectionOrigin } from '@jsprismarine/engine-systems';
 import type { ChunkLight } from '@jsprismarine/lighting';
 
 import type { ChunkGeneration } from './ChunkGeneration';
@@ -26,7 +27,6 @@ import BlockStorage, { BlockWriteCounter } from './BlockStorage';
 import SubChunk from './SubChunk';
 import type { ReadonlySubChunk } from './SubChunk';
 import { TickableKind } from './TickableKind';
-import { sectionTakesRandomTicks } from '../randomTickSections';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 
 /**
@@ -202,12 +202,13 @@ export default class Chunk {
     private readonly blockRevisionCache = { epoch: -1, writes: -1, layout: -1, total: 0 };
     private subChunkLayoutRevision = 0;
     private cachedRandomTickLayoutRevision = -1;
-    private cachedRandomTickSectionRevision = -1;
+    /** The block schema revision the cached sections were asked under. */
+    private cachedRandomTickSchemaRevision = -1;
     /** The process-wide write count at the last check, which no write has moved since if it still matches. */
     private cachedRandomTickEpoch = -1;
     /** This chunk's own write count at the last check. */
     private cachedRandomTickWrites = -1;
-    private cachedRandomTickSections: readonly number[] = [];
+    private cachedRandomTickSections: readonly SectionOrigin[] = [];
 
     /**
      * The chests, signs and furnaces standing in this chunk, keyed by position.
@@ -931,46 +932,39 @@ export default class Chunk {
             this.subChunkLayoutRevision++;
             // A read that kept the section it last read from must not answer from the old one.
             BlockStorage.writeEpoch++;
+            BlockStorage.randomTickEpoch++;
         }
         this.subChunks[offset] = subChunk;
         subChunk.attachWriteCounter(this.blockWrites);
     }
 
-    /** Sections that can draw random-tick positions, cached until their stored blocks change. */
-    public getRandomTickSections(): readonly number[] {
-        // No block of this chunk was written since the last check, so there is nothing to sum.
+    /**
+     * The sections a random tick draws positions in, each with the live mask of its blocks that
+     * take one, in the order the sub chunks were stored.
+     *
+     * The list is kept until a block of this chunk is written, and made again then, since a write
+     * can put the first block that ticks in a section. {@link BlockStorage.randomTickEpoch} says
+     * when a list somebody else keeps may be missing one.
+     */
+    public getRandomTickSections(): readonly SectionOrigin[] {
+        const schemaRevision = BlockStateSchemas.getRevision();
         if (
             this.cachedRandomTickLayoutRevision === this.subChunkLayoutRevision &&
+            this.cachedRandomTickSchemaRevision === schemaRevision &&
             this.blocksUnwrittenSince(this.cachedRandomTickEpoch, this.cachedRandomTickWrites)
         )
             return this.cachedRandomTickSections;
 
-        // SubChunk revisions only increase, so their sum changes on every block write. The
-        // separate layout revision catches replacing a section with another at a lower revision.
-        const epoch = BlockStorage.writeEpoch;
-        const writes = this.blockWrites.count;
-        let sectionRevision = 0;
-        for (const index of this.subChunkOrder)
-            sectionRevision += this.subChunks[index - this.minSubChunkY]!.getRevision();
-
-        if (
-            this.cachedRandomTickLayoutRevision === this.subChunkLayoutRevision &&
-            this.cachedRandomTickSectionRevision === sectionRevision
-        ) {
-            this.cachedRandomTickEpoch = epoch;
-            this.cachedRandomTickWrites = writes;
-            return this.cachedRandomTickSections;
-        }
-
-        const sections: number[] = [];
+        const sections: SectionOrigin[] = [];
         for (const index of this.subChunkOrder) {
-            if (sectionTakesRandomTicks(this.subChunks[index - this.minSubChunkY]!)) sections.push(index);
+            const ticking = this.subChunks[index - this.minSubChunkY]!.getRandomTickMask();
+            if (ticking !== undefined) sections.push({ x: this.x * 16, y: index * 16, z: this.z * 16, ticking });
         }
 
         this.cachedRandomTickLayoutRevision = this.subChunkLayoutRevision;
-        this.cachedRandomTickSectionRevision = sectionRevision;
-        this.cachedRandomTickEpoch = epoch;
-        this.cachedRandomTickWrites = writes;
+        this.cachedRandomTickSchemaRevision = schemaRevision;
+        this.cachedRandomTickEpoch = BlockStorage.writeEpoch;
+        this.cachedRandomTickWrites = this.blockWrites.count;
         this.cachedRandomTickSections = sections;
         return sections;
     }

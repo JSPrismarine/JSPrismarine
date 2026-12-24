@@ -77,6 +77,7 @@ import { GenerationStopped } from './Generator';
 import { createEngineWorld } from './EngineWorld';
 import type { RandomTickChunk, SystemBlock, WorldSystemsOptions } from './WorldSystems';
 import { WorldSystems } from './WorldSystems';
+import { RandomTickChunkList } from './RandomTickChunkList';
 import { DEFAULT_RANDOM_TICK_SPEED } from '@jsprismarine/engine-systems';
 import type { TickKind, Weather } from '@jsprismarine/engine-systems';
 import { showContainerLid } from '../inventory/containerLid';
@@ -720,6 +721,7 @@ export class World implements Service {
     /** What {@link World.onBlockWritten} registered, told of every block write after it lands. */
     private blockWriteListeners: Set<BlockWriteListener> | undefined;
     private playerChunkRefCounts: PlayerChunkRefCounts | undefined;
+    private randomTickChunkList: RandomTickChunkList | undefined;
     /** What {@link World.precipitationWorldThisTick} built, with the tick and content it was built for. */
     private precipitation:
         | {
@@ -4279,29 +4281,19 @@ export class World implements Service {
      * moves every position drawn afterwards.
      * Public for the same reason {@link World.loadedBlockAt} is: {@link WorldSystems} is handed
      * the world's reads rather than the world itself.
-     * @returns {RandomTickChunk[]} One entry per simulated chunk, with its randomly ticking
-     * sections, which may be none.
+     * @returns {readonly RandomTickChunk[]} One entry per simulated chunk whose light is done,
+     * with its randomly ticking sections, which may be none; see {@link RandomTickChunkList}.
      *
      * @javaSource ServerChunkCache.tickChunks()V
      * @javaSource LevelChunkSection.isRandomlyTicking
      */
-    public randomTickChunks(): RandomTickChunk[] {
+    public randomTickChunks(): readonly RandomTickChunk[] {
         const playerChunkRefCounts = this.getPlayerChunkRefCounts();
         playerChunkRefCounts.synchronize(this.players);
         if (this.players.size === 0) return [];
 
-        const visited: RandomTickChunk[] = [];
-        for (const chunk of this.simulationChunks(playerChunkRefCounts)) {
-            const x = chunk.getX();
-            const z = chunk.getZ();
-            // Java ticks a chunk only once its light is done; a random tick on a chunk whose
-            // light is not would also make its light reads finish that light inside the tick.
-            if (!this.systems.isLightReady(x, z)) continue;
-            // A chunk with no section that ticks still rolls for its precipitation.
-            visited.push({ x, z, sections: chunk.getRandomTickSections(), chunk });
-        }
-
-        return visited;
+        this.randomTickChunkList ??= new RandomTickChunkList();
+        return this.randomTickChunkList.update(this.simulationChunks(playerChunkRefCounts), this.systems);
     }
 
     /**

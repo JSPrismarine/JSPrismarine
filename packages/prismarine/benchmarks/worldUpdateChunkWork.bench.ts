@@ -71,11 +71,12 @@ const makeWorld = (legacyChunkScan: boolean, output: Output): World => {
     const { runtime } = entityFixture();
     const systems = {
         isLightReady: () => true,
+        getLightReadyRevision: () => 0,
         tick: () => {
             for (const chunk of world.randomTickChunks()) {
                 addToDigest(output, chunk.x);
                 addToDigest(output, chunk.z);
-                for (const section of chunk.sections) addToDigest(output, section);
+                for (const section of chunk.sections) addToDigest(output, section.y >> 4);
             }
         }
     };

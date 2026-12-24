@@ -28,9 +28,8 @@ export const bitsForPaletteSize = (paletteSize: number): number => {
 };
 
 /**
- * How many indices one 32 bit word holds at each width, read from a table because a random tick
- * decodes a few indices out of each of tens of thousands of sections every tick, and a float
- * division per decode was most of what it cost.
+ * How many indices one 32 bit word holds at each width, read from a table because every block read
+ * decodes one index, and a float division per decode was most of what it cost.
  */
 export const INDICES_PER_WORD = Uint8Array.from({ length: 17 }, (_, bits) => (bits === 0 ? 0 : Math.floor(32 / bits)));
 /** The mask of one index at each width, read from a table for the same reason. */
