@@ -183,9 +183,10 @@ const recordCarver = (
     context: WorldGenerationContext,
     random: RandomSource,
     sourceChunkX: number,
-    sourceChunkZ: number
+    sourceChunkZ: number,
+    plan: CarvePlanRecorder
 ): CarvePlan => {
-    const plan = new CarvePlanRecorder();
+    plan.start();
     if (config.type === 'canyon') {
         return plan.finish(recordCanyon(config, context, random, sourceChunkX, sourceChunkZ, plan));
     }
@@ -199,14 +200,15 @@ const recordPlans = (
     source: SourceChunkCarvers,
     context: WorldGenerationContext,
     sourceChunkX: number,
-    sourceChunkZ: number
+    sourceChunkZ: number,
+    recorder: CarvePlanRecorder
 ): CarvePlan[] =>
     source.started.map((index) => {
         const config = source.carvers[index] as CarverConfig;
         // The carver draws on from where its start draw left the random.
         const random = randoms.at(index, sourceChunkX, sourceChunkZ);
         isStartChunk(config, random);
-        return recordCarver(config, context, random, sourceChunkX, sourceChunkZ);
+        return recordCarver(config, context, random, sourceChunkX, sourceChunkZ, recorder);
     });
 
 const recordCave = (
@@ -459,6 +461,7 @@ class RememberedSourceChunk implements SourceChunkCarvers {
 class CarverMemory implements CarverPlanStarts {
     private readonly chunks = new Array<RememberedSourceChunk | undefined>(CARVER_START_SLOTS);
     private readonly randoms: CarverRandoms;
+    private readonly recorder = new CarvePlanRecorder();
     private retainedBytes = 0;
 
     public constructor(
@@ -493,7 +496,7 @@ class CarverMemory implements CarverPlanStarts {
             return chunk.plans;
         }
 
-        const recorded = recordPlans(this.randoms, chunk, context, sourceChunkX, sourceChunkZ);
+        const recorded = recordPlans(this.randoms, chunk, context, sourceChunkX, sourceChunkZ, this.recorder);
         const bytes = recorded.reduce((sum, plan) => sum + plan.byteLength, 0);
         // The chunk's old plans leave either way; the new ones stay only within the budget.
         this.retainedBytes -= chunk.planBytes;
@@ -558,6 +561,7 @@ export const carversFromNoiseBiome =
 export const carveChunk = (options: CarveChunkOptions): void => {
     const starts = options.starts ?? createCarverStarts(options.seed, options.carversAt);
     const randoms = new CarverRandoms(options.seed);
+    const recorder = new CarvePlanRecorder();
     for (let dx = -8; dx <= 8; dx++) {
         for (let dz = -8; dz <= 8; dz++) {
             const sourceChunkX = options.chunkX + dx;
@@ -569,7 +573,8 @@ export const carveChunk = (options: CarveChunkOptions): void => {
                     starts.at(sourceChunkX, sourceChunkZ),
                     options.context,
                     sourceChunkX,
-                    sourceChunkZ
+                    sourceChunkZ,
+                    recorder
                 );
             for (const plan of plans) plan.replay(options.chunkX, options.chunkZ, options.output);
         }
