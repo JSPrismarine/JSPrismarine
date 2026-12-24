@@ -849,6 +849,20 @@ export class BinaryStream {
     }
 
     /**
+     * Makes room for `bytes` more than the stream already holds, in at most one allocation, and
+     * returns this stream. For a writer that knows how much it is about to append and not what
+     * was written before it.
+     *
+     * A buffer that has to grow at least doubles, as in any other write, so a writer can call
+     * this for each piece of a long payload without copying the whole of it every time.
+     * @param {number} bytes
+     */
+    public reserveMore(bytes: number): this {
+        this.ensureCapacity(bytes);
+        return this;
+    }
+
+    /**
      * Rewinds the write cursor while keeping the allocated capacity, so a long-lived encoder
      * reaches a steady state where it never allocates again. This is the intended way to reuse
      * a stream for many packets.
