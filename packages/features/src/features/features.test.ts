@@ -393,6 +393,144 @@ describe('post-processing marks', () => {
     });
 });
 
+describe('multiface_growth', () => {
+    const lichen = (searchRange: number) => ({
+        type: 'minecraft:multiface_growth',
+        block: 'minecraft:glow_lichen',
+        search_range: searchRange,
+        can_place_on_floor: true,
+        can_place_on_ceiling: true,
+        can_place_on_wall: true,
+        chance_of_spreading: 0,
+        can_be_placed_on: ['minecraft:stone']
+    });
+    const origin = { x: 0, y: 21, z: 0 };
+
+    it('looks one block to each side, however far it is told to search', () => {
+        const place = (searchRange: number, radius: number) => {
+            const world = stoneWorld();
+            world.fill(
+                { x: -radius, y: 21 - radius, z: -radius },
+                { x: radius, y: 21 + radius, z: radius },
+                blockState('minecraft:air')
+            );
+            world.clearWrites();
+            const reads = vi.spyOn(world, 'getBlock');
+            const random = new WorldgenRandom(3n);
+            const placed = build(lichen(searchRange)).place(world, random, origin);
+            return { placed, writes: world.writes, reads: reads.mock.calls.length, next: random.nextInt() };
+        };
+
+        // Room for the growth on the walls one block out, and none within two.
+        expect(place(20, 1)).toEqual(place(1, 1));
+        expect(place(20, 1).placed).toBe(true);
+        expect(place(20, 2)).toEqual(place(1, 2));
+        expect(place(20, 2).placed).toBe(false);
+    });
+
+    it('grows beside its origin only into air, water or itself', () => {
+        const beside = (side: string) => {
+            const world = stoneWorld();
+            // Nothing it takes hold of touches the origin, and stone lies past every side.
+            world.fill({ x: -1, y: 20, z: -1 }, { x: 1, y: 22, z: 1 }, DIRT);
+            world.setBlock(origin, blockState('minecraft:air'));
+            world.setBlock({ x: 1, y: 21, z: 0 }, blockState(side));
+            world.clearWrites();
+            build(lichen(4)).place(world, new WorldgenRandom(3n), origin);
+            return world.writes.map(({ position, state }) => [position.x, state.name]);
+        };
+
+        expect(beside('minecraft:dirt')).toEqual([]);
+        for (const side of ['minecraft:air', 'minecraft:water', 'minecraft:glow_lichen']) {
+            expect(beside(side)).toEqual([[1, 'minecraft:glow_lichen']]);
+        }
+    });
+});
+
+describe('freeze_top_layer', () => {
+    it('reads nothing in a world that gives no temperatures', () => {
+        const world = stoneWorld();
+        const heights = vi.spyOn(world, 'getHeight');
+        const freeze = build({ type: 'minecraft:freeze_top_layer' });
+        expect(freeze.place(world, new WorldgenRandom(1n), { x: 0, y: 0, z: 0 })).toBe(true);
+        expect(heights).not.toHaveBeenCalled();
+        expect(world.writes).toEqual([]);
+    });
+
+    it('lays snow and freezes water where the world is cold enough', () => {
+        const world = stoneWorld();
+        world.setBlock({ x: 3, y: 64, z: 5 }, WATER);
+        world.clearWrites();
+        // Cold from the block over the ground up, as the highest block of a mountain can be.
+        const cold = Object.assign(world, { isColdEnoughToSnow: ({ x, y }: BlockPos) => x < 8 && y > 64 });
+        build({ type: 'minecraft:freeze_top_layer' }).place(cold, new WorldgenRandom(1n), { x: 0, y: 0, z: 0 });
+
+        expect(world.getBlock({ x: 3, y: 64, z: 5 }).name).toBe('minecraft:ice');
+        expect(world.count('minecraft:snow')).toBe(8 * 16);
+        expect(world.positionsOf('minecraft:snow').every(({ x, y }) => x < 8 && y === 65)).toBe(true);
+    });
+});
+
+describe('monster_room', () => {
+    const origin = { x: 0, y: 20, z: 0 };
+    const AIR = blockState('minecraft:air');
+
+    /** Whether Java's scan of the whole room lets it be placed, for the size a seed draws. */
+    const fits = (world: TestFeatureWorld, seed: bigint): boolean => {
+        const random = new WorldgenRandom(seed);
+        const reachX = random.nextIntBounded(2) + 3;
+        const reachZ = random.nextIntBounded(2) + 3;
+        const isAir = (x: number, y: number, z: number) => world.blocks.isAir(world.getBlock({ x, y, z }));
+        let holes = 0;
+        for (let x = -reachX; x <= reachX; x++) {
+            for (let y = 19; y <= 24; y++) {
+                for (let z = -reachZ; z <= reachZ; z++) {
+                    if ((y === 19 || y === 24) && isAir(x, y, z)) return false;
+                    const inWall = Math.abs(x) === reachX || Math.abs(z) === reachZ;
+                    if (inWall && y === 20 && isAir(x, y, z) && isAir(x, y + 1, z)) holes++;
+                }
+            }
+        }
+        return holes >= 1 && holes <= 5;
+    };
+
+    it('opens where one to five blocks of its walls do, between a whole floor and ceiling', () => {
+        const outcomes = { placed: 0, refused: 0 };
+        for (let seed = 1n; seed <= 80n; seed++) {
+            const world = new TestFeatureWorld({ blocks: oracle() });
+            world.fill({ x: -5, y: 18, z: -5 }, { x: 5, y: 26, z: 5 }, STONE);
+            const random = new WorldgenRandom(seed * 7n);
+            const across = () => random.nextIntBounded(9) - 4;
+            const openings = random.nextIntBounded(24);
+            for (let index = 0; index < openings; index++) {
+                const [x, z] = [across(), across()];
+                world.fill({ x, y: 20, z }, { x, y: 20 + random.nextIntBounded(3), z }, AIR);
+            }
+            if (random.nextIntBounded(4) === 0) {
+                const [x, z] = [across(), across()];
+                const y = random.nextIntBounded(2) === 0 ? 19 : 24;
+                world.fill({ x, y, z }, { x, y, z }, AIR);
+            }
+
+            const expected = fits(world, seed);
+            const room = build({ type: 'minecraft:monster_room' });
+            expect([seed, room.place(world, new WorldgenRandom(seed), origin)]).toEqual([seed, expected]);
+            expect(world.count('minecraft:spawner')).toBe(expected ? 1 : 0);
+            outcomes[expected ? 'placed' : 'refused']++;
+        }
+        expect(Math.min(outcomes.placed, outcomes.refused)).toBeGreaterThan(10);
+    });
+
+    it('reads only the foot of its walls where they have no opening', () => {
+        const world = stoneWorld();
+        const reads = vi.spyOn(world, 'getBlock');
+        build({ type: 'minecraft:monster_room' }).place(world, new WorldgenRandom(1n), origin);
+        // The largest room is nine blocks across, so 32 blocks go around it.
+        expect(reads.mock.calls.length).toBeLessThanOrEqual(32);
+        expect(world.writes).toEqual([]);
+    });
+});
+
 describe('geode', () => {
     const amethystGeode = {
         type: 'minecraft:geode',

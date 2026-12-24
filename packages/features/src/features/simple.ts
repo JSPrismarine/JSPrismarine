@@ -393,6 +393,7 @@ const SNOW = blockState('minecraft:snow');
  */
 export const freezeTopLayer = (): ConfiguredFeature =>
     feature('freeze_top_layer', (world, _random, origin) => {
+        if (world.isColdEnoughToSnow === undefined) return true;
         for (let dx = 0; dx < 16; dx++) {
             for (let dz = 0; dz < 16; dz++) {
                 const x = origin.x + dx;
@@ -400,7 +401,7 @@ export const freezeTopLayer = (): ConfiguredFeature =>
                 const y = world.getHeight('MOTION_BLOCKING', x, z);
                 const top = { x, y, z };
                 const under = { x, y: y - 1, z };
-                if (world.isColdEnoughToSnow?.(top) !== true) continue;
+                if (!world.isColdEnoughToSnow(top)) continue;
 
                 if (world.getBlock(under).name === 'minecraft:water') world.setBlock(under, ICE);
                 const topState = world.getBlock(top);
@@ -715,14 +716,12 @@ export const multifaceGrowth = (
                 random
             );
             // Java resets the cursor to one step from the origin on every iteration rather than
-            // walking outward, so the scan tests the same position `search_range` times.
-            let position = origin;
-            for (let step = 0; step < searchRange; step++) {
-                position = relative(origin, searchDirection);
-                const state = world.getBlock(position);
-                if (!isAirOrWater(position) && state.name !== placeBlock) break;
-                if (tryPlace(position, placementDirections)) return true;
-            }
+            // walking outward, so it tests this one position `search_range` times over. A test that
+            // fails draws and writes nothing, so once tells as much.
+            if (searchRange < 1) continue;
+            const position = relative(origin, searchDirection);
+            if (!isAirOrWater(position) && world.getBlock(position).name !== placeBlock) continue;
+            if (tryPlace(position, placementDirections)) return true;
         }
         return false;
     });

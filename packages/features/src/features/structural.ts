@@ -515,21 +515,25 @@ export const monsterRoom = (): ConfiguredFeature =>
         const minZ = -zr - 1;
         const maxZ = zr + 1;
 
+        // Java reads every block of the room, but only the floor, the ceiling and the foot of the
+        // walls decide anything. The walls come first, since most rooms are drawn in solid stone.
         let holeCount = 0;
         for (let dx = minX; dx <= maxX; dx++) {
-            for (let dy = -1; dy <= 4; dy++) {
-                for (let dz = minZ; dz <= maxZ; dz++) {
-                    const position = offset(origin, dx, dy, dz);
-                    const solid = world.blocks.isSolid(world.getBlock(position));
-                    if ((dy === -1 || dy === 4) && !solid) return false;
-                    const onWall = dx === minX || dx === maxX || dz === minZ || dz === maxZ;
-                    if (onWall && dy === 0 && isEmptyBlock(world, position) && isEmptyBlock(world, above(position))) {
-                        holeCount++;
-                    }
-                }
+            const step = dx === minX || dx === maxX ? 1 : maxZ - minZ;
+            for (let dz = minZ; dz <= maxZ; dz += step) {
+                const position = offset(origin, dx, 0, dz);
+                if (isEmptyBlock(world, position) && isEmptyBlock(world, above(position))) holeCount++;
             }
         }
         if (holeCount < 1 || holeCount > 5) return false;
+
+        for (const dy of [-1, 4]) {
+            for (let dx = minX; dx <= maxX; dx++) {
+                for (let dz = minZ; dz <= maxZ; dz++) {
+                    if (!world.blocks.isSolid(world.getBlock(offset(origin, dx, dy, dz)))) return false;
+                }
+            }
+        }
 
         for (let dx = minX; dx <= maxX; dx++) {
             for (let dy = 3; dy >= -1; dy--) {
