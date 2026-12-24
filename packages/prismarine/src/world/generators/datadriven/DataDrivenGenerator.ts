@@ -35,7 +35,7 @@ import {
     mergeGenerationStats,
     ShardedGenerationPool
 } from '@jsprismarine/chunkgen';
-import type { BlockOracle, BlockPos, FeatureWorld, PlacedFeature } from '@jsprismarine/features';
+import type { BlockOracle, BlockPos, PlacedFeature } from '@jsprismarine/features';
 import type { ChunkLight } from '@jsprismarine/lighting';
 import {
     DECORATION_STEPS,
@@ -116,6 +116,7 @@ import { buildBedrockSections, isBedrockSections } from './bedrockSections';
 import { lightSections } from './sectionsLight';
 import { carveColumn } from './carveColumn';
 import { packChunkMarks, recordChunkMarks } from './chunkMarks';
+import { FeatureBiomes } from './FeatureBiomes';
 import type { FeatureView } from './FeatureView';
 import { FeatureViews } from './FeatureView';
 import { GenerationRegion } from './GenerationRegion';
@@ -678,8 +679,6 @@ interface SeededPipeline {
      * until {@link RETAINED_HOLDERS} evicts it.
      */
     readonly finished: Map<string, true>;
-    /** Each chunk's biome palette, which its eight neighbors read while they decorate. */
-    readonly chunkBiomes: Map<string, ReadonlySet<string>>;
     /**
      * The chunks waiting for their completion, by position, until each is recorded. Per
      * pipeline, because the same position under another seed or settings is another chunk.
@@ -787,9 +786,6 @@ interface BiomeDecoration {
     /** The indices into {@link StepFeatures} the biome contributes, per decoration step. */
     readonly indicesByStep: readonly (readonly number[])[];
 }
-
-/** How many entries each small per-chunk cache keeps, such as a chunk's biome palette. */
-const GENERATION_CACHE_SIZE = 128;
 
 /**
  * How many chunk holders the generator keeps alive past the run that built them.
@@ -1836,9 +1832,6 @@ export class DataDrivenGenerator implements Generator {
 
         const pipeline = this.pipelineFor(key, seed);
         pipeline.structures?.installPlans(structureStartPlans);
-        for (const { chunkX, chunkZ, biomeCells } of terrain) {
-            if (biomeCells !== undefined) this.rememberBiomeCells(chunkX, chunkZ, biomeCells, pipeline);
-        }
         return this.featurePatchesFor(cx, cz, terrain, pipeline, blending);
     }
 
@@ -2772,14 +2765,18 @@ export class DataDrivenGenerator implements Generator {
     ): readonly RegionChunkPatch[] {
         // Java's feature pass reads biomes from the chunks' palettes, which near an old chunk are
         // the blended ones the terrain pass stored.
-        const biomeCells = blendedBiomeCells(blending, pipeline.biomeCells);
-        const blended = biomeCells !== pipeline.biomeCells;
-        const biomes = blended ? new BiomeManager(biomeCells, pipeline.biomes.zoomSeed) : pipeline.biomes;
+        const cells = blendedBiomeCells(blending, pipeline.biomeCells);
+        const biomes = new FeatureBiomes(cx, cz, {
+            tiles,
+            minY: pipeline.dimension.minY,
+            height: pipeline.dimension.height,
+            biomes: pipeline.biomes,
+            cells,
+            blended: cells !== pipeline.biomeCells
+        });
         const view = pipeline.featureViews.open(cx, cz, tiles, (x, y, z) => biomes.getBiome(x, y, z));
 
-        if (!blended) this.rememberChunkBiomes(cx, cz, tiles, pipeline);
-
-        this.decorate(cx, cz, view, pipeline, biomeCells);
+        this.decorate(cx, cz, view, pipeline, biomes);
         return view.takePatches();
     }
 
@@ -3250,14 +3247,6 @@ export class DataDrivenGenerator implements Generator {
         this.options.completionQueue?.promote(urgencyKey, urgency);
     }
 
-    private trimCache<T>(cache: Map<string, T>): void {
-        while (cache.size > GENERATION_CACHE_SIZE) {
-            const oldest = cache.keys().next().value;
-            if (oldest === undefined) return;
-            cache.delete(oldest);
-        }
-    }
-
     /**
      * Runs Java's `applyBiomeDecoration`: for each of the eleven steps, the structures of that
      * step and then its features.
@@ -3271,17 +3260,10 @@ export class DataDrivenGenerator implements Generator {
      * neighbor can still grow across the border, and `minecraft:biome` is what then keeps each
      * feature on the biome that asked for it.
      */
-    private decorate(
-        cx: number,
-        cz: number,
-        view: FeatureView,
-        pipeline: SeededPipeline,
-        biomeCells: BiomeResolver = pipeline.biomeCells
-    ): void {
+    private decorate(cx: number, cz: number, view: FeatureView, pipeline: SeededPipeline, biomes: FeatureBiomes): void {
         const random = new WorldgenRandom();
         const origin = { x: cx * 16, y: pipeline.dimension.minY, z: cz * 16 };
         const populationSeed = random.setDecorationSeed(pipeline.randomState.seed, origin.x, origin.z);
-        const palette = this.biomePaletteAround(cx, cz, pipeline, biomeCells);
         const starts = pipeline.structures?.startsFor(cx, cz) ?? [];
         const clip = chunkWriteBox(
             cx,
@@ -3340,7 +3322,7 @@ export class DataDrivenGenerator implements Generator {
             if (stepFeatures === undefined) continue;
 
             const candidates = new Set<number>();
-            for (const biome of palette) {
+            for (const biome of biomes.palette) {
                 for (const index of pipeline.biomeDecoration.get(biome)?.indicesByStep[stepIndex] ?? []) {
                     candidates.add(index);
                 }
@@ -3354,7 +3336,7 @@ export class DataDrivenGenerator implements Generator {
                 random.setFeatureSeed(populationSeed, index, stepIndex);
                 placeFeature(
                     feature,
-                    { world: view, featureBelongsToBiome: this.biomeCheck(pipeline, view, reference) },
+                    { world: view, featureBelongsToBiome: this.biomeCheck(pipeline, biomes, reference) },
                     random,
                     origin
                 );
@@ -3371,82 +3353,14 @@ export class DataDrivenGenerator implements Generator {
      */
     private biomeCheck(
         pipeline: SeededPipeline,
-        world: FeatureWorld,
+        biomes: FeatureBiomes,
         reference: string
     ): (position: BlockPos) => boolean {
-        return (position) => pipeline.biomeDecoration.get(world.getBiome(position))?.lists.has(reference) ?? false;
-    }
-
-    /**
-     * The biomes of the nine chunks a decoration pass may write into.
-     *
-     * Java collects these from the biome palettes of the 3 by 3 chunks around the one being
-     * decorated, which it can do because all nine have finished their `biomes` status. Reading
-     * the biome source per cell gives the same answer, because the palette is what that source
-     * filled.
-     */
-    private biomePaletteAround(
-        cx: number,
-        cz: number,
-        pipeline: SeededPipeline,
-        biomeCells: BiomeResolver = pipeline.biomeCells
-    ): ReadonlySet<string> {
-        const palette = new Set<string>();
-        for (let dx = -1; dx <= 1; dx++) {
-            for (let dz = -1; dz <= 1; dz++) {
-                for (const biome of this.chunkBiomes(cx + dx, cz + dz, pipeline, biomeCells)) palette.add(biome);
-            }
-        }
-        return palette;
-    }
-
-    /**
-     * Keeps each tile's biome palette from the cells it carries, which are every cell of its chunk
-     * sampled from the same source {@link chunkBiomes} reads.
-     *
-     * Read from {@link SeededPipeline.biomeColumns} instead, the nine chunks cost a decoration pass
-     * 144 columns, and a climate search for each one the table had lost to another chunk's.
-     */
-    private rememberChunkBiomes(
-        cx: number,
-        cz: number,
-        tiles: readonly GenerationRegionPayload[],
-        pipeline: SeededPipeline
-    ): void {
-        // The tiles come in `FEATURE_VIEW_TILES` order around the chunk being decorated.
-        for (const [index, [dx, dz]] of FEATURE_VIEW_TILES.entries()) {
-            const cells = tiles[index]?.biomeCells;
-            const key = this.chunkKey(cx + dx, cz + dz);
-            if (cells === undefined || pipeline.chunkBiomes.has(key)) continue;
-            pipeline.chunkBiomes.set(key, new Set(cells.palette));
-        }
-        this.trimCache(pipeline.chunkBiomes);
-    }
-
-    /**
-     * One chunk's biome palette, kept because each chunk's is read by nine decoration passes. A
-     * blended palette depends on the save, so it is not kept.
-     */
-    private chunkBiomes(
-        cx: number,
-        cz: number,
-        pipeline: SeededPipeline,
-        biomeCells: BiomeResolver = pipeline.biomeCells
-    ): ReadonlySet<string> {
-        const blended = biomeCells !== pipeline.biomeCells;
-        const key = this.chunkKey(cx, cz);
-        const cached = blended ? undefined : pipeline.chunkBiomes.get(key);
-        if (cached !== undefined) {
-            pipeline.chunkBiomes.delete(key);
-            pipeline.chunkBiomes.set(key, cached);
-            return cached;
-        }
-
-        const biomes = new Set(this.columnsOf(biomeCells, pipeline).chunkCells(cx, cz).palette);
-        if (blended) return biomes;
-        pipeline.chunkBiomes.set(key, biomes);
-        this.trimCache(pipeline.chunkBiomes);
-        return biomes;
+        const lists = (biome: string) => pipeline.biomeDecoration.get(biome)?.lists.has(reference) ?? false;
+        // Most features are listed by every biome around, as the ores are, and then it does not
+        // matter which of them stands at a position.
+        const listedAround = [...biomes.palette].every(lists);
+        return ({ x, y, z }) => (listedAround && biomes.staysInside(x, y, z)) || lists(biomes.getBiome(x, y, z));
     }
 
     /**
@@ -4065,7 +3979,6 @@ export class DataDrivenGenerator implements Generator {
                 evicted: new Map()
             },
             finished: new Map(),
-            chunkBiomes: new Map(),
             completions: new Map(),
             queue: new GenerationQueue(
                 this.options.concurrency ??
