@@ -706,7 +706,10 @@ describe('a view against a plain model of one', () => {
     it('answers whether a box of columns reaches a height as asking every column does', () => {
         const random = new WorldgenRandom(5n);
         const views = new FeatureViews({ ...VIEW_OPTIONS, blocks });
-        const tiles = randomTiles(random).map((tile) => tile.workerInput());
+        const terrain = randomTiles(random);
+        // A lone pillar that a box can take in from between two others.
+        terrain[4]!.writeName(4, 75, 8, 'minecraft:stone');
+        const tiles = terrain.map((tile) => tile.workerInput());
         const view = views.open(0, 0, tiles, () => 'minecraft:plains');
         // Taller than any terrain around, one in the middle of a tile and one on each edge of the view.
         for (const [x, z] of [

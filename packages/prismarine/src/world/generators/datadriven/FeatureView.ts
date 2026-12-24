@@ -44,6 +44,8 @@ const TILES = TILES_ACROSS * TILES_ACROSS;
 const WIDTH = TILES_ACROSS * 16;
 const TILE_COLUMNS = 16 * 16;
 const COLUMNS = TILES * TILE_COLUMNS;
+/** How many squares of 4 by 4 columns a view is across. */
+const SQUARES_ACROSS = WIDTH / 4;
 
 /** One heightmap as a view keeps it. */
 interface ViewHeightmap {
@@ -119,6 +121,13 @@ export interface FeatureViewOptions {
 
 /** The biome at a block position. */
 export type BiomeAt = (x: number, y: number, z: number) => string;
+
+/** A column's number in a view, from its x and z counted from the view's corner. */
+const columnAt = (viewX: number, viewZ: number): number =>
+    (((viewX >> 4) * TILES_ACROSS + (viewZ >> 4)) << 8) | ((viewX & 15) << 4) | (viewZ & 15);
+
+/** The square of 4 by 4 columns a column is in. */
+const squareAt = (viewX: number, viewZ: number): number => (viewX >> 2) * SQUARES_ACROSS + (viewZ >> 2);
 
 /** The buffers one view works in. */
 class ViewMemory {
@@ -236,10 +245,15 @@ export class FeatureView implements FeatureWorld, BulkBlockAccess {
     private readonly tileNumbers: Uint16Array[] = [];
     /** The highest y holding anything but air in each column of the terrain. */
     private readonly terrainTops: Int32Array = new Int32Array(COLUMNS);
-    /** The most a terrain heightmap can answer in each tile. */
-    private readonly terrainCeilings: Int32Array = new Int32Array(TILES);
+    /** The most a terrain heightmap can answer in each square of 4 by 4 columns, along x and then z. */
+    private readonly terrainCeilings: Int32Array = new Int32Array(SQUARES_ACROSS * SQUARES_ACROSS);
     /** A y in each column that only air stands above, whatever the pass has written. */
     private readonly tops: Int32Array;
+    /**
+     * The lowest y in each column where a write can raise its top or move a height it knows. Most
+     * writes are an ore's, far below.
+     */
+    private readonly rests: Int32Array = new Int32Array(COLUMNS);
     /** {@link ViewMemory.overlay} and {@link ViewMemory.heights}. */
     private readonly overlay: Uint16Array;
     private readonly heights: Int32Array;
@@ -285,14 +299,20 @@ export class FeatureView implements FeatureWorld, BulkBlockAccess {
         for (const [index, tile] of tiles.entries()) {
             this.tileSlots.push(new Uint16Array(tile.states));
             this.tileNumbers.push(Uint16Array.from(tile.palette, (block) => this.numbers.numberOfBlock(block)));
-            const tops = new Int32Array(tile.highest);
-            this.terrainTops.set(tops, index * TILE_COLUMNS);
-            let ceiling = minY;
-            for (let column = 0; column < TILE_COLUMNS; column++) ceiling = Math.max(ceiling, tops[column]! + 1);
-            this.terrainCeilings[index] = ceiling;
+            this.terrainTops.set(new Int32Array(tile.highest), index * TILE_COLUMNS);
             for (const [, { x, y, z }] of tile.blockEntities) this.blockEntities.add(this.indexOf(x, y, z));
         }
         this.tops = this.terrainTops.slice();
+        this.terrainCeilings.fill(minY);
+        for (let x = 0; x < WIDTH; x++) {
+            for (let z = 0; z < WIDTH; z++) {
+                const column = columnAt(x, z);
+                const square = squareAt(x, z);
+                const above = this.terrainTops[column]! + 1;
+                this.rests[column] = above;
+                if (above > this.terrainCeilings[square]!) this.terrainCeilings[square] = above;
+            }
+        }
     }
 
     /** @inheritDoc */
@@ -346,16 +366,16 @@ export class FeatureView implements FeatureWorld, BulkBlockAccess {
         this.overlay[index] = number + 1;
 
         if (this.placingStructure) this.structureBlocks.add(index);
-        else this.structureBlocks.delete(index);
+        else if (this.structureBlocks.size > 0) this.structureBlocks.delete(index);
 
         // A block entity belongs to the block it was attached to, so overwriting that block
         // takes it away, as Java's `setBlock` does.
-        if (this.blockEntities.delete(index)) {
+        if (this.blockEntities.size > 0 && this.blockEntities.delete(index)) {
             this.removedBlockEntities.add(index);
             this.attachedBlockEntities.delete(index);
         }
 
-        this.updateHeights(column, y, number);
+        if (y >= this.rests[column]!) this.moveHeights(column, y, number);
         return true;
     }
 
@@ -384,14 +404,15 @@ export class FeatureView implements FeatureWorld, BulkBlockAccess {
         const fromZ = Math.max(minZ - this.originZ, 0);
         const toX = Math.min(maxX - this.originX, WIDTH - 1);
         const toZ = Math.min(maxZ - this.originZ, WIDTH - 1);
-        for (let tileX = fromX >> 4; tileX <= toX >> 4; tileX++) {
-            for (let tileZ = fromZ >> 4; tileZ <= toZ >> 4; tileZ++) {
-                const tile = tileX * TILES_ACROSS + tileZ;
-                if (map.terrainOnly && this.terrainCeilings[tile]! < y) continue;
-                for (let x = Math.max(fromX, tileX * 16); x <= toX && x >> 4 === tileX; x++) {
-                    for (let z = Math.max(fromZ, tileZ * 16); z <= toZ && z >> 4 === tileZ; z++) {
-                        const column = (tile << 8) | ((x & 15) << 4) | (z & 15);
-                        if (this.heightIn(column, map) >= y) return true;
+        const tops = map.terrainOnly ? this.terrainTops : this.tops;
+        for (let squareX = fromX & ~3; squareX <= toX; squareX += 4) {
+            for (let squareZ = fromZ & ~3; squareZ <= toZ; squareZ += 4) {
+                if (map.terrainOnly && this.terrainCeilings[squareAt(squareX, squareZ)]! < y) continue;
+                for (let x = Math.max(fromX, squareX); x <= toX && x < squareX + 4; x++) {
+                    for (let z = Math.max(fromZ, squareZ); z <= toZ && z < squareZ + 4; z++) {
+                        const column = columnAt(x, z);
+                        // The top bounds the height without reading a block of the column.
+                        if (tops[column]! + 1 >= y && this.heightIn(column, map) >= y) return true;
                     }
                 }
             }
@@ -599,17 +620,21 @@ export class FeatureView implements FeatureWorld, BulkBlockAccess {
         return inOrder.map((patch) => patch.build());
     }
 
-    /** Keeps a column's top and its cached heights true after a write at `y`. */
-    private updateHeights(column: number, y: number, number: number): void {
+    /** Keeps a column's top and its known heights true after a write at or above {@link rests}. */
+    private moveHeights(column: number, y: number, number: number): void {
+        // Taking the topmost block away leaves the top where it was, which costs the next height a
+        // few air blocks to look through.
+        if (y > this.tops[column]! && !this.numbers.isAir(number)) this.tops[column] = y;
+        let rest = this.tops[column]! + 1;
         const first = column * HEIGHTMAP_COUNT;
         for (let at = first; at < first + LIVE_HEIGHTMAPS; at++) {
             // The block under a height is the topmost its map counts, so a write below that one
             // leaves the height as it is.
-            if (y >= this.heights[at]! - 1) this.heights[at] = this.unknownHeight;
+            const under = this.heights[at]! - 1;
+            if (y >= under) this.heights[at] = this.unknownHeight;
+            else if (under < rest) rest = under;
         }
-        // Taking the topmost block away leaves the top where it was, which costs the next height a
-        // few air blocks to look through.
-        if (y > this.tops[column]! && !this.numbers.isAir(number)) this.tops[column] = y;
+        this.rests[column] = rest;
     }
 
     /** What a heightmap answers in a column. */
@@ -629,6 +654,7 @@ export class FeatureView implements FeatureWorld, BulkBlockAccess {
             y--;
         }
         this.heights[at] = y + 1;
+        if (!terrainOnly && y < this.rests[column]!) this.rests[column] = y;
         return y + 1;
     }
 
@@ -658,7 +684,7 @@ export class FeatureView implements FeatureWorld, BulkBlockAccess {
         const viewX = x - this.originX;
         const viewZ = z - this.originZ;
         if (viewX < 0 || viewX >= WIDTH || viewZ < 0 || viewZ >= WIDTH) return -1;
-        return (((viewX >> 4) * TILES_ACROSS + (viewZ >> 4)) << 8) | ((viewX & 15) << 4) | (viewZ & 15);
+        return columnAt(viewX, viewZ);
     }
 
     private positionOf(index: number): RegionBlockPosition {
