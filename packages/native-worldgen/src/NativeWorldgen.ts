@@ -124,6 +124,23 @@ interface NativeSymbols {
         spans: Int32Array,
         handed: Int32Array
     ): number;
+    jwg_tunnel_walk(
+        seed: number,
+        x: number,
+        y: number,
+        z: number,
+        horizontalMultiplier: number,
+        verticalMultiplier: number,
+        thickness: number,
+        horizontalRotation: number,
+        verticalRotation: number,
+        distance: number,
+        yScale: number,
+        sines: Float32Array,
+        rounds: number,
+        ellipsoids: Float64Array,
+        tunnels: Float64Array
+    ): number;
 }
 
 const signatures: { readonly [Name in keyof NativeSymbols]: FfiSignature } = {
@@ -156,6 +173,26 @@ const signatures: { readonly [Name in keyof NativeSymbols]: FfiSignature } = {
     jwg_surface_chunk: [
         'i32',
         ['f64', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer', 'buffer']
+    ],
+    jwg_tunnel_walk: [
+        'i32',
+        [
+            'f64',
+            'f64',
+            'f64',
+            'f64',
+            'f64',
+            'f64',
+            'f64',
+            'f64',
+            'f64',
+            'i32',
+            'f64',
+            'buffer',
+            'i32',
+            'buffer',
+            'buffer'
+        ]
     ]
 };
 
@@ -304,6 +341,44 @@ export interface NativeTerrainBlocks {
     readonly openCells: number;
 }
 
+/**
+ * The doubles of one ellipsoid of a {@link NativeTunnel}, `JWG_ELLIPSOID_FIELDS` in the C: its
+ * center's x, y and z, its horizontal and vertical radius, and the steps its tunnel had left.
+ */
+export const ELLIPSOID_FIELDS = 6;
+
+/** The doubles the C writes for one tunnel, `JWG_TUNNEL_FIELDS`: its thickness and where its ellipsoids end. */
+const TUNNEL_FIELDS = 2;
+
+/** A tunnel and the two branches it can split into, `JWG_MAX_TUNNELS` in the C. */
+const MAX_TUNNELS = 3;
+
+/** What {@link NativeWorldgen.walkTunnel} needs: where one tunnel of a cave starts, and the shape it has. */
+export interface NativeTunnelStart {
+    /** The seed of the tunnel's own random, which reads its low 48 bits. */
+    readonly seed: bigint;
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly horizontalRadiusMultiplier: number;
+    readonly verticalRadiusMultiplier: number;
+    /** How wide the tunnel is at its middle. One wider than 1 splits in two on its way. */
+    readonly thickness: number;
+    readonly horizontalRotation: number;
+    readonly verticalRotation: number;
+    /** How many steps the tunnel takes, a whole number of at least 2. */
+    readonly distance: number;
+    /** How tall the tunnel is for its width, up to where it splits. */
+    readonly yScale: number;
+}
+
+/** One tunnel {@link NativeWorldgen.walkTunnel} walked. */
+export interface NativeTunnel {
+    readonly thickness: number;
+    /** {@link ELLIPSOID_FIELDS} doubles for each ellipsoid the tunnel opens, in walking order. */
+    readonly ellipsoids: Float64Array;
+}
+
 /** The 32-bit words of one cell program record, `JWG_CELL_WORDS` in the C. */
 export const CELL_WORDS = 6;
 
@@ -391,6 +466,9 @@ export class NativeWorldgen {
     private readonly cells: FinalizationRegistry<number>;
     private readonly terrains: FinalizationRegistry<number>;
     private readonly surfaces: FinalizationRegistry<number>;
+    /** What {@link walkTunnel} fills, kept for its next call. */
+    private readonly tunnels = new Float64Array(MAX_TUNNELS * TUNNEL_FIELDS);
+    private ellipsoids = new Float64Array(0);
 
     private constructor(bound: BoundNative<NativeSymbols>) {
         this.bound = bound;
@@ -634,6 +712,45 @@ export class NativeWorldgen {
      */
     public biomeJitter(seedHi: number, seedLo: number, x: number, y: number, z: number): number {
         return this.bound.symbols.jwg_biome_jitter(seedHi, seedLo, x, y, z);
+    }
+
+    /**
+     * Walks one tunnel of a cave and the branches it splits into, with the ellipsoids
+     * `@jsprismarine/worldgen`'s own walk records.
+     * @param sines - Java's sine table, all 65,536 entries of it.
+     * @param rounds - Whether an angle reads the entry nearest to it, as in 26.4, rather than the one below.
+     * @returns The tunnel, then its branches. Their ellipsoids lie in memory the next call reuses.
+     */
+    public walkTunnel(start: NativeTunnelStart, sines: Float32Array, rounds: boolean): NativeTunnel[] {
+        // One tunnel or two branches open at most one ellipsoid each at a step.
+        const room = start.distance * 2 * ELLIPSOID_FIELDS;
+        if (this.ellipsoids.length < room) this.ellipsoids = new Float64Array(room);
+        const { ellipsoids, tunnels } = this;
+        const count = this.bound.symbols.jwg_tunnel_walk(
+            Number(BigInt.asUintN(48, start.seed)),
+            start.x,
+            start.y,
+            start.z,
+            start.horizontalRadiusMultiplier,
+            start.verticalRadiusMultiplier,
+            start.thickness,
+            start.horizontalRotation,
+            start.verticalRotation,
+            start.distance,
+            start.yScale,
+            sines,
+            rounds ? 1 : 0,
+            ellipsoids,
+            tunnels
+        );
+        const walked: NativeTunnel[] = [];
+        let first = 0;
+        for (let at = 0; at < count * TUNNEL_FIELDS; at += TUNNEL_FIELDS) {
+            const end = tunnels[at + 1]! * ELLIPSOID_FIELDS;
+            walked.push({ thickness: tunnels[at]!, ellipsoids: ellipsoids.subarray(first, end) });
+            first = end;
+        }
+        return walked;
     }
 
     /** Unloads the library. Destroy its stacks first. */

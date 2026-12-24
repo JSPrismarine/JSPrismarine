@@ -378,7 +378,7 @@ biomes own.
 within eight chunks of the target, seeding each from the world seed and the source chunk position,
 and records the openings in a `CarvingMask`. Trigonometry goes through Java's 65536-entry sine
 table rather than `Math.sin`, because the two differ in the last bits and a tunnel walks a hundred
-steps.
+steps. Where the native library loads, it walks a cave's tunnels.
 
 `carversFromNoiseBiome` picks a source chunk's carver list from the biome source's cell at
 `(chunkX * 4, 0, chunkZ * 4)`, the way Java's `getBiomeGenerationSettingsForCarver` does. It skips
