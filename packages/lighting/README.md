@@ -63,6 +63,7 @@ interface BlockLightView {
     readonly maxY: number;
     readonly hasSkyLight: boolean;
     blockAt(x: number, y: number, z: number): BlockLightProperties | undefined;
+    sectionAt?(chunkX: number, sectionY: number, chunkZ: number): LightSectionBlocks | undefined;
     topOfColumn?(x: number, z: number): number;
 }
 ```
@@ -73,6 +74,11 @@ conversion, so a server implementation of `blockAt` is a block lookup followed b
 
 `undefined` means the chunk is not loaded. The engine never asks about a y outside `minY` to `maxY`,
 so it is the only meaning the value carries.
+
+`sectionAt` hands over one chunk section, whose `at(index)` answers what `blockAt` answers for each of
+its 4096 blocks. A flood reads many blocks of one section in a row, so a view that has the section at
+hand spares it the way there for every block. The engine keeps a section only while one flush or one
+chunk scan runs. A view that leaves it out is read through `blockAt`.
 
 `topOfColumn` is one past the highest y in a block column that emits or dampens light, and it is
 worth answering. A chunk that loads reads every block of all 256 of its columns, so in an Overworld

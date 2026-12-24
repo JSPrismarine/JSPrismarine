@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { columnKeyOf } from './coordinates';
 import { LightQueue } from './LightQueue';
+import type { QueuedColumn } from './LightQueue';
 
 /** The x of every node a queue still holds, oldest first; empties the queue. */
 const drain = (queue: LightQueue): number[] => {
@@ -91,7 +92,7 @@ describe('LightQueue takeWithin', () => {
     });
 
     it('keeps the per column counts in step with what it takes', () => {
-        const counts = new Map<number, number>();
+        const counts = new Map<number, QueuedColumn>();
         const queue = new LightQueue(counts);
         queue.push(0, 0, 0);
         queue.push(1, 0, 0);
@@ -100,7 +101,7 @@ describe('LightQueue takeWithin', () => {
         queue.takeWithin(0, 0, 0, 0, () => {});
 
         expect(counts.has(columnKeyOf(0, 0))).toBe(false);
-        expect(counts.get(columnKeyOf(1, 0))).toBe(1);
+        expect(counts.get(columnKeyOf(1, 0))).toEqual({ nodes: 1 });
     });
 
     it('is empty once everything it held was taken', () => {

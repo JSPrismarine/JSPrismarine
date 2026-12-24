@@ -30,6 +30,7 @@ import type { ReadonlyBlockStorage } from './chunk/BlockStorage';
 import { maxY, minSubChunk, subChunkCount } from './Dimension';
 import type { DimensionType } from './DimensionType';
 import type { ContentRedstoneUpdateHandlers } from './redstoneUpdates';
+import { SectionLightBlocks } from './SectionLightBlocks';
 
 /** A block as the systems read one: the identifier and its Bedrock state values. */
 export interface SystemBlock {
@@ -278,14 +279,12 @@ export class WorldSystems {
 
     /** What each runtime id this world has read does to light - see {@link lightPropertiesAt}. */
     private readonly lightByRuntimeId = new Map<number, BlockLightProperties>();
-    /**
-     * What each palette slot of a block storage does to light. A storage only ever appends to its
-     * palette, so a slot names the same block for as long as the storage lives.
-     */
-    private readonly lightBySlot = new WeakMap<ReadonlyBlockStorage, BlockLightProperties[]>();
-    /** The storage the light pass read last, and its slots, so a run of reads in one section skips the map. */
-    private lightSlotStorage: ReadonlyBlockStorage | undefined;
-    private lightSlots: BlockLightProperties[] = [];
+    private readonly lightOfRuntimeId = (runtimeId: number): BlockLightProperties =>
+        this.lightPropertiesOfRuntimeId(runtimeId);
+    /** What the blocks of each storage the light pass has read do to light. */
+    private readonly lightByStorage = new WeakMap<ReadonlyBlockStorage, SectionLightBlocks>();
+    /** The same for every section with no block layer. */
+    private readonly airLight = new SectionLightBlocks(null, this.lightOfRuntimeId);
     /** Per chunk section facts, replaced whenever that section's palette revision changes. */
     /** The list the light passes found fully lit and ready, while it is still the current one. */
     private litLightChunks: Iterable<{ readonly x: number; readonly z: number }> | undefined;
@@ -799,6 +798,12 @@ export class WorldSystems {
             maxY: maxY(dimension) + 1,
             hasSkyLight: dimension.java.hasSkylight,
             blockAt: (x, y, z) => this.lightPropertiesAt(x, y, z),
+            ...(this.view.blockStorageAt === undefined
+                ? {}
+                : {
+                      sectionAt: (chunkX, sectionY, chunkZ) =>
+                          this.lightSectionAt(chunkX << 4, sectionY << 4, chunkZ << 4)
+                  }),
             sectionHintAt: (chunkX, sectionY, chunkZ) => this.lightSectionHintAt(chunkX, sectionY, chunkZ),
             topOfColumn: (x, z) => this.view.topOfColumn?.(x, z) ?? maxY(dimension) + 1
         };
@@ -901,6 +906,20 @@ export class WorldSystems {
         this.adoptedChunks++;
     }
 
+    /** What the blocks of the section holding a position do to light, or undefined when it is not loaded. */
+    private lightSectionAt(x: number, y: number, z: number): SectionLightBlocks | undefined {
+        const storage = this.view.blockStorageAt?.(x, y, z);
+        if (storage === undefined) return undefined;
+        if (storage === null) return this.airLight;
+
+        let blocks = this.lightByStorage.get(storage);
+        if (blocks === undefined) {
+            blocks = new SectionLightBlocks(storage, this.lightOfRuntimeId);
+            this.lightByStorage.set(storage, blocks);
+        }
+        return blocks;
+    }
+
     /**
      * A chunk's key in the light bookkeeping. A number, as the world keys its loaded chunks: the
      * readiness of every simulated chunk and its neighbors is asked each tick, and a string key
@@ -920,35 +939,14 @@ export class WorldSystems {
      * their keys and merges the row it finds - costs two allocations and a string walk, and the
      * light pass asks tens of millions of times while a world preloads.
      *
-     * A view with {@link WorldSystemsView.blockStorageAt} keeps the same memo per palette slot as
-     * well, so a read is an index into the section and an index into an array. A view with no
+     * A view with {@link WorldSystemsView.blockStorageAt} is read a section at a time, through the
+     * same memo kept per palette slot; see {@link SectionLightBlocks}. A view with no
      * {@link WorldSystemsView.blockRuntimeIdAt} resolves every read the long way, which is what
      * this did for all of them.
      */
     private lightPropertiesAt(x: number, y: number, z: number): BlockLightProperties | undefined {
-        if (this.view.blockStorageAt !== undefined) {
-            const storage = this.view.blockStorageAt(x, y, z);
-            if (storage === undefined) return undefined;
-            if (storage === null) return this.lightPropertiesOfRuntimeId(BlockRuntimeIds.getByName('minecraft:air'));
-
-            if (storage !== this.lightSlotStorage) {
-                let slots = this.lightBySlot.get(storage);
-                if (slots === undefined) {
-                    slots = [];
-                    this.lightBySlot.set(storage, slots);
-                }
-                this.lightSlotStorage = storage;
-                this.lightSlots = slots;
-            }
-
-            const slot = storage.getPaletteIndexAt(x & 15, y & 15, z & 15);
-            const known = this.lightSlots[slot];
-            if (known !== undefined) return known;
-
-            const properties = this.lightPropertiesOfRuntimeId(storage.getPalette()[slot]!);
-            this.lightSlots[slot] = properties;
-            return properties;
-        }
+        if (this.view.blockStorageAt !== undefined)
+            return this.lightSectionAt(x, y, z)?.at(((x & 15) << 8) | ((z & 15) << 4) | (y & 15));
 
         const runtimeId = this.view.blockRuntimeIdAt?.(x, y, z);
         if (runtimeId !== undefined) {

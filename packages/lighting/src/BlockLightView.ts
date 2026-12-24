@@ -26,6 +26,16 @@ export interface LightSectionHint {
     readonly allTransparent: boolean;
 }
 
+/** The blocks of one chunk section, for a flood, which reads many blocks of one section in a row. */
+export interface LightSectionBlocks {
+    /**
+     * The light properties of one block of the section.
+     * @param {number} index - `(x << 8) | (z << 4) | y` in section-local coordinates, 0 to 4095.
+     * @returns {BlockLightProperties} The block's properties.
+     */
+    at(index: number): BlockLightProperties;
+}
+
 /**
  * The world as the light engine sees it: one lookup that answers what a block does to light, and
  * whether that block is loaded at all.
@@ -58,6 +68,21 @@ export interface BlockLightView {
      * chunk holding the position is not loaded.
      */
     blockAt(x: number, y: number, z: number): BlockLightProperties | undefined;
+
+    /**
+     * The blocks of a chunk section, each the block {@link BlockLightView.blockAt} answers with at
+     * its position, or `undefined` when the chunk is not loaded.
+     *
+     * Optional, and a view that leaves it out is read through {@link BlockLightView.blockAt}. The
+     * engine keeps the answer only while one flush or one chunk scan runs, during which no block
+     * may change.
+     * @param {number} chunkX - The chunk x.
+     * @param {number} sectionY - The signed subchunk y, always within the dimension.
+     * @param {number} chunkZ - The chunk z.
+     * @returns {LightSectionBlocks | undefined} The section's blocks, or `undefined` for a chunk
+     * that is not loaded.
+     */
+    sectionAt?(chunkX: number, sectionY: number, chunkZ: number): LightSectionBlocks | undefined;
 
     /**
      * Facts about every block state in a chunk section's palette, when the view can answer them.

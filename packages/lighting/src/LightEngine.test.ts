@@ -445,9 +445,10 @@ describe('LightEngine section hints', () => {
         engine.onChunkLoaded(0, 0);
 
         // Per column: the water section from its top (no blocker there but one column), one block
-        // of stone under it where the height is found, and the section that holds the lantern.
+        // of stone under it where the height is found, and the section that holds the lantern. Each
+        // of the three sections is also read once to ask whether its chunk is loaded.
         // Without the skip it is all 128 blocks from y 63 to the floor.
-        expect(reads()).toBeLessThanOrEqual(256 * (16 + 1 + 16));
+        expect(reads()).toBeLessThanOrEqual(256 * (16 + 1 + 16) + 3);
     });
 });
 
