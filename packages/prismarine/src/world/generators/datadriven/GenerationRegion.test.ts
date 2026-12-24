@@ -1303,9 +1303,11 @@ describe('transfer', () => {
         };
 
         const { payload, transferList } = built.transfer();
-        expect(transferList).toHaveLength(3);
+        // The block states stay where both threads read them, and the two height arrays move.
+        expect(payload.states).toBeInstanceOf(SharedArrayBuffer);
+        expect(transferList).toEqual([payload.highest, payload.frozenSurface]);
 
-        const landed = GenerationRegion.adopt(payload, {
+        const landed = GenerationRegion.adopt(structuredClone(payload, { transfer: [...transferList] }), {
             seaLevel: 63,
             seed: SEED,
             blocks: createJavaBlockOracle(new Map()),

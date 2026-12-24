@@ -46,12 +46,12 @@ export const packSlots = (slots: Uint16Array): Uint32Array<ArrayBuffer> => {
 };
 
 /**
- * Reads back what {@link packSlots} wrote.
+ * Reads back what {@link packSlots} wrote, into shared memory.
  *
  * @returns The slots, or undefined when the runs do not add up to `length`.
  */
-export const unpackSlots = (runs: Uint32Array, length: number): Uint16Array<ArrayBuffer> | undefined => {
-    const slots = new Uint16Array(length);
+export const unpackSlots = (runs: Uint32Array, length: number): Uint16Array<SharedArrayBuffer> | undefined => {
+    const slots = new Uint16Array(new SharedArrayBuffer(length * Uint16Array.BYTES_PER_ELEMENT));
     let at = 0;
     for (let index = 0; index < runs.length; index++) {
         const run = runs[index]!;
