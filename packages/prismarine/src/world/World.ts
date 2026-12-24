@@ -4122,12 +4122,14 @@ export class World implements Service {
             this.getViewers()
                 .filter((session) => session.getPlayer().gamemode !== Gametype.SPECTATOR)
                 .map((session) => {
-                    const position = session.getViewPosition();
                     // The status effects are the entity's, so they are read through its actor.
                     const actor = () => session.getActor();
                     return {
                         id: Number(session.runtimeId),
-                        position: { x: position.getX(), y: position.getY(), z: position.getZ() },
+                        get position() {
+                            const position = session.getViewPosition();
+                            return { x: position.getX(), y: position.getY(), z: position.getZ() };
+                        },
                         get badOmenLevel() {
                             const omen = actor()?.getStatusEffect('minecraft:bad_omen');
                             return omen === undefined ? 0 : omen.amplifier + 1;
