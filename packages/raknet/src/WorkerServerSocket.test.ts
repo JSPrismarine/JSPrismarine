@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { createSocket } from 'node:dgram';
 import { once } from 'node:events';
 import type { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -240,6 +241,29 @@ describe('WorkerServerSocket', () => {
 
         expect(serverSession.getRTT()).not.toBeNull();
         expect(serverSession.getRTT()).toBeGreaterThanOrEqual(0);
+    });
+
+    it('sends a raw datagram whenever one is written, with no session to keep the worker busy', async () => {
+        server = new WorkerServerSocket(10, false, makeServerName(), logger, {}, 1024 * 1024);
+        const receiver = createSocket('udp4');
+        try {
+            const received: number[] = [];
+            receiver.on('message', (datagram) => received.push(datagram[0]!));
+            receiver.bind(0, '127.0.0.1');
+            await once(receiver, 'listening');
+            const to = { address: '127.0.0.1', port: receiver.address().port, family: 'IPv4', size: 0 } as const;
+            server.start('127.0.0.1', 0);
+            await server.waitUntilReady();
+
+            // Each waits for the one before it to arrive, so it has to wake the worker itself.
+            for (let value = 0; value < 5; value++) {
+                server.sendBuffer(Buffer.from([value]), to);
+                await until(() => received.length > value, receiver, 'message');
+            }
+            expect(received).toEqual([0, 1, 2, 3, 4]);
+        } finally {
+            receiver.close();
+        }
     });
 
     it('rejects a frame larger than the bounded producer queue', async () => {

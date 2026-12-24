@@ -12,7 +12,9 @@ describe('WorkerEventQueue', () => {
         expect(ring.tryRead()).toEqual(Buffer.from([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]));
         // The ring has room again, but event 2 is older and must stay ahead of event 3.
         expect(queue.write([Buffer.from([30])])).toBe(true);
+        expect(queue.waiting).toBe(true);
         queue.drain();
+        expect(queue.waiting).toBe(false);
 
         expect(ring.tryRead()).toEqual(Buffer.from([20]));
         expect(ring.tryRead()).toEqual(Buffer.from([30]));
