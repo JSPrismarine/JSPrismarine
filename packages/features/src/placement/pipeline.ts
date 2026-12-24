@@ -67,24 +67,26 @@ export const placeFeature = (
     if (placement.length === 0) return feature.place(context.world, random, origin);
 
     let placedAny = false;
-    const pending: { position: BlockPos; modifierIndex: number }[] = [{ position: origin, modifierIndex: 0 }];
+    // The positions that still have modifiers to go through, and the modifier each comes to next.
+    const pending: BlockPos[] = [origin];
+    const modifierIndices: number[] = [0];
     const produced: BlockPos[] = [];
+    const produce = (position: BlockPos): void => {
+        produced.push(position);
+    };
 
     while (pending.length > 0) {
-        const entry = pending.pop();
-        if (entry === undefined) break;
-        const modifier = placement[entry.modifierIndex];
-        if (modifier === undefined) break;
+        const position = pending.pop()!;
+        const modifierIndex = modifierIndices.pop()!;
 
         produced.length = 0;
-        modifier.modify(context, random, entry.position, (position) => produced.push(position));
+        placement[modifierIndex]!.modify(context, random, position, produce);
 
-        const nextIndex = entry.modifierIndex + 1;
-        if (nextIndex < placement.length) {
+        if (modifierIndex + 1 < placement.length) {
             // Pushed in reverse so the stack hands them back in the order the modifier emitted.
             for (let index = produced.length - 1; index >= 0; index--) {
-                const position = produced[index];
-                if (position !== undefined) pending.push({ position, modifierIndex: nextIndex });
+                pending.push(produced[index]!);
+                modifierIndices.push(modifierIndex + 1);
             }
         } else {
             for (const position of produced) {

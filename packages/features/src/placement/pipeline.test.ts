@@ -118,6 +118,24 @@ describe('placeFeature', () => {
         expect(seen).toEqual([1, 2]);
     });
 
+    it('goes back to the step a position was left at, however deep the one before it went', () => {
+        const spread = (first: number, second: number): PlacementModifier => ({
+            type: 'count',
+            modify: (_ctx, _random, origin, output) => {
+                output({ ...origin, x: origin.x + first });
+                output({ ...origin, x: origin.x + second });
+            }
+        });
+        const log: BlockPos[] = [];
+        placeFeature(
+            { feature: recorder(log), placement: [spread(1, 2), spread(10, 20), spread(100, 200)] },
+            context(),
+            new WorldgenRandomStub(),
+            { x: 0, y: 0, z: 0 }
+        );
+        expect(log.map(({ x }) => x)).toEqual([111, 211, 121, 221, 112, 212, 122, 222]);
+    });
+
     it('reports failure when every placement failed', () => {
         const nothing = feature('no_op', () => false);
         expect(
