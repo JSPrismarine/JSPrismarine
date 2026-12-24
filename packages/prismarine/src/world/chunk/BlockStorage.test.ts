@@ -4,7 +4,8 @@ import BinaryStream from '@jsprismarine/binaryutils';
 
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import BlockStorage from './BlockStorage';
-import { packingWalks, packStorage } from './paletteIndices';
+import { packingWalks } from './paletteIndices';
+import { packStorage } from './packStorage.test-utils';
 import { decodePersistentStorage, encodePersistentStorage } from '../providers/leveldb/PersistentBlockStorage';
 
 const air = () => BlockRuntimeIds.getByName('minecraft:air');

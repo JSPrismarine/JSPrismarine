@@ -248,22 +248,6 @@ export const storageOf = (
 };
 
 /**
- * Packs a section built as plain indices, as `BlockStorage.pack` and its network serializer would.
- * @param indices - The 4096 palette indices, in XZY order.
- * @param paletteLength - How many entries the palette holds, unused ones included.
- * @param airIndex - Air's palette index, or -1 for a palette without air.
- */
-export const packStorage = (indices: ArrayLike<number>, paletteLength: number, airIndex: number): PackedStorage => {
-    const bitsPerBlock = bitsForPaletteSize(paletteLength);
-    const words = packIndices(indices, bitsPerBlock);
-    return storageOf(
-        { paletteLength, bitsPerBlock, words },
-        tallyIndices(words, bitsPerBlock),
-        (paletteIndex) => paletteIndex === airIndex
-    );
-};
-
-/**
  * Clears the bits of packed words that belong to no block: the top of every word at a width that
  * does not divide 32, and the slots of the last word past the last block. This server writes them
  * as 0, and another program that saved the section may have left anything there.
