@@ -967,8 +967,9 @@ class MissingPipelineFactory extends JSPrismarineError {
 }
 
 /**
- * The generation host was sent a reference to an input it no longer holds. The server answers
- * by sending the value itself, so this never reaches the log on its own.
+ * The generation host, or one of its workers, was sent a reference to an input it no longer
+ * holds. The sender answers by sending the value itself, so this never reaches the log on its
+ * own.
  */
 class ReusableMiss extends JSPrismarineError {
     public static get code(): 'CHUNKGEN_REUSABLE_MISS' {
@@ -977,8 +978,8 @@ class ReusableMiss extends JSPrismarineError {
     public static get domain(): 'chunkgen' {
         return 'chunkgen';
     }
-    public static get template(): 'The generation host holds no reusable input {key}' {
-        return 'The generation host holds no reusable input {key}';
+    public static get template(): 'The generation host or worker holds no reusable input {key}' {
+        return 'The generation host or worker holds no reusable input {key}';
     }
     public static get docs(): 'https://jsprismarine.dev/errors/chunkgen#chunkgen-reusable-miss' {
         return 'https://jsprismarine.dev/errors/chunkgen#chunkgen-reusable-miss';
@@ -989,7 +990,7 @@ class ReusableMiss extends JSPrismarineError {
     readonly #params: { readonly key: unknown } & Readonly<Record<string, unknown>>;
 
     public constructor(params: { readonly key: unknown }, options?: ErrorOptions) {
-        super(`The generation host holds no reusable input ${String(params?.key)}`, options);
+        super(`The generation host or worker holds no reusable input ${String(params?.key)}`, options);
         this.#params = params ?? { key: undefined };
     }
 

@@ -11,8 +11,8 @@
 import { GenerationPool } from './GenerationPool';
 import type { GenerationPriority, GenerationTask } from './GenerationPool';
 import type { HostCommand, HostEvent, HostPoolOptions } from './hostProtocol';
-import { decodeShared } from './hostProtocol';
-import { decodeReusable, REUSABLE_CAPACITY, ReusableCache } from './reusableInput';
+import { copySharedFields, decodeShared } from './hostProtocol';
+import { decodeReusable, REUSABLE_CAPACITY, ReusableCache, reusableInput } from './reusableInput';
 import type { ReusableSlot } from './reusableInput';
 import { ChunkgenErrors } from '@jsprismarine/errors/chunkgen';
 import { asError } from '@jsprismarine/errors/common';
@@ -50,11 +50,12 @@ const run = (
     }
 
     // Decoded as it arrives, before anything can be canceled, so the values kept are the ones the
-    // server's record says were sent, in the order it sent them.
+    // server's record says were sent, in the order it sent them. Each goes on as a marker, so the
+    // pool sends a worker only the ones that worker does not keep.
     let task = sent;
     if (reusable !== undefined) {
         try {
-            task = { ...sent, input: decodeReusable(sent.input, reusable, kept) };
+            task = { ...sent, input: decodeReusable(sent.input, reusable, kept, reusableInput) };
         } catch (error) {
             const thrown = asError(error);
             send({ type: 'result', id, ok: false, error: { name: thrown.name, message: thrown.message } });
@@ -70,7 +71,7 @@ const run = (
                 id,
                 ok: true,
                 result: {
-                    payload: result.payload,
+                    payload: copySharedFields(result.payload),
                     transferList: result.transferList,
                     ...(result.workerStats === undefined ? {} : { workerStats: result.workerStats })
                 }

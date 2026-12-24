@@ -13,23 +13,16 @@ import { performance } from 'node:perf_hooks';
 import { writeHeapSnapshot } from 'node:v8';
 import { parentPort, threadId, workerData } from 'node:worker_threads';
 
-import type { GenerationResult, GenerationTask, GenerationWorkerData, WorkerPipelineFactory } from './GenerationPool';
+import type {
+    EmbeddedReply,
+    EmbeddedTaskMessage,
+    EmbeddedWorkerData,
+    GenerationResult,
+    WorkerPipelineFactory
+} from './GenerationPool';
+import { decodeReusable, ReusableCache } from './reusableInput';
 import { ChunkgenErrors } from '@jsprismarine/errors/chunkgen';
 import { asError } from '@jsprismarine/errors/common';
-
-/** What the parent sends to this worker. */
-interface TaskMessage {
-    readonly id: number;
-    readonly task: GenerationTask;
-}
-
-/** What this worker sends back to its parent. */
-interface TaskReply {
-    readonly id: number;
-    readonly ok: boolean;
-    readonly result?: GenerationResult;
-    readonly error?: { readonly name: string; readonly message: string; readonly stack?: string };
-}
 
 /** Whether a dynamically imported export can build this worker's pipeline. */
 const isPipelineFactory = (value: unknown): value is WorkerPipelineFactory => typeof value === 'function';
@@ -43,7 +36,7 @@ const port = parentPort;
 if (port === null) throw new ChunkgenErrors.WorkerWithoutParentThread();
 
 // The pool is the only code that creates this worker and writes workerData.
-const data = workerData as GenerationWorkerData;
+const data = workerData as EmbeddedWorkerData;
 const heapStats = data.workerHeapStats === undefined ? undefined : new Int32Array(data.workerHeapStats);
 const heapSlot = heapStats === undefined ? undefined : Atomics.add(heapStats, 0, 1) + 1;
 const startupStats = data.workerStartupStats === undefined ? undefined : new BigInt64Array(data.workerStartupStats);
@@ -78,11 +71,15 @@ const loadPipeline = async () => {
     return factory(data.setup);
 };
 
+/** The reusable parts the pool sent, which later tasks name by key. */
+const kept = new ReusableCache<unknown>(data.reusableCapacity);
+
 let pipeline: ReturnType<typeof loadPipeline> | undefined;
-port.on('message', (message: TaskMessage) => {
+port.on('message', ({ id, task: sent, reusable }: EmbeddedTaskMessage) => {
     void (async () => {
-        let reply: TaskReply;
+        let reply: EmbeddedReply;
         try {
+            const task = reusable === undefined ? sent : { ...sent, input: decodeReusable(sent.input, reusable, kept) };
             const firstTask = pipeline === undefined;
             const firstTaskStarted = firstTask && startupStats !== undefined ? performance.now() : 0;
             const firstTaskCpu = firstTask && startupStats !== undefined ? process.threadCpuUsage() : undefined;
@@ -90,7 +87,7 @@ port.on('message', (message: TaskMessage) => {
             const startedWall = performance.now();
             const startedCpu = process.threadCpuUsage();
             const loaded = await pipeline;
-            const ran = await loaded.run(message.task);
+            const ran = await loaded.run(task);
             const taskCpu = process.threadCpuUsage(startedCpu);
             const result: GenerationResult = {
                 ...ran,
@@ -116,12 +113,12 @@ port.on('message', (message: TaskMessage) => {
             if (heapStats !== undefined && heapSlot !== undefined) {
                 Atomics.store(heapStats, heapSlot, getHeapStatistics().used_heap_size);
             }
-            reply = { id: message.id, ok: true, result };
+            reply = { id, ok: true, result };
             port.postMessage(reply, [...result.transferList]);
         } catch (error) {
             const thrown = asError(error);
             reply = {
-                id: message.id,
+                id,
                 ok: false,
                 error: {
                     name: thrown.name,

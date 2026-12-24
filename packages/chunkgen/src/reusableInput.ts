@@ -1,10 +1,11 @@
 /**
- * Parts of a generation task's input that a generation host keeps for later tasks.
+ * Parts of a generation task's input that a generation host and its workers keep for later tasks.
  *
  * A feature task carries the nine terrain tiles around its chunk, about 1.8 MB, and its
  * neighbors carry six of the same nine. Through a host process every copy is serialized on the
- * server thread and parsed again by the host. A part wrapped with {@link reusableInput} is sent
- * once under its key; a later task names the key, and the host puts back the value it kept.
+ * server thread, parsed by the host, and cloned again for the worker. A part wrapped with
+ * {@link reusableInput} is sent once under its key; a later task names the key, and the side that
+ * receives it puts back the value it kept.
  *
  * A marker sits at the top level of a task's input, as a property's value or as an element of an
  * array that is one. Nothing deeper is looked at, so finding the markers costs a pass over the
@@ -81,14 +82,19 @@ export const unwrapReusable = (input: unknown): unknown =>
 /**
  * Keys in least recently used order, bounded by a count.
  *
- * The server and the host each keep one, and both apply the same puts and uses in the same order,
- * since the host reads the channel in the order the server writes it. So the server knows which
- * keys the host still holds without asking.
+ * The two ends of a channel each keep one, and both apply the same puts and uses in the same order,
+ * since one reads the channel in the order the other writes it. So the sender knows which keys the
+ * receiver still holds without asking.
  */
 export class ReusableCache<Value> {
     private readonly entries = new Map<string, { readonly value: Value }>();
 
     public constructor(private readonly capacity: number) {}
+
+    /** Whether a key is held. Asking does not count as a use. */
+    public has(key: string): boolean {
+        return this.entries.has(key);
+    }
 
     /**
      * The entry under a key, which becomes the most recently used. The entry wraps the value, so a
@@ -122,11 +128,34 @@ export class ReusableCache<Value> {
 /** How many reusable values a host keeps. A terrain tile is about 250 KB. */
 export const REUSABLE_CAPACITY = 384;
 
+/** The fewest reusable values a worker keeps: a feature task's nine tiles and its structure starts. */
+const LEAST_WORKER_CAPACITY = 32;
+
 /**
- * Encodes an input for the host: each marker leaves the input for a slot, which carries its value
- * when the host does not hold its key and only the key when it does.
- * @param held - The server's record of what the host holds, updated as the host's will be.
- * @returns `undefined` for an input without markers, which goes to the host as it is.
+ * How many reusable values each worker of a pool keeps.
+ *
+ * A tile's blocks are in memory every worker shares, so a kept tile costs a worker its palette and
+ * lists. But a tile stays in memory for as long as one worker keeps it, so together the workers
+ * keep about as many as the host does.
+ */
+export const workerReusableCapacity = (workers: number): number =>
+    Math.max(LEAST_WORKER_CAPACITY, Math.floor(REUSABLE_CAPACITY / workers));
+
+/** How many of an input's markers name a key the receiver holds. */
+export const countHeld = (input: unknown, held: ReusableCache<true>): number => {
+    if (!hasMarkers(input)) return 0;
+    let count = 0;
+    for (const value of Object.values(input).flat()) {
+        if (value instanceof ReusableInput && held.has(value.key)) count++;
+    }
+    return count;
+};
+
+/**
+ * Encodes an input for its receiver: each marker leaves the input for a slot, which carries its
+ * value when the receiver does not hold its key and only the key when it does.
+ * @param held - The sender's record of what the receiver holds, updated as the receiver's will be.
+ * @returns `undefined` for an input without markers, which travels as it is.
  */
 export const encodeReusable = (input: unknown, held: ReusableCache<true>): EncodedReusable | undefined => {
     if (!hasMarkers(input)) return undefined;
@@ -145,22 +174,29 @@ export const encodeReusable = (input: unknown, held: ReusableCache<true>): Encod
     return { input: stripped, slots };
 };
 
-/** A reference to a value the host does not hold, which the server answers by sending it. */
+/** The name a {@link ReusableMissError} travels under, since an error crosses a channel as its fields. */
+export const REUSABLE_MISS = 'ReusableMissError';
+
+/** A reference to a value the receiver does not hold, which the sender answers by sending it. */
 export class ReusableMissError extends ChunkgenErrors.ReusableMiss {
     public constructor(key: string) {
         super({ key });
-        this.name = 'ReusableMissError';
+        this.name = REUSABLE_MISS;
     }
 }
 
 /**
- * Decodes an input on the host: keeps each value a slot carries and puts back each one a slot names.
- * @throws ReusableMissError when a slot names a key the host does not hold.
+ * Decodes an input where it arrived: keeps each value a slot carries and puts back each one a slot
+ * names.
+ * @param restore - Makes what goes back from a key and its value. A worker puts the value back; the
+ * host puts a marker back, so its pool sends each worker a value once too.
+ * @throws ReusableMissError when a slot names a key this side does not hold.
  */
 export const decodeReusable = (
     input: unknown,
     slots: readonly ReusableSlot[],
-    kept: ReusableCache<unknown>
+    kept: ReusableCache<unknown>,
+    restore: (key: string, value: unknown) => unknown = (_key, value) => value
 ): Record<string, unknown> => {
     if (!isPlainObject(input)) throw new ChunkgenErrors.InvalidReusableInput();
     const decoded = { ...input };
@@ -176,6 +212,7 @@ export const decodeReusable = (
             if (found === undefined) missing.push(slot.key);
             value = found?.value;
         }
+        value = restore(slot.key, value);
         if (slot.index === undefined) {
             decoded[slot.field] = value;
             continue;

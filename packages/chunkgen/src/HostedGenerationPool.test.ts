@@ -19,9 +19,9 @@ import { GenerationCanceledError, GenerationPool } from './GenerationPool';
 import type { GenerationResult } from './GenerationPool';
 import type { GenerationTransport } from './GenerationTransport';
 import { compiledHostCommand, HostedGenerationPool } from './HostedGenerationPool';
-import { decodeShared, encodeShared } from './hostProtocol';
+import { copySharedFields, decodeShared, encodeShared } from './hostProtocol';
 import { GENERATION_HOST_ROLE } from './hostRole';
-import { reusableInput, ReusableMissError } from './reusableInput';
+import { REUSABLE_MISS, reusableInput, ReusableMissError } from './reusableInput';
 
 const FAKE_PIPELINE = fileURLToPath(new URL('../test/fakePipeline.mjs', import.meta.url));
 
@@ -266,9 +266,9 @@ describe('HostedGenerationPool', () => {
         };
 
         const local = track(new GenerationPool({ pipeline: FAKE_PIPELINE, workers: 1 }));
-        await expect(local.run(nameless)).rejects.toMatchObject({ name: 'ReusableMissError' });
+        await expect(local.run(nameless)).rejects.toMatchObject({ name: REUSABLE_MISS });
         const hosted = track(new HostedGenerationPool({ pipeline: FAKE_PIPELINE, workers: 1 }));
-        await expect(hosted.run(nameless)).rejects.toMatchObject({ name: 'ReusableMissError' });
+        await expect(hosted.run(nameless)).rejects.toMatchObject({ name: REUSABLE_MISS });
     });
 
     it('passes an ordinary input shaped like the reusable wire forms through untouched', async () => {
@@ -455,5 +455,17 @@ describe('shared buffer encoding', () => {
         expect([...new Uint8Array(decoded.tables.get('plains')!)]).toEqual([1, 2, 3, 4]);
         expect([...new Uint8Array(decoded.list[0]!)]).toEqual([1, 2, 3, 4]);
         expect(decoded.bundle).not.toBe(shared);
+    });
+
+    it("copies a tile's shared fields into ordinary memory, and leaves a tile without them as it is", () => {
+        const shared = Uint16Array.of(5, 6, 7);
+        const tile = { chunkX: 1, states: new SharedArrayBuffer(6), highest: new ArrayBuffer(4) };
+        new Uint16Array(tile.states).set(shared);
+
+        const copied = copySharedFields(tile);
+        // Strictly, because `toEqual` takes any two buffers for equal.
+        expect(copied).toStrictEqual({ chunkX: 1, states: shared.buffer, highest: tile.highest });
+        expect(copySharedFields(copied)).toBe(copied);
+        expect(copySharedFields('payload')).toBe('payload');
     });
 });
