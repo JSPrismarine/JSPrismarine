@@ -977,7 +977,10 @@ export default class LevelDB extends BaseProvider {
             await this.writeOutsidePass(batch);
         }, new OverlayBatch());
         const state = chunk.persistedStateNow();
-        pass.cutChunk(chunk, this.createSaveContext(chunk.getDimension()), spawns);
+        // The chunk's mobs are `spawns` and it has no ticks yet, so the cut reads nothing of the
+        // world, and its live entities are not indexed for it.
+        const context = createChunkSaveContext(chunk.getDimension().bedrockId, [], () => 0);
+        pass.cutChunk(chunk, context, spawns);
         // The encodes and the hold happen before the commit's first await, so the count is whole
         // here; what is left settles the chunk's saved state.
         pass.commit({ sync: false }).catch((error: unknown) => {
