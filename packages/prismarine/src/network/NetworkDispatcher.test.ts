@@ -901,6 +901,85 @@ describe('network', () => {
             expect(handled).toStrictEqual(['first:start', 'first:finish', 'second:start', 'second:finish']);
         });
 
+        it('builds a packet of a batch only once the handler of the packet before it has run', async () => {
+            const built: string[] = [];
+            const negotiated = stub<ProtocolCodec>({
+                context: Codec2193.context,
+                createPacket: (pid, buffer) => {
+                    built.push('negotiated');
+                    return Codec2193.createPacket(pid, buffer);
+                }
+            });
+            const setup = makeDispatcher({
+                codec: stub<ProtocolCodec>({
+                    context: Codec2193.context,
+                    createPacket: (pid, buffer) => {
+                        built.push('first');
+                        return Codec2193.createPacket(pid, buffer);
+                    }
+                }),
+                handler: {
+                    phases: ['handshake'],
+                    handle: async (_packet, context) => {
+                        await new Promise<void>((resolve) => setImmediate(resolve));
+                        Object.defineProperty(context.connection!, 'codec', { value: negotiated });
+                    }
+                }
+            });
+            await setup.transport.emitConnect(fakeConnection(1).connection);
+
+            await setup.transport.emitFrame(batchOf([message('settings'), message('login')]), 1);
+
+            expect(built).toStrictEqual(['first', 'negotiated']);
+        });
+
+        it('drops the rest of a batch behind a packet it cannot build, and handles the next one', async () => {
+            const handled: string[] = [];
+            let created = 0;
+            const { transport, lines } = makeDispatcher({
+                codec: stub<ProtocolCodec>({
+                    context: Codec2193.context,
+                    createPacket: (pid, buffer) => {
+                        if (++created === 2) throw new Error('unreadable packet');
+                        return Codec2193.createPacket(pid, buffer);
+                    }
+                }),
+                handler: {
+                    phases: ['handshake'],
+                    handle: async (packet) => {
+                        if (packet instanceof TextPacket) handled.push(packet.getPacketData()!.message);
+                    }
+                }
+            });
+            await transport.emitConnect(fakeConnection(1).connection);
+
+            await transport.emitFrame(batchOf([message('before'), message('unreadable'), message('behind')]), 1);
+            await transport.emitFrame(frameOf(message('next batch')), 1);
+
+            expect(handled).toStrictEqual(['before', 'next batch']);
+            expect(lines.filter(({ level }) => level === 'error')).toStrictEqual([
+                { level: 'error', message: 'Error: unreadable packet' }
+            ]);
+        });
+
+        it('holds every input of a batch without a turn of waiting for each', async () => {
+            const turnsOf = async (inputs: number): Promise<number> => {
+                const { transport, dispatcher } = makeDispatcher({
+                    lanes: { TextPacket: 'input' },
+                    handler: { phases: ['handshake'], handle: async () => {} }
+                });
+                await transport.emitConnect(fakeConnection(1).connection);
+                const frame = batchOf(Array.from({ length: inputs }, () => message('input')));
+
+                void transport.emitFrame(frame, 1);
+                let turns = 0;
+                for (; dispatcher.pendingInputs < inputs; turns++) await undefined;
+                return turns;
+            };
+
+            expect(await turnsOf(100)).toBe(await turnsOf(1));
+        });
+
         it('dispatches compressed small and large frames in arrival order', async () => {
             const handled: string[] = [];
             const smallText = 'small:' + 'x'.repeat(64);
