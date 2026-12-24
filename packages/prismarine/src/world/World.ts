@@ -942,6 +942,7 @@ export class World implements Service {
                 // A fluid tick reads and writes the blocks around it, and its spread reaches the
                 // next chunk, so it waits for the chunk and its eight neighbors (#3101).
                 canTickFluids: (chunkX, chunkZ) => this.hasChunksAround(chunkX, chunkZ),
+                canTickFluidsRevision: () => this.loadedChunksRevision,
                 lightChunks: () => this.lightChunks(),
                 shouldInitializeLight: (chunkX, chunkZ) => this.chunkNeedsLight(chunkX, chunkZ),
                 lightSectionAt: (chunkX, sectionY, chunkZ) => this.lightSectionPalette(chunkX, sectionY, chunkZ),

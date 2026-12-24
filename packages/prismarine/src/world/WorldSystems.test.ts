@@ -814,6 +814,29 @@ describe('world', () => {
                 expect(systems.ticks.list('fluid').count()).toBe(0);
             });
 
+            it('asks a view that names a revision once a revision about a chunk that may not tick', () => {
+                const { view, systemsOf } = worldOf();
+                let revision = 0;
+                let asked = 0;
+                const canTickFluids = () => {
+                    asked++;
+                    return revision === 2;
+                };
+                const systems = systemsOf({
+                    view: { ...view, canTickFluids, canTickFluidsRevision: () => revision }
+                });
+                for (let x = 0; x < 16; x++)
+                    systems.ticks.list('fluid').schedule({ x, y: 1, z: 0 }, 'minecraft:water', 1 + (x % 4));
+
+                for (let tick = 1; tick <= 10; tick++) expect(systems.tick(tick).scheduled).toBe(0);
+                expect(asked).toBe(1);
+                revision = 1;
+                expect(systems.tick(11).scheduled).toBe(0);
+                revision = 2;
+                expect(systems.tick(12).scheduled).toBe(16);
+                expect(asked).toBe(3);
+            });
+
             it('does not run a duplicate fluid tick after the block list advances the same liquid', () => {
                 const at = { x: 0, y: 1, z: 0 };
                 const { systemsOf } = worldOf();

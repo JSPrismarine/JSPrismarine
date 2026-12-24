@@ -38,15 +38,17 @@ priority, and insertion order. Ticks drain by trigger tick, then priority, then 
 the per tick budget defaults to Java's 65536 for each list. The host drains the scheduler and
 dispatches each tick to the active block family's `onTick` hook. A host may pass `tick` a check of
 which chunks may tick, as Java's `LevelTicks` takes one: a due tick in a chunk that may not stays
-queued, still due, and runs once its chunk may. `TickList.snapshot()` and
-`TickScheduler.snapshot()` return copies of pending work in stable order for diagnostics and replay
-comparisons. A host that records its world's history sets `TickScheduler.observe`, which hears each
-tick queued and each tick taken off with its timing before and after, and writes a recorded change
-back with `TickList.restore`, which reports nothing.
+queued, still due, and runs once its chunk may. Such a chunk is asked about again every game tick,
+or, when the host also passes a revision that changes with the answers, only once the revision
+changes. `TickList.snapshot()` and `TickScheduler.snapshot()` return copies of pending work in stable
+order for diagnostics and replay comparisons. A host that records its world's history sets
+`TickScheduler.observe`, which hears each tick queued and each tick taken off with its timing before
+and after, and writes a recorded change back with `TickList.restore`, which reports nothing.
 
-`TickList` uses one queue for the whole world. Java shards each list by chunk and merges those
-shards while draining, so a backlog can produce a different order. This queue runs the oldest due
-ticks first.
+`TickList` queues the ticks of the whole world by the game tick they come due on, so a game tick reads
+the ticks due on it and none of those that wait for a later one. Java shards each list by chunk and
+merges those shards while draining, so a backlog can produce a different order. This list runs the
+oldest due ticks first.
 
 ## Redstone signals
 

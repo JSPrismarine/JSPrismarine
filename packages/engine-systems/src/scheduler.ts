@@ -12,7 +12,7 @@
  */
 
 import type { BlockPosition, TickKind } from './world';
-import { positionKey } from './world';
+import { samePosition } from './world';
 
 /**
  * Java's `TickPriority` values, lowest first. The numbers are the enum's own
@@ -87,10 +87,16 @@ const timingOf = ({ triggerTick, priority, subTickOrder }: ScheduledTick): Sched
     subTickOrder
 });
 
-const identity = (tick: Pick<ScheduledTick, 'at' | 'type'>): string => `${positionKey(tick.at)}|${tick.type}`;
+const copyOf = ({ type, at, triggerTick, priority, subTickOrder }: ScheduledTick): ScheduledTick => ({
+    type,
+    at: { x: at.x, y: at.y, z: at.z },
+    triggerTick,
+    priority,
+    subTickOrder
+});
 
-/** The chunk a position is in, as the per-chunk index keys it. */
-const chunkKeyOf = (x: number, z: number): string => `${x >> 4},${z >> 4}`;
+/** A chunk as one number, which no other chunk within 2 ** 25 of the origin has, far past the world border. */
+const chunkKeyOf = (chunkX: number, chunkZ: number): number => chunkX * 0x4000000 + chunkZ;
 
 /**
  * Java's `ScheduledTick.DRAIN_ORDER`: trigger tick, then priority, then the
@@ -107,37 +113,144 @@ const drainOrder = (a: ScheduledTick, b: ScheduledTick): number =>
 const intraTickDrainOrder = (a: ScheduledTick, b: ScheduledTick): number =>
     a.priority - b.priority || a.subTickOrder - b.subTickOrder;
 
+/** A tick while a list holds it: what was asked for, and where the list filed it. */
+class QueuedTick implements ScheduledTick {
+    /** The next tick in the same slot of the {@link TickIndex} that holds this one. */
+    public nextInSlot: QueuedTick | undefined;
+    /** The tick its chunk queued before this one. */
+    public previousInChunk: QueuedTick | undefined;
+    /** The tick its chunk queued after this one. */
+    public nextInChunk: QueuedTick | undefined;
+    /** Cleared once the tick is taken off the list. The bucket or the held list it is in skips it then. */
+    public queued = true;
+
+    public constructor(
+        public readonly type: string,
+        public readonly at: BlockPosition,
+        public readonly triggerTick: number,
+        public readonly priority: number,
+        public readonly subTickOrder: number,
+        public readonly chunk: ChunkTicks
+    ) {}
+}
+
+/** The ticks one chunk has queued, Java's `LevelChunkTicks`, linked in the order they were queued. */
+class ChunkTicks {
+    public first: QueuedTick | undefined;
+    public last: QueuedTick | undefined;
+    /**
+     * Due ticks that wait here, out of their buckets, because the chunk could not tick when they
+     * came due. A player at the edge of the loaded world leaves thousands of fluid ticks waiting for
+     * chunks that are not loaded yet, and none of them is read again until its chunk may tick.
+     */
+    public held: QueuedTick[] | undefined;
+    /** Whether the chunk may tick, which holds for the round of asking it was asked in. */
+    public mayTick = true;
+    public askedIn = 0;
+
+    public constructor(
+        public readonly x: number,
+        public readonly z: number
+    ) {}
+}
+
+/** The ticks that come due on one game tick. */
+class TickBucket {
+    public readonly ticks: QueuedTick[] = [];
+    /** Whether `ticks` is in drain order, which a tick that outranks one queued before it ends. */
+    public ordered = true;
+
+    /** Adds a tick that comes due on this bucket's game tick. */
+    public push(tick: QueuedTick): void {
+        const last = this.ticks[this.ticks.length - 1];
+        if (last !== undefined && intraTickDrainOrder(last, tick) > 0) this.ordered = false;
+        this.ticks.push(tick);
+    }
+}
+
+/**
+ * Finds a tick by its position and type without building a string of them.
+ *
+ * A slot is a number made of the position's low bits. The ticks that share one, which are those of
+ * several types at one position and those of positions 1024 blocks apart, form a chain through
+ * {@link QueuedTick.nextInSlot}, and a lookup compares each of them in full.
+ */
+class TickIndex {
+    private readonly slots = new Map<number, QueuedTick>();
+
+    private static slotOf({ x, y, z }: BlockPosition): number {
+        return ((x & 1023) << 21) | ((z & 1023) << 11) | (y & 2047);
+    }
+
+    /** The first tick of the chain a position's ticks are in. */
+    public chainAt(at: BlockPosition): QueuedTick | undefined {
+        return this.slots.get(TickIndex.slotOf(at));
+    }
+
+    /** The tick filed for a position and type, or undefined when there is none. */
+    public find(at: BlockPosition, type: string): QueuedTick | undefined {
+        let tick = this.chainAt(at);
+        while (tick !== undefined && !(samePosition(tick.at, at) && tick.type === type)) tick = tick.nextInSlot;
+        return tick;
+    }
+
+    /** Files a tick, which no index may hold already. */
+    public add(tick: QueuedTick): void {
+        const slot = TickIndex.slotOf(tick.at);
+        tick.nextInSlot = this.slots.get(slot);
+        this.slots.set(slot, tick);
+    }
+
+    /** Takes out a tick this index holds. */
+    public remove(tick: QueuedTick): void {
+        const slot = TickIndex.slotOf(tick.at);
+        const next = tick.nextInSlot;
+        tick.nextInSlot = undefined;
+        let before = this.slots.get(slot);
+        if (before === tick) {
+            if (next === undefined) this.slots.delete(slot);
+            else this.slots.set(slot, next);
+            return;
+        }
+        while (before !== undefined && before.nextInSlot !== tick) before = before.nextInSlot;
+        if (before !== undefined) before.nextInSlot = next;
+    }
+}
+
 /**
  * One tick list: Java's `LevelTicks` for a single kind, block or fluid.
  *
- * Java shards the queue per chunk and merges the shards in `drainContainers`.
- * This keeps one queue for the whole world, which produces the same order
- * whenever every due tick has the same trigger tick. The two differ only for a
- * backlog that the per-tick budget left behind, and there this ordering is the
- * stricter one: it runs the oldest ticks first.
+ * Java shards the queue per chunk and merges the shards in `drainContainers`. This queues the ticks
+ * of the whole world by the game tick they come due on, which produces the same order whenever every
+ * due tick has the same trigger tick. The two differ only for a backlog that the per-tick budget left
+ * behind, and there this ordering is the stricter one: it runs the oldest ticks first.
+ *
+ * A game tick costs the ticks due on it, however many are queued for later ones, and unloading a
+ * chunk costs the chunk's own.
  */
 export class TickList {
-    private queue: ScheduledTick[] = [];
-    private readonly queued = new Set<string>();
-    /** The live ticks of each chunk, Java's `LevelChunkTicks`, so a chunk's ticks are found without reading the queue. */
-    private readonly byChunk = new Map<string, Set<ScheduledTick>>();
-    /**
-     * Ticks a chunk unload took off but the queue still holds. They are skipped everywhere and
-     * dropped by the next {@link TickList.tick}, which sorts the whole queue anyway, so unloading a
-     * chunk costs its own ticks rather than a pass over every queued one.
-     */
-    private readonly removed = new Set<ScheduledTick>();
-    /**
-     * Due ticks of chunks that could not tick when they came due, each chunk's in drain order, out
-     * of the queue. Java keeps such ticks in the chunk's own container and asks once a game tick
-     * whether the chunk may tick; holding them in the queue instead re-sorted and re-asked about
-     * every one of them every game tick. A player at the edge of the loaded world leaves thousands
-     * of fluid ticks waiting there for chunks that are not loaded yet.
-     */
-    private readonly held = new Map<string, ScheduledTick[]>();
-    private heldCount = 0;
-    private batch: ScheduledTick[] = [];
-    private readonly batchIdentities = new Set<string>();
+    /** Every queued tick by position and type. */
+    private readonly index = new TickIndex();
+    /** The chunks with a tick queued, by {@link chunkKeyOf}. */
+    private readonly chunks = new Map<number, ChunkTicks>();
+    /** The chunk the last tick was queued in. A fluid that spreads queues many in one chunk in a row. */
+    private lastChunk: ChunkTicks | undefined;
+    /** The queued ticks that are not held, by the game tick they come due on. */
+    private readonly buckets = new Map<number, TickBucket>();
+    /** The game ticks that have a bucket, the latest first, so the next one due is at the end. */
+    private readonly bucketed: number[] = [];
+    /** The chunks that hold due ticks; see {@link ChunkTicks.held}. */
+    private readonly holding = new Set<ChunkTicks>();
+    private queuedCount = 0;
+    /** The current round of asking which chunks may tick: a game tick, or a revision of the answers. */
+    private round = 0;
+    /** The revision the round is for, or undefined when it is one game tick's. */
+    private roundRevision: number | undefined;
+    private batch: QueuedTick[] = [];
+    /** Where in the batch the next tick to run is. */
+    private batchNext = 0;
+    /** The batch's ticks still to run, once {@link TickList.willTickThisTick} has asked about one. */
+    private batchIndex: TickIndex | undefined;
     private subTickCounter = 0;
 
     /**
@@ -161,16 +274,9 @@ export class TickList {
      * @returns True when the tick was queued, false when one already existed.
      */
     schedule(at: BlockPosition, type: string, triggerTick: number, priority: number = TICK_PRIORITIES.NORMAL): boolean {
-        const key = identity({ at, type });
-        if (this.queued.has(key)) return false;
-        this.queued.add(key);
-        // A copy, so a caller that moves its own position afterwards cannot move the queued tick
-        // away from the key `queued` holds for it, which `restore` trusts to skip its scan.
-        const position = { x: at.x, y: at.y, z: at.z };
-        const tick: ScheduledTick = { type, at: position, triggerTick, priority, subTickOrder: this.subTickCounter++ };
-        this.queue.push(tick);
-        this.index(tick);
-        this.observer?.({ at: position, type, before: null, after: timingOf(tick) });
+        if (this.index.find(at, type) !== undefined) return false;
+        const tick = this.enqueue(at, type, triggerTick, priority, this.subTickCounter++);
+        this.observer?.({ at: tick.at, type, before: null, after: timingOf(tick) });
         return true;
     }
 
@@ -184,29 +290,17 @@ export class TickList {
      * @param timing - What the tick holds, or null for no tick at that position and type.
      */
     restore(at: BlockPosition, type: string, timing: ScheduledTickTiming | null): void {
-        const key = identity({ at, type });
-        // The set says whether the tick is queued, so a restore of one that is not skips the scan:
-        // an undo or a replay restores once per logged tick, which would read the queue each time.
-        const index = this.queued.has(key)
-            ? this.queue.findIndex((tick) => !this.removed.has(tick) && identity(tick) === key)
-            : -1;
-        if (index !== -1) this.unindex(this.queue.splice(index, 1)[0]!);
-        else if (this.queued.has(key)) this.takeHeld((tick) => identity(tick) === key, chunkKeyOf(at.x, at.z));
-        if (timing === null) {
-            this.queued.delete(key);
-            return;
-        }
-        this.queued.add(key);
-        const tick: ScheduledTick = { type, at: { x: at.x, y: at.y, z: at.z }, ...timing };
-        this.queue.push(tick);
-        this.index(tick);
+        const queued = this.index.find(at, type);
+        if (queued !== undefined) this.dequeue(queued);
+        if (timing === null) return;
+        this.enqueue(at, type, timing.triggerTick, timing.priority, timing.subTickOrder);
         // Ticks queued after this sort after it, as they did when it was first queued.
         this.subTickCounter = Math.max(this.subTickCounter, timing.subTickOrder + 1);
     }
 
     /** Whether a tick is queued for this position and type. */
     hasScheduledTick(at: BlockPosition, type: string): boolean {
-        return this.queued.has(identity({ at, type }));
+        return this.index.find(at, type) !== undefined;
     }
 
     /**
@@ -215,12 +309,21 @@ export class TickList {
      * rescheduling a tick that is about to run.
      */
     willTickThisTick(at: BlockPosition, type: string): boolean {
-        return this.batchIdentities.has(identity({ at, type }));
+        if (this.batchNext >= this.batch.length) return false;
+        // Built by the first question of a game tick, as Java's `calculateTickSetIfNeeded` does:
+        // most batches hold no diode, and nothing else asks.
+        let index = this.batchIndex;
+        if (index === undefined) {
+            index = new TickIndex();
+            for (let i = this.batchNext; i < this.batch.length; i++) index.add(this.batch[i]!);
+            this.batchIndex = index;
+        }
+        return index.find(at, type) !== undefined;
     }
 
     /** How many ticks are queued. */
     count(): number {
-        return this.queue.length - this.removed.size + this.heldCount;
+        return this.queuedCount;
     }
 
     /**
@@ -230,19 +333,22 @@ export class TickList {
      * @param chunkZ - The chunk's z, in chunks.
      */
     hasTicksInChunk(chunkX: number, chunkZ: number): boolean {
-        return (this.byChunk.get(`${chunkX},${chunkZ}`)?.size ?? 0) > 0;
+        return this.chunks.has(chunkKeyOf(chunkX, chunkZ));
     }
 
     /**
-     * Copies the ticks queued for positions inside one chunk, in no particular order.
+     * Copies the ticks queued for positions inside one chunk, in drain order, as
+     * {@link TickList.snapshot} lists them. Reads no other chunk's ticks.
      *
      * @param chunkX - The chunk's x, in chunks.
      * @param chunkZ - The chunk's z, in chunks.
      */
     ticksInChunk(chunkX: number, chunkZ: number): readonly ScheduledTick[] {
-        const ticks = this.byChunk.get(`${chunkX},${chunkZ}`);
-        if (ticks === undefined) return [];
-        return [...ticks].map((tick) => ({ ...tick, at: { ...tick.at } }));
+        const chunk = this.chunks.get(chunkKeyOf(chunkX, chunkZ));
+        if (chunk === undefined) return [];
+        const ticks: ScheduledTick[] = [];
+        for (let tick = chunk.first; tick !== undefined; tick = tick.nextInChunk) ticks.push(copyOf(tick));
+        return ticks.sort(drainOrder);
     }
 
     /**
@@ -250,62 +356,41 @@ export class TickList {
      * does when the chunk unloads. A host saves them with the chunk first and schedules them again
      * when it loads.
      *
-     * Costs the chunk's own ticks: they are found through the per-chunk index and left in the
-     * queue, skipped, until the next {@link TickList.tick} drops them in the pass it makes anyway.
-     *
      * @param chunkX - The chunk's x, in chunks.
      * @param chunkZ - The chunk's z, in chunks.
      * @returns How many ticks were taken off.
      */
     clearChunk(chunkX: number, chunkZ: number): number {
-        const key = `${chunkX},${chunkZ}`;
-        const ticks = this.byChunk.get(key);
-        if (ticks === undefined) return 0;
-        this.byChunk.delete(key);
-        // Held ticks leave with their chunk's entry; the queue's are skipped until the next tick.
-        const held = new Set(this.held.get(key));
-        this.heldCount -= held.size;
-        this.held.delete(key);
-        for (const tick of ticks) {
-            this.queued.delete(identity(tick));
-            if (!held.has(tick)) this.removed.add(tick);
-            this.observer?.({ at: tick.at, type: tick.type, before: timingOf(tick), after: null });
+        const before = this.queuedCount;
+        let tick = this.chunks.get(chunkKeyOf(chunkX, chunkZ))?.first;
+        while (tick !== undefined) {
+            const next = tick.nextInChunk;
+            this.takeOff(tick);
+            tick = next;
         }
-        return ticks.size;
+        return before - this.queuedCount;
     }
 
     /**
      * Copies the pending ticks in drain order for diagnostics and replay comparisons.
      *
-     * This sorts a copy, leaving the live queue order untouched. Each position is copied too,
-     * so callers cannot mutate a queued tick through the returned state.
+     * Each position is copied too, so callers cannot mutate a queued tick through the returned
+     * state.
      */
     snapshot(): readonly ScheduledTick[] {
-        return [...this.queue.filter((tick) => !this.removed.has(tick)), ...[...this.held.values()].flat()]
-            .sort(drainOrder)
-            .map((tick) => ({ ...tick, at: { ...tick.at } }));
+        const ticks: ScheduledTick[] = [];
+        for (const chunk of this.chunks.values())
+            for (let tick = chunk.first; tick !== undefined; tick = tick.nextInChunk) ticks.push(copyOf(tick));
+        return ticks.sort(drainOrder);
     }
 
     /** Remove every queued tick at one position, which a destroyed block needs. */
     clearAt(at: BlockPosition): void {
-        this.takeHeld(
-            (tick) => tick.at.x === at.x && tick.at.y === at.y && tick.at.z === at.z,
-            chunkKeyOf(at.x, at.z),
-            (tick) => {
-                this.queued.delete(identity(tick));
-                this.unindex(tick);
-                this.observer?.({ at: tick.at, type: tick.type, before: timingOf(tick), after: null });
-            }
-        );
-        for (let i = this.queue.length - 1; i >= 0; i--) {
-            const tick = this.queue[i]!;
-            if (this.removed.has(tick)) continue;
-            if (tick.at.x === at.x && tick.at.y === at.y && tick.at.z === at.z) {
-                this.queued.delete(identity(tick));
-                this.queue.splice(i, 1);
-                this.unindex(tick);
-                this.observer?.({ at: tick.at, type: tick.type, before: timingOf(tick), after: null });
-            }
+        let tick = this.index.chainAt(at);
+        while (tick !== undefined) {
+            const next = tick.nextInSlot;
+            if (samePosition(tick.at, at)) this.takeOff(tick);
+            tick = next;
         }
     }
 
@@ -327,132 +412,192 @@ export class TickList {
      * queued, still due, and run first on the next game tick.
      * @param canTick - Whether a chunk's ticks may run now, Java's `LevelTicks` tick check. A due
      * tick in a chunk that may not stays queued, still due, and counts against no budget.
+     * @param canTickRevision - A number that changes whenever an answer of `canTick` may have
+     * changed. A chunk is then asked about once a revision. Without it, a chunk with a due tick is
+     * asked about once every game tick.
      * @returns How many ticks ran.
      */
     tick(
         currentTick: number,
         run: TickHandler,
         maxTicks: number = MAX_SCHEDULED_TICKS_PER_TICK,
-        canTick?: (chunkX: number, chunkZ: number) => boolean
+        canTick?: (chunkX: number, chunkZ: number) => boolean,
+        canTickRevision?: number
     ): number {
-        if (this.removed.size > 0) {
-            let kept = 0;
-            for (const tick of this.queue) if (!this.removed.has(tick)) this.queue[kept++] = tick;
-            this.queue.length = kept;
-            this.removed.clear();
-        }
-        this.queue.sort(drainOrder);
-
-        // Whether each chunk may tick, asked once a game tick: the answer cannot change while the
-        // ticks are collected, and a chunk can hold thousands of due ticks.
-        const verdicts = new Map<string, boolean>();
-        const mayTick = (key: string, x: number, z: number): boolean => {
-            if (canTick === undefined) return true;
-            let verdict = verdicts.get(key);
-            if (verdict === undefined) {
-                verdict = canTick(x >> 4, z >> 4);
-                verdicts.set(key, verdict);
-            }
-            return verdict;
-        };
-
-        // Every due tick that may run: those of held chunks that may tick now, and the queue's own.
-        const ready: ScheduledTick[] = [];
-        let released = false;
-        for (const [key, ticks] of this.held) {
-            const first = ticks[0]!;
-            if (!mayTick(key, first.at.x, first.at.z)) continue;
-            this.held.delete(key);
-            this.heldCount -= ticks.length;
-            for (const tick of ticks) ready.push(tick);
-            released = true;
-        }
-        let dueCount = 0;
-        for (;;) {
-            const next = this.queue[dueCount];
-            if (next === undefined || next.triggerTick > currentTick) break;
-            dueCount++;
-            const key = chunkKeyOf(next.at.x, next.at.z);
-            if (mayTick(key, next.at.x, next.at.z)) {
-                ready.push(next);
-                continue;
-            }
-            // Later in drain order than any tick its chunk already holds, which came due earlier.
-            const held = this.held.get(key);
-            if (held === undefined) this.held.set(key, [next]);
-            else held.push(next);
-            this.heldCount++;
-        }
-        this.queue.splice(0, dueCount);
-
+        const ready: QueuedTick[] = [];
         // The oldest due ticks run first, up to the budget, as one drain-ordered queue would take
-        // them; the rest stay at the front of the queue, still due.
-        // The queue's own come out in drain order already, so only released held ticks need merging.
-        if (released) ready.sort(drainOrder);
-        const collected = ready.length > maxTicks ? ready.slice(0, maxTicks) : ready;
-        if (collected !== ready) this.queue = ready.slice(maxTicks).concat(this.queue);
-        for (const tick of collected) {
-            this.queued.delete(identity(tick));
-            this.unindex(tick);
-            this.observer?.({ at: tick.at, type: tick.type, before: timingOf(tick), after: null });
-        }
+        // them; the rest go back to wait, still due.
+        const merged = this.collectDue(ready, currentTick, canTick, canTickRevision);
+        for (const late of ready.splice(maxTicks)) this.bucketFor(late.triggerTick).push(late);
 
-        collected.sort(intraTickDrainOrder);
-        this.batch = collected;
-        this.batchIdentities.clear();
-        for (const tick of collected) this.batchIdentities.add(identity(tick));
+        for (let i = 0; i < ready.length; i++) this.takeOff(ready[i]!);
 
-        let ran = 0;
-        for (const tick of this.batch) {
-            this.batchIdentities.delete(identity(tick));
-            run(tick);
-            ran += 1;
-        }
+        // The ticks of one game tick are in this order already.
+        if (merged) ready.sort(intraTickDrainOrder);
+        this.beginBatch(ready);
+        for (let i = 0; i < ready.length; i++) run(this.nextInBatch());
+        this.beginBatch([]);
+        return ready.length;
+    }
 
-        this.batch = [];
-        this.batchIdentities.clear();
-        return ran;
+    /** Puts a batch where {@link TickList.willTickThisTick} looks for the ticks still to run. */
+    private beginBatch(ticks: QueuedTick[]): void {
+        this.batch = ticks;
+        this.batchNext = 0;
+        this.batchIndex = undefined;
+    }
+
+    /** The batch's next tick, which from now on is running and no longer waiting to run. */
+    private nextInBatch(): QueuedTick {
+        const tick = this.batch[this.batchNext++]!;
+        this.batchIndex?.remove(tick);
+        return tick;
     }
 
     /**
-     * Takes the held ticks of one chunk that match, keeping the rest held.
-     * @param matches - Which ticks to take.
-     * @param key - The chunk's key.
-     * @param taken - Called with each tick taken.
+     * Takes every due tick that may run out of its bucket or its chunk's held list, in drain order,
+     * and holds the due ticks of chunks that may not tick.
+     *
+     * @returns Whether the ticks came from more than one place, and so may have different trigger
+     * ticks.
      */
-    private takeHeld(
-        matches: (tick: ScheduledTick) => boolean,
-        key: string,
-        taken?: (tick: ScheduledTick) => void
-    ): void {
-        const ticks = this.held.get(key);
-        if (ticks === undefined) return;
-        const kept = ticks.filter((tick) => !matches(tick));
-        if (kept.length === ticks.length) return;
-        for (const tick of ticks) if (matches(tick)) taken?.(tick);
-        this.heldCount -= ticks.length - kept.length;
-        if (kept.length === 0) this.held.delete(key);
-        else this.held.set(key, kept);
-    }
-
-    /** Files a queued tick under its chunk. */
-    private index(tick: ScheduledTick): void {
-        const key = chunkKeyOf(tick.at.x, tick.at.z);
-        let ticks = this.byChunk.get(key);
-        if (ticks === undefined) {
-            ticks = new Set();
-            this.byChunk.set(key, ticks);
+    private collectDue(
+        ready: QueuedTick[],
+        currentTick: number,
+        canTick: ((chunkX: number, chunkZ: number) => boolean) | undefined,
+        canTickRevision: number | undefined
+    ): boolean {
+        let released = false;
+        if (canTickRevision === undefined || canTickRevision !== this.roundRevision) {
+            this.roundRevision = canTickRevision;
+            this.round++;
+            for (const chunk of this.holding) {
+                if (!this.mayTick(chunk, canTick)) continue;
+                this.holding.delete(chunk);
+                for (const tick of chunk.held ?? []) if (tick.queued) ready.push(tick);
+                chunk.held = undefined;
+                released = true;
+            }
         }
-        ticks.add(tick);
+
+        let taken = 0;
+        for (;;) {
+            const due = this.bucketed[this.bucketed.length - 1];
+            if (due === undefined || due > currentTick) break;
+            this.bucketed.pop();
+            const bucket = this.buckets.get(due)!;
+            this.buckets.delete(due);
+            taken++;
+            const { ticks } = bucket;
+            if (!bucket.ordered) ticks.sort(intraTickDrainOrder);
+            for (let i = 0; i < ticks.length; i++) {
+                const tick = ticks[i]!;
+                if (!tick.queued) continue;
+                const chunk = tick.chunk;
+                if (this.mayTick(chunk, canTick)) ready.push(tick);
+                else if (chunk.held === undefined) {
+                    chunk.held = [tick];
+                    this.holding.add(chunk);
+                } else chunk.held.push(tick);
+            }
+        }
+
+        // Buckets come out in drain order already, so only released held ticks need merging.
+        if (released) ready.sort(drainOrder);
+        return released || taken > 1;
     }
 
-    /** Takes a tick that left the queue out of its chunk's set. */
-    private unindex(tick: ScheduledTick): void {
-        const key = chunkKeyOf(tick.at.x, tick.at.z);
-        const ticks = this.byChunk.get(key);
-        if (ticks === undefined) return;
-        ticks.delete(tick);
-        if (ticks.size === 0) this.byChunk.delete(key);
+    /** Whether a chunk may tick, asked once a round. */
+    private mayTick(chunk: ChunkTicks, canTick: ((chunkX: number, chunkZ: number) => boolean) | undefined): boolean {
+        if (chunk.askedIn !== this.round) {
+            chunk.askedIn = this.round;
+            chunk.mayTick = canTick === undefined || canTick(chunk.x, chunk.z);
+        }
+        return chunk.mayTick;
+    }
+
+    /** Queues a tick no position and type of which is queued, without reporting it. */
+    private enqueue(
+        at: BlockPosition,
+        type: string,
+        triggerTick: number,
+        priority: number,
+        subTickOrder: number
+    ): QueuedTick {
+        // A copy, so a caller that moves its own position afterwards cannot move the queued tick
+        // away from where the index filed it.
+        const position = { x: at.x, y: at.y, z: at.z };
+        const chunk = this.chunkFor(at.x >> 4, at.z >> 4);
+        const tick = new QueuedTick(type, position, triggerTick, priority, subTickOrder, chunk);
+
+        tick.previousInChunk = chunk.last;
+        if (chunk.last === undefined) chunk.first = tick;
+        else chunk.last.nextInChunk = tick;
+        chunk.last = tick;
+
+        this.index.add(tick);
+        this.bucketFor(triggerTick).push(tick);
+        this.queuedCount++;
+        return tick;
+    }
+
+    /** Takes a tick off the list and reports it. */
+    private takeOff(tick: QueuedTick): void {
+        this.dequeue(tick);
+        this.observer?.({ at: tick.at, type: tick.type, before: timingOf(tick), after: null });
+    }
+
+    /**
+     * Takes a tick out of the index and out of its chunk, without reporting it. It stays in the
+     * bucket or the held list it waits in, which skips it once it gets there: finding it there would
+     * read the ticks of other chunks.
+     */
+    private dequeue(tick: QueuedTick): void {
+        tick.queued = false;
+        this.queuedCount--;
+        this.index.remove(tick);
+
+        const { chunk, previousInChunk: previous, nextInChunk: next } = tick;
+        tick.previousInChunk = undefined;
+        tick.nextInChunk = undefined;
+        if (previous === undefined) chunk.first = next;
+        else previous.nextInChunk = next;
+        if (next === undefined) chunk.last = previous;
+        else next.previousInChunk = previous;
+        if (chunk.first !== undefined) return;
+
+        this.chunks.delete(chunkKeyOf(chunk.x, chunk.z));
+        if (chunk.held !== undefined) this.holding.delete(chunk);
+        if (this.lastChunk === chunk) this.lastChunk = undefined;
+    }
+
+    /** The queued ticks of one chunk, which a chunk without any gets an empty list for. */
+    private chunkFor(chunkX: number, chunkZ: number): ChunkTicks {
+        const last = this.lastChunk;
+        if (last !== undefined && last.x === chunkX && last.z === chunkZ) return last;
+
+        const key = chunkKeyOf(chunkX, chunkZ);
+        let chunk = this.chunks.get(key);
+        if (chunk === undefined) {
+            chunk = new ChunkTicks(chunkX, chunkZ);
+            this.chunks.set(key, chunk);
+        }
+        this.lastChunk = chunk;
+        return chunk;
+    }
+
+    /** The bucket of one game tick, in its place among the others. */
+    private bucketFor(triggerTick: number): TickBucket {
+        let bucket = this.buckets.get(triggerTick);
+        if (bucket === undefined) {
+            bucket = new TickBucket();
+            this.buckets.set(triggerTick, bucket);
+            // Read from the end, where the soonest are: most ticks are due within a few game ticks.
+            let place = this.bucketed.length;
+            while (place > 0 && this.bucketed[place - 1]! < triggerTick) place--;
+            this.bucketed.splice(place, 0, triggerTick);
+        }
+        return bucket;
     }
 }
 
@@ -491,18 +636,25 @@ export class TickScheduler {
      * @param run - Called with each due tick and the list it came from.
      * @param maxTicks - The per-list budget, defaulting to Java's 65536.
      * @param canTick - Whether a list's ticks in a chunk may run now; see {@link TickList.tick}.
+     * @param canTickRevision - Changes whenever an answer of `canTick` may; see {@link TickList.tick}.
      * @returns How many ticks ran across both lists.
      */
     tick(
         currentTick: number,
         run: (kind: TickKind, tick: ScheduledTick) => void,
         maxTicks: number = MAX_SCHEDULED_TICKS_PER_TICK,
-        canTick?: (kind: TickKind, chunkX: number, chunkZ: number) => boolean
+        canTick?: (kind: TickKind, chunkX: number, chunkZ: number) => boolean,
+        canTickRevision?: number
     ): number {
-        const check = (kind: TickKind) =>
-            canTick === undefined ? undefined : (chunkX: number, chunkZ: number) => canTick(kind, chunkX, chunkZ);
-        const blocks = this.lists.block.tick(currentTick, (tick) => run('block', tick), maxTicks, check('block'));
-        const fluids = this.lists.fluid.tick(currentTick, (tick) => run('fluid', tick), maxTicks, check('fluid'));
-        return blocks + fluids;
+        const tickList = (kind: TickKind): number =>
+            this.lists[kind].tick(
+                currentTick,
+                (tick) => run(kind, tick),
+                maxTicks,
+                canTick === undefined ? undefined : (chunkX, chunkZ) => canTick(kind, chunkX, chunkZ),
+                canTickRevision
+            );
+        const blocks = tickList('block');
+        return blocks + tickList('fluid');
     }
 }
