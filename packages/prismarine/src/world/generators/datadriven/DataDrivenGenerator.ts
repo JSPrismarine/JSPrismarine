@@ -52,6 +52,7 @@ import type {
     BiomeResolver,
     BiomeSource,
     BiomeSourceDefinition,
+    CarveChunkOptions,
     CarverConfig,
     CarverPlanStarts,
     DensityFunctionNode,
@@ -647,7 +648,8 @@ interface SeededPipeline {
     readonly structurePlanBroker: StructureStartPlanBroker;
     /** The bare terrain the structures were laid out against. */
     readonly level: ReturnType<typeof createNoiseStructureLevel>;
-    readonly carversOf: (biome: string) => readonly CarverConfig[];
+    /** The carvers each source chunk lists, by its biome. */
+    readonly carversAt: CarveChunkOptions['carversAt'];
     /** Which carvers start in each source chunk, which every chunk within eight sweeps again. */
     readonly carverStarts: CarverPlanStarts;
     readonly climateOf: (biome: string) => BiomeClimate;
@@ -3133,7 +3135,7 @@ export class DataDrivenGenerator implements Generator {
             seed: pipeline.randomState.seed,
             chunkX: cx,
             chunkZ: cz,
-            carversAt: carversFromNoiseBiome(pipeline.biomeCells, pipeline.carversOf),
+            carversAt: pipeline.carversAt,
             context: pipeline.surface.generationContext,
             output: mask,
             starts: pipeline.carverStarts
@@ -3860,7 +3862,7 @@ export class DataDrivenGenerator implements Generator {
         });
         const resolver = biomeColumns.resolve;
         const biomes = new BiomeManager(resolver, BiomeManager.obfuscateSeed(seed));
-        const carversOf = this.carverLookup();
+        const carversAt = this.carversAt(resolver, possibleBiomes);
         const oracle = createJavaBlockOracle(registries.blockTags);
         const level = createNoiseStructureLevel({
             randomState,
@@ -3921,8 +3923,8 @@ export class DataDrivenGenerator implements Generator {
                       })
                   }),
             structurePlanBroker: new StructureStartPlanBroker(),
-            carversOf,
-            carverStarts: createCarverStarts(seed, carversFromNoiseBiome(resolver, carversOf)),
+            carversAt,
+            carverStarts: createCarverStarts(seed, carversAt),
             climateOf,
             oracle,
             featureViews: new FeatureViews({
@@ -3984,6 +3986,20 @@ export class DataDrivenGenerator implements Generator {
         };
     }
 
+    /**
+     * The carvers each source chunk lists, by the biome at its corner.
+     *
+     * The biome matters only where the dimension's biomes name different carvers. They all name the
+     * same ones in each vanilla dimension, so there no chunk's biome is looked up.
+     */
+    private carversAt(noiseBiome: BiomeResolver, possibleBiomes: ReadonlySet<string>): CarveChunkOptions['carversAt'] {
+        const carversOf = this.carverLookup();
+        const lists = new Set(Array.from(possibleBiomes, (biome) => JSON.stringify(this.biomeCarverReferences(biome))));
+        const [biome] = possibleBiomes;
+        if (biome !== undefined && lists.size === 1) return () => carversOf(biome);
+        return carversFromNoiseBiome(noiseBiome, carversOf);
+    }
+
     /** Reads a biome's `carvers` list, memoized per biome. */
     private carverLookup(): (biome: string) => readonly CarverConfig[] {
         const cache = new Map<string, readonly CarverConfig[]>();
@@ -3992,13 +4008,7 @@ export class DataDrivenGenerator implements Generator {
             const cached = cache.get(biome);
             if (cached) return cached;
 
-            const document = this.options.registries.biomes.get(biome);
-            const references =
-                typeof document === 'object' && document !== null
-                    ? identifiersOf((document as { carvers?: unknown }).carvers)
-                    : [];
-
-            const configs = references.flatMap((reference) => {
+            const configs = this.biomeCarverReferences(biome).flatMap((reference) => {
                 const raw = this.options.registries.carvers.get(reference);
                 return raw === undefined ? [] : [parseCarver(raw, reference, this.options.registries.dataVersion)];
             });
@@ -4006,6 +4016,12 @@ export class DataDrivenGenerator implements Generator {
             cache.set(biome, configs);
             return configs;
         };
+    }
+
+    /** The carver identifiers one biome lists. */
+    private biomeCarverReferences(biome: string): readonly string[] {
+        const document = this.options.registries.biomes.get(biome);
+        return isRecord(document) ? identifiersOf(document.carvers) : [];
     }
 
     /** The placed feature identifiers one biome lists, as eleven lists in Java's step order. */

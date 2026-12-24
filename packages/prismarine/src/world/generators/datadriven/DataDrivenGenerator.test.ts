@@ -27,6 +27,7 @@ import type { ChunkPipelineSetup } from './chunkPipeline';
 import { createGenerationPipeline } from './chunkPipeline';
 import { DataDrivenGenerator, defaultChunkPipeline, pipelineDimensionOf } from './DataDrivenGenerator';
 import type { TerrainTaskInput } from './DataDrivenGenerator';
+import { isRecord } from '../../../utils/isRecord';
 import { bedrockBiomeIdOf } from './javaTranslation';
 import { findJavaWorldgenSources } from './javaWorldgenSources';
 import { loadJavaWorldgenRegistries } from './javaWorldgenData';
@@ -944,6 +945,24 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
         expect(searches.cells.mock.calls.length).toBeLessThan(tiles.length * 16);
     });
 
+    it("looks a source chunk's biome up for its carvers only where the biomes list different ones", async () => {
+        const plains = registries.biomes.get('minecraft:plains');
+        if (!isRecord(plains)) throw new Error('the datapack has no plains');
+        const biomes = new Map(registries.biomes).set('minecraft:plains', { ...plains, carvers: [] });
+        const searchedCells = async (generator: DataDrivenGenerator): Promise<number> => {
+            const searches = await watchClimateSearches(generator, 200, 0);
+            await generator.buildTerrainTile(3, 5, SEED, []);
+            return searches.cells.mock.calls.length;
+        };
+
+        const alike = await searchedCells(new DataDrivenGenerator({ registries }));
+        const different = await searchedCells(new DataDrivenGenerator({ registries: { ...registries, biomes } }));
+
+        // A tile asks for the carvers of the 17 by 17 source chunks around it, by the cell at each one's
+        // corner. The biome columns the tile reads anyway hold four of those corners.
+        expect(different - alike).toBe(17 * 17 - 4);
+    });
+
     describe('the biomes of a chunk generated on this thread', () => {
         const side = 3;
         /** The biome columns the terrain passes read: their own chunk's and the ring around it. */
@@ -980,9 +999,9 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
         it('are packed from the cells the terrain pass sampled, without searching the climate again', () => {
             // A pass finds the columns its neighbors searched, and decoration and translation search none.
             expect(columnSearches).toBe(readColumns.size);
-            // Single cells are for carvers and structure starts, which ask about chunks that have no
-            // terrain yet, and for jittered lookups past the dimension's heights. All of the block's
-            // together are fewer than the cells of one chunk.
+            // Single cells are for structure starts, which ask about chunks that have no terrain yet,
+            // and for jittered lookups past the dimension's heights. All of the block's together are
+            // fewer than the cells of one chunk.
             expect(cellSearches).toBeLessThan((Dimensions.Overworld.height / 4) * 16);
         });
     });
