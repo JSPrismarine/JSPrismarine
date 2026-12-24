@@ -8,15 +8,17 @@
 import BinaryStream from '@jsprismarine/binaryutils';
 import type { BlockEntityRequest, BlockState } from '@jsprismarine/features';
 import { ByteOrder, NBTTagCompound, Types } from '@jsprismarine/nbt';
-import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
+import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import type { BedrockBlockState } from '@jsprismarine/structures';
 import { createLegacyRandom } from '@jsprismarine/structures';
 import { describe, expect, it } from 'vitest';
 
+import { chunkWriteBox } from './javaStructureRegion';
+import type { TemplatePieceOptions } from './javaStructureTemplatePiece';
 import { createStructureTemplateStore, TemplatePiece } from './javaStructureTemplatePiece';
 import { createTemplateSource } from './javaStructureTemplates';
 import type { StructureLevel, StructureWriter } from './javaStructureWorld';
-import { structurePieceFromPlan, structurePiecePlanOf } from './javaStructureWorld';
+import { boxContains, structurePieceFromPlan, structurePiecePlanOf } from './javaStructureWorld';
 
 type Tag = NBTTagCompound | Set<unknown> | Types.StringVal | Types.NumberVal | Types.FloatVal;
 
@@ -530,5 +532,203 @@ describe('a template with nothing saved in it', () => {
 
         expect(piece('test:empty').place(writer, createLegacyRandom(1n))).toBe(false);
         expect(piece(TEMPLATE).place(writer, createLegacyRandom(1n))).toBe(true);
+    });
+});
+
+describe('a template placed one chunk at a time', () => {
+    const WIDE = 'test:wide';
+    const [WIDTH, HEIGHT, DEPTH] = [40, 2, 20];
+    /** The corner of a piece whose columns lie in four chunks along x and two along z. */
+    const CORNER = [-21, 64, 5] as const;
+
+    /** What each block of the wide template is, by its position. */
+    const kindAt = (x: number, y: number, z: number): number => (y === 1 ? (x + z) % 3 : (x * 5 + z * 3) % 7);
+
+    const wideTemplate = () =>
+        encode(
+            compound({
+                DataVersion: int(5023),
+                size: triple(WIDTH, HEIGHT, DEPTH),
+                palette: new Set([
+                    compound({ Name: str('minecraft:cobblestone_wall') }),
+                    compound({ Name: str('minecraft:gravel') }),
+                    oakStairs(false),
+                    compound({ Name: str('minecraft:chest'), Properties: compound({ facing: str('north') }) }),
+                    compound({ Name: str('minecraft:jigsaw'), Properties: compound({ orientation: str('up_north') }) }),
+                    compound({ Name: str('minecraft:stone') }),
+                    compound({ Name: str('minecraft:air') })
+                ]),
+                blocks: new Set(
+                    Array.from({ length: WIDTH * HEIGHT * DEPTH }, (_, at) => {
+                        const [x, y, z] = [
+                            Math.floor(at / HEIGHT / DEPTH),
+                            Math.floor(at / DEPTH) % HEIGHT,
+                            at % DEPTH
+                        ];
+                        const kind = kindAt(x, y, z);
+                        const saved: Record<string, Tag> | undefined =
+                            kind === 3
+                                ? { id: str('minecraft:chest'), LootTable: str('minecraft:chests/simple_dungeon') }
+                                : kind === 4
+                                  ? { id: str('minecraft:jigsaw'), final_state: str('minecraft:cobblestone_wall') }
+                                  : undefined;
+                        return compound({
+                            pos: triple(x, y, z),
+                            state: int(kind),
+                            ...(saved === undefined ? {} : { nbt: compound(saved) })
+                        });
+                    })
+                ),
+                entities: new Set([
+                    compound({
+                        pos: doubles(30.5, 0, 2.5),
+                        blockPos: triple(30, 0, 2),
+                        nbt: compound({ id: str('minecraft:villager') })
+                    })
+                ])
+            })
+        );
+
+    /** Rots and rewrites by draws, and reads the world for what it stands on and what it may not touch. */
+    const AGED = [
+        { processor_type: 'minecraft:block_rot', integrity: 0.8 },
+        {
+            processor_type: 'minecraft:rule',
+            rules: [
+                {
+                    input_predicate: {
+                        predicate_type: 'minecraft:random_block_match',
+                        block: 'minecraft:gravel',
+                        probability: 0.5
+                    },
+                    location_predicate: { predicate_type: 'minecraft:block_match', block: 'minecraft:water' },
+                    output_state: 'minecraft:mossy_cobblestone'
+                }
+            ]
+        },
+        { processor_type: 'minecraft:protected_blocks', value: '#minecraft:features_cannot_replace' }
+    ];
+    const CAPPED = {
+        processor_type: 'minecraft:capped',
+        limit: 40,
+        delegate: {
+            processor_type: 'minecraft:rule',
+            rules: [
+                {
+                    input_predicate: { predicate_type: 'minecraft:block_match', block: 'minecraft:gravel' },
+                    location_predicate: { predicate_type: 'minecraft:always_true' },
+                    output_state: 'minecraft:suspicious_gravel'
+                }
+            ]
+        }
+    };
+
+    /** Places the wide template in every chunk it covers, and records all it does to the world. */
+    const placeInChunks = (options: Partial<TemplatePieceOptions>, tellsItsChunk: boolean) => {
+        const events: unknown[] = [];
+        const world = new Map<string, BlockState>();
+        let offered = 0;
+        let landed = 0;
+        const piece = new TemplatePiece({
+            store: createStructureTemplateStore(
+                createTemplateSource(() => new Map([[WIDE, wideTemplate()]]), new Map())
+            ),
+            template: WIDE,
+            position: CORNER,
+            placement: {},
+            knownShape: true,
+            ...options
+        });
+        const { minX, maxX, minZ, maxZ } = piece.boundingBox;
+        for (let chunkX = minX >> 4; chunkX <= maxX >> 4; chunkX++) {
+            for (let chunkZ = minZ >> 4; chunkZ <= maxZ >> 4; chunkZ++) {
+                const chunkBox = chunkWriteBox(chunkX, chunkZ, level.minY, level.minY + level.height - 1);
+                const random = createLegacyRandom(1n);
+                const writer: StructureWriter = {
+                    level,
+                    ...(tellsItsChunk ? { chunkBox } : {}),
+                    seed: 7n,
+                    blockAt: (x, y, z) =>
+                        world.get(`${x},${y},${z}`) ??
+                        (((x * 3 + z) & 3) === 0
+                            ? { name: 'minecraft:water', properties: { level: '0' } }
+                            : { name: ((x + z) & 7) === 1 ? 'minecraft:bedrock' : 'minecraft:air', properties: {} }),
+                    setBlock: () => true,
+                    setBedrockBlock: (x, y, z, state, waterlogged) => {
+                        offered++;
+                        if (!boxContains(chunkBox, x, y, z)) return false;
+                        landed++;
+                        events.push({ x, y, z, state, waterlogged });
+                        const java = bedrockBlockStateToJava(state.name, state.states);
+                        if (java.kind === 'mapped') world.set(`${x},${y},${z}`, java.java);
+                        return true;
+                    },
+                    setBlockEntity: (x, y, z, request) => events.push({ x, y, z, request }),
+                    spawnEntity: (type, x, y, z, yaw) => events.push({ type, x, y, z, yaw }),
+                    heightAt: (_heightmap, x, z) => 60 + ((x * 7 + z * 3) & 3),
+                    hasTag: (identifier) => identifier === 'minecraft:bedrock'
+                };
+                piece.place(writer, random);
+                // A container that lands draws its loot seed, so the stream tells what was drawn.
+                events.push({ chunkX, chunkZ, next: random.nextLong() });
+            }
+        }
+        return { events, offered, landed };
+    };
+
+    it.each<{ name: string; options: Partial<TemplatePieceOptions> }>([
+        { name: 'as it is saved', options: {} },
+        { name: 'through processors that draw and read the world', options: { processors: { processors: AGED } } },
+        { name: 'turned and mirrored', options: { placement: { rotation: 'clockwise_90', mirror: 'front_back' } } },
+        { name: 'dropped onto the ground', options: { terrainMatching: true, processors: { processors: AGED } } }
+    ])('offers only the blocks of the chunk being written, $name', ({ options }) => {
+        const told = placeInChunks(options, true);
+        const untold = placeInChunks(options, false);
+
+        expect(told.events).toEqual(untold.events);
+        expect(told.landed).toBeGreaterThan(WIDTH * DEPTH);
+        expect(told.offered).toBe(told.landed);
+        expect(untold.offered).toBeGreaterThan(untold.landed * 4);
+    });
+
+    it.each<{ name: string; options: Partial<TemplatePieceOptions> }>([
+        {
+            name: 'a capped processor counts over the piece',
+            options: { processors: { processors: [...AGED, CAPPED] } }
+        },
+        { name: 'the shapes settle across the border', options: { knownShape: false } }
+    ])('reads the whole template where $name', ({ options }) => {
+        expect(placeInChunks(options, true).events).toEqual(placeInChunks(options, false).events);
+    });
+
+    it('places every block from the center chunk when the piece is placed whole', () => {
+        const blocks = new Set<string>();
+        const writer: StructureWriter = {
+            level,
+            chunkBox: chunkWriteBox(-1, 0, level.minY, level.minY + level.height - 1),
+            widened: () => writer,
+            blockAt: () => ({ name: 'minecraft:air', properties: {} }),
+            setBlock: () => true,
+            setBedrockBlock: (x, y, z) => {
+                blocks.add(`${x},${y},${z}`);
+                return true;
+            },
+            setBlockEntity: () => undefined,
+            spawnEntity: () => undefined,
+            heightAt: () => 64,
+            hasTag: () => false
+        };
+        new TemplatePiece({
+            store: createStructureTemplateStore(
+                createTemplateSource(() => new Map([[WIDE, wideTemplate()]]), new Map())
+            ),
+            template: WIDE,
+            position: CORNER,
+            placement: {},
+            knownShape: true,
+            wholeFromCenterChunk: true
+        }).place(writer, createLegacyRandom(1n));
+
+        expect(blocks.size).toBe(WIDTH * HEIGHT * DEPTH);
     });
 });

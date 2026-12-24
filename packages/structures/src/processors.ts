@@ -181,9 +181,26 @@ const sameState = (left: BedrockBlockState, right: BedrockBlockState): boolean =
     );
 };
 
-/** What a rule's tests read: the chain's context and the stream the rule processor seeded for the block. */
-interface RuleContext extends ProcessorContext {
-    readonly random: RandomSource;
+/** What a rule's tests read besides the block: its tags, and the stream Java's `RuleProcessor` seeds for it. */
+class RuleContext {
+    private stream: RandomSource | undefined;
+
+    public constructor(
+        private readonly world: TemplatePosition,
+        private readonly chain: ProcessorContext
+    ) {}
+
+    /**
+     * Seeded from the block's own position when a test first draws. Most blocks match no rule that
+     * does, and nothing outside the block's own tests reads the stream.
+     */
+    public get random(): RandomSource {
+        return (this.stream ??= positionalRandom(this.world[0], this.world[1], this.world[2]));
+    }
+
+    public hasTag(identifier: string, tag: string): boolean {
+        return this.chain.hasTag?.(identifier, tag) ?? false;
+    }
 }
 
 /** A rule test over the template's block, the world's block and the position. */
@@ -216,7 +233,7 @@ const createRuleTest = (definition: unknown): RuleTest => {
         case 'minecraft:tag_match': {
             const tag = stringAt(definition, 'tag');
             if (tag === undefined) throw new StructuresErrors.TagMatchNoTag();
-            return (state, _worldY, context) => context.hasTag?.(state.name, tag) ?? false;
+            return (state, _worldY, context) => context.hasTag(state.name, tag);
         }
         case 'minecraft:height_match': {
             const min = numberAt(definition, 'min_inclusive', Number.NEGATIVE_INFINITY);
@@ -364,13 +381,13 @@ const createRuleProcessor = (definition: Record<string, unknown>): StructureProc
     return {
         type: 'minecraft:rule',
         process(block, context) {
+            // After any earlier processor moved the block, which is where Java seeds the stream that
+            // every rule's tests draw from.
             const world = worldPositionOf(block.pos, context.origin);
-            // Java's `RuleProcessor` seeds a stream from the block's own position, after any
-            // earlier processor moved it, and every rule's tests draw from that one stream.
-            const ruleContext: RuleContext = { ...context, random: positionalRandom(world[0], world[1], world[2]) };
+            const ruleContext = new RuleContext(world, context);
             for (const rule of rules) {
-                const existing = context.blockAt?.(world);
                 if (!rule.input(block.state, world[1], ruleContext)) continue;
+                const existing = context.blockAt?.(world);
                 if (existing !== undefined && !rule.location(existing, world[1], ruleContext)) continue;
                 if (!rule.position(block.pos, world, context.origin, ruleContext)) continue;
                 const nbt = rule.modifier(block.nbt);
