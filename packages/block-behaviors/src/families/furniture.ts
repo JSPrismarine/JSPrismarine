@@ -355,8 +355,14 @@ export const lanternFamily = defineFamily(
     'jsprismarine:lantern',
     'Hangs when the placer looks up and a block above holds it, checks the block above when it hangs and the one below when it stands, and waxes, scrapes and oxidizes when it is copper.',
     {
-        beforeOnPlayerPlace: (event, world) =>
-            placedLanternHanging(world, event.block, 'down') === undefined ? true : undefined,
+        beforeOnPlayerPlace: (event, world) => {
+            // Only a block that can hang needs support above or below it. A sea lantern has no
+            // `hanging` state and is a plain block in Java, so its placement is never refused.
+            // Checking the block's own states keeps any other block whose name happens to match
+            // 'lantern' from being misclassified as a lantern too.
+            if (!hasState(event.block, 'hanging')) return undefined;
+            return placedLanternHanging(world, event.block, 'down') === undefined ? true : undefined;
+        },
         onPlace: (event, world) => {
             const looking = placementLookingVertical(event.placedBy);
             if (looking === undefined || !hasState(event.block, 'hanging')) return;
@@ -368,6 +374,8 @@ export const lanternFamily = defineFamily(
             if (hanging !== undefined) setStates(world, event.block, { hanging });
         },
         onNeighborChanged: (event, world) => {
+            // A block that cannot hang, such as a sea lantern, does not pop when its support goes.
+            if (!hasState(event.block, 'hanging')) return;
             popWithoutAttachment(world, event.block, stateBoolean(event.block, 'hanging') ? 'up' : 'down', 'center');
         },
         onPlayerInteract: waxOrScrapeHandler,

@@ -347,6 +347,27 @@ describe('lanternFamily', () => {
         expect(harness.beforePlace(block, 'up')).toBe(false);
     });
 
+    it('lets a sea lantern be placed in thin air, which needs no support in Java', () => {
+        // A sea lantern's name matches 'lantern' but it has no `hanging` state and is a plain
+        // block in Java, so the family must not refuse its placement or pop it for want of support.
+        const harness = bindFamily(lanternFamily, 'minecraft:sea_lantern');
+        harness.dimension.set(block, 'minecraft:sea_lantern');
+        expect(harness.beforePlace(block, 'north')).toBe(false);
+
+        harness.dimension.set({ x: 0, y: 0, z: 0 }, 'minecraft:stone');
+        expect(harness.beforePlace(block, 'up')).toBe(false);
+    });
+
+    it('keeps a sea lantern when the block below it goes', () => {
+        const harness = bindFamily(lanternFamily, 'minecraft:sea_lantern');
+        harness.dimension.set({ x: 0, y: 0, z: 0 }, 'minecraft:stone');
+        harness.dimension.set(block, 'minecraft:sea_lantern');
+
+        harness.neighborChanged(block, 'down');
+
+        expect(harness.dimension.identifierAt(block)).toBe('minecraft:sea_lantern');
+    });
+
     it('oxidizes a copper lantern', () => {
         const harness = bindFamily(lanternFamily, 'minecraft:copper_lantern');
         harness.dimension.set(block, 'minecraft:copper_lantern', { hanging: false });
