@@ -129,14 +129,10 @@ export class LightEngine {
     private lastColumn: LightColumn | undefined;
     /** Queued nodes of all four queues by chunk column; see {@link LightEngine.isSettledAround}. */
     private readonly queuedByColumn = new Map<number, QueuedColumn>();
-    private readonly increaseQueues = [
-        new LightQueue(this.queuedByColumn),
-        new LightQueue(this.queuedByColumn)
-    ] as const;
-    private readonly decreaseQueues = [
-        new LightQueue(this.queuedByColumn),
-        new LightQueue(this.queuedByColumn)
-    ] as const;
+    private readonly blockIncreases = new LightQueue(this.queuedByColumn);
+    private readonly skyIncreases = new LightQueue(this.queuedByColumn);
+    private readonly blockDecreases = new LightQueue(this.queuedByColumn);
+    private readonly skyDecreases = new LightQueue(this.queuedByColumn);
     private readonly awaitingChunks = new Set<number>();
     /** The sections whose levels changed since {@link LightEngine.takeChangedSections}, by column. */
     private readonly changed = new Map<
@@ -517,10 +513,10 @@ export class LightEngine {
         this.pass++;
         let processed = 0;
         while (processed < budget) {
-            if (this.decreaseQueues[BLOCK_LAYER].size > 0) this.stepDecrease(BLOCK_LAYER);
-            else if (this.decreaseQueues[SKY_LAYER].size > 0) this.stepDecrease(SKY_LAYER);
-            else if (this.increaseQueues[BLOCK_LAYER].size > 0) this.stepIncrease(BLOCK_LAYER);
-            else if (this.increaseQueues[SKY_LAYER].size > 0) this.stepIncrease(SKY_LAYER);
+            if (this.blockDecreases.size > 0) this.stepDecrease(BLOCK_LAYER);
+            else if (this.skyDecreases.size > 0) this.stepDecrease(SKY_LAYER);
+            else if (this.blockIncreases.size > 0) this.stepIncrease(BLOCK_LAYER);
+            else if (this.skyIncreases.size > 0) this.stepIncrease(SKY_LAYER);
             else break;
 
             processed++;
@@ -558,22 +554,8 @@ export class LightEngine {
         let processed = 0;
         if (this.queuedByColumn.size > 0) {
             for (const layer of [BLOCK_LAYER, SKY_LAYER] as const) {
-                processed += this.decreaseQueues[layer].takeWithin(
-                    chunkX - 1,
-                    chunkX + 1,
-                    chunkZ - 1,
-                    chunkZ + 1,
-                    (node) => this.decrease(layer, node),
-                    budget - processed
-                );
-                processed += this.increaseQueues[layer].takeWithin(
-                    chunkX - 1,
-                    chunkX + 1,
-                    chunkZ - 1,
-                    chunkZ + 1,
-                    (node) => this.increase(layer, node),
-                    budget - processed
-                );
+                processed += this.settleQueue(layer, false, chunkX, chunkZ, budget - processed);
+                processed += this.settleQueue(layer, true, chunkX, chunkZ, budget - processed);
             }
         }
 
@@ -581,12 +563,17 @@ export class LightEngine {
     }
 
     private get queuedNodes(): number {
-        return (
-            this.decreaseQueues[BLOCK_LAYER].size +
-            this.decreaseQueues[SKY_LAYER].size +
-            this.increaseQueues[BLOCK_LAYER].size +
-            this.increaseQueues[SKY_LAYER].size
-        );
+        return this.blockDecreases.size + this.skyDecreases.size + this.blockIncreases.size + this.skyIncreases.size;
+    }
+
+    /** The queue of the positions whose light has yet to spread, in one layer. */
+    private increasesOf(layer: LightLayer): LightQueue {
+        return layer === SKY_LAYER ? this.skyIncreases : this.blockIncreases;
+    }
+
+    /** The queue of the positions whose light went away, in one layer. */
+    private decreasesOf(layer: LightLayer): LightQueue {
+        return layer === SKY_LAYER ? this.skyDecreases : this.blockDecreases;
     }
 
     private columnAt(x: number, z: number): LightColumn | undefined {
@@ -760,7 +747,7 @@ export class LightEngine {
 
                 if (hint?.mayEmit !== false && block.lightEmission > 0) {
                     this.write(BLOCK_LAYER, column, x, y, z, this.sourceLevel(block));
-                    this.increaseQueues[BLOCK_LAYER].push(x, y, z);
+                    this.blockIncreases.push(x, y, z);
                 }
             }
         }
@@ -790,7 +777,7 @@ export class LightEngine {
             if (neighborHeight > top) top = neighborHeight;
         }
 
-        for (let y = height; y < top; y++) this.increaseQueues[SKY_LAYER].push(x, y, z);
+        for (let y = height; y < top; y++) this.skyIncreases.push(x, y, z);
     }
 
     /**
@@ -862,7 +849,7 @@ export class LightEngine {
         x: number,
         z: number
     ): void {
-        const queue = this.increaseQueues[layer];
+        const queue = this.increasesOf(layer);
         for (const [sectionY, section] of sections) {
             const fromY = Math.max(this.minY, sectionY << 4);
             const toY = Math.min(this.maxY, (sectionY + 1) << 4);
@@ -881,8 +868,8 @@ export class LightEngine {
         const emission = this.sourceLevel(newState);
         this.write(BLOCK_LAYER, column, x, y, z, emission);
 
-        if (previous > emission) this.decreaseQueues[BLOCK_LAYER].push(x, y, z, previous);
-        if (emission > 0) this.increaseQueues[BLOCK_LAYER].push(x, y, z);
+        if (previous > emission) this.blockDecreases.push(x, y, z, previous);
+        if (emission > 0) this.blockIncreases.push(x, y, z);
         this.pushNeighbors(BLOCK_LAYER, x, y, z);
     }
 
@@ -913,7 +900,7 @@ export class LightEngine {
             this.markSkyMoved(x, z, oldHeight, newHeight);
             for (let gapY = oldHeight; gapY < newHeight; gapY++) {
                 this.write(SKY_LAYER, column, x, gapY, z, 0);
-                this.decreaseQueues[SKY_LAYER].push(x, gapY, z, MAX_LIGHT_LEVEL);
+                this.skyDecreases.push(x, gapY, z, MAX_LIGHT_LEVEL);
             }
         } else if (newHeight < oldHeight) {
             column.heightmap[index] = newHeight;
@@ -921,10 +908,10 @@ export class LightEngine {
         } else if (y < oldHeight) {
             const previous = this.read(SKY_LAYER, column, x, y, z);
             this.write(SKY_LAYER, column, x, y, z, 0);
-            if (previous > 0) this.decreaseQueues[SKY_LAYER].push(x, y, z, previous);
+            if (previous > 0) this.skyDecreases.push(x, y, z, previous);
         }
 
-        if (newHeight === oldHeight) this.increaseQueues[SKY_LAYER].push(x, y, z);
+        if (newHeight === oldHeight) this.skyIncreases.push(x, y, z);
         else this.seedSkySources(column, x, z);
         this.pushNeighbors(SKY_LAYER, x, y, z);
     }
@@ -953,21 +940,43 @@ export class LightEngine {
     }
 
     private pushNeighbors(layer: LightLayer, x: number, y: number, z: number): void {
+        const queue = this.increasesOf(layer);
         for (let direction = 0; direction < ALL_DIRECTIONS; direction++) {
             const neighborY = y + OFFSET_Y[direction]!;
             if (neighborY < this.minY || neighborY >= this.maxY) continue;
 
-            this.increaseQueues[layer].push(x + OFFSET_X[direction]!, neighborY, z + OFFSET_Z[direction]!);
+            queue.push(x + OFFSET_X[direction]!, neighborY, z + OFFSET_Z[direction]!);
         }
     }
 
+    /**
+     * Runs the nodes one queue holds in a chunk and its eight neighbors, and those they queue there.
+     * @param raising - Whether to run the layer's increases, or else its decreases.
+     * @param budget - The most nodes to run.
+     * @returns How many it ran.
+     */
+    private settleQueue(layer: LightLayer, raising: boolean, chunkX: number, chunkZ: number, budget: number): number {
+        const queue = raising ? this.increasesOf(layer) : this.decreasesOf(layer);
+        queue.walkWithin(chunkX - 1, chunkX + 1, chunkZ - 1, chunkZ + 1);
+        let processed = 0;
+        while (processed < budget) {
+            const node = queue.nextWithin();
+            if (node === undefined) break;
+
+            processed++;
+            if (raising) this.increase(layer, node);
+            else this.decrease(layer, node);
+        }
+        return processed;
+    }
+
     private stepIncrease(layer: LightLayer): void {
-        const node = this.increaseQueues[layer].shift();
+        const node = this.increasesOf(layer).shift();
         if (node !== undefined) this.increase(layer, node);
     }
 
     private stepDecrease(layer: LightLayer): void {
-        const node = this.decreaseQueues[layer].shift();
+        const node = this.decreasesOf(layer).shift();
         if (node !== undefined) this.decrease(layer, node);
     }
 
@@ -981,44 +990,51 @@ export class LightEngine {
         const level = this.levelAt(layer, column, y, cell);
         if (level <= 1) return;
 
-        // Every step loses at least one level, so a neighbor as bright as that gains nothing
-        // whatever its block does. Most are, and the block is the dearer read.
-        const ownBlocks = this.blocksOf(column, y >> 4);
-        const ownLight = (layer === SKY_LAYER ? column.sky : column.block).at(y >> 4);
+        // One look at the section's levels finds the neighbors in it that may gain something.
+        const { minY, maxY } = this;
+        const blocks = this.blocksOf(column, y >> 4);
+        const light = (layer === SKY_LAYER ? column.sky : column.block).at(y >> 4);
         const darker =
-            ownBlocks === undefined || ownLight === undefined
-                ? EVERY_DIRECTION
-                : ownLight.darkerAround(cell, level - 1);
+            blocks === undefined || light === undefined ? EVERY_DIRECTION : light.darkerAround(cell, level - 1);
         for (let direction = 0; direction < ALL_DIRECTIONS; direction++) {
             if ((darker & (1 << direction)) === 0) continue;
 
-            const neighborX = x + OFFSET_X[direction]!;
             const neighborY = y + OFFSET_Y[direction]!;
-            const neighborZ = z + OFFSET_Z[direction]!;
-            let neighborColumn: LightColumn | undefined = column;
-            let neighborCell = cell + CELL_STEP[direction]!;
-            let neighborLevel = 0;
-            let blocks = ownBlocks;
             if (blocks !== undefined && (cell & CELL_AXIS[direction]!) !== CELL_FACE[direction]!) {
-                // The step stays in its section, whose light and blocks are at hand.
-                if (neighborY < this.minY || neighborY >= this.maxY) continue;
-                if (layer === SKY_LAYER && neighborY >= column.heightmap[neighborCell >> 4]!) continue;
-                if (ownLight !== undefined) neighborLevel = ownLight.getAtIndex(neighborCell);
-            } else {
-                neighborColumn = this.crossInto(column, direction, neighborX, neighborY, neighborZ);
-                if (neighborColumn === undefined) continue;
-                neighborCell = cellOf(neighborX, neighborY, neighborZ);
-                neighborLevel = this.levelAt(layer, neighborColumn, neighborY, neighborCell);
-                if (neighborLevel >= level - 1) continue;
-                blocks = this.blocksOf(neighborColumn, neighborY >> 4)!;
+                // The step stays in the section, so in a chunk that is loaded.
+                if (neighborY < minY || neighborY >= maxY) continue;
+
+                this.raise(layer, column, neighborY, cell + CELL_STEP[direction]!, level);
+                continue;
             }
 
-            const target = level - Math.max(1, blocks.at(neighborCell).lightDampening);
-            if (neighborLevel >= target) continue;
+            const neighborX = x + OFFSET_X[direction]!;
+            const neighborZ = z + OFFSET_Z[direction]!;
+            const neighborColumn = this.crossInto(column, direction, neighborX, neighborY, neighborZ);
+            if (neighborColumn === undefined) continue;
 
-            this.write(layer, neighborColumn, neighborX, neighborY, neighborZ, target);
-            this.increaseQueues[layer].push(neighborX, neighborY, neighborZ);
+            this.raise(layer, neighborColumn, neighborY, cellOf(neighborX, neighborY, neighborZ), level);
         }
+    }
+
+    /**
+     * Raises a position to what a neighbor gives it and queues it, when that is more than it has.
+     * @param cell - The position's {@link cellOf}.
+     * @param level - The neighbor's level.
+     */
+    private raise(layer: LightLayer, column: LightColumn, y: number, cell: number, level: number): void {
+        // Every step loses at least one level, so a position as bright as that gains nothing
+        // whatever its block does, and the block is the dearer read.
+        const known = this.levelAt(layer, column, y, cell);
+        if (known >= level - 1) return;
+
+        const target = level - Math.max(1, this.blocksOf(column, y >> 4)!.at(cell).lightDampening);
+        if (known >= target) return;
+
+        const x = (column.chunkX << 4) | (cell >> 8);
+        const z = (column.chunkZ << 4) | ((cell >> 4) & 15);
+        this.write(layer, column, x, y, z, target);
+        this.increasesOf(layer).push(x, y, z);
     }
 
     /** Takes away the light one queued position gave its neighbors, and queues what fills in again. */
@@ -1038,7 +1054,7 @@ export class LightEngine {
             if (neighborLevel >= removed) {
                 // The neighbor is at least as bright as what went away, so it is lit by something
                 // else and becomes the front of the re-propagation.
-                this.increaseQueues[layer].push(neighborX, neighborY, neighborZ);
+                this.increasesOf(layer).push(neighborX, neighborY, neighborZ);
                 continue;
             }
 
@@ -1047,8 +1063,8 @@ export class LightEngine {
                     ? 0
                     : this.sourceLevel(this.blockIn(neighborColumn, neighborX, neighborY, neighborZ));
             this.write(layer, neighborColumn, neighborX, neighborY, neighborZ, source);
-            this.decreaseQueues[layer].push(neighborX, neighborY, neighborZ, neighborLevel);
-            if (source > 0) this.increaseQueues[layer].push(neighborX, neighborY, neighborZ);
+            this.decreasesOf(layer).push(neighborX, neighborY, neighborZ, neighborLevel);
+            if (source > 0) this.increasesOf(layer).push(neighborX, neighborY, neighborZ);
         }
     }
 

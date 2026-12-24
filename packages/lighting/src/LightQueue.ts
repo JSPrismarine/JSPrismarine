@@ -1,22 +1,22 @@
 import { columnKeyOf } from './coordinates';
 
 /** One entry of a {@link LightQueue}. The queue reuses a single instance, so copy what you keep. */
-export interface LightNode {
+export class LightNode {
     /** World x. */
-    x: number;
+    public x = 0;
     /** World y. */
-    y: number;
+    public y = 0;
     /** World z. */
-    z: number;
+    public z = 0;
     /** The level the node carries. Increase nodes ignore it; decrease nodes hold the level that went away. */
-    level: number;
+    public level = 0;
 }
 
 const COMPACT_THRESHOLD = 2048;
 
 /** How many nodes one chunk column has queued, in every queue of an engine together. */
-export interface QueuedColumn {
-    nodes: number;
+export class QueuedColumn {
+    public nodes = 0;
 }
 
 /**
@@ -49,7 +49,7 @@ class ColumnNodes {
  * objects.
  *
  * The nodes of one column come out in the order they went in. {@link LightQueue.shift} empties the
- * column that has waited longest before it starts the next, and {@link LightQueue.takeWithin}
+ * column that has waited longest before it starts the next, and {@link LightQueue.nextWithin}
  * takes the nodes of a rectangle of columns and reads no other column, so finishing one chunk's
  * light costs the same however much is queued elsewhere.
  */
@@ -63,7 +63,19 @@ export class LightQueue {
     private pushChunkZ = 0;
     /** The column {@link LightQueue.shift} is emptying. */
     private front: ColumnNodes | undefined;
-    private readonly cursor: LightNode = { x: 0, y: 0, z: 0, level: 0 };
+    /** The rectangle {@link LightQueue.nextWithin} walks, by chunk, its ends inclusive. */
+    private minChunkX = 0;
+    private maxChunkX = 0;
+    private minChunkZ = 0;
+    private maxChunkZ = 0;
+    /** The chunk whose turn it is in that walk, its column, and how many nodes of the turn are left. */
+    private turnChunkX = 0;
+    private turnChunkZ = 0;
+    private turnColumn: ColumnNodes | undefined;
+    private turnLeft = 0;
+    /** Whether the walk's round through the rectangle has come to a node. */
+    private foundInRound = false;
+    private readonly cursor = new LightNode();
 
     /**
      * @param byColumn - Counts of queued nodes by chunk column, shared by every queue of one
@@ -103,7 +115,7 @@ export class LightQueue {
      * Removes and returns the oldest node of the column that has waited longest.
      * @returns {LightNode | undefined} The node, or `undefined` when the queue is empty. The same
      * object comes back from every call and its fields change on the next `shift` or
-     * {@link LightQueue.takeWithin}.
+     * {@link LightQueue.nextWithin}.
      */
     public shift(): LightNode | undefined {
         let column = this.front;
@@ -120,53 +132,70 @@ export class LightQueue {
     }
 
     /**
-     * Removes every node inside a rectangle of chunk columns and hands each to `visit`. A node
-     * `visit` queues inside the rectangle is handed over by the same call, so without a limit the
-     * rectangle holds none when it returns. No column outside the rectangle is read.
-     *
-     * The columns take turns, and a turn hands over the nodes the column held when it started.
-     * A flood therefore spreads through the rectangle one step at a time from every source in it,
-     * as it does through a single queue, and not to the end of one column before the next begins.
+     * Starts a walk over a rectangle of chunk columns, whose nodes {@link LightQueue.nextWithin}
+     * then takes. It takes the place of a walk that was left unfinished.
      * @param {number} minChunkX - The lowest chunk x of the rectangle.
      * @param {number} maxChunkX - The highest chunk x of the rectangle, inclusive.
      * @param {number} minChunkZ - The lowest chunk z of the rectangle.
      * @param {number} maxChunkZ - The highest chunk z of the rectangle, inclusive.
-     * @param {(node: LightNode) => void} visit - Receives each node. It may push to this queue and
-     * must not take from it. The same object comes back on every call.
-     * @param {number} [limit] - The most nodes to hand over. Unbounded when omitted; with a limit,
-     * the rectangle can still hold nodes when this returns.
-     * @returns {number} How many nodes it handed over.
      */
-    public takeWithin(
-        minChunkX: number,
-        maxChunkX: number,
-        minChunkZ: number,
-        maxChunkZ: number,
-        visit: (node: LightNode) => void,
-        limit: number = Number.POSITIVE_INFINITY
-    ): number {
-        let count = 0;
-        for (;;) {
-            let found = false;
-            for (let chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
-                for (let chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
-                    const column = this.columns.get(columnKeyOf(chunkX, chunkZ));
-                    if (column === undefined) continue;
+    public walkWithin(minChunkX: number, maxChunkX: number, minChunkZ: number, maxChunkZ: number): void {
+        this.minChunkX = minChunkX;
+        this.maxChunkX = maxChunkX;
+        this.minChunkZ = minChunkZ;
+        this.maxChunkZ = maxChunkZ;
+        // The first step ends a round, and so starts one at the lowest corner.
+        this.turnChunkX = maxChunkX;
+        this.turnChunkZ = maxChunkZ;
+        this.turnLeft = 0;
+        this.foundInRound = true;
+    }
 
-                    found = true;
-                    // What `visit` appends to this column waits for the column's next turn. The
-                    // column is let go with its last node, and by then this turn is over.
-                    for (let turn = column.nodes.length - column.head; turn > 0; turn--) {
-                        if (count >= limit) return count;
-
-                        this.take(column);
-                        count++;
-                        visit(this.cursor);
-                    }
-                }
-            }
-            if (!found) return count;
+    /**
+     * Removes and returns the next node of the rectangle {@link LightQueue.walkWithin} was given.
+     * A node queued inside the rectangle during the walk is part of it, so the walk ends once the
+     * rectangle holds none. No column outside the rectangle is read.
+     *
+     * The columns take turns, and a turn hands over the nodes the column held when it started.
+     * A flood therefore spreads through the rectangle one step at a time from every source in it,
+     * as it does through a single queue, and not to the end of one column before the next begins.
+     *
+     * Nothing else may take from the queue during a walk.
+     * @returns {LightNode | undefined} The node, or `undefined` when the rectangle holds none. The
+     * same object comes back from every call, as it does from {@link LightQueue.shift}.
+     */
+    public nextWithin(): LightNode | undefined {
+        while (this.turnLeft === 0) {
+            if (!this.nextTurn()) return undefined;
         }
+
+        this.turnLeft--;
+        this.take(this.turnColumn!);
+        return this.cursor;
+    }
+
+    /** Moves the walk to the next column of its rectangle. False after a round that found no node. */
+    private nextTurn(): boolean {
+        if (this.turnChunkZ < this.maxChunkZ) this.turnChunkZ++;
+        else if (this.turnChunkX < this.maxChunkX) {
+            this.turnChunkX++;
+            this.turnChunkZ = this.minChunkZ;
+        } else {
+            if (!this.foundInRound) return false;
+            this.turnChunkX = this.minChunkX;
+            this.turnChunkZ = this.minChunkZ;
+            this.foundInRound = false;
+        }
+
+        const column = this.columns.get(columnKeyOf(this.turnChunkX, this.turnChunkZ));
+        if (column === undefined) return true;
+
+        // What is queued in this column during its turn waits for the column's next turn. The column
+        // is let go with its last node, and by then this turn is over.
+        this.turnColumn = column;
+        this.turnLeft = column.nodes.length - column.head;
+        this.foundInRound = true;
+        return true;
     }
 
     /** The column a node in a chunk joins, a new one when the queue holds no node there. */
@@ -177,7 +206,7 @@ export class LightQueue {
 
         let queued = this.byColumn.get(key);
         if (queued === undefined) {
-            queued = { nodes: 0 };
+            queued = new QueuedColumn();
             this.byColumn.set(key, queued);
         }
         const column = new ColumnNodes(key, chunkX << 4, chunkZ << 4, queued);
@@ -188,7 +217,7 @@ export class LightQueue {
     /** Moves a column's oldest node into the cursor, and lets the column go with its last node. */
     private take(column: ColumnNodes): void {
         const { nodes } = column;
-        const node = nodes[column.head]!;
+        const node = nodes[column.head]! | 0;
         const cursor = this.cursor;
         cursor.x = column.baseX | ((node >> 8) & 15);
         cursor.y = node >> 12;
