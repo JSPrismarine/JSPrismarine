@@ -5,6 +5,7 @@ import { GenerationChunk } from './GenerationChunk';
 import { GenerationRegion } from './GenerationRegion';
 import type { RegionBlock } from './GenerationRegion';
 import { createJavaBlockOracle } from './javaBlockOracle';
+import type { StructureStartPlanEntry } from './javaStructureStarts';
 import type { KeptStageResult } from './keptStages';
 
 const region = (): GenerationRegion =>
@@ -54,6 +55,23 @@ describe('GenerationChunk', () => {
         expect(staged.keptWritesInto(2, -1)).toEqual({ part: { result: patches, element: 1 }, palette: [stone] });
         expect(staged.keptWritesInto(3, -1)).toEqual({ part: { result: patches, element: 0 }, palette: [] });
         expect(staged.keptWritesInto(1, -1)).toBeUndefined();
+    });
+
+    it('holds the starts its terrain was built with until its feature pass has run', () => {
+        const starts: StructureStartPlanEntry[] = [{ set: 'minecraft:villages', chunkX: 4, chunkZ: -3, start: null }];
+        const staged = new GenerationChunk(2, -1);
+        expect(staged.structureStartPlans).toBeUndefined();
+
+        staged.recordStartPlans(starts);
+        staged.recordKeptTerrain(kept('tile'), [stone]);
+        expect(staged.structureStartPlans).toBe(starts);
+
+        staged.recordKeptFeatures(kept('patches'), []);
+        expect(staged.structureStartPlans).toBeUndefined();
+
+        staged.recordStartPlans(starts);
+        staged.recordFeatures(new Map());
+        expect(staged.structureStartPlans).toBeUndefined();
     });
 
     it('has the pool let go of what it keeps once the chunk is dropped', () => {

@@ -11,6 +11,7 @@ import { ChunkStatusRegressionError, isOrAfter } from '@jsprismarine/chunkgen';
 
 import type Chunk from '../../chunk/Chunk';
 import type { GenerationRegion, RegionBlock, RegionChunkPatch } from './GenerationRegion';
+import type { StructureStartPlanEntry } from './javaStructureStarts';
 import type { KeptPatchAnswer, KeptStage, KeptStageResult } from './keptStages';
 import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/generation';
 
@@ -71,6 +72,7 @@ export class GenerationChunk implements StagedChunk {
     private finished: Chunk | undefined;
     private merge: MergeInputs | undefined;
     private keptTile: KeptStage | undefined;
+    private startPlans: readonly StructureStartPlanEntry[] | undefined;
     private keptWrites: ReadonlyMap<string, KeptStage> = new Map();
     private keptMerge: MergeInputs<KeptStage> | undefined;
     /** What the pool keeps for this chunk. */
@@ -146,6 +148,20 @@ export class GenerationChunk implements StagedChunk {
         this.own(result);
     }
 
+    /** Records the structure starts that may reach the chunk, which the stage pool laid out for its terrain. */
+    public recordStartPlans(plans: readonly StructureStartPlanEntry[] | undefined): void {
+        this.startPlans = plans;
+    }
+
+    /**
+     * The structure starts that may reach the chunk, for the feature pass that builds them. They
+     * are the ones its terrain was shaped by, so the pass does not look for them again. Undefined
+     * in a world without structures, and once the pass has run.
+     */
+    public get structureStartPlans(): readonly StructureStartPlanEntry[] | undefined {
+        return this.startPlans;
+    }
+
     /**
      * Records what the decoration pass wrote, split by the chunk each write landed in.
      *
@@ -154,6 +170,7 @@ export class GenerationChunk implements StagedChunk {
      */
     public recordFeatures(patches: ReadonlyMap<string, RegionChunkPatch>): void {
         this.writes = patches;
+        this.startPlans = undefined;
     }
 
     /**
@@ -170,6 +187,7 @@ export class GenerationChunk implements StagedChunk {
                 { part: { result, element }, palette }
             ])
         );
+        this.startPlans = undefined;
         this.own(result);
     }
 

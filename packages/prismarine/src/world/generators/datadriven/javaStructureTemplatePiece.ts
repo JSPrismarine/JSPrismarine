@@ -387,6 +387,12 @@ export interface TemplatePieceOptions {
     readonly onPlaced?: (writer: StructureWriter, random: RandomSource) => void;
 }
 
+/** The box a template takes where it is placed, empty for one that is not there. */
+const templateBoxOf = ({ store, template, placement, position: [x, y, z] }: TemplatePieceOptions): BoundingBox => {
+    const [width, height, depth] = store.size(template, placement) ?? [0, 0, 0];
+    return boxFromSize(x, y, z, width, height, depth);
+};
+
 /** One structure template stamped at a position. */
 export class TemplatePiece implements StructurePiece {
     /** @inheritDoc */
@@ -404,10 +410,7 @@ export class TemplatePiece implements StructurePiece {
         this.groundLevelDelta = options.groundLevelDelta ?? 0;
         this.ignoresTerrainAdaptation = options.ignoresTerrainAdaptation ?? false;
         this.junctions = options.junctions;
-        const size = options.store.size(options.template, options.placement) ?? [0, 0, 0];
-        this.boundingBox =
-            options.boundingBox ??
-            boxFromSize(options.position[0], options.position[1], options.position[2], size[0], size[1], size[2]);
+        this.boundingBox = options.boundingBox ?? templateBoxOf(options);
     }
 
     /** Whether the template this piece names was found at all. */
@@ -627,6 +630,9 @@ export class TemplatePiece implements StructurePiece {
     /**
      * Returns the cloneable template layout fields without the world-local store or callbacks.
      *
+     * The box goes with them, so a thread that only asks where the piece stands, as the server
+     * thread and a chunk the piece does not reach do, never reads the template for its size.
+     *
      * @internal
      */
     public transferableOptions(): Omit<TemplatePieceOptions, 'store' | 'onDataMarker' | 'onPlaced'> {
@@ -636,7 +642,7 @@ export class TemplatePiece implements StructurePiece {
                 template: this.options.template
             });
         }
-        return options;
+        return { ...options, boundingBox: this.boundingBox };
     }
 
     /**

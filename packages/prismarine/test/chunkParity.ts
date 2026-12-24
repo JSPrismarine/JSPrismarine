@@ -23,6 +23,7 @@ import type { Generator } from '../src/world/Generator';
 import type { PipelineKey } from '../src/world/generators/datadriven/DataDrivenGenerator';
 import { DataDrivenGenerator, defaultChunkPipeline } from '../src/world/generators/datadriven/DataDrivenGenerator';
 import { GenerationRegion } from '../src/world/generators/datadriven/GenerationRegion';
+import { StructureStartSource } from '../src/world/generators/datadriven/javaStructureStarts';
 import { findJavaTemplateSource } from '../src/world/generators/datadriven/javaStructureTemplates';
 import { cacheRoot, findJavaWorldgenSources } from '../src/world/generators/datadriven/javaWorldgenSources';
 import { loadJavaWorldgenRegistries } from '../src/world/generators/datadriven/javaWorldgenData';
@@ -138,6 +139,15 @@ GenerationRegion.prototype.copyCenterFrom = function (this: GenerationRegion, so
 };
 const mergesBy = new Map<DataDrivenGenerator, number>();
 
+/** Searches on this thread for the structure starts that may reach a chunk. */
+let startSearchesHere = 0;
+const candidatesForRegion = StructureStartSource.prototype.candidatesForRegion;
+StructureStartSource.prototype.candidatesForRegion = function (this: StructureStartSource, ...region) {
+    startSearchesHere++;
+    return candidatesForRegion.apply(this, region);
+};
+const startSearchesBy = new Map<DataDrivenGenerator, number>();
+
 const inline = open('inline');
 const chunkPool = open('chunks');
 const localStagePool = open('stages', 1, false);
@@ -169,8 +179,10 @@ try {
     mergesBy.set(inline, mergesHere);
     const compare = async (generator: DataDrivenGenerator): Promise<string[]> => {
         const before = mergesHere;
+        const searchesBefore = startSearchesHere;
         const actual = await buildAll(generator);
         mergesBy.set(generator, mergesHere - before);
+        startSearchesBy.set(generator, startSearchesHere - searchesBefore);
         return [...expected]
             .filter(([position, chunk]) => actual.get(position) !== chunk)
             .map(([position]) => position);
@@ -212,9 +224,11 @@ try {
         ['three-worker shared-table pool', stagePool],
         ['generation host pool', hostStagePool]
     ] as const) {
-        const blockPasses = (generator.generationControl()?.stats().byTask ?? [])
-            .filter((entry) => entry.status === 'full')
-            .reduce((total, entry) => total + entry.tasks - entry.failed, 0);
+        const tasksOf = (status: string) =>
+            (generator.generationControl()?.stats().byTask ?? [])
+                .filter((entry) => entry.status === status)
+                .reduce((total, entry) => total + entry.tasks - entry.failed, 0);
+        const blockPasses = tasksOf('full');
         if (blockPasses !== chunksPerBuild) {
             blockPassProblems.push(`${name} ran ${blockPasses} block passes in workers for ${chunksPerBuild} chunks`);
         }
@@ -232,6 +246,14 @@ try {
         if (startsHere !== 0 || (startsBuiltHere.get(inline) ?? 0) === 0) {
             blockPassProblems.push(
                 `${name} laid out ${startsHere} structure starts on this thread, inline ${startsBuiltHere.get(inline) ?? 0}`
+            );
+        }
+        // A chunk's starts are looked for once, for its terrain, and its feature pass takes them
+        // from there.
+        const startSearches = startSearchesBy.get(generator) ?? 0;
+        if (startSearches !== tasksOf('terrain')) {
+            blockPassProblems.push(
+                `${name} searched ${startSearches} times for the starts of ${tasksOf('terrain')} terrain tiles`
             );
         }
     }
