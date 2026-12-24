@@ -1,5 +1,5 @@
 import type { RandomTickMask } from '@jsprismarine/engine-systems';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
 import { BlockStateSchemas } from '../block/state/BlockStateSchema';
@@ -106,9 +106,9 @@ describe('SubChunk.getRandomTickMask', () => {
     });
 
     it('keeps drawing for a palette entry whose last block was replaced', () => {
-        // Java's `PalettedContainer.maybeHas` has the same slack: the palette keeps the entry,
-        // so the section still draws, and the draws land on blocks that take no tick and are
-        // discarded. Matching the slack matters because the draw state is shared world-wide.
+        // Java counts a section's ticking blocks and stops drawing with the last one. The palette
+        // keeps the entry, so the section still draws here, and the draws land on blocks that take
+        // no tick and are discarded.
         const section = sectionHolding('minecraft:wheat');
         section.setBlock(1, 2, 3, idOf('minecraft:stone'), 0);
 
@@ -176,19 +176,28 @@ describe('chunk random-tick section cache', () => {
 });
 
 describe('Chunk.getRandomTickSections', () => {
-    it('reuses the list while nothing is written and follows a write that adds a ticking block', () => {
+    it('answers the same list, asking no section, until one gets its first block that ticks', () => {
         const chunk = new Chunk(0, 0);
         chunk.setBlockRuntimeId(1, 5, 1, idOf('minecraft:stone'));
-
+        const other = new Chunk(1, 0);
+        other.setBlockRuntimeId(1, 5, 1, idOf('minecraft:stone'));
         const before = chunk.getRandomTickSections();
-        expect(before).toHaveLength(0);
-        expect(chunk.getRandomTickSections()).toBe(before);
+        expect([before.length, other.getRandomTickSections().length]).toEqual([0, 0]);
+        const asked = vi.spyOn(SubChunk.prototype, 'getRandomTickMask');
 
-        // A write in another chunk moves the process-wide count without touching this one.
-        new Chunk(1, 0).setBlockRuntimeId(1, 5, 1, idOf('minecraft:stone'));
+        chunk.setBlockRuntimeId(1, 6, 1, idOf('minecraft:stone'));
+        other.setBlockRuntimeId(2, 5, 2, idOf('minecraft:wheat'));
         expect(chunk.getRandomTickSections()).toBe(before);
+        expect(asked).not.toHaveBeenCalled();
+        expect(sectionsOf(other)).toEqual([0]);
 
         chunk.setBlockRuntimeId(2, 5, 2, idOf('minecraft:wheat'));
+        const ticking = chunk.getRandomTickSections();
         expect(sectionsOf(chunk)).toEqual([0]);
+
+        chunk.setBlockRuntimeId(3, 5, 3, idOf('minecraft:wheat'));
+        chunk.setBlockRuntimeId(2, 5, 2, idOf('minecraft:stone'));
+        expect(chunk.getRandomTickSections()).toBe(ticking);
+        asked.mockRestore();
     });
 });

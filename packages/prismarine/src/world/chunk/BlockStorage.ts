@@ -90,6 +90,8 @@ const writeNetworkPalette = (stream: BinaryStream, bitsPerBlock: number, palette
 export class BlockWriteCounter {
     /** Writes and swaps counted so far. */
     public count = 0;
+    /** How many of them moved {@link BlockStorage.randomTickEpoch}. */
+    public randomTickChanges = 0;
     /**
      * Set once a sub chunk or storage was handed a second counter. Writes then reach only the
      * last counter, so neither can vouch for its chunk and both fall back to the revisions.
@@ -142,8 +144,8 @@ export default class BlockStorage implements ReadonlyBlockStorage {
      * whether it does gets its first palette entry that does or another storage, or a chunk asked
      * for its sections gets another sub chunk. A list made at the current value misses none, and
      * none ever leaves it, since a palette only grows. A write to the biomes of such a chunk counts
-     * too, since they say whether the list has to look for water that freezes there. A chunk nobody
-     * asked yet counts nothing as it is filled.
+     * too, since they say whether water can freeze there. A chunk nobody asked yet counts nothing as
+     * it is filled.
      */
     public static randomTickEpoch = 0;
 
@@ -538,6 +540,7 @@ export default class BlockStorage implements ReadonlyBlockStorage {
         if (this.randomTicking === false && takesRandomTicks(runtimeId)) {
             this.randomTicking = true;
             BlockStorage.randomTickEpoch++;
+            if (this.writeCounter !== undefined) this.writeCounter.randomTickChanges++;
         }
 
         if (this.packedWords !== undefined) {
