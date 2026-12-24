@@ -51,6 +51,9 @@ and `chunk(...)` runs it over a chunk in the chunk's own array of block slots, w
 as `@jsprismarine/worldgen`'s `MaterialRuleInterpreter`. It hands back the blocks that reach a
 condition it does not answer and those whose new state the chunk has to write itself.
 
+`native.walkTunnel(start, sines, rounds)` walks one tunnel of a cave and the branches it splits into,
+and returns the ellipsoids each opens, the same ones `@jsprismarine/worldgen`'s own walk records.
+
 `native.biomeJitter(seedHi, seedLo, x, y, z)` returns the jitter bits Java's `BiomeManager` draws
 for one biome lattice point, packed into one number.
 

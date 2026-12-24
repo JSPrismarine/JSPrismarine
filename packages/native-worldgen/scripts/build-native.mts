@@ -90,6 +90,7 @@ run(compiler, [
     join(nativeDir, 'src', 'aquifer.c'),
     join(nativeDir, 'src', 'terrain.c'),
     join(nativeDir, 'src', 'surface.c'),
+    join(nativeDir, 'src', 'carver.c'),
     '-lm'
 ]);
 if (!values.debug && process.platform === 'darwin') run('strip', ['-x', shared]);

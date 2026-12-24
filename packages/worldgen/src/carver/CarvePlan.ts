@@ -1,8 +1,7 @@
+import { ELLIPSOID_FIELDS } from '@jsprismarine/native-worldgen';
+
 import { floor } from '../math';
 import type { CarverOutput } from './CarvingMask';
-
-/** The numbers of one ellipsoid: its center, its two radii and the steps its tunnel had left. */
-const ELLIPSOID_WORDS = 6;
 
 /** Ellipsoids a recorder has room for before it grows. A vanilla cave opens about 260. */
 const INITIAL_ELLIPSOIDS = 512;
@@ -57,7 +56,7 @@ export class CarvePlan {
         let maxX = -Infinity;
         let minZ = Infinity;
         let maxZ = -Infinity;
-        for (let at = 0; at < ellipsoids.length; at += ELLIPSOID_WORDS) {
+        for (let at = 0; at < ellipsoids.length; at += ELLIPSOID_FIELDS) {
             const x = ellipsoids[at]!;
             const z = ellipsoids[at + 2]!;
             const radius = ellipsoids[at + 3]!;
@@ -98,7 +97,7 @@ export class CarvePlan {
             const reach = tunnel.thickness + 2 + 16;
             let reaches = true;
             for (let ellipsoid = tunnel.first; ellipsoid < end; ellipsoid++) {
-                const at = ellipsoid * ELLIPSOID_WORDS;
+                const at = ellipsoid * ELLIPSOID_FIELDS;
                 const x = ellipsoids[at]!;
                 const z = ellipsoids[at + 2]!;
                 const horizontalRadius = ellipsoids[at + 3]!;
@@ -169,7 +168,7 @@ const carveEllipsoid = (
 /** Builds a {@link CarvePlan} as a carver walks. */
 export class CarvePlanRecorder {
     private readonly tunnels: PlannedTunnel[] = [];
-    private ellipsoids = new Float64Array(INITIAL_ELLIPSOIDS * ELLIPSOID_WORDS);
+    private ellipsoids = new Float64Array(INITIAL_ELLIPSOIDS * ELLIPSOID_FIELDS);
     private count = 0;
 
     /** Opens a tunnel, which {@link end} closes after its branches. */
@@ -189,12 +188,8 @@ export class CarvePlanRecorder {
         verticalRadius: number,
         remaining: number
     ): void {
-        const at = this.count * ELLIPSOID_WORDS;
-        if (at === this.ellipsoids.length) {
-            const grown = new Float64Array(at * 2);
-            grown.set(this.ellipsoids);
-            this.ellipsoids = grown;
-        }
+        const at = this.count * ELLIPSOID_FIELDS;
+        this.reserve(at + ELLIPSOID_FIELDS);
         const ellipsoids = this.ellipsoids;
         ellipsoids[at] = x;
         ellipsoids[at + 1] = y;
@@ -203,6 +198,23 @@ export class CarvePlanRecorder {
         ellipsoids[at + 4] = verticalRadius;
         ellipsoids[at + 5] = remaining;
         tunnel.end = ++this.count;
+    }
+
+    /** Adds a run of ellipsoids to the tunnel opened last, {@link ELLIPSOID_FIELDS} doubles each. */
+    public append(tunnel: PlannedTunnel, ellipsoids: Float64Array): void {
+        const at = this.count * ELLIPSOID_FIELDS;
+        this.reserve(at + ellipsoids.length);
+        this.ellipsoids.set(ellipsoids, at);
+        this.count += ellipsoids.length / ELLIPSOID_FIELDS;
+        tunnel.end = this.count;
+    }
+
+    /** Makes the buffer at least `length` doubles long, and at least doubles it when it has to grow. */
+    private reserve(length: number): void {
+        if (length <= this.ellipsoids.length) return;
+        const grown = new Float64Array(Math.max(length, this.ellipsoids.length * 2));
+        grown.set(this.ellipsoids);
+        this.ellipsoids = grown;
     }
 
     /** Closes a tunnel, whose branches are the tunnels opened since. */
@@ -217,6 +229,6 @@ export class CarvePlanRecorder {
      *   tunnel's floor level, as a cave's do.
      */
     public finish(widths?: CanyonWidths): CarvePlan {
-        return new CarvePlan(this.ellipsoids.slice(0, this.count * ELLIPSOID_WORDS), this.tunnels, widths);
+        return new CarvePlan(this.ellipsoids.slice(0, this.count * ELLIPSOID_FIELDS), this.tunnels, widths);
     }
 }

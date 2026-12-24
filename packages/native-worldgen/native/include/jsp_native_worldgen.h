@@ -399,4 +399,42 @@ JWG_EXPORT int32_t jwg_surface_chunk(
     int32_t *handed
 );
 
+/* The entries of Java's sine table, a full turn. */
+#define JWG_SINE_STEPS 65536
+/* The doubles of one ellipsoid a tunnel opens: its center's x, y and z, its horizontal and vertical
+   radius, and the steps the tunnel has left. */
+#define JWG_ELLIPSOID_FIELDS 6
+/* The doubles of one tunnel: its thickness, and the number of ellipsoids up to the end of its own. */
+#define JWG_TUNNEL_FIELDS 2
+/* A tunnel splits into two branches at most once. */
+#define JWG_MAX_TUNNELS 3
+
+/*
+ * Walks one tunnel of a cave and the branches it splits into, for any chunk it may reach. seed is
+ * the low 48 bits of its random's seed, distance how many steps it takes, y_scale how tall it is for
+ * its width up to where it splits, sines Java's sine table, and rounds 1 for 26.4's lookups in it, 0
+ * for 26.3's.
+ *
+ * Writes the ellipsoids in the order Java carves them, at most two for each step, and a record for
+ * the tunnel and then each branch into tunnels. Returns how many tunnels it wrote, 0 for a distance
+ * below 2, which Java cannot draw a splitting step from.
+ */
+JWG_EXPORT int32_t jwg_tunnel_walk(
+    double seed,
+    double x,
+    double y,
+    double z,
+    double horizontal_multiplier,
+    double vertical_multiplier,
+    double thickness,
+    double horizontal_rotation,
+    double vertical_rotation,
+    int32_t distance,
+    double y_scale,
+    const float *sines,
+    int32_t rounds,
+    double *ellipsoids,
+    double *tunnels
+);
+
 #endif

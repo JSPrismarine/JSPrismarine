@@ -48,8 +48,13 @@ export class MthTrig {
     /** @internal Read one of the releases' two from {@link mthTrig}. */
     public constructor(
         /** Whether this is 26.4's lookup, which {@link SINCE_ROUNDED_MTH_TRIG} describes. */
-        private readonly rounds: boolean
+        public readonly rounds: boolean
     ) {}
+
+    /** The table {@link sin} and {@link cos} read, for native code that does the same lookups. Do not write to it. */
+    public get table(): Float32Array {
+        return this.entries ?? this.build();
+    }
 
     /**
      * Java's `Mth.sin`: a table lookup, not `Math.sin`.

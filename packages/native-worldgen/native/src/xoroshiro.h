@@ -58,15 +58,4 @@ static inline double xoroshiro_next_float(Xoroshiro *r) {
     return (double)(float)((double)(uint32_t)(xoroshiro_next(r) >> 40) * 5.9604644775390625e-8);
 }
 
-/*
- * LegacyRandomSource.nextFloat of LegacyPositionalRandomFactory.at: java.util.Random seeded with a
- * position's hash xored into the factory's seed, then one 24-bit draw.
- */
-static inline double legacy_first_float(uint64_t factory_seed, int32_t x, int32_t y, int32_t z) {
-    const uint64_t mask = (1ull << 48) - 1;
-    uint64_t seed = ((position_seed(x, y, z) ^ factory_seed) ^ 0x5DEECE66Dull) & mask;
-    seed = (seed * 0x5DEECE66Dull + 0xBull) & mask;
-    return (double)(float)((double)(uint32_t)(seed >> 24) * 5.9604644775390625e-8);
-}
-
 #endif

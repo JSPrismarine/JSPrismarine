@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "jsp_native_worldgen.h"
+#include "legacy_random.h"
 #include "xoroshiro.h"
 
 /* MaterialRuleProgram's opcodes. */
@@ -186,8 +187,10 @@ static int gradient_holds(const Frame *f, const double *v, int32_t *low) {
     /* math.ts's map(y, trueAtAndBelow, falseAtAndAbove, 1, 0). */
     const double probability = 1 + ((f->y - true_y) / (false_y - true_y)) * (0 - 1);
     const uint64_t first = ((uint64_t)(uint32_t)v[3] << 32) | (uint32_t)v[4];
-    if ((int32_t)v[0] == JWG_SURFACE_VERTICAL_GRADIENT_LEGACY)
-        return legacy_first_float(first, f->x, f->y, f->z) < probability;
+    if ((int32_t)v[0] == JWG_SURFACE_VERTICAL_GRADIENT_LEGACY) {
+        LegacyRandom legacy = legacy_random(position_seed(f->x, f->y, f->z) ^ first);
+        return legacy_next_float(&legacy) < probability;
+    }
     const uint64_t second = ((uint64_t)(uint32_t)v[5] << 32) | (uint32_t)v[6];
     Xoroshiro r = xoroshiro_at(first, second, f->x, f->y, f->z);
     return xoroshiro_next_float(&r) < probability;

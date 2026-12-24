@@ -20,6 +20,7 @@ import {
 import type { MthTrig } from '@jsprismarine/math/javaMth';
 import { mthTrig, ROUNDING_MTH_TRIG, TRUNCATING_MTH_TRIG } from '@jsprismarine/math/javaMth';
 import { randomBetween } from './trig';
+import { recordTunnel } from './tunnel';
 import { asObject, number } from '../json';
 import { WorldgenErrors } from '@jsprismarine/errors/worldgen';
 
@@ -208,105 +209,6 @@ const recordPlans = (
         return recordCarver(config, context, random, sourceChunkX, sourceChunkZ);
     });
 
-const createTunnel = (
-    config: CaveCarverConfig,
-    tunnelSeed: bigint,
-    startX: number,
-    startY: number,
-    startZ: number,
-    horizontalRadiusMultiplier: number,
-    verticalRadiusMultiplier: number,
-    thickness: number,
-    startHorizontalRotation: number,
-    startVerticalRotation: number,
-    step: number,
-    dist: number,
-    yScale: number,
-    floorLevel: number,
-    plan: CarvePlanRecorder
-): void => {
-    const tunnel = plan.begin(thickness, floorLevel);
-    const trig = trigOf(config);
-    const random = new LegacyRandomSource(tunnelSeed);
-    const splitPoint = random.nextIntBounded(Math.trunc(dist / 2)) + Math.trunc(dist / 4);
-    const steep = random.nextIntBounded(6) === 0;
-    let x = startX;
-    let y = startY;
-    let z = startZ;
-    let horizontalRotation = startHorizontalRotation;
-    let verticalRotation = startVerticalRotation;
-    let yRota = 0;
-    let xRota = 0;
-
-    for (let currentStep = step; currentStep < dist; currentStep++) {
-        const horizontalRadius = 1.5 + f32(trig.sin(f32(f32(f32(Math.PI) * currentStep) / dist)) * thickness);
-        const verticalRadius = horizontalRadius * yScale;
-        const cosX = trig.cos(verticalRotation);
-        x += f32(trig.cos(horizontalRotation) * cosX);
-        y += trig.sin(verticalRotation);
-        z += f32(trig.sin(horizontalRotation) * cosX);
-        verticalRotation = f32(verticalRotation * (steep ? f32(0.92) : f32(0.7)));
-        verticalRotation = f32(verticalRotation + f32(xRota * f32(0.1)));
-        horizontalRotation = f32(horizontalRotation + f32(yRota * f32(0.1)));
-        xRota = f32(xRota * f32(0.9));
-        yRota = f32(yRota * f32(0.75));
-        xRota = f32(xRota + f32(f32(f32(random.nextFloat() - random.nextFloat()) * random.nextFloat()) * 2));
-        yRota = f32(yRota + f32(f32(f32(random.nextFloat() - random.nextFloat()) * random.nextFloat()) * 4));
-
-        if (currentStep === splitPoint && thickness > 1) {
-            const halfPi = f32(Math.PI / 2);
-            createTunnel(
-                config,
-                random.nextLong(),
-                x,
-                y,
-                z,
-                horizontalRadiusMultiplier,
-                verticalRadiusMultiplier,
-                f32(f32(random.nextFloat() * f32(0.5)) + f32(0.5)),
-                f32(horizontalRotation - halfPi),
-                f32(verticalRotation / 3),
-                currentStep,
-                dist,
-                1,
-                floorLevel,
-                plan
-            );
-            createTunnel(
-                config,
-                random.nextLong(),
-                x,
-                y,
-                z,
-                horizontalRadiusMultiplier,
-                verticalRadiusMultiplier,
-                f32(f32(random.nextFloat() * f32(0.5)) + f32(0.5)),
-                f32(horizontalRotation + halfPi),
-                f32(verticalRotation / 3),
-                currentStep,
-                dist,
-                1,
-                floorLevel,
-                plan
-            );
-            plan.end(tunnel);
-            return;
-        }
-
-        if (random.nextIntBounded(4) === 0) continue;
-        plan.carve(
-            tunnel,
-            x,
-            y,
-            z,
-            horizontalRadius * horizontalRadiusMultiplier,
-            verticalRadius * verticalRadiusMultiplier,
-            dist - currentStep
-        );
-    }
-    plan.end(tunnel);
-};
-
 const recordCave = (
     config: CaveCarverConfig,
     context: WorldGenerationContext,
@@ -315,6 +217,7 @@ const recordCave = (
     sourceChunkZ: number,
     plan: CarvePlanRecorder
 ): void => {
+    const trig = trigOf(config);
     const caveCount = sampleInt(config.count, random);
     for (let cave = 0; cave < caveCount; cave++) {
         const x = sourceChunkX * 16 + random.nextIntBounded(16);
@@ -329,7 +232,7 @@ const recordCave = (
         if (random.nextIntBounded(4) === 0) {
             const yScale = sampleFloat(config.roomVerticalRadiusMultiplier, random);
             const roomThickness = f32(1 + f32(random.nextFloat() * 6));
-            const horizontalRadius = 1.5 + f32(trigOf(config).sin(f32(Math.PI / 2)) * roomThickness);
+            const horizontalRadius = 1.5 + f32(trig.sin(f32(Math.PI / 2)) * roomThickness);
             // Java carves a room without asking whether it reaches the target, as if its steps never ran out.
             const room = plan.begin(0, floorLevel);
             plan.carve(room, x + 1, y, z, horizontalRadius, horizontalRadius * yScale, Infinity);
@@ -345,9 +248,8 @@ const recordCave = (
                 thickness = f32(thickness * f32(f32(f32(random.nextFloat() * random.nextFloat()) * 3) + 1));
             }
             const distance = MAX_TUNNEL_DISTANCE - random.nextIntBounded(Math.trunc(MAX_TUNNEL_DISTANCE / 4));
-            createTunnel(
-                config,
-                random.nextLong(),
+            const start = {
+                seed: random.nextLong(),
                 x,
                 y,
                 z,
@@ -356,12 +258,11 @@ const recordCave = (
                 thickness,
                 horizontalRotation,
                 verticalRotation,
-                0,
                 distance,
-                startVerticalRadiusMultiplier,
-                floorLevel,
-                plan
-            );
+                yScale: startVerticalRadiusMultiplier,
+                floorLevel
+            };
+            recordTunnel(start, trig, plan);
         }
     }
 };
