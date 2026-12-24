@@ -4,13 +4,11 @@ import type { LegacyRandomSourceState, PositionalRandomFactory, RandomSource } f
 import { asLong, javaStringHashCode, positionalSeed } from './randomSupport';
 import { WorldgenErrors } from '@jsprismarine/errors/worldgen';
 
+/** The generator's 35-bit multiplier, and the parts of it each half of the state is multiplied by. */
 const MULTIPLIER = 25214903917n;
-const MULTIPLIER_LOW = 0xece66d;
-const MULTIPLIER_HIGH = 0x5de;
-const LOW_LANE_BITS = 24;
-const LOW_LANE_SIZE = 2 ** LOW_LANE_BITS;
-const LOW_LANE_MASK = LOW_LANE_SIZE - 1;
-const LOW_LANE_MASK_BIGINT = 0xffffffn;
+const MULTIPLIER_WORD = Number(BigInt.asIntN(32, MULTIPLIER));
+const MULTIPLIER_HIGH = Number(MULTIPLIER >> 16n);
+const MULTIPLIER_LOW = Number(MULTIPLIER & 0xffffn);
 const FLOAT_UNIT = f32(5.9604645e-8);
 const DOUBLE_UNIT = f32(1.110223e-16);
 
@@ -22,14 +20,16 @@ const DOUBLE_UNIT = f32(1.110223e-16);
  * `legacy_random_source: true`, and structure placement uses it in every dimension.
  */
 export class LegacyRandomSource implements RandomSource {
+    // The 48-bit state as its top 32 bits, signed, and its low 16. `next` takes its bits from the
+    // top word alone, and every step stays in 32-bit integers.
     private seedHigh: number;
     private seedLow: number;
     private readonly gaussianSource = new MarsagliaPolarGaussian(this);
 
     public constructor(seed: bigint) {
         const mixed = BigInt.asUintN(48, seed ^ MULTIPLIER);
-        this.seedHigh = Number(mixed >> 24n);
-        this.seedLow = Number(mixed & LOW_LANE_MASK_BIGINT);
+        this.seedHigh = Number(mixed >> 16n) | 0;
+        this.seedLow = Number(mixed & 0xffffn);
     }
 
     /** Returns the 48-bit LCG state and cached Gaussian value for replay. */
@@ -37,7 +37,7 @@ export class LegacyRandomSource implements RandomSource {
         return {
             version: 1,
             algorithm: 'legacy',
-            seed: this.seedHigh * LOW_LANE_SIZE + this.seedLow,
+            seed: (this.seedHigh >>> 0) * 0x10000 + this.seedLow,
             gaussian: this.gaussianSource.saveState()
         };
     }
@@ -63,25 +63,22 @@ export class LegacyRandomSource implements RandomSource {
 
         const gaussian = new MarsagliaPolarGaussian(this);
         gaussian.restoreState(state.gaussian);
-        this.seedHigh = Math.floor(state.seed / LOW_LANE_SIZE);
-        this.seedLow = state.seed & LOW_LANE_MASK;
+        this.seedHigh = Math.floor(state.seed / 0x10000) | 0;
+        this.seedLow = state.seed & 0xffff;
         this.gaussianSource.restoreState(gaussian.saveState());
     }
 
     /** Advances the state and returns the top `bits` bits, as Java's `next(int)` does. */
     public next(bits: number): number {
-        const previousLow = this.seedLow;
-        // A 24-by-24 product and the two cross products stay exact as doubles; masking retains
-        // precisely the 48 bits Java's long multiplication keeps.
-        const lowProduct = previousLow * MULTIPLIER_LOW + 11;
-        this.seedLow = lowProduct & LOW_LANE_MASK;
-        this.seedHigh =
-            (this.seedHigh * MULTIPLIER_LOW + previousLow * MULTIPLIER_HIGH + Math.floor(lowProduct / LOW_LANE_SIZE)) &
-            LOW_LANE_MASK;
-        if (bits <= LOW_LANE_BITS) return this.seedHigh >>> (LOW_LANE_BITS - bits);
-
-        const value = Math.floor(this.seedHigh * 2 ** (bits - LOW_LANE_BITS) + this.seedLow / 2 ** (48 - bits));
-        return bits === 32 ? value | 0 : value;
+        const low = this.seedLow;
+        const lowProduct = (Math.imul(low, MULTIPLIER_LOW) + 11) | 0;
+        // What the products carry past the state's 48 bits is past these 32 bits too.
+        const high =
+            (Math.imul(this.seedHigh, MULTIPLIER_WORD) + Math.imul(low, MULTIPLIER_HIGH) + (lowProduct >>> 16)) | 0;
+        this.seedHigh = high;
+        this.seedLow = lowProduct & 0xffff;
+        // Two shifts, since one by 32 for no bits at all would shift by nothing.
+        return bits === 32 ? high : (high >>> 1) >>> (31 - bits);
     }
 
     /** @inheritDoc */
@@ -93,7 +90,7 @@ export class LegacyRandomSource implements RandomSource {
     public nextIntBounded(bound: number): number {
         if (bound <= 0) throw new WorldgenErrors.BoundMustBePositive();
         if ((bound & (bound - 1)) === 0) {
-            return this.next(31) >>> (31 - Math.log2(bound));
+            return this.next(31) >>> Math.clz32(bound);
         }
 
         let sample: number;
