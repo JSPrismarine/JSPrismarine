@@ -95,6 +95,40 @@ describe('Allocation behavior', () => {
         expect(presized.bytes).toBe(3072);
     });
 
+    it('reserveMore() makes room once for what follows, whatever the stream holds already', () => {
+        const s = new BinaryStream();
+        s.writeVarString('header');
+
+        const { calls, bytes } = countAllocations(() => {
+            s.reserveMore(3072);
+            for (let i = 0; i < 3072; i++) s.writeByte(i & 0xff);
+        });
+
+        expect(calls).toBe(1);
+        expect(bytes).toBe(3072 + 7);
+        s.setReadBuffer(s.getWriteBuffer());
+        expect(s.readVarString()).toBe('header');
+        expect(s.read(3)).toEqual(Buffer.from([0, 1, 2]));
+    });
+
+    it('reserveMore() allocates nothing when the bytes already fit', () => {
+        const s = new BinaryStream(undefined, 0, 64);
+        s.writeIntLE(1);
+
+        expect(countAllocations(() => s.reserveMore(60)).calls).toBe(0);
+    });
+
+    it('reserveMore() still doubles the buffer when it is called for every piece of a payload', () => {
+        const piece = Buffer.alloc(1024, 7);
+        const { calls } = countAllocations(() => {
+            const s = new BinaryStream();
+            for (let i = 0; i < 64; i++) s.reserveMore(piece.byteLength).write(piece);
+        });
+
+        // 1 KiB -> 2 KiB -> ... -> 64 KiB
+        expect(calls).toBe(7);
+    });
+
     it('encoding one packet on a fresh stream costs exactly one allocation', () => {
         const { calls, bytes } = countAllocations(() => {
             const s = new BinaryStream();

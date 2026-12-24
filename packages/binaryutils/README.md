@@ -120,6 +120,7 @@ const result = stream.getWriteBuffer();
 
 - `new BinaryStream(buffer?, offset?, initialCapacity?)` - Pre-size the write buffer
 - `reserve(capacity)` - Grow the write buffer up front, skipping the growth ladder
+- `reserveMore(bytes)` - The same, for `bytes` more than the stream already holds
 - `resetWrite()` - Rewind the write cursor, keeping the allocated capacity
 - `copyOut()` - Encoded bytes as an exactly-sized standalone `Buffer`
 - `copyInto(target, offset?)` - Copy into a caller-owned buffer, returns the new offset
