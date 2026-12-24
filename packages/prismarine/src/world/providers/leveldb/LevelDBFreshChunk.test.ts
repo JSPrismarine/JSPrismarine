@@ -34,7 +34,7 @@ afterEach(() => {
 const stone = BlockRuntimeIds.getByName('minecraft:stone');
 
 /** A provider over a fresh folder, with the pieces of the server and world it reads. */
-const openProvider = async (): Promise<LevelDB> => {
+const openProvider = async (actors: World['actors'] = () => [].values()): Promise<LevelDB> => {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'jsp-fresh-chunk-'));
     directories.push(folder);
     const logger = stub<Logger>({
@@ -51,7 +51,7 @@ const openProvider = async (): Promise<LevelDB> => {
             getName: () => 'fresh',
             getSeed: () => 1234n,
             getDimension: () => Dimensions.Overworld,
-            actors: () => [].values(),
+            actors,
             getServer: () => server
         })
     );
@@ -124,6 +124,20 @@ describe('a fresh chunk written on its own', () => {
         );
         expect(has(encodePendingEntityKey(0, 0, 0))).toBe(true);
         expect(has(encodeDigestKey(0, 0, 0))).toBe(false);
+    });
+
+    it('leaves the world’s entities alone, however many there are', async () => {
+        let walks = 0;
+        const provider = await openProvider(() => {
+            walks++;
+            return [].values();
+        });
+        const before = walks;
+
+        provider.writeFreshChunk(generated(), [CRYSTAL]);
+
+        expect(walks).toBe(before);
+        await provider.disable();
     });
 
     it('reads back with its mobs to create as a generated chunk’s are, beam target and all', async () => {
