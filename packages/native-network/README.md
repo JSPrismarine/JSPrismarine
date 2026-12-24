@@ -91,6 +91,21 @@ then, every CI job that installs the repository builds the library for its own r
 request that changes the native sources runs its tests without publishing anything. Publishing to
 npm refuses to run while the manifest does not match the sources.
 
+## The libdatachannel patches
+
+`libdatachannel-round-trip-time.patch` adds `rtcGetRoundTripTime`, the round trip time SCTP measures
+for a peer connection.
+
+`libdatachannel-fewer-wakeups.patch` takes wakeups out of libdatachannel's worker threads. Peers see
+no difference:
+
+- A task is announced after the pool's lock is released. A worker woken while the lock was still held
+  blocked on it at once and had to be woken again.
+- An SCTP upcall schedules a flush only when a message waits for room. The socket is writable at
+  almost every upcall, so each datagram received used to schedule a flush with nothing to send. A
+  message that has to wait schedules a flush itself if room was made in the meantime, because the
+  upcall for that room found nothing waiting.
+
 ## The libjuice patches
 
 `libjuice-mux-hooks.patch` adds two functions to libjuice's mux mode, and nothing else:

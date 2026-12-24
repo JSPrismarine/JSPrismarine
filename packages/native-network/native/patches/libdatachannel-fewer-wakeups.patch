@@ -1,0 +1,37 @@
+diff --git a/src/impl/sctptransport.cpp b/src/impl/sctptransport.cpp
+--- a/src/impl/sctptransport.cpp
++++ b/src/impl/sctptransport.cpp
+@@ -390,6 +390,11 @@
+ 
+ 	mSendQueue.push(message);
+ 	updateBufferedAmount(to_uint16(message->stream), ptrdiff_t(message_size_func(message)));
++
++	// If room was made since the send failed, its upcall found the queue empty
++	if (usrsctp_get_events(mSock) & SCTP_EVENT_WRITE)
++		enqueueFlush();
++
+ 	return false;
+ }
+ 
+@@ -752,7 +757,8 @@
+ 		if (events & SCTP_EVENT_READ)
+ 			enqueueRecv();
+ 
+-		if (events & SCTP_EVENT_WRITE)
++		// Most upcalls find the socket writable and no message waiting for room
++		if ((events & SCTP_EVENT_WRITE) && !mSendQueue.empty())
+ 			enqueueFlush();
+ 
+ 	} catch (const std::exception &e) {
+diff --git a/src/impl/threadpool.hpp b/src/impl/threadpool.hpp
+--- a/src/impl/threadpool.hpp
++++ b/src/impl/threadpool.hpp
+@@ -109,6 +109,8 @@
+ 	std::future<R> result = task->get_future();
+ 
+ 	mTasks.push({time, [task = std::move(task)]() { return (*task)(); }});
++	// Unlocked first, or the worker this wakes would block on the mutex at once
++	lock.unlock();
+ 	mTasksCondition.notify_one();
+ 	return result;
+ }
