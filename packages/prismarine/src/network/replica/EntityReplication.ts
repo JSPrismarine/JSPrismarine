@@ -29,7 +29,7 @@ import type { ServerContent } from '../../content/ServerContent';
 import { applyActorMetadataProjection, sameActorMetadataProjection } from '../../entity/data/actorMetadata';
 import type { ActorMetadataProjection } from '../../entity/data/actorMetadata';
 import { healthAttributesOf } from '../../entity/data/actorView';
-import type { EntityView, ShownHealth, ShownPose } from '../../entity/data/actorView';
+import type { EntityAppearance, ShownHealth, ShownPose } from '../../entity/data/actorView';
 import { ITEM_STATE_FIELD, itemStackOfState } from '../../entity/data/droppedItems';
 import { EXPERIENCE_ORB } from '../../entity/data/experienceOrbs';
 import { FIREWORKS_ROCKET, ROCKET_FIREWORKS, rocketAttachment, rocketState } from '../../entity/data/fireworkRockets';
@@ -58,6 +58,7 @@ import type PlayerSession from '../../player/PlayerSession';
 import { ridersShownTo } from '../../world/ShownActor';
 import type { EntityRef, HeldEntity, MembershipChange, PlayerIdOf, ShownKind } from './EntityReplica';
 import type { EntityReplica } from './EntityReplica';
+import { isAppearanceField } from './EntityReplica';
 import { equipmentPackets, firstSightPackets } from './firstSight';
 import type { SessionPresenter, ShownEntityState, ShownVillager } from '../../player/presenter/SessionPresenter';
 import { shownEntityStateOf } from '../../player/presenter/shownEntityState';
@@ -98,12 +99,29 @@ const POSE_FIELDS: ReadonlySet<string> = new Set([
     HEAD_YAW_FIELD
 ]);
 
-/** The fields no metadata, property or health of an entity reads, so a tick writing only these is not projected. */
+/** The fields beside the pose and the appearance that change something an entity's viewers are sent. */
+const SENT_FIELDS: ReadonlySet<string> = new Set([
+    'attribute:health',
+    'equipmentInventorySlots',
+    HAND_SLOT_FIELD,
+    'paddles',
+    'standTicks',
+    'dashing',
+    'vehicle'
+]);
+
+/** Whether a write to a field can change anything an entity's viewers are sent. */
+const isSentField = (field: string): boolean =>
+    POSE_FIELDS.has(field) || SENT_FIELDS.has(field) || isAppearanceField(field);
+
+/**
+ * The fields whose writes leave an entity's appearance as it was last sent even when something
+ * other than its own fields may have changed it ({@link EntityReplication.drifts}).
+ */
 const UNSHOWN_FIELDS: ReadonlySet<string> = new Set([
     ...POSE_FIELDS,
     'velocity',
     'statusEffectClock',
-    'condition:on_ground',
     'paddles',
     'dashing'
 ]);
@@ -135,6 +153,8 @@ type Shown = {
     readonly kind: ShownKind;
     /** The actor metadata as it was last sent, written over as it changes, as a client keeps it. */
     readonly metadata: Metadata;
+    /** Whether the content's entity types were replaced since its appearance was last projected. */
+    drifted: boolean;
     projection: ActorMetadataProjection;
     properties: SyncedProperties;
     pose: ShownPose;
@@ -230,7 +250,7 @@ export interface EntityReplicationPorts {
 
 /** What entity replication has done, by count, for reports and tests. */
 export type EntityReplicationCounts = {
-    /** Entities whose changes a flush looked at. */
+    /** Entities a flush visited: those a tick wrote something of that their viewers may be sent. */
     readonly visited: number;
     /** First-sight batches encoded, one for each entity, codec and compression group a flush showed it to. */
     readonly firstSightEncodes: number;
@@ -260,6 +280,9 @@ export class EntityReplication {
     private readonly unsentPoses = new Set<EntityId>();
     /** The entities {@link EntityReplication.requestPose} named since the last flush. */
     private readonly requestedPoses = new Set<EntityId>();
+    /** The entity types the last flush projected from, and which build of them it was. */
+    private types: ServerContent['entities']['registry'] | undefined;
+    private typesGeneration = 0;
 
     public constructor(
         public readonly replica: EntityReplica,
@@ -296,6 +319,7 @@ export class EntityReplication {
      * that left for {@link EntityReplication.flushDepartures}.
      */
     public flush(): Promise<void> {
+        this.noteTypes();
         // Departures a failed tick never sent go first, ahead of anything that enters again.
         const sends = [this.flushDepartures()];
         const memberships = this.memberships;
@@ -325,7 +349,9 @@ export class EntityReplication {
         for (const entity of this.requestedPoses) this.unsentPoses.add(entity);
         this.requestedPoses.clear();
 
-        const written = new Set([...fields.keys(), ...slots.keys()]);
+        const written = new Set<EntityId>();
+        for (const [entity, names] of fields) if (this.concernsViewers(entity, names)) written.add(entity);
+        for (const entity of slots.keys()) written.add(entity);
         // A holder that came or went changes the leash every entity it holds shows.
         if (memberships.length > 0) for (const entity of this.replica.leashed()) written.add(entity);
         const visits = [...written].flatMap((entity) => {
@@ -354,6 +380,34 @@ export class EntityReplication {
         this.flushedTick = this.tick;
         this.needingSync.clear();
         return allSent(sends);
+    }
+
+    /**
+     * Whether writes to an entity's fields can change anything its viewers are sent. Most ticks
+     * write only what no client is shown, such as a dropped stack's age or how far a mob has
+     * stepped, and such an entity is not visited.
+     */
+    private concernsViewers(entity: EntityId, fields: ReadonlySet<string>): boolean {
+        if (some(fields, isSentField) || this.unsentPoses.has(entity)) return true;
+        const known = this.shown.get(entity);
+        return known === undefined || (known.kind !== 'item' && this.drifts(entity, known));
+    }
+
+    /**
+     * Whether something other than an entity's own fields may have changed its appearance since it
+     * was last projected: its leash's holder, which comes and goes, or the content.
+     */
+    private drifts(entity: EntityId, known: Shown): boolean {
+        return known.drifted || this.replica.leashed().has(entity);
+    }
+
+    /** Marks every entity shown as drifted when the entity types were replaced since the last flush. */
+    private noteTypes(): void {
+        const { registry } = this.ports.content().entities;
+        if (registry === this.types && registry.generation === this.typesGeneration) return;
+        this.types = registry;
+        this.typesGeneration = registry.generation;
+        for (const shown of this.shown.values()) shown.drifted = true;
     }
 
     /**
@@ -416,10 +470,8 @@ export class EntityReplication {
             }
             if (!this.syncDue(known, this.needingSync.has(entity))) continue;
             this.unsentPoses.delete(entity);
-            const view = this.replica.view(held, this.playerIdOf);
-            if (view === undefined) continue;
             const player = known.kind === 'player' ? this.replica.player(held) : undefined;
-            this.showPose(entity, known, view, player, NONE);
+            this.showPose(entity, held, known, player, NONE);
         }
     }
 
@@ -528,8 +580,6 @@ export class EntityReplication {
             if (shown !== undefined) this.shown.set(entity, shown);
             return undefined;
         }
-        const view = this.replica.view(held, this.playerIdOf);
-        if (view === undefined) return undefined;
         const player = known.kind === 'player' ? this.replica.player(held) : undefined;
 
         if (known.kind !== 'item' && this.equipmentWritten(held, fields, slots, player)) {
@@ -562,9 +612,16 @@ export class EntityReplication {
         if (
             known.kind === 'item'
                 ? fields.has('fireTicks')
-                : leashOnly || some(fields, (field) => !UNSHOWN_FIELDS.has(field))
+                : leashOnly ||
+                  some(fields, isAppearanceField) ||
+                  (this.drifts(entity, known) && some(fields, (field) => !UNSHOWN_FIELDS.has(field)))
         ) {
-            metadataSent = this.showMetadata(known, view, player);
+            metadataSent = this.showMetadata(
+                held.identifier,
+                known,
+                this.replica.appearance(held, this.playerIdOf),
+                player
+            );
             if (metadataSent) sends.push(this.sendMetadata(entity, known));
         }
         if (dataChanged && !metadataSent) {
@@ -581,13 +638,13 @@ export class EntityReplication {
             const forced = fields.has('teleports') || this.needingSync.has(entity) || metadataSent;
             if (this.syncDue(known, forced)) {
                 this.unsentPoses.delete(entity);
-                this.showPose(entity, known, view, player, fields);
+                this.showPose(entity, held, known, player, fields);
             } else this.unsentPoses.add(entity);
         }
         if (fields.has('vehicle')) this.showRiding(entity, known, sends);
 
         if (held.identifier === PLAYER_IDENTIFIER || known.kind === 'item' || !fields.has('attribute:health')) return;
-        const health = view.health;
+        const health = this.replica.health(held);
         if (health === undefined || sameHealth(known.health, health)) return;
         known.health = health;
         return () =>
@@ -645,20 +702,26 @@ export class EntityReplication {
     }
 
     /** Writes a changed projection and a player's own state into the shown metadata. @returns Whether to send it. */
-    private showMetadata(shown: Shown, view: EntityView, player: ShownPlayerState | undefined): boolean {
+    private showMetadata(
+        identifier: string,
+        shown: Shown,
+        appearance: EntityAppearance,
+        player: ShownPlayerState | undefined
+    ): boolean {
         let changed = false;
-        const projection = shown.kind === 'item' ? itemProjectionOf(view.metadata) : view.metadata;
+        shown.drifted = false;
+        const projection = shown.kind === 'item' ? itemProjectionOf(appearance.metadata) : appearance.metadata;
         if (!sameActorMetadataProjection(shown.projection, projection)) {
             // The type's box under the projection, which a sleeper's box overrides while it lies
             // in bed and gives back when it gets up.
-            const { width, height } = boxOf(this.ports.content().entities.registry, view.identifier);
+            const { width, height } = boxOf(this.ports.content().entities.registry, identifier);
             shown.metadata.setBoundingBox(width, height);
             applyActorMetadataProjection(shown, projection);
             shown.projection = projection;
             changed = true;
         }
         // Its profession, biome and level each change the projection too, so this goes out with it.
-        shown.villager = view.villager;
+        shown.villager = appearance.villager;
         if (player !== undefined) {
             const { metadata } = shown;
             const canFly = mayFlyIn(player.gamemode);
@@ -679,8 +742,8 @@ export class EntityReplication {
                 changed = true;
             }
         }
-        if (!sameSyncedProperties(shown.properties, view.properties)) {
-            shown.properties = view.properties;
+        if (!sameSyncedProperties(shown.properties, appearance.properties)) {
+            shown.properties = appearance.properties;
             changed = true;
         }
         return changed;
@@ -712,12 +775,14 @@ export class EntityReplication {
     /** Queues a move when the entity stands or faces anywhere new since the last one sent. */
     private showPose(
         entity: EntityId,
+        held: HeldEntity,
         shown: Shown,
-        view: EntityView,
         player: ShownPlayerState | undefined,
         fields: ReadonlySet<string>
     ): void {
-        const pose = view.pose;
+        const { identifier } = held;
+        const pose = this.replica.pose(held);
+        const onGround = this.replica.onGround(held);
         const last = shown.pose;
         const dx = last.x - pose.x;
         const dy = last.y - pose.y;
@@ -733,14 +798,14 @@ export class EntityReplication {
             (before !== undefined && after !== undefined && rotationByteOf(before) === rotationByteOf(after));
         const still =
             stayed &&
-            shown.onGround === view.onGround &&
-            sameAngle(bedrockYawOf(view.identifier, last.yaw), bedrockYawOf(view.identifier, pose.yaw)) &&
+            shown.onGround === onGround &&
+            sameAngle(bedrockYawOf(identifier, last.yaw), bedrockYawOf(identifier, pose.yaw)) &&
             sameAngle(last.headYaw, pose.headYaw) &&
             sameAngle(last.pitch, pose.pitch) &&
             sameAngle(shown.headYaw, player?.headYaw);
         if (still) return;
         shown.pose = pose;
-        shown.onGround = view.onGround;
+        shown.onGround = onGround;
         shown.headYaw = player?.headYaw;
 
         const packet = new MoveActorAbsolutePacket();
@@ -750,11 +815,11 @@ export class EntityReplication {
                 ? new Vector3(pose.x, pose.y, pose.z)
                 : new Vector3(pose.x, pose.y + EYE_HEIGHT, pose.z);
         packet.pitch = pose.pitch;
-        packet.yaw = bedrockYawOf(view.identifier, pose.yaw);
+        packet.yaw = bedrockYawOf(identifier, pose.yaw);
         packet.headYaw = player?.headYaw ?? pose.headYaw;
         // A dropped stack is never said to be on the ground: the client draws its landing itself.
         packet.flags =
-            (shown.kind !== 'item' && view.onGround ? MoveActorAbsolutePacket.FLAG_ON_GROUND : 0) |
+            (shown.kind !== 'item' && onGround ? MoveActorAbsolutePacket.FLAG_ON_GROUND : 0) |
             (fields.has('teleports') ? MoveActorAbsolutePacket.FLAG_TELEPORT : 0);
         this.ports.queueMove(packet);
     }
@@ -826,26 +891,27 @@ export class EntityReplication {
     /** What an entity's viewers are sent when they first see it, built from the replica. */
     private firstShown(held: HeldEntity): Shown | undefined {
         const kind = this.replica.kindOf(held);
-        const view = this.replica.view(held, this.playerIdOf);
-        if (kind === undefined || view === undefined) return undefined;
+        if (kind === undefined) return undefined;
+        const appearance = this.replica.appearance(held, this.playerIdOf);
         const player = kind === 'player' ? this.replica.player(held) : undefined;
 
         const metadata = new Metadata();
         const { width, height } = boxOf(this.ports.content().entities.registry, held.identifier);
         metadata.setBoundingBox(width, height);
-        const projection = kind === 'item' ? itemProjectionOf(view.metadata) : view.metadata;
+        const projection = kind === 'item' ? itemProjectionOf(appearance.metadata) : appearance.metadata;
         const shown: Shown = {
             kind,
             metadata,
+            drifted: false,
             projection,
-            properties: view.properties,
-            pose: view.pose,
-            onGround: view.onGround,
+            properties: appearance.properties,
+            pose: this.replica.pose(held),
+            onGround: this.replica.onGround(held),
             headYaw: player?.headYaw,
-            health: view.health,
+            health: this.replica.health(held),
             equipment: kind === 'item' ? {} : this.equipmentOf(held, player),
             breath: undefined,
-            villager: view.villager,
+            villager: appearance.villager,
             vehicle: this.replica.vehicleOf(held),
             paddles: this.paddlesOf(held),
             shownSince: this.tick,
@@ -853,7 +919,7 @@ export class EntityReplication {
             stance: this.stanceOf(held)
         };
         applyActorMetadataProjection(shown, projection);
-        if (player !== undefined) this.showMetadata(shown, view, player);
+        if (player !== undefined) this.showMetadata(held.identifier, shown, appearance, player);
         return shown;
     }
 
@@ -874,9 +940,8 @@ export class EntityReplication {
 
     /** One entity as tracking reads it, showing what `shown` holds of it, or its state now. */
     private sightOf(entity: EntityId, held: HeldEntity, shown: Shown | undefined): ShownEntity {
-        const view = this.replica.view(held, this.playerIdOf);
         const kind = shown?.kind ?? this.replica.kindOf(held);
-        const pose = view?.pose ?? { x: 0, y: 0, z: 0 };
+        const pose = this.replica.pose(held);
         const position: Point3 =
             kind === 'player' ? new Vector3(pose.x, pose.y + EYE_HEIGHT, pose.z) : new Vector3(pose.x, pose.y, pose.z);
         const range = this.trackingRange(entity, held.identifier);
@@ -892,7 +957,6 @@ export class EntityReplication {
                 };
             },
             describe: () => {
-                if (view === undefined) return undefined;
                 const identity = kind === 'player' ? this.ports.identityOf(entity) : undefined;
                 const gamemode = identity === undefined ? undefined : this.replica.player(held)?.gamemode;
                 const known = shown ?? this.shown.get(entity);
@@ -914,12 +978,12 @@ export class EntityReplication {
                     ...(firework === undefined ? {} : { firework }),
                     ...(facing === undefined ? {} : { facing }),
                     ...(paintingVariant === undefined ? {} : { paintingVariant }),
-                    feet: { x: view.pose.x, y: view.pose.y, z: view.pose.z },
+                    feet: { x: pose.x, y: pose.y, z: pose.z },
                     equipment: shownEquipmentOf(equipment),
                     ...(known === undefined ? {} : { state: shownStateOf(known) }),
-                    yaw: view.pose.yaw,
-                    pitch: view.pose.pitch,
-                    headYaw: view.pose.headYaw,
+                    yaw: pose.yaw,
+                    pitch: pose.pitch,
+                    headYaw: pose.headYaw,
                     ...(identity === undefined
                         ? {}
                         : {
@@ -937,8 +1001,8 @@ export class EntityReplication {
             // throws here and the entity is not marked as shown.
             spawnTo: (session) => {
                 const known = shown ?? this.shown.get(entity) ?? this.firstShown(held);
-                if (known === undefined || view === undefined) return Promise.resolve();
-                const sight = this.firstSightBatch(entity, held, known, view, session);
+                if (known === undefined) return Promise.resolve();
+                const sight = this.firstSightBatch(entity, held, known, session);
                 if (sight === undefined) return Promise.resolve();
                 this.firstSights++;
                 const { batch, first } = sight;
@@ -956,7 +1020,6 @@ export class EntityReplication {
         entity: EntityId,
         held: HeldEntity,
         shown: Shown,
-        view: EntityView,
         session: PlayerSession
     ): FirstSightBatch | undefined {
         const connection = session.getConnection();
@@ -975,7 +1038,7 @@ export class EntityReplication {
         const cached = byCompression.get(key);
         if (cached !== undefined) return cached;
 
-        const sight = this.sightData(entity, held, shown, view);
+        const sight = this.sightData(entity, held, shown);
         if (sight === undefined) return undefined;
         const packets = firstSightPackets(sight, codec.context);
         const [first] = packets;
@@ -993,8 +1056,9 @@ export class EntityReplication {
         return encoded;
     }
 
-    private sightData(entity: EntityId, held: HeldEntity, shown: Shown, view: EntityView): FirstSight | undefined {
+    private sightData(entity: EntityId, held: HeldEntity, shown: Shown): FirstSight | undefined {
         const { metadata } = shown;
+        const view = this.replica.viewOf(held, this.playerIdOf);
         if (shown.kind === 'item') {
             const stack = itemStackOfState(this.replica.field(held, ITEM_STATE_FIELD));
             const item = stack === undefined ? null : restoredItem(stack, this.ports.content());

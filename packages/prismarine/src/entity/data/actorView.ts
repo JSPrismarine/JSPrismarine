@@ -83,6 +83,9 @@ export type EntityView = {
     readonly villager?: VillagerView;
 };
 
+/** The part of an {@link EntityView} its metadata packet carries, and the outfit a villager's metadata is drawn from. */
+export type EntityAppearance = Pick<EntityView, 'metadata' | 'properties' | 'villager'>;
+
 /**
  * The view of a live store entity.
  * @param leashHolderId - Runtime id of the entity holding its leash, when one is loaded.
