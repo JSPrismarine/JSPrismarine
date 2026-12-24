@@ -7,7 +7,8 @@ import { BlockStateSchema, BlockStateSchemas } from '../../block/state/BlockStat
 import { decodePersistentStorage, encodePersistentStorage } from '../providers/leveldb/PersistentBlockStorage';
 import { takesRandomTicks } from '../randomTickSections';
 import BlockStorage from './BlockStorage';
-import { packIndices, packStorage } from './paletteIndices';
+import { packIndices } from './paletteIndices';
+import { packStorage } from './packStorage.test-utils';
 import { fillPackedRandomTickMask, fillRandomTickMask } from './randomTickMask';
 
 const SECTION_BLOCKS = 4096;

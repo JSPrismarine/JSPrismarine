@@ -11,10 +11,16 @@
  */
 
 import type { PackedStorage } from '../../chunk/paletteIndices';
-import { isPackedStorage, packedStorageBuffers, packStorage } from '../../chunk/paletteIndices';
+import {
+    bitsForPaletteSize,
+    INDICES_PER_WORD,
+    isPackedStorage,
+    packedStorageBuffers
+} from '../../chunk/paletteIndices';
 
 /** Blocks in one 16 by 16 by 16 section. */
 export const BLOCKS_PER_SECTION = 4096;
+const SECTION_HEIGHT = 16;
 
 /** Layer 1's palette: air, then water. */
 const WATER_LAYER_PALETTE_SIZE = 2;
@@ -53,6 +59,94 @@ export interface BedrockSection {
     readonly water?: PackedStorage;
 }
 
+/** Marks a region slot no block of the section has named yet. */
+const UNSEEN = 0xffff;
+
+/**
+ * Packs a section's blocks, each as the palette index a table gives its region slot.
+ * @param indexOf - The palette index of each region slot the section holds.
+ * @param air - The palette index of the air above each column's top.
+ */
+const packSlots = (
+    { slots, columnTops, minY, height }: BedrockSectionsInput,
+    sectionMinY: number,
+    indexOf: Uint16Array,
+    air: number,
+    bitsPerBlock: number
+): Uint32Array<ArrayBuffer> => {
+    if (bitsPerBlock === 0) return new Uint32Array();
+    const perWord = INDICES_PER_WORD[bitsPerBlock]!;
+    const words = new Uint32Array(Math.ceil(BLOCKS_PER_SECTION / perWord));
+    const usedBits = perWord * bitsPerBlock;
+    let at = 0;
+    let word = 0;
+    let shift = 0;
+    for (let column = 0; column < 256; column++) {
+        const from = column * height + sectionMinY - minY;
+        const held = columnTops[column]! - sectionMinY + 1;
+        for (let y = 0; y < SECTION_HEIGHT; y++) {
+            word |= (y < held ? indexOf[slots[from + y]!]! : air) << shift;
+            shift += bitsPerBlock;
+            if (shift === usedBits) {
+                words[at++] = word;
+                word = 0;
+                shift = 0;
+            }
+        }
+    }
+    if (shift > 0) words[at] = word;
+    return words;
+};
+
+/** What a walk over one section's blocks finds out about one of its layers. */
+interface Layer {
+    /** The palette index of each region slot the section holds, air's 0. */
+    readonly indexOf: Uint16Array;
+    readonly paletteLength: number;
+    /** How many of the section's blocks are not air. */
+    readonly nonAir: number;
+    /** How many palette entries besides air the walk met before the first air, for a layer that holds air. */
+    readonly beforeAir: number;
+}
+
+/**
+ * Packs one layer in both of its forms. The network lists the entries in the order the blocks name
+ * them, which is the persistent order with air moved from the front to where it first appears, or
+ * left out where the section holds none.
+ */
+const packLayer = (input: BedrockSectionsInput, sectionMinY: number, layer: Layer): PackedStorage => {
+    const { indexOf, paletteLength, nonAir } = layer;
+    const bitsPerBlock = bitsForPaletteSize(paletteLength);
+    const words = packSlots(input, sectionMinY, indexOf, 0, bitsPerBlock);
+    const hasAir = nonAir < BLOCKS_PER_SECTION;
+    const beforeAir = hasAir ? layer.beforeAir : paletteLength - 1;
+
+    const order: number[] = [];
+    for (let index = 1; index <= beforeAir; index++) order.push(index);
+    if (hasAir) order.push(0);
+    for (let index = beforeAir + 1; index < paletteLength; index++) order.push(index);
+
+    // Two entries and no air is one block throughout; more entries are as many different blocks.
+    const uniformIndex = !hasAir && paletteLength === 2 ? 1 : null;
+    if (beforeAir === 0) return { bitsPerBlock, words, uniformIndex, nonAir, network: { bitsPerBlock, order, words } };
+
+    const networkIndexOf = new Uint16Array(indexOf.length);
+    for (let slot = 0; slot < indexOf.length; slot++) {
+        const index = indexOf[slot]!;
+        if (index === 0) networkIndexOf[slot] = beforeAir;
+        else networkIndexOf[slot] = index <= beforeAir ? index - 1 : index;
+    }
+    const networkBits = bitsForPaletteSize(order.length);
+    const networkWords = packSlots(input, sectionMinY, networkIndexOf, beforeAir, networkBits);
+    return {
+        bitsPerBlock,
+        words,
+        uniformIndex,
+        nonAir,
+        network: { bitsPerBlock: networkBits, order, words: networkWords }
+    };
+};
+
 /**
  * Builds every non-empty section.
  *
@@ -69,51 +163,64 @@ export const buildBedrockSections = (input: BedrockSectionsInput): BedrockSectio
     }
 
     const sections: BedrockSection[] = [];
-    const localSlots = new Int32Array(runtimeIds.length);
+    const waterOf = Uint16Array.from(waterSlots);
+    const indexOf = new Uint16Array(runtimeIds.length);
     for (let section = minY >> 4; section <= top >> 4; section++) {
-        const sectionMinY = section * 16;
-        const blocks = new Uint16Array(BLOCKS_PER_SECTION);
-        let waterBlocks: Uint16Array<ArrayBuffer> | undefined;
-        const sectionPalette = [air];
-        // Two lookups rather than one. The array answers for a slot already seen in this
-        // section, which is almost every block; the map is what keeps two region slots that
-        // translate to the same runtime id from taking two palette entries, the way
-        // `BlockStorage.setBlock` does.
-        const byRuntimeId = new Map<number, number>([[air, 0]]);
-        localSlots.fill(-1);
+        const sectionMinY = section * SECTION_HEIGHT;
+        const palette = [air];
+        indexOf.fill(UNSEEN);
+        let nonAir = 0;
+        let beforeAir = -1;
+        let waterlogged = 0;
+        let beforeDry = -1;
 
-        for (let localX = 0; localX < 16; localX++) {
-            for (let localZ = 0; localZ < 16; localZ++) {
-                const column = localX * 16 + localZ;
-                const columnBase = column * height - minY;
-                const target = (localX << 8) | (localZ << 4);
-                const columnTop = Math.min(columnTops[column]!, sectionMinY + 15);
-
-                for (let y = sectionMinY; y <= columnTop; y++) {
-                    const slot = slots[columnBase + y]!;
-                    let local = localSlots[slot]!;
-                    if (local < 0) {
+        // Blocks run up a column, so most repeat the slot below them, whose answers still hold.
+        let previous = -1;
+        let isBlock = 0;
+        let isWater = 0;
+        for (let column = 0; column < 256; column++) {
+            const from = column * height + sectionMinY - minY;
+            const held = Math.min(columnTops[column]! - sectionMinY + 1, SECTION_HEIGHT);
+            for (let cell = from; cell < from + held; cell++) {
+                const slot = slots[cell]!;
+                if (slot !== previous) {
+                    previous = slot;
+                    let index = indexOf[slot]!;
+                    if (index === UNSEEN) {
                         const runtimeId = runtimeIds[slot]!;
-                        local = byRuntimeId.get(runtimeId) ?? sectionPalette.push(runtimeId) - 1;
-                        byRuntimeId.set(runtimeId, local);
-                        localSlots[slot] = local;
+                        index = palette.indexOf(runtimeId);
+                        if (index === -1) index = palette.push(runtimeId) - 1;
+                        indexOf[slot] = index;
                     }
-
-                    blocks[target | (y & 0xf)] = local;
-                    if (waterSlots[slot] === 1) {
-                        waterBlocks ??= new Uint16Array(BLOCKS_PER_SECTION);
-                        waterBlocks[target | (y & 0xf)] = 1;
-                    }
+                    isBlock = index === 0 ? 0 : 1;
+                    isWater = waterOf[slot]!;
+                    if (index === 0 && beforeAir < 0) beforeAir = palette.length - 1;
+                    if (isWater === 0 && beforeDry < 0) beforeDry = waterlogged === 0 ? 0 : 1;
                 }
+                nonAir += isBlock;
+                waterlogged += isWater;
+            }
+            if (held < SECTION_HEIGHT) {
+                if (beforeAir < 0) beforeAir = palette.length - 1;
+                if (beforeDry < 0) beforeDry = waterlogged === 0 ? 0 : 1;
             }
         }
 
-        if (sectionPalette.length === 1) continue;
+        if (palette.length === 1) continue;
         sections.push({
             section,
-            blocks: packStorage(blocks, sectionPalette.length, 0),
-            palette: Int32Array.from(sectionPalette),
-            ...(waterBlocks === undefined ? {} : { water: packStorage(waterBlocks, WATER_LAYER_PALETTE_SIZE, 0) })
+            blocks: packLayer(input, sectionMinY, { indexOf, paletteLength: palette.length, nonAir, beforeAir }),
+            palette: Int32Array.from(palette),
+            ...(waterlogged === 0
+                ? {}
+                : {
+                      water: packLayer(input, sectionMinY, {
+                          indexOf: waterOf,
+                          paletteLength: WATER_LAYER_PALETTE_SIZE,
+                          nonAir: waterlogged,
+                          beforeAir: beforeDry
+                      })
+                  })
         });
     }
 

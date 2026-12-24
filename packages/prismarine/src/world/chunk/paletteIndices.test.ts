@@ -6,10 +6,10 @@ import {
     networkIndicesOf,
     packIndices,
     packPaletteIndices,
-    packStorage,
     paletteIndexAt,
     tallyIndices
 } from './paletteIndices';
+import { packStorage } from './packStorage.test-utils';
 
 /** Bedrock's packing written out block by block, for the word walks to be compared with. */
 const packPlainly = (indices: ArrayLike<number>, bitsPerBlock: number): Uint32Array => {
