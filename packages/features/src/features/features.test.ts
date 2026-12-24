@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { reportProgress } from '../../../../.test/reportProgress';
 import { ROUNDING_MTH_TRIG, SINCE_ROUNDED_MTH_TRIG } from '@jsprismarine/math/javaMth';
+import { LegacyRandomSource, NormalNoise } from '@jsprismarine/worldgen';
 
 import { WorldgenRandom } from '../placement/WorldgenRandom';
 import { blockState } from '../world/BlockState';
@@ -430,6 +431,55 @@ describe('geode', () => {
         };
         expect(spread('minecraft:smooth_basalt')).toBeGreaterThanOrEqual(spread('minecraft:calcite'));
         expect(spread('minecraft:calcite')).toBeGreaterThanOrEqual(spread('minecraft:amethyst_block'));
+    });
+
+    it('gives every block of its box the shell its points and the noise there make', () => {
+        const world = new TestFeatureWorld({ seed: 77n, blocks: oracle() });
+        world.fill({ x: -20, y: -20, z: -20 }, { x: 20, y: 40, z: 20 }, STONE);
+        // Every point falls five blocks out along each axis. The noise is strong enough to bend the
+        // shells, and the box is small enough to cut them.
+        const plain = {
+            ...amethystGeode,
+            crack: { generate_crack_chance: 0 },
+            outer_wall_distance: 5,
+            distribution_points: 3,
+            point_offset: 1,
+            use_alternate_layer0_chance: 0,
+            noise_multiplier: 0.2,
+            min_gen_offset: -6,
+            max_gen_offset: 9
+        };
+        const origin = { x: 1, y: 10, z: -2 };
+        expect(build(plain).place(world, new WorldgenRandom(2n), origin)).toBe(true);
+
+        const noise = new NormalNoise({
+            baseOctave: -4,
+            octaveCount: 1,
+            baseAmplitude: 1,
+            normalize: 'legacy',
+            amplitudeModifiers: [1]
+        }).create(new LegacyRandomSource(77n));
+        const shells = [
+            ['minecraft:air', 1.7, 0],
+            ['minecraft:amethyst_block', 2.2, 3 / 5],
+            ['minecraft:calcite', 3.2, 3 / 5],
+            ['minecraft:smooth_basalt', 4.2, 3 / 5]
+        ] as const;
+        const expected: Array<readonly [name: string, x: number, y: number, z: number]> = [];
+        for (let z = origin.z - 6; z <= origin.z + 9; z++) {
+            for (let y = origin.y - 6; y <= origin.y + 9; y++) {
+                for (let x = origin.x - 6; x <= origin.x + 9; x++) {
+                    const squared = (x - origin.x - 5) ** 2 + (y - origin.y - 5) ** 2 + (z - origin.z - 5) ** 2;
+                    const wrinkle = noise.get3(x, y, z) * 0.2;
+                    let sum = 0;
+                    for (let point = 0; point < 3; point++) sum += 1 / Math.sqrt(squared + 1) + wrinkle;
+                    const shell = shells.find(([, layer, adjustment]) => sum >= 1 / Math.sqrt(layer + adjustment));
+                    if (shell !== undefined) expected.push([shell[0], x, y, z]);
+                }
+            }
+        }
+        expect(world.writes.map(({ position: { x, y, z }, state }) => [state.name, x, y, z])).toEqual(expected);
+        expect(new Set(expected.map(([name]) => name)).size).toBe(4);
     });
 
     it('ticks the fluid beside its crack, as Java lets the water it opens onto flow in', () => {
