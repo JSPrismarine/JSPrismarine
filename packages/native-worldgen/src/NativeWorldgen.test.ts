@@ -7,7 +7,7 @@ import { NativeLibraryError } from '@jsprismarine/errors/native-library';
 import { NativeWorldgenErrors } from '@jsprismarine/errors/native-worldgen';
 
 import { NativeWorldgen } from './NativeWorldgen';
-import type { NativeNoiseLayer } from './NativeWorldgen';
+import type { NativeNoiseLayer, NativeNoiseStack } from './NativeWorldgen';
 import { nativeWorldgenAvailable } from './testing/library.test-utils';
 
 /** A layer with a shuffled permutation table, the same one for a given seed. */
@@ -106,6 +106,84 @@ describe.runIf(nativeWorldgenAvailable())('the native noise stack', () => {
 
         expect(Array.from(out)).toEqual(odd.map((value) => stack.get3(value, 0.5, value)));
         stack.destroy();
+    });
+
+    describe('where an octave comes closest to its bound', () => {
+        /** The gradients Perlin noise picks from, by a permutation value's low four bits. */
+        const gradients = [
+            [1, 1, 0],
+            [-1, 1, 0],
+            [1, -1, 0],
+            [-1, -1, 0],
+            [1, 0, 1],
+            [-1, 0, 1],
+            [1, 0, -1],
+            [-1, 0, -1],
+            [0, 1, 1],
+            [0, -1, 1],
+            [0, 1, -1],
+            [0, -1, -1]
+        ] as const;
+
+        /**
+         * A layer whose table gives each corner of the lattice cell at the origin the gradient that
+         * points furthest along `sign` at an offset of `x`, `y` and `z` into the cell.
+         */
+        const extreme = (sign: number, x: number, y: number, z: number, smearY: number): NativeNoiseLayer => {
+            const permutation = Array.from({ length: 256 }, () => 0);
+            // Table values that lead every corner to an entry of its own: x picks 10 or 20, then y, then z.
+            Object.assign(permutation, { 0: 10, 1: 20, 10: 30, 11: 40, 20: 50, 21: 60 });
+            for (const cornerX of [0, 1]) {
+                for (const cornerY of [0, 1]) {
+                    for (const cornerZ of [0, 1]) {
+                        const dots = gradients.map(
+                            ([gx, gy, gz]) => sign * (gx * (x - cornerX) + gy * (y - cornerY) + gz * (z - cornerZ))
+                        );
+                        const entry = 30 + cornerX * 20 + cornerY * 10 + cornerZ;
+                        permutation[entry] = dots.indexOf(Math.max(...dots));
+                    }
+                }
+            }
+            return { permutation, offsetX: 0, offsetY: 0, offsetZ: 0, frequency: 1, amplitude: 1, smearY };
+        };
+
+        /** `clamp(old_blended_noise + offset, min, max)`, whose blend takes both sides from one stack. */
+        const clampedNoise = (
+            stack: NativeNoiseStack,
+            even: NativeNoiseStack,
+            offset: number,
+            min: number,
+            max: number
+        ) =>
+            library.createProgram({
+                nodes: Int32Array.of(11, 1, 5, 6, 0, 0, 9, 2, 4, 0, 0, 0, 6, 0, 0, 1, 0, 0),
+                constants: Float64Array.of(1, 1, 1, 1, Math.fround(offset), min, max),
+                links: new Int32Array(),
+                stacks: [stack, even],
+                cacheSlots: 0
+            });
+
+        for (const [name, sign, reach, y, smearY, x] of [
+            ['a plain octave', 1, 1.036, 0.645, 0, 0.48],
+            ['a plain octave below zero', -1, 1.036, 0.645, 0, 0.48],
+            ['a smeared octave', 1, 1.53, 0.999, 0.999, 0.35],
+            ['a smeared octave below zero', -1, 1.53, 0.999, 0.999, 0.35]
+        ] as const) {
+            it(`clamps the true value of ${name}`, () => {
+                // Smearing snaps the y the corners see down to 0, and leaves the weights the true one.
+                const stack = library.createStack([extreme(sign, x, smearY === 0 ? y : 0, 0.5, smearY)]);
+                const even = library.createStack([]);
+                const value = stack.get3(x, y, 0.5);
+                // A limit the value only just passes: a bound under the value would answer the limit.
+                const limit = Math.fround(sign * (reach - 1));
+                const program = clampedNoise(stack, even, -sign, sign > 0 ? limit : -10, sign > 0 ? 10 : limit);
+
+                expect(sign * value).toBeGreaterThan(reach);
+                expect(program.eval(x, y, 0.5)).toBe(Math.fround(value - sign));
+                program.destroy();
+                for (const each of [stack, even]) each.destroy();
+            });
+        }
     });
 
     it('refuses a permutation table of the wrong size and a destroyed stack', () => {

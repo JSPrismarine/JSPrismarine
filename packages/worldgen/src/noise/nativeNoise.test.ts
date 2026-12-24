@@ -93,11 +93,14 @@ describe.runIf(available)('worldgen noise in the native library', () => {
     it("samples old blended noise's smeared stacks natively, with the same bits", () => {
         const library = nativeWorldgen();
         if (library === undefined) throw new TypeError('the suite runs only where the library loads');
-        // The three vanilla base_3d_noise shapes: overworld, nether and end.
+        // The three vanilla base_3d_noise shapes: overworld, nether and end. Then a smear scale that
+        // is infinite, which gives NaN, and one so small that its steps pass the int range.
         const shapes: BlendedNoiseParameters[] = [
             { xzScale: 0.25, yScale: 0.125, xzFactor: 80, yFactor: 160, smearScaleMultiplier: 8 },
             { xzScale: 0.25, yScale: 0.375, xzFactor: 80, yFactor: 60, smearScaleMultiplier: 8 },
-            { xzScale: 0.25, yScale: 0.25, xzFactor: 80, yFactor: 160, smearScaleMultiplier: 4 }
+            { xzScale: 0.25, yScale: 0.25, xzFactor: 80, yFactor: 160, smearScaleMultiplier: 4 },
+            { xzScale: 0.25, yScale: 0.125, xzFactor: 80, yFactor: 160, smearScaleMultiplier: 1e307 },
+            { xzScale: 0.25, yScale: 0.125, xzFactor: 80, yFactor: 160, smearScaleMultiplier: 1e-10 }
         ];
         const xyz = positions(500);
         const mismatches: string[] = [];
@@ -109,7 +112,8 @@ describe.runIf(available)('worldgen noise in the native library', () => {
             for (let index = 0; index < xyz.length; index += 3) {
                 // Terrain samples y inside the world's height, where smearing snaps the lattice.
                 const [x, y, z] = [xyz[index] ?? 0, ((xyz[index + 1] ?? 0) % 384) - 64, xyz[index + 2] ?? 0];
-                if (bitsOf(fast(x, y, z)) !== bitsOf(reference(x, y, z))) {
+                const [actual, expected] = [fast(x, y, z), reference(x, y, z)];
+                if (!Object.is(actual, expected) && bitsOf(actual) !== bitsOf(expected)) {
                     mismatches.push(`${JSON.stringify(shape)} at ${x},${y},${z}`);
                 }
             }
