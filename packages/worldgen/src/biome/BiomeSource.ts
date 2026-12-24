@@ -10,6 +10,12 @@ import { WorldgenErrors } from '@jsprismarine/errors/worldgen';
 export type BiomeResolver = (quartX: number, quartY: number, quartZ: number) => string;
 
 /**
+ * Writes the biomes of one column of cells into `out` from `at` on, the lowest cell first, each as
+ * an index into its source's {@link BiomeSource.possibleBiomes}.
+ */
+export type BiomeColumnResolver = (quartX: number, quartZ: number, out: Uint16Array, at: number) => void;
+
+/**
  * How many biome cells a memoized resolver remembers.
  *
  * A chunk spans 1536 cells and the surface pass reaches into its neighbors. A decorated chunk
@@ -101,6 +107,12 @@ export interface BiomeSource {
     possibleBiomes(): readonly string[];
     /** Binds the source to one world's climate functions. */
     resolver(sampler: ClimateSampler): BiomeResolver;
+    /**
+     * Binds the source to one world's climate functions and to columns of `cells` cells from
+     * `minQuartY` up, with the answers {@link BiomeSource.resolver} gives cell by cell. A source
+     * that resolves a column no faster than its cells leaves it out or answers undefined.
+     */
+    columnResolver?(sampler: ClimateSampler, minQuartY: number, cells: number): BiomeColumnResolver | undefined;
 }
 
 /** A biome source that answers with the same biome everywhere. */
@@ -208,6 +220,14 @@ export class MultiNoiseBiomeSource implements BiomeSource {
     /** @inheritDoc */
     public resolver(sampler: ClimateSampler): BiomeResolver {
         return (quartX, quartY, quartZ) => this.parameters.find(sampler.sample(quartX, quartY, quartZ));
+    }
+
+    /** @inheritDoc */
+    public columnResolver(sampler: ClimateSampler, minQuartY: number, cells: number): BiomeColumnResolver | undefined {
+        const climate = sampler.columns?.(minQuartY, cells);
+        if (climate === undefined) return undefined;
+        const parameters = this.parameters;
+        return (quartX, quartZ, out, at) => parameters.findColumn(climate(quartX, quartZ), out, at);
     }
 }
 

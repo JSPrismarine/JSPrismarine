@@ -76,6 +76,12 @@ export interface ClimateTargetPoint {
     readonly weirdness: number;
 }
 
+/** The climate of one column of biome cells, which differ in depth alone. */
+export interface ClimateColumn extends Omit<ClimateTargetPoint, 'depth'> {
+    /** The sampled depth of each cell, the lowest cell first. */
+    readonly depths: Float64Array;
+}
+
 /** Builds a quantized range from two unquantized floats. */
 export const climateSpan = (min: number, max: number): ClimateParameter => {
     if (min > max) throw new WorldgenErrors.ClimateMinAboveMax({ min, max });
@@ -118,14 +124,16 @@ export const climateMaximumBias = (dataVersion: number | undefined): number =>
     readsSince(dataVersion, SINCE_EXCLUSIVE_CLIMATE_MAXIMUM) ? 1 : 0;
 
 /**
- * How far a target value lies outside a range, or zero when it lies inside.
+ * How far a target value lies outside a range, or zero when it lies inside. A target that is not a
+ * number is zero away too, as in the native search, so it still finds a leaf.
  * @param maximumBias - {@link climateMaximumBias}'s answer for the target release.
  * @javaSource Climate$Parameter.distance
  */
 const parameterDistance = (min: number, max: number, target: number, maximumBias: number): number => {
     const above = target - max + maximumBias;
+    if (above > 0) return above;
     const below = min - target;
-    return above > 0 ? above : Math.max(below, 0);
+    return below > 0 ? below : 0;
 };
 
 const spanOf = (a: ClimateParameter, b: ClimateParameter | undefined): ClimateParameter =>
@@ -251,6 +259,12 @@ export interface ClimateParameterIndex<T> {
     readonly entries: readonly ClimateEntry<T>[];
     /** Returns the value of the nearest box, breaking exact ties by first tree order. */
     find(target: ClimateTargetPoint): T;
+    /**
+     * Finds the nearest box of every cell of a column, as {@link find} would one cell at a time.
+     * @param out - Takes one index into {@link distinctValues} per cell, the lowest cell first.
+     * @param at - Where in `out` the first cell goes.
+     */
+    findColumn(column: ClimateColumn, out: Uint16Array, at: number): void;
     /** Returns the value of the nearest box by scanning each source entry in order. */
     findBruteForce(target: ClimateTargetPoint): T;
     /** Returns unique entry values in first-occurrence order. */
@@ -583,6 +597,19 @@ const buildTree = <T>(children: TreeNode<T>[], childrenPerNode: number): TreeNod
     return new TreeSubtree(minBuckets.map((bucket) => buildTree([...bucket.children], childrenPerNode)));
 };
 
+/** Builds a tree over leaves that already lie in search order, grouping neighbors level by level. */
+const packTree = <T>(leaves: readonly TreeLeaf<T>[]): TreeNode<T> => {
+    let level: readonly TreeNode<T>[] = leaves;
+    do {
+        const parents: TreeNode<T>[] = [];
+        for (let first = 0; first < level.length; first += CLIMATE_CHILDREN_PER_NODE) {
+            parents.push(new TreeSubtree(level.slice(first, first + CLIMATE_CHILDREN_PER_NODE)));
+        }
+        level = parents;
+    } while (level.length > 1);
+    return level[0]!;
+};
+
 /** One biome and the climate box that claims it. */
 export interface ClimateEntry<T> {
     /** The box. */
@@ -655,6 +682,150 @@ class LeafSearch {
     }
 }
 
+/** How many depth ranges {@link ColumnSearch} takes; a table of more is searched a cell at a time. */
+const MAX_DEPTH_RANGES = 32;
+
+/**
+ * The largest coordinate whose squared distances add up exactly in a double, in any order. It
+ * stands for a sampled 1677, which no climate function comes near.
+ */
+const EXACT_COORDINATE = 2 ** 24;
+
+const isExact = (coordinate: number): boolean => Math.abs(coordinate) <= EXACT_COORDINATE;
+
+const isExactColumn = (column: ClimateColumn): boolean => {
+    const { depths } = column;
+    for (let cell = 0; cell < depths.length; cell++) if (!isExact(depths[cell]!)) return false;
+    return (
+        isExact(column.temperature) &&
+        isExact(column.humidity) &&
+        isExact(column.continentalness) &&
+        isExact(column.erosion) &&
+        isExact(column.weirdness)
+    );
+};
+
+/** The climate of a column's cell at one depth. */
+const targetAt = (column: ClimateColumn, depth: number): ClimateTargetPoint => ({
+    temperature: column.temperature,
+    humidity: column.humidity,
+    continentalness: column.continentalness,
+    erosion: column.erosion,
+    depth,
+    weirdness: column.weirdness
+});
+
+/** The boxes of a table that share one depth range, and the search that finds the nearest of them. */
+class DepthRange {
+    /** The nearest box's squared distance over every axis but depth, for the last column. */
+    public distance = 0;
+    /** That box's leaf rank in the whole table. */
+    public rank = 0;
+    private readonly tree: FlatClimateTree<number>;
+    private readonly search: LeafSearch;
+    private readonly maximumBias: number;
+
+    /** @param leaves - The boxes with their ranks, in rank order, so the range settles ties as the table does. */
+    public constructor(
+        public readonly depth: ClimateParameter,
+        leaves: readonly TreeLeaf<number>[],
+        options: ClimateIndexOptions
+    ) {
+        this.tree = flattenTree(packTree(leaves));
+        this.search = new LeafSearch(
+            this.tree,
+            createClimateSearchStack(this.tree.maxDepth),
+            this.tree.maxDepth,
+            options
+        );
+        this.maximumBias = climateMaximumBias(options.dataVersion);
+    }
+
+    /** Finds the box nearest a column, whichever of its cells asks. */
+    public settle(column: ClimateColumn): void {
+        const target = targetAt(column, this.depth.min);
+        const leaf = this.search.find(target);
+        // Every box of the range adds the same to the distance along depth, and it cancels here.
+        const alongDepth = parameterDistance(this.depth.min, this.depth.max, target.depth, this.maximumBias);
+        this.distance = climateNodeDistance(this.tree, leaf, target, this.maximumBias) - alongDepth * alongDepth;
+        this.rank = this.tree.values[this.tree.valueIndices[leaf]!]!;
+    }
+}
+
+/**
+ * One index's search for every cell of a column at once.
+ *
+ * The cells of a column differ in depth alone, and a table names few depth ranges: the vanilla
+ * overworld's 7595 boxes share four. Boxes of one range lie equally far from a target along depth,
+ * so which of them is nearest is the same for every cell. The search finds that box once for each
+ * range, and a cell then takes the nearest of those, or the first in tree order where two are
+ * equally near. That is the leaf {@link LeafSearch} finds for the cell.
+ */
+class ColumnSearch {
+    /** Empty where the table holds too many ranges or a box too far out to add up exactly. */
+    private readonly ranges: readonly DepthRange[];
+    private readonly maximumBias: number;
+
+    /**
+     * @param cells - The whole table's search.
+     * @param leafValues - What a lookup returns for each leaf rank.
+     */
+    public constructor(
+        private readonly tree: ClimateSearchArrays,
+        private readonly cells: LeafSearch,
+        private readonly leafValues: Uint32Array,
+        options: ClimateIndexOptions
+    ) {
+        this.maximumBias = climateMaximumBias(options.dataVersion);
+        const boxes = new Map<string, { readonly depth: ClimateParameter; readonly leaves: TreeLeaf<number>[] }>();
+        // Nodes are in pre-order, so the leaves come in rank order.
+        for (let node = 0; node < tree.valueIndices.length; node++) {
+            const rank = tree.valueIndices[node]!;
+            if (rank < 0) continue;
+            const point = pointFromFlat(tree.bounds, node * CLIMATE_PARAMETER_COUNT * 2);
+            const key = `${point.depth.min} ${point.depth.max}`;
+            let range = boxes.get(key);
+            if (range === undefined) boxes.set(key, (range = { depth: point.depth, leaves: [] }));
+            range.leaves.push(new TreeLeaf(point, rank));
+        }
+        const ranges: DepthRange[] = [];
+        if (boxes.size <= MAX_DEPTH_RANGES && tree.bounds.every(isExact)) {
+            for (const { depth, leaves } of boxes.values()) ranges.push(new DepthRange(depth, leaves, options));
+        }
+        this.ranges = ranges;
+    }
+
+    /** Writes the value of the leaf nearest each cell of a column, the lowest cell first. */
+    public find(column: ClimateColumn, out: Uint16Array, at: number): void {
+        const { ranges, leafValues, maximumBias } = this;
+        const { depths } = column;
+        if (ranges.length === 0 || !isExactColumn(column)) {
+            for (let cell = 0; cell < depths.length; cell++) {
+                const leaf = this.cells.find(targetAt(column, depths[cell]!));
+                out[at + cell] = leafValues[this.tree.valueIndices[leaf]!]!;
+            }
+            return;
+        }
+
+        for (const range of ranges) range.settle(column);
+        for (let cell = 0; cell < depths.length; cell++) {
+            const depth = depths[cell]!;
+            let nearest = Number.POSITIVE_INFINITY;
+            let nearestRank = 0;
+            for (let index = 0; index < ranges.length; index++) {
+                const range = ranges[index]!;
+                const alongDepth = parameterDistance(range.depth.min, range.depth.max, depth, maximumBias);
+                const distance = range.distance + alongDepth * alongDepth;
+                if (distance < nearest || (distance === nearest && range.rank < nearestRank)) {
+                    nearest = distance;
+                    nearestRank = range.rank;
+                }
+            }
+            out[at + cell] = leafValues[nearestRank]!;
+        }
+    }
+}
+
 /**
  * A list of climate boxes with the search tree Java builds over it.
  *
@@ -675,14 +846,14 @@ export class ClimateParameterList<T> implements ClimateParameterIndex<T> {
     /** The most nodes from the root through one leaf, which sizes a search stack. */
     private readonly maxDepth: number;
     private readonly search: LeafSearch;
-    /** The index's release, which {@link findBruteForce} measures with. */
-    private readonly dataVersion: number | undefined;
+    /** Built on the first {@link findColumn}, which a list that answers single targets never makes. */
+    private columns: ColumnSearch | undefined;
 
     public constructor(
         /** The boxes, in the order the data pack lists them. */
         public readonly entries: readonly ClimateEntry<T>[],
         childrenPerNode = CLIMATE_CHILDREN_PER_NODE,
-        options: ClimateIndexOptions = {}
+        private readonly options: ClimateIndexOptions = {}
     ) {
         if (entries.length === 0) throw new WorldgenErrors.EmptyClimateParameterList();
         const leaves = entries.map((entry) => new TreeLeaf(entry.point, entry.value));
@@ -690,7 +861,6 @@ export class ClimateParameterList<T> implements ClimateParameterIndex<T> {
         this.tree = tree;
         this.values = tree.values;
         this.maxDepth = tree.maxDepth;
-        this.dataVersion = options.dataVersion;
         // Searches are synchronous, so one instance-owned stack avoids allocating a frame per lookup.
         this.search = new LeafSearch(tree, createClimateSearchStack(tree.maxDepth), tree.maxDepth, options);
     }
@@ -703,14 +873,20 @@ export class ClimateParameterList<T> implements ClimateParameterIndex<T> {
         return this.values[valueIndex] as T;
     }
 
+    /** @inheritDoc */
+    public findColumn(column: ClimateColumn, out: Uint16Array, at: number): void {
+        this.columns ??= new ColumnSearch(this.tree, this.search, this.leafValueIndices(), this.options);
+        this.columns.find(column, out, at);
+    }
+
     /** Returns the value of the box nearest the target by scanning every box. */
     public findBruteForce(target: ClimateTargetPoint): T {
         const first = this.entries[0] as ClimateEntry<T>;
         let best = first.value;
-        let bestFitness = climateFitness(first.point, target, this.dataVersion);
+        let bestFitness = climateFitness(first.point, target, this.options.dataVersion);
         for (let index = 1; index < this.entries.length; index++) {
             const entry = this.entries[index] as ClimateEntry<T>;
-            const fitness = climateFitness(entry.point, target, this.dataVersion);
+            const fitness = climateFitness(entry.point, target, this.options.dataVersion);
             if (fitness < bestFitness) {
                 bestFitness = fitness;
                 best = entry.value;
@@ -722,6 +898,16 @@ export class ClimateParameterList<T> implements ClimateParameterIndex<T> {
     /** Returns unique entry values in first-occurrence order. */
     public distinctValues(): readonly T[] {
         return [...new Set(this.entries.map(({ value }) => value))];
+    }
+
+    /** The index into {@link distinctValues} of each leaf's value, by leaf rank. */
+    private leafValueIndices(): Uint32Array {
+        const valueIds = new Map(this.distinctValues().map((value, index) => [value, index]));
+        return Uint32Array.from(this.values, (value) => {
+            const valueIndex = valueIds.get(value);
+            if (valueIndex === undefined) throw new WorldgenErrors.ClimateTreeValueUnknown();
+            return valueIndex;
+        });
     }
 
     /**
@@ -738,13 +924,9 @@ export class ClimateParameterList<T> implements ClimateParameterIndex<T> {
 
         const entryCount = this.entries.length;
         const nodeCount = this.tree.valueIndices.length;
-        const distinctValues = [...new Set(this.entries.map(({ value }) => value))];
+        const distinctValues = this.distinctValues();
         const valueIds = new Map(distinctValues.map((value, index) => [value, index]));
-        const treeValueIndices = Uint32Array.from(this.values, (value) => {
-            const valueIndex = valueIds.get(value);
-            if (valueIndex === undefined) throw new WorldgenErrors.ClimateTreeValueUnknown();
-            return valueIndex;
-        });
+        const treeValueIndices = this.leafValueIndices();
         const entryValueIndices = Uint32Array.from(this.entries, ({ value }) => {
             const valueIndex = valueIds.get(value);
             if (valueIndex === undefined) throw new WorldgenErrors.ClimateEntryValueUnknown();
@@ -811,6 +993,8 @@ export class SharedClimateParameterList implements ClimateParameterIndex<string>
     private readonly search: LeafSearch;
     /** {@link climateMaximumBias}'s answer for the reader's release. */
     private readonly maximumBias: number;
+    /** Built on the first {@link findColumn}. */
+    private columns: ColumnSearch | undefined;
     private materializedEntries: readonly ClimateEntry<string>[] | undefined;
 
     /**
@@ -819,7 +1003,10 @@ export class SharedClimateParameterList implements ClimateParameterIndex<string>
      * @param buffer - The shared table emitted by {@link ClimateParameterList.toSharedArrayBuffer}.
      * @throws TypeError when the buffer has an unsupported version, invalid offsets, or an invalid value dictionary.
      */
-    public constructor(buffer: SharedArrayBuffer, options: ClimateIndexOptions = {}) {
+    public constructor(
+        buffer: SharedArrayBuffer,
+        private readonly options: ClimateIndexOptions = {}
+    ) {
         if (buffer.byteLength < SHARED_CLIMATE_HEADER_BYTES) {
             throw new WorldgenErrors.SharedClimateTableIsShorter();
         }
@@ -903,6 +1090,12 @@ export class SharedClimateParameterList implements ClimateParameterIndex<string>
         const valueIndex = this.tree.valueIndices[leaf] ?? -1;
         const dictionaryIndex = this.treeValueIndices[valueIndex] ?? -1;
         return this.valueAt(dictionaryIndex);
+    }
+
+    /** @inheritDoc */
+    public findColumn(column: ClimateColumn, out: Uint16Array, at: number): void {
+        this.columns ??= new ColumnSearch(this.tree, this.search, this.treeValueIndices, this.options);
+        this.columns.find(column, out, at);
     }
 
     /** Returns the value of the nearest box by scanning each source entry in order. */

@@ -11,6 +11,11 @@
                 "import": "./dist/index.js",
                 "module": "./dist/index.js"
             },
+            "./biome/BiomeColumns": {
+                "types": "./dist/biome/BiomeColumns.d.ts",
+                "import": "./dist/biome/BiomeColumns.js",
+                "module": "./dist/biome/BiomeColumns.js"
+            },
             "./biome/BiomeSource": {
                 "types": "./dist/biome/BiomeSource.d.ts",
                 "import": "./dist/biome/BiomeSource.js",
@@ -76,6 +81,10 @@
         ".": {
             "jsprismarine:dist": "./dist/index.js",
             "default": "./src/index.ts"
+        },
+        "./biome/BiomeColumns": {
+            "jsprismarine:dist": "./dist/biome/BiomeColumns.js",
+            "default": "./src/biome/BiomeColumns.ts"
         },
         "./biome/BiomeSource": {
             "jsprismarine:dist": "./dist/biome/BiomeSource.js",
