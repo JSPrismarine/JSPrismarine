@@ -359,6 +359,13 @@ A biome then depends on the seed and the position only, whatever order chunks ge
 `FixedBiomeSource`, `CheckerboardBiomeSource` and `TheEndBiomeSource` cover the other three
 layouts.
 
+The cells of a column share every parameter but depth, and the vanilla overworld's boxes name four
+depth ranges between them. `findColumn` finds the nearest box of each range once and gives every
+cell of the column the box `find` would. A climate whose other five functions read y, or a table
+with more than 32 depth ranges, is searched one cell at a time. `BiomeColumns`, from
+`@jsprismarine/worldgen/biome/BiomeColumns`, resolves columns this way and keeps them as arrays of
+biome ids, so the stages that read a chunk's biomes share one search of it.
+
 `BiomeManager` is the per-block getter the surface pass needs. A biome source answers per 4 by 4
 by 4 cell, and Java does not snap a block to its own cell: it picks whichever of the eight
 surrounding cell corners is nearest after a seeded jitter, so a biome edge wanders by a block or

@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { NativeClimateSearch } from '@jsprismarine/native-worldgen';
+import { describe, expect, it, vi } from 'vitest';
 
 import type biomeVectorsFile from '../../vectors/26.4/biome-points.json';
 import type tieVectorsFile from '../../vectors/26.4/climate-ties.json';
 import type registryVectorsFile from '../../vectors/26.4/surface-registries.json';
 import { readVectors } from '../../vectors/vectors';
+import type { DensityFunctionNode } from '../density/DensityFunction';
 import { nativeWorldgen } from '../noise/nativeNoise';
 import { RandomState } from '../RandomState';
 import { WorldgenData } from '../WorldgenData';
@@ -17,7 +19,13 @@ import {
     memoizeBiomeResolver,
     createBiomeCellMemo
 } from './BiomeSource';
-import type { ClimateEntry, ClimateIndexOptions, ClimateTargetPoint } from './Climate';
+import type {
+    ClimateColumn,
+    ClimateEntry,
+    ClimateIndexOptions,
+    ClimateParameterIndex,
+    ClimateTargetPoint
+} from './Climate';
 import {
     ClimateParameterList,
     SharedClimateParameterList,
@@ -369,6 +377,144 @@ describe('the flattened climate search tree', () => {
     }, 60_000);
 });
 
+describe('the climate search of a whole column', () => {
+    /** A generator of whole numbers from `min` to `max`, the same on every run. */
+    const createDraws = (seed: number) => {
+        let state = seed;
+        return (min: number, max: number): number => {
+            state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+            return min + ((state >>> 8) % (max - min + 1));
+        };
+    };
+
+    const cellsOf = (column: ClimateColumn): ClimateTargetPoint[] =>
+        Array.from(column.depths, (depth) => ({ ...column, depth }));
+
+    /** What a column's cells resolve to through {@link ClimateParameterIndex.findColumn}. */
+    const findColumn = (index: ClimateParameterIndex<string>, column: ClimateColumn): (string | undefined)[] => {
+        // The search writes from an offset, and the slots on either side must stay as they are.
+        const out = new Uint16Array(column.depths.length + 2).fill(0xffff);
+        index.findColumn(column, out, 1);
+        expect([out[0], out.at(-1)]).toEqual([0xffff, 0xffff]);
+        const values = index.distinctValues();
+        return Array.from(out.subarray(1, -1), (value) => values[value]);
+    };
+
+    const searches = [
+        ['the TypeScript search', { native: false }],
+        ['the native search where the library loads', {}]
+    ] as const;
+    const releases = [
+        ['an inclusive maximum', undefined],
+        ['an exclusive maximum', registryVectors.dataVersion]
+    ] as const;
+    const cases = biomeVectors.parameterLists.flatMap((list) =>
+        searches.flatMap(([search, options]) =>
+            releases.map(([maximum, dataVersion]) => ({
+                name: `${list.name} with ${maximum} through ${search}`,
+                entries: list.points.map((row) => unpack(row, list.biomes)),
+                options: dataVersion === undefined ? options : { ...options, dataVersion }
+            }))
+        )
+    );
+
+    it.each(cases)("answers each cell's own search over $name", ({ entries, options }) => {
+        const parameters = new ClimateParameterList(entries, undefined, options);
+        const shared = new SharedClimateParameterList(parameters.toSharedArrayBuffer(), options);
+        const draw = createDraws(0x51f1_5e01);
+        for (let round = 0; round < 400; round++) {
+            // Half the columns sit on a box's corner, where ranges meet and boxes are equally near.
+            const box = entries[draw(0, entries.length - 1)]!.point;
+            const near = (axis: { readonly min: number; readonly max: number }): number =>
+                round % 2 === 0 ? draw(-20_000, 20_000) : draw(0, 1) === 0 ? axis.min : axis.max;
+            const top = draw(-20_000, 20_000);
+            const column: ClimateColumn = {
+                temperature: near(box.temperature),
+                humidity: near(box.humidity),
+                continentalness: near(box.continentalness),
+                erosion: near(box.erosion),
+                weirdness: near(box.weirdness),
+                depths: Float64Array.from({ length: 98 }, (_, cell) =>
+                    cell % 9 === 0 ? near(box.depth) : top - cell * 312
+                )
+            };
+            const expected = cellsOf(column).map((target) => parameters.find(target));
+            expect(findColumn(parameters, column)).toEqual(expected);
+            expect(findColumn(shared, column)).toEqual(expected);
+        }
+    });
+
+    /** A box that spans the other axes, at one depth range. */
+    const boxAt = (depth: number, value: string, offset = 0): ClimateEntry<string> => {
+        const everywhere = { min: -20_000, max: 20_000 };
+        return {
+            value,
+            point: {
+                temperature: everywhere,
+                humidity: everywhere,
+                continentalness: everywhere,
+                erosion: everywhere,
+                weirdness: everywhere,
+                depth: { min: depth, max: depth + 100 },
+                offset
+            }
+        };
+    };
+    const columnAt = (depths: readonly number[], temperature = 0): ClimateColumn => ({
+        temperature,
+        humidity: 0,
+        continentalness: 0,
+        erosion: 0,
+        weirdness: 0,
+        depths: Float64Array.from(depths)
+    });
+
+    it('settles a tie between two depth ranges the way the search of one cell does', () => {
+        const entries = [boxAt(-1000, 'below'), boxAt(1000, 'above'), boxAt(-1000, 'penalized', 5)];
+        const parameters = new ClimateParameterList(entries);
+        // 50 lies 950 above the lower range and 950 below the upper one.
+        const column = columnAt([-1000, 0, 49, 50, 51, 1000]);
+        const expected = cellsOf(column).map((target) => parameters.find(target));
+        expect(findColumn(parameters, column)).toEqual(expected);
+        expect(new Set(expected)).toEqual(new Set(['below', 'above']));
+    });
+
+    it('searches cell by cell where the table splits depth into more ranges than cells pay for', () => {
+        const entries = Array.from({ length: 60 }, (_, index) => boxAt(index * 200, `range:${index}`));
+        const parameters = new ClimateParameterList(entries);
+        const column = columnAt(Array.from({ length: 98 }, (_, cell) => cell * 130 - 200));
+        expect(findColumn(parameters, column)).toEqual(cellsOf(column).map((target) => parameters.find(target)));
+    });
+
+    it('searches cell by cell where a coordinate is too far out for squares to add up exactly', () => {
+        const parameters = new ClimateParameterList([boxAt(-1000, 'below'), boxAt(1000, 'above')]);
+        for (const far of [2 ** 24 + 1, 2 ** 27 + 1, -(2 ** 27) - 1]) {
+            for (const column of [columnAt([0, far, 3]), columnAt([-500, 0, 500], far)]) {
+                expect(findColumn(parameters, column)).toEqual(
+                    cellsOf(column).map((target) => parameters.find(target))
+                );
+            }
+        }
+    });
+
+    it.each(searches)('finds the first box for a coordinate that is not a number in %s', (_, options) => {
+        const parameters = new ClimateParameterList([boxAt(-1000, 'below'), boxAt(1000, 'above')], undefined, options);
+        // A column's lowest cell asks first, when no earlier lookup has left a box to fall back on.
+        const column = columnAt([Number.NaN, 1000, Number.NaN]);
+        expect(findColumn(parameters, column)).toEqual(['below', 'above', 'below']);
+    });
+
+    it.skipIf(nativeWorldgen() === undefined)('searches once a depth range, however tall the column is', () => {
+        const parameters = new ClimateParameterList(
+            Array.from({ length: 200 }, (_, index) => boxAt((index % 4) * 1000, `biome:${index % 7}`, index))
+        );
+        const searches = vi.spyOn(NativeClimateSearch.prototype, 'find');
+        findColumn(parameters, columnAt(Array.from({ length: 98 }, (_, cell) => 4000 - cell * 60)));
+        expect(searches).toHaveBeenCalledTimes(4);
+        searches.mockRestore();
+    });
+});
+
 describe('the multi-noise biome source', () => {
     const nether = biomeVectors.parameterLists.find((list) => list.name === 'minecraft:nether');
     if (!nether) throw new Error('the vector file has no nether parameter list');
@@ -432,6 +578,120 @@ describe('the multi-noise biome source', () => {
         ).toBe(true);
         expect(state.isYIndependent(settings.noiseRouter.depth)).toBe(false);
         expect(depths.size).toBeGreaterThan(1);
+    });
+});
+
+describe('the biomes of a whole column', () => {
+    const [minQuartY, cells] = [-17, 98];
+
+    it('are the biomes of its cells', () => {
+        const overworld = biomeVectors.parameterLists.find((list) => list.name === 'minecraft:overworld');
+        if (!overworld) throw new Error('the vector file has no overworld parameter list');
+        const source = new MultiNoiseBiomeSource(
+            new ClimateParameterList(
+                overworld.points.map((row) => unpack(row, overworld.biomes)),
+                undefined,
+                release
+            )
+        );
+        const state = new RandomState(worldgenData, 1234n, worldgenData.settings('minecraft:overworld'));
+        const byColumn = source.columnResolver(createClimateSampler(state), minQuartY, cells);
+        const byCell = source.resolver(createClimateSampler(state));
+        const biomes = source.possibleBiomes();
+        const met = new Set<string>();
+        const out = new Uint16Array(cells);
+        for (let quartX = -600; quartX < 600; quartX += 47) {
+            for (let quartZ = -600; quartZ < 600; quartZ += 53) {
+                byColumn?.(quartX, quartZ, out, 0);
+                const found = Array.from(out, (biome) => biomes[biome]);
+                expect(found).toEqual(Array.from(out, (_, cell) => byCell(quartX, minQuartY + cell, quartZ)));
+                for (const biome of found) if (biome !== undefined) met.add(biome);
+            }
+        }
+        // The walk has to cross cave biomes too, which a column holds under its surface biome.
+        expect([...met]).toEqual(expect.arrayContaining(['minecraft:lush_caves', 'minecraft:deep_dark']));
+        expect(met.size).toBeGreaterThan(10);
+    });
+
+    it('come cell by cell from a sampler without columns', () => {
+        const source = new MultiNoiseBiomeSource(
+            new ClimateParameterList([{ point: unpack('0 0 0 0 0 0 0 0 0 0 0 0 0 0', ['a']).point, value: 'a' }])
+        );
+        const sampler: ClimateSampler = { sample: () => climateTarget(0, 0, 0, 0, 0, 0), erosion: () => 0 };
+        expect(source.columnResolver(sampler, minQuartY, cells)).toBeUndefined();
+    });
+});
+
+describe('the climate of a whole column', () => {
+    const overworld = worldgenData.settings('minecraft:overworld');
+    const { depth, erosion } = overworld.noiseRouter;
+    if (depth.type !== 'add') throw new Error('the overworld depth is no longer a sum');
+    const withOffset = (right: DensityFunctionNode) => ({
+        ...overworld,
+        noiseRouter: { ...overworld.noiseRouter, depth: { ...depth, right } }
+    });
+    const cases = [
+        ...['minecraft:overworld', 'minecraft:amplified', 'minecraft:nether', 'minecraft:end'].map(
+            (id) => [id, worldgenData.settings(id)] as const
+        ),
+        // The sum the other way around is not the shape the column sampler splits.
+        [
+            'a depth sampled cell by cell',
+            {
+                ...overworld,
+                noiseRouter: { ...overworld.noiseRouter, depth: { ...depth, left: depth.right, right: depth.left } }
+            }
+        ] as const,
+        // The weighted sum of equal samples can miss their value by the last bit, which differs between heights.
+        [
+            'an offset that a linear upscale interpolates along y',
+            withOffset({
+                type: 'interpolated',
+                input: { type: 'constant', value: 100.3 },
+                cellSizeXz: 4,
+                cellSizeY: 12,
+                upscale: true
+            })
+        ] as const,
+        [
+            'an offset with a cubic upscale inside',
+            withOffset({
+                type: 'negate',
+                input: {
+                    type: 'upscale',
+                    input: { type: 'constant', value: 100.3 },
+                    x: { cellSize: 4, mode: 'nearest_neighbor' },
+                    y: { cellSize: 24, mode: 'b_spline_cubic' },
+                    z: { cellSize: 4, mode: 'nearest_neighbor' }
+                }
+            })
+        ] as const
+    ];
+
+    it.each(cases)('is the climate of each of its cells in %s', (_, settings) => {
+        const minQuartY = (settings.noiseSettings.minY >> 2) - 1;
+        const cells = (settings.noiseSettings.height >> 2) + 2;
+        const byCell = createClimateSampler(new RandomState(worldgenData, 1234n, settings));
+        const byColumn = createClimateSampler(new RandomState(worldgenData, 1234n, settings)).columns?.(
+            minQuartY,
+            cells
+        );
+        if (byColumn === undefined) throw new Error('the dimension has no column sampler');
+        for (const quartX of [-137, -65, -1, 0, 31, 63, 128, 7_000_001]) {
+            for (const quartZ of [-129, -3, 0, 29, 130]) {
+                const { depths, ...shared } = byColumn(quartX, quartZ);
+                expect(Array.from(depths, (cellDepth) => ({ ...shared, depth: cellDepth }))).toEqual(
+                    Array.from(depths, (_depth, cell) => byCell.sample(quartX, minQuartY + cell, quartZ))
+                );
+            }
+        }
+    });
+
+    it('does not exist where another function than depth reads y', () => {
+        const settings = { ...overworld, noiseRouter: { ...overworld.noiseRouter, erosion: depth } };
+        const sampler = createClimateSampler(new RandomState(worldgenData, 1234n, settings));
+        expect(sampler.columns?.(-17, 98)).toBeUndefined();
+        expect(erosion).not.toEqual(depth);
     });
 });
 
