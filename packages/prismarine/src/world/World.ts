@@ -98,6 +98,8 @@ import Chunk from './chunk/Chunk';
 import type { EntitySpawn } from './EntitySpawn';
 import BlockStorage from './chunk/BlockStorage';
 import type { ReadonlyBlockStorage } from './chunk/BlockStorage';
+import { TickableChunkIndex } from './chunk/TickableChunkIndex';
+import { TickableKind } from './chunk/TickableKind';
 import { DragonFight } from './end/DragonFight';
 import { WorldBorder } from './WorldBorder';
 import type { WorldBorderSettings } from './WorldBorder';
@@ -744,6 +746,7 @@ export class World implements Service {
               readonly chunks: readonly { readonly x: number; readonly z: number }[];
           }
         | undefined;
+    private readonly tickableChunkIndex = new TickableChunkIndex();
     private simulationChunksCache:
         | { readonly coverageRevision: number; readonly loadedRevision: number; readonly chunks: readonly Chunk[] }
         | undefined;
@@ -1141,7 +1144,7 @@ export class World implements Service {
         const content = this.server.getContent?.();
         if (content === undefined) return;
 
-        for (const chunk of this.simulationChunks(playerChunkRefCounts)) {
+        for (const chunk of this.tickableChunks(TickableKind.Furnace, playerChunkRefCounts)) {
             for (const blockEntity of chunk.getFurnaces()) {
                 const position = blockEntity.getPosition();
                 const x = position.getX();
@@ -1188,7 +1191,7 @@ export class World implements Service {
         const content = this.server.getContent?.();
         if (content === undefined) return;
 
-        for (const chunk of this.simulationChunks(playerChunkRefCounts)) {
+        for (const chunk of this.tickableChunks(TickableKind.BrewingStand, playerChunkRefCounts)) {
             for (const blockEntity of chunk.getBrewingStands()) {
                 const position = blockEntity.getPosition();
                 const x = position.getX();
@@ -1257,7 +1260,7 @@ export class World implements Service {
             return clock;
         };
 
-        for (const chunk of this.simulationChunks(playerChunkRefCounts)) {
+        for (const chunk of this.tickableChunks(TickableKind.Hopper, playerChunkRefCounts)) {
             for (const blockEntity of chunk.getHoppers()) {
                 blocks ??= content.world.blockWorld.at(this.getDimension().name, this.getLevel().name);
                 const position = blockEntity.getPosition();
@@ -1420,17 +1423,21 @@ export class World implements Service {
         // meet none, and this pass should cost them nothing.
         let random: (() => number) | undefined;
         let view: BlockView | undefined;
+        let players: readonly Vector3[] | undefined;
 
-        for (const chunk of this.simulationChunks(playerChunkRefCounts)) {
+        for (const chunk of this.tickableChunks(TickableKind.MobSpawner, playerChunkRefCounts)) {
             for (const blockEntity of chunk.getMobSpawners()) {
                 random ??= this.server.getRandom();
                 view ??= new BlockView(this);
+                players ??= this.playerFeet();
 
                 const ticked = tickSpawner(
                     blockEntity,
-                    this.spawnerSurroundings(blockEntity.getPosition(), view, random)
+                    this.spawnerSurroundings(blockEntity.getPosition(), view, random, players)
                 );
                 if (ticked === undefined) continue;
+                // A spawner that acts can move a player, so the next one reads where they stand again.
+                players = undefined;
 
                 const identifier = blockEntity.getEntityIdentifier();
                 const live = this.dataEntities();
@@ -1457,8 +1464,27 @@ export class World implements Service {
         });
     }
 
-    /** What one spawner sees of the world around its block, with the box rules Java's `BaseSpawner` reads by. */
-    private spawnerSurroundings(at: Vector3, view: BlockView, random: () => number): SpawnerSurroundings {
+    /** Where this world's players stand, feet first, as a spawner measures its reach to them. */
+    private playerFeet(): Vector3[] {
+        return this.getViewers().map((session) => {
+            const eyes = session.getViewPosition();
+            return new Vector3(eyes.getX(), eyes.getY() - EYE_HEIGHT, eyes.getZ());
+        });
+    }
+
+    /**
+     * What one spawner sees of the world around its block, with the box rules Java's `BaseSpawner` reads by.
+     * @param at - The spawner's block.
+     * @param view - The world's blocks.
+     * @param random - The server's random numbers.
+     * @param players - Where the players stand; see {@link playerFeet}.
+     */
+    private spawnerSurroundings(
+        at: Vector3,
+        view: BlockView,
+        random: () => number,
+        players: readonly Vector3[]
+    ): SpawnerSurroundings {
         const center = new Vector3(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5);
         // Java inflates the block's own box, so the range reaches one block further on the far side.
         const inBox = (x: number, y: number, z: number, range: number): boolean =>
@@ -1471,12 +1497,7 @@ export class World implements Service {
 
         return {
             random,
-            isPlayerWithin: (range) =>
-                this.getViewers().some((session) => {
-                    const eyes = session.getViewPosition();
-                    const feet = new Vector3(eyes.getX(), eyes.getY() - EYE_HEIGHT, eyes.getZ());
-                    return feet.distanceSquaredTo(center) <= range * range;
-                }),
+            isPlayerWithin: (range) => players.some((feet) => feet.distanceSquaredTo(center) <= range * range),
             // Walked in place rather than copied: a count needs no order.
             countNearby: (identifier, range) => {
                 let count = 0;
@@ -4382,6 +4403,14 @@ export class World implements Service {
         }
         this.simulationChunksCache = { coverageRevision, loadedRevision, chunks };
         return chunks;
+    }
+
+    /**
+     * The simulated chunks that hold a block entity of a kind, in the order {@link simulationChunks}
+     * lists them; see {@link TickableChunkIndex.holding}.
+     */
+    private tickableChunks(kind: TickableKind, playerChunkRefCounts: PlayerChunkRefCounts): Iterable<Chunk> {
+        return this.tickableChunkIndex.holding(this.simulationChunks(playerChunkRefCounts), kind);
     }
 
     private chunkNeedsLight(chunkX: number, chunkZ: number): boolean {

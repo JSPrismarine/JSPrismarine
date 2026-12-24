@@ -25,6 +25,7 @@ import type { ReadonlyChunkBiomes } from './ChunkBiomes';
 import BlockStorage, { BlockWriteCounter } from './BlockStorage';
 import SubChunk from './SubChunk';
 import type { ReadonlySubChunk } from './SubChunk';
+import { TickableKind } from './TickableKind';
 import { sectionTakesRandomTicks } from '../randomTickSections';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 
@@ -176,6 +177,13 @@ export interface ChunkNetworkBlobs {
 const INHABITED_SAVE_TICKS = 1200;
 
 export default class Chunk {
+    /**
+     * Moves when any chunk in the process comes to hold its first block entity of a
+     * {@link TickableKind} or loses its last, so what was read of {@link tickableKinds} holds while
+     * it stands still.
+     */
+    public static tickableEpoch = 0;
+
     private x: number;
     private z: number;
     private hasChanged: boolean;
@@ -995,6 +1003,7 @@ export default class Chunk {
         const position = blockEntity.getPosition();
         const index = this.blockEntityIndex(position.getX(), position.getY(), position.getZ());
         const previous = this.blockEntities.get(index);
+        const kindsBefore = this.tickableKinds();
         let order = this.blockEntityOrder.get(index);
         if (order === undefined) {
             order = this.nextBlockEntityOrder++;
@@ -1024,6 +1033,7 @@ export default class Chunk {
             this.insertIndexedBlockEntity(this.mobSpawners, { index, order, entity: blockEntity });
         else if (blockEntity instanceof Hopper)
             this.insertIndexedBlockEntity(this.hoppers, { index, order, entity: blockEntity });
+        if (this.tickableKinds() !== kindsBefore) Chunk.tickableEpoch++;
 
         this.markChanged();
         this.blockEntityRevision++;
@@ -1062,6 +1072,7 @@ export default class Chunk {
             const order = this.blockEntityOrder.get(index);
             if (order !== undefined) this.removedBlockEntityOrder.set(index, order);
             this.blockEntityOrder.delete(index);
+            const kindsBefore = this.tickableKinds();
             if (removedEntity instanceof Furnace) {
                 this.removeIndexedBlockEntity(this.furnaces, index);
                 this.cachedFurnaces = undefined;
@@ -1075,6 +1086,7 @@ export default class Chunk {
                 this.removeIndexedBlockEntity(this.hoppers, index);
                 this.cachedHoppers = undefined;
             }
+            if (this.tickableKinds() !== kindsBefore) Chunk.tickableEpoch++;
             this.markChanged();
             this.blockEntityRevision++;
             this.invalidateNetworkSerialization();
@@ -1250,6 +1262,16 @@ export default class Chunk {
     /** Number of block entities with a per-tick update. */
     public getTickableBlockEntityCount(): number {
         return this.furnaces.length + this.brewingStands.length + this.mobSpawners.length + this.hoppers.length;
+    }
+
+    /** Which kinds of block entity with a per-tick update the chunk holds, as {@link TickableKind} bits. */
+    public tickableKinds(): number {
+        return (
+            (this.furnaces.length > 0 ? TickableKind.Furnace : 0) |
+            (this.brewingStands.length > 0 ? TickableKind.BrewingStand : 0) |
+            (this.mobSpawners.length > 0 ? TickableKind.MobSpawner : 0) |
+            (this.hoppers.length > 0 ? TickableKind.Hopper : 0)
+        );
     }
 
     private insertIndexedBlockEntity<T extends BlockEntity>(

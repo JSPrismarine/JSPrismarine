@@ -37,12 +37,13 @@ export const playerCloseEnoughForSpawning = (
 ): boolean => {
     const middleX = chunkX * 16 + 8;
     const middleZ = chunkZ * 16 + 8;
-    return players.some((player) => {
-        if (player.spectator) return false;
+    for (const player of players) {
+        if (player.spectator) continue;
         const dx = middleX - player.x;
         const dz = middleZ - player.z;
-        return dx * dx + dz * dz < SPAWNING_REACH * SPAWNING_REACH;
-    });
+        if (dx * dx + dz * dz < SPAWNING_REACH * SPAWNING_REACH) return true;
+    }
+    return false;
 };
 
 /**
