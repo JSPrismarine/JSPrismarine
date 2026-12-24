@@ -11,6 +11,8 @@
  */
 import BinaryStream from '@jsprismarine/binaryutils';
 
+import type { BlockTranslation } from '../../network/codec/blockTranslation';
+
 /**
  * Copies one sub chunk's block storages from `input` to `output`, translating each palette.
  *
@@ -74,4 +76,30 @@ export const translateChunkPayload = (
     if (!changed) return payload;
     output.write(input.readRemaining());
     return output.getBuffer();
+};
+
+/** Each requested sub chunk's translations, kept as long as the chunk keeps the bytes they came from. */
+const requestSubChunks = new WeakMap<Buffer, Map<BlockTranslation, Buffer>>();
+
+/**
+ * A requested sub chunk as a release writes it, translated once for every session on that release.
+ * @param bytes - The bytes `Chunk.networkSerializeRequestSubChunk` returned: the terrain, which is
+ *   one sub chunk, and block entities, which are copied as they are.
+ * @param translation - How the session's block ids differ from the world's.
+ * @returns `bytes` itself when no id in it changes.
+ */
+export const translateRequestSubChunk = (bytes: Buffer, translation: BlockTranslation): Buffer => {
+    if (!translation.changes) return bytes;
+
+    let byTranslation = requestSubChunks.get(bytes);
+    if (byTranslation === undefined) {
+        byTranslation = new Map();
+        requestSubChunks.set(bytes, byTranslation);
+    }
+    let translated = byTranslation.get(translation);
+    if (translated === undefined) {
+        translated = translateChunkPayload(bytes, 1, translation.toClient);
+        byTranslation.set(translation, translated);
+    }
+    return translated;
 };

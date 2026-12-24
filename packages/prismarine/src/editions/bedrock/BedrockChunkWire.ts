@@ -14,7 +14,7 @@ import type ClientConnection from '../../network/ClientConnection';
 import { blockTranslationFor } from '../../network/codec/blockTranslation';
 import type { ChunkSendProgress, ChunkWire, ChunkWireView, WireChunk } from '../../player/ChunkView';
 import type Chunk from '../../world/chunk/Chunk';
-import { translateChunkPayload } from '../../world/chunk/translateNetworkPalettes';
+import { translateChunkPayload, translateRequestSubChunk } from '../../world/chunk/translateNetworkPalettes';
 import { maxSubChunk, minSubChunk } from '../../world/Dimension';
 import { dimensionByBedrockId } from '../../world/DimensionType';
 import type { World } from '../../world/World';
@@ -317,10 +317,7 @@ export class BedrockChunkWire implements ChunkWire {
             }
 
             const translation = blockTranslationFor(this.connection.codec.protocolVersion);
-            const worldData = chunk.networkSerializeRequestSubChunk(y);
-            // The terrain opens the payload as one sub chunk, and the block entities after it
-            // are copied as they are.
-            const data = translation.changes ? translateChunkPayload(worldData, 1, translation.toClient) : worldData;
+            const data = chunk.networkSerializeRequestSubChunk(y);
             const allAir = data.byteLength === 2 && data[0] === 8 && data[1] === 0;
             entry.result = allAir ? SubChunkRequestResult.SUCCESS_ALL_AIR : SubChunkRequestResult.SUCCESS;
             entry.heightMaps = chunk.networkSubChunkHeightmaps(y);
@@ -334,7 +331,7 @@ export class BedrockChunkWire implements ChunkWire {
                 continue;
             }
             if (!cacheEnabled) {
-                Object.assign(entry, { serializedSubChunk: data });
+                Object.assign(entry, { serializedSubChunk: translateRequestSubChunk(data, translation) });
                 entries.push(entry);
                 continue;
             }

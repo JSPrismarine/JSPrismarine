@@ -405,7 +405,7 @@ const writeNetworkPalette = (biomes: number | PackedBiomePalette, stream: Binary
         return;
     }
 
-    for (const word of words) stream.writeIntLE(word | 0);
+    stream.writeWordsLE(words);
     stream.writeVarInt(palette.length);
     for (const biome of palette) stream.writeVarInt(biome);
 };

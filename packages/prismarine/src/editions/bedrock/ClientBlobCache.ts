@@ -151,7 +151,9 @@ export class ClientBlobCache {
         if (previous?.revision === revision) return previous;
 
         const { terrain, blockEntities } = chunk.networkSerializeRequestSubChunkParts(y);
-        const blob: CachedRequestSubChunkBlob = { id: xxHash64(terrain), data: terrain, blockEntities, revision };
+        // The chunk hands out the same terrain while only other sections change.
+        const id = previous?.data === terrain ? previous.id : xxHash64(terrain);
+        const blob: CachedRequestSubChunkBlob = { id, data: terrain, blockEntities, revision };
         cachedByY.set(y, blob);
         return blob;
     }
