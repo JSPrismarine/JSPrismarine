@@ -1,4 +1,4 @@
-import { compareBytewise, findShortSuccessor, findShortestSeparator } from '../util/Comparator';
+import { compareBytewise, compareRanges, findShortSuccessor, findShortestSeparator } from '../util/Comparator';
 import { LeveldbErrors } from '@jsprismarine/errors/leveldb';
 
 /**
@@ -18,6 +18,9 @@ export const ValueType = {
 
 /** One of the values of {@link ValueType}. */
 export type ValueType = (typeof ValueType)[keyof typeof ValueType];
+
+/** The sequence number and type behind the user key, as one little endian 64 bit integer. */
+const TRAILER_LENGTH = 8;
 
 /** Sorts before every real entry for a user key, so a seek lands on that key's newest version. */
 export const MAX_SEQUENCE = (1n << 56n) - 1n;
@@ -53,21 +56,55 @@ export const parseInternalKey = (key: Buffer): ParsedInternalKey => {
 /** The user key an internal key was built from, without validating the trailer. */
 export const extractUserKey = (key: Buffer): Buffer => key.subarray(0, key.byteLength - 8);
 
-export const compareInternalKeys = (a: Buffer, b: Buffer): number => {
-    const byUserKey = compareBytewise(extractUserKey(a), extractUserKey(b));
+/** The order of an internal key's user key against another user key, without taking it out first. */
+export const compareUserKey = (key: Buffer, userKey: Buffer): number =>
+    compareRanges(key, 0, key.byteLength - TRAILER_LENGTH, userKey, 0, userKey.byteLength);
+
+/**
+ * The order of the internal keys that two byte ranges hold.
+ * @throws {InternalKeyTooShort} When a range has no room for a trailer.
+ */
+export const compareInternalKeyRanges = (
+    a: Buffer,
+    aStart: number,
+    aEnd: number,
+    b: Buffer,
+    bStart: number,
+    bEnd: number
+): number => {
+    const shorter = Math.min(aEnd - aStart, bEnd - bStart);
+    if (shorter < TRAILER_LENGTH) throw new LeveldbErrors.InternalKeyTooShort({ byteLength: shorter });
+
+    const byUserKey = compareRanges(a, aStart, aEnd - TRAILER_LENGTH, b, bStart, bEnd - TRAILER_LENGTH);
     if (byUserKey !== 0) return byUserKey;
 
-    // Descending, so the newest sequence for a user key comes first.
-    const aTrailer = a.readBigUInt64LE(a.byteLength - 8);
-    const bTrailer = b.readBigUInt64LE(b.byteLength - 8);
-    if (aTrailer > bTrailer) return -1;
-    if (aTrailer < bTrailer) return 1;
+    // Descending, so the newest sequence for a user key comes first, and from the last byte, which
+    // is the trailer's highest.
+    for (let back = 1; back <= TRAILER_LENGTH; back++) {
+        const difference = (b[bEnd - back]! | 0) - (a[aEnd - back]! | 0);
+        if (difference !== 0) return difference;
+    }
     return 0;
 };
+
+export const compareInternalKeys = (a: Buffer, b: Buffer): number =>
+    compareInternalKeyRanges(a, 0, a.byteLength, b, 0, b.byteLength);
 
 /** The key to seek with when looking up a user key: its newest possible version. */
 export const lookupKey = (userKey: Buffer, sequence: bigint): Buffer =>
     encodeInternalKey(userKey, sequence, ValueType.Value);
+
+/**
+ * The key a point lookup seeks with: it sorts before every version of a user key, whatever their
+ * sequences and types, so the seek lands on the newest. Every trailer bit is set, which spares a
+ * lookup the BigInt arithmetic of {@link lookupKey}.
+ */
+export const newestKey = (userKey: Buffer): Buffer => {
+    const encoded = Buffer.allocUnsafe(userKey.byteLength + TRAILER_LENGTH);
+    userKey.copy(encoded, 0);
+    encoded.fill(0xff, userKey.byteLength);
+    return encoded;
+};
 
 /**
  * The separator and successor a table's index block uses, shortened over the *user key* and then

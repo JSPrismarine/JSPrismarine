@@ -5,8 +5,32 @@
  */
 export const BYTEWISE_COMPARATOR = 'leveldb.BytewiseComparator';
 
+/**
+ * The order of two byte ranges, as {@link compareBytewise} orders whole buffers.
+ *
+ * A loop rather than `Buffer.compare` over two views: a point lookup compares dozens of keys of
+ * some twenty bytes, and making the views costs more than reading the bytes.
+ */
+export const compareRanges = (
+    a: Buffer,
+    aStart: number,
+    aEnd: number,
+    b: Buffer,
+    bStart: number,
+    bEnd: number
+): number => {
+    const aLength = aEnd - aStart;
+    const bLength = bEnd - bStart;
+    const shared = Math.min(aLength, bLength);
+    for (let i = 0; i < shared; i++) {
+        const difference = (a[aStart + i]! | 0) - (b[bStart + i]! | 0);
+        if (difference !== 0) return difference;
+    }
+    return aLength - bLength;
+};
+
 /** Unsigned lexicographic order, i.e. `memcmp`, with the shorter buffer first on a prefix tie. */
-export const compareBytewise = (a: Buffer, b: Buffer): number => Buffer.compare(a, b);
+export const compareBytewise = (a: Buffer, b: Buffer): number => compareRanges(a, 0, a.byteLength, b, 0, b.byteLength);
 
 /** How many leading bytes two keys have in common, which is what a data block's entries elide. */
 export const sharedPrefixLength = (a: Buffer, b: Buffer): number => {

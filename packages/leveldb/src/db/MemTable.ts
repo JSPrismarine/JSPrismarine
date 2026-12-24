@@ -1,5 +1,5 @@
-import { ValueType, compareInternalKeys, encodeInternalKey, extractUserKey } from '../format/InternalKey';
-import { compareBytewise } from '../util/Comparator';
+import { compareInternalKeys, compareUserKey, encodeInternalKey, newestKey } from '../format/InternalKey';
+import type { ValueType } from '../format/InternalKey';
 
 export interface MemTableEntry {
     internalKey: Buffer;
@@ -63,13 +63,9 @@ export class MemTable {
      * miss: it is what stops an older table's value from being returned.
      */
     public get(userKey: Buffer): { found: boolean; value: Buffer | null } {
-        // Sequence and type are irrelevant to where the search lands, because for one user key the
-        // trailers sort descending - so the first entry at or after "this key, newest possible" is
-        // the newest version of it.
-        const at = this.lowerBound(encodeInternalKey(userKey, (1n << 56n) - 1n, ValueType.Value));
-        const entry = this.entries[at];
+        const entry = this.entries[this.lowerBound(newestKey(userKey))];
 
-        if (entry === undefined || compareBytewise(extractUserKey(entry.internalKey), userKey) !== 0) {
+        if (entry === undefined || compareUserKey(entry.internalKey, userKey) !== 0) {
             return { found: false, value: null };
         }
 

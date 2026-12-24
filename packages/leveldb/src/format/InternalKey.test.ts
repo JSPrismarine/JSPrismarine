@@ -3,10 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
     MAX_SEQUENCE,
     ValueType,
+    compareInternalKeyRanges,
     compareInternalKeys,
+    compareUserKey,
     encodeInternalKey,
     extractUserKey,
     lookupKey,
+    newestKey,
     parseInternalKey
 } from './InternalKey';
 
@@ -101,7 +104,58 @@ describe('leveldb', () => {
             });
         });
 
+        describe('comparing in place', () => {
+            const userKeys = ['', 'a', 'ab', 'abc', 'b', '\u0000', 'ÿ', 'aÿ'].map((text) =>
+                Buffer.from(text, 'latin1')
+            );
+            const sequences = [0n, 1n, 255n, 256n, (1n << 31n) + 1n, 1n << 32n, MAX_SEQUENCE];
+            const keys = userKeys.flatMap((userKey) =>
+                sequences.flatMap((sequence) =>
+                    [ValueType.Value, ValueType.Deletion].map((type) => encodeInternalKey(userKey, sequence, type))
+                )
+            );
+
+            it('orders keys inside a block as whole keys: bytes up, then trailers down', () => {
+                for (const a of keys) {
+                    for (const b of keys) {
+                        const byUserKey = Buffer.compare(extractUserKey(a), extractUserKey(b));
+                        const trailerOf = (encoded: Buffer) => encoded.readBigUInt64LE(encoded.byteLength - 8);
+                        const byTrailer = trailerOf(a) === trailerOf(b) ? 0 : trailerOf(a) > trailerOf(b) ? -1 : 1;
+                        const expected = byUserKey === 0 ? byTrailer : byUserKey;
+                        const block = Buffer.concat([key('before'), a, key('after')]);
+
+                        expect(Math.sign(compareInternalKeys(a, b))).toBe(expected);
+                        expect(
+                            Math.sign(compareInternalKeyRanges(block, 6, 6 + a.byteLength, b, 0, b.byteLength))
+                        ).toBe(expected);
+                        expect(Math.sign(compareUserKey(a, extractUserKey(b)))).toBe(byUserKey);
+                    }
+                }
+            });
+
+            it('refuses a key with no room for a trailer', () => {
+                expect(() =>
+                    compareInternalKeys(Buffer.alloc(7), encodeInternalKey(key('k'), 1n, ValueType.Value))
+                ).toThrow(RangeError);
+            });
+        });
+
         describe('lookup', () => {
+            it('sorts the newest key before every version of its user key and after the key before it', () => {
+                const target = newestKey(key('k'));
+
+                for (const type of [ValueType.Value, ValueType.Deletion]) {
+                    for (const sequence of [0n, 1n, MAX_SEQUENCE]) {
+                        expect(compareInternalKeys(target, encodeInternalKey(key('k'), sequence, type))).toBeLessThan(
+                            0
+                        );
+                        expect(
+                            compareInternalKeys(target, encodeInternalKey(key('j\u007f'), sequence, type))
+                        ).toBeGreaterThan(0);
+                    }
+                }
+            });
+
             it('seeks past every version of a key at or below the snapshot', () => {
                 const target = lookupKey(key('k'), 10n);
 

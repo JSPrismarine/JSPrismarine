@@ -59,7 +59,7 @@ export class WriteBatch {
             if (operation.type === ValueType.Value) writer.lengthPrefixed(operation.value!);
         }
 
-        return writer.finish();
+        return writer.take();
     }
 
     /**

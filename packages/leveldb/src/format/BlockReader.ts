@@ -1,6 +1,6 @@
 import { ByteReader } from '../util/ByteReader';
-import { compareBytewise } from '../util/Comparator';
-import { compareInternalKeys } from './InternalKey';
+import { compareBytewise, compareRanges } from '../util/Comparator';
+import { compareInternalKeyRanges, compareInternalKeys } from './InternalKey';
 import { LeveldbErrors } from '@jsprismarine/errors/leveldb';
 
 export interface BlockEntry {
@@ -32,9 +32,11 @@ export class BlockReader {
         // range comparison would skip an exact user key during a database point lookup.
         this.compareKeyRange =
             comparator === compareBytewise
-                ? compareBufferRange
+                ? (left, offset, length, right) =>
+                      compareRanges(left, offset, offset + length, right, 0, right.byteLength)
                 : comparator === compareInternalKeys
-                  ? compareInternalKeyRange
+                  ? (left, offset, length, right) =>
+                        compareInternalKeyRanges(left, offset, offset + length, right, 0, right.byteLength)
                   : (left, offset, length, right) => comparator(left.subarray(offset, offset + length), right);
         this.restartCount = data.readUInt32LE(data.byteLength - 4);
         this.restartOffset = data.byteLength - 4 - this.restartCount * 4;
@@ -201,38 +203,5 @@ export class BlockReader {
         return null;
     }
 }
-
-const compareBufferRange = (left: Buffer, offset: number, length: number, right: Buffer): number =>
-    compareBufferRanges(left, offset, length, right, 0, right.byteLength);
-
-const compareInternalKeyRange = (left: Buffer, offset: number, length: number, right: Buffer): number => {
-    if (length < 8 || right.byteLength < 8) return compareInternalKeys(left.subarray(offset, offset + length), right);
-
-    const userKeyLength = length - 8;
-    const rightUserKeyLength = right.byteLength - 8;
-    const byUserKey = compareBufferRanges(left, offset, userKeyLength, right, 0, rightUserKeyLength);
-    if (byUserKey !== 0) return byUserKey;
-
-    const leftTrailer = left.readBigUInt64LE(offset + userKeyLength);
-    const rightTrailer = right.readBigUInt64LE(rightUserKeyLength);
-    if (leftTrailer > rightTrailer) return -1;
-    if (leftTrailer < rightTrailer) return 1;
-    return 0;
-};
-
-const compareBufferRanges = (
-    left: Buffer,
-    leftOffset: number,
-    leftLength: number,
-    right: Buffer,
-    rightOffset: number,
-    rightLength: number
-): number => {
-    // Buffer.compare performs the bytewise prefix check in native code without copying either key.
-    return Buffer.compare(
-        left.subarray(leftOffset, leftOffset + leftLength),
-        right.subarray(rightOffset, rightOffset + rightLength)
-    );
-};
 
 export default BlockReader;

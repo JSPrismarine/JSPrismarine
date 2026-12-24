@@ -32,8 +32,10 @@ import {
     MAX_SEQUENCE,
     ValueType,
     compareInternalKeys,
+    compareUserKey,
     extractUserKey,
     lookupKey,
+    newestKey,
     parseInternalKey
 } from './format/InternalKey';
 import { WriteBatch } from './format/WriteBatch';
@@ -370,13 +372,13 @@ export class Database {
         // Tables are keyed by internal key, so seek to this user key's newest possible version and
         // take the first entry that lands on it. `candidates` already yields level 0 newest first,
         // so the first table with a hit holds the winning version.
-        const target = lookupKey(key, MAX_SEQUENCE);
+        const target = newestKey(key);
 
         let found = false;
         let value: Buffer | null = null;
         this.versions.visitCandidates(key, (file) => {
             const entry = this.table(file).lookup(target, key);
-            if (entry === null || compareBytewise(extractUserKey(entry.key), key) !== 0) return false;
+            if (entry === null || compareUserKey(entry.key, key) !== 0) return false;
 
             found = true;
             if (parseInternalKey(entry.key).type !== ValueType.Deletion) value = Buffer.from(entry.value);
