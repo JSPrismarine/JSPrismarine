@@ -21,6 +21,8 @@ import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/gene
 
 const AIR = 'minecraft:air';
 const AIR_STATE: BlockState = { name: AIR, properties: {} };
+/** Marks an entry of a patch's palette that {@link GenerationRegion.applyPatch} has not looked up yet. */
+const UNRESOLVED_SLOT = -1;
 
 /** How a {@link GenerationRegion} is built. */
 export interface GenerationRegionOptions {
@@ -190,6 +192,12 @@ const PACKED_Y_BIAS = 1 << 23;
 export const packWritePosition = (x: number, y: number, z: number): number =>
     (((y + PACKED_Y_BIAS) << 8) | ((z & 15) << 4) | (x & 15)) >>> 0;
 
+/** The column of its chunk a {@link packWritePosition} word is in, as `localX * 16 + localZ`. */
+export const columnOfWrite = (word: number): number => ((word & 15) << 4) | ((word >>> 4) & 15);
+
+/** The y of a {@link packWritePosition} word. */
+export const yOfWrite = (word: number): number => (word >>> 8) - PACKED_Y_BIAS;
+
 /**
  * A patch's block writes: each write's position within the patch's chunk as one 32-bit word, and
  * its block as a slot in a palette of the distinct blocks, in write order.
@@ -223,22 +231,6 @@ export class PackedBlockWrites {
     /** How many writes there are. */
     public get length(): number {
         return this.slots.length;
-    }
-
-    /** Calls `visit` for each write in order, in world coordinates. */
-    public forEach(visit: (x: number, y: number, z: number, block: RegionBlock) => void): void {
-        const { palette, positions, slots } = this;
-        const baseX = this.chunkX * 16;
-        const baseZ = this.chunkZ * 16;
-        for (let index = 0; index < slots.length; index++) {
-            const word = positions[index]!;
-            visit(
-                baseX + (word & 15),
-                (word >>> 8) - PACKED_Y_BIAS,
-                baseZ + ((word >>> 4) & 15),
-                palette[slots[index]!]!
-            );
-        }
     }
 }
 
@@ -349,6 +341,12 @@ export interface ApplyPatchOptions {
 /** The blocks a tree grows through, which an inbound write may replace; see {@link ApplyPatchOptions.yieldToEarlierWrites}. */
 const REPLACEABLE_BY_TREES = 'minecraft:replaceable_by_trees';
 
+/** The bits {@link GenerationRegion.applyPatch} marks a block with. Only the first outlives a patch. */
+const PATCH_WROTE = 1;
+const KEPT = 2;
+const STRUCTURE_WRITES = 4;
+const YIELDED = 8;
+
 /**
  * A Java state's place in the palette's key space: the identifier, and its properties sorted.
  *
@@ -421,16 +419,28 @@ export class GenerationRegion {
     private frozenSurface: Int32Array<ArrayBuffer> | null = null;
     /** Whether the fresh-terrain writer may still skip generic per-write bookkeeping. */
     private directTerrainWriting = false;
-    /** The positions a patch has written, which a later neighbor's patch yields to; see {@link ApplyPatchOptions.yieldToEarlierWrites}. */
-    private readonly patchWritten = new Set<number>();
+    /**
+     * One byte of marks per block: whether a patch wrote it, which a later neighbor's patch yields
+     * to, and what the patch being applied leaves alone. Undefined until the first patch.
+     */
+    private patchMarks: Uint8Array | undefined;
+    /** Whether a tree could grow through the block of each palette slot, once a merge has asked. */
+    private readonly treesPass = new Map<number, boolean>();
+    /** Whether ground cover may go over the block of each palette slot, once a merge has asked. */
+    private readonly openSpace = new Map<number, boolean>();
 
     /**
-     * @param options - The geometry and the readers of the world around it.
-     * @param adopted - The buffers of a finished tile to read, in place of an empty region's own.
+     * @param options - Which chunk the region holds, and the block facts it reads.
+     * @param states - The blocks, for a region that takes over a buffer. All air by default, in
+     * memory the workers share.
+     * @param highest - Each column's highest block in those states.
      */
     public constructor(
         private readonly options: GenerationRegionOptions,
-        adopted?: Pick<GenerationRegionPayload, 'states' | 'highest'>
+        states: Uint16Array = new Uint16Array(
+            new SharedArrayBuffer(256 * options.height * Uint16Array.BYTES_PER_ELEMENT)
+        ),
+        highest = new Int32Array(256).fill(options.minY - 1)
     ) {
         this.chunkX = options.chunkX;
         this.chunkZ = options.chunkZ;
@@ -440,12 +450,8 @@ export class GenerationRegion {
 
         this.originX = options.chunkX * 16;
         this.originZ = options.chunkZ * 16;
-        const blocks = this.width * this.width * options.height;
-        this.states = new Uint16Array(adopted?.states ?? new SharedArrayBuffer(blocks * Uint16Array.BYTES_PER_ELEMENT));
-        this.highest =
-            adopted === undefined
-                ? new Int32Array(this.width * this.width).fill(options.minY - 1)
-                : new Int32Array(adopted.highest);
+        this.states = states;
+        this.highest = highest;
         this.isAirByPaletteSlot = [options.blocks.isAir(AIR_STATE)];
     }
 
@@ -536,7 +542,8 @@ export class GenerationRegion {
                 height: payload.height,
                 blocks
             },
-            payload
+            new Uint16Array(payload.states),
+            new Int32Array(payload.highest)
         );
 
         region.palette = [...payload.palette];
@@ -722,64 +729,28 @@ export class GenerationRegion {
         }
     }
 
-    /** Copies another tile's center terrain and frozen surface heights into this region. */
-    public copyCenterFrom(source: GenerationRegion): void {
-        this.directTerrainWriting = false;
-        if (source.minY !== this.minY || source.maxY !== this.maxY) {
-            throw new PrismarineGenerationErrors.RegionHeightMismatch();
+    /**
+     * A region of its own that starts with this one's blocks, block entities, spawns, ticks and
+     * frozen surface heights, for a merge to write into while the tile serves the chunks around it.
+     * The biomes stay with the tile.
+     */
+    public copy(): GenerationRegion {
+        const { height } = this;
+        const states = this.states.slice();
+        for (let column = 0; column < this.highest.length; column++) {
+            // A carver can leave cave air above a column's top, where a merged chunk holds plain air.
+            states.fill(0, column * height + this.highest[column]! + 1 - this.minY, (column + 1) * height);
         }
 
-        // Move the source palette indices in bulk so this merge does not allocate a RegionBlock
-        // and sort state properties for every block.
-        const destinationSlots = source.palette.map((block, slot) => {
-            if (slot === 0) return 0;
-            const destinationSlot = this.paletteSlot(block);
-            return block.java.name === AIR ? 0 : destinationSlot;
-        });
-        for (let localX = 0; localX < 16; localX++) {
-            for (let localZ = 0; localZ < 16; localZ++) {
-                const x = source.chunkX * 16 + localX;
-                const z = source.chunkZ * 16 + localZ;
-                const sourceColumn = source.columnIndex(x, z);
-                const targetColumn = this.columnIndex(x, z);
-                if (sourceColumn === -1 || targetColumn === -1) continue;
-
-                const sourceTop = source.highest[sourceColumn]!;
-                for (let y = this.minY; y <= sourceTop; y++) {
-                    const sourceIndex = sourceColumn * this.height + (y - this.minY);
-                    const sourceSlot = source.states[sourceIndex]!;
-                    if (sourceSlot === 0) continue;
-
-                    const targetIndex = targetColumn * this.height + (y - this.minY);
-                    const targetSlot = destinationSlots[sourceSlot]!;
-                    if (targetSlot === 0) continue;
-
-                    this.states[targetIndex] = targetSlot;
-                    this.blockEntities.delete(targetIndex);
-                    if (y > this.highest[targetColumn]!) this.highest[targetColumn] = y;
-                }
-            }
-        }
-        for (const blockEntity of source.centerBlockEntities()) {
-            this.attachBlockEntity(blockEntity);
-        }
-        this.entitySpawns.push(...source.centerEntitySpawns());
-        this.fluidTicks.push(...source.centerFluidTicks());
-
-        if (source.frozenSurface !== null) {
-            this.frozenSurface ??= new Int32Array(this.highest.length).fill(this.minY - 1);
-            for (let localX = 0; localX < 16; localX++) {
-                for (let localZ = 0; localZ < 16; localZ++) {
-                    const x = source.chunkX * 16 + localX;
-                    const z = source.chunkZ * 16 + localZ;
-                    const sourceColumn = source.columnIndex(x, z);
-                    const targetColumn = this.columnIndex(x, z);
-                    if (sourceColumn !== -1 && targetColumn !== -1) {
-                        this.frozenSurface[targetColumn] = source.frozenSurface[sourceColumn]!;
-                    }
-                }
-            }
-        }
+        const copy = new GenerationRegion(this.options, states, this.highest.slice());
+        copy.palette = [...this.palette];
+        copy.paletteIndex = new Map(this.paletteIndex);
+        copy.isAirByPaletteSlot = [...this.isAirByPaletteSlot];
+        copy.blockEntities = new Map(this.blockEntities);
+        copy.entitySpawns = [...this.entitySpawns];
+        copy.fluidTicks = [...this.fluidTicks];
+        copy.frozenSurface = this.frozenSurface === null ? null : this.frozenSurface.slice();
+        return copy;
     }
 
     /**
@@ -792,75 +763,109 @@ export class GenerationRegion {
      */
     public applyPatch(patch: RegionChunkPatch, options: ApplyPatchOptions = {}): void {
         this.directTerrainWriting = false;
-        const kept = new Set<number>();
-        for (const position of options.keep ?? []) {
-            const index = this.indexOf(position.x, position.y, position.z);
-            if (index !== -1) kept.add(index);
-        }
-        const isKept = (x: number, y: number, z: number): boolean => kept.size > 0 && kept.has(this.indexOf(x, y, z));
-        // Positions where an earlier patch's block stood its ground, so this patch's block entity
-        // and any removal there go too: they belonged to the block that was not placed.
-        const yielded = new Set<number>();
-        const softness = new Map<BlockState, boolean>();
-        // A structure piece places its blocks whatever stands there, in Java as here.
-        const structure = new Set<number>();
-        if (options.yieldToEarlierWrites === true) {
-            for (const position of patch.structureBlocks)
-                structure.add(this.indexOf(position.x, position.y, position.z));
-        }
-        const yieldsAt = (index: number, x: number, y: number, z: number): boolean => {
-            if (options.yieldToEarlierWrites !== true || !this.patchWritten.has(index)) return false;
-            if (structure.has(index)) return false;
-            const existing = this.stateAt(x, y, z);
-            let soft = softness.get(existing);
-            if (soft === undefined) {
-                soft =
-                    this.options.blocks.isAir(existing) || this.options.blocks.hasTag(existing, REPLACEABLE_BY_TREES);
-                softness.set(existing, soft);
+        // The first patch finds nothing an earlier one wrote.
+        const yields = options.yieldToEarlierWrites === true && this.patchMarks !== undefined;
+        const marks = (this.patchMarks ??= new Uint8Array(this.states.length));
+        const { states, height, minY } = this;
+        const { palette, positions, slots } = patch.blocks;
+        // A region holds one chunk, so the writes of another chunk's patch all fall outside it.
+        const writes = patch.blocks.chunkX === this.chunkX && patch.blocks.chunkZ === this.chunkZ ? slots.length : 0;
+
+        // The blocks marked for this patch alone, whose marks go once it is applied.
+        const marked: number[] = [];
+        for (const { x, y, z } of options.keep ?? []) this.markForPatch(this.indexOf(x, y, z), KEPT, marks, marked);
+        if (yields) {
+            // A structure piece places its blocks whatever stands there, in Java as here.
+            for (const { x, y, z } of patch.structureBlocks) {
+                this.markForPatch(this.indexOf(x, y, z), STRUCTURE_WRITES, marks, marked);
             }
-            return !soft;
-        };
+            // Where an earlier patch's block stands its ground, this patch's block entity and any
+            // removal there go too: they belonged to the block that is not placed.
+            for (let write = 0; write < writes; write++) {
+                const word = positions[write]! | 0;
+                const offset = yOfWrite(word) - minY;
+                if (offset < 0 || offset >= height) continue;
+                const index = columnOfWrite(word) * height + offset;
+                if ((marks[index]! & (PATCH_WROTE | STRUCTURE_WRITES)) !== PATCH_WROTE) continue;
+                if (!this.treesGrowThrough(states[index]!)) this.markForPatch(index, YIELDED, marks, marked);
+            }
+        }
 
-        patch.blocks.forEach((x, y, z) => {
+        for (const { x, y, z } of patch.blockEntityRemovals) {
             const index = this.indexOf(x, y, z);
-            if (index !== -1 && yieldsAt(index, x, y, z)) yielded.add(index);
-        });
-
-        for (const removal of patch.blockEntityRemovals) {
-            const index = this.indexOf(removal.x, removal.y, removal.z);
-            if (index !== -1 && !kept.has(index) && !yielded.has(index)) this.blockEntities.delete(index);
+            if (index !== -1 && (marks[index]! & (KEPT | YIELDED)) === 0) this.blockEntities.delete(index);
         }
         // A patch writes a few distinct blocks thousands of times, so each is resolved to its
         // palette slot, and checked for ground cover, once per patch rather than once per write.
-        const resolved = new Map<RegionBlock, { readonly slot: number; readonly groundCover: boolean }>();
-        patch.blocks.forEach((x, y, z, block) => {
-            if (isKept(x, y, z)) return;
-            const index = this.indexOf(x, y, z);
-            if (index === -1 || yielded.has(index)) return;
-            let facts = resolved.get(block);
-            if (facts === undefined) {
-                facts = {
-                    slot: this.paletteSlot(block),
-                    groundCover: block.bedrock === undefined && this.isGroundCover(block.java)
-                };
-                resolved.set(block, facts);
+        const resolved = new Int32Array(palette.length).fill(UNRESOLVED_SLOT);
+        const groundCover = new Uint8Array(palette.length);
+        for (let write = 0; write < writes; write++) {
+            const word = positions[write]! | 0;
+            const y = yOfWrite(word);
+            const offset = y - minY;
+            if (offset < 0 || offset >= height) continue;
+            const column = columnOfWrite(word);
+            const index = column * height + offset;
+            if ((marks[index]! & (KEPT | YIELDED)) !== 0) continue;
+
+            const entry = slots[write]!;
+            let slot = resolved[entry]!;
+            if (slot === UNRESOLVED_SLOT) {
+                const block = palette[entry]!;
+                slot = this.paletteSlot(block);
+                resolved[entry] = slot;
+                if (block.bedrock === undefined && this.isGroundCover(block.java)) groundCover[entry] = 1;
             }
             // A patch was drawn against terrain that did not hold the blocks another chunk's
             // trees put here, so its grass and leaf litter believe this spot is air. Java's
             // ground cover only goes where the block is replaceable; it must not erase a trunk.
-            if (facts.groundCover && !this.isOpenSpace(this.stateAt(x, y, z))) return;
-            this.writeResolvedSlot(index, x, y, z, facts.slot);
-            this.patchWritten.add(index);
-        });
+            if (groundCover[entry] === 1 && !this.takesGroundCover(states[index]!)) continue;
+            this.writeSlot(index, column, y, slot);
+            marks[index] = PATCH_WROTE | marks[index]!;
+        }
         for (const blockEntity of patch.blockEntities) {
-            if (isKept(blockEntity.x, blockEntity.y, blockEntity.z)) continue;
-            if (yielded.has(this.indexOf(blockEntity.x, blockEntity.y, blockEntity.z))) continue;
-            this.attachBlockEntity(blockEntity);
+            const index = this.indexOf(blockEntity.x, blockEntity.y, blockEntity.z);
+            if (index !== -1 && (marks[index]! & (KEPT | YIELDED)) === 0) this.blockEntities.set(index, blockEntity);
         }
         this.entitySpawns.push(...patch.entitySpawns);
         // A tick is kept wherever it lands, as an entity is: it asks the world to look at a
         // position later, and the merge decides what stands there by then.
         this.fluidTicks.push(...(patch.fluidTicks ?? []));
+
+        for (const index of marked) marks[index] = marks[index]! & PATCH_WROTE;
+    }
+
+    /** Marks a block for the patch being applied, and notes that the mark has to go afterwards. */
+    private markForPatch(index: number, mark: number, marks: Uint8Array, marked: number[]): void {
+        if (index === -1) return;
+        marks[index] = mark | marks[index]!;
+        marked.push(index);
+    }
+
+    /** Whether a tree could grow through the block of a palette slot; see {@link ApplyPatchOptions.yieldToEarlierWrites}. */
+    private treesGrowThrough(slot: number): boolean {
+        let passes = this.treesPass.get(slot);
+        if (passes === undefined) {
+            const { java } = this.palette[slot]!;
+            passes = this.options.blocks.isAir(java) || this.options.blocks.hasTag(java, REPLACEABLE_BY_TREES);
+            this.treesPass.set(slot, passes);
+        }
+        return passes;
+    }
+
+    /** Whether ground cover may go over the block of a palette slot: air, water, or a plant of the same kind. */
+    private takesGroundCover(slot: number): boolean {
+        let open = this.openSpace.get(slot);
+        if (open === undefined) {
+            const { java } = this.palette[slot]!;
+            open =
+                java.name === AIR ||
+                java.name === 'minecraft:cave_air' ||
+                java.name === 'minecraft:water' ||
+                this.isGroundCover(java);
+            this.openSpace.set(slot, open);
+        }
+        return open;
     }
 
     /** Whether a block is one of the plants a ground cover feature scatters: grass, ferns, flowers and leaf litter. */
@@ -869,24 +874,14 @@ export class GenerationRegion {
         return GROUND_COVER_NAMES.has(state.name) || this.options.blocks.hasTag(state, 'minecraft:flowers');
     }
 
-    /** Whether ground cover may go over a block: air, water, or a plant of the same kind. */
-    private isOpenSpace(state: BlockState): boolean {
-        return (
-            state.name === 'minecraft:air' ||
-            state.name === 'minecraft:cave_air' ||
-            state.name === 'minecraft:water' ||
-            this.isGroundCover(state)
-        );
-    }
-
-    /** The bookkeeping every write does once its state has landed in the buffer. */
-    private afterWrite(index: number, x: number, y: number, z: number): void {
+    /** Stores a slot, and keeps the column's ceiling and the block entity that stood there true to it. */
+    private writeSlot(index: number, column: number, y: number, slot: number): void {
+        this.states[index] = slot;
         // A block entity belongs to the block it was attached to, so overwriting that block
         // takes it away, as Java's `setBlock` does.
-        this.blockEntities.delete(index);
+        if (this.blockEntities.size > 0) this.blockEntities.delete(index);
 
-        const column = this.columnIndex(x, z);
-        if (!this.isAirByPaletteSlot[this.states[index]!]!) {
+        if (!this.isAirByPaletteSlot[slot]!) {
             if (y > this.highest[column]!) this.highest[column] = y;
         } else if (y === this.highest[column]) {
             // Removing the topmost block drops the column's ceiling to the next one down.
@@ -1033,13 +1028,6 @@ export class GenerationRegion {
         return { palette: this.palette, slots: this.states, columnTops: this.highest };
     }
 
-    /** Records a block entity a patch brought, dropped outside the region as the block under it is. */
-    private attachBlockEntity(blockEntity: RegionBlockEntity): void {
-        this.directTerrainWriting = false;
-        const index = this.indexOf(blockEntity.x, blockEntity.y, blockEntity.z);
-        if (index !== -1) this.blockEntities.set(index, blockEntity);
-    }
-
     private paletteSlotForName(name: string): number {
         const existing = this.paletteIndex.get(name);
         if (existing !== undefined) return existing;
@@ -1052,8 +1040,7 @@ export class GenerationRegion {
     /** Writes one already resolved slot and keeps every per-write region invariant current. */
     private writeResolvedSlot(index: number, x: number, y: number, z: number, slot: number): void {
         this.directTerrainWriting = false;
-        this.states[index] = slot;
-        this.afterWrite(index, x, y, z);
+        this.writeSlot(index, this.columnIndex(x, z), y, slot);
     }
 
     /** The palette slot for a block a tile or a patch brought. */

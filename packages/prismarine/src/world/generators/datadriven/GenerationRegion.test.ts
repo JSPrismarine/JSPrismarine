@@ -1,12 +1,22 @@
 /**
  * The buffer a chunk's terrain is written into, and the merge of feature patches over it.
  */
-import type { BlockState } from '@jsprismarine/features';
+import type { BlockOracle, BlockState } from '@jsprismarine/features';
+import { WorldgenRandom } from '@jsprismarine/features';
 import type { ChunkTerrain } from '@jsprismarine/worldgen';
 import { describe, expect, it } from 'vitest';
 
-import { GenerationRegion, PackedBlockWrites, packWritePosition } from './GenerationRegion';
-import { VIEW_OPTIONS, patchOf, terrainTile } from './featureView.test-utils';
+import type {
+    ApplyPatchOptions,
+    RegionBlock,
+    RegionBlockEntity,
+    RegionBlockPosition,
+    RegionChunkPatch,
+    RegionEntitySpawn,
+    RegionFluidTick
+} from './GenerationRegion';
+import { GenerationRegion, PackedBlockWrites, packWritePosition, paletteKeyOf } from './GenerationRegion';
+import { VIEW_OPTIONS, contentsOf, patchOf, terrainTile, writesOf } from './featureView.test-utils';
 import { createJavaBlockOracle } from './javaBlockOracle';
 
 const STONE: BlockState = { name: 'minecraft:stone', properties: {} };
@@ -35,9 +45,7 @@ describe('applyPatch', () => {
         expect(fromInput.centerFluidTicks()).toEqual(expected);
         expect(fromTransfer.centerFluidTicks()).toEqual(expected);
 
-        const merged = terrainTile(1, -2);
-        merged.copyCenterFrom(fromTransfer);
-        expect(merged.centerFluidTicks()).toEqual(expected);
+        expect(fromTransfer.copy().centerFluidTicks()).toEqual(expected);
     });
 
     it('does not let a patch drop grass or leaf litter over a block it never saw', () => {
@@ -124,24 +132,6 @@ describe('applyPatch', () => {
         expect(destination.centerBlockEntities()).toHaveLength(0);
     });
 
-    it('leaves an existing block when a copied palette slot resolves to Java air', () => {
-        const source = terrainTile(1, 0);
-        source.applyPatch(
-            patchOf([1, 0], [1, 0], (view) => {
-                view.write(16, 51, 8, STONE);
-                view.writeBedrock(16, 50, 8, { name: 'minecraft:air', states: {} });
-            })
-        );
-
-        const built = terrainTile(1, 0);
-        built.writeName(16, 50, 8, 'minecraft:gold_block');
-        built.copyCenterFrom(source);
-
-        expect(built.stateAt(16, 50, 8).name).toBe('minecraft:gold_block');
-        expect(built.stateAt(16, 51, 8).name).toBe('minecraft:stone');
-        expect(built.transfer().payload.palette.some((block) => block.bedrock?.name === 'minecraft:air')).toBe(true);
-    });
-
     it('keeps a structure\u2019s blocks against a neighbor\u2019s patch at the merge', () => {
         // The fortress wall, written by this chunk's own pass.
         const own = patchOf([0, 0], [0, 0], (view) => {
@@ -190,6 +180,245 @@ describe('applyPatch', () => {
 
         expect(final.stateAt(4, 64, 4).name).toBe('minecraft:chest');
         expect(final.centerBlockEntities()).toHaveLength(1);
+    });
+});
+
+/** Every kind of block a merge tells apart, some of them under two entries. */
+const PALETTE: readonly RegionBlock[] = [
+    ...[
+        'minecraft:air',
+        'minecraft:cave_air',
+        'minecraft:water',
+        'minecraft:stone',
+        'minecraft:oak_log',
+        'minecraft:oak_leaves',
+        'minecraft:short_grass',
+        'minecraft:poppy',
+        'minecraft:chest'
+    ].map((name) => ({ java: { name, properties: {} } })),
+    { java: { name: 'minecraft:oak_log', properties: { axis: 'x' } } },
+    { java: STONE, bedrock: { name: 'minecraft:stone', states: {} } },
+    { java: AIR, bedrock: { name: 'minecraft:air', states: {} } },
+    { java: { name: 'minecraft:short_grass', properties: {} }, bedrock: { name: 'minecraft:short_grass', states: {} } }
+];
+
+/** The heights of the merges below: one section, so that each patch can be checked on its own. */
+const MERGE_BOUNDS = { minY: -64, height: 16 } as const;
+
+/** A merge kept as one object per position: what the packed one has to come to. */
+class PlainMerge {
+    private readonly blocks = new Map<string, RegionBlock>();
+    private readonly palette: RegionBlock[] = [{ java: AIR }];
+    private readonly patchWritten = new Set<string>();
+    private readonly blockEntities = new Map<string, RegionBlockEntity>();
+    private readonly entitySpawns: RegionEntitySpawn[] = [];
+    private readonly fluidTicks: RegionFluidTick[] = [];
+
+    public constructor(private readonly oracle: BlockOracle) {}
+
+    /** A position's name, or undefined outside chunk 0, 0. */
+    private keyOf({ x, y, z }: RegionBlockPosition): string | undefined {
+        const { minY, height } = MERGE_BOUNDS;
+        return x >= 0 && x < 16 && z >= 0 && z < 16 && y >= minY && y < minY + height ? `${x},${y},${z}` : undefined;
+    }
+
+    private javaAt(key: string): BlockState {
+        return this.blocks.get(key)?.java ?? AIR;
+    }
+
+    public apply(patch: RegionChunkPatch, { keep = [], yieldToEarlierWrites = false }: ApplyPatchOptions): void {
+        const { oracle } = this;
+        const isGroundCover = ({ name }: BlockState) => name === 'minecraft:short_grass' || name === 'minecraft:poppy';
+        const dropped = new Set(keep.map((position) => this.keyOf(position)));
+        const structure = new Set(patch.structureBlocks.map((position) => this.keyOf(position)));
+        const writes = writesOf(patch);
+        const yielded = writes
+            .map((write) => this.keyOf(write))
+            .filter(
+                (key) =>
+                    key !== undefined &&
+                    yieldToEarlierWrites &&
+                    this.patchWritten.has(key) &&
+                    !structure.has(key) &&
+                    !oracle.isAir(this.javaAt(key)) &&
+                    !oracle.hasTag(this.javaAt(key), 'minecraft:replaceable_by_trees')
+            );
+        for (const key of yielded) dropped.add(key);
+
+        for (const removal of patch.blockEntityRemovals) {
+            const key = this.keyOf(removal);
+            if (key !== undefined && !dropped.has(key)) this.blockEntities.delete(key);
+        }
+        for (const { block, ...position } of writes) {
+            const key = this.keyOf(position);
+            if (key === undefined || dropped.has(key)) continue;
+            if (!this.palette.some((entry) => paletteKeyOf(entry) === paletteKeyOf(block))) this.palette.push(block);
+            const existing = this.javaAt(key);
+            const open = oracle.isAir(existing) || existing.name === 'minecraft:water' || isGroundCover(existing);
+            if (block.bedrock === undefined && isGroundCover(block.java) && !open) continue;
+            this.blocks.set(key, block);
+            this.blockEntities.delete(key);
+            this.patchWritten.add(key);
+        }
+        for (const blockEntity of patch.blockEntities) {
+            const key = this.keyOf(blockEntity);
+            if (key !== undefined && !dropped.has(key)) this.blockEntities.set(key, blockEntity);
+        }
+        this.entitySpawns.push(...patch.entitySpawns);
+        this.fluidTicks.push(...(patch.fluidTicks ?? []));
+    }
+
+    /** The merge as {@link stateOf} reads a region. */
+    public state(): ReturnType<typeof stateOf> {
+        const { minY, height } = MERGE_BOUNDS;
+        const slots = new Uint16Array(256 * height);
+        const columnTops = new Int32Array(256).fill(minY - 1);
+        const keys = this.palette.map(paletteKeyOf);
+        for (const [key, block] of this.blocks) {
+            const [x, y, z] = key.split(',').map(Number) as [number, number, number];
+            slots[(x * 16 + z) * height + y - minY] = keys.indexOf(paletteKeyOf(block));
+            if (!this.oracle.isAir(block.java)) columnTops[x * 16 + z] = Math.max(columnTops[x * 16 + z]!, y);
+        }
+        return {
+            palette: this.palette,
+            slots,
+            columnTops,
+            blockEntities: [...this.blockEntities.values()],
+            entitySpawns: this.entitySpawns,
+            fluidTicks: this.fluidTicks
+        };
+    }
+}
+
+/** Everything a merge leaves in a region. */
+const stateOf = (region: GenerationRegion) => ({
+    ...region.centerBlockSlots(),
+    blockEntities: region.centerBlockEntities(),
+    entitySpawns: region.centerEntitySpawns(),
+    fluidTicks: region.centerFluidTicks()
+});
+
+describe('a merge of several patches', () => {
+    const oracle = createJavaBlockOracle(
+        new Map([
+            ['minecraft:flowers', { values: ['minecraft:poppy'] }],
+            ['minecraft:replaceable_by_trees', { values: ['minecraft:oak_leaves', 'minecraft:short_grass'] }]
+        ])
+    );
+
+    /** A patch crowded into a few columns, so that patches meet, with some of it outside the chunk. */
+    const randomPatch = (random: WorldgenRandom, chunkX: number): RegionChunkPatch => {
+        const pick = (bound: number): number => random.nextIntBounded(bound);
+        const position = (): RegionBlockPosition => ({
+            x: chunkX * 16 + pick(3),
+            y: MERGE_BOUNDS.minY + (pick(2) === 0 ? -1 : MERGE_BOUNDS.height - 4) + pick(6),
+            z: pick(3)
+        });
+        const some = <T>(bound: number, make: () => T): T[] => Array.from({ length: pick(bound) }, make);
+        const writes = some(60, position);
+        const palette = PALETTE.filter(() => pick(4) !== 0).concat({ java: STONE });
+        return {
+            chunkX,
+            chunkZ: 0,
+            blocks: new PackedBlockWrites(
+                palette,
+                chunkX,
+                0,
+                Uint32Array.from(writes, ({ x, y, z }) => packWritePosition(x, y, z)),
+                Uint16Array.from(writes, () => pick(palette.length))
+            ),
+            blockEntityRemovals: some(6, position),
+            blockEntities: some(8, () => ({ ...position(), request: { id: `minecraft:kind_${pick(100)}` } })),
+            entitySpawns: some(2, () => ({ ...position(), type: 'minecraft:end_crystal', yaw: 0 })),
+            structureBlocks: writes.filter(() => pick(5) === 0),
+            ...(pick(2) === 0 ? {} : { fluidTicks: some(4, position) })
+        };
+    };
+
+    it('leaves what a merge of one object per position leaves', () => {
+        for (let seed = 1; seed <= 150; seed++) {
+            const random = new WorldgenRandom(BigInt(seed));
+            const region = new GenerationRegion({ chunkX: 0, chunkZ: 0, ...MERGE_BOUNDS, blocks: oracle });
+            const plain = new PlainMerge(oracle);
+            const own = randomPatch(random, 0);
+            for (let at = 0; at < 5; at++) {
+                const patch = randomPatch(random, random.nextIntBounded(10) === 0 ? 1 : 0);
+                const options: ApplyPatchOptions = {
+                    ...(random.nextBoolean() ? { keep: own.structureBlocks } : {}),
+                    ...(random.nextIntBounded(5) === 0 ? {} : { yieldToEarlierWrites: true })
+                };
+
+                region.applyPatch(patch, options);
+                plain.apply(patch, options);
+
+                expect(stateOf(region), `seed ${seed}, patch ${at}`).toEqual(plain.state());
+            }
+        }
+    });
+});
+
+describe('copy', () => {
+    it('starts a merge from the tile\u2019s blocks, with plain air above each column', () => {
+        const tile = terrainTile(1, 0);
+        tile.writeName(16, 50, 8, 'minecraft:stone');
+        tile.writeName(16, 51, 8, 'minecraft:dirt');
+        // A carver takes the topmost block away and leaves cave air, here and in an empty column.
+        tile.writeName(16, 51, 8, CAVE_AIR);
+        tile.writeName(17, -60, 8, CAVE_AIR);
+        const { slots: before } = tile.centerBlockSlots();
+
+        const copy = tile.copy();
+
+        const { palette, slots, columnTops } = copy.centerBlockSlots();
+        expect(palette).toEqual(tile.centerBlockSlots().palette);
+        expect(columnTops).toEqual(tile.centerBlockSlots().columnTops);
+        expect(copy.stateAt(16, 50, 8).name).toBe('minecraft:stone');
+        expect(slots.filter((slot) => slot !== 0)).toHaveLength(1);
+        // The tile keeps its own, which other chunks still read.
+        expect(before.filter((slot) => slot !== 0)).toHaveLength(3);
+    });
+
+    it('takes along what stands and waits in the tile, but not its biomes', () => {
+        const tile = terrainTile(1, 0);
+        tile.applyPatch({
+            ...patchOf([1, 0], [1, 0], (view) => {
+                view.write(16, 64, 8, { name: 'minecraft:chest', properties: {} });
+                view.setBlockEntity({ x: 16, y: 64, z: 8 }, { id: 'minecraft:chest' });
+            }),
+            entitySpawns: [{ type: 'minecraft:end_crystal', x: 16, y: 65, z: 8, yaw: 0 }],
+            fluidTicks: [{ x: 16, y: 63, z: 8 }]
+        });
+        tile.freezeSurfaceHeights();
+        tile.setBiomeCells({ palette: ['minecraft:plains'], indices: new Uint16Array(1536).buffer });
+
+        const { biomeCells: _, ...contents } = contentsOf(tile);
+        // Strictly, because `toEqual` takes any two buffers for equal.
+        expect(contentsOf(tile.copy())).toStrictEqual(contents);
+    });
+
+    it('shares nothing with the tile that a write to either one changes', () => {
+        const GRAVEL = 'minecraft:gravel';
+        const tile = terrainTile(1, 0);
+        tile.writeName(16, 50, 8, 'minecraft:stone');
+        const before = contentsOf(tile);
+
+        const copy = tile.copy();
+        copy.applyPatch({
+            ...patchOf([1, 0], [1, 0], (view) => {
+                view.write(16, 64, 8, { name: GRAVEL, properties: {} });
+                view.setBlockEntity({ x: 16, y: 64, z: 8 }, { id: 'minecraft:chest' });
+            }),
+            entitySpawns: [{ type: 'minecraft:end_crystal', x: 16, y: 65, z: 8, yaw: 0 }],
+            fluidTicks: [{ x: 16, y: 63, z: 8 }]
+        });
+        expect(contentsOf(tile)).toStrictEqual(before);
+
+        // Each gives the slot after stone's to a block of its own.
+        tile.writeName(17, 64, 8, CAVE_AIR);
+        tile.writeName(18, 64, 8, GRAVEL);
+        copy.writeName(16, 90, 8, GRAVEL);
+        expect(tile.stateAt(18, 64, 8).name).toBe(GRAVEL);
+        expect(copy.centerBlockSlots().columnTops[8]).toBe(90);
     });
 });
 

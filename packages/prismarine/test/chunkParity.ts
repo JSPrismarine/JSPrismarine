@@ -132,10 +132,10 @@ const built = (chunk: Chunk): string =>
 
 /** Merges run on this thread, counted by the one call each merge starts with. */
 let mergesHere = 0;
-const copyCenterFrom = GenerationRegion.prototype.copyCenterFrom;
-GenerationRegion.prototype.copyCenterFrom = function (this: GenerationRegion, source: GenerationRegion): void {
+const copy = GenerationRegion.prototype.copy;
+GenerationRegion.prototype.copy = function (this: GenerationRegion): GenerationRegion {
     mergesHere++;
-    copyCenterFrom.call(this, source);
+    return copy.call(this);
 };
 const mergesBy = new Map<DataDrivenGenerator, number>();
 

@@ -1698,8 +1698,7 @@ export class DataDrivenGenerator implements Generator {
                     // Without a worker the merge runs here. `terrain` leaves only its own tile,
                     // which is what a generator with decoration off stops at.
                     const { terrain, mergeInputs } = staged;
-                    const region =
-                        mergeInputs === undefined ? terrain : this.mergeFull(cx, cz, terrain, mergeInputs, pipeline);
+                    const region = mergeInputs === undefined ? terrain : mergeFeatureWrites(terrain, mergeInputs);
                     const sections = await this.sectionsInWorker(cx, cz, region, pipeline);
                     completion = this.deferChunkCompletion(cx, cz, pipeline, () => {
                         const resolvedSections = sections ?? buildBedrockSections(this.sectionsInput(region, pipeline));
@@ -1785,7 +1784,7 @@ export class DataDrivenGenerator implements Generator {
         this.retain(pipeline, cx, cz);
 
         const staged = await pipeline.scheduler.generate(cx, cz, 'full');
-        const region = this.mergedHere(cx, cz, staged, pipeline);
+        const region = this.mergedHere(cx, cz, staged);
 
         region.setBiomeSections(this.packBiomeSections(this.sampleBiomeCells(cx, cz, pipeline.biomeColumns), pipeline));
         if (this.light.get(pipeline.dimension.id) === undefined) return region.transfer();
@@ -2780,7 +2779,7 @@ export class DataDrivenGenerator implements Generator {
 
     /**
      * The `full` body: gathers this chunk's own feature writes and the eight inbound patches in
-     * {@link FEATURE_PATCH_ORDER}, for {@link mergeFull} to lay over the terrain.
+     * {@link FEATURE_PATCH_ORDER}, for {@link mergeFeatureWrites} to lay over the terrain.
      *
      * The order is positional and nothing else, which is what makes the border a function of the
      * seed and the position. Java merges nothing because it wrote through, so where two features
@@ -2823,36 +2822,16 @@ export class DataDrivenGenerator implements Generator {
     }
 
     /**
-     * Lays a chunk's own feature writes and its inbound patches over a copy of its terrain tile,
-     * in the order {@link mergeFeatureWrites} gives them.
-     *
-     * The same body wherever it runs, a generation worker or the thread that asked, so a chunk's
-     * blocks do not depend on which one merged it.
-     */
-    private mergeFull(
-        cx: number,
-        cz: number,
-        terrain: GenerationRegion,
-        inputs: MergeInputs,
-        pipeline: SeededPipeline
-    ): GenerationRegion {
-        const final = this.createRegion(cx, cz, pipeline);
-        final.copyCenterFrom(terrain);
-        mergeFeatureWrites(final, inputs);
-        return final;
-    }
-
-    /**
      * The merged region of a chunk that reached `full`, merged on this thread.
      * @throws When the ladder reached `full` without gathering merge inputs, which would mean a
      * status body stopped recording them.
      */
-    private mergedHere(cx: number, cz: number, staged: GenerationChunk, pipeline: SeededPipeline): GenerationRegion {
+    private mergedHere(cx: number, cz: number, staged: GenerationChunk): GenerationRegion {
         const inputs = staged.mergeInputs;
         if (inputs === undefined) {
             throw new PrismarineGenerationErrors.MissingMergeInputs({ cx, cz });
         }
-        return this.mergeFull(cx, cz, staged.terrain, inputs, pipeline);
+        return mergeFeatureWrites(staged.terrain, inputs);
     }
 
     /**
@@ -3638,15 +3617,14 @@ export class DataDrivenGenerator implements Generator {
      */
     public buildMergedChunk(cx: number, cz: number, input: MergedChunkTaskInput): MergedChunkParts {
         const pipeline = this.pipelineFor(input, BigInt(input.seed));
-        const terrain = this.adoptRegion(input.terrain, pipeline);
+        // Adopted without its biomes joining this thread's table: the merge packs the tile's own.
+        const terrain = GenerationRegion.adopt(input.terrain, pipeline.oracle);
         const [own] = input.own === undefined ? [] : unpackFeaturePatches([input.own]);
-        const final = this.mergeFull(
-            cx,
-            cz,
-            terrain,
-            { own, inbound: unpackFeaturePatches(input.inbound), inboundBeforeOwn: input.inboundBeforeOwn },
-            pipeline
-        );
+        const final = mergeFeatureWrites(terrain, {
+            own,
+            inbound: unpackFeaturePatches(input.inbound),
+            inboundBeforeOwn: input.inboundBeforeOwn
+        });
 
         const merged = final.centerBlockSlots();
         const { runtimeIds, waterSlots, light } = translateSlots(merged.palette, input.translation);
