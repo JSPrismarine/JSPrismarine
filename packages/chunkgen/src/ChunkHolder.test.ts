@@ -108,6 +108,42 @@ describe('climbing the ladder one rung at a time', () => {
         );
     });
 
+    it('climbs past the rungs its caller has nothing to run for, after the last one it started', async () => {
+        const holder = holderAt();
+        const order: string[] = [];
+
+        const terrain = holder.applyStep(
+            step('terrain'),
+            async (chunk) => {
+                await Promise.resolve();
+                order.push('terrain');
+                return chunk;
+            },
+            null
+        );
+        const full = holder.applyStep(
+            step('full'),
+            (chunk) => {
+                order.push('full');
+                return chunk;
+            },
+            'terrain'
+        );
+        // A caller that wants a rung in between waits for the one above it.
+        expect(holder.applyStep(step('light'), (chunk) => chunk, 'terrain')).toBe(full);
+        await Promise.all([terrain, full]);
+
+        expect(order).toEqual(['terrain', 'full']);
+        expect(holder.chunkAt('light').status).toBe('full');
+    });
+
+    it('reports a request whose rung below was never started', async () => {
+        const holder = holderAt();
+        await holder.applyStep(step('biomes'), (chunk) => chunk, null);
+
+        expect(() => holder.applyStep(step('full'), (chunk) => chunk, 'features')).toThrow(ChunkStepOutOfOrderError);
+    });
+
     it('marks a rung started as soon as it is claimed and reached only when its body finishes', async () => {
         const holder = holderAt();
         await holder.applyStep(step('empty'), (chunk) => chunk);

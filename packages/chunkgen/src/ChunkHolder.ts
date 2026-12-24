@@ -163,21 +163,27 @@ export class ChunkHolder<TChunk extends StagedChunk> {
      *
      * Java's `GenerationChunkHolder.applyStep`. The first caller for a status creates the promise
      * and `body` runs once; every later caller gets that same promise back and `body` is not
-     * called again. The run waits for the parent status's promise first, so two statuses of one
-     * chunk are never in flight together.
+     * called again. The run waits for the status started before it, so two statuses of one chunk
+     * are never in flight together.
      *
      * @param step - The rung to climb, which also carries the window the body may read.
      * @param body - What to run, supplied by the caller because the status bodies live outside
      * this package.
-     * @returns The chunk at `step.targetStatus`.
-     * @throws ChunkStepOutOfOrderError when the holder has not started the parent status.
+     * @param below - The rung the chunk must have started before this one, the one right under it
+     * unless the caller has nothing to run for the rungs between them. Null when it has nothing to
+     * run for any rung below.
+     * @returns The chunk at `step.targetStatus`, or above it when the holder passed over this rung.
+     * @throws ChunkStepOutOfOrderError when the holder has not started the rung below.
      */
-    public applyStep(step: ChunkStep, body: ChunkStepBody<TChunk>): Promise<TChunk> {
-        const shared = this.futures.get(step.targetStatus);
+    public applyStep(
+        step: ChunkStep,
+        body: ChunkStepBody<TChunk>,
+        below: ChunkStatus | null = parentOfStatus(step.targetStatus) ?? null
+    ): Promise<TChunk> {
+        const shared = this.startedFrom(step.targetStatus);
         if (shared !== undefined) return shared;
 
-        this.claim(step.targetStatus);
-        const future = this.runStep(step, body);
+        const future = this.runStep(step, body, this.claim(step.targetStatus, below));
         this.futures.set(step.targetStatus, future);
         // A layer that is never awaited, because a sibling layer rejected first, would otherwise
         // report an unhandled rejection. The stored promise still rejects for whoever awaits it.
@@ -186,21 +192,36 @@ export class ChunkHolder<TChunk extends StagedChunk> {
     }
 
     /**
-     * Moves `startedWork` from the parent status to this one, the way Java's compare-and-exchange
-     * does. Reaching here means no promise slot exists yet, so this call is the one that claims
-     * the rung.
+     * The promise of a rung, or of the first one above it when this holder passed over it, and
+     * undefined when it has started neither. Whoever climbed past a rung had nothing to run for
+     * it, so the chunk is as good as there once it reaches the next one.
      */
-    private claim(status: ChunkStatus): void {
-        const parent = parentOfStatus(status);
-        if (this.started !== parent) {
-            throw new ChunkStepOutOfOrderError(this.chunkX, this.chunkZ, status, this.started);
-        }
-        this.started = status;
+    private startedFrom(status: ChunkStatus): Promise<TChunk> | undefined {
+        // The map keeps the rungs in the order they were started, which is the ladder's.
+        for (const [started, future] of this.futures) if (isOrAfter(started, status)) return future;
+        return undefined;
     }
 
-    private async runStep(step: ChunkStep, body: ChunkStepBody<TChunk>): Promise<TChunk> {
-        const parent = parentOfStatus(step.targetStatus);
-        if (parent !== undefined) await this.waitFor(parent);
+    /**
+     * Moves `startedWork` up to this status, the way Java's compare-and-exchange does. Reaching
+     * here means no promise slot exists yet, so this call is the one that claims the rung.
+     * @returns The promise of the rung started before it, which the body waits for.
+     */
+    private claim(status: ChunkStatus, below: ChunkStatus | null): Promise<TChunk> | undefined {
+        const before = this.started;
+        if (below !== null && (before === undefined || !isOrAfter(before, below))) {
+            throw new ChunkStepOutOfOrderError(this.chunkX, this.chunkZ, status, before);
+        }
+        this.started = status;
+        return before === undefined ? undefined : this.futures.get(before);
+    }
+
+    private async runStep(
+        step: ChunkStep,
+        body: ChunkStepBody<TChunk>,
+        before: Promise<TChunk> | undefined
+    ): Promise<TChunk> {
+        if (before !== undefined) await before;
 
         this.chunk ??= this.newChunk(this.chunkX, this.chunkZ);
         const produced = await body(this.chunk);
@@ -211,13 +232,5 @@ export class ChunkHolder<TChunk extends StagedChunk> {
         this.chunk = produced;
         this.reached = step.targetStatus;
         return produced;
-    }
-
-    private waitFor(status: ChunkStatus): Promise<TChunk> {
-        const future = this.futures.get(status);
-        // Unreachable while `claim` guards every entry: the parent was claimed before this status
-        // could be, and claiming a status stores its promise in the same turn.
-        if (future === undefined) throw new ChunkStepOutOfOrderError(this.chunkX, this.chunkZ, status, this.started);
-        return future;
     }
 }
