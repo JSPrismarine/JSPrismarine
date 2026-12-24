@@ -169,10 +169,11 @@ export const ChunkgenErrors = defineErrors('chunkgen', {
     MissingPipelineFactory:
         '{specifier} does not export createGenerationPipeline, so a worker has no status bodies to run.',
     /**
-     * The generation host was sent a reference to an input it no longer holds. The server answers
-     * by sending the value itself, so this never reaches the log on its own.
+     * The generation host, or one of its workers, was sent a reference to an input it no longer
+     * holds. The sender answers by sending the value itself, so this never reaches the log on its
+     * own.
      */
-    ReusableMiss: 'The generation host holds no reusable input {key}',
+    ReusableMiss: 'The generation host or worker holds no reusable input {key}',
     /**
      * A generation step read a chunk further away than its step allows. Such a read would make
      * generation depend on scheduling order, so it is refused; the step or its window is wrong.

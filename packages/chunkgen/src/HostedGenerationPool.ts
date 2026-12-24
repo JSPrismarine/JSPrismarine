@@ -29,10 +29,11 @@ import type { GenerationStatsSnapshot } from './GenerationStats';
 import { GenerationStatsRecorder, workerSampleFields } from './GenerationStats';
 import type { GenerationTransport } from './GenerationTransport';
 import type { HostCommand, HostEvent } from './hostProtocol';
-import { encodeShared } from './hostProtocol';
+import { copySharedFields, encodeShared } from './hostProtocol';
 import type { KeptInput, KeptResult } from './keptResults';
 import { mapKeptParts } from './keptResults';
-import { encodeReusable, REUSABLE_CAPACITY, ReusableCache, unwrapReusable } from './reusableInput';
+import type { ReusableSlot } from './reusableInput';
+import { encodeReusable, REUSABLE_CAPACITY, REUSABLE_MISS, ReusableCache, unwrapReusable } from './reusableInput';
 import { GENERATION_HOST_ROLE } from './hostRole';
 import { asError } from '@jsprismarine/errors/common';
 import { ChunkgenErrors } from '@jsprismarine/errors/chunkgen';
@@ -310,6 +311,7 @@ export class HostedGenerationPool implements GenerationTransport {
 
         entry.sentTo = child;
         const encoded = encodeReusable(entry.task.input, this.held);
+        const reusable: ReusableSlot[] = [];
         for (const slot of encoded?.slots ?? []) {
             let sent = this.sentByField.get(slot.field);
             if (sent === undefined) {
@@ -319,7 +321,11 @@ export class HostedGenerationPool implements GenerationTransport {
             if (slot.sent) {
                 this.valuesSent++;
                 sent.values++;
-            } else sent.keys++;
+                reusable.push({ ...slot, value: copySharedFields(slot.value) });
+            } else {
+                sent.keys++;
+                reusable.push(slot);
+            }
         }
         const { keptInput } = entry.task;
         const missing = new Map<string, KeptResult>();
@@ -330,9 +336,7 @@ export class HostedGenerationPool implements GenerationTransport {
         // task only names it.
         for (const { key, forgotten } of missing.values()) if (forgotten !== true) this.heldResults.add(key);
         const run = { type: 'run', id: entry.id, task, priority: entry.priority } as const;
-        this.post(
-            encoded === undefined ? run : { ...run, task: { ...task, input: encoded.input }, reusable: encoded.slots }
-        );
+        this.post(encoded === undefined ? run : { ...run, task: { ...task, input: encoded.input }, reusable });
     }
 
     /**
@@ -466,7 +470,7 @@ export class HostedGenerationPool implements GenerationTransport {
     private settle(event: Extract<HostEvent, { type: 'result' }>): void {
         const entry = this.outstanding.get(event.id);
         if (entry === undefined) return;
-        if (!event.ok && event.error.name === 'ReusableMissError' && entry.missed !== true) {
+        if (!event.ok && event.error.name === REUSABLE_MISS && entry.missed !== true) {
             // The host holds less than the record says, as when the run that was to build a result
             // again failed there. Starting the record over sends this task again with every value and
             // with the tasks that build its kept parts. A part missing even then has no such task.

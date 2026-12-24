@@ -3,12 +3,15 @@ import { serialize, deserialize } from 'node:v8';
 import { describe, expect, it } from 'vitest';
 
 import {
+    countHeld,
     decodeReusable,
     encodeReusable,
+    REUSABLE_CAPACITY,
     ReusableCache,
     ReusableMissError,
     reusableInput,
-    unwrapReusable
+    unwrapReusable,
+    workerReusableCapacity
 } from './reusableInput';
 import type { EncodedReusable } from './reusableInput';
 
@@ -48,6 +51,40 @@ describe('reusable task inputs', () => {
             const input = { terrain: keys.map((key) => reusableInput(key, { key })) };
             expect(decode(encodeForHost(input, held), kept)).toEqual({ terrain: keys.map((key) => ({ key })) });
         }
+    });
+
+    it('puts markers back for a host that hands the values on, by the same keys', () => {
+        const held = new ReusableCache<true>(8);
+        const kept = new ReusableCache<unknown>(8);
+        const input = { seed: '1', plan: reusableInput('p', { pieces: 3 }), terrain: [reusableInput('a', tile(1))] };
+
+        for (let sent = 0; sent < 2; sent++) {
+            const { input: stripped, slots } = encodeForHost(input, held);
+            expect(decodeReusable(stripped, slots, kept, reusableInput)).toEqual(input);
+        }
+    });
+
+    it('counts the parts a receiver holds, without making them look used', () => {
+        const held = new ReusableCache<true>(2);
+        held.put('a', true);
+        held.put('b', true);
+        const input = { plan: reusableInput('a', 1), terrain: [reusableInput('b', 2), reusableInput('c', 3)] };
+
+        expect(countHeld(input, held)).toBe(2);
+        expect(countHeld({ plan: 'a', terrain: ['b'] }, held)).toBe(0);
+        expect(countHeld('a', held)).toBe(0);
+        // Still the first to go.
+        held.put('c', true);
+        expect(held.has('a')).toBe(false);
+        expect(held.has('b')).toBe(true);
+    });
+
+    it("splits what the host keeps between its workers, down to what one task's parts need", () => {
+        for (let workers = 1; workers <= 12; workers++) {
+            expect(workerReusableCapacity(workers) * workers).toBeLessThanOrEqual(REUSABLE_CAPACITY);
+        }
+        // Nine tiles and as many structure starts as a feature task has been seen to carry.
+        expect(workerReusableCapacity(64)).toBeGreaterThanOrEqual(9 + 16);
     });
 
     it('refuses a reference to a value the host does not hold', () => {

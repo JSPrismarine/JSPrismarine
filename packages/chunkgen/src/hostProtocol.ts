@@ -83,6 +83,22 @@ export const encodeShared = (value: unknown): unknown => {
     return value;
 };
 
+/**
+ * Copies each top-level `SharedArrayBuffer` of a tile into ordinary memory, which the channel can
+ * carry. Nothing deeper is looked at, and a value without shared fields comes back as it is.
+ */
+export const copySharedFields = (value: unknown): unknown => {
+    if (typeof value !== 'object' || value === null) return value;
+    const fields = Object.entries(value);
+    if (!fields.some(([, field]) => field instanceof SharedArrayBuffer)) return value;
+    return Object.fromEntries(
+        fields.map(([name, field]) => [
+            name,
+            field instanceof SharedArrayBuffer ? new Uint8Array(new Uint8Array(field)).buffer : field
+        ])
+    );
+};
+
 /** The inverse of {@link encodeShared}: puts each copied buffer back into shared memory. */
 export const decodeShared = (value: unknown): unknown => {
     if (isSharedBytes(value)) {

@@ -198,7 +198,15 @@ const { payload } = await pool.run({ status: 'terrain', chunkX: 3, chunkZ: -14, 
 The pipeline module exports `createGenerationPipeline`, which answers with an object that has a
 `run`. A body hands back a payload and the list of `ArrayBuffer`s inside it, and the pool
 transfers those rather than copying them: 18 microseconds for a 192 KiB column against 76 cloned
-and 1370 as a `number[]`.
+and 1370 as a `number[]`. A `SharedArrayBuffer` in the payload stays out of that list. Every thread
+of the pool reads the same bytes, and a host process copies them once on the way to the server.
+
+A part that many tasks carry, such as a terrain tile that nine feature tasks read, goes into the
+input as `reusableInput(key, value)`. A host process gets such a value once and keeps it, and so
+does each worker of a pool whose `worker` is a `data:` URL, which is how the packaged server embeds
+its own. Later tasks carry the key only, and each goes to the free worker that keeps the most of its
+parts. So a key names one value forever, and a body reads the parts it is handed without writing to
+them, because its next task may get the same object.
 
 Two constraints are not negotiable.
 

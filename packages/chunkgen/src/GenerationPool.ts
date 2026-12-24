@@ -30,7 +30,15 @@ import type { GenerationStatsSnapshot, WorkerTaskStats } from './GenerationStats
 import { GenerationStatsRecorder, workerSampleFields } from './GenerationStats';
 import type { KeepResult, KeptInput } from './keptResults';
 import { KeptResults } from './keptResults';
-import { unwrapReusable } from './reusableInput';
+import type { ReusableSlot } from './reusableInput';
+import {
+    countHeld,
+    encodeReusable,
+    REUSABLE_MISS,
+    ReusableCache,
+    unwrapReusable,
+    workerReusableCapacity
+} from './reusableInput';
 import { ChunkgenErrors } from '@jsprismarine/errors/chunkgen';
 import { asError } from '@jsprismarine/errors/common';
 
@@ -205,6 +213,28 @@ export interface GenerationWorkerData {
     readonly workerHeapSnapshotDirectory?: string;
 }
 
+/** What {@link GenerationWorkerData} adds for a worker that speaks the pool's own protocol. */
+export interface EmbeddedWorkerData extends GenerationWorkerData {
+    /** How many reusable parts of its tasks' inputs the worker keeps. */
+    readonly reusableCapacity: number;
+}
+
+/** One task as the pool sends it to a worker that speaks its own protocol. */
+export interface EmbeddedTaskMessage {
+    readonly id: number;
+    readonly task: GenerationTask;
+    /** The reusable parts taken out of the task's input, which the worker puts back. */
+    readonly reusable?: readonly ReusableSlot[];
+}
+
+/** What such a worker posts back after it ran a task. */
+export interface EmbeddedReply {
+    readonly id: number;
+    readonly ok: boolean;
+    readonly result?: GenerationResult;
+    readonly error?: { readonly name: string; readonly message: string; readonly stack?: string };
+}
+
 /** How a {@link GenerationPool} is built. */
 export interface GenerationPoolOptions {
     /**
@@ -293,6 +323,11 @@ export interface TaskRunner {
     run(task: GenerationTask): Promise<GenerationResult>;
     destroy(): Promise<void>;
     readonly threads: readonly unknown[];
+    /**
+     * Whether the runner takes a task's reusable parts as their markers and keeps them in its
+     * workers. The pool hands every other runner the values.
+     */
+    readonly takesReusable?: boolean;
 }
 
 /** Builds the task runner. Separated so a test can drive the pool without starting threads. */
@@ -402,26 +437,21 @@ interface EmbeddedTask {
     readonly reject: (error: Error) => void;
 }
 
-/** What the embedded worker posts back after running a task. */
-interface EmbeddedReply {
-    readonly id: number;
-    readonly ok: boolean;
-    readonly result?: GenerationResult;
-    readonly error?: { readonly name: string; readonly message: string; readonly stack?: string };
-}
-
 /** One persistent module worker, with at most one task in flight. */
 interface EmbeddedWorkerSlot {
     readonly worker: Worker;
+    /** The keys of the reusable parts the worker keeps. */
+    readonly held: ReusableCache<true>;
     busy?: EmbeddedTask;
 }
 
 /** Runs a small persistent worker pool whose entry is bundled as a data URL. */
 class EmbeddedTaskRunner implements TaskRunner {
+    public readonly takesReusable = true;
     private readonly slots: EmbeddedWorkerSlot[] = [];
     private readonly waiting: EmbeddedTask[] = [];
     private readonly workerUrl: URL;
-    private readonly workerData: GenerationWorkerData;
+    private readonly workerData: EmbeddedWorkerData;
     private readonly maxWorkers: number;
     private nextId = 0;
     private closed = false;
@@ -432,6 +462,7 @@ class EmbeddedTaskRunner implements TaskRunner {
         this.workerData = {
             pipeline: workerModuleSpecifier(options.pipeline),
             setup: options.setup,
+            reusableCapacity: workerReusableCapacity(options.workers),
             ...(options.workerHeapStats === undefined ? {} : { workerHeapStats: options.workerHeapStats }),
             ...(options.workerStartupStats === undefined ? {} : { workerStartupStats: options.workerStartupStats }),
             ...(options.workerHeapSnapshotDirectory === undefined
@@ -471,7 +502,7 @@ class EmbeddedTaskRunner implements TaskRunner {
 
     private dispatch(): void {
         while (!this.closed && this.waiting.length > 0) {
-            let slot = this.slots.find((candidate) => candidate.busy === undefined);
+            let slot = this.freeSlotFor(this.waiting[0]!.task);
             if (slot === undefined && this.slots.length < this.maxWorkers) {
                 try {
                     slot = this.startWorker();
@@ -484,23 +515,55 @@ class EmbeddedTaskRunner implements TaskRunner {
 
             const task = this.waiting.shift()!;
             slot.busy = task;
-            try {
-                slot.worker.postMessage({ id: task.id, task: task.task });
-            } catch (error) {
-                this.failWorker(slot, asError(error));
-            }
+            this.post(slot, task);
+        }
+    }
+
+    /** The worker without a task that already keeps the most of this one's reusable parts. */
+    private freeSlotFor(task: GenerationTask): EmbeddedWorkerSlot | undefined {
+        let best: EmbeddedWorkerSlot | undefined;
+        let most = -1;
+        for (const slot of this.slots) {
+            if (slot.busy !== undefined) continue;
+            const count = countHeld(task.input, slot.held);
+            if (count <= most) continue;
+            best = slot;
+            most = count;
+        }
+        return best;
+    }
+
+    private post(slot: EmbeddedWorkerSlot, { id, task }: EmbeddedTask): void {
+        const encoded = encodeReusable(task.input, slot.held);
+        try {
+            slot.worker.postMessage(
+                encoded === undefined
+                    ? { id, task }
+                    : { id, task: { ...task, input: encoded.input }, reusable: encoded.slots }
+            );
+        } catch (error) {
+            this.failWorker(slot, asError(error));
         }
     }
 
     private startWorker(): EmbeddedWorkerSlot {
         const worker = new Worker(this.workerUrl, { workerData: this.workerData });
-        const slot: EmbeddedWorkerSlot = { worker };
+        const slot: EmbeddedWorkerSlot = {
+            worker,
+            held: new ReusableCache(this.workerData.reusableCapacity)
+        };
         this.slots.push(slot);
 
         worker.on('message', (reply: EmbeddedReply) => {
             const busy = slot.busy;
             if (busy === undefined || reply.id !== busy.id) {
                 this.failWorker(slot, new ChunkgenErrors.WorkerReturnedUnexpectedTask());
+                return;
+            }
+            if (reply.error?.name === REUSABLE_MISS) {
+                // The worker keeps less than this side believes. With the record empty, every part goes again.
+                slot.held.clear();
+                this.post(slot, busy);
                 return;
             }
 
@@ -913,9 +976,8 @@ export class GenerationPool {
         if (priority === 'immediate') this.runningImmediate++;
         else this.runningBackground++;
         const dispatchedAt = this.now();
-        // A worker keeps nothing between tasks, so a reusable part goes as its value, and the parts
-        // that came from kept results go without the names they had.
-        const whole = unwrapReusable(input);
+        // The parts that came from kept results go without the names they had.
+        const whole = this.runner.takesReusable === true ? input : unwrapReusable(input);
         const { keptInput: _names, ...rest } = task;
         const result = this.runner.run(whole === task.input ? task : { ...rest, input: whole });
         this.observeWorkerExits();
