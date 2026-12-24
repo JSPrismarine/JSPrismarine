@@ -8,7 +8,7 @@ import {
 import type { Noise } from '../noise/GradientNoise';
 import type { NoiseStack } from '../noise/NoiseStack';
 import type { PointProgram, PointProgramHooks } from './pointProgram';
-import { encodePointProgram } from './pointProgram';
+import { encodePointProgram, setsReachedHook } from './pointProgram';
 import { SimplexNoise } from '../noise/SimplexNoise';
 import type { RandomSource } from '../random/RandomSource';
 import type { CompiledSpline } from './CubicSpline';
@@ -1182,6 +1182,14 @@ export class DensityFunctionCompiler {
     }
 
     /**
+     * The structure and blending hooks {@link DensityFunctionCompiler.nativeSampler}'s evaluator of
+     * a tree answers neutrally, or undefined where the tree has none.
+     */
+    public nativeHooks(node: DensityFunctionNode): PointProgramHooks | undefined {
+        return this.nativeProgram(node)?.hooks;
+    }
+
+    /**
      * A tree's point program in the environment and the hooks it reaches, or undefined. Built once
      * per tree, so the trees a chunk asks for again share one program.
      */
@@ -1247,11 +1255,7 @@ export class DensityFunctionCompiler {
             return (_context, x, y, z) => evaluate(x, y, z);
         }
         return (context, x, y, z) =>
-            (hooks.beardifier && context.beardifier !== undefined) ||
-            (hooks.blendAlpha && context.blendAlpha !== undefined) ||
-            (hooks.blendOffset && context.blendOffset !== undefined) ||
-            (hooks.blendDensity && context.blendDensity !== undefined) ||
-            (hooks.interpolated && context.interpolationBuffersEnabled)
+            setsReachedHook(hooks, context) || (hooks.interpolated && context.interpolationBuffersEnabled)
                 ? closure(context, x, y, z)
                 : evaluate(x, y, z);
     }

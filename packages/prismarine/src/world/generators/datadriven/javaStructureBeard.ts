@@ -13,7 +13,8 @@
  * piece's weight.
  */
 import type { BoundingBox, JigsawJunction } from '@jsprismarine/structures';
-import type { DensitySampler } from '@jsprismarine/worldgen';
+import type { AquiferVolume, DensitySampler } from '@jsprismarine/worldgen';
+import { DensityVolume } from '@jsprismarine/worldgen';
 
 /** The four `terrain_adaptation` values Java registers, plus the `none` every other structure has. */
 export type TerrainAdaptation = 'none' | 'bury' | 'beard_thin' | 'beard_box' | 'encapsulate';
@@ -70,29 +71,15 @@ export const fastInverseSqrt = (value: number): number => {
 const f = Math.fround;
 
 /**
- * Java's `BEARD_KERNEL`, a 24 cubed field of bell-curve weights built once and stored as floats.
+ * One weight of Java's `BEARD_KERNEL`, a 24 cubed field of bell-curve weights stored as floats.
  *
  * The weight at an offset falls off with its distance from half a block above the piece's ground,
  * which is Java's `computeBeardContribution(III)D`.
  *
  * @javaSee Beardifier.computeBeardContribution(IDI)D
  */
-const BEARD_KERNEL = (() => {
-    const kernel = new Float32Array(KERNEL_SIZE * KERNEL_SIZE * KERNEL_SIZE);
-    for (let y = 0; y < KERNEL_SIZE; y++) {
-        for (let z = 0; z < KERNEL_SIZE; z++) {
-            for (let x = 0; x < KERNEL_SIZE; x++) {
-                const dx = x - BEARD_RADIUS;
-                const dy = y - BEARD_RADIUS + 0.5;
-                const dz = z - BEARD_RADIUS;
-                kernel[y * KERNEL_SIZE * KERNEL_SIZE + z * KERNEL_SIZE + x] = Math.exp(
-                    -(dx * dx + dy * dy + dz * dz) / 16
-                );
-            }
-        }
-    }
-    return kernel;
-})();
+const beardWeight = (dx: number, dy: number, dz: number): number =>
+    f(Math.exp(-(dx * dx + (dy + 0.5) * (dy + 0.5) + dz * dz) / 16));
 
 /**
  * Java's `getBeardContribution`: the kernel weight at an offset, signed by the height above the
@@ -117,7 +104,7 @@ const beardContribution = (dx: number, dy: number, dz: number, yToGround: number
     const above = f(yToGround + 0.5);
     const distanceSquared = f(f(f(dx * dx) + f(above * above)) + f(dz * dz));
     const value = f(f(-above * f(fastInverseSqrt(f(distanceSquared / 2)))) / 2);
-    return f(value * (BEARD_KERNEL[j * KERNEL_SIZE * KERNEL_SIZE + k * KERNEL_SIZE + i] ?? 0));
+    return f(value * beardWeight(dx, dy, dz));
 };
 
 /**
@@ -136,249 +123,264 @@ const PIECE_WEIGHT = f(0.8);
 /** Java's `0.4F`, the weight of a jigsaw junction. */
 const JUNCTION_WEIGHT = f(0.4);
 
+/** The most blocks above or below a piece at which `bury`, `beard_box` or `encapsulate` contributes. */
+const VERTICAL_REACH = BEARD_RADIUS - 1;
+
+/** `bury` measures blocks sideways and stops at six of them. */
+const BURY_RADIUS = 6;
+
 /**
- * One piece's contribution at a block, Java's `sampleValueUnchecked` for one `Rigid`.
+ * Every contribution pieces of one kind can make. A contribution depends on the distances from the
+ * piece's sides and the height above its {@link BeardTerm.anchorY}. `beard_box` and `encapsulate`
+ * also read the box's height, so each height of box has its own table.
+ */
+interface BeardTable {
+    /** How many distances across x, and across z, the table holds, from 0. */
+    readonly side: number;
+    /** The height above the anchor of each column's first row. */
+    readonly lowest: number;
+    /** How many heights each column holds. A block outside them gets 0. */
+    readonly rows: number;
+    /** The contributions at `(dx * side + dz) * rows + (height - lowest)`. */
+    readonly values: Float32Array;
+}
+
+const createTable = (
+    side: number,
+    lowest: number,
+    rows: number,
+    contribution: (dx: number, height: number, dz: number) => number
+): BeardTable => {
+    const values = new Float32Array(side * side * Math.max(0, rows));
+    let index = 0;
+    for (let dx = 0; dx < side; dx++) {
+        for (let dz = 0; dz < side; dz++) {
+            for (let row = 0; row < rows; row++) values[index++] = contribution(dx, lowest + row, dz);
+        }
+    }
+    return { side, lowest, rows, values };
+};
+
+/** The tables built so far, by adaptation and how far the box's top lies above the anchor. */
+const pieceTables = new Map<string, BeardTable>();
+
+/**
+ * The table of one adaptation, Java's `sampleValueUnchecked` for one `Rigid`.
  *
  * Each adaptation measures its vertical distance from a different place: `bury` and
  * `beard_thin` from the piece's ground, `beard_box` from the span between its ground and its
  * top, and `encapsulate` from the span of its whole box.
  *
+ * @param span - How far the top of the box lies above the anchor, for the two adaptations that
+ *   read it.
  * @javaSee Beardifier.sampleValueUnchecked
  */
-const pieceContribution = (piece: BeardPiece, x: number, y: number, z: number): number => {
-    const box = piece.box;
-    const dx = Math.max(0, Math.max(box.minX - x, x - box.maxX));
-    const dz = Math.max(0, Math.max(box.minZ - z, z - box.maxZ));
-    const groundY = box.minY + piece.groundLevelDelta;
-    const yToGround = y - groundY;
-
-    switch (piece.adaptation) {
-        case 'none':
-            return 0;
+const createPieceTable = (adaptation: Exclude<TerrainAdaptation, 'none'>, span: number): BeardTable => {
+    const beyondSpan = (height: number): number => Math.max(0, Math.max(-height, height - span));
+    const spanRows = span + 1 + VERTICAL_REACH * 2;
+    switch (adaptation) {
         case 'bury':
-            return buryContribution(dx, f(yToGround / 2), dz);
+            return createTable(BURY_RADIUS, -VERTICAL_REACH, VERTICAL_REACH * 2 + 1, (dx, height, dz) =>
+                buryContribution(dx, f(height / 2), dz)
+            );
         case 'beard_thin':
-            return f(beardContribution(dx, yToGround, dz, yToGround) * PIECE_WEIGHT);
+            return createTable(BEARD_RADIUS, -BEARD_RADIUS, KERNEL_SIZE, (dx, height, dz) =>
+                f(beardContribution(dx, height, dz, height) * PIECE_WEIGHT)
+            );
         case 'beard_box':
-            return f(
-                beardContribution(dx, Math.max(0, Math.max(groundY - y, y - box.maxY)), dz, yToGround) * PIECE_WEIGHT
+            return createTable(BEARD_RADIUS, -VERTICAL_REACH, spanRows, (dx, height, dz) =>
+                f(beardContribution(dx, beyondSpan(height), dz, height) * PIECE_WEIGHT)
             );
         case 'encapsulate':
-            return f(
-                buryContribution(f(dx / 2), f(Math.max(0, Math.max(box.minY - y, y - box.maxY)) / 2), f(dz / 2)) *
-                    PIECE_WEIGHT
+            return createTable(BEARD_RADIUS, -VERTICAL_REACH, spanRows, (dx, height, dz) =>
+                f(buryContribution(f(dx / 2), f(beyondSpan(height) / 2), f(dz / 2)) * PIECE_WEIGHT)
             );
     }
 };
 
-/**
- * The side of one bucket of the column index {@link createBeardifier} builds, as a power of
- * two so a column's bucket is a shift.
- *
- * Four blocks matches the density stack's horizontal cell size, so one bucket covers a whole
- * cell's worth of columns.
- */
-const BUCKET_SHIFT = 2;
+let junctionTable: BeardTable | undefined;
 
-const BUCKET_SIZE = 1 << BUCKET_SHIFT;
+/**
+ * The table of a jigsaw junction. The kernel's offsets run from -12 to 11, and a junction reads
+ * both signs of them where a piece reads only distances. Its table therefore holds distance 12 too,
+ * and is filled from the negative offsets, whose contributions the positive ones share.
+ */
+const tableOfJunctions = (): BeardTable =>
+    (junctionTable ??= createTable(BEARD_RADIUS + 1, -BEARD_RADIUS, KERNEL_SIZE, (dx, height, dz) =>
+        f(beardContribution(-dx, height, -dz, height) * JUNCTION_WEIGHT)
+    ));
+
+/** One piece or junction, as its table and where in the world the table applies. */
+interface BeardTerm {
+    readonly table: BeardTable;
+    /** The block y the table's heights are measured from. */
+    readonly anchorY: number;
+    /** The columns the horizontal distances are measured from. */
+    readonly minX: number;
+    readonly maxX: number;
+    readonly minZ: number;
+    readonly maxZ: number;
+    /** The columns the term reaches, inclusive. Every other column gets 0 from it. */
+    readonly fromX: number;
+    readonly toX: number;
+    readonly fromZ: number;
+    readonly toZ: number;
+}
+
+/** A piece's term, or undefined for one that leaves the terrain alone. */
+const termOfPiece = ({ box, groundLevelDelta, adaptation }: BeardPiece): BeardTerm | undefined => {
+    if (adaptation === 'none') return undefined;
+    const anchorY = adaptation === 'encapsulate' ? box.minY : box.minY + groundLevelDelta;
+    const span = adaptation === 'encapsulate' || adaptation === 'beard_box' ? box.maxY - anchorY : 0;
+    const key = `${adaptation}:${span}`;
+    let table = pieceTables.get(key);
+    if (table === undefined) {
+        table = createPieceTable(adaptation, span);
+        pieceTables.set(key, table);
+    }
+    const reach = table.side - 1;
+    return {
+        table,
+        anchorY,
+        minX: box.minX,
+        maxX: box.maxX,
+        minZ: box.minZ,
+        maxZ: box.maxZ,
+        fromX: box.minX - reach,
+        toX: box.maxX + reach,
+        fromZ: box.minZ - reach,
+        toZ: box.maxZ + reach
+    };
+};
+
+const termOfJunction = ({ sourceX, sourceGroundY, sourceZ }: BeardJunction): BeardTerm => ({
+    table: tableOfJunctions(),
+    anchorY: sourceGroundY,
+    minX: sourceX,
+    maxX: sourceX,
+    minZ: sourceZ,
+    maxZ: sourceZ,
+    fromX: sourceX - BEARD_RADIUS,
+    toX: sourceX + BEARD_RADIUS - 1,
+    fromZ: sourceZ - BEARD_RADIUS,
+    toZ: sourceZ + BEARD_RADIUS - 1
+});
+
+/** One term's contribution at a block. */
+const contributionAt = (term: BeardTerm, x: number, y: number, z: number): number => {
+    const { fromX, toX, fromZ, toZ } = term;
+    if (x < fromX || x > toX || z < fromZ || z > toZ) return 0;
+    const table = term.table;
+    const row = y - term.anchorY - table.lowest;
+    if (row < 0 || row >= table.rows) return 0;
+    const dx = Math.max(0, Math.max(term.minX - x, x - term.maxX));
+    const dz = Math.max(0, Math.max(term.minZ - z, z - term.maxZ));
+    return table.values[(dx * table.side + dz) * table.rows + row] ?? 0;
+};
+
+/** Adds one term to every block of a volume it reaches. */
+const addTerm = (term: BeardTerm, volume: DensityVolume): void => {
+    const { values: contributions, side, lowest, rows } = term.table;
+    const { values, minX, minY, minZ, sizeXz, sizeY } = volume;
+    const bottom = term.anchorY + lowest;
+    const fromY = Math.max(bottom, minY);
+    const count = Math.min(bottom + rows, minY + sizeY) - fromY;
+    const toX = Math.min(term.toX, minX + sizeXz - 1);
+    const fromZ = Math.max(term.fromZ, minZ);
+    const toZ = Math.min(term.toZ, minZ + sizeXz - 1);
+    for (let x = Math.max(term.fromX, minX); x <= toX; x++) {
+        const dx = Math.max(0, Math.max(term.minX - x, x - term.maxX));
+        for (let z = fromZ; z <= toZ; z++) {
+            const dz = Math.max(0, Math.max(term.minZ - z, z - term.maxZ));
+            const from = (dx * side + dz) * rows + (fromY - bottom);
+            const to = ((x - minX) * sizeXz + (z - minZ)) * sizeY + (fromY - minY);
+            // The store rounds each sum to a float, as Java's float addition does.
+            for (let row = 0; row < count; row++) values[to + row] = values[to + row]! + contributions[from + row]!;
+        }
+    }
+};
+
+/** Whether a term reaches any column of a chunk. */
+const reachesColumns = (term: BeardTerm, chunk: AquiferVolume): boolean =>
+    term.fromX <= chunk.maxBlockX &&
+    term.toX >= chunk.minBlockX &&
+    term.fromZ <= chunk.maxBlockZ &&
+    term.toZ >= chunk.minBlockZ;
+
+/**
+ * The sum of the terms at every block of a chunk, between the heights they reach.
+ *
+ * Java sums per block, the pieces in order and then the junctions. Adding a whole term before the
+ * next gives each block its contributions in that same order. A block a term does not reach gets
+ * 0 from it, and skipping that addition keeps the bits, since a sum that starts at 0 is never -0.
+ */
+const sumOverChunk = (terms: readonly BeardTerm[], chunk: AquiferVolume): DensityVolume => {
+    let minY = Number.POSITIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    const reaching = terms.filter((term) => reachesColumns(term, chunk));
+    for (const { anchorY, table } of reaching) {
+        minY = Math.min(minY, anchorY + table.lowest);
+        maxY = Math.max(maxY, anchorY + table.lowest + table.rows - 1);
+    }
+    minY = Math.max(minY, chunk.minBlockY);
+    const sizeY = Math.max(0, Math.min(maxY, chunk.maxBlockY) - minY + 1);
+    const volume = new DensityVolume(
+        chunk.minBlockX,
+        sizeY === 0 ? chunk.minBlockY : minY,
+        chunk.minBlockZ,
+        chunk.maxBlockX - chunk.minBlockX + 1,
+        sizeY
+    );
+    for (const term of reaching) addTerm(term, volume);
+    return volume;
+};
+
+/** What {@link createBeardifier} builds for one chunk. */
+export interface Beardifier {
+    /** The density contribution at one block, to install as `SampleContext.beardifier`. */
+    readonly sampler: DensitySampler;
+    /**
+     * What {@link Beardifier.sampler} answers at every block of a chunk, to install as
+     * `SampleContext.beardifierVolume`. A block of the chunk outside the volume gets 0.
+     */
+    readonly volume: (chunk: AquiferVolume) => DensityVolume;
+}
 
 /**
  * Builds the density contribution for the pieces near one chunk.
  *
- * This sampler is the right operand of the top-level add in the overworld's `final_density`, so
- * it runs on all 98304 samples of a chunk and its per-sample cost is multiplied by that. The
- * pieces are therefore indexed by column: every adaptation's contribution is exactly zero once
- * the column is more than {@link BEARD_RADIUS} from the piece's box in x or in z, so a sample
- * only has to visit the pieces whose reach covers its own bucket. The index preserves the order
- * the pieces were given in, because the sum of several `float` contributions depends on it.
+ * The terrain walk reads it at every block of a chunk, so {@link Beardifier.volume} adds the pieces
+ * up one at a time, each over the blocks it reaches. {@link Beardifier.sampler} asks every piece
+ * about one block, and answers for blocks outside the chunk too.
  *
- * @param pieces - Every piece whose box comes within {@link BEARD_RADIUS} of the chunk. Pieces
- *   further away contribute nothing, so filtering before building this is what keeps the per
- *   block cost proportional to what is actually nearby.
+ * @param pieces - Every piece whose box comes within {@link BEARD_RADIUS} of the chunk, in Java's
+ *   order. The order matters, because the sum of several `float` contributions depends on it.
  * @param junctions - Junction source positions in Java's structure-piece and connection order.
- * @returns The sampler and its reach, or undefined when no structure reaches the chunk, which is
+ * @returns The sampler and its volume, or undefined when no structure reaches the chunk, which is
  *   the common case and the one worth not paying for.
  */
 export const createBeardifier = (
     pieces: readonly BeardPiece[],
     junctions: readonly BeardJunction[] = []
 ): Beardifier | undefined => {
-    if (pieces.length === 0 && junctions.length === 0) return undefined;
-
-    const pieceIndex = pieces.length === 0 ? undefined : indexByColumn(pieces.map((piece) => piece.box));
-    const junctionIndex =
-        junctions.length === 0
-            ? undefined
-            : indexByColumn(
-                  junctions.map((junction) => ({
-                      minX: junction.sourceX,
-                      maxX: junction.sourceX,
-                      minZ: junction.sourceZ,
-                      maxZ: junction.sourceZ
-                  }))
-              );
-
-    const sampler: DensitySampler = (_context, x, y, z) => {
-        let density = 0;
-
-        if (pieceIndex !== undefined) {
-            const bucket = bucketAt(pieceIndex, x, z);
-            if (bucket !== undefined) {
-                const end = pieceIndex.starts[bucket + 1] ?? 0;
-                for (let slot = pieceIndex.starts[bucket] ?? 0; slot < end; slot++) {
-                    const piece = pieces[pieceIndex.members[slot] ?? 0];
-                    if (piece === undefined) continue;
-
-                    density = f(density + pieceContribution(piece, x, y, z));
-                }
-            }
-        }
-
-        if (junctionIndex !== undefined) {
-            const bucket = bucketAt(junctionIndex, x, z);
-            if (bucket !== undefined) {
-                const end = junctionIndex.starts[bucket + 1] ?? 0;
-                for (let slot = junctionIndex.starts[bucket] ?? 0; slot < end; slot++) {
-                    const junction = junctions[junctionIndex.members[slot] ?? 0];
-                    if (junction === undefined) continue;
-
-                    const dy = y - junction.sourceGroundY;
-                    density = f(
-                        density +
-                            f(beardContribution(x - junction.sourceX, dy, z - junction.sourceZ, dy) * JUNCTION_WEIGHT)
-                    );
-                }
-            }
-        }
-
-        return density;
-    };
+    const terms: BeardTerm[] = [];
+    for (const piece of pieces) {
+        const term = termOfPiece(piece);
+        if (term !== undefined) terms.push(term);
+    }
+    for (const junction of junctions) terms.push(termOfJunction(junction));
+    if (terms.length === 0) return undefined;
 
     return {
-        sampler,
-        reaches: (minX, maxX, minZ, maxZ) =>
-            (pieceIndex !== undefined && indexReaches(pieceIndex, minX, maxX, minZ, maxZ)) ||
-            (junctionIndex !== undefined && indexReaches(junctionIndex, minX, maxX, minZ, maxZ))
+        sampler: (_context, x, y, z) => {
+            let density = 0;
+            for (let index = 0; index < terms.length; index++) {
+                density = f(density + contributionAt(terms[index]!, x, y, z));
+            }
+            return density;
+        },
+        volume: (chunk) => sumOverChunk(terms, chunk)
     };
-};
-
-/** What {@link createBeardifier} builds for one chunk. */
-export interface Beardifier {
-    /** The density contribution, to install as `SampleContext.beardifier`. */
-    readonly sampler: DensitySampler;
-    /**
-     * Whether any piece or junction reaches a block in these columns. Where none does,
-     * {@link Beardifier.sampler} is exactly 0 at every height, so the terrain there is the
-     * terrain of a chunk no structure reaches. Install as `SampleContext.beardifierReaches`.
-     */
-    readonly reaches: (minX: number, maxX: number, minZ: number, maxZ: number) => boolean;
-}
-
-/** Whether any bucket over a column range holds a member. */
-const indexReaches = (index: BeardColumnIndex, minX: number, maxX: number, minZ: number, maxZ: number): boolean => {
-    const firstX = Math.max(0, (minX - index.minX) >> BUCKET_SHIFT);
-    const lastX = Math.min(index.bucketsX - 1, (maxX - index.minX) >> BUCKET_SHIFT);
-    const firstZ = Math.max(0, (minZ - index.minZ) >> BUCKET_SHIFT);
-    const lastZ = Math.min(index.bucketsZ - 1, (maxZ - index.minZ) >> BUCKET_SHIFT);
-    for (let bucketX = firstX; bucketX <= lastX; bucketX++) {
-        for (let bucketZ = firstZ; bucketZ <= lastZ; bucketZ++) {
-            const bucket = bucketX * index.bucketsZ + bucketZ;
-            if ((index.starts[bucket + 1] ?? 0) > (index.starts[bucket] ?? 0)) return true;
-        }
-    }
-    return false;
-};
-
-/** The column index {@link createBeardifier} reads, in compressed sparse row form. */
-interface BeardColumnIndex {
-    /** The lowest block x any piece reaches, which is the index's origin. */
-    readonly minX: number;
-    /** The lowest block z any piece reaches. */
-    readonly minZ: number;
-    readonly bucketsX: number;
-    readonly bucketsZ: number;
-    /** Where each bucket's run of members begins, with one extra entry for the end. */
-    readonly starts: Int32Array;
-    /** The piece indices, each bucket's run ascending so the sum keeps its order. */
-    readonly members: Int32Array;
-}
-
-/** The horizontal bounds used to put a piece or point into nearby column buckets. */
-interface ColumnBounds {
-    readonly minX: number;
-    readonly maxX: number;
-    readonly minZ: number;
-    readonly maxZ: number;
-}
-
-/** Returns the bucket that contains a sample, or undefined when it lies outside the index. */
-const bucketAt = (index: BeardColumnIndex, x: number, z: number): number | undefined => {
-    const bucketX = (x - index.minX) >> BUCKET_SHIFT;
-    const bucketZ = (z - index.minZ) >> BUCKET_SHIFT;
-    if (bucketX < 0 || bucketX >= index.bucketsX || bucketZ < 0 || bucketZ >= index.bucketsZ) return undefined;
-    return bucketX * index.bucketsZ + bucketZ;
-};
-
-/**
- * Buckets piece bounds or junction points by the columns their kernels reach.
- *
- * A piece's reach is its box grown by {@link BEARD_RADIUS} horizontally; a junction's reach is
- * the same radius around its source point. The beard kernel is zero outside that cube, and both
- * `bury` and `encapsulate` fall to zero at a shorter distance than it.
- */
-const indexByColumn = (bounds: readonly ColumnBounds[]): BeardColumnIndex => {
-    let minX = Number.POSITIVE_INFINITY;
-    let maxX = Number.NEGATIVE_INFINITY;
-    let minZ = Number.POSITIVE_INFINITY;
-    let maxZ = Number.NEGATIVE_INFINITY;
-    for (const bound of bounds) {
-        minX = Math.min(minX, bound.minX - BEARD_RADIUS);
-        maxX = Math.max(maxX, bound.maxX + BEARD_RADIUS);
-        minZ = Math.min(minZ, bound.minZ - BEARD_RADIUS);
-        maxZ = Math.max(maxZ, bound.maxZ + BEARD_RADIUS);
-    }
-
-    const originX = Math.floor(minX / BUCKET_SIZE) * BUCKET_SIZE;
-    const originZ = Math.floor(minZ / BUCKET_SIZE) * BUCKET_SIZE;
-    const bucketsX = ((maxX - originX) >> BUCKET_SHIFT) + 1;
-    const bucketsZ = ((maxZ - originZ) >> BUCKET_SHIFT) + 1;
-
-    const starts = new Int32Array(bucketsX * bucketsZ + 1);
-    const span = (bound: ColumnBounds): readonly [number, number, number, number] => [
-        (bound.minX - BEARD_RADIUS - originX) >> BUCKET_SHIFT,
-        (bound.maxX + BEARD_RADIUS - originX) >> BUCKET_SHIFT,
-        (bound.minZ - BEARD_RADIUS - originZ) >> BUCKET_SHIFT,
-        (bound.maxZ + BEARD_RADIUS - originZ) >> BUCKET_SHIFT
-    ];
-
-    for (const bound of bounds) {
-        const [firstX, lastX, firstZ, lastZ] = span(bound);
-        for (let bucketX = firstX; bucketX <= lastX; bucketX++) {
-            for (let bucketZ = firstZ; bucketZ <= lastZ; bucketZ++) {
-                const next = bucketX * bucketsZ + bucketZ + 1;
-                starts[next] = (starts[next] ?? 0) + 1;
-            }
-        }
-    }
-    for (let bucket = 0; bucket < starts.length - 1; bucket++) {
-        starts[bucket + 1] = (starts[bucket + 1] ?? 0) + (starts[bucket] ?? 0);
-    }
-
-    const cursor = Int32Array.from(starts.subarray(0, starts.length - 1));
-    const members = new Int32Array(starts[starts.length - 1] ?? 0);
-    for (const [order, bound] of bounds.entries()) {
-        const [firstX, lastX, firstZ, lastZ] = span(bound);
-        for (let bucketX = firstX; bucketX <= lastX; bucketX++) {
-            for (let bucketZ = firstZ; bucketZ <= lastZ; bucketZ++) {
-                const bucket = bucketX * bucketsZ + bucketZ;
-                const slot = cursor[bucket] ?? 0;
-                cursor[bucket] = slot + 1;
-                members[slot] = order;
-            }
-        }
-    }
-
-    return { minX: originX, minZ: originZ, bucketsX, bucketsZ, starts, members };
 };
 
 /** The adaptation a `worldgen/structure` document asks for. */

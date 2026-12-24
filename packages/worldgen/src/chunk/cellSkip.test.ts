@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest';
 import type registryVectorsFile from '../../vectors/26.4/surface-registries.json';
 import { readVectors } from '../../vectors/vectors';
 import { RandomState } from '../RandomState';
+import { DensityVolume } from '../density/DensityVolume';
 import { SampleContext } from '../density/SampleContext';
+import { nativeWorldgen } from '../noise/nativeNoise';
 import { WorldgenData } from '../WorldgenData';
 import { ChunkSampler } from './ChunkSampler';
 import { FluidStatus, WATER } from './FluidPicker';
@@ -22,7 +24,8 @@ const data = new WorldgenData({
     format: registryVectors.dataPackFormat
 });
 
-const globalWaterData = (): WorldgenData =>
+/** A dimension of one final density, whose open blocks hold water. */
+const waterDimension = (finalDensity: unknown): WorldgenData =>
     new WorldgenData({
         densityFunctions: new Map(),
         noises: new Map(),
@@ -41,23 +44,7 @@ const globalWaterData = (): WorldgenData =>
                         depth: 0,
                         ridges: 0,
                         chunk_surface_level: 0,
-                        final_density: {
-                            type: 'minecraft:add',
-                            left: {
-                                type: 'minecraft:min',
-                                left: {
-                                    type: 'minecraft:squeeze',
-                                    input: {
-                                        type: 'minecraft:interpolated',
-                                        cell_size_xz: 4,
-                                        cell_size_y: 8,
-                                        input: -0.5
-                                    }
-                                },
-                                right: 1
-                            },
-                            right: { type: 'minecraft:beardifier' }
-                        }
+                        final_density: finalDensity
                     },
                     material_rule: 'test:surface',
                     sea_level: 16,
@@ -66,6 +53,20 @@ const globalWaterData = (): WorldgenData =>
                 }
             ]
         ])
+    });
+
+const globalWaterData = (): WorldgenData =>
+    waterDimension({
+        type: 'minecraft:add',
+        left: {
+            type: 'minecraft:min',
+            left: {
+                type: 'minecraft:squeeze',
+                input: { type: 'minecraft:interpolated', cell_size_xz: 4, cell_size_y: 8, input: -0.5 }
+            },
+            right: 1
+        },
+        right: { type: 'minecraft:beardifier' }
     });
 
 const digestCellWalk = (sampler: ChunkSampler): string => {
@@ -174,37 +175,92 @@ describe('proven interpolation cell skips', () => {
         expect(sampler.cellSkipStats.cellsSkipped).toBe(0);
     });
 
-    it('walks the cells a beardifier cannot reach as if it were absent, and builds the same blocks', () => {
-        const settings = data.settings('minecraft:overworld');
-        // Chunk (3, -5) spans x 48 to 63 and z -80 to -65. The beardifier pushes only the
-        // columns x 48 to 55, z -80 to -73, as a structure piece's reach would.
-        const reachMaxX = 55;
-        const reachMaxZ = -73;
-        const beardifier = (_context: SampleContext, x: number, y: number, z: number): number =>
-            x <= reachMaxX && z <= reachMaxZ ? Math.fround(Math.fround(80 - y) / 64) : 0;
-        const walk = (withReach: boolean) => {
+    it('interpolates a beardifier that reaches a corner of a cell and none of its blocks', () => {
+        const settings = waterDimension({
+            type: 'minecraft:interpolated',
+            cell_size_xz: 4,
+            cell_size_y: 8,
+            input: { type: 'minecraft:add', left: -0.5, right: { type: 'minecraft:beardifier' } }
+        }).settings('test:global_water');
+        const solidColumns = (withVolume: boolean): number[] => {
             const context = new SampleContext();
-            context.beardifier = beardifier;
-            if (withReach) context.beardifierReaches = (minX, _maxX, minZ) => minX <= reachMaxX && minZ <= reachMaxZ;
-            const sampler = new ChunkSampler(new RandomState(data, 1234n, settings), {
-                chunkX: 3,
-                chunkZ: -5,
-                context
-            });
-            return { digest: digestCellWalk(sampler), sampler, context };
+            // Column 16 is the next chunk's first, and holds the last corners of this chunk's cells.
+            context.beardifier = (_context, x) => (x >= 16 ? 2 : 0);
+            if (withVolume) context.beardifierVolume = new DensityVolume(0, 0, 0, 16, 0);
+            const sampler = new ChunkSampler(new RandomState(data, 1n, settings), { chunkX: 0, chunkZ: 0, context });
+            const columns = new Set<number>();
+            for (let cell = 0; cell < sampler.cellCount; cell++) {
+                sampler.forEachCellBlock(cell, (x, _y, _z, state) => {
+                    if (state === 'minecraft:stone') columns.add(x);
+                });
+            }
+            return [...columns];
         };
 
-        const everyCell = walk(false);
-        const reachOnly = walk(true);
+        expect(solidColumns(false)).toEqual([14, 15]);
+        expect(solidColumns(true)).toEqual([14, 15]);
+    });
 
-        expect(reachOnly.digest).toBe(everyCell.digest);
-        expect(everyCell.sampler.beardlessCellCount).toBe(0);
-        expect(everyCell.sampler.cellSkipStats.cellsSkipped).toBe(0);
-        // Three quarters of the chunk's columns are out of reach, and the cells above the
-        // terrain among them are skipped again.
-        expect(reachOnly.sampler.beardlessCellCount).toBe((reachOnly.sampler.cellCount * 3) / 4);
-        expect(reachOnly.sampler.cellSkipStats.cellsSkipped).toBeGreaterThan(0);
-        // The walk puts the beardifier back after each cell it walked without it.
-        expect(reachOnly.context.beardifier).toBe(beardifier);
+    describe('with a beardifier that reaches a quarter of the columns between two heights', () => {
+        const settings = data.settings('minecraft:overworld');
+        // Chunk (3, -5) spans x 48 to 63 and z -80 to -65. The beardifier pushes only the
+        // columns x 48 to 55, z -80 to -73, and the heights 43 to 83, as a structure's pieces would.
+        // Those heights begin and end inside a cell.
+        const minY = 43;
+        const sizeY = 41;
+        const beardifier = (_context: SampleContext, x: number, y: number, z: number): number =>
+            x <= 55 && z <= -73 && y >= minY && y < minY + sizeY ? Math.fround(Math.fround(70.5 - y) / 64) : 0;
+        const volume = new DensityVolume(48, minY, -80, 16, sizeY);
+        for (let index = 0; index < volume.values.length; index++) {
+            const column = Math.floor(index / sizeY);
+            const [x, z] = [48 + Math.floor(column / 16), -80 + (column % 16)];
+            volume.values[index] = beardifier(new SampleContext(), x, minY + (index % sizeY), z);
+        }
+        const walk = (withVolume: boolean, nativeNoise = true) => {
+            const context = new SampleContext();
+            let beardifierCalls = 0;
+            context.beardifier = (...at) => {
+                beardifierCalls++;
+                return beardifier(...at);
+            };
+            if (withVolume) context.beardifierVolume = volume;
+            const state = new RandomState(data, 1234n, settings, { nativeNoise });
+            const sampler = new ChunkSampler(state, { chunkX: 3, chunkZ: -5, context });
+            const node = settings.noiseRouter.finalDensity;
+            const program = state.cellProgram(node, state.interpolationCellSizeOf(node)!);
+            return { digest: digestCellWalk(sampler), sampler, program, beardifierCalls };
+        };
+        const perBlock = walk(false);
+
+        it('builds the same blocks from a volume as from the sampler, in TypeScript and in C', () => {
+            expect(walk(true).digest).toBe(perBlock.digest);
+            expect(walk(true, false).digest).toBe(perBlock.digest);
+            // It pushes: the chunk without it differs.
+            const bare = new ChunkSampler(new RandomState(data, 1234n, settings), { chunkX: 3, chunkZ: -5 });
+            expect(digestCellWalk(bare)).not.toBe(perBlock.digest);
+        });
+
+        it('skips the proven cells the volume holds only 0 for', () => {
+            const { sampler } = walk(true);
+
+            expect(perBlock.sampler.beardlessCellCount).toBe(0);
+            expect(perBlock.sampler.cellSkipStats.cellsSkipped).toBe(0);
+            // Four of the sixteen columns of cells hold a value, in the six cells from y 40 to 87.
+            expect(sampler.beardlessCellCount).toBe(sampler.cellCount - 4 * 6);
+            expect(sampler.cellSkipStats.cellsSkipped).toBeGreaterThan(0);
+        });
+
+        it('asks the sampler for no block the volume answers for', () => {
+            expect(walk(true).beardifierCalls).toBe(0);
+            expect(walk(true, false).beardifierCalls).toBe(0);
+            expect(perBlock.beardifierCalls).toBe(perBlock.sampler.cellCount * perBlock.program.size);
+        });
+
+        it.runIf(nativeWorldgen() !== undefined)('runs the cells it pushes in the native library too', () => {
+            const { sampler, program } = walk(true);
+
+            expect(program.nativeFills).toBe(program.fills);
+            expect(sampler.nativeAquiferCellCount).toBe(sampler.cellCount - sampler.cellSkipStats.cellsSkipped);
+        });
     });
 });

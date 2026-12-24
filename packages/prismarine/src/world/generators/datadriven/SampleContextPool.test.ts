@@ -1,3 +1,4 @@
+import { DensityVolume } from '@jsprismarine/worldgen';
 import { describe, expect, it } from 'vitest';
 
 import { SampleContextPool } from './SampleContextPool';
@@ -11,6 +12,7 @@ describe('the terrain sample context pool', () => {
         context.blendOffset = () => 4;
         context.blendDensity = (_x, _y, _z, density) => density + 1;
         context.beardifier = () => -0.5;
+        context.beardifierVolume = new DensityVolume(0, 0, 0, 16, 8);
         // Compiled nodes leave sparse ids when only a subset of a density graph is sampled.
         context.cell(3);
         context.cornerCache(5);
@@ -27,6 +29,7 @@ describe('the terrain sample context pool', () => {
         expect(reused.blendOffset).toBeUndefined();
         expect(reused.blendDensity).toBeUndefined();
         expect(reused.beardifier).toBeUndefined();
+        expect(reused.beardifierVolume).toBeUndefined();
         expect(reused.interpolationCell(3, -16, 40, 32)).toBe(false);
         expect(reused.interpolationBufferValue(3, -16, 40, 32, 0)).toBeUndefined();
     });

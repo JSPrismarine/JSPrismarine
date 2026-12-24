@@ -199,7 +199,7 @@ export class CellProgram {
      */
     public fill(context: SampleContext, x0: number, y0: number, z0: number, out: Float64Array): void {
         this.fillNumber++;
-        const beardifier = context.beardifier;
+        const { beardifier, beardifierVolume } = context;
         // The overworld's `final_density` adds the beardifier after every other node. Filling that
         // other operand on its own, then adding the beard once, keeps structure cells on the
         // native path and matches the interpreter's single `f32` sum.
@@ -214,7 +214,8 @@ export class CellProgram {
                 const before = this.beardBase.nativeFills;
                 this.beardBase.fill(context, x0, y0, z0, out);
                 if (this.beardBase.nativeFills > before) this.nativeFillCount++;
-                this.addBeardifier(context, beardifier, x0, y0, z0, out);
+                if (beardifierVolume === undefined) this.addBeardifier(context, beardifier, x0, y0, z0, out);
+                else beardifierVolume.addTo(out, 0, x0, y0, z0, this.xz, this.y);
             } finally {
                 context.beardifier = beardifier;
             }
@@ -297,8 +298,14 @@ export class CellProgram {
             case CellOp.hook: {
                 const context = this.context;
                 const hook = a === 0 ? context.beardifier : a === 1 ? context.blendAlpha : context.blendOffset;
-                if (hook === undefined) buffers.fill(constants[b] ?? 0, outAt, outAt + size);
-                else this.sampleEach(c, outAt);
+                if (hook === undefined) {
+                    buffers.fill(constants[b] ?? 0, outAt, outAt + size);
+                } else if (a === HOOK_KINDS.beardifier && context.beardifierVolume !== undefined) {
+                    buffers.fill(0, outAt, outAt + size);
+                    context.beardifierVolume.addTo(buffers, outAt, this.x0, this.y0, this.z0, this.xz, this.y);
+                } else {
+                    this.sampleEach(c, outAt);
+                }
                 return;
             }
             case CellOp.interpolated: {

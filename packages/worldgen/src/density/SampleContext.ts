@@ -1,4 +1,5 @@
 import type { DensitySampler } from './compile';
+import type { DensityVolume } from './DensityVolume';
 
 /** How many x/z columns each lazy y-independent cache indexes across each axis. */
 const COLUMN_CACHE_SIDE = 32;
@@ -150,12 +151,12 @@ export class SampleContext {
     /** Replaces `beardifier`, which is 0 where no structure pushes terrain around. */
     public beardifier: DensitySampler | undefined;
     /**
-     * Whether {@link SampleContext.beardifier} can be anything but 0 in a range of columns, the
-     * bounds inclusive. Where it says no, the terrain walk treats those columns as having no
-     * beardifier, which keeps them on the native fill and the proven-cell skip. Undefined means it
-     * may reach every column.
+     * What {@link SampleContext.beardifier} answers at every block of the chunk a terrain walk
+     * fills, for the walk to read in place of a call per block, which keeps its cells on the native
+     * fill. Undefined makes the walk ask the sampler, which it also does where a function samples
+     * the beardifier outside the walk's own cells.
      */
-    public beardifierReaches: ((minX: number, maxX: number, minZ: number, maxZ: number) => boolean) | undefined;
+    public beardifierVolume: DensityVolume | undefined;
     /** Post-processes `blend_density`, which is the identity outside a blending region. */
     public blendDensity: ((x: number, y: number, z: number, density: number) => number) | undefined;
 

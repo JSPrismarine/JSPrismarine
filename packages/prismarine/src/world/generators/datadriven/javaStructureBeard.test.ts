@@ -1,3 +1,4 @@
+import type { AquiferVolume, DensityVolume } from '@jsprismarine/worldgen';
 import { SampleContext } from '@jsprismarine/worldgen';
 import { describe, expect, it } from 'vitest';
 
@@ -21,9 +22,191 @@ const densityAt = (
     junctions: readonly BeardJunction[] = []
 ): number => createBeardifier(pieces, junctions)?.sampler(context, x, y, z) ?? 0;
 
+const f = Math.fround;
+
+/** Java's `BEARD_KERNEL`, whole. */
+const kernel = new Float32Array(24 * 24 * 24);
+for (let y = 0; y < 24; y++) {
+    for (let z = 0; z < 24; z++) {
+        for (let x = 0; x < 24; x++) {
+            const dy = y - 12 + 0.5;
+            const distanceSquared = (x - 12) * (x - 12) + dy * dy + (z - 12) * (z - 12);
+            kernel[(y * 24 + z) * 24 + x] = Math.exp(-distanceSquared / 16);
+        }
+    }
+}
+
+/** Java's `Beardifier.getBeardContribution`. */
+const beard = (dx: number, dy: number, dz: number, yToGround: number): number => {
+    const [i, j, k] = [dx + 12, dy + 12, dz + 12];
+    if (i < 0 || i >= 24 || j < 0 || j >= 24 || k < 0 || k >= 24) return 0;
+    const above = f(yToGround + 0.5);
+    const distanceSquared = f(f(f(dx * dx) + f(above * above)) + f(dz * dz));
+    return f(f(f(-above * f(fastInverseSqrt(f(distanceSquared / 2)))) / 2) * kernel[(j * 24 + k) * 24 + i]!);
+};
+
+/** Java's `Beardifier.getBuryContribution`. */
+const bury = (x: number, y: number, z: number): number => {
+    const distanceSquared = f(f(f(x * x) + f(y * y)) + f(z * z));
+    return distanceSquared >= 36 ? 0 : f(1 - f(f(Math.sqrt(distanceSquared)) / 6));
+};
+
+/** One piece's part of Java's `Beardifier.sampleValueUnchecked`. */
+const pieceTerm = ({ box, groundLevelDelta, adaptation }: BeardPiece, x: number, y: number, z: number): number => {
+    const dx = Math.max(0, box.minX - x, x - box.maxX);
+    const dz = Math.max(0, box.minZ - z, z - box.maxZ);
+    const groundY = box.minY + groundLevelDelta;
+    switch (adaptation) {
+        case 'none':
+            return 0;
+        case 'bury':
+            return bury(dx, f((y - groundY) / 2), dz);
+        case 'beard_thin':
+            return f(beard(dx, y - groundY, dz, y - groundY) * f(0.8));
+        case 'beard_box':
+            return f(beard(dx, Math.max(0, groundY - y, y - box.maxY), dz, y - groundY) * f(0.8));
+        case 'encapsulate':
+            return f(bury(f(dx / 2), f(Math.max(0, box.minY - y, y - box.maxY) / 2), f(dz / 2)) * f(0.8));
+    }
+};
+
+/** Java's sum at one block, asking every piece and then every junction. */
+const javaDensityAt = (
+    pieces: readonly BeardPiece[],
+    junctions: readonly BeardJunction[],
+    x: number,
+    y: number,
+    z: number
+): number => {
+    let density = 0;
+    for (const piece of pieces) density = f(density + pieceTerm(piece, x, y, z));
+    for (const { sourceX, sourceGroundY, sourceZ } of junctions) {
+        const dy = y - sourceGroundY;
+        density = f(density + f(beard(x - sourceX, dy, z - sourceZ, dy) * f(0.4)));
+    }
+    return density;
+};
+
+/** What a volume holds at a block of its columns. */
+const volumeAt = (volume: DensityVolume, x: number, y: number, z: number): number =>
+    y < volume.minY || y >= volume.minY + volume.sizeY
+        ? 0
+        : volume.values[((x - volume.minX) * volume.sizeXz + (z - volume.minZ)) * volume.sizeY + (y - volume.minY)]!;
+
+/** Pieces and junctions packed into and around one chunk, as `count` calls of a fixed sequence place them. */
+const settlement = (
+    adaptation: (index: number) => TerrainAdaptation,
+    count: number,
+    piece: { readonly side: number; readonly height: number; readonly spreadY: number }
+): { pieces: BeardPiece[]; junctions: BeardJunction[] } => {
+    let state = 12345;
+    const below = (bound: number): number => {
+        state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+        return (state >>> 8) % bound;
+    };
+    const pieces: BeardPiece[] = [];
+    const junctions: BeardJunction[] = [];
+    for (let index = 0; index < count; index++) {
+        const minX = below(48) - 20;
+        const minY = 60 + below(piece.spreadY);
+        const minZ = below(48) - 36;
+        pieces.push({
+            box: {
+                minX,
+                minY,
+                minZ,
+                maxX: minX + below(piece.side),
+                maxY: minY + below(piece.height),
+                maxZ: minZ + below(piece.side)
+            },
+            groundLevelDelta: below(3),
+            adaptation: adaptation(index)
+        });
+        if (index % 2 === 0) {
+            junctions.push({ sourceX: below(40) - 12, sourceGroundY: minY + 1, sourceZ: below(40) - 28 });
+        }
+    }
+    return { pieces, junctions };
+};
+
+/** The blocks of chunk (0, -1), at the heights the settlements above are built at. */
+const chunk: AquiferVolume = {
+    minBlockX: 0,
+    minBlockY: 40,
+    minBlockZ: -16,
+    maxBlockX: 15,
+    maxBlockY: 119,
+    maxBlockZ: -1
+};
+
 describe('createBeardifier', () => {
     it('answers nothing when no structure reaches the chunk', () => {
         expect(createBeardifier([])).toBeUndefined();
+        expect(createBeardifier([pieceAt('none')])).toBeUndefined();
+    });
+
+    const mixed: readonly TerrainAdaptation[] = ['beard_thin', 'bury', 'beard_box', 'encapsulate', 'none'];
+    const settlements = {
+        'a village of thin beards and junctions': settlement(() => 'beard_thin', 40, {
+            side: 12,
+            height: 8,
+            spreadY: 12
+        }),
+        'an ancient city of beard boxes': settlement(() => 'beard_box', 40, { side: 18, height: 30, spreadY: 6 }),
+        'trial chambers that encapsulate': settlement(() => 'encapsulate', 30, { side: 20, height: 20, spreadY: 30 }),
+        'a stronghold that buries': settlement(() => 'bury', 40, { side: 11, height: 11, spreadY: 40 }),
+        'every adaptation at once': settlement((index) => mixed[index % mixed.length]!, 40, {
+            side: 14,
+            height: 16,
+            spreadY: 30
+        })
+    };
+    for (const [name, { pieces, junctions }] of Object.entries(settlements)) {
+        it(`gives Java's sum over the pieces and junctions of ${name}, bit for bit`, () => {
+            const beardifier = createBeardifier(pieces, junctions)!;
+            const volume = beardifier.volume(chunk);
+
+            const mismatches: string[] = [];
+            let pushed = 0;
+            for (let x = chunk.minBlockX; x <= chunk.maxBlockX; x++) {
+                for (let z = chunk.minBlockZ; z <= chunk.maxBlockZ; z++) {
+                    for (let y = chunk.minBlockY; y <= chunk.maxBlockY; y++) {
+                        const expected = javaDensityAt(pieces, junctions, x, y, z);
+                        if (expected !== 0) pushed++;
+                        if (!Object.is(volumeAt(volume, x, y, z), expected)) mismatches.push(`${x},${y},${z}`);
+                    }
+                }
+            }
+            expect(mismatches.slice(0, 5)).toEqual([]);
+            expect(pushed).toBeGreaterThan(0);
+
+            // The sampler answers beyond the chunk's own columns too.
+            for (let x = -48; x <= 60; x += 3) {
+                for (let z = -60; z <= 40; z += 5) {
+                    for (let y = 40; y <= 119; y += 7) {
+                        const actual = beardifier.sampler(context, x, y, z);
+                        if (!Object.is(actual, javaDensityAt(pieces, junctions, x, y, z))) {
+                            mismatches.push(`${x},${y},${z}`);
+                        }
+                    }
+                }
+            }
+            expect(mismatches.slice(0, 5)).toEqual([]);
+        });
+    }
+
+    it('covers only the heights a piece reaches, inside the chunk', () => {
+        const thin = createBeardifier([pieceAt('beard_thin')])!;
+        const reach = thin.volume({ ...chunk, minBlockY: -64, maxBlockY: 319 });
+        // The kernel spans 24 blocks around the piece's ground at y 65.
+        expect([reach.minY, reach.sizeY]).toEqual([53, 24]);
+
+        const clipped = thin.volume({ ...chunk, minBlockY: 60, maxBlockY: 67 });
+        expect([clipped.minY, clipped.sizeY]).toEqual([60, 8]);
+
+        // Beyond the chunk in y, and beyond its columns.
+        expect(thin.volume({ ...chunk, minBlockY: 100, maxBlockY: 120 }).sizeY).toBe(0);
+        expect(thin.volume({ ...chunk, minBlockX: 32, maxBlockX: 47 }).sizeY).toBe(0);
     });
 
     it('adds each Java junction at 0.4 of a piece contribution', () => {
@@ -133,84 +316,6 @@ describe('createBeardifier', () => {
         const two = densityAt([pieceAt('beard_thin'), pieceAt('beard_thin')], 5, 62, 5);
 
         expect(two).toBeCloseTo(one * 2, 10);
-    });
-
-    it('answers what a scan over every piece answers, bit for bit', () => {
-        // The sampler visits only the pieces its column index says can reach the position. A
-        // sum of floats depends on its order and on every term, so the only acceptable
-        // evidence is the same bits a scan over the whole list produces.
-        const adaptations: readonly TerrainAdaptation[] = ['beard_thin', 'bury', 'beard_box', 'encapsulate', 'none'];
-        const pieces: BeardPiece[] = [];
-        for (let index = 0; index < 24; index++) {
-            const offsetX = (index % 6) * 13 - 30;
-            const offsetZ = Math.floor(index / 6) * 11 - 20;
-            pieces.push({
-                box: {
-                    minX: offsetX,
-                    minY: 56 + (index % 3) * 7,
-                    minZ: offsetZ,
-                    maxX: offsetX + 4 + (index % 5),
-                    maxY: 60 + (index % 3) * 7,
-                    maxZ: offsetZ + 4 + (index % 4)
-                },
-                groundLevelDelta: index % 3,
-                adaptation: adaptations[index % adaptations.length]!
-            });
-        }
-
-        const scan = (x: number, y: number, z: number): number => {
-            let density = 0;
-            for (const piece of pieces)
-                density = Math.fround(density + createBeardifier([piece])!.sampler(context, x, y, z));
-            return density;
-        };
-
-        const indexed = createBeardifier(pieces)!;
-        for (let x = -48; x <= 48; x += 3) {
-            for (let z = -40; z <= 40; z += 5) {
-                for (let y = 40; y <= 90; y += 7) {
-                    expect(indexed.sampler(context, x, y, z)).toBe(scan(x, y, z));
-                }
-            }
-        }
-    });
-});
-
-describe('Beardifier.reaches', () => {
-    it('says no only for columns where the sampler is 0 at every height', () => {
-        const adaptations: TerrainAdaptation[] = ['beard_thin', 'beard_box', 'bury', 'encapsulate'];
-        for (const adaptation of adaptations) {
-            const beardifier = createBeardifier(
-                [pieceAt(adaptation)],
-                [{ sourceX: 30, sourceGroundY: 64, sourceZ: -20 }]
-            )!;
-            let reachedSomewhere = false;
-            // One interpolation cell's columns at a time, as the terrain walk asks.
-            for (let cellX = -40; cellX <= 60; cellX += 4) {
-                for (let cellZ = -48; cellZ <= 40; cellZ += 4) {
-                    if (beardifier.reaches(cellX, cellX + 3, cellZ, cellZ + 3)) {
-                        reachedSomewhere = true;
-                        continue;
-                    }
-                    for (let x = cellX; x <= cellX + 3; x++) {
-                        for (let z = cellZ; z <= cellZ + 3; z++) {
-                            for (let y = 40; y <= 90; y++) {
-                                expect(beardifier.sampler(context, x, y, z)).toBe(0);
-                            }
-                        }
-                    }
-                }
-            }
-            expect(reachedSomewhere).toBe(true);
-        }
-    });
-
-    it('reaches the columns next to a piece and not those beyond the radius', () => {
-        const beardifier = createBeardifier([pieceAt('beard_thin')])!;
-        expect(beardifier.reaches(0, 3, 0, 3)).toBe(true);
-        expect(beardifier.reaches(9 + BEARD_RADIUS, 9 + BEARD_RADIUS, 0, 3)).toBe(true);
-        expect(beardifier.reaches(40, 43, 40, 43)).toBe(false);
-        expect(beardifier.reaches(-40, -37, 0, 3)).toBe(false);
     });
 });
 

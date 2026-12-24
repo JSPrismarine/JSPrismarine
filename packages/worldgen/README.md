@@ -224,6 +224,9 @@ injection point rather than a stub:
   `SampleContext.blendOffset`, `SampleContext.blendDensity` and `SampleContext.beardifier`. They
   default to the values Java uses outside a blending region, so terrain is correct without them.
   `Blender.install` fills the first three; [The world blender](#the-world-blender) covers it.
+  `SampleContext.beardifierVolume` holds the beard's value at every block of the chunk
+  `ChunkSampler` walks. The walk then fills the cells near a structure in the native library and
+  adds the volume to them. Without it, each of the chunk's blocks calls `SampleContext.beardifier`.
 
 ## Noise in the native library
 

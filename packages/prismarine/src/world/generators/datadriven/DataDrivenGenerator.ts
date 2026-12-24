@@ -3047,7 +3047,7 @@ export class DataDrivenGenerator implements Generator {
         // which has no beard of its own, so there is no circle here.
         const beardifier = createBeardifier(beard, junctions);
         sampler.context.beardifier = beardifier?.sampler;
-        sampler.context.beardifierReaches = beardifier?.reaches;
+        sampler.context.beardifierVolume = beardifier?.volume(sampler.volume);
         // Near an old chunk, Java's `NoiseChunk` gets the blender's alpha, offset and density.
         blender.install(sampler.context);
         // And the chunk's biomes come from `Blender.getBiomeResolver`, which the surface pass
