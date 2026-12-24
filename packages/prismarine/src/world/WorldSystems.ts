@@ -311,7 +311,7 @@ export class WorldSystems {
      *
      * A world calls it after writing a block, so this path does not write the block again.
      */
-    public updateAround(at: BlockPosition, block: SystemBlock): void {
+    public updateAround(at: BlockPosition, block: Pick<SystemBlock, 'name'>): void {
         this.engine.updateAround(at, block.name);
     }
 

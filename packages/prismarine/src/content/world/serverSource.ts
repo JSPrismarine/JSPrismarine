@@ -13,7 +13,6 @@
  * the default dimension's `level` while it is still building the registries. So every member
  * resolves its world at call time; see `src/world/contentAdapter.ts`.
  */
-import { javaBlockStates } from '@jsprismarine/mapping';
 import { Vector3 } from '@jsprismarine/math';
 import { LevelSoundEvent, levelSoundEventOf } from '@jsprismarine/minecraft';
 import type { RandomSource, SeededRandomState } from '@jsprismarine/predicates';
@@ -186,18 +185,7 @@ const adapterFor = (
         content,
         dimension,
         level: levelName,
-        updateEngineAround: (at, block) => {
-            const live = world();
-            if (live !== undefined) {
-                // Content hooks store Bedrock state values; the engine reads Java's words and
-                // maps them back when it writes. Passing raw torch directions through this
-                // seam made the write reverse them a second time.
-                live.getSystems().updateAround(at, {
-                    name: block.identifier,
-                    states: javaBlockStates(block.identifier, block.states)
-                });
-            }
-        },
+        updateEngineAround: (at, block) => world()?.getSystems().updateAround(at, { name: block.identifier }),
         updateEngineAt: (at, from) => world()?.getSystems().neighborChanged(at, from.identifier)
     });
 
