@@ -52,6 +52,25 @@ describe('the PendingTicks record', () => {
         expect(encoded?.toString('hex')).toBe(expected);
     });
 
+    it('writes the ticks of different blocks, below zero and far ahead, as it reads them', () => {
+        const water = BlockRuntimeIds.tryGetByState('minecraft:flowing_water', { liquid_depth: 3 });
+        if (water === null) throw new Error('No runtime id for flowing water');
+        const ticks = [
+            { x: -17, y: -64, z: 300, runtimeId: water, time: 2 ** 40 },
+            { x: 5, y: 319, z: -1, runtimeId: BlockRuntimeIds.getByName('minecraft:sand'), time: 0 }
+        ];
+
+        const encoded = encodePendingTicks(2 ** 31 - 1, ticks);
+
+        expect(encoded && decodePendingTicks(encoded)).toEqual({
+            currentTick: 2 ** 31 - 1,
+            ticks: [
+                { x: -17, y: -64, z: 300, name: 'minecraft:flowing_water', time: 2n ** 40n },
+                { x: 5, y: 319, z: -1, name: 'minecraft:sand', time: 0n }
+            ]
+        });
+    });
+
     it('writes nothing for a chunk with no ticks, which a writer deletes the record for', () => {
         expect(encodePendingTicks(10, [])).toBeNull();
     });

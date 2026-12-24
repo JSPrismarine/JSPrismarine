@@ -7,9 +7,9 @@
  * and `z`. Read from a world protocol 2193's pinned Bedrock Dedicated Server saved with lava still spreading.
  */
 import BinaryStream from '@jsprismarine/binaryutils';
-import { ByteOrder, NBTReader, NBTTagCompound, NBTWriter, Types } from '@jsprismarine/nbt';
+import { ByteOrder, NBTDefinitions, NBTReader, NBTTagCompound } from '@jsprismarine/nbt';
 
-import { paletteEntryCompound } from './PersistentPalette';
+import { paletteEntryBytes } from './PersistentPalette';
 
 /** One saved tick. */
 export interface SavedPendingTick {
@@ -38,38 +38,55 @@ export interface PendingTickToSave {
     readonly time: number;
 }
 
+const Tag = NBTDefinitions.NBTDefinitions;
+
+/** A tag's type and name, as they stand in front of its value. */
+const tagHeader = (type: number, name: string): Buffer =>
+    Buffer.concat([Buffer.from([type, name.length, 0]), Buffer.from(name)]);
+
+const ROOT = tagHeader(Tag.TAG_COMPOUND, '');
+const CURRENT_TICK = tagHeader(Tag.TAG_INT, 'currentTick');
+const TICK_LIST = tagHeader(Tag.TAG_LIST, 'tickList');
+const BLOCK_STATE = tagHeader(Tag.TAG_COMPOUND, 'blockState');
+const TIME = tagHeader(Tag.TAG_LONG, 'time');
+const X = tagHeader(Tag.TAG_INT, 'x');
+const Y = tagHeader(Tag.TAG_INT, 'y');
+const Z = tagHeader(Tag.TAG_INT, 'z');
+
 /**
  * Encodes a chunk's pending ticks, or returns null when it has none, which a writer deletes the
  * record for rather than storing an empty list.
+ *
+ * Writes the tags itself rather than building a compound per tick: a chunk beside an ocean is
+ * saved with hundreds of ticks, all of a few block states whose bytes are kept already.
  *
  * @throws When a tick's block has no registered state, which would leave the record unreadable.
  */
 export const encodePendingTicks = (currentTick: number, ticks: readonly PendingTickToSave[]): Buffer | null => {
     if (ticks.length === 0) return null;
 
-    const tickList = new Set<NBTTagCompound>();
-    for (const tick of ticks) {
-        // A nested compound carries its key as its name, so the palette form is copied under one.
-        const blockState = new NBTTagCompound('blockState');
-        for (const [key, field] of paletteEntryCompound(tick.runtimeId).entries()) blockState.addValue(key, field);
-
-        const entry = new NBTTagCompound('');
-        entry.addValue('blockState', blockState);
-        entry.addValue('time', new Types.LongVal(BigInt(tick.time)));
-        entry.addValue('x', new Types.NumberVal(tick.x));
-        entry.addValue('y', new Types.NumberVal(tick.y));
-        entry.addValue('z', new Types.NumberVal(tick.z));
-        tickList.add(entry);
-    }
-
-    const root = new NBTTagCompound('');
-    root.addValue('currentTick', new Types.NumberVal(currentTick));
-    root.addValue('tickList', tickList);
-
     const stream = new BinaryStream();
-    const writer = new NBTWriter(stream, ByteOrder.LITTLE_ENDIAN);
-    writer.setUseVarint(false);
-    writer.writeCompound(root);
+    stream.write(ROOT);
+    stream.write(CURRENT_TICK);
+    stream.writeIntLE(currentTick);
+    stream.write(TICK_LIST);
+    stream.writeByte(Tag.TAG_COMPOUND);
+    stream.writeIntLE(ticks.length);
+    for (const { runtimeId, time, x, y, z } of ticks) {
+        // The palette form is a root compound; here the same fields stand under a name.
+        stream.write(BLOCK_STATE);
+        stream.write(paletteEntryBytes(runtimeId).subarray(ROOT.byteLength));
+        stream.write(TIME);
+        stream.writeLongLE(BigInt(time));
+        stream.write(X);
+        stream.writeIntLE(x);
+        stream.write(Y);
+        stream.writeIntLE(y);
+        stream.write(Z);
+        stream.writeIntLE(z);
+        stream.writeByte(Tag.TAG_END);
+    }
+    stream.writeByte(Tag.TAG_END);
     return stream.getBuffer();
 };
 
