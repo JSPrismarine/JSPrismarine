@@ -42,8 +42,8 @@ export interface PaletteTranslation {
 }
 
 /**
- * What each entry of a {@link PaletteTranslation} does to light, in the dimension the chunk is for,
- * as the world's own light model reads it.
+ * What each entry of a palette does to light, in the dimension the chunk is for, as the world's own
+ * light model reads it.
  */
 export interface PaletteLight {
     /** Whether the dimension has a sky. */
@@ -52,8 +52,6 @@ export interface PaletteLight {
     readonly emission: Uint8Array<ArrayBuffer>;
     /** How much light each entry takes away, by entry. */
     readonly dampening: Uint8Array<ArrayBuffer>;
-    /** What air does, for the slots of a section nothing was written to. */
-    readonly air: BlockLightProperties;
 }
 
 /** Worker-clonable block-light properties, keyed by Bedrock runtime id. */
@@ -121,17 +119,16 @@ export const translatePalette = (
         runtimeIds: Int32Array.from(runtimeIds),
         water: Uint8Array.from(water),
         air,
-        ...(light === undefined ? {} : { light: paletteLightOf(runtimeIds, air, light) })
+        ...(light === undefined ? {} : { light: paletteLightOf(runtimeIds, light) })
     };
 };
 
 /**
  * What each runtime id of a translation does to light, read once each from the world's light model.
  * @param runtimeIds - The translation's runtime ids, by entry.
- * @param air - Air's runtime id.
  * @param light - The world's light model for the chunk's dimension.
  */
-export const paletteLightOf = (runtimeIds: readonly number[], air: number, light: GeneratorLight): PaletteLight => {
+export const paletteLightOf = (runtimeIds: readonly number[], light: GeneratorLight): PaletteLight => {
     const emission = new Uint8Array(runtimeIds.length);
     const dampening = new Uint8Array(runtimeIds.length);
     for (const [entry, runtimeId] of runtimeIds.entries()) {
@@ -139,8 +136,7 @@ export const paletteLightOf = (runtimeIds: readonly number[], air: number, light
         emission[entry] = properties.lightEmission;
         dampening[entry] = properties.lightDampening;
     }
-    const { lightEmission, lightDampening } = light.lightOf(air);
-    return { hasSkyLight: light.hasSkyLight, emission, dampening, air: { lightEmission, lightDampening } };
+    return { hasSkyLight: light.hasSkyLight, emission, dampening };
 };
 
 /**
@@ -227,31 +223,45 @@ const isPaletteLight = (value: unknown, entries: number): value is PaletteLight 
     value.emission instanceof Uint8Array &&
     value.dampening instanceof Uint8Array &&
     value.emission.length === entries &&
-    value.dampening.length === entries &&
-    isRecord(value.air) &&
-    typeof value.air.lightEmission === 'number' &&
-    typeof value.air.lightDampening === 'number';
+    value.dampening.length === entries;
+
+/** A {@link PaletteTranslation} read by the slots of one merged palette. */
+export interface TranslatedSlots {
+    /** The Bedrock runtime id of each slot. */
+    readonly runtimeIds: Int32Array;
+    /** 1 for a slot whose Java state is waterlogged. */
+    readonly waterSlots: Uint8Array;
+    /** What each slot does to light, when the translation says. */
+    readonly light?: PaletteLight;
+}
 
 /**
  * Looks up each merged palette entry in the table, slot by slot.
  * @throws RangeError when an entry is missing, which means the table was built from other blocks
  *   than the merge read: a chunk built with it would hold air where the block belongs.
  */
-export const translateSlots = (
-    palette: readonly RegionBlock[],
-    translation: PaletteTranslation
-): { readonly runtimeIds: Int32Array; readonly waterSlots: Uint8Array } => {
+export const translateSlots = (palette: readonly RegionBlock[], translation: PaletteTranslation): TranslatedSlots => {
+    const { runtimeIds, water, light } = translation;
     const indexOf = new Map(translation.keys.map((key, index) => [key, index]));
-    const runtimeIds = new Int32Array(palette.length);
-    const waterSlots = new Uint8Array(palette.length);
-    for (const [slot, block] of palette.entries()) {
+    const entries = palette.map((block) => {
         const key = paletteKeyOf(block);
         const index = indexOf.get(key);
         if (index === undefined) throw new PrismarineGenerationErrors.UntranslatedMergeBlock({ key });
-        runtimeIds[slot] = translation.runtimeIds[index]!;
-        waterSlots[slot] = translation.water[index]!;
-    }
-    return { runtimeIds, waterSlots };
+        return index;
+    });
+    return {
+        runtimeIds: Int32Array.from(entries, (entry) => runtimeIds[entry]!),
+        waterSlots: Uint8Array.from(entries, (entry) => water[entry]!),
+        ...(light === undefined
+            ? {}
+            : {
+                  light: {
+                      hasSkyLight: light.hasSkyLight,
+                      emission: Uint8Array.from(entries, (entry) => light.emission[entry]!),
+                      dampening: Uint8Array.from(entries, (entry) => light.dampening[entry]!)
+                  }
+              })
+    };
 };
 
 /** Whether a value that crossed a thread or process boundary is a translation table. */

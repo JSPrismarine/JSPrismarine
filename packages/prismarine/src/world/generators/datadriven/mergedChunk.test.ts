@@ -58,6 +58,23 @@ describe('the palette translation a merge task carries', () => {
         expect([...waterSlots]).toEqual([0, 1, 0, 0]);
     });
 
+    it('gives a merged palette what each block does to light, when the world told the generator', () => {
+        const light = {
+            hasSkyLight: true,
+            lightOf: (runtimeId: number) => ({ lightEmission: runtimeId % 5, lightDampening: runtimeId % 7 })
+        };
+        const translation = translatePalette([AIR, STONE, LOG_Y], mapping, 0, light);
+        const merged = [AIR, LOG_Y, STONE];
+        const runtimeIds = merged.map((block) => mapping(block).runtimeId);
+
+        expect(translateSlots(merged, deserialize(serialize(translation))).light).toEqual({
+            hasSkyLight: true,
+            emission: Uint8Array.from(runtimeIds, (runtimeId) => runtimeId % 5),
+            dampening: Uint8Array.from(runtimeIds, (runtimeId) => runtimeId % 7)
+        });
+        expect(translateSlots(merged, translatePalette(merged, mapping, 0)).light).toBeUndefined();
+    });
+
     it('refuses a merged entry the translation does not hold, rather than leaving air', () => {
         const translation = translatePalette([AIR, STONE], mapping, 0);
 

@@ -113,7 +113,7 @@ import { GenerationQueue } from './GenerationQueue';
 import { urgencyAround } from './urgencyAround';
 import type { BedrockSection, BedrockSectionsInput } from './bedrockSections';
 import { buildBedrockSections, isBedrockSections } from './bedrockSections';
-import { lightSections } from './sectionsLight';
+import { lightMergedSlots } from './sectionsLight';
 import { carveColumn } from './carveColumn';
 import { packChunkMarks, recordChunkMarks } from './chunkMarks';
 import { FeatureBiomes } from './FeatureBiomes';
@@ -137,6 +137,7 @@ import type { MergedChunkParts } from './mergedChunk';
 import {
     isMergedChunkParts,
     mergeFeatureWrites,
+    paletteLightOf,
     translatePalette,
     translateSlots,
     workerLightTableOf
@@ -1702,10 +1703,7 @@ export class DataDrivenGenerator implements Generator {
                     const sections = await this.sectionsInWorker(cx, cz, region, pipeline);
                     completion = this.deferChunkCompletion(cx, cz, pipeline, () => {
                         const resolvedSections = sections ?? buildBedrockSections(this.sectionsInput(region, pipeline));
-                        const light =
-                            this.light.get(pipeline.dimension.id) === undefined
-                                ? undefined
-                                : this.firstLightOf(cx, cz, region, resolvedSections, pipeline);
+                        const light = this.firstLightOf(region, resolvedSections, pipeline);
                         // From the tile: a merge copies only its blocks.
                         const biomes = this.biomesOf(cx, cz, terrain, pipeline);
                         return this.toChunk(
@@ -1793,7 +1791,7 @@ export class DataDrivenGenerator implements Generator {
         if (this.light.get(pipeline.dimension.id) === undefined) return region.transfer();
 
         const sections = buildBedrockSections(this.sectionsInput(region, pipeline));
-        const light = this.firstLightOf(cx, cz, region, sections, pipeline);
+        const light = this.firstLightOf(region, sections, pipeline);
         return region.transfer(light, sections);
     }
 
@@ -3406,23 +3404,17 @@ export class DataDrivenGenerator implements Generator {
         };
     }
 
-    /** Computes a chunk's first light from the Bedrock sections it just finished. */
+    /** Computes a chunk's first light from its blocks and the sections built from them. */
     private firstLightOf(
-        cx: number,
-        cz: number,
         region: GenerationRegion,
         sections: readonly BedrockSection[],
         pipeline: SeededPipeline
     ): ChunkLight | undefined {
-        const { palette } = region.centerBlockSlots();
-        const air = BlockRuntimeIds.getByName('minecraft:air');
-        const translation = translatePalette(
-            palette,
-            (block) => this.bedrockOf(block, pipeline, air),
-            air,
-            this.light.get(pipeline.dimension.id)
-        );
-        return lightSections(cx, cz, sections, translation, pipeline.dimension);
+        const light = this.light.get(pipeline.dimension.id);
+        if (light === undefined) return undefined;
+        const { runtimeIds } = this.sectionsInput(region, pipeline);
+        const slotLight = paletteLightOf(Array.from(runtimeIds), light);
+        return lightMergedSlots(region.centerBlockSlots(), sections, runtimeIds, slotLight, pipeline.dimension);
     }
 
     /**
@@ -3656,12 +3648,12 @@ export class DataDrivenGenerator implements Generator {
             pipeline
         );
 
-        const { palette, slots, columnTops } = final.centerBlockSlots();
-        const { runtimeIds, waterSlots } = translateSlots(palette, input.translation);
+        const merged = final.centerBlockSlots();
+        const { runtimeIds, waterSlots, light } = translateSlots(merged.palette, input.translation);
         const sections = buildBedrockSections({
             kind: 'bedrock-sections',
-            slots,
-            columnTops,
+            slots: merged.slots,
+            columnTops: merged.columnTops,
             runtimeIds,
             waterSlots,
             air: input.translation.air,
@@ -3669,10 +3661,10 @@ export class DataDrivenGenerator implements Generator {
             height: pipeline.dimension.height
         });
         const parts = this.partsOf(final, this.biomesOf(cx, cz, terrain, pipeline), pipeline, sections);
-        // The chunk's first light, from the blocks just built, so the server thread adopts it
+        if (light === undefined) return parts;
+        // The chunk's first light, from the blocks just merged, so the server thread adopts it
         // rather than scanning the chunk (#4127).
-        const light = lightSections(cx, cz, sections, input.translation, pipeline.dimension);
-        return light === undefined ? parts : { ...parts, light };
+        return { ...parts, light: lightMergedSlots(merged, sections, runtimeIds, light, pipeline.dimension) };
     }
 
     /**
