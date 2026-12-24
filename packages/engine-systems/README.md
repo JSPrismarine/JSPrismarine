@@ -80,10 +80,23 @@ from the active family's random tick hook. `BlockRandomPositions.snapshot()` rea
 state without drawing. Replay harnesses can restore the counter at a recorded segment boundary
 when setup work before that segment was not captured.
 
-A host can pass a section's `ticking` mask, one bit for each of its 4096 blocks that take random
-ticks. The driver then reads the world only for a draw that lands on a set bit. Update the mask as
-you write blocks, because a random tick can write one that a later draw of the same pass lands on.
-Without a mask the driver asks `isRandomlyTicking`, or reads the block, for every draw.
+A host that stores its blocks in sections can keep a `RandomTickMask` for each of them. The driver
+then reads the world only for a draw that lands on a block the mask marks. Mark every block as you
+write it, because a random tick can write one that a later draw of the same pass lands on. Without a
+mask the driver asks `isRandomlyTicking`, or reads the block, for every draw.
+
+```typescript
+const mask = new RandomTickMask();
+mask.mark((x << 8) | (z << 4) | y, true);
+
+const sections = new RandomTickSections();
+sections.add(0, 64, 0, mask);
+engine.runRandomTicks(positions, sections);
+```
+
+`RandomTickSections` lists the sections side by side, and it can hold those of every chunk from one
+tick to the next. `runRandomTicks` takes the first position and the position after the last one, so
+each chunk draws from its own part of the list.
 
 ## Explosions
 

@@ -1,3 +1,4 @@
+import type { RandomTickMask } from '@jsprismarine/engine-systems';
 import { describe, expect, it } from 'vitest';
 
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
@@ -26,7 +27,7 @@ class CountingStorage extends BlockStorage {
         return super.getRuntimeId(bx, by, bz);
     }
 
-    public override getRandomTickMask(): Uint32Array {
+    public override getRandomTickMask(): RandomTickMask {
         this.blockReads += 4096;
         return super.getRandomTickMask();
     }
@@ -43,13 +44,12 @@ const sectionHolding = (name: string, states?: Record<string, string | number>, 
 const tickingBlocks = (section: SubChunk): number[] | undefined => {
     const mask = section.getRandomTickMask();
     if (mask === undefined) return undefined;
-    return Array.from({ length: 4096 }, (_, index) => index).filter(
-        (index) => (mask[index >> 5]! & (1 << (index & 31))) !== 0
-    );
+    return Array.from({ length: 4096 }, (_, index) => index).filter((index) => mask.has(index));
 };
 
-/** The y of each section a chunk's random ticks draw from. */
-const sectionsOf = (chunk: Chunk): number[] => chunk.getRandomTickSections().map(({ y }) => y);
+/** The lowest y of each section a chunk's random ticks draw from. */
+const sectionsOf = (chunk: Chunk): number[] =>
+    chunk.getRandomTickSections().corners.filter((_corner, at) => at % 3 === 1);
 
 describe('takesRandomTicks', () => {
     it("answers the mapping table, which is Java's `BlockState.isRandomlyTicking`", () => {
@@ -129,15 +129,17 @@ describe('chunk random-tick section cache', () => {
     it('reuses its section list until a stored section changes', () => {
         const section = new SubChunk();
         section.setBlock(1, 2, 3, idOf('minecraft:stone'), 0);
-        const chunk = new Chunk(0, 0, new Map([[0, section]]));
+        const chunk = new Chunk(2, -1, new Map([[3, section]]));
 
         const stoneSections = chunk.getRandomTickSections();
-        expect(stoneSections).toEqual([]);
+        expect(stoneSections).toHaveLength(0);
         expect(chunk.getRandomTickSections()).toBe(stoneSections);
 
         section.setBlock(1, 2, 3, idOf('minecraft:wheat'), 0);
         const cropSections = chunk.getRandomTickSections();
-        expect(cropSections).toEqual([{ x: 0, y: 0, z: 0, ticking: section.getRandomTickMask() }]);
+        expect(cropSections.corners).toEqual([32, 48, -16]);
+        expect(cropSections.words[0]).toBe(section.getRandomTickMask()?.words);
+        expect(cropSections.slots).toEqual([section.getRandomTickMask()?.slot]);
         expect(chunk.getRandomTickSections()).toBe(cropSections);
     });
 
@@ -179,7 +181,7 @@ describe('Chunk.getRandomTickSections', () => {
         chunk.setBlockRuntimeId(1, 5, 1, idOf('minecraft:stone'));
 
         const before = chunk.getRandomTickSections();
-        expect(before).toEqual([]);
+        expect(before).toHaveLength(0);
         expect(chunk.getRandomTickSections()).toBe(before);
 
         // A write in another chunk moves the process-wide count without touching this one.

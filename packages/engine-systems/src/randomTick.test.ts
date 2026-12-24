@@ -1,21 +1,44 @@
 import { describe, expect, it } from 'vitest';
 
-import { BlockRandomPositions, DEFAULT_RANDOM_TICK_SPEED, drawSectionPositions, runRandomTicks } from './randomTick';
+import {
+    BlockRandomPositions,
+    DEFAULT_RANDOM_TICK_SPEED,
+    RandomTickMask,
+    RandomTickSections,
+    drawSectionPositions,
+    runRandomTicks
+} from './randomTick';
 import type { SectionOrigin } from './randomTick';
 import { isRandomlyTicking } from './blockRules';
 import { createTestWorld } from './testWorld';
 import type { BlockPosition, WorldAccess } from './world';
 import { block, positionKey } from './world';
 
-/** The mask a host keeps for a section, worked out block by block. */
-const maskOf = (world: WorldAccess, corner: SectionOrigin): Uint32Array => {
-    const ticking = new Uint32Array(128);
-    for (let index = 0; index < 4096; index++) {
+const SECTION_BLOCKS = 4096;
+
+/** Marks in a mask what a host keeps for a section, worked out block by block. */
+const markBlocks = (mask: RandomTickMask, world: WorldAccess, corner: SectionOrigin): void => {
+    for (let index = 0; index < SECTION_BLOCKS; index++) {
         const at = { x: corner.x + (index >> 8), y: corner.y + (index & 15), z: corner.z + ((index >> 4) & 15) };
-        if (isRandomlyTicking(world.getBlock(at))) ticking[index >> 5]! |= 1 << (index & 31);
+        mask.mark(index, isRandomlyTicking(world.getBlock(at)));
     }
-    return ticking;
 };
+
+/** Sections with the masks a host keeps for them. */
+const maskedSections = (world: WorldAccess, corners: readonly SectionOrigin[]) => {
+    const sections = new RandomTickSections();
+    const masks = corners.map((corner) => {
+        const mask = new RandomTickMask();
+        markBlocks(mask, world, corner);
+        sections.add(corner.x, corner.y, corner.z, mask);
+        return mask;
+    });
+    return { sections, masks };
+};
+
+/** The indices of the blocks a mask says take random ticks. */
+const marked = (mask: RandomTickMask): number[] =>
+    Array.from({ length: SECTION_BLOCKS }, (_, index) => index).filter((index) => mask.has(index));
 
 describe('BlockRandomPositions', () => {
     it('defaults to Java random_tick_speed of 3', () => {
@@ -103,6 +126,78 @@ describe('BlockRandomPositions', () => {
     });
 });
 
+describe('RandomTickMask', () => {
+    it('marks each block of a section on its own', () => {
+        const mask = new RandomTickMask();
+        for (let index = 0; index < SECTION_BLOCKS; index++) {
+            mask.mark(index, true);
+            expect(mask.has(index)).toBe(true);
+            expect(mask.has((index + 1) % SECTION_BLOCKS)).toBe(false);
+            mask.mark(index, false);
+            expect(mask.has(index)).toBe(false);
+        }
+    });
+
+    it('follows blocks that come and go in every part of the section', () => {
+        const mask = new RandomTickMask();
+        const placed = new Set<number>();
+        const draws = new BlockRandomPositions(5);
+        for (let write = 0; write < 20000; write++) {
+            const index = (draws.nextValue() >>> 3) % SECTION_BLOCKS;
+            const ticks = (draws.nextValue() & 64) !== 0;
+            mask.mark(index, ticks);
+            if (ticks) placed.add(index);
+            else placed.delete(index);
+        }
+
+        expect(marked(mask)).toEqual([...placed].sort((left, right) => left - right));
+        mask.clear();
+        expect(marked(mask)).toEqual([]);
+        mask.mark(77, true);
+        expect(marked(mask)).toEqual([77]);
+    });
+
+    it('keeps masks made one after the other apart', () => {
+        // More than share one array of words, so some stand at the start and the end of one.
+        const masks = Array.from({ length: 100 }, () => new RandomTickMask());
+        const placed = masks.map(() => new Set<number>());
+        const draws = new BlockRandomPositions(11);
+        for (let write = 0; write < 30000; write++) {
+            const at = (draws.nextValue() >>> 5) % masks.length;
+            const index = [0, 31, 4095, (draws.nextValue() >>> 3) % SECTION_BLOCKS][write % 4]!;
+            const ticks = (draws.nextValue() & 64) !== 0;
+            masks[at]!.mark(index, ticks);
+            if (ticks) placed[at]!.add(index);
+            else placed[at]!.delete(index);
+            if (write % 1000 === 999) {
+                masks[at]!.clear();
+                placed[at]!.clear();
+            }
+        }
+
+        expect(masks.map(marked)).toEqual(placed.map((blocks) => [...blocks].sort((left, right) => left - right)));
+    });
+});
+
+describe('RandomTickSections', () => {
+    it('lists sections by corner, and copies a run of another list with its masks', () => {
+        const masks = [new RandomTickMask(), new RandomTickMask()];
+        const sections = new RandomTickSections();
+        sections.add(0, -64, 16, masks[0]);
+        sections.add(-16, 0, 32);
+        sections.add(48, 16, -80, masks[1]);
+
+        const copied = RandomTickSections.of([{ x: 1, y: 2, z: 3 }]);
+        copied.addRange(sections, 1, 3);
+        copied.addRange(sections, 0, 0);
+
+        expect(copied).toHaveLength(3);
+        expect(copied.corners).toEqual([1, 2, 3, -16, 0, 32, 48, 16, -80]);
+        expect([copied.words[1], copied.words[2]]).toEqual([undefined, masks[1]!.words]);
+        expect(copied.slots[2]).toBe(masks[1]!.slot);
+    });
+});
+
 describe('runRandomTicks', () => {
     it('draws random_tick_speed positions per section and skips blocks that do not tick', () => {
         const world = createTestWorld();
@@ -135,7 +230,7 @@ describe('runRandomTicks', () => {
                 return base.getBlock(at);
             }
         };
-        const tickedOver = (sections: readonly SectionOrigin[]) => {
+        const tickedOver = (sections: RandomTickSections | readonly SectionOrigin[]) => {
             const positions = new BlockRandomPositions(99);
             const ticked: BlockPosition[] = [];
             reads = 0;
@@ -144,7 +239,7 @@ describe('runRandomTicks', () => {
         };
 
         const plain = tickedOver(corners);
-        const masked = tickedOver(corners.map((corner) => ({ ...corner, ticking: maskOf(base, corner) })));
+        const masked = tickedOver(maskedSections(base, corners).sections);
 
         expect(masked.ticked).toEqual(plain.ticked);
         expect(masked.state).toBe(plain.state);
@@ -159,18 +254,49 @@ describe('runRandomTicks', () => {
         const drawn = drawSectionPositions(new BlockRandomPositions(), corner, 3);
         world.place(drawn[0]!, block('minecraft:lava'));
         world.place(drawn[1]!, block('minecraft:lava'));
-        const ticking = maskOf(world, corner);
+        const { sections, masks } = maskedSections(world, [corner]);
 
         const ticked: BlockPosition[] = [];
-        runRandomTicks(world, new BlockRandomPositions(), [{ ...corner, ticking }], (at) => {
+        runRandomTicks(world, new BlockRandomPositions(), sections, (at) => {
             ticked.push(at);
             // The first tick cools the block the second draw lands on and melts the third's.
             world.place(drawn[1]!, block('minecraft:stone'));
             world.place(drawn[2]!, block('minecraft:lava'));
-            ticking.set(maskOf(world, corner));
+            markBlocks(masks[0]!, world, corner);
         });
 
         expect(ticked).toEqual([drawn[0], drawn[2]]);
+    });
+
+    it('draws from a run of a longer list as from a list of its own', () => {
+        const world = createTestWorld();
+        const corners = [0, 16, 32, 48, 64].map((y) => ({ x: 16, y, z: -32 }));
+        const lit = new BlockRandomPositions(77);
+        for (const corner of corners)
+            for (let placed = 0; placed < 1500; placed++)
+                world.place(lit.next(corner.x, corner.y, corner.z), block('minecraft:lava'));
+        const tickedOver = (sections: RandomTickSections, from?: number, to?: number) => {
+            const positions = new BlockRandomPositions(3);
+            const ticked: BlockPosition[] = [];
+            let ran = 0;
+            for (let pass = 0; pass < 50; pass++)
+                ran += runRandomTicks(world, positions, sections, (at) => ticked.push(at), 3, from, to);
+            return { ticked, ran, state: positions.snapshot() };
+        };
+
+        const { sections: whole } = maskedSections(world, corners);
+        for (const [from, to] of [
+            [1, 4],
+            [0, 2],
+            [4, 5]
+        ] as const) {
+            const alone = tickedOver(maskedSections(world, corners.slice(from, to)).sections);
+            expect(tickedOver(whole, from, to)).toEqual(alone);
+            expect(alone.ticked.length).toBeGreaterThan(0);
+            expect(alone.ran).toBe(alone.ticked.length);
+        }
+        expect(tickedOver(whole, 3)).toEqual(tickedOver(whole, 3, 5));
+        expect(tickedOver(whole, 2, 2)).toEqual({ ticked: [], ran: 0, state: 3 });
     });
 
     it('draws nothing when the tick speed is zero', () => {

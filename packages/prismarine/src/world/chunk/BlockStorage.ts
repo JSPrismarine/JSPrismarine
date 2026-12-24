@@ -2,6 +2,7 @@ import type { BlockState } from '../../block/state/BlockState';
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 
 import type BinaryStream from '@jsprismarine/binaryutils';
+import { RandomTickMask } from '@jsprismarine/engine-systems';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 
 import {
@@ -15,7 +16,7 @@ import {
     packPaletteIndices
 } from './paletteIndices';
 import type { PackedStorage } from './paletteIndices';
-import { RANDOM_TICK_MASK_WORDS, fillPackedRandomTickMask, fillRandomTickMask, markRandomTick } from './randomTickMask';
+import { fillPackedRandomTickMask, fillRandomTickMask } from './randomTickMask';
 import { BlockStateSchemas } from '../../block/state/BlockStateSchema';
 import { takesRandomTicks } from '../randomTickSections';
 
@@ -133,9 +134,11 @@ export default class BlockStorage implements ReadonlyBlockStorage {
     public static writeEpoch = 0;
 
     /**
-     * Counts what can make one more section take random ticks: the first palette entry of a storage
-     * that does, and a storage or sub chunk put in place. A list of such sections made at the
-     * current value misses none, and none ever leaves it, since a palette only grows.
+     * Counts what makes a list of the sections that take random ticks wrong: a section asked
+     * whether it does gets its first palette entry that does or another storage, or a chunk asked
+     * for its sections gets another sub chunk. A list made at the current value misses none, and
+     * none ever leaves it, since a palette only grows. A chunk nobody asked yet counts nothing as
+     * it is filled.
      */
     public static randomTickEpoch = 0;
 
@@ -190,7 +193,7 @@ export default class BlockStorage implements ReadonlyBlockStorage {
     /** Whether a palette entry takes random ticks, once {@link hasRandomTicks} was asked. */
     private randomTicking: boolean | undefined;
     /** The blocks that take random ticks, once {@link getRandomTickMask} was asked. */
-    private randomTickMask: Uint32Array | undefined;
+    private randomTickMask: RandomTickMask | undefined;
     /** The block schema revision both answers hold for. */
     private randomTickRevision = -1;
 
@@ -309,7 +312,7 @@ export default class BlockStorage implements ReadonlyBlockStorage {
         const paletteIndex = this.getOrAddPaletteIndex(runtimeId);
         if (this.packedWords === undefined) this.blocks[slot] = paletteIndex;
         else this.setPackedIndex(slot, paletteIndex);
-        if (this.randomTickMask !== undefined) markRandomTick(this.randomTickMask, slot, takesRandomTicks(runtimeId));
+        if (this.randomTickMask !== undefined) this.randomTickMask.mark(slot, takesRandomTicks(runtimeId));
 
         if (previous === this.airRuntimeId && runtimeId !== this.airRuntimeId) this.nonAirBlocks++;
         else if (previous !== this.airRuntimeId && runtimeId === this.airRuntimeId) this.nonAirBlocks--;
@@ -491,22 +494,21 @@ export default class BlockStorage implements ReadonlyBlockStorage {
     }
 
     /**
-     * Which blocks take random ticks: the block at XZY linear index `i` is bit `i & 31` of word
-     * `i >> 5`.
+     * Which blocks take random ticks, by their XZY linear index.
      *
      * The mask stays this storage's own and follows its writes, so a random tick that keeps it
      * sees the blocks an earlier one in the same pass placed. The first call builds it.
      */
-    public getRandomTickMask(): Uint32Array {
+    public getRandomTickMask(): RandomTickMask {
         this.hasRandomTicks();
         if (this.randomTickMask === undefined) {
-            this.randomTickMask = new Uint32Array(RANDOM_TICK_MASK_WORDS);
+            this.randomTickMask = new RandomTickMask();
             this.fillRandomTicks(this.randomTickMask);
         }
         return this.randomTickMask;
     }
 
-    private fillRandomTicks(mask: Uint32Array): void {
+    private fillRandomTicks(mask: RandomTickMask): void {
         const ticks = new Uint8Array(this.palette.length);
         for (let index = 0; index < ticks.length; index++)
             ticks[index] = takesRandomTicks(this.palette[index]!) ? 1 : 0;

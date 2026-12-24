@@ -1,0 +1,234 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
+import { BlockStateSchemas } from '../block/state/BlockStateSchema';
+import { randomTickRows } from '../testing/randomTickChunks.test-utils';
+import type { RandomTickRow } from '../testing/randomTickChunks.test-utils';
+import BlockStorage from './chunk/BlockStorage';
+import Chunk from './chunk/Chunk';
+import { RandomTickChunkList } from './RandomTickChunks';
+import { takesRandomTicks } from './randomTickSections';
+
+const stone = () => BlockRuntimeIds.getByName('minecraft:stone');
+const wheat = () => BlockRuntimeIds.getByName('minecraft:wheat');
+
+/** A chunk with stone in one section and a crop in the one above. */
+const field = (x: number): Chunk => {
+    const chunk = new Chunk(x, 0);
+    chunk.setBlockRuntimeId(1, 5, 1, stone());
+    chunk.setBlockRuntimeId(1, 20, 1, wheat());
+    return chunk;
+};
+
+/** Four fields in a row, the list over them and the light the list asks about. */
+const scene = () => {
+    const chunks = [0, 1, 2, 3].map(field);
+    const unlit = new Set<number>();
+    /** The x of each chunk asked for its light, in order. */
+    const asked: number[] = [];
+    let revision = 0;
+    const systems = {
+        isLightReady: (x: number) => {
+            asked.push(x);
+            return !unlit.has(x);
+        },
+        getLightReadyRevision: () => revision
+    };
+    const list = new RandomTickChunkList();
+
+    return {
+        chunks,
+        systems,
+        asked,
+        unlit,
+        list,
+        visited: (simulated: readonly Chunk[]) => randomTickRows(list.update(simulated, systems)),
+        /** Takes a chunk's light away, as a neighbor that loads does. */
+        darken: (x: number): void => {
+            unlit.add(x);
+            revision++;
+        },
+        /** Finishes a chunk's light, which the systems answer only when they are asked. */
+        light: (x: number): void => void unlit.delete(x)
+    };
+};
+
+/** The rows a list should have, worked out from every palette entry of every section. */
+const plainRows = (simulated: readonly Chunk[], unlit: ReadonlySet<number>): RandomTickRow[] =>
+    simulated
+        .filter((chunk) => !unlit.has(chunk.getX()))
+        .map((chunk) => [
+            chunk.getX(),
+            chunk.getZ(),
+            ...Array.from(chunk.getSubChunkEntries())
+                .filter(([, section]) =>
+                    section.getStorages().some((storage) => storage.getPalette().some(takesRandomTicks))
+                )
+                .map(([y]) => y * 16)
+        ]);
+
+describe('RandomTickChunkList', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('lists the simulated chunks in order, with the sections that take random ticks', () => {
+        const { chunks, visited } = scene();
+
+        expect(visited([chunks[2]!, chunks[0]!])).toEqual([
+            [2, 0, 16],
+            [0, 0, 16]
+        ]);
+    });
+
+    it('hands out the same list, and asks no chunk, while nothing it was made from changes', () => {
+        const { chunks, list, systems, asked } = scene();
+        const first = list.update(chunks, systems);
+        const sections = vi.spyOn(Chunk.prototype, 'getRandomTickSections');
+        asked.length = 0;
+
+        // Writes that leave every section ticking or not as it was, as nearly all do.
+        chunks[1]!.setBlockRuntimeId(2, 5, 2, stone());
+        chunks[1]!.setBlockRuntimeId(2, 21, 2, wheat());
+        chunks[1]!.setBlockRuntimeId(1, 20, 1, stone());
+
+        expect(list.update(chunks, systems)).toBe(first);
+        expect(sections).not.toHaveBeenCalled();
+        expect(asked).toEqual([]);
+    });
+
+    it.each<[string, RandomTickRow, (chunk: Chunk) => void]>([
+        ['a block', [1, 0, 0, 16], (chunk) => chunk.setBlockRuntimeId(3, 5, 3, wheat())],
+        ['a restored block', [1, 0, 0, 16], (chunk) => chunk.restoreBlockRuntimeId(3, 5, 3, wheat())],
+        ['a filled column', [1, 0, 0, 16], (chunk) => chunk.fillColumn(3, 3, 5, 7, wheat())],
+        ['one in a new second layer', [1, 0, 0, 16], (chunk) => chunk.setBlockRuntimeId(3, 5, 3, wheat(), 1)],
+        ['one in a section made for it', [1, 0, 16, 48], (chunk) => chunk.setBlockRuntimeId(3, 50, 3, wheat())]
+    ])('adds the section whose first ticking block is %s', (_path, row, write) => {
+        const { chunks, visited } = scene();
+        expect(visited(chunks)[1]).toEqual([1, 0, 16]);
+
+        write(chunks[1]!);
+
+        expect(visited(chunks)).toEqual([[0, 0, 16], row, [2, 0, 16], [3, 0, 16]]);
+    });
+
+    it('leaves a chunk out until its light is done, and asks only the ones it left out', () => {
+        const { chunks, visited, asked, darken, light } = scene();
+        darken(1);
+        darken(2);
+        expect(visited(chunks)).toEqual([
+            [0, 0, 16],
+            [3, 0, 16]
+        ]);
+
+        asked.length = 0;
+        expect(visited(chunks)).toHaveLength(2);
+        expect(asked).toEqual([1, 2]);
+
+        light(2);
+        expect(visited(chunks)).toEqual([
+            [0, 0, 16],
+            [2, 0, 16],
+            [3, 0, 16]
+        ]);
+        light(1);
+        expect(visited(chunks)).toHaveLength(4);
+        expect(new Set(asked)).toEqual(new Set([1, 2]));
+    });
+
+    it('drops a chunk whose light was taken away', () => {
+        const { chunks, visited, darken } = scene();
+        expect(visited(chunks)).toHaveLength(4);
+
+        darken(3);
+
+        expect(visited(chunks)).toHaveLength(3);
+    });
+
+    it('lists the sections again once a plugin changed what a block is', () => {
+        const { chunks, list, systems } = scene();
+        const first = list.update(chunks, systems);
+
+        BlockStateSchemas.reset();
+
+        expect(list.update(chunks, systems)).not.toBe(first);
+    });
+
+    it('asks a chunk for its sections as it comes in, and none of the ones that stay', () => {
+        const { chunks, visited, unlit } = scene();
+        const sections = vi.spyOn(Chunk.prototype, 'getRandomTickSections');
+        /** The x of each chunk asked for its sections since the last look. */
+        const askedFor = (): number[] => {
+            const xs = sections.mock.instances.map((chunk) => (chunk instanceof Chunk ? chunk.getX() : Number.NaN));
+            sections.mockClear();
+            return xs;
+        };
+        unlit.add(1);
+        visited(chunks);
+        expect(askedFor()).toEqual([0, 2, 3]);
+
+        // One leaves from the front, one arrives at the end and one in between is lit at last.
+        unlit.delete(1);
+        expect(visited([...chunks.slice(1), field(4)])).toEqual([
+            [1, 0, 16],
+            [2, 0, 16],
+            [3, 0, 16],
+            [4, 0, 16]
+        ]);
+        expect(askedFor()).toEqual([1, 4]);
+    });
+
+    it('is not made again for a chunk that is still being filled', () => {
+        const { chunks, list, systems } = scene();
+        const first = list.update(chunks, systems);
+
+        const coming = field(4);
+        coming.setBlockRuntimeId(3, 50, 3, wheat(), 1);
+
+        expect(list.update(chunks, systems)).toBe(first);
+        // Once listed, the chunk's own writes count.
+        const withIt = [...chunks, coming];
+        expect(randomTickRows(list.update(withIt, systems)).at(-1)).toEqual([4, 0, 16, 48]);
+        coming.setBlockRuntimeId(3, 80, 3, wheat());
+        expect(randomTickRows(list.update(withIt, systems)).at(-1)).toEqual([4, 0, 16, 48, 80]);
+    });
+
+    it('stays right as chunks come, go, move, lose their light and are written to', () => {
+        const { unlit, list, systems, darken, light } = scene();
+        let state = 7;
+        const next = (bound: number): number => {
+            state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+            return Math.floor((state / 0x1_0000_0000) * bound);
+        };
+        let simulated: readonly Chunk[] = [];
+        const anyOf = (): Chunk | undefined => simulated[next(simulated.length)];
+        const listedAgain = new Set<unknown>();
+
+        for (let step = 0; step < 800; step++) {
+            const chunk = anyOf();
+            const action = next(9);
+            if (action < 2 || chunk === undefined) simulated = [...simulated, field(step)];
+            else if (action === 2) simulated = simulated.filter((other) => other !== chunk);
+            else if (action === 3) simulated = [...simulated.filter((other) => other !== chunk), chunk];
+            else if (action === 4) darken(chunk.getX());
+            else if (action === 5) for (const x of unlit) light(x);
+            else if (action === 6) chunk.setBlockRuntimeId(next(16), next(320), next(16), wheat(), next(2));
+            else chunk.setBlockRuntimeId(next(16), next(320), next(16), next(2) === 0 ? stone() : wheat());
+
+            const listed = list.update(simulated, systems);
+            listedAgain.add(listed);
+            expect(randomTickRows(listed)).toEqual(plainRows(simulated, unlit));
+            const masks = simulated
+                .filter((other) => !unlit.has(other.getX()))
+                .flatMap((other) =>
+                    Array.from(other.getSubChunkEntries(), ([, section]) => section.getRandomTickMask())
+                )
+                .filter((mask) => mask !== undefined);
+            expect(listed.sections.slots).toEqual(masks.map(({ slot }) => slot));
+            expect(listed.sections.words.every((words, at) => words === masks[at]!.words)).toBe(true);
+        }
+
+        // Some steps changed nothing the list is made from, so it was not made again for them.
+        expect(listedAgain.size).toBeLessThan(800);
+        expect(simulated.length).toBeGreaterThan(20);
+        expect(BlockStorage.randomTickEpoch).toBeGreaterThan(0);
+    });
+});

@@ -227,19 +227,13 @@ describe('world player chunk counts', () => {
         world['players'].set(1, first);
         world['players'].set(2, second);
 
-        const chunks = Array.from(world['chunks'].values());
-        const checks = chunks.map((chunk) => vi.spyOn(chunk, 'getRandomTickSections'));
-
-        world.randomTickChunks();
-        expect(checks.map(({ mock }) => mock.calls.length)).toEqual([1, 1, 0, 0]);
+        expect(world.randomTickChunks().x).toEqual([0, 10]);
 
         firstX = 20;
-        world.randomTickChunks();
-        expect(checks.map(({ mock }) => mock.calls.length)).toEqual([2, 2, 1, 1]);
+        expect(world.randomTickChunks().x).toEqual([0, 10, 11, 20]);
 
         world['players'].delete(2);
-        world.randomTickChunks();
-        expect(checks.map(({ mock }) => mock.calls.length)).toEqual([2, 3, 2, 2]);
+        expect(world.randomTickChunks().x).toEqual([10, 11, 20]);
     });
 
     it('matches a full coverage recount across randomized moves, radius changes, joins, and leaves', () => {

@@ -11,7 +11,7 @@ import type { BlockPosition, LightFlushResult, LightSectionHint } from '@jsprism
 import { LightEngine } from '@jsprismarine/lighting';
 import type { LightSectionChanges } from '@jsprismarine/lighting';
 import type { BlockLightProperties, BlockLightView, ChunkLight } from '@jsprismarine/lighting';
-import type { Engine, EngineOptions, ScheduledTick, SectionOrigin, TickKind } from '@jsprismarine/engine-systems';
+import type { Engine, EngineOptions, ScheduledTick, TickKind } from '@jsprismarine/engine-systems';
 import type { WorldAccess } from '@jsprismarine/engine-systems';
 import {
     DEFAULT_RANDOM_TICK_SPEED,
@@ -28,6 +28,7 @@ import Chunk from './chunk/Chunk';
 import type { ReadonlyBlockStorage } from './chunk/BlockStorage';
 import { maxY, minSubChunk, subChunkCount } from './Dimension';
 import type { DimensionType } from './DimensionType';
+import { RandomTickChunks } from './RandomTickChunks';
 import type { ContentRedstoneUpdateHandlers } from './redstoneUpdates';
 import { SectionLightBlocks } from './SectionLightBlocks';
 
@@ -82,14 +83,6 @@ export interface WorldSystemsReport {
     readonly randomTicked: number;
     /** What the light engine got through, and what it still owes. */
     readonly light: LightFlushResult;
-}
-
-/** One chunk a random tick visits, and the sections of it worth drawing from. */
-export interface RandomTickChunk {
-    readonly x: number;
-    readonly z: number;
-    /** In the order they are drawn from. A chunk without any still rolls for its precipitation. */
-    readonly sections: readonly SectionOrigin[];
 }
 
 /** A chunk section's runtime-id palette and the revision that owns it. */
@@ -172,7 +165,7 @@ export interface WorldSystemsView {
      * section of it holds something". Left out, every section of every loaded chunk is drawn
      * for, which is what this did before the world could answer.
      */
-    randomTickChunks?(): readonly RandomTickChunk[];
+    randomTickChunks?(): RandomTickChunks;
     /**
      * One chunk's ice and snow for this tick, which Java runs ahead of the chunk's random block
      * ticks: `speed` rolls, each drawing its column with `nextPosition` from the counter the block
@@ -727,14 +720,17 @@ export class WorldSystems {
         const speed = this.view.randomTickSpeed?.() ?? DEFAULT_RANDOM_TICK_SPEED;
         if (speed <= 0) return 0;
 
+        const { x, z, ends, sections } = this.randomTickChunks();
         let ticked = 0;
-        for (const chunk of this.randomTickChunks()) {
+        for (let chunk = 0, from = 0; chunk < ends.length; chunk++) {
             // Ahead of the chunk's block ticks, because its rolls that come up step the counter
             // the block ticks draw their positions from.
-            this.view.tickPrecipitation?.(chunk.x, chunk.z, speed, this.nextRandomPosition);
-            if (chunk.sections.length === 0) continue;
+            this.view.tickPrecipitation?.(x[chunk]!, z[chunk]!, speed, this.nextRandomPosition);
+            const to = ends[chunk]!;
+            if (from === to) continue;
 
-            ticked += this.engine.runRandomTicks(this.randomPositions, chunk.sections, speed);
+            ticked += this.engine.runRandomTicks(this.randomPositions, sections, speed, from, to);
+            from = to;
         }
 
         return ticked;
@@ -748,17 +744,18 @@ export class WorldSystems {
      * every section of every loaded chunk, the behavior this had before, so nothing silently
      * stops ticking.
      */
-    private randomTickChunks(): readonly RandomTickChunk[] {
+    private randomTickChunks(): RandomTickChunks {
         const answered = this.view.randomTickChunks?.();
         if (answered !== undefined) return answered;
 
+        const chunks = new RandomTickChunks();
         const floor = minSubChunk(this.view.dimension);
-        const sections = Array.from({ length: subChunkCount(this.view.dimension) }, (_unused, at) => floor + at);
-        return Array.from(this.view.loadedChunks(), ({ x, z }) => ({
-            x,
-            z,
-            sections: sections.map((y) => ({ x: x * SECTION_SIZE, y: y * SECTION_SIZE, z: z * SECTION_SIZE }))
-        }));
+        for (const { x, z } of this.view.loadedChunks()) {
+            for (let at = 0; at < subChunkCount(this.view.dimension); at++)
+                chunks.sections.add(x * SECTION_SIZE, (floor + at) * SECTION_SIZE, z * SECTION_SIZE);
+            chunks.add(x, z);
+        }
+        return chunks;
     }
 
     private lightView(): BlockLightView {

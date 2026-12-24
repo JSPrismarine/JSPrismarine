@@ -86,19 +86,161 @@ export class BlockRandomPositions {
     }
 }
 
-/** One section to draw positions from, by its lowest corner. */
+/** One section to draw positions from. */
 export interface SectionOrigin {
     readonly x: number;
     readonly y: number;
     readonly z: number;
+}
+
+/** How many 32-bit words hold one bit for each block of a section. */
+const MASK_WORDS = SECTION_SIZE ** 3 / 32;
+
+/** How many masks share one array of words; see {@link RandomTickMask.words}. */
+const MASKS_PER_ARRAY = 32;
+
+/** The array the next mask takes its words from, and how many masks took theirs from it. */
+let maskWords = new Int32Array(0);
+let maskWordsTaken = MASKS_PER_ARRAY;
+
+/**
+ * The bit of the part a block is in. A part is 8 blocks wide, 8 long and 2 high, so a section has
+ * 32 of them and one word can say which hold a block that takes random ticks.
+ */
+const partBit = (index: number): number => 1 << (((index >> 7) & 16) | ((index >> 4) & 8) | ((index >> 1) & 7));
+
+/** {@link RandomTickMask.has} for the mask at `slot` of the words it shares. */
+const isMarked = (words: Int32Array, slot: number, index: number): boolean =>
+    (words[slot]! & partBit(index)) !== 0 &&
+    (words[MASKS_PER_ARRAY + slot * MASK_WORDS + (index >> 5)]! & (1 << (index & 31))) !== 0;
+
+/**
+ * Which of a section's blocks take random ticks, for a host that keeps track of them.
+ *
+ * Most draws land on a block that takes none, and with a mask such a draw reads no block. The
+ * host marks each block as it writes it, because what a random tick writes decides what the
+ * draws after it land on.
+ *
+ * A block is named by its index, `(x << 8) | (z << 4) | y` counted from the section's lowest
+ * corner.
+ */
+export class RandomTickMask {
     /**
-     * Which of the section's blocks take random ticks, for a host that keeps track of them: the
-     * block at `index = (x << 8) | (z << 4) | y`, counted from the corner, is bit `index & 31` of
-     * word `index >> 5`. A draw then tests one bit, and only one that lands on a set bit reads
-     * the world. The host updates the bits as it writes blocks, since what a random tick writes
-     * decides what the draws after it land on.
+     * The words of this mask and of the ones made around it. A pass draws in thousands of sections,
+     * and masks made one after the other are mostly read one after the other, so they stand side by
+     * side in memory.
+     *
+     * First comes one word for each mask, by {@link slot}, with a bit for each part of its section
+     * where a block was marked. The blocks that take random ticks mostly lie in a few layers, so
+     * this word answers most draws. It keeps a bit when the last marked block of the part goes,
+     * which costs a look at the blocks and nothing else. Then come the blocks of each mask, one bit
+     * for each block, bit `index & 31` of word `index >> 5`.
      */
-    readonly ticking?: Uint32Array;
+    readonly words: Int32Array;
+    /** Which of the masks in {@link words} this one is. */
+    readonly slot: number;
+
+    constructor() {
+        if (maskWordsTaken === MASKS_PER_ARRAY) {
+            maskWords = new Int32Array(MASKS_PER_ARRAY * (1 + MASK_WORDS));
+            maskWordsTaken = 0;
+        }
+        this.words = maskWords;
+        this.slot = maskWordsTaken++;
+    }
+
+    /**
+     * Whether a block takes random ticks.
+     *
+     * @param index - The block's index in the section.
+     */
+    has(index: number): boolean {
+        return isMarked(this.words, this.slot, index);
+    }
+
+    /**
+     * Records whether a block takes random ticks.
+     *
+     * @param index - The block's index in the section.
+     * @param ticks - Whether it does.
+     */
+    mark(index: number, ticks: boolean): void {
+        const { words, slot } = this;
+        const word = MASKS_PER_ARRAY + slot * MASK_WORDS + (index >> 5);
+        const bit = 1 << (index & 31);
+        if (!ticks) {
+            words[word] = words[word]! & ~bit;
+            return;
+        }
+
+        words[word] = words[word]! | bit;
+        words[slot] = words[slot]! | partBit(index);
+    }
+
+    /** Records that no block of the section takes random ticks. */
+    clear(): void {
+        const first = MASKS_PER_ARRAY + this.slot * MASK_WORDS;
+        this.words.fill(0, first, first + MASK_WORDS);
+        this.words[this.slot] = 0;
+    }
+}
+
+/**
+ * The sections to draw positions from, in the order they are drawn from.
+ *
+ * A world draws from every section it ticks each tick, so a host can keep this list from one tick
+ * to the next. It holds what a draw reads side by side instead of in an object for each section.
+ */
+export class RandomTickSections {
+    /** The lowest x, y and z of each section, three numbers for a section. */
+    readonly corners: number[] = [];
+    /** The {@link RandomTickMask.words} of each section's mask, or undefined where the host keeps none. */
+    readonly words: Array<Int32Array | undefined> = [];
+    /** The {@link RandomTickMask.slot} of each section's mask, 0 where the host keeps none. */
+    readonly slots: number[] = [];
+
+    /** Lists sections by their lowest corners, without masks. */
+    static of(origins: Iterable<SectionOrigin>): RandomTickSections {
+        const sections = new RandomTickSections();
+        for (const { x, y, z } of origins) sections.add(x, y, z);
+        return sections;
+    }
+
+    /** How many sections there are. */
+    get length(): number {
+        return this.slots.length;
+    }
+
+    /**
+     * Adds a section after the others.
+     *
+     * @param x - The section's lowest x.
+     * @param y - The section's lowest y.
+     * @param z - The section's lowest z.
+     * @param mask - Which of its blocks take random ticks. Every draw reads the mask as it is then,
+     *   so the host goes on marking it. Without one the driver asks the world about every block
+     *   drawn.
+     */
+    add(x: number, y: number, z: number, mask?: RandomTickMask): void {
+        this.corners.push(x, y, z);
+        this.words.push(mask?.words);
+        this.slots.push(mask?.slot ?? 0);
+    }
+
+    /**
+     * Adds a run of another list's sections after the others.
+     *
+     * @param other - The list they are in.
+     * @param from - The position of the first one there.
+     * @param to - The position after the last one.
+     */
+    addRange(other: RandomTickSections, from: number, to: number): void {
+        for (let at = from; at < to; at++) {
+            this.corners.push(other.corners[at * 3]!, other.corners[at * 3 + 1]!, other.corners[at * 3 + 2]!);
+            this.words.push(other.words[at]);
+            this.slots.push(other.slots[at]!);
+        }
+    }
 }
 
 /**
@@ -128,37 +270,43 @@ export const drawSectionPositions = (
  *
  * @param world - The world to read.
  * @param positions - The draw source.
- * @param sections - The randomly ticking sections of one chunk.
+ * @param sections - The randomly ticking sections, those of one chunk or of many.
  * @param run - Called for each drawn position whose block takes random ticks, with its resolved block.
  * @param tickSpeed - `random_tick_speed`, Java's 3 by default.
+ * @param from - The position of the chunk's first section in `sections`.
+ * @param to - The position after its last one, the end of the list by default.
  * @returns How many positions reached `run`.
  */
 export const runRandomTicks = (
     world: WorldAccess,
     positions: BlockRandomPositions,
-    sections: readonly SectionOrigin[],
+    sections: RandomTickSections | readonly SectionOrigin[],
     run: (at: BlockPosition, block: BlockRef) => void,
-    tickSpeed: number = DEFAULT_RANDOM_TICK_SPEED
+    tickSpeed: number = DEFAULT_RANDOM_TICK_SPEED,
+    from: number = 0,
+    to: number = sections.length
 ): number => {
     if (tickSpeed <= 0) return 0;
+    const { corners, words, slots } =
+        sections instanceof RandomTickSections ? sections : RandomTickSections.of(sections);
     let ticked = 0;
-    for (const section of sections) {
-        const ticking = section.ticking;
+    for (let section = from; section < to; section++) {
+        const mask = words[section];
+        const slot = slots[section]!;
         for (let draw = 0; draw < tickSpeed; draw++) {
-            // The same draw as `next`, kept as numbers: most positions hold a block that does not
+            // The same draw as `next`, kept as a number: most positions hold a block that does not
             // tick, and only one that does becomes a position object.
             const value = positions.nextValue();
-            const x = value & 15;
-            const y = (value >> 16) & 15;
-            const z = (value >> 8) & 15;
-            if (ticking !== undefined) {
-                const index = (x << 8) | (z << 4) | y;
-                if ((ticking[index >> 5]! & (1 << (index & 31))) === 0) continue;
-            }
+            const index = ((value & 15) << 8) | ((value >> 4) & 0xf0) | ((value >> 16) & 15);
+            if (mask !== undefined && !isMarked(mask, slot, index)) continue;
 
-            const at = { x: section.x + x, y: section.y + y, z: section.z + z };
+            const at = {
+                x: corners[section * 3]! + (index >> 8),
+                y: corners[section * 3 + 1]! + (index & 15),
+                z: corners[section * 3 + 2]! + ((index >> 4) & 15)
+            };
             // Keep hosts' native palette filter so non-ticking blocks skip block conversion.
-            const takesTick = ticking !== undefined || world.isRandomlyTicking?.(at);
+            const takesTick = mask !== undefined || world.isRandomlyTicking?.(at);
             if (takesTick === false) continue;
             const block = world.getBlock(at);
             if (takesTick === undefined && !isRandomlyTicking(block)) continue;

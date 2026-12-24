@@ -1,21 +1,10 @@
 /**
- * Which blocks of a section take random ticks, one bit a block, so a random tick's draw asks for a
- * bit instead of decoding a palette index and looking up the block it names.
- *
- * The block at XZY linear index `i` is bit `i & 31` of word `i >> 5`, which is how the draws of
- * `@jsprismarine/engine-systems` read a section's `ticking`.
+ * Fills the mask of a section's blocks that take random ticks from its palette indices, so a random
+ * tick's draw asks for a bit instead of decoding an index and looking up the block it names.
  */
+import type { RandomTickMask } from '@jsprismarine/engine-systems';
+
 import { BLOCKS_PER_SUBCHUNK, INDEX_MASK, INDICES_PER_WORD } from './paletteIndices';
-
-/** How many words a mask holds, 32 blocks to each. */
-export const RANDOM_TICK_MASK_WORDS = BLOCKS_PER_SUBCHUNK / 32;
-
-/** Records in a mask whether the block at `index` takes random ticks. */
-export const markRandomTick = (mask: Uint32Array, index: number, ticks: boolean): void => {
-    const word = index >> 5;
-    const bit = 1 << (index & 31);
-    mask[word] = ticks ? mask[word]! | bit : mask[word]! & ~bit;
-};
 
 /**
  * Fills a mask from a section whose indices are not packed.
@@ -23,10 +12,13 @@ export const markRandomTick = (mask: Uint32Array, index: number, ticks: boolean)
  * @param indices - The 4096 palette indices, in XZY order.
  * @param ticks - For each palette index, 1 when the block it names takes random ticks.
  */
-export const fillRandomTickMask = (mask: Uint32Array, indices: Uint8Array | Uint16Array, ticks: Uint8Array): void => {
-    mask.fill(0);
-    for (let index = 0; index < BLOCKS_PER_SUBCHUNK; index++)
-        if (ticks[indices[index]!] === 1) markRandomTick(mask, index, true);
+export const fillRandomTickMask = (
+    mask: RandomTickMask,
+    indices: Uint8Array | Uint16Array,
+    ticks: Uint8Array
+): void => {
+    mask.clear();
+    for (let index = 0; index < BLOCKS_PER_SUBCHUNK; index++) if (ticks[indices[index]!] === 1) mask.mark(index, true);
 };
 
 /**
@@ -38,17 +30,17 @@ export const fillRandomTickMask = (mask: Uint32Array, indices: Uint8Array | Uint
  * @param ticks - For each palette index, 1 when the block it names takes random ticks.
  */
 export const fillPackedRandomTickMask = (
-    mask: Uint32Array,
+    mask: RandomTickMask,
     words: Uint32Array,
     bitsPerBlock: number,
     ticks: Uint8Array
 ): void => {
+    mask.clear();
     if (bitsPerBlock === 0) {
-        mask.fill(ticks[0] === 1 ? 0xffffffff : 0);
+        if (ticks[0] === 1) for (let index = 0; index < BLOCKS_PER_SUBCHUNK; index++) mask.mark(index, true);
         return;
     }
 
-    mask.fill(0);
     const perWord = INDICES_PER_WORD[bitsPerBlock]!;
     const indexMask = INDEX_MASK[bitsPerBlock]!;
     let quietWord = -1;
@@ -60,7 +52,7 @@ export const fillPackedRandomTickMask = (
         let marked = false;
         for (let index = first, rest = word; index < end; index++, rest >>>= bitsPerBlock) {
             if (ticks[rest & indexMask] !== 1) continue;
-            markRandomTick(mask, index, true);
+            mask.mark(index, true);
             marked = true;
         }
         if (!marked) quietWord = word;

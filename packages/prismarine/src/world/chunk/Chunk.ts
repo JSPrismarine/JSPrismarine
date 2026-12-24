@@ -1,4 +1,4 @@
-import type { SectionOrigin } from '@jsprismarine/engine-systems';
+import { RandomTickSections } from '@jsprismarine/engine-systems';
 import type { ChunkLight } from '@jsprismarine/lighting';
 
 import type { ChunkGeneration } from './ChunkGeneration';
@@ -208,7 +208,8 @@ export default class Chunk {
     private cachedRandomTickEpoch = -1;
     /** This chunk's own write count at the last check. */
     private cachedRandomTickWrites = -1;
-    private cachedRandomTickSections: readonly SectionOrigin[] = [];
+    /** The sections at the last check, once {@link getRandomTickSections} was asked. */
+    private cachedRandomTickSections: RandomTickSections | undefined;
 
     /**
      * The chests, signs and furnaces standing in this chunk, keyed by position.
@@ -932,7 +933,7 @@ export default class Chunk {
             this.subChunkLayoutRevision++;
             // A read that kept the section it last read from must not answer from the old one.
             BlockStorage.writeEpoch++;
-            BlockStorage.randomTickEpoch++;
+            if (this.cachedRandomTickSections !== undefined) BlockStorage.randomTickEpoch++;
         }
         this.subChunks[offset] = subChunk;
         subChunk.attachWriteCounter(this.blockWrites);
@@ -946,19 +947,20 @@ export default class Chunk {
      * can put the first block that ticks in a section. {@link BlockStorage.randomTickEpoch} says
      * when a list somebody else keeps may be missing one.
      */
-    public getRandomTickSections(): readonly SectionOrigin[] {
+    public getRandomTickSections(): RandomTickSections {
         const schemaRevision = BlockStateSchemas.getRevision();
         if (
+            this.cachedRandomTickSections !== undefined &&
             this.cachedRandomTickLayoutRevision === this.subChunkLayoutRevision &&
             this.cachedRandomTickSchemaRevision === schemaRevision &&
             this.blocksUnwrittenSince(this.cachedRandomTickEpoch, this.cachedRandomTickWrites)
         )
             return this.cachedRandomTickSections;
 
-        const sections: SectionOrigin[] = [];
+        const sections = new RandomTickSections();
         for (const index of this.subChunkOrder) {
-            const ticking = this.subChunks[index - this.minSubChunkY]!.getRandomTickMask();
-            if (ticking !== undefined) sections.push({ x: this.x * 16, y: index * 16, z: this.z * 16, ticking });
+            const mask = this.subChunks[index - this.minSubChunkY]!.getRandomTickMask();
+            if (mask !== undefined) sections.add(this.x * 16, index * 16, this.z * 16, mask);
         }
 
         this.cachedRandomTickLayoutRevision = this.subChunkLayoutRevision;

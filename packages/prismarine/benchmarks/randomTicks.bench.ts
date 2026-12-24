@@ -6,15 +6,14 @@
 import os from 'node:os';
 
 import { redstoneConductivity } from '@jsprismarine/blocks';
-import { BlockRandomPositions, createEngine } from '@jsprismarine/engine-systems';
-import type { BlockPosition, BlockRef, SectionOrigin, WorldAccess } from '@jsprismarine/engine-systems';
+import { BlockRandomPositions, RandomTickMask, RandomTickSections, createEngine } from '@jsprismarine/engine-systems';
+import type { BlockPosition, BlockRef, WorldAccess } from '@jsprismarine/engine-systems';
 import { bedrockBlockPropertiesOf, javaBlockStates } from '@jsprismarine/mapping';
 
 import { BlockRuntimeIds } from '../src/block/state/BlockRuntimeIds';
 import { BlockStateSchemas } from '../src/block/state/BlockStateSchema';
 import { testContent } from '../src/testing/entityServer';
 import { createEngineBlockCache } from '../src/world/EngineBlockCache';
-import { RANDOM_TICK_MASK_WORDS } from '../src/world/chunk/randomTickMask';
 
 const CHUNK_EDGE = 21;
 const CHUNK_RADIUS = Math.floor(CHUNK_EDGE / 2);
@@ -34,12 +33,12 @@ const wheatRuntimeId = BlockRuntimeIds.get(wheatState);
 const stoneRuntimeId = BlockRuntimeIds.get(stoneState);
 const sectionRuntimeIds = SECTIONS.map((_, index) => (index % 5 === 0 ? wheatRuntimeId : stoneRuntimeId));
 /** The sections with the masks a chunk keeps of its blocks that take random ticks. */
-const MASKED_SECTIONS = SECTIONS.map((section, index) => ({
-    ...section,
-    ticking: new Uint32Array(RANDOM_TICK_MASK_WORDS).fill(
-        sectionRuntimeIds[index] === wheatRuntimeId ? 0xff_ff_ff_ff : 0
-    )
-}));
+const MASKED_SECTIONS = new RandomTickSections();
+for (const [index, { x, y, z }] of SECTIONS.entries()) {
+    const mask = new RandomTickMask();
+    if (sectionRuntimeIds[index] === wheatRuntimeId) for (let block = 0; block < 4096; block++) mask.mark(block, true);
+    MASKED_SECTIONS.add(x, y, z, mask);
+}
 
 const runtimeIdAt = (at: BlockPosition): number => {
     const chunkX = at.x >> 4;
@@ -82,7 +81,7 @@ interface Measurement {
     readonly dispatches: number;
 }
 
-const runTicks = (world: WorldAccess, sections: readonly SectionOrigin[]): Measurement => {
+const runTicks = (world: WorldAccess, sections: RandomTickSections): Measurement => {
     let digest = 2166136261;
     let dispatches = 0;
     const engine = createEngine(world, {
@@ -107,7 +106,7 @@ const runTicks = (world: WorldAccess, sections: readonly SectionOrigin[]): Measu
     };
 };
 
-const measure = (world: WorldAccess, sections: readonly SectionOrigin[]) => {
+const measure = (world: WorldAccess, sections: RandomTickSections) => {
     runTicks(world, sections);
     const samples = Array.from({ length: SAMPLES }, () => runTicks(world, sections));
     const digests = new Set(samples.map(({ digest }) => digest));
@@ -122,7 +121,7 @@ const measure = (world: WorldAccess, sections: readonly SectionOrigin[]) => {
     };
 };
 
-const uncached = measure(uncachedWorld, SECTIONS);
+const uncached = measure(uncachedWorld, RandomTickSections.of(SECTIONS));
 const cached = measure(cachedWorld, MASKED_SECTIONS);
 if (uncached.digest !== cached.digest || uncached.dispatches !== cached.dispatches) {
     throw new Error('Cached and uncached random tick passes dispatched different positions');

@@ -1,4 +1,5 @@
 import BinaryStream from '@jsprismarine/binaryutils';
+import { RandomTickMask } from '@jsprismarine/engine-systems';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
@@ -7,15 +8,20 @@ import { decodePersistentStorage, encodePersistentStorage } from '../providers/l
 import { takesRandomTicks } from '../randomTickSections';
 import BlockStorage from './BlockStorage';
 import { packIndices, packStorage } from './paletteIndices';
-import { RANDOM_TICK_MASK_WORDS, fillPackedRandomTickMask, fillRandomTickMask, markRandomTick } from './randomTickMask';
+import { fillPackedRandomTickMask, fillRandomTickMask } from './randomTickMask';
 
 const SECTION_BLOCKS = 4096;
 
 /** The XZY linear indices a mask marks. */
-const marked = (mask: Uint32Array): number[] =>
-    Array.from({ length: SECTION_BLOCKS }, (_, index) => index).filter(
-        (index) => (mask[index >> 5]! & (1 << (index & 31))) !== 0
-    );
+const marked = (mask: RandomTickMask): number[] =>
+    Array.from({ length: SECTION_BLOCKS }, (_, index) => index).filter((index) => mask.has(index));
+
+/** A mask that marks every block, for a fill to replace. */
+const fullMask = (): RandomTickMask => {
+    const mask = new RandomTickMask();
+    for (let index = 0; index < SECTION_BLOCKS; index++) mask.mark(index, true);
+    return mask;
+};
 
 /** A repeatable stream of numbers below a bound. */
 const numbers = (seed: number): ((bound: number) => number) => {
@@ -54,34 +60,24 @@ describe('filling a random tick mask', () => {
                 indices[index] = entry;
             }
             const expected = Array.from(indices.keys()).filter((index) => ticks[indices[index]!] === 1);
-            const mask = new Uint32Array(RANDOM_TICK_MASK_WORDS).fill(0xffffffff);
+            const packed = fullMask();
+            fillPackedRandomTickMask(packed, packIndices(indices, bits), bits, ticks);
+            expect({ bits, marked: marked(packed) }).toEqual({ bits, marked: expected });
 
-            fillPackedRandomTickMask(mask, packIndices(indices, bits), bits, ticks);
-            expect({ bits, marked: marked(mask) }).toEqual({ bits, marked: expected });
-
-            mask.fill(0xffffffff);
-            fillRandomTickMask(mask, indices, ticks);
-            expect({ bits, marked: marked(mask) }).toEqual({ bits, marked: expected });
+            const plain = fullMask();
+            fillRandomTickMask(plain, indices, ticks);
+            expect({ bits, marked: marked(plain) }).toEqual({ bits, marked: expected });
         }
     });
 
     it('marks every block of a section that holds one block, or none', () => {
-        const mask = new Uint32Array(RANDOM_TICK_MASK_WORDS);
+        const mask = new RandomTickMask();
 
         fillPackedRandomTickMask(mask, new Uint32Array(), 0, Uint8Array.of(1));
         expect(marked(mask)).toHaveLength(SECTION_BLOCKS);
 
         fillPackedRandomTickMask(mask, new Uint32Array(), 0, Uint8Array.of(0));
         expect(marked(mask)).toEqual([]);
-    });
-
-    it('marks and clears one block without touching the 31 that share its word', () => {
-        const mask = new Uint32Array(RANDOM_TICK_MASK_WORDS);
-        for (const index of [0, 30, 31, 32, 4095]) markRandomTick(mask, index, true);
-        markRandomTick(mask, 31, false);
-        markRandomTick(mask, 33, false);
-
-        expect(marked(mask)).toEqual([0, 30, 32, 4095]);
     });
 });
 

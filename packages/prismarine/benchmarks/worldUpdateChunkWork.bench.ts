@@ -73,10 +73,11 @@ const makeWorld = (legacyChunkScan: boolean, output: Output): World => {
         isLightReady: () => true,
         getLightReadyRevision: () => 0,
         tick: () => {
-            for (const chunk of world.randomTickChunks()) {
-                addToDigest(output, chunk.x);
-                addToDigest(output, chunk.z);
-                for (const section of chunk.sections) addToDigest(output, section.y >> 4);
+            const { x, z, ends, sections } = world.randomTickChunks();
+            for (let chunk = 0, section = 0; chunk < ends.length; chunk++) {
+                addToDigest(output, x[chunk]!);
+                addToDigest(output, z[chunk]!);
+                for (; section < ends[chunk]!; section++) addToDigest(output, sections.corners[section * 3 + 1]! >> 4);
             }
         }
     };
