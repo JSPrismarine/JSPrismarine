@@ -117,7 +117,7 @@ import { Spawner, despawnReason } from '@jsprismarine/spawning';
 import type { Merchant, MerchantSnapshot } from '@jsprismarine/trading';
 import type { EntityView, ItemStack } from '@jsprismarine/predicates';
 
-import type { ContentEntity, ContentItemDrop } from '../../content/world/adapter';
+import type { ContentBlockChunk, ContentEntity, ContentItemDrop } from '../../content/world/adapter';
 import { hasBlockTag, javaBlocksOf } from '../../content/world/blockTags';
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import { leashSnapDistance } from './leash';
@@ -209,18 +209,22 @@ import type { SteppingHost, SteppingMove } from './stepping';
 import { mobStepsAloud, playerStepsAloud, updateStepping } from './stepping';
 import { isCushion, updateCushion } from './cushionFire';
 import type { EntityFacts } from './facts';
+import { chunkAround } from './chunkAround';
 import {
     bodyCanOccupy,
     bodyCanOccupyFrom,
     bodyIntersectsMedia,
     bodyTouchesBlock,
     boxOverlapsCell,
+    cellsOfBody,
     floorUnder,
     hasLineOfSight as hasBlockLineOfSight,
     isSupported,
     landingY,
-    moveOnAxis
+    moveOnAxis,
+    rangeHolds
 } from './collision';
+import type { CellRange } from './collision';
 import { actuatorOf, goalMobOf, goalWorldOf, playerGoalMob } from './goalWorld';
 import { ENTITY_EYE_HEIGHT_FRACTION, blockPositionOf, entityEyePosition } from './position';
 import { fallBlocksOf, insideBlocksReset, longFallResets, slowdownImmunitiesOf, stuckBodyOf } from './fallResetting';
@@ -875,27 +879,35 @@ interface RuntimeComponentFacts {
     readonly maxUpStep: number | undefined;
 }
 
-/** The last medium sample, which only stays valid while its inputs stay identical. */
-interface MediumCache {
+/**
+ * What a body's box was in at one position, from one walk of the blocks it overlaps, as Java's
+ * `Entity.checkInsideBlocks` makes one walk for every block that reacts to being stood in, and
+ * whether its feet rest on a block there. Valid while its position, its box, the content build and
+ * the blocks around it stay as they were: a position is replaced rather than changed in place, and
+ * a revision moves with every block write it covers.
+ */
+interface BodyContents {
     readonly position: EntityPosition;
     readonly width: number;
     readonly height: number;
-    readonly blockRevision: number;
-}
-
-/**
- * What a body's box was in at one position, from one walk of the blocks it overlaps, as Java's
- * `Entity.checkInsideBlocks` makes one walk for every block that reacts to being stood in. Valid
- * while its position, its box and the world's block revision stay identical: a position is
- * replaced rather than changed in place, and the revision moves with every block write.
- */
-interface BodyContents extends MediumCache {
+    readonly content: ServerContent;
+    /** The chunk the whole box lies in, or undefined for a box that reaches into a second one. */
+    readonly chunk: ContentBlockChunk | undefined;
+    /**
+     * The block revision of {@link BodyContents.chunk}, or of the dimension without one; undefined
+     * when the host counts no writes, and then the walk is not kept.
+     */
+    readonly revision: number | undefined;
     readonly water: boolean;
     readonly lava: boolean;
     readonly powderSnow: boolean;
     readonly cobweb: boolean;
     /** The most `inFire` damage of the fire blocks in the box, or 0 when it is in none. */
     readonly fire: number;
+    /** Whether the feet rest on a block, once asked; see {@link EntityRuntime.restsOnBlock}. */
+    rests: boolean | undefined;
+    /** Whether powder snow counted as a block in {@link BodyContents.rests}. */
+    restsOnSnow: boolean;
 }
 
 /** The fuse length in seconds, sampled when a component declares a range. */
@@ -1392,8 +1404,8 @@ export class EntityRuntime implements EntityScene {
     private readonly componentFactsByEntity = new WeakMap<DataEntity, RuntimeComponentFacts>();
     /** Whether each buoyant body was in a liquid on its last tick, for the boat's landing on water. */
     private readonly wasInLiquid = new WeakMap<DataEntity, boolean>();
-    /** Medium samples can be reused until position, dimensions, or block writes change. */
-    private readonly mediumByEntity = new WeakMap<DataEntity, MediumCache>();
+    /** The walk each body's liquid conditions were last set from, which a body standing still keeps. */
+    private readonly mediumByEntity = new WeakMap<DataEntity, BodyContents>();
     /** Area attackers whose player hit route has already been reported as unavailable. */
     private readonly reportedAreaAttackRoutes = new WeakSet<DataEntity>();
     /** Entities whose malformed barter table has already been reported. */
@@ -1439,7 +1451,7 @@ export class EntityRuntime implements EntityScene {
     /** The block cells each body's box was in after its last update, and the position it read them at. */
     private readonly touchedBlocks = new Map<
         number,
-        { readonly position: EntityPosition; readonly cells: Set<string> }
+        { readonly position: EntityPosition; readonly cells: CellRange }
     >();
     /**
      * The player who put each animal in love, Java's `Animal.loveCause`, until it breeds or the entity goes.
@@ -2294,6 +2306,7 @@ export class EntityRuntime implements EntityScene {
         entity.body.restore('actorTags', bodyFieldValue('actorTags', actorTags ?? null));
         const shown = stringsIn('conditions', conditions ?? []);
         for (const condition of SHOWN_CONDITIONS) entity.body.conditions.restore(condition, shown.includes(condition));
+        this.mediumByEntity.delete(entity);
         const ridden = linkIn('vehicle', vehicle ?? null);
         if (ridden !== undefined) this.rides.mount(id, ridden);
     }
@@ -2394,6 +2407,8 @@ export class EntityRuntime implements EntityScene {
             }
             case 'condition':
                 body.conditions.restore(name, booleanField(field)(value));
+                // Set again from the blocks around the body, whether or not it moves.
+                this.mediumByEntity.delete(entity);
                 return;
             case MERCHANT_FIELD: {
                 // Built again from the logged offers on the next ask, which a trade screen makes.
@@ -3459,36 +3474,22 @@ export class EntityRuntime implements EntityScene {
 
     /** Updates the liquid conditions every entity's components read this tick. */
     private updateMedium(entity: DataEntity): void {
-        const { body, facts } = entity;
-        const position = body.position;
-        const box = facts.box;
-        const blockRevision = this.world.blocks.blockRevision?.();
-        const cached = this.mediumByEntity.get(entity);
-        if (
-            blockRevision !== undefined &&
-            cached?.position === position &&
-            cached.width === box.width &&
-            cached.height === box.height &&
-            cached.blockRevision === blockRevision
-        ) {
-            return;
-        }
+        const contents = this.contentsOf(entity);
+        if (this.mediumByEntity.get(entity) === contents) return;
 
-        const navigation = this.navigation();
-        const { water: inWater, lava: inLava } = this.contentsOf(entity);
+        const { body } = entity;
+        const { position, height, water: inWater, lava: inLava } = contents;
         const head = blockPositionOf({
             x: position.x,
-            y: position.y + box.height - MOVEMENT_EPSILON,
+            y: position.y + height - MOVEMENT_EPSILON,
             z: position.z
         });
 
         setCondition(body.conditions, 'in_water', inWater);
         setCondition(body.conditions, 'in_contact_with_water', inWater);
         setCondition(body.conditions, 'in_lava', inLava);
-        setCondition(body.conditions, 'is_underwater', navigation.isWater(head));
-        if (blockRevision !== undefined) {
-            this.mediumByEntity.set(entity, { position, width: box.width, height: box.height, blockRevision });
-        }
+        setCondition(body.conditions, 'is_underwater', this.navigation().isWater(head));
+        if (contents.revision !== undefined) this.mediumByEntity.set(entity, contents);
     }
 
     /**
@@ -3526,16 +3527,13 @@ export class EntityRuntime implements EntityScene {
         if (this.host.stepOn === undefined) return;
         const before = this.touchedBlocks.get(entity.id);
         if (before?.position === entity.position) return;
-        const cells = new Set<string>();
-        const entered: EntityPosition[] = [];
-        bodyTouchesBlock(entity.position, entity.facts.box, (cell) => {
-            const key = `${cell.x},${cell.y},${cell.z}`;
-            cells.add(key);
-            if (before?.cells.has(key) !== true) entered.push(cell);
-            return false;
-        });
+        const cells = cellsOfBody(entity.position, entity.facts.box);
         this.touchedBlocks.set(entity.id, { position: entity.position, cells });
-        for (const cell of entered) this.host.stepOn(cell, entity);
+        for (let { minX: x } = cells; x <= cells.maxX; x += 1)
+            for (let { minY: y } = cells; y <= cells.maxY; y += 1)
+                for (let { minZ: z } = cells; z <= cells.maxZ; z += 1)
+                    if (before === undefined || !rangeHolds(before.cells, x, y, z))
+                        this.host.stepOn({ x, y, z }, entity);
     }
 
     /**
@@ -3544,22 +3542,27 @@ export class EntityRuntime implements EntityScene {
      * The medium, the cold and the cobweb each asked this of every block the body overlaps on
      * their own, and the cold and the cobweb read past the navigation view's memo, so a mob read
      * about twenty blocks a tick to learn it stood in air. A body standing still keeps its answer
-     * until a block is written; without a block revision every call walks the blocks again.
+     * until a block is written in the chunk its box lies in, or anywhere in the dimension for a
+     * box over a chunk's edge; without a block revision every call walks the blocks again.
      */
     private contentsOf(entity: DataEntity): BodyContents {
         const position = entity.position;
         const { width, height } = entity.facts.box;
-        const blockRevision = this.world.blocks.blockRevision?.();
-        const cached = this.contentsByEntity.get(entity);
+        const content = this.content();
+        const chunk = chunkAround(this.world.blocks, position, width / 2);
+        const revision = chunk === undefined ? this.world.blocks.blockRevision?.() : chunk.getBlockRevision();
+        const kept = this.contentsByEntity.get(entity);
         if (
-            cached !== undefined &&
-            blockRevision !== undefined &&
-            cached.position === position &&
-            cached.width === width &&
-            cached.height === height &&
-            cached.blockRevision === blockRevision
+            kept !== undefined &&
+            revision !== undefined &&
+            kept.position === position &&
+            kept.width === width &&
+            kept.height === height &&
+            kept.content === content &&
+            kept.chunk === chunk &&
+            kept.revision === revision
         )
-            return cached;
+            return kept;
 
         const navigation = this.navigation();
         let water = false;
@@ -3576,19 +3579,39 @@ export class EntityRuntime implements EntityScene {
             fire = Math.max(fire, identifier === undefined ? 0 : (FIRE_BLOCK_DAMAGE[identifier] ?? 0));
             return false;
         });
-        const contents = {
+        const contents: BodyContents = {
             position,
             width,
             height,
-            blockRevision: blockRevision ?? -1,
+            content,
+            chunk,
+            revision,
             water,
             lava,
             powderSnow,
             cobweb,
-            fire
+            fire,
+            rests: undefined,
+            restsOnSnow: false
         };
-        if (blockRevision !== undefined) this.contentsByEntity.set(entity, contents);
+        if (revision !== undefined) this.contentsByEntity.set(entity, contents);
         return contents;
+    }
+
+    /**
+     * Whether a body's feet rest on a block where it stands, as {@link isSupported} answers. Asked
+     * before the body moves and again after, and kept with {@link EntityRuntime.contentsOf}, whose
+     * blocks share the box's columns.
+     *
+     * @param canStandOnPowderSnow - Whether powder snow holds the body up.
+     */
+    private restsOnBlock(entity: DataEntity, canStandOnPowderSnow: boolean): boolean {
+        const contents = this.contentsOf(entity);
+        if (contents.rests === undefined || contents.restsOnSnow !== canStandOnPowderSnow) {
+            contents.rests = isSupported(entity.position, entity.facts.box, this.navigation(), canStandOnPowderSnow);
+            contents.restsOnSnow = canStandOnPowderSnow;
+        }
+        return contents.rests;
     }
 
     /** Rechecks support after AI movement, so packets describe the position clients receive. */
@@ -3599,7 +3622,7 @@ export class EntityRuntime implements EntityScene {
             !JAVA_NO_PHYSICS.has(entity.identifier) &&
             componentFacts.hasCollision &&
             entity.body.velocity.y <= 0 &&
-            isSupported(entity.position, entity.facts.box, this.navigation(), componentFacts.canStandOnPowderSnow);
+            this.restsOnBlock(entity, componentFacts.canStandOnPowderSnow);
         setCondition(entity.body.conditions, 'on_ground', grounded);
     }
 
@@ -3732,19 +3755,19 @@ export class EntityRuntime implements EntityScene {
      * reading the current day and sky state for sunlight-sensitive goals.
      */
     public navigation(): EntityBlockView {
+        const held = (this.navigationView ??= navigationViewOf(
+            this.world.blocks,
+            () => this.content(),
+            this.world.level
+        ));
+        // A view that reads chunk revisions checks them on every read.
+        if (held.persistsAcrossTicks) return held.view;
+
+        // Without chunk revisions, a host-wide version is the only way to notice same-tick writes.
         const blockRevision = this.world.blocks.blockRevision?.();
-        if (
-            this.navigationView !== undefined &&
-            this.navigationView.persistsAcrossTicks !== true &&
-            blockRevision !== undefined &&
-            blockRevision !== this.navigationBlockRevision
-        ) {
-            // Without chunk revisions, a host-wide version is the only way to notice same-tick writes.
-            this.navigationView.invalidateBlockCache();
-        }
+        if (blockRevision !== undefined && blockRevision !== this.navigationBlockRevision) held.invalidateBlockCache();
         this.navigationBlockRevision = blockRevision;
-        this.navigationView ??= navigationViewOf(this.world.blocks, () => this.content(), this.world.level);
-        return this.navigationView.view;
+        return held.view;
     }
 
     /** Whether the current block view leaves a clear eye-to-eye path. */
@@ -9035,6 +9058,8 @@ export class EntityRuntime implements EntityScene {
      * @javaSee Entity.makeStuckInBlock
      */
     private checkFallDamage(entity: DataEntity, from: EntityPosition): void {
+        // A body that has not dropped and carries no fall has none to add to, end or pay for.
+        if (entity.position.y >= from.y && !this.fallDistances.has(entity.id)) return;
         const stats = javaEntityStats(entity.identifier, this.content().entities.javaStats);
         if (stats === undefined) return;
         const { body } = entity;
@@ -9125,15 +9150,30 @@ export class EntityRuntime implements EntityScene {
 
         const componentFacts = this.componentFactsOf(entity);
         const position = body.position;
-        const navigation = this.navigation();
         const grounded =
             componentFacts.hasCollision &&
             body.velocity.y <= 0 &&
-            isSupported(position, entity.facts.box, navigation, componentFacts.canStandOnPowderSnow);
+            this.restsOnBlock(entity, componentFacts.canStandOnPowderSnow);
         const inWater = body.conditions.has('in_water');
         const inLava = body.conditions.has('in_lava');
         const inFluid = inWater || inLava;
         const primedTnt = body.fuseTicks !== undefined && componentFacts.families.includes('tnt');
+        // A fish's definition turns gravity off, but Java's `WaterAnimal` falls like any body once it is out of water.
+        const pulled = componentFacts.hasGravity || (componentFacts.fallsOutOfWater && !inFluid);
+        const gravity = pulled
+            ? inFluid
+                ? FLUID_GRAVITY
+                : primedTnt
+                  ? TNT_GRAVITY
+                  : (JAVA_DEFAULT_GRAVITY.get(entity.identifier) ?? GRAVITY)
+            : 0;
+
+        if (grounded) body.conditions.add('on_ground');
+        else body.conditions.delete('on_ground');
+
+        if (!body.airborne && (gravity === 0 || grounded)) return;
+
+        const navigation = this.navigation();
         const verticalAirDrag = componentFacts.usesUniformAirDrag ? DRAG : VERTICAL_AIR_DRAG;
         const horizontalDrag = inWater
             ? javaWaterDrag(entity)
@@ -9154,20 +9194,6 @@ export class EntityRuntime implements EntityScene {
               ? TNT_DRAG
               : dragWithModifier(verticalAirDrag, componentFacts.airDragModifier);
         const bounciness = componentFacts.bounciness;
-        // A fish's definition turns gravity off, but Java's `WaterAnimal` falls like any body once it is out of water.
-        const pulled = componentFacts.hasGravity || (componentFacts.fallsOutOfWater && !inFluid);
-        const gravity = pulled
-            ? inFluid
-                ? FLUID_GRAVITY
-                : primedTnt
-                  ? TNT_GRAVITY
-                  : (JAVA_DEFAULT_GRAVITY.get(entity.identifier) ?? GRAVITY)
-            : 0;
-
-        if (grounded) body.conditions.add('on_ground');
-        else body.conditions.delete('on_ground');
-
-        if (!body.airborne && (gravity === 0 || grounded)) return;
 
         // Java's `LivingEntity.handleOnClimbable` holds a body in a ladder or a vine to 0.15 blocks
         // a tick on each horizontal axis and as a fall, before the tick's move.
