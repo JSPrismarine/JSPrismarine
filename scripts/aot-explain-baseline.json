@@ -1,246 +1,263 @@
 {
-    "accessesByName": 55483,
+    "accessesByName": 65313,
     "packages": {
         "packages/addon-tools": {
-            "unknown-callee": 18,
-            "unknown-object": 48,
-            "lost-track": 1
+            "unknown-callee": 24,
+            "unknown-object": 49,
+            "lost-track": 4
         },
         "packages/advancements": {
-            "unknown-callee": 73,
-            "unknown-object": 26,
-            "lost-track": 1
+            "unknown-callee": 67,
+            "unknown-object": 19,
+            "lost-track": 3
         },
         "packages/auth": {
             "unknown-callee": 6,
             "unknown-object": 14
         },
         "packages/bedrock-data": {
-            "unknown-callee": 22,
-            "unknown-object": 69
+            "unknown-callee": 24,
+            "unknown-object": 77,
+            "lost-track": 1
         },
         "packages/binaryutils": {
             "unknown-callee": 14,
             "unknown-object": 10,
-            "lost-track": 10
+            "lost-track": 9
         },
         "packages/block-behaviors": {
-            "unknown-callee": 318,
-            "unknown-object": 73,
-            "lost-track": 52
+            "unknown-callee": 74,
+            "unknown-object": 219,
+            "lost-track": 62
         },
         "packages/blocks": {
-            "unknown-callee": 37,
-            "unknown-object": 90,
-            "lost-track": 4
+            "unknown-callee": 38,
+            "unknown-object": 83,
+            "lost-track": 3
         },
         "packages/brigadier": {
-            "unknown-callee": 43,
-            "unknown-object": 86,
-            "lost-track": 47
+            "unknown-callee": 41,
+            "unknown-object": 85,
+            "lost-track": 45
         },
         "packages/chunkgen": {
-            "unknown-callee": 76,
-            "unknown-object": 153,
-            "lost-track": 24
+            "unknown-callee": 75,
+            "unknown-object": 150,
+            "lost-track": 21
         },
         "packages/color-parser": {
             "unknown-object": 11
         },
         "packages/commands": {
-            "unknown-callee": 250,
-            "unknown-object": 115,
-            "lost-track": 28
-        },
-        "packages/console": {
-            "unknown-callee": 128,
-            "unknown-object": 247,
+            "unknown-callee": 335,
+            "unknown-object": 156,
             "lost-track": 33
         },
+        "packages/console": {
+            "unknown-callee": 142,
+            "unknown-object": 233,
+            "lost-track": 32
+        },
         "packages/console-protocol": {
-            "unknown-callee": 12,
-            "unknown-object": 17
+            "unknown-callee": 10,
+            "unknown-object": 16
         },
         "packages/content": {
             "unknown-callee": 7,
-            "unknown-object": 52,
+            "unknown-object": 44,
             "lost-track": 2
         },
         "packages/enchantments": {
-            "unknown-callee": 30,
-            "unknown-object": 21,
-            "lost-track": 9
-        },
-        "packages/engine-systems": {
-            "unknown-callee": 16,
-            "unknown-object": 46,
+            "unknown-callee": 20,
+            "unknown-object": 22,
             "lost-track": 15
         },
+        "packages/engine-systems": {
+            "unknown-callee": 18,
+            "unknown-object": 28,
+            "lost-track": 13
+        },
         "packages/entities": {
-            "unknown-callee": 129,
-            "unknown-object": 199,
-            "lost-track": 30
+            "unknown-callee": 90,
+            "unknown-object": 163,
+            "lost-track": 27
         },
         "packages/entity-brains": {
-            "unknown-callee": 81,
-            "unknown-object": 142,
-            "lost-track": 49
+            "unknown-callee": 74,
+            "unknown-object": 150,
+            "lost-track": 58
         },
         "packages/entity-goals": {
-            "unknown-callee": 264,
-            "unknown-object": 238,
-            "lost-track": 124
+            "unknown-callee": 240,
+            "unknown-object": 302,
+            "lost-track": 129
         },
         "packages/errors": {
-            "unknown-callee": 1207,
-            "unknown-object": 2942
+            "unknown-callee": 1269,
+            "unknown-object": 3079
         },
         "packages/features": {
-            "unknown-callee": 127,
-            "unknown-object": 115,
-            "lost-track": 160
+            "unknown-callee": 117,
+            "unknown-object": 98,
+            "lost-track": 111
         },
         "packages/item-behaviors": {
-            "unknown-callee": 7,
-            "unknown-object": 14,
+            "unknown-callee": 8,
+            "unknown-object": 18,
             "lost-track": 7
         },
         "packages/items": {
             "unknown-callee": 20,
-            "unknown-object": 28,
+            "unknown-object": 27,
             "lost-track": 3
         },
+        "packages/java-packs": {
+            "unknown-callee": 38,
+            "unknown-object": 75,
+            "lost-track": 28
+        },
         "packages/kernel": {
-            "unknown-callee": 5,
-            "unknown-object": 19,
+            "unknown-callee": 10,
+            "unknown-object": 10,
             "lost-track": 2
         },
         "packages/leveldb": {
-            "unknown-callee": 164,
-            "unknown-object": 228,
-            "lost-track": 15
+            "unknown-callee": 149,
+            "unknown-object": 324,
+            "lost-track": 19
         },
         "packages/lighting": {
             "unknown-callee": 4,
             "unknown-object": 40,
-            "lost-track": 9
+            "lost-track": 12
         },
         "packages/logger": {
-            "unknown-callee": 8,
-            "unknown-object": 12
-        },
-        "packages/loot": {
-            "unknown-callee": 51,
-            "unknown-object": 51,
-            "lost-track": 3
-        },
-        "packages/mapping": {
-            "unknown-callee": 2,
-            "unknown-object": 50,
+            "unknown-callee": 19,
+            "unknown-object": 19,
             "lost-track": 1
         },
+        "packages/loot": {
+            "unknown-callee": 37,
+            "unknown-object": 27,
+            "lost-track": 3
+        },
+        "packages/management-protocol": {
+            "unknown-callee": 22,
+            "unknown-object": 35,
+            "lost-track": 1
+        },
+        "packages/mapping": {
+            "unknown-callee": 37,
+            "unknown-object": 73,
+            "lost-track": 6
+        },
         "packages/math": {
-            "unknown-callee": 1,
+            "unknown-callee": 2,
             "unknown-object": 4,
-            "lost-track": 4
+            "lost-track": 5
         },
         "packages/mcfunction": {
             "unknown-callee": 15,
-            "unknown-object": 27,
+            "unknown-object": 29,
             "lost-track": 1
         },
         "packages/minecraft": {
             "unknown-callee": 1,
-            "unknown-object": 629
+            "unknown-object": 591
         },
         "packages/molang": {
             "unknown-callee": 61,
-            "unknown-object": 74,
+            "unknown-object": 56,
             "lost-track": 22
         },
         "packages/native-library": {
             "unknown-callee": 30,
-            "unknown-object": 23,
+            "unknown-object": 24,
             "lost-track": 3
         },
         "packages/native-network": {
-            "unknown-callee": 16,
-            "unknown-object": 25
+            "unknown-callee": 17,
+            "unknown-object": 27
         },
         "packages/native-worldgen": {
             "unknown-callee": 11,
-            "unknown-object": 8,
+            "unknown-object": 9,
             "lost-track": 1
         },
         "packages/nbt": {
             "unknown-callee": 26,
-            "unknown-object": 112,
-            "lost-track": 17
+            "unknown-object": 59,
+            "lost-track": 15
         },
         "packages/nethernet": {
-            "unknown-callee": 102,
-            "unknown-object": 129,
-            "lost-track": 9
+            "unknown-callee": 101,
+            "unknown-object": 137,
+            "lost-track": 8
         },
         "packages/packs": {
-            "unknown-callee": 68,
-            "unknown-object": 153,
-            "lost-track": 9
+            "unknown-callee": 72,
+            "unknown-object": 136,
+            "lost-track": 8
         },
         "packages/predicates": {
-            "unknown-callee": 98,
-            "unknown-object": 60,
+            "unknown-callee": 94,
+            "unknown-object": 53,
             "lost-track": 29
         },
         "packages/prismarine": {
-            "unknown-callee": 3200,
-            "unknown-object": 5413,
-            "lost-track": 1135
+            "unknown-callee": 3819,
+            "unknown-object": 5579,
+            "lost-track": 1210
         },
         "packages/protocol": {
-            "unknown-callee": 159,
-            "unknown-object": 545,
-            "lost-track": 41
+            "unknown-callee": 235,
+            "unknown-object": 580,
+            "lost-track": 57
         },
         "packages/raknet": {
-            "unknown-callee": 114,
-            "unknown-object": 153,
-            "lost-track": 32
+            "unknown-callee": 115,
+            "unknown-object": 157,
+            "lost-track": 33
         },
         "packages/recipes": {
-            "unknown-callee": 20,
-            "unknown-object": 87,
-            "lost-track": 5
+            "unknown-callee": 17,
+            "unknown-object": 83,
+            "lost-track": 4
         },
         "packages/script-host": {
-            "unknown-callee": 617,
-            "unknown-object": 1872,
-            "lost-track": 75
+            "unknown-callee": 839,
+            "unknown-object": 1280,
+            "lost-track": 82
         },
         "packages/server": {
-            "unknown-callee": 191,
-            "unknown-object": 228,
-            "lost-track": 3
+            "unknown-callee": 198,
+            "unknown-object": 232,
+            "lost-track": 5
         },
         "packages/spawning": {
-            "unknown-callee": 20,
-            "unknown-object": 23,
-            "lost-track": 15
+            "unknown-callee": 22,
+            "unknown-object": 22,
+            "lost-track": 11
         },
         "packages/structures": {
-            "unknown-callee": 38,
-            "unknown-object": 193,
-            "lost-track": 14
+            "unknown-callee": 49,
+            "unknown-object": 181,
+            "lost-track": 28
+        },
+        "packages/text": {
+            "unknown-callee": 11,
+            "unknown-object": 36,
+            "lost-track": 3
         },
         "packages/trading": {
-            "unknown-callee": 23,
-            "unknown-object": 38,
+            "unknown-callee": 18,
+            "unknown-object": 18,
             "lost-track": 6
         },
         "packages/worldgen": {
-            "unknown-callee": 158,
-            "unknown-object": 432,
-            "lost-track": 154
+            "unknown-callee": 151,
+            "unknown-object": 364,
+            "lost-track": 152
         }
     }
 }
