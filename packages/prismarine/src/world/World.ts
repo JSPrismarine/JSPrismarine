@@ -75,7 +75,7 @@ import { blockFromContent } from '../block/Block';
 import type { BiomeSearchResult, Generator, ChunkRequestOptions, StructureSearchResult } from './Generator';
 import { GenerationStopped } from './Generator';
 import { createEngineWorld } from './EngineWorld';
-import type { SystemBlock, WorldSystemsOptions } from './WorldSystems';
+import type { LightRingChange, SystemBlock, WorldSystemsOptions } from './WorldSystems';
 import { WorldSystems } from './WorldSystems';
 import { RandomTickChunkList, RandomTickChunks } from './RandomTickChunks';
 import { DEFAULT_RANDOM_TICK_SPEED } from '@jsprismarine/engine-systems';
@@ -119,6 +119,7 @@ import type { TickWaitTracker } from './TickWaits';
 import { outsideTick } from './TickContext';
 import { currentTickWaitTracker } from './TickWaits';
 import { ChunkTickets } from './ChunkTickets';
+import type { ChunkCoordinate } from './ChunkTickets';
 import { isPortalBlock } from './portal/rules';
 import { BrewingStand, Furnace } from '../blockentity/BlockEntities';
 import { blockEntityRecord } from '../blockentity/contentRecord';
@@ -372,8 +373,12 @@ export interface ChunkRectangle {
 class PlayerChunkRefCounts {
     private readonly players = new Map<number, PlayerChunkCoverage>();
     private readonly chunks = new Map<number, ChunkPlayerCounts>();
-    private readonly loadedChunks = new Set<number>();
+    /** The loaded chunks, each with its place in the order they loaded in. */
+    private readonly loadedChunks = new Map<number, number>();
+    private chunkLoads = 0;
     private readonly unloadCandidates = new Set<number>();
+    /** The chunks whose light cover began or ended since {@link takeLightRingChange} last took them. */
+    private readonly lightCoverChanges = new Set<number>();
     /** The ticking areas covered, by owner. */
     private readonly areas = new Map<string, ChunkRectangle>();
     private revision = 0;
@@ -452,7 +457,8 @@ class PlayerChunkRefCounts {
         const x = chunk.getX();
         const z = chunk.getZ();
         const index = Chunk.packXZ(x, z);
-        this.loadedChunks.add(index);
+        // A chunk that replaces another where it stands keeps its place, as it does in the world's map.
+        if (!this.loadedChunks.has(index)) this.loadedChunks.set(index, this.chunkLoads++);
         if (this.retains(x, z)) this.unloadCandidates.delete(index);
         else this.unloadCandidates.add(index);
     }
@@ -486,6 +492,32 @@ class PlayerChunkRefCounts {
         for (const { x, z } of this.players.values())
             nearest = Math.min(nearest, Math.max(Math.abs(chunkX - x), Math.abs(chunkZ - z)));
         return nearest;
+    }
+
+    /** The loaded chunks whose light cover began or ended since the last call. */
+    public takeLightRingChange(): LightRingChange {
+        const entered: ChunkCoordinate[] = [];
+        const left: ChunkCoordinate[] = [];
+        for (const key of this.lightCoverChanges) {
+            if (!this.loadedChunks.has(key)) continue;
+            const [x = 0, z = 0] = Chunk.unpackXZ(key);
+            (this.lights(x, z) ? entered : left).push({ x, z });
+        }
+        this.lightCoverChanges.clear();
+        return { entered, left, inOrder: (chunks) => this.nearestFirst(chunks) };
+    }
+
+    /** Puts loaded chunks nearest to a player first, and those as near in the order they loaded. */
+    private nearestFirst(chunks: readonly ChunkCoordinate[]): readonly ChunkCoordinate[] {
+        if (chunks.length < 2) return chunks;
+        return chunks
+            .map((chunk) => ({
+                chunk,
+                distance: this.distanceToPlayer(chunk.x, chunk.z),
+                place: this.loadedChunks.get(Chunk.packXZ(chunk.x, chunk.z)) ?? 0
+            }))
+            .sort((a, b) => a.distance - b.distance || a.place - b.place)
+            .map(({ chunk }) => chunk);
     }
 
     private changeCoverage(previous: PlayerChunkCoverage | undefined, next: PlayerChunkCoverage | undefined): void {
@@ -561,6 +593,7 @@ class PlayerChunkRefCounts {
                     if (counts[1] > 0) this.unloadCandidates.delete(key);
                     else if (this.loadedChunks.has(key)) this.unloadCandidates.add(key);
                 }
+                if (area === 'light' && counts[2] === (change === 1 ? 1 : 0)) this.lightCoverChanges.add(key);
 
                 if (counts[0] === 0 && counts[1] === 0 && counts[2] === 0) this.chunks.delete(key);
                 else this.chunks.set(key, counts);
@@ -742,13 +775,8 @@ export class World implements Service {
     private readSectionLiquids: ReadonlyBlockStorage | null | undefined;
     private portalRuntimeIds: Map<number, boolean> | undefined;
     private portalRuntimeIdsRevision: number | undefined;
-    private lightChunksCache:
-        | {
-              readonly coverageRevision: number;
-              readonly loadedRevision: number;
-              readonly chunks: readonly { readonly x: number; readonly z: number }[];
-          }
-        | undefined;
+    /** The coverage and loaded chunk revisions {@link World.takeLightRingChange} last answered for, added up. */
+    private lightRingRevision = -1;
     private readonly tickableChunkIndex = new TickableChunkIndex();
     private simulationChunksCache:
         | { readonly coverageRevision: number; readonly loadedRevision: number; readonly chunks: readonly Chunk[] }
@@ -949,7 +977,7 @@ export class World implements Service {
                 // next chunk, so it waits for the chunk and its eight neighbors (#3101).
                 canTickFluids: (chunkX, chunkZ) => this.hasChunksAround(chunkX, chunkZ),
                 canTickFluidsRevision: () => this.loadedChunksRevision,
-                lightChunks: () => this.lightChunks(),
+                takeLightRingChange: () => this.takeLightRingChange(),
                 shouldInitializeLight: (chunkX, chunkZ) => this.chunkNeedsLight(chunkX, chunkZ),
                 lightSectionAt: (chunkX, sectionY, chunkZ) => this.lightSectionPalette(chunkX, sectionY, chunkZ),
                 takeFirstLight: (chunkX, chunkZ) => this.getLoadedChunk(chunkX, chunkZ)?.takeFirstLight(),
@@ -4444,34 +4472,19 @@ export class World implements Service {
     }
 
     /**
-     * Loaded chunks in the simulation area and its one-chunk light guard ring, nearest to a
-     * player first, which is the order their light is computed in.
-     *
-     * The same array comes back until a chunk loads, unloads or a player's coverage changes, so a
-     * caller can tell that nothing moved by comparing identity.
+     * What changed since the last call in the light ring, which is the loaded chunks of the
+     * simulation area and its one-chunk light guard ring, or undefined when no chunk loaded or
+     * unloaded and no player's coverage changed. Its chunks are lit nearest to a player first.
      */
-    private lightChunks(): readonly { readonly x: number; readonly z: number }[] {
+    private takeLightRingChange(): LightRingChange | undefined {
         const playerChunkRefCounts = this.getPlayerChunkRefCounts();
         playerChunkRefCounts.synchronize(this.players);
 
-        const coverageRevision = playerChunkRefCounts.getRevision();
-        const loadedRevision = this.loadedChunksRevision;
-        const cached = this.lightChunksCache;
-        if (cached?.coverageRevision === coverageRevision && cached.loadedRevision === loadedRevision)
-            return cached.chunks;
-
-        const listed: { readonly x: number; readonly z: number; readonly distance: number }[] = [];
-        for (const chunk of this.chunks.values()) {
-            const x = chunk.getX();
-            const z = chunk.getZ();
-            if (playerChunkRefCounts.lights(x, z))
-                listed.push({ x, z, distance: playerChunkRefCounts.distanceToPlayer(x, z) });
-        }
-        // A stable sort, so chunks the same distance away keep the order they loaded in.
-        listed.sort((a, b) => a.distance - b.distance);
-        const chunks = listed.map(({ x, z }) => ({ x, z }));
-        this.lightChunksCache = { coverageRevision, loadedRevision, chunks };
-        return chunks;
+        // Both revisions only grow, so their sum stands exactly while they both do.
+        const revision = playerChunkRefCounts.getRevision() + this.loadedChunksRevision;
+        if (revision === this.lightRingRevision) return undefined;
+        this.lightRingRevision = revision;
+        return playerChunkRefCounts.takeLightRingChange();
     }
 
     /** The block layer palette for one section; its revision invalidates cached light facts. */

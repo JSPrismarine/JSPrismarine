@@ -209,6 +209,83 @@ describe('world player chunk counts', () => {
 
             expect(takenInByOnePass(world)).toEqual(firstShare([0, 11, 1, 10, 2, 9, 3, 8, 4, 7, 5, 6]));
         });
+
+        /**
+         * The loaded chunks that need light, found by asking about every loaded chunk: nearest to a
+         * player first, and those as near in the order they loaded.
+         */
+        const lightRingByScan = (world: World): number[] => {
+            const references = world['getPlayerChunkRefCounts']();
+            return [...world['chunks'].values()]
+                .filter((chunk) => references.lights(chunk.getX(), chunk.getZ()))
+                .map((chunk) => ({ chunk, distance: references.distanceToPlayer(chunk.getX(), chunk.getZ()) }))
+                .sort((a, b) => a.distance - b.distance)
+                .map(({ chunk }) => Chunk.packXZ(chunk.getX(), chunk.getZ()));
+        };
+
+        it('leaves the same chunks waiting in the same order as a scan of every loaded chunk', async () => {
+            const world = await constructedWorld();
+            const systems = world.getSystems();
+            const references = world['getPlayerChunkRefCounts']();
+            const players = world['players'];
+            const isLit = (key: number): boolean => {
+                const [x = 0, z = 0] = Chunk.unpackXZ(key);
+                return systems.lighting.hasChunk(x, z);
+            };
+            let randomState = 0x2f6e2b1;
+            const random = (): number => {
+                randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
+                return randomState / 0x1_0000_0000;
+            };
+            let mostWaiting = 0;
+            let litOutsideRing = 0;
+
+            for (let step = 0; step < 400; step++) {
+                const x = Math.floor(random() * 41) - 20;
+                const z = Math.floor(random() * 41) - 20;
+                const player = Math.floor(random() * 3);
+                const action = random();
+                if (action < 0.45) await world.loadChunk(x, z);
+                else if (action < 0.55) world.replayChunkLeave(x, z);
+                else if (action < 0.65) players.set(player, playerAt(world, x, z));
+                else if (action < 0.7) players.delete(player);
+                else if (action < 0.75) references.setArea('area', { minX: x, maxX: x + 3, minZ: z, maxZ: z + 3 });
+                else if (action < 0.8) references.setArea('area', undefined);
+                else systems.getSkyLight(x << 4, 70, z << 4);
+
+                const revision = world['lightRingRevision'];
+                systems.prepareLighting();
+
+                const ring = lightRingByScan(world);
+                expect([...systems['unlitChunks'].keys()]).toEqual(ring.filter((key) => !isLit(key)));
+                expect([...systems['unreadyChunks'].keys()]).toEqual(
+                    ring.filter((key) => !systems['readyChunks'].has(key))
+                );
+                // A read lights a chunk outside the ring, which keeps its light until the ring changes.
+                const outside = [...world['chunks'].keys()].filter((key) => !ring.includes(key) && isLit(key));
+                if (world['lightRingRevision'] !== revision) expect(outside).toEqual([]);
+
+                mostWaiting = Math.max(mostWaiting, systems['unreadyChunks'].size);
+                litOutsideRing += outside.length;
+                systems['advanceLight']();
+            }
+            expect(mostWaiting).toBeGreaterThan(LIGHT_CHUNKS_PER_TICK);
+            expect(litOutsideRing).toBeGreaterThan(0);
+        });
+
+        it('does not visit the lit chunks of the ring again when another chunk loads', async () => {
+            const world = await constructedWorld();
+            const systems = world.getSystems();
+            world['players'].set(1, playerAt(world, 0, 0));
+            for (let pass = 0; pass * LIGHT_CHUNKS_PER_TICK < ROW.length; pass++) systems.prepareLighting();
+            const visits = ROW.map((x) => vi.spyOn(world.getLoadedChunk(x, 0)!, 'getX'));
+
+            await world.loadChunk(0, 5);
+            systems.prepareLighting();
+
+            expect(systems.lighting.hasChunk(0, 5)).toBe(true);
+            for (const visit of visits) expect(visit).not.toHaveBeenCalled();
+        });
     });
 
     it('keeps overlapping simulation coverage correct as players move and leave', () => {

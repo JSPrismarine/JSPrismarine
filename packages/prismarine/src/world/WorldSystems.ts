@@ -25,6 +25,7 @@ import { isLiquid } from '@jsprismarine/block-behaviors';
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
 
 import Chunk from './chunk/Chunk';
+import type { ChunkCoordinate } from './ChunkTickets';
 import type { ReadonlyBlockStorage } from './chunk/BlockStorage';
 import { maxY, minSubChunk, subChunkCount } from './Dimension';
 import type { DimensionType } from './DimensionType';
@@ -91,6 +92,22 @@ export interface LightSectionPalette {
     readonly runtimeIds: Iterable<number>;
 }
 
+/** How the light ring of {@link WorldSystemsView.takeLightRingChange} changed. */
+export interface LightRingChange {
+    /**
+     * The loaded chunks it came to cover. A chunk it covered before may be among them, and one that
+     * loaded inside it need not be: {@link WorldSystems.onChunkLoaded} has reported that.
+     */
+    readonly entered: Iterable<ChunkCoordinate>;
+    /** The loaded chunks it no longer covers. */
+    readonly left: Iterable<ChunkCoordinate>;
+    /**
+     * Puts chunks of the ring in the order they should be lit: {@link LIGHT_CHUNKS_PER_TICK} of
+     * them are taken in each tick, from the front.
+     */
+    inOrder(chunks: readonly ChunkCoordinate[]): readonly ChunkCoordinate[];
+}
+
 /** What {@link WorldSystems} reads out of the world it serves. */
 export interface WorldSystemsView {
     readonly dimension: DimensionType;
@@ -140,15 +157,12 @@ export interface WorldSystemsView {
      */
     canTickFluidsRevision?(): number;
     /**
-     * Chunks whose simulation distance and guard ring currently require lighting, in the order
-     * they should be lit: {@link LIGHT_CHUNKS_PER_TICK} of them are taken in each tick, from the
-     * front.
-     *
-     * A view that returns the same object across calls promises the set has not changed in
-     * between; one that changes the set returns a new object.
+     * What changed in the light ring since the last call, or undefined when no chunk loaded or left
+     * and the ring did not move. The ring is every loaded chunk that needs light, and the first
+     * call enters all of them. A view without it has each chunk lit as it loads.
      */
-    lightChunks?(): Iterable<{ readonly x: number; readonly z: number }>;
-    /** Whether a newly loaded chunk should be initialized for light immediately. */
+    takeLightRingChange?(): LightRingChange | undefined;
+    /** Whether the light ring covers a chunk, which a newly loaded one is asked about at once. */
     shouldInitializeLight?(chunkX: number, chunkZ: number): boolean;
     /** The block-layer palette in a section, for revision-keyed light scan hints. */
     lightSectionAt?(chunkX: number, sectionY: number, chunkZ: number): LightSectionPalette | undefined;
@@ -250,8 +264,11 @@ export class WorldSystems {
     /** The position of the scheduled tick running now; see {@link activeTickPosition}. */
     private activeTick: BlockPosition | undefined;
 
-    /** The active light columns, separate from chunks which are merely loaded in memory. */
-    private readonly litChunks = new Map<number, { readonly x: number; readonly z: number }>();
+    /**
+     * The chunks a light read took into the model from outside the light ring, whose light goes
+     * at the ring's next change unless it covers them by then.
+     */
+    private lightReadOutsideRing: ChunkCoordinate[] = [];
     /** Chunks taken into the light model with their first light adopted, and with their blocks scanned. */
     private adoptedChunks = 0;
     private scannedChunks = 0;
@@ -264,19 +281,15 @@ export class WorldSystems {
     private readonly lightByStorage = new WeakMap<ReadonlyBlockStorage, SectionLightBlocks>();
     /** The same for every section with no block layer. */
     private readonly airLight = new SectionLightBlocks(null, this.lightOfRuntimeId);
-    /** Per chunk section facts, replaced whenever that section's palette revision changes. */
-    /** The list the light passes found fully lit and ready, while it is still the current one. */
-    private litLightChunks: Iterable<{ readonly x: number; readonly z: number }> | undefined;
-    /** The list {@link unlitChunks} and {@link unreadyChunks} were last built from. */
-    private requiredLightChunks: Iterable<{ readonly x: number; readonly z: number }> | undefined;
     /** Chunks the light ring requires that are not in the light model yet, in the order to take them in. */
-    private readonly unlitChunks = new Map<number, { readonly x: number; readonly z: number }>();
+    private readonly unlitChunks = new Map<number, ChunkCoordinate>();
     /** Chunks the light ring requires whose first light has not finished, in the order to finish them. */
-    private readonly unreadyChunks = new Map<number, { readonly x: number; readonly z: number }>();
+    private readonly unreadyChunks = new Map<number, ChunkCoordinate>();
     /** Chunks whose first light has finished; see {@link isLightReady}. */
     private readonly readyChunks = new Set<number>();
     /** See {@link getLightReadyRevision}. */
     private lightReadyRevision = 0;
+    /** Per chunk section facts, replaced whenever that section's palette revision changes. */
     private readonly lightHintsByChunk = new Map<number, Map<number, { revision: number; hint: LightSectionHint }>>();
 
     public constructor(options: WorldSystemsOptions) {
@@ -315,8 +328,8 @@ export class WorldSystems {
 
     /**
      * Takes note of a newly loaded chunk the light ring requires. {@link prepareLighting} computes
-     * its light within the tick's budget; a view that lists no light chunks has no such pass, so
-     * its chunk is lit here.
+     * its light within the tick's budget; a view without a light ring has no such pass, so its
+     * chunk is lit here.
      */
     public onChunkLoaded(chunkX: number, chunkZ: number): void {
         if (!(this.view.shouldInitializeLight?.(chunkX, chunkZ) ?? true)) return;
@@ -328,35 +341,27 @@ export class WorldSystems {
         // that arrived with its first light is taken in now: adopting it floods only its border,
         // and the blocks the world settles next go through the model as changes.
         const firstLight = this.view.takeFirstLight?.(chunkX, chunkZ);
-        if (this.view.lightChunks === undefined || this.lighting.hasChunk(chunkX, chunkZ) || firstLight !== undefined) {
+        const hasRing = this.view.takeLightRingChange !== undefined;
+        if (!hasRing || this.lighting.hasChunk(chunkX, chunkZ) || firstLight !== undefined) {
             this.takeInLight(chunkX, chunkZ, firstLight);
-            this.litChunks.set(key, chunk);
             this.readyChunks.delete(key);
             // Its first light runs again, and its neighbors wait for it as they wait for a chunk
             // that has just loaded.
-            if (this.view.lightChunks !== undefined) {
-                this.unreadyChunks.set(key, chunk);
-                this.litLightChunks = undefined;
-            }
+            if (hasRing) this.unreadyChunks.set(key, chunk);
             return;
         }
         this.unlitChunks.set(key, chunk);
         this.unreadyChunks.set(key, chunk);
-        this.litLightChunks = undefined;
     }
 
     /**
      * Takes up to {@link LIGHT_CHUNKS_PER_TICK} of the chunks the light ring requires into the
-     * light model, in the order the view lists them, and drops the light of chunks it no longer
-     * lists. {@link tick} calls it once a tick, before anything in the tick reads light.
+     * light model, in the order the view puts them in, and drops the light of chunks the ring no
+     * longer covers. {@link tick} calls it once a tick, before anything in the tick reads light.
      */
     public prepareLighting(): void {
-        const lightChunks = this.view.lightChunks?.();
-        if (lightChunks === undefined) return;
-        // The view hands back the same list while nothing has loaded, unloaded or moved, and the
-        // passes that saw it finished every chunk in it.
-        if (lightChunks === this.litLightChunks) return;
-        if (lightChunks !== this.requiredLightChunks) this.requireLight(lightChunks);
+        const change = this.view.takeLightRingChange?.();
+        if (change !== undefined) this.followLightRing(change);
 
         let budget = LIGHT_CHUNKS_PER_TICK;
         for (const [key, { x, z }] of this.unlitChunks) {
@@ -370,33 +375,52 @@ export class WorldSystems {
         }
     }
 
-    /** Rebuilds what the light ring requires from a new list, and drops the light of chunks it left out. */
-    private requireLight(lightChunks: Iterable<{ readonly x: number; readonly z: number }>): void {
-        const required = new Map<number, { readonly x: number; readonly z: number }>();
-        for (const chunk of lightChunks) required.set(this.lightChunkKey(chunk.x, chunk.z), chunk);
+    /**
+     * Follows a change of the light ring: chunks that entered wait for their light, chunks it left
+     * behind lose theirs, and those that wait are put back in order.
+     *
+     * Only the chunks that changed or still wait are visited. A ring is hundreds of chunks, nearly
+     * all of them lit, and one of them loads, leaves or moves in most ticks of a walk.
+     */
+    private followLightRing(change: LightRingChange): void {
+        for (const chunk of change.entered) {
+            const key = this.lightChunkKey(chunk.x, chunk.z);
+            if (this.readyChunks.has(key)) continue;
+            this.lightReadyRevision++;
+            this.unreadyChunks.set(key, chunk);
+        }
 
         // Chunks left behind as a player moves no longer need resident light; returning chunks
         // are rebuilt and border-seeded when they re-enter the ring.
-        for (const [key, chunk] of this.litChunks) {
-            if (required.has(key)) continue;
-            this.lighting.onChunkUnloaded(chunk.x, chunk.z);
-            this.litChunks.delete(key);
-            this.readyChunks.delete(key);
-        }
+        for (const { x, z } of change.left) this.dropLight(x, z);
+        for (const { x, z } of this.lightReadOutsideRing)
+            if (this.view.shouldInitializeLight?.(x, z) === false) this.dropLight(x, z);
+        this.lightReadOutsideRing = [];
 
-        this.lightReadyRevision++;
+        // A chunk that is not in the model is not ready either, so the ones to take in are among these.
+        const waiting = change.inOrder([...this.unreadyChunks.values()]);
         this.unlitChunks.clear();
         this.unreadyChunks.clear();
-        for (const [key, chunk] of required) {
+        for (const chunk of waiting) {
+            const key = this.lightChunkKey(chunk.x, chunk.z);
             if (!this.lighting.hasChunk(chunk.x, chunk.z)) this.unlitChunks.set(key, chunk);
-            if (!this.readyChunks.has(key)) this.unreadyChunks.set(key, chunk);
+            this.unreadyChunks.set(key, chunk);
         }
-        this.requiredLightChunks = lightChunks;
+    }
+
+    /** Takes a chunk out of the light model, and out of the chunks that wait for their light. */
+    private dropLight(chunkX: number, chunkZ: number): void {
+        this.lightReadyRevision++;
+        this.lighting.onChunkUnloaded(chunkX, chunkZ);
+        const key = this.lightChunkKey(chunkX, chunkZ);
+        this.unlitChunks.delete(key);
+        this.unreadyChunks.delete(key);
+        this.readyChunks.delete(key);
     }
 
     /**
      * Spends the tick's light budget: finishes the first light of the chunks the ring requires, in
-     * the order the view lists them, and floods whatever else is queued with what is left.
+     * the order the view puts them in, and floods whatever else is queued with what is left.
      *
      * A chunk is finished by flooding the nine chunks around it, so the chunks nearest a player
      * become ready first while the rest of the ring is still queued. In queue order every chunk of
@@ -415,8 +439,6 @@ export class WorldSystems {
             this.readyChunks.add(key);
             if (left === 0) break;
         }
-        if (this.unlitChunks.size === 0 && this.unreadyChunks.size === 0)
-            this.litLightChunks = this.requiredLightChunks;
 
         const rest = this.lighting.flush(left);
         return { ...rest, processed: LIGHT_BUDGET_PER_TICK - left + rest.processed };
@@ -495,9 +517,9 @@ export class WorldSystems {
 
     /**
      * Counts the times a chunk {@link isLightReady} said yes to may have come to wait for light
-     * again: one loaded or left, or the light ring moved. In a view that lists its light chunks a
-     * yes stands while the count does, so a caller that keeps its answers asks again only about
-     * the chunks that still wait.
+     * again: one loaded or left, or the light ring moved. In a view with a light ring a yes stands
+     * while the count does, so a caller that keeps its answers asks again only about the chunks
+     * that still wait.
      */
     public getLightReadyRevision(): number {
         return this.lightReadyRevision;
@@ -511,9 +533,9 @@ export class WorldSystems {
     private firstLightDone(chunkX: number, chunkZ: number): boolean {
         const key = this.lightChunkKey(chunkX, chunkZ);
         if (this.readyChunks.has(key)) return true;
-        // A view that lists no light chunks has no pass to take one in. The first read of a chunk
+        // A view without a light ring has no pass to take a chunk in. The first read of a chunk
         // nobody announced does, so such a chunk waits for nothing.
-        if (!this.lighting.hasChunk(chunkX, chunkZ)) return this.view.lightChunks === undefined;
+        if (!this.lighting.hasChunk(chunkX, chunkZ)) return this.view.takeLightRingChange === undefined;
         if (!this.lightTakenInAround(chunkX, chunkZ) || this.lighting.isFloodingAround(chunkX, chunkZ)) return false;
 
         this.readyChunks.add(key);
@@ -574,13 +596,7 @@ export class WorldSystems {
 
     /** Drops a chunk's light. The neighbors keep what it gave them until something changes. */
     public onChunkUnloaded(chunkX: number, chunkZ: number): void {
-        this.lightReadyRevision++;
-        this.lighting.onChunkUnloaded(chunkX, chunkZ);
-        const key = this.lightChunkKey(chunkX, chunkZ);
-        this.litChunks.delete(key);
-        this.unlitChunks.delete(key);
-        this.unreadyChunks.delete(key);
-        this.readyChunks.delete(key);
+        this.dropLight(chunkX, chunkZ);
         // A different chunk at these coordinates may start with the same revision.
         this.lightHintsByChunk.delete(this.lightChunkKey(chunkX, chunkZ));
         this.redstoneUpdateHandlers?.forgetChunk(chunkX, chunkZ);
@@ -832,6 +848,8 @@ export class WorldSystems {
         if (!this.lighting.hasChunk(chunkX, chunkZ)) {
             if (this.view.blockAt(x, y, z) === undefined) return;
             this.initializeLightChunk(chunkX, chunkZ);
+            if (this.view.shouldInitializeLight?.(chunkX, chunkZ) === false)
+                this.lightReadOutsideRing.push({ x: chunkX, z: chunkZ });
         }
 
         // A neighbor the ring requires and the tick's budget has not reached holds sources whose
@@ -858,7 +876,6 @@ export class WorldSystems {
     private initializeLightChunk(chunkX: number, chunkZ: number): void {
         if (this.lighting.hasChunk(chunkX, chunkZ)) return;
         this.takeInLight(chunkX, chunkZ, this.view.takeFirstLight?.(chunkX, chunkZ));
-        this.litChunks.set(this.lightChunkKey(chunkX, chunkZ), { x: chunkX, z: chunkZ });
     }
 
     /**
