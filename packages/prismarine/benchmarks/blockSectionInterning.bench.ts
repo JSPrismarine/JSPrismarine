@@ -110,8 +110,9 @@ const measureWorld = (name: string, chunks: readonly Chunk[]) => {
 
         palettes.add(storage.getPalette());
         const paletteIndex: unknown = Reflect.get(storage, 'paletteIndex');
+        // A storage has no map until its first write.
         if (paletteIndex instanceof Map) paletteMaps.add(paletteIndex);
-        else throw new Error('BlockStorage has an unsupported palette index');
+        else if (paletteIndex !== undefined) throw new Error('BlockStorage has an unsupported palette index');
     }
 
     const sharedIndexBytes = [...indexBuffers].reduce((total, buffer) => total + buffer.byteLength, 0);

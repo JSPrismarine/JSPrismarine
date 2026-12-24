@@ -21,15 +21,15 @@ import { fillPackedRandomTickMask, fillRandomTickMask } from './randomTickMask';
 import { BlockStateSchemas } from '../../block/state/BlockStateSchema';
 import { takesRandomTicks } from '../randomTickSections';
 
-/** Marks the one decoder path that has exclusive ownership of its index buffer. */
-const OWNED_INDICES = Symbol('BlockStorage owned indices');
+/** Hands the constructor a section already packed, which only {@link BlockStorage.fromPacked} does. */
+const PACKED = Symbol('BlockStorage packed section');
 
 /** The contents a block storage starts from: palette indices and the palette they index. */
 export interface BlockStorageData {
     /** One palette index per block, in XZY order. Copied, so the caller may reuse its buffer. */
     blocks?: ArrayLike<number>;
     palette?: number[];
-    [OWNED_INDICES]?: true;
+    [PACKED]?: PackedStorage;
 }
 
 const MAX_BYTE_INDEX_PALETTE_SIZE = 256;
@@ -41,13 +41,12 @@ interface PackedNetworkStorage {
 }
 
 interface InternedUniformStorage {
-    readonly blocks: Uint8Array;
     readonly palette: number[];
-    readonly paletteIndex: Map<number, number>;
     readonly packedWords: Uint32Array;
     readonly packedBitsPerBlock: number;
 }
 
+/** The plain indices of a storage whose packed words hold them instead. */
 const EMPTY_BLOCKS = new Uint8Array();
 
 /**
@@ -181,8 +180,10 @@ export default class BlockStorage implements ReadonlyBlockStorage {
      * reverse lookup, so placing a block is one hash lookup rather than the two linear
      * scans - `includes` then `indexOf` - it used to cost. World generation places roughly
      * 18000 blocks per chunk, so that difference is most of the generator's time.
+     *
+     * Built by the first write, since most sections of a loaded chunk are never written.
      */
-    private paletteIndex: Map<number, number>;
+    private paletteIndex: Map<number, number> | undefined;
     /** This wrapper points at immutable interned fields until its first write. */
     private hasSharedUniformStorage = false;
     /**
@@ -199,21 +200,20 @@ export default class BlockStorage implements ReadonlyBlockStorage {
     /** The block schema revision both answers hold for. */
     private randomTickRevision = -1;
 
-    public constructor({ blocks, palette, [OWNED_INDICES]: ownsIndices }: BlockStorageData) {
+    public constructor({ blocks, palette, [PACKED]: packed }: BlockStorageData) {
         this.airRuntimeId = BlockRuntimeIds.getByName('minecraft:air');
         this.palette = palette ?? [this.airRuntimeId];
-        const useByteIndices = this.palette.length <= MAX_BYTE_INDEX_PALETTE_SIZE;
-        if (
-            ownsIndices &&
-            blocks?.length === BLOCKS_PER_SUBCHUNK &&
-            ((useByteIndices && blocks instanceof Uint8Array) || (!useByteIndices && blocks instanceof Uint16Array))
-        ) {
-            this.blocks = blocks;
-        } else {
-            this.blocks = useByteIndices ? new Uint8Array(BLOCKS_PER_SUBCHUNK) : new Uint16Array(BLOCKS_PER_SUBCHUNK);
-            if (blocks) this.blocks.set(blocks);
+        if (packed !== undefined) {
+            this.blocks = EMPTY_BLOCKS;
+            this.nonAirBlocks = packed.nonAir;
+            return;
         }
-        this.paletteIndex = new Map(this.palette.map((runtimeId, index) => [runtimeId, index]));
+
+        this.blocks =
+            this.palette.length <= MAX_BYTE_INDEX_PALETTE_SIZE
+                ? new Uint8Array(BLOCKS_PER_SUBCHUNK)
+                : new Uint16Array(BLOCKS_PER_SUBCHUNK);
+        if (blocks) this.blocks.set(blocks);
 
         if (this.palette.length === 1) {
             this.nonAirBlocks = this.palette[0] === this.airRuntimeId ? 0 : BLOCKS_PER_SUBCHUNK;
@@ -228,33 +228,18 @@ export default class BlockStorage implements ReadonlyBlockStorage {
     }
 
     /**
-     * Builds a storage from an index buffer that a decoder exclusively owns.
-     *
-     * @internal The caller must not read or write `blocks` after this call.
-     * @param blocks - The 4096 palette slots, in XZY order.
-     * @param palette - Runtime ids in the order those slots refer to.
-     */
-    public static fromOwnedIndices(blocks: Uint8Array | Uint16Array, palette: number[]): BlockStorage {
-        return new BlockStorage({ blocks, palette, [OWNED_INDICES]: true });
-    }
-
-    /**
-     * Wraps a section that was packed where it was built, as a generation worker hands it over.
-     * Nothing is copied or walked: the words become this storage's, and its network form is
-     * ready for the first client that is sent the section.
+     * Wraps a section that was packed where it was built, as a generation worker or a save hands
+     * it over. Nothing is copied or walked: the words become this storage's, and its network form
+     * is ready for the first client that is sent the section.
      *
      * @internal The caller must not use `packed`'s buffers after this call.
      * @param packed - The packed indices, their network form, and how many blocks are not air.
      * @param palette - The runtime ids the indices refer to.
      */
     public static fromPacked(packed: PackedStorage, palette: number[]): BlockStorage {
-        const storage = new BlockStorage({ palette: [palette[0]!] });
-        storage.palette = palette;
-        storage.paletteIndex = new Map(palette.map((runtimeId, index) => [runtimeId, index]));
-        storage.blocks = EMPTY_BLOCKS;
+        const storage = new BlockStorage({ palette, [PACKED]: packed });
         storage.packedBitsPerBlock = packed.bitsPerBlock;
         storage.packedWords = packed.words;
-        storage.nonAirBlocks = packed.nonAir;
         storage.uniformityKnown = true;
         if (packed.uniformIndex !== null) {
             storage.useInternedUniformStorage(palette[packed.uniformIndex]!, packed.uniformIndex, packed.words);
@@ -378,22 +363,16 @@ export default class BlockStorage implements ReadonlyBlockStorage {
             const palette = [...this.palette];
             Object.freeze(palette);
             const packedBitsPerBlock = bitsForPaletteSize(palette.length);
-            shared = {
-                blocks: EMPTY_BLOCKS,
-                palette,
-                paletteIndex: new Map(palette.map((entry, index) => [entry, index])),
-                packedWords,
-                packedBitsPerBlock
-            };
+            shared = { palette, packedWords, packedBitsPerBlock };
             const reference = new WeakRef(shared);
             BlockStorage.internedUniformStorages.set(internKey, reference);
             BlockStorage.internedUniformStorageFinalizer.register(shared, { key: internKey, reference });
         }
 
         this.internedUniformStorage = shared;
-        this.blocks = shared.blocks;
+        this.blocks = EMPTY_BLOCKS;
         this.palette = shared.palette;
-        this.paletteIndex = shared.paletteIndex;
+        this.paletteIndex = undefined;
         this.packedWords = shared.packedWords;
         this.packedBitsPerBlock = shared.packedBitsPerBlock;
         this.packedNetworkStorage = undefined;
@@ -405,9 +384,7 @@ export default class BlockStorage implements ReadonlyBlockStorage {
     private detachSharedUniformStorage(): void {
         if (!this.hasSharedUniformStorage) return;
 
-        this.blocks = this.blocks.slice();
         this.palette = [...this.palette];
-        this.paletteIndex = new Map(this.paletteIndex);
         this.packedWords = this.packedWords?.slice();
         this.packedNetworkStorage = undefined;
         this.internedUniformStorage = undefined;
@@ -477,7 +454,7 @@ export default class BlockStorage implements ReadonlyBlockStorage {
      * @param bitsPerBlock - The width the caller writes.
      * @returns The words, or undefined when the storage is not packed at that width.
      */
-    public getPackedIndexWords(bitsPerBlock: number): ArrayLike<number> | undefined {
+    public getPackedIndexWords(bitsPerBlock: number): Uint32Array | undefined {
         if (this.packedWords === undefined || this.packedBitsPerBlock !== bitsPerBlock) return undefined;
         return this.packedWords;
     }
@@ -544,7 +521,8 @@ export default class BlockStorage implements ReadonlyBlockStorage {
 
     /** The palette slot for a runtime id, appending it if this storage has not seen it. */
     private getOrAddPaletteIndex(runtimeId: number): number {
-        const existing = this.paletteIndex.get(runtimeId);
+        const paletteIndex = (this.paletteIndex ??= new Map(this.palette.map((entry, index) => [entry, index])));
+        const existing = paletteIndex.get(runtimeId);
         if (existing !== undefined) return existing;
 
         if (this.palette.length >= MAX_PALETTE_SIZE) {
@@ -552,7 +530,7 @@ export default class BlockStorage implements ReadonlyBlockStorage {
         }
 
         const index = this.palette.push(runtimeId) - 1;
-        this.paletteIndex.set(runtimeId, index);
+        paletteIndex.set(runtimeId, index);
         if (this.randomTicking === false && takesRandomTicks(runtimeId)) {
             this.randomTicking = true;
             BlockStorage.randomTickEpoch++;

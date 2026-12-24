@@ -1,7 +1,19 @@
 import type BinaryStream from '@jsprismarine/binaryutils';
 
+import { BlockRuntimeIds } from '../../../block/state/BlockRuntimeIds';
 import BlockStorage from '../../chunk/BlockStorage';
 import type { ReadonlyBlockStorage } from '../../chunk/BlockStorage';
+import {
+    BLOCKS_PER_SUBCHUNK,
+    VALID_BITS_PER_BLOCK,
+    bitsForPaletteSize,
+    clearSpareBits,
+    packIndices,
+    storageOf,
+    tallyIndices,
+    unpackIndices,
+    wordCountOf
+} from '../../chunk/paletteIndices';
 import { decodePaletteEntry, encodePaletteEntry } from './PersistentPalette';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 
@@ -20,42 +32,23 @@ import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
  * word data at all - the network form has no such case.
  */
 
-const BLOCKS_PER_SUBCHUNK = 4096;
-
-/** The widths the format allows. Anything else is a corrupt header. */
-const VALID_BITS_PER_BLOCK = [0, 1, 2, 3, 4, 5, 6, 8, 16];
-
-const bitsFor = (paletteSize: number): number => {
-    if (paletteSize <= 1) return 0;
-
-    const needed = Math.ceil(Math.log2(paletteSize));
-    return VALID_BITS_PER_BLOCK.find((bits) => bits >= needed) ?? 16;
+/** Every block's palette index, for a storage that does not hold them packed at the width it is saved at. */
+const indicesOf = (storage: ReadonlyBlockStorage): Uint16Array => {
+    const indices = new Uint16Array(BLOCKS_PER_SUBCHUNK);
+    for (let index = 0; index < BLOCKS_PER_SUBCHUNK; index++) indices[index] = storage.getPaletteIndexAtIndex(index);
+    return indices;
 };
 
 export const encodePersistentStorage = (storage: ReadonlyBlockStorage, stream: BinaryStream): void => {
     const palette = storage.getPalette();
-    const bitsPerBlock = bitsFor(palette.length);
+    const bitsPerBlock = bitsForPaletteSize(palette.length);
 
     // Low bit 0: this palette is NBT, not runtime ids.
     stream.writeByte(bitsPerBlock << 1);
 
-    const packed = bitsPerBlock > 0 ? storage.getPackedIndexWords(bitsPerBlock) : undefined;
-    if (packed !== undefined) {
+    if (bitsPerBlock > 0) {
         // A finalized section already holds its indices in this layout.
-        for (let word = 0; word < packed.length; word++) stream.writeIntLE(packed[word]! | 0);
-    } else if (bitsPerBlock > 0) {
-        const blocksPerWord = Math.floor(32 / bitsPerBlock);
-        const wordCount = Math.ceil(BLOCKS_PER_SUBCHUNK / blocksPerWord);
-
-        let position = 0;
-        for (let word = 0; word < wordCount; word++) {
-            let packed = 0;
-            for (let slot = 0; slot < blocksPerWord && position < BLOCKS_PER_SUBCHUNK; slot++) {
-                packed |= storage.getPaletteIndexAtIndex(position++) << (bitsPerBlock * slot);
-            }
-
-            stream.writeIntLE(packed | 0);
-        }
+        stream.writeWordsLE(storage.getPackedIndexWords(bitsPerBlock) ?? packIndices(indicesOf(storage), bitsPerBlock));
     }
 
     // Fixed width, unlike the network form's varint.
@@ -63,51 +56,45 @@ export const encodePersistentStorage = (storage: ReadonlyBlockStorage, stream: B
     for (const runtimeId of palette) encodePaletteEntry(runtimeId, stream);
 };
 
+/**
+ * Reads a sub chunk's storage back, ready for a client: the words are taken over as they were
+ * saved, and one walk over them checks every index, counts the blocks that are not air and finds
+ * the network form.
+ */
 export const decodePersistentStorage = (stream: BinaryStream): BlockStorage => {
     const header = stream.readByte();
     if ((header & 1) !== 0) {
         throw new PrismarineWorldErrors.RuntimeIdStorageOnDisk();
     }
 
-    const bitsPerBlock = header >> 1;
-    if (!VALID_BITS_PER_BLOCK.includes(bitsPerBlock)) {
-        throw new PrismarineWorldErrors.InvalidSubChunkWidth({ bitsPerBlock });
+    const savedBits = header >> 1;
+    if (!VALID_BITS_PER_BLOCK.includes(savedBits)) {
+        throw new PrismarineWorldErrors.InvalidSubChunkWidth({ bitsPerBlock: savedBits });
     }
 
-    const indices = new Uint16Array(BLOCKS_PER_SUBCHUNK);
-
-    if (bitsPerBlock > 0) {
-        const blocksPerWord = Math.floor(32 / bitsPerBlock);
-        const wordCount = Math.ceil(BLOCKS_PER_SUBCHUNK / blocksPerWord);
-        const mask = (1 << bitsPerBlock) - 1;
-
-        let position = 0;
-        for (let word = 0; word < wordCount; word++) {
-            const packed = stream.readIntLE();
-            for (let slot = 0; slot < blocksPerWord && position < BLOCKS_PER_SUBCHUNK; slot++) {
-                indices[position++] = (packed >>> (bitsPerBlock * slot)) & mask;
-            }
-        }
-    }
+    const savedWords = stream.readWordsLE(wordCountOf(savedBits));
+    clearSpareBits(savedWords, savedBits);
 
     const paletteSize = stream.readIntLE();
     if (paletteSize <= 0) throw new PrismarineWorldErrors.InvalidSubChunkPaletteSize({ paletteSize });
 
     const palette = Array.from({ length: paletteSize }, () => decodePaletteEntry(stream));
 
-    for (let index = 0; index < BLOCKS_PER_SUBCHUNK; index++) {
-        const paletteIndex = indices[index]!;
-        if (paletteIndex >= paletteSize) {
-            throw new PrismarineWorldErrors.SavedBlockOutOfPalette({ index, paletteIndex, paletteSize });
-        }
+    const tally = tallyIndices(savedWords, savedBits);
+    if (tally.order.some((paletteIndex) => paletteIndex >= paletteSize)) {
+        const indices = unpackIndices(savedWords, savedBits);
+        const index = indices.findIndex((paletteIndex) => paletteIndex >= paletteSize);
+        throw new PrismarineWorldErrors.SavedBlockOutOfPalette({ index, paletteIndex: indices[index]!, paletteSize });
     }
 
-    // Narrow after validation, once the persistent palette count tells us the smallest safe width.
-    if (paletteSize <= 256) {
-        const byteIndices = new Uint8Array(BLOCKS_PER_SUBCHUNK);
-        byteIndices.set(indices);
-        return BlockStorage.fromOwnedIndices(byteIndices, palette);
-    }
+    // This server writes the width the palette needs; another program's section can be wider.
+    const bitsPerBlock = bitsForPaletteSize(paletteSize);
+    const words =
+        savedBits === bitsPerBlock ? savedWords : packIndices(unpackIndices(savedWords, savedBits), bitsPerBlock);
 
-    return BlockStorage.fromOwnedIndices(indices, palette);
+    const air = BlockRuntimeIds.getByName('minecraft:air');
+    return BlockStorage.fromPacked(
+        storageOf({ paletteLength: paletteSize, bitsPerBlock, words }, tally, (entry) => palette[entry] === air),
+        palette
+    );
 };

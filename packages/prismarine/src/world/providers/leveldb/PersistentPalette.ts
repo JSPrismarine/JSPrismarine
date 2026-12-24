@@ -1,6 +1,6 @@
 import BinaryStream from '@jsprismarine/binaryutils';
 import type { NBTTagCompound } from '@jsprismarine/nbt';
-import { ByteOrder, NBTReader, NBTWriter, Types } from '@jsprismarine/nbt';
+import { ByteOrder, NBTDefinitions, NBTReader, NBTWriter, Types } from '@jsprismarine/nbt';
 import { blockSchemas } from '@jsprismarine/minecraft';
 
 import { UNKNOWN_RUNTIME_ID } from '@jsprismarine/protocol';
@@ -40,15 +40,15 @@ if (
 export const BLOCK_STATE_VERSION = (majorVersion << 24) | (minorVersion << 16) | (patchVersion << 8) | 1;
 
 /**
- * Each runtime id's entry as {@link encodePaletteEntry} last wrote it. An entry depends only on
+ * Each runtime id's entry as {@link paletteEntryBytes} first built it. An entry depends only on
  * the id and the schema its block's property types come from, and a world's sub chunks repeat a
  * few hundred states, so a save writes these bytes instead of building the compound again.
  */
 const encodedEntries = new Map<number, Buffer>();
 /** The schema revision {@link encodedEntries} was written under. */
 let encodedRevision = -1;
-/** Enough for every state a world holds; a registry that reaches it starts over. */
-const ENCODED_ENTRY_LIMIT = 1 << 16;
+/** Enough for every state a world holds; a cache of entries that reaches it starts over. */
+const ENTRY_LIMIT = 1 << 16;
 
 /**
  * A palette entry as it sits on disk: `{name, states, version}` in little endian, fixed width NBT.
@@ -56,10 +56,13 @@ const ENCODED_ENTRY_LIMIT = 1 << 16;
  * The network form of the same palette is a list of runtime ids, which are hashes of exactly this
  * compound minus the version - so the two representations share `BlockRuntimeIds` and there is no
  * separate mapping table to keep in step.
+ *
+ * @returns The entry's bytes, which are shared and must not be written to.
+ * @throws When no registered block produces the runtime id, or its block has no state schema.
  */
-export const encodePaletteEntry = (runtimeId: number, stream: BinaryStream): void => {
+export const paletteEntryBytes = (runtimeId: number): Buffer => {
     const revision = BlockStateSchemas.getRevision();
-    if (revision !== encodedRevision || encodedEntries.size >= ENCODED_ENTRY_LIMIT) {
+    if (revision !== encodedRevision || encodedEntries.size >= ENTRY_LIMIT) {
         encodedEntries.clear();
         encodedRevision = revision;
     }
@@ -73,12 +76,16 @@ export const encodePaletteEntry = (runtimeId: number, stream: BinaryStream): voi
         bytes = Buffer.from(entry.getBuffer());
         encodedEntries.set(runtimeId, bytes);
     }
-    stream.write(bytes);
+    return bytes;
 };
 
+/** Writes one palette entry, as {@link paletteEntryBytes} gives it. */
+export const encodePaletteEntry = (runtimeId: number, stream: BinaryStream): void =>
+    stream.write(paletteEntryBytes(runtimeId));
+
 /**
- * The `{name, states, version}` compound for a runtime id, which a palette entry is and a pending
- * tick's `blockState` is too.
+ * The `{name, states, version}` compound for a runtime id, which {@link paletteEntryBytes} keeps
+ * encoded.
  *
  * @throws When no registered block produces the runtime id, or its block has no state schema.
  */
@@ -97,6 +104,49 @@ export const paletteEntryCompound = (runtimeId: number): NBTTagCompound => {
 };
 
 /**
+ * The runtime id each entry's bytes were last read as, by the bytes as a Latin-1 string. A world
+ * repeats the few hundred entries that {@link encodedEntries} writes, so a chunk is read without
+ * parsing them.
+ */
+const decodedEntries = new Map<string, number>();
+/** The schema revision {@link decodedEntries} was read under: a block registered later has an id. */
+let decodedRevision = -1;
+
+const Tag = NBTDefinitions.NBTDefinitions;
+
+/** The bytes a value of each fixed width tag takes, from `TAG_END` on; no tag after `TAG_DOUBLE` has one. */
+const FIXED_WIDTHS = Uint8Array.of(0, 1, 2, 4, 8, 4, 8);
+
+/**
+ * Where the compound at `start` ends, found from its tags and lengths alone, or -1 when it is
+ * broken off or holds a tag no block state does. The caller parses such an entry, which reports
+ * what is wrong with it.
+ */
+const endOfEntry = (bytes: Buffer, start: number): number => {
+    const lengthAt = (at: number): number => (bytes[at] ?? 0) | ((bytes[at + 1] ?? 0) << 8);
+    let at = start;
+    let depth = 0;
+    do {
+        const tag = bytes[at++];
+        if (tag === undefined) return -1;
+        if (tag === Tag.TAG_END) {
+            depth--;
+            continue;
+        }
+
+        at += 2 + lengthAt(at);
+        if (tag === Tag.TAG_COMPOUND) depth++;
+        else if (tag === Tag.TAG_STRING) at += 2 + lengthAt(at);
+        else {
+            const width = FIXED_WIDTHS[tag];
+            if (width === undefined) return -1;
+            at += width;
+        }
+    } while (depth > 0);
+    return at <= bytes.byteLength ? at : -1;
+};
+
+/**
  * Reads one palette entry back to a runtime id.
  *
  * A state the server has no schema for - a block from a version we do not know, or from a
@@ -104,10 +154,32 @@ export const paletteEntryCompound = (runtimeId: number): NBTTagCompound => {
  * block cannot make a whole world unopenable.
  */
 export const decodePaletteEntry = (stream: BinaryStream): number => {
+    const revision = BlockStateSchemas.getRevision();
+    if (revision !== decodedRevision || decodedEntries.size >= ENTRY_LIMIT) {
+        decodedEntries.clear();
+        decodedRevision = revision;
+    }
+
+    const bytes = stream.getReadBuffer();
+    const start = stream.getReadIndex();
+    const end = bytes === null ? -1 : endOfEntry(bytes, start);
+    if (bytes === null || end === -1) return runtimeIdOf(readEntry(stream));
+
+    const key = bytes.toString('latin1', start, end);
+    let runtimeId = decodedEntries.get(key);
+    if (runtimeId === undefined) {
+        runtimeId = runtimeIdOf(readEntry(stream));
+        decodedEntries.set(key, runtimeId);
+    } else {
+        stream.setReadIndex(end);
+    }
+    return runtimeId;
+};
+
+const readEntry = (stream: BinaryStream): NBTTagCompound => {
     const reader = new NBTReader(stream, ByteOrder.LITTLE_ENDIAN);
     reader.setUseVarint(false);
-
-    return runtimeIdOf(reader.parse());
+    return reader.parse();
 };
 
 export const runtimeIdOf = (compound: NBTTagCompound): number => {
