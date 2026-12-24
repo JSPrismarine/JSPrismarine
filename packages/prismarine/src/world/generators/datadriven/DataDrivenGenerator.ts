@@ -117,6 +117,7 @@ import type { BedrockSection, BedrockSectionsInput } from './bedrockSections';
 import { buildBedrockSections, isBedrockSections } from './bedrockSections';
 import { lightSections } from './sectionsLight';
 import { carveColumn } from './carveColumn';
+import { packChunkMarks, recordChunkMarks } from './chunkMarks';
 import { GenerationRegion, paletteOfWrites } from './GenerationRegion';
 import { packFeaturePatches, unpackFeaturePatches } from './featurePatchWire';
 import type {
@@ -128,8 +129,7 @@ import type {
     RegionBlock,
     RegionBlockEntity,
     RegionChunkPatch,
-    RegionEntitySpawn,
-    RegionFluidTick
+    RegionEntitySpawn
 } from './GenerationRegion';
 import type { KeptStageResult, KeptTileAnswer } from './keptStages';
 import { isKeptPatchAnswers, KEPT_PATCH_ANSWER, KEPT_TILE_ANSWER } from './keptStages';
@@ -3516,7 +3516,7 @@ export class DataDrivenGenerator implements Generator {
 
         this.recordBlockEntities(parts.blockEntities, chunk, pipeline);
         this.recordEntitySpawns(parts.entitySpawns, chunk);
-        this.recordFluidTicks(parts.fluidTicks, chunk);
+        recordChunkMarks(parts.marks, chunk);
         this.recordBiomes(parts.biomes, chunk);
         return chunk;
     }
@@ -3537,7 +3537,7 @@ export class DataDrivenGenerator implements Generator {
             biomes,
             blockEntities: region.centerBlockEntities(),
             entitySpawns: region.centerEntitySpawns(),
-            fluidTicks: region.centerFluidTicks(),
+            marks: packChunkMarks(region.centerFluidTicks()),
             ...(light === undefined ? {} : { light })
         };
     }
@@ -3838,33 +3838,6 @@ export class DataDrivenGenerator implements Generator {
         for (const requested of requests) {
             const spawn = createEntitySpawn(requested);
             if (spawn !== undefined) spawns.push(spawn);
-        }
-    }
-
-    /**
-     * Hands the chunk the fluid ticks and shape updates generation asked for, once each.
-     *
-     * Java ticks a post-processing mark when the chunk becomes full and a feature's tick on the
-     * world's next tick, so both fire as soon as the chunk is in a world; a mark also asks for
-     * the block to be settled against its neighbors. The fill, a carver and a neighbor's patch can
-     * mark one position more than once; the world would drop the repeats, and dropping them here
-     * keeps the lists the chunk carries short.
-     */
-    private recordFluidTicks(requested: readonly RegionFluidTick[], chunk: Chunk): void {
-        const ticks = chunk.getPendingFluidTicks();
-        const shapes = chunk.getPendingShapeUpdates();
-        const ticked = new Set<string>();
-        const shaped = new Set<string>();
-        for (const { x, y, z, postProcess } of requested) {
-            const key = `${x},${y},${z}`;
-            if (!ticked.has(key)) {
-                ticked.add(key);
-                ticks.push({ x, y, z, delay: 0 });
-            }
-            if (postProcess === true && !shaped.has(key)) {
-                shaped.add(key);
-                shapes.push({ x, y, z });
-            }
         }
     }
 

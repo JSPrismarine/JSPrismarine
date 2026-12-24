@@ -3,6 +3,7 @@ import { serialize, deserialize } from 'node:v8';
 import { describe, expect, it } from 'vitest';
 
 import { packBiomePalette } from '../../chunk/biomePalette';
+import { packChunkMarks } from './chunkMarks';
 import type { RegionBlock, RegionChunkPatch } from './GenerationRegion';
 import { GenerationRegion } from './GenerationRegion';
 import { createJavaBlockOracle } from './javaBlockOracle';
@@ -77,11 +78,11 @@ describe('the palette translation a merge task carries', () => {
             biomes: [1, mixed],
             blockEntities: [],
             entitySpawns: [],
-            fluidTicks: [{ x: 1, y: 2, z: 3 }]
+            marks: packChunkMarks([{ x: 1, y: 2, z: 3 }])
         };
 
         expect(isMergedChunkParts(deserialize(serialize(parts)))).toBe(true);
-        expect(isMergedChunkParts({ ...parts, fluidTicks: undefined })).toBe(false);
+        expect(isMergedChunkParts({ ...parts, marks: [{ x: 1, y: 2, z: 3 }] })).toBe(false);
         expect(isMergedChunkParts({ ...parts, biomes: [1, ids] })).toBe(false);
         expect(isMergedChunkParts({ ...parts, biomes: [1, { ...mixed, bitsPerBlock: 2 }] })).toBe(false);
     });

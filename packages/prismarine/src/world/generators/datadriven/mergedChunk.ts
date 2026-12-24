@@ -23,14 +23,8 @@ import { isBedrockSections } from './bedrockSections';
 import type { MergeInputs } from './GenerationChunk';
 import { BlockRuntimeIds } from '../../../block/state/BlockRuntimeIds';
 import { BlockStateSchemas } from '../../../block/state/BlockStateSchema';
-import type {
-    GenerationRegion,
-    RegionBlock,
-    RegionBlockEntity,
-    RegionEntitySpawn,
-    RegionFluidTick
-} from './GenerationRegion';
-import { isOptionalFluidTickList, paletteKeyOf } from './GenerationRegion';
+import type { GenerationRegion, RegionBlock, RegionBlockEntity, RegionEntitySpawn } from './GenerationRegion';
+import { paletteKeyOf } from './GenerationRegion';
 import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/generation';
 
 /** The Bedrock form of every palette entry a merge can produce, keyed by {@link paletteKeyOf}. */
@@ -92,8 +86,8 @@ export interface MergedChunkParts {
     readonly blockEntities: readonly RegionBlockEntity[];
     /** The entities features asked for inside the chunk, in the order they asked. */
     readonly entitySpawns: readonly RegionEntitySpawn[];
-    /** The fluid ticks and post-processing marks asked for inside the chunk, in the order they were asked for. */
-    readonly fluidTicks: readonly RegionFluidTick[];
+    /** The fluid ticks and post-processing marks asked for inside the chunk, as `packChunkMarks` packs them. */
+    readonly marks: Int32Array;
     /** The chunk's light computed alone, when the translation carried what blocks do to light. */
     readonly light?: ChunkLight;
 }
@@ -280,8 +274,7 @@ export const isMergedChunkParts = (value: unknown): value is MergedChunkParts =>
     value.biomes.every((section) => typeof section === 'number' || isPackedBiomePalette(section)) &&
     Array.isArray(value.blockEntities) &&
     Array.isArray(value.entitySpawns) &&
-    isOptionalFluidTickList(value.fluidTicks) &&
-    Array.isArray(value.fluidTicks) &&
+    value.marks instanceof Int32Array &&
     (value.light === undefined || isChunkLight(value.light));
 
 /**
