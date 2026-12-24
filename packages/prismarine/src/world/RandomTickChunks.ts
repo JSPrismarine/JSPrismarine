@@ -1,8 +1,8 @@
 import { RandomTickSections } from '@jsprismarine/engine-systems';
 
 import { BlockStateSchemas } from '../block/state/BlockStateSchema';
-import BlockStorage from './chunk/BlockStorage';
 import type Chunk from './chunk/Chunk';
+import { randomTickEpoch } from './chunk/Epoch';
 import type { ReadonlySubChunk } from './chunk/SubChunk';
 import type { WorldSystems } from './WorldSystems';
 
@@ -125,7 +125,7 @@ export class RandomTickChunkList {
         const { listed, chunks } = this;
         const lightReadyRevision = systems.getLightReadyRevision();
         const schemaRevision = BlockStateSchemas.getRevision();
-        const sectionEpoch = BlockStorage.randomTickEpoch;
+        const sectionEpoch = randomTickEpoch.current;
         const sameLight = lightReadyRevision === this.lightReadyRevision;
         const sameSections = schemaRevision === this.schemaRevision && sectionEpoch === this.sectionEpoch;
         if (
@@ -175,7 +175,7 @@ export class RandomTickChunkList {
      * chunk again whether its sections and its biomes are the ones it was listed with.
      */
     public get outdated(): boolean {
-        return BlockStorage.randomTickEpoch !== this.sectionEpoch;
+        return randomTickEpoch.current !== this.sectionEpoch;
     }
 
     /**

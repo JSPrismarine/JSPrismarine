@@ -7,6 +7,7 @@ import { BlockStateSchema, BlockStateSchemas } from '../../block/state/BlockStat
 import { decodePersistentStorage, encodePersistentStorage } from '../providers/leveldb/PersistentBlockStorage';
 import { takesRandomTicks } from '../randomTickSections';
 import BlockStorage from './BlockStorage';
+import { randomTickEpoch } from './Epoch';
 import { packIndices } from './paletteIndices';
 import { packStorage } from './packStorage.test-utils';
 import { fillPackedRandomTickMask, fillRandomTickMask } from './randomTickMask';
@@ -211,18 +212,18 @@ describe('BlockStorage.getRandomTickMask', () => {
         const storage = new BlockStorage({});
         storage.setBlock(0, 0, 0, stone());
         expect(storage.hasRandomTicks()).toBe(false);
-        const before = BlockStorage.randomTickEpoch;
+        const before = randomTickEpoch.current;
 
         storage.setBlock(1, 0, 0, BlockRuntimeIds.getByName('minecraft:dirt'));
-        expect(BlockStorage.randomTickEpoch).toBe(before);
+        expect(randomTickEpoch.current).toBe(before);
 
         storage.setBlock(2, 0, 0, wheat());
-        expect(BlockStorage.randomTickEpoch).toBe(before + 1);
+        expect(randomTickEpoch.current).toBe(before + 1);
         expect(storage.hasRandomTicks()).toBe(true);
 
         storage.setBlock(3, 0, 0, BlockRuntimeIds.getByName('minecraft:grass_block'));
         storage.setBlock(2, 0, 0, stone());
-        expect(BlockStorage.randomTickEpoch).toBe(before + 1);
+        expect(randomTickEpoch.current).toBe(before + 1);
         // The palette keeps the entry, so the section goes on drawing, as Java's does.
         expect(storage.hasRandomTicks()).toBe(true);
     });

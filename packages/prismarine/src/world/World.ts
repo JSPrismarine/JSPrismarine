@@ -99,8 +99,8 @@ import type { PrecipitationWorld } from './precipitation';
 import { profileSpanStarter } from '../profiling/ServerProfiler';
 import Chunk from './chunk/Chunk';
 import type { EntitySpawn } from './EntitySpawn';
-import BlockStorage from './chunk/BlockStorage';
 import type { ReadonlyBlockStorage } from './chunk/BlockStorage';
+import { blockWriteEpoch } from './chunk/Epoch';
 import type { ReadonlySubChunk } from './chunk/SubChunk';
 import { TickableChunkIndex } from './chunk/TickableChunkIndex';
 import { TickableKind } from './chunk/TickableKind';
@@ -4627,7 +4627,7 @@ export class World implements Service {
             sectionX === this.readSectionX &&
             sectionY === this.readSectionY &&
             sectionZ === this.readSectionZ &&
-            this.readSectionEpoch === BlockStorage.writeEpoch &&
+            this.readSectionEpoch === blockWriteEpoch.current &&
             this.readSectionChunks === this.loadedChunksRevision &&
             this.readSectionSource === this.chunks
         )
@@ -4651,7 +4651,7 @@ export class World implements Service {
         this.readSectionX = x;
         this.readSectionY = y;
         this.readSectionZ = z;
-        this.readSectionEpoch = BlockStorage.writeEpoch;
+        this.readSectionEpoch = blockWriteEpoch.current;
         this.readSectionChunks = this.loadedChunksRevision;
         this.readSectionSource = this.chunks;
         this.readSectionStorage = subChunk === undefined ? undefined : (subChunk?.getBlockStorage(0) ?? null);
