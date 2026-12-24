@@ -8,6 +8,7 @@ import {
     GOLDEN_RATIO_64,
     seedFromHashOf,
     SILVER_RATIO_64,
+    STAFFORD_13_MULTIPLIERS,
     upgradeSeedTo128bit,
     xorSeed
 } from './randomSupport';
@@ -59,9 +60,9 @@ export class Xoroshiro128PlusPlus {
 }
 
 /*
- * 64-bit lane arithmetic: a Java `long` as two unsigned 32-bit halves held in doubles. Every
- * intermediate value stays an exact integer below 2^53, so the results equal the BigInt forms
- * bit for bit while avoiding BigInt's per-operation allocations.
+ * 64-bit lane arithmetic: a Java `long` as two 32-bit halves. Every intermediate value stays an
+ * exact integer below 2^53, so the results equal the BigInt forms bit for bit while avoiding
+ * BigInt's per-operation allocations.
  */
 
 const laneHiOf = (value: bigint): number => Number((BigInt.asUintN(64, value) >> 32n) & 0xffffffffn);
@@ -76,6 +77,9 @@ const SILVER_LO = laneLoOf(SILVER_RATIO_64);
 let tmpHi = 0;
 let tmpLo = 0;
 const mulScratch = { hi: 0, lo: 0 };
+
+/** Splits a `long` into its lanes without allocating the halves as BigInts. */
+const laneScratch = new DataView(new ArrayBuffer(8));
 
 /** Reuses the shared product helper and mirrors its result in the lane scratch used below. */
 const mulLow64ToTemp = (aHi: number, aLo: number, bHi: number, bLo: number): void => {
@@ -112,6 +116,35 @@ const positionalSeedLanes = (x: number, y: number, z: number): void => {
     tmpLo = (((sumLo >>> 0) >>> 16) | (high << 16)) >>> 0;
 };
 
+const STAFFORD_FIRST_HI = laneHiOf(STAFFORD_13_MULTIPLIERS[0]);
+const STAFFORD_FIRST_LO = laneLoOf(STAFFORD_13_MULTIPLIERS[0]);
+const STAFFORD_SECOND_HI = laneHiOf(STAFFORD_13_MULTIPLIERS[1]);
+const STAFFORD_SECOND_LO = laneLoOf(STAFFORD_13_MULTIPLIERS[1]);
+
+/** Leaves `mixStafford13` from `randomSupport`, computed over lanes, in `mulScratch`. */
+const mixStafford13Lanes = (hi: number, lo: number): void => {
+    mulLow64(
+        (hi ^ (hi >>> 30)) >>> 0,
+        (lo ^ ((lo >>> 30) | (hi << 2))) >>> 0,
+        STAFFORD_FIRST_HI,
+        STAFFORD_FIRST_LO,
+        mulScratch
+    );
+    const firstHi = mulScratch.hi;
+    const firstLo = mulScratch.lo;
+    mulLow64(
+        (firstHi ^ (firstHi >>> 27)) >>> 0,
+        (firstLo ^ ((firstLo >>> 27) | (firstHi << 5))) >>> 0,
+        STAFFORD_SECOND_HI,
+        STAFFORD_SECOND_LO,
+        mulScratch
+    );
+    const secondHi = mulScratch.hi;
+    const secondLo = mulScratch.lo;
+    mulScratch.hi = secondHi ^ (secondHi >>> 31);
+    mulScratch.lo = secondLo ^ ((secondLo >>> 31) | (secondHi << 1));
+};
+
 /**
  * Set while {@link XoroshiroRandomSource.fromLanes} constructs a source whose lanes it writes
  * itself, so the constructor skips the BigInt reads of its seed arguments.
@@ -126,6 +159,8 @@ let constructingFromLanes = false;
  * aquifer and the ore vein rule build one of these per visited cell.
  */
 export class XoroshiroRandomSource implements RandomSource {
+    // The state's two halves and the last output, each word a signed 32-bit integer: arithmetic
+    // on those stays in integer registers, where an unsigned word past 2^31 would be a double.
     private loHi: number;
     private loLo: number;
     private hiHi: number;
@@ -156,10 +191,10 @@ export class XoroshiroRandomSource implements RandomSource {
             constructingFromLanes = false;
         }
         if ((loHi | loLo | hiHi | hiLo) === 0) return source;
-        source.loHi = loHi >>> 0;
-        source.loLo = loLo >>> 0;
-        source.hiHi = hiHi >>> 0;
-        source.hiLo = hiLo >>> 0;
+        source.loHi = loHi | 0;
+        source.loLo = loLo | 0;
+        source.hiHi = hiHi | 0;
+        source.hiLo = hiLo | 0;
         return source;
     }
 
@@ -167,16 +202,41 @@ export class XoroshiroRandomSource implements RandomSource {
         // An all-zero state is a fixed point of the recurrence, so Java substitutes a constant.
         // `fromLanes` starts from that constant and replaces it when its lanes are not all zero.
         if (constructingFromLanes || (asLong(seedLo) | asLong(seedHi)) === 0n) {
-            this.loHi = GOLDEN_HI;
-            this.loLo = GOLDEN_LO;
-            this.hiHi = SILVER_HI;
-            this.hiLo = SILVER_LO;
+            this.loHi = GOLDEN_HI | 0;
+            this.loLo = GOLDEN_LO | 0;
+            this.hiHi = SILVER_HI | 0;
+            this.hiLo = SILVER_LO | 0;
         } else {
-            this.loHi = laneHiOf(seedLo);
-            this.loLo = laneLoOf(seedLo);
-            this.hiHi = laneHiOf(seedHi);
-            this.hiLo = laneLoOf(seedHi);
+            this.loHi = laneHiOf(seedLo) | 0;
+            this.loLo = laneLoOf(seedLo) | 0;
+            this.hiHi = laneHiOf(seedHi) | 0;
+            this.hiLo = laneLoOf(seedHi) | 0;
         }
+    }
+
+    /**
+     * Restarts the stream from a world seed, leaving this source as {@link fromSeed} builds one.
+     *
+     * @javaSource XoroshiroRandomSource.setSeed
+     */
+    public setSeed(seed: bigint): void {
+        laneScratch.setBigInt64(0, asLong(seed));
+        const unmixedHi = (laneScratch.getInt32(0) ^ SILVER_HI) >>> 0;
+        const unmixedLo = (laneScratch.getInt32(4) ^ SILVER_LO) >>> 0;
+        mixStafford13Lanes(unmixedHi, unmixedLo);
+        this.loHi = mulScratch.hi | 0;
+        this.loLo = mulScratch.lo | 0;
+        const sumLo = unmixedLo + GOLDEN_LO;
+        mixStafford13Lanes((unmixedHi + GOLDEN_HI + (sumLo > 0xffffffff ? 1 : 0)) >>> 0, sumLo >>> 0);
+        this.hiHi = mulScratch.hi | 0;
+        this.hiLo = mulScratch.lo | 0;
+        if ((this.loHi | this.loLo | this.hiHi | this.hiLo) === 0) {
+            this.loHi = GOLDEN_HI | 0;
+            this.loLo = GOLDEN_LO | 0;
+            this.hiHi = SILVER_HI | 0;
+            this.hiLo = SILVER_LO | 0;
+        }
+        this.gaussianSource?.reset();
     }
 
     /** Returns the four unsigned state lanes and cached Gaussian value for replay. */
@@ -184,7 +244,7 @@ export class XoroshiroRandomSource implements RandomSource {
         return {
             version: 1,
             algorithm: 'xoroshiro128++',
-            lanes: [this.loHi, this.loLo, this.hiHi, this.hiLo],
+            lanes: [this.loHi >>> 0, this.loLo >>> 0, this.hiHi >>> 0, this.hiLo >>> 0],
             gaussian: this.gaussianSource?.saveState() ?? {
                 version: 1,
                 hasCachedGaussian: false,
@@ -216,10 +276,10 @@ export class XoroshiroRandomSource implements RandomSource {
 
         const gaussian = new MarsagliaPolarGaussian(this);
         gaussian.restoreState(state.gaussian);
-        this.loHi = state.lanes[0];
-        this.loLo = state.lanes[1];
-        this.hiHi = state.lanes[2];
-        this.hiLo = state.lanes[3];
+        this.loHi = state.lanes[0] | 0;
+        this.loLo = state.lanes[1] | 0;
+        this.hiHi = state.lanes[2] | 0;
+        this.hiLo = state.lanes[3] | 0;
         this.gaussianSource ??= new MarsagliaPolarGaussian(this);
         this.gaussianSource.restoreState(gaussian.saveState());
     }
@@ -227,7 +287,18 @@ export class XoroshiroRandomSource implements RandomSource {
     /** @inheritDoc */
     public nextLong(): bigint {
         this.advance();
-        return asLong((BigInt(this.outHi) << 32n) | BigInt(this.outLo));
+        laneScratch.setInt32(0, this.outHi);
+        laneScratch.setInt32(4, this.outLo);
+        return laneScratch.getBigInt64(0);
+    }
+
+    /**
+     * Returns the high 32 bits of the next output as a signed integer, which is {@link nextBits}
+     * of 32. A stream that derives its draws from the high bits shifts this down itself.
+     */
+    public nextHigh(): number {
+        this.advance();
+        return this.outHi;
     }
 
     /** Returns the high `bits` from the next output without constructing a 64-bit bigint. */
@@ -244,7 +315,7 @@ export class XoroshiroRandomSource implements RandomSource {
     /** @inheritDoc */
     public nextInt(): number {
         this.advance();
-        return this.outLo | 0;
+        return this.outLo;
     }
 
     /** @inheritDoc */
@@ -279,7 +350,7 @@ export class XoroshiroRandomSource implements RandomSource {
     /** @inheritDoc */
     public nextDouble(): number {
         this.advance();
-        return (this.outHi * 2097152 + (this.outLo >>> 11)) * DOUBLE_UNIT;
+        return ((this.outHi >>> 0) * 2097152 + (this.outLo >>> 11)) * DOUBLE_UNIT;
     }
 
     /** @inheritDoc */
@@ -303,28 +374,32 @@ export class XoroshiroRandomSource implements RandomSource {
         return new XoroshiroPositionalRandomFactory(this.nextLong(), this.nextLong());
     }
 
-    /** Advances the state and leaves the next 64-bit output in `outHi`/`outLo`. */
+    /**
+     * Advances the state and leaves the next 64-bit output in `outHi`/`outLo`.
+     *
+     * A sum's carry is the top bit of `(a & b) | ((a | b) & ~sum)`, which needs no unsigned
+     * comparison and so no word leaves the integers.
+     */
     private advance(): void {
         const s0h = this.loHi;
         const s0l = this.loLo;
-        let s1h = this.hiHi;
-        let s1l = this.hiLo;
+        const s1h = this.hiHi;
+        const s1l = this.hiLo;
         // result = rotl(s0 + s1, 17) + s0
-        const sumFull = s0l + s1l;
-        const sumLo = sumFull >>> 0;
-        const sumHi = (s0h + s1h + (sumFull > 0xffffffff ? 1 : 0)) >>> 0;
-        const rotHi = ((sumHi << 17) | (sumLo >>> 15)) >>> 0;
-        const rotLo = ((sumLo << 17) | (sumHi >>> 15)) >>> 0;
-        const resultFull = rotLo + s0l;
-        this.outLo = resultFull >>> 0;
-        this.outHi = (rotHi + s0h + (resultFull > 0xffffffff ? 1 : 0)) >>> 0;
+        const sumLo = (s0l + s1l) | 0;
+        const sumHi = (s0h + s1h + (((s0l & s1l) | ((s0l | s1l) & ~sumLo)) >>> 31)) | 0;
+        const rotHi = (sumHi << 17) | (sumLo >>> 15);
+        const rotLo = (sumLo << 17) | (sumHi >>> 15);
+        const resultLo = (rotLo + s0l) | 0;
+        this.outLo = resultLo;
+        this.outHi = (rotHi + s0h + (((rotLo & s0l) | ((rotLo | s0l) & ~resultLo)) >>> 31)) | 0;
         // s1 ^= s0; s0 = rotl(s0, 49) ^ s1 ^ (s1 << 21); s1 = rotl(s1, 28)
-        s1h = (s1h ^ s0h) >>> 0;
-        s1l = (s1l ^ s0l) >>> 0;
-        this.loHi = (((s0l << 17) | (s0h >>> 15)) ^ s1h ^ ((s1h << 21) | (s1l >>> 11))) >>> 0;
-        this.loLo = (((s0h << 17) | (s0l >>> 15)) ^ s1l ^ (s1l << 21)) >>> 0;
-        this.hiHi = ((s1h << 28) | (s1l >>> 4)) >>> 0;
-        this.hiLo = ((s1l << 28) | (s1h >>> 4)) >>> 0;
+        const mixedHi = s1h ^ s0h;
+        const mixedLo = s1l ^ s0l;
+        this.loHi = ((s0l << 17) | (s0h >>> 15)) ^ mixedHi ^ ((mixedHi << 21) | (mixedLo >>> 11));
+        this.loLo = ((s0h << 17) | (s0l >>> 15)) ^ mixedLo ^ (mixedLo << 21);
+        this.hiHi = (mixedHi << 28) | (mixedLo >>> 4);
+        this.hiLo = (mixedLo << 28) | (mixedHi >>> 4);
     }
 
     /**

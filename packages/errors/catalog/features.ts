@@ -263,21 +263,5 @@ export const FeaturesErrors = defineErrors('features', {
     EmptyWeightedStateProvider: {
         message: 'A weighted state provider needs at least one entry',
         base: RangeError
-    },
-    /**
-     * A generation random source was saved that is neither of Java's two algorithms. This is a bug
-     * in the code that built the source.
-     */
-    UnsupportedRandomSource: {
-        message: 'WorldgenRandom has an unsupported random source',
-        base: TypeError
-    },
-    /**
-     * A saved world generation random state was written by the other algorithm, so it belongs to a
-     * different world or the save is damaged.
-     */
-    RandomStateAlgorithmMismatch: {
-        message: 'WorldgenRandom state does not match its algorithm',
-        base: TypeError
     }
 });

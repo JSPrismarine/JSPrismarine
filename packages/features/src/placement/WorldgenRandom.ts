@@ -37,7 +37,10 @@ export interface WorldgenRandomState {
  */
 export class WorldgenRandom implements RandomSource {
     private readonly algorithm: WorldgenRandomAlgorithm;
-    private delegate: RandomSource;
+    /** The bit stream, held as the class it is so that a draw is a direct call. */
+    private xoroshiro = XoroshiroRandomSource.fromLanes(0, 0, 0, 0);
+    /** The bit stream in place of {@link xoroshiro} when the caller asked for the legacy one. */
+    private legacy: LegacyRandomSource | undefined;
     // Java's WorldgenRandom overrides `setSeed` without resetting the gaussian cache it inherits,
     // so a reseed can still hand out a value drawn before it. Reproduced rather than fixed.
     private readonly gaussianSource = new MarsagliaPolarGaussian(this);
@@ -50,18 +53,16 @@ export class WorldgenRandom implements RandomSource {
      */
     public constructor(seed: bigint = 0n, algorithm: WorldgenRandomAlgorithm = 'xoroshiro') {
         this.algorithm = algorithm;
-        this.delegate = this.create(seed);
+        this.setSeed(seed);
     }
 
-    private create(seed: bigint): RandomSource {
-        return this.algorithm === 'legacy' ? new LegacyRandomSource(seed) : XoroshiroRandomSource.fromSeed(seed);
+    /** The source the draws come from. */
+    private get delegate(): LegacyRandomSource | XoroshiroRandomSource {
+        return this.legacy ?? this.xoroshiro;
     }
 
     /** Captures the backing stream and Java's separately cached Gaussian value. */
     public saveState(): WorldgenRandomState {
-        if (!(this.delegate instanceof LegacyRandomSource) && !(this.delegate instanceof XoroshiroRandomSource)) {
-            throw new FeaturesErrors.UnsupportedRandomSource();
-        }
         return {
             version: 1,
             algorithm: this.algorithm,
@@ -85,24 +86,22 @@ export class WorldgenRandom implements RandomSource {
             throw new FeaturesErrors.InvalidRandomState();
         }
 
-        const delegate = this.create(0n);
-        if (state.algorithm === 'legacy' && delegate instanceof LegacyRandomSource) {
-            delegate.restoreState(state.delegate);
-        } else if (state.algorithm === 'xoroshiro' && delegate instanceof XoroshiroRandomSource) {
-            delegate.restoreState(state.delegate);
-        } else {
-            throw new FeaturesErrors.RandomStateAlgorithmMismatch();
-        }
-
-        const gaussian = new MarsagliaPolarGaussian(delegate);
+        // Read into fresh sources first, so a state that is refused leaves this stream alone.
+        const legacy = this.algorithm === 'legacy' ? new LegacyRandomSource(0n) : undefined;
+        const xoroshiro = XoroshiroRandomSource.fromLanes(0, 0, 0, 0);
+        (legacy ?? xoroshiro).restoreState(state.delegate);
+        const gaussian = new MarsagliaPolarGaussian(this);
         gaussian.restoreState(state.gaussian);
-        this.delegate = delegate;
+
+        this.legacy = legacy;
+        this.xoroshiro = xoroshiro;
         this.gaussianSource.restoreState(gaussian.saveState());
     }
 
     /** Restarts the stream from a seed, as Java's `setSeed` does. */
     public setSeed(seed: bigint): void {
-        this.delegate = this.create(asLong(seed));
+        if (this.algorithm === 'legacy') this.legacy = new LegacyRandomSource(asLong(seed));
+        else this.xoroshiro.setSeed(seed);
     }
 
     /**
@@ -149,9 +148,12 @@ export class WorldgenRandom implements RandomSource {
 
     /** Returns the top `bits` bits of the backing stream, as Java's `next(int)` does. */
     public next(bits: number): number {
-        if (this.delegate instanceof LegacyRandomSource) return this.delegate.next(bits);
-        if (this.delegate instanceof XoroshiroRandomSource) return this.delegate.nextBits(bits);
-        throw new FeaturesErrors.UnsupportedRandomSource();
+        return this.legacy === undefined ? this.xoroshiro.nextBits(bits) : this.legacy.next(bits);
+    }
+
+    /** {@link next} for the draws below, which ask for 1 to 31 bits. */
+    private high(bits: number): number {
+        return this.legacy === undefined ? this.xoroshiro.nextHigh() >>> (32 - bits) : this.legacy.next(bits);
     }
 
     /** @inheritDoc */
@@ -162,14 +164,13 @@ export class WorldgenRandom implements RandomSource {
     /** @inheritDoc */
     public nextIntBounded(bound: number): number {
         if (bound <= 0) throw new FeaturesErrors.BoundMustBePositive();
-        if ((bound & (bound - 1)) === 0) {
-            return this.next(31) >>> (31 - Math.log2(bound));
-        }
+        // For a power of two, `clz32` is 31 less its exponent.
+        if ((bound & (bound - 1)) === 0) return this.high(31) >>> Math.clz32(bound);
 
         let sample: number;
         let modulo: number;
         do {
-            sample = this.next(31);
+            sample = this.high(31);
             modulo = sample % bound;
         } while (((sample - modulo + (bound - 1)) | 0) < 0);
         return modulo;
@@ -184,18 +185,18 @@ export class WorldgenRandom implements RandomSource {
 
     /** @inheritDoc */
     public nextBoolean(): boolean {
-        return this.next(1) !== 0;
+        return this.high(1) !== 0;
     }
 
     /** @inheritDoc */
     public nextFloat(): number {
-        return f32(this.next(24) * FLOAT_UNIT);
+        return f32(this.high(24) * FLOAT_UNIT);
     }
 
     /** @inheritDoc */
     public nextDouble(): number {
-        const upper = this.next(26);
-        const lower = this.next(27);
+        const upper = this.high(26);
+        const lower = this.high(27);
         // The 26+27-bit integer fits exactly in JavaScript's 53-bit significand.
         return (upper * 134217728 + lower) * DOUBLE_UNIT;
     }

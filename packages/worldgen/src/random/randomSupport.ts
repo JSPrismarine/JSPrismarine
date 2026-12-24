@@ -23,12 +23,19 @@ export interface Seed128bit {
 }
 
 /**
+ * The two odd multipliers of Stafford's variant 13 mix, in the order it applies them.
+ *
+ * @internal
+ */
+export const STAFFORD_13_MULTIPLIERS = [-4658895280553007687n, -7723592293110705685n] as const;
+
+/**
  * Stafford's variant 13 mix, the avalanche step Java runs over each half of an upgraded seed.
  */
 export const mixStafford13 = (value: bigint): bigint => {
     let z = asLong(value);
-    z = asLong((z ^ (UNSIGNED_64(z) >> 30n)) * -4658895280553007687n);
-    z = asLong((z ^ (UNSIGNED_64(z) >> 27n)) * -7723592293110705685n);
+    z = asLong((z ^ (UNSIGNED_64(z) >> 30n)) * STAFFORD_13_MULTIPLIERS[0]);
+    z = asLong((z ^ (UNSIGNED_64(z) >> 27n)) * STAFFORD_13_MULTIPLIERS[1]);
     return asLong(z ^ (UNSIGNED_64(z) >> 31n));
 };
 
