@@ -4,8 +4,7 @@
  * A component's timers, cooldowns and counters decide what the entity does next, so they are
  * authoritative state like an attribute or a property. They live on the {@link EntityInstance} in
  * a {@link ComponentStates} slot keyed by component name, where a host can read, write, save and
- * restore them, and where every write passes through {@link ComponentStates.write} with its
- * previous and new value.
+ * restore them, and where the owner hears of every change with its previous and new value.
  *
  * Values are plain data: numbers, strings, booleans, `null`, arrays and plain objects. Another
  * entity is named by its id. That is the subset of a world's plain data that a JSON record keeps
@@ -115,11 +114,14 @@ export const defineComponentState = <const F extends Readonly<Record<string, Com
     fields: F,
     options: ComponentStateOptions = {}
 ): ComponentStateKey<ComponentStateShape<F>> => {
-    const names = Object.keys(fields);
+    const guards = Object.entries(fields);
     return {
         component,
-        is: (value): value is ComponentStateShape<F> =>
-            isRecord(value) && names.every((name) => fields[name]?.(value[name]) === true),
+        is: (value): value is ComponentStateShape<F> => {
+            if (!isRecord(value)) return false;
+            for (const [name, guard] of guards) if (!guard(value[name])) return false;
+            return true;
+        },
         ...(options.saved === false ? { saved: false } : {})
     };
 };
@@ -153,26 +155,39 @@ const sameData = (left: ComponentStateData, right: ComponentStateData): boolean 
     if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') return false;
     if (isList(left) || isList(right)) {
         if (!isList(left) || !isList(right) || left.length !== right.length) return false;
-        return left.every((entry, index) => {
+        for (let index = 0; index < left.length; index += 1) {
+            const mine = left[index];
             const other = right[index];
-            return other !== undefined && sameData(entry, other);
-        });
+            if (mine === undefined || other === undefined || !sameData(mine, other)) return false;
+        }
+        return true;
     }
     const fields = Object.keys(left);
     if (fields.length !== Object.keys(right).length) return false;
-    return fields.every((field) => {
+    for (const field of fields) {
         const mine = left[field];
         const other = right[field];
-        return mine !== undefined && other !== undefined && sameData(mine, other);
-    });
+        if (mine === undefined || other === undefined || !sameData(mine, other)) return false;
+    }
+    return true;
 };
 
-/** Freezes a state value all the way down, so a before-value handed to a host cannot change later. */
-const deepFreeze = <T extends ComponentStateData>(value: T): T => {
-    if (value === null || typeof value !== 'object') return value;
+/**
+ * Freezes a state value all the way down, so a before-value handed to a host cannot change later.
+ *
+ * @param held - What the slot held in this value's place, which is frozen all the way down
+ *   already: a part the new value took over from it is left alone.
+ */
+const deepFreeze = (value: ComponentStateData, held: ComponentStateData | undefined): void => {
+    if (value === held || value === null || typeof value !== 'object') return;
     // Into a frozen value too: `Object.freeze({ seen: [] })` leaves `seen` open to a push.
-    for (const field of Object.values(value)) deepFreeze(field);
-    return Object.isFrozen(value) ? value : Object.freeze(value);
+    if (isList(value)) for (const entry of value) deepFreeze(entry, undefined);
+    else {
+        const parts =
+            held !== undefined && held !== null && typeof held === 'object' && !isList(held) ? held : undefined;
+        for (const field of Object.keys(value)) deepFreeze(value[field]!, parts?.[field]);
+    }
+    Object.freeze(value);
 };
 
 /**
@@ -207,21 +222,52 @@ export interface ComponentStatesOwner {
     written(write: ComponentStateWrite): void;
 }
 
+/** One component's place in {@link ComponentStates}. */
+class StateSlot {
+    /** The declaration that claimed the slot, or undefined while only a host has written to it. */
+    public key: ComponentStateKey<ComponentStateRecord> | undefined;
+    /** The state held now, frozen all the way down, or `null` for none. */
+    public value: ComponentStateRecord | null = null;
+    /** The state {@link StateSlot.key}'s guard accepted last. */
+    public accepted: ComponentStateRecord | null = null;
+
+    public constructor(public readonly component: string) {}
+}
+
+/**
+ * Whether a slot holds a state of the shape its key declares. A held state is frozen, so the
+ * guard's answer stands until the next write, and a component that reads its state several times
+ * a tick does not have it checked each time.
+ *
+ * @param key - The declaration that claimed the slot.
+ */
+const holds = <S extends ComponentStateRecord>(
+    slot: StateSlot,
+    key: ComponentStateKey<S>
+): slot is StateSlot & { readonly value: S } => {
+    if (slot.value === null) return false;
+    if (slot.accepted === slot.value) return true;
+    if (!key.is(slot.value)) return false;
+    slot.accepted = slot.value;
+    return true;
+};
+
 /**
  * An entity's component state, keyed by component name.
  *
  * Components use {@link ComponentStates.get}, {@link ComponentStates.set} and
  * {@link ComponentStates.clear} with their declared key. A host uses
  * {@link ComponentStates.entries}, {@link ComponentStates.snapshot},
- * {@link ComponentStates.restore} and {@link ComponentStates.write}. All of them write through
- * {@link ComponentStates.write}, which reports each change to the owner.
+ * {@link ComponentStates.restore} and {@link ComponentStates.write}. Each change any of them makes
+ * is reported to the owner.
  *
  * Every value is frozen when it is written. A component that changes its state writes a new
  * value; it never edits the one it read.
  */
 export class ComponentStates {
-    private readonly values = new Map<string, ComponentStateRecord>();
-    private readonly keys = new Map<string, ComponentStateKey<ComponentStateRecord>>();
+    private readonly slots = new Map<string, StateSlot>();
+    /** The slots that hold state now, in the order each was first written. */
+    private readonly held = new Set<StateSlot>();
 
     public constructor(private readonly owner: ComponentStatesOwner) {}
 
@@ -234,9 +280,8 @@ export class ComponentStates {
      * @throws {Error} When another declaration already claimed the component name.
      */
     public get<S extends ComponentStateRecord>(key: ComponentStateKey<S>): S | undefined {
-        this.claim(key);
-        const value = this.values.get(key.component);
-        return value !== undefined && key.is(value) ? value : undefined;
+        const slot = this.claim(key);
+        return holds(slot, key) ? slot.value : undefined;
     }
 
     /**
@@ -245,8 +290,7 @@ export class ComponentStates {
      * @throws {Error} When another declaration already claimed the component name.
      */
     public set<S extends ComponentStateRecord>(key: ComponentStateKey<S>, value: NoInfer<S>): void {
-        this.claim(key);
-        this.write(key.component, value);
+        this.writeSlot(this.claim(key), value);
     }
 
     /**
@@ -255,35 +299,46 @@ export class ComponentStates {
      * @throws {Error} When another declaration already claimed the component name.
      */
     public clear<S extends ComponentStateRecord>(key: ComponentStateKey<S>): void {
-        this.claim(key);
-        this.write(key.component, null);
+        this.writeSlot(this.claim(key), null);
     }
 
     /**
-     * The one write path. Every change to the slot, whether from a component, a restore or a
-     * host's undo, comes through here and is reported to the owner with its before and after
-     * values. A write of a value equal, field by field, to the one held changes nothing and
-     * reports nothing, so a component may write its state every tick without filling a log.
+     * Writes a component's state by the component's name, as a host does to undo a write or to
+     * restore a save. The change is reported to the owner with its before and after values, as a
+     * component's own is. A write of a value equal, field by field, to the one held changes
+     * nothing and reports nothing, so a component may write its state every tick without filling
+     * a log.
      *
      * @param component - The component whose state is written.
      * @param value - The new state, or `null` to remove it.
      * @returns False, and nothing written, when the component declared a shape the value fails.
      */
     public write(component: string, value: ComponentStateRecord | null): boolean {
-        const key = this.keys.get(component);
-        if (value !== null && key !== undefined && !key.is(value)) return false;
+        // Clearing the state of a component that never had any leaves no slot behind.
+        if (value === null && !this.slots.has(component)) return true;
+        return this.writeSlot(this.slotOf(component), value);
+    }
 
-        const before = this.values.get(component) ?? null;
+    /** The one write path: checks, freezes and reports. It answers as {@link ComponentStates.write} does. */
+    private writeSlot(slot: StateSlot, value: ComponentStateRecord | null): boolean {
+        if (value !== null && slot.key !== undefined && !slot.key.is(value)) return false;
+
+        const before = slot.value;
         if (before === value || (before !== null && value !== null && sameData(before, value))) return true;
-        if (value === null) this.values.delete(component);
-        else this.values.set(component, deepFreeze(value));
-        this.owner.written({ component, before, after: value });
+        if (value === null) this.held.delete(slot);
+        else {
+            deepFreeze(value, before);
+            if (before === null) this.held.add(slot);
+        }
+        slot.value = value;
+        slot.accepted = slot.key === undefined ? null : value;
+        this.owner.written({ component: slot.component, before, after: value });
         return true;
     }
 
     /** Every component that holds state now, with that state, in the order each was first written. */
-    public entries(): IterableIterator<[component: string, state: ComponentStateRecord]> {
-        return this.values.entries();
+    public *entries(): IterableIterator<[component: string, state: ComponentStateRecord]> {
+        for (const { component, value } of this.held) if (value !== null) yield [component, value];
     }
 
     /**
@@ -293,9 +348,10 @@ export class ComponentStates {
      */
     public snapshot(): ComponentStateSnapshot {
         const saved: Record<string, ComponentStateRecord | null> = {};
-        for (const [component, key] of [...this.keys].sort(([left], [right]) => (left < right ? -1 : 1))) {
-            if (key.saved === false || !this.owner.hasComponent(component)) continue;
-            saved[component] = this.values.get(component) ?? null;
+        const slots = [...this.slots.values()].sort((left, right) => (left.component < right.component ? -1 : 1));
+        for (const { component, key, value } of slots) {
+            if (key === undefined || key.saved === false || !this.owner.hasComponent(component)) continue;
+            saved[component] = value;
         }
         return saved;
     }
@@ -314,17 +370,29 @@ export class ComponentStates {
     public restore(saved: Readonly<Record<string, unknown>>): readonly string[] {
         const skipped: string[] = [];
         for (const [component, value] of Object.entries(saved)) {
-            if (!this.owner.hasComponent(component) || this.keys.get(component)?.saved === false) continue;
+            if (!this.owner.hasComponent(component) || this.slots.get(component)?.key?.saved === false) continue;
             const accepted = (value === null || isComponentStateRecord(value)) && this.write(component, value);
             if (!accepted) skipped.push(component);
         }
         return skipped;
     }
 
-    private claim<S extends ComponentStateRecord>(key: ComponentStateKey<S>): void {
-        const known = this.keys.get(key.component);
-        if (known === key) return;
-        if (known !== undefined) throw new EntitiesErrors.DeclaresItsComponentStateTwice({ component: key.component });
-        this.keys.set(key.component, key);
+    /** The slot of the component a key declares, which the first key to ask for it claims. */
+    private claim<S extends ComponentStateRecord>(key: ComponentStateKey<S>): StateSlot {
+        const slot = this.slotOf(key.component);
+        if (slot.key === key) return slot;
+        if (slot.key !== undefined)
+            throw new EntitiesErrors.DeclaresItsComponentStateTwice({ component: key.component });
+        slot.key = key;
+        return slot;
+    }
+
+    private slotOf(component: string): StateSlot {
+        let slot = this.slots.get(component);
+        if (slot === undefined) {
+            slot = new StateSlot(component);
+            this.slots.set(component, slot);
+        }
+        return slot;
     }
 }
