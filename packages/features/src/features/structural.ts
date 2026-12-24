@@ -1,5 +1,4 @@
 import type { RandomSource } from '@jsprismarine/worldgen';
-import { LegacyRandomSource, NormalNoise } from '@jsprismarine/worldgen';
 
 import { asArray, asBoolean, asInteger, asNumber, asObject } from '../json';
 import type { PlacedFeature } from '../placement/pipeline';
@@ -21,6 +20,7 @@ import type { EndSpike } from './endSpikes';
 import { endSpikesForSeed } from './endSpikes';
 import type { ConfiguredFeature } from './Feature';
 import { feature } from './Feature';
+import { geodeNoise, NoiseRow } from './geodeNoise';
 import { JavaHashSet } from './javaHashSet';
 import type { FeatureParsers } from './parseContext';
 import {
@@ -85,16 +85,6 @@ export interface GeodeConfig {
     readonly invalidBlocksThreshold: number;
 }
 
-// `NormalNoise.createParity(-4, 1.0)`: one octave at frequency 2^-4 under the pre-1.18
-// normalization, which `@jsprismarine/worldgen` spells as `normalize: 'legacy'`.
-const GEODE_NOISE = new NormalNoise({
-    baseOctave: -4,
-    octaveCount: 1,
-    baseAmplitude: 1,
-    normalize: 'legacy',
-    amplitudeModifiers: [1]
-});
-
 /**
  * Java's `Direction.values()` order, which is the order `GeodeFeature` looks around a crack in.
  *
@@ -113,7 +103,6 @@ const GEODE_CRACK_NEIGHBORS = ['down', 'up', 'north', 'south', 'west', 'east'] a
 export const geode = (config: GeodeConfig): ConfiguredFeature =>
     feature('geode', (world, random, origin) => {
         const numPoints = config.distributionPoints.sample(random);
-        const noise = GEODE_NOISE.create(new LegacyRandomSource(world.seed));
         const crackSizeAdjustment = numPoints / config.outerWallDistance.maxValue;
         const innerAir = 1 / Math.sqrt(config.filling);
         const innermostBlockLayer = 1 / Math.sqrt(config.innerLayer + crackSizeAdjustment);
@@ -123,7 +112,7 @@ export const geode = (config: GeodeConfig): ConfiguredFeature =>
             1 / Math.sqrt(config.baseCrackSize + random.nextDouble() / 2 + (numPoints > 3 ? crackSizeAdjustment : 0));
         const shouldGenerateCrack = random.nextFloat() < config.generateCrackChance;
 
-        const points: { position: BlockPos; offset: number }[] = [];
+        const points: { readonly x: number; readonly y: number; readonly z: number; readonly offset: number }[] = [];
         let invalidPoints = 0;
         for (let index = 0; index < numPoints; index++) {
             const position = offset(
@@ -136,7 +125,8 @@ export const geode = (config: GeodeConfig): ConfiguredFeature =>
             if (world.blocks.isAir(state) || inBlockSet(world.blocks, state, config.invalidBlocks)) {
                 if (++invalidPoints > config.invalidBlocksThreshold) return false;
             }
-            points.push({ position, offset: config.pointOffset.sample(random) });
+            const { x, y, z } = position;
+            points.push({ x, y, z, offset: config.pointOffset.sample(random) });
         }
 
         const crackPoints: BlockPos[] = [];
@@ -154,20 +144,10 @@ export const geode = (config: GeodeConfig): ConfiguredFeature =>
         };
 
         const potentialPlacements: BlockPos[] = [];
-        const from = offset(origin, config.minGenOffset, config.minGenOffset, config.minGenOffset);
-        const to = offset(origin, config.maxGenOffset, config.maxGenOffset, config.maxGenOffset);
-
-        for (const position of betweenClosed(from, to)) {
-            const noiseOffset = noise.get3(position.x, position.y, position.z) * config.noiseMultiplier;
-            let shell = 0;
-            for (const point of points) {
-                shell += 1 / Math.sqrt(distanceSquared(position, point.position) + point.offset) + noiseOffset;
-            }
-            if (shell < outerCrust) continue;
-
+        const placeAt = (position: BlockPos, shell: number, noiseOffset: number): void => {
             if (shell >= innerAir) {
                 safeSet(position, config.fillingProvider.getState(world, random, position));
-                continue;
+                return;
             }
 
             let crack = 0;
@@ -194,8 +174,31 @@ export const geode = (config: GeodeConfig): ConfiguredFeature =>
                 }
             } else if (shell >= innerCrust) {
                 safeSet(position, config.middleLayerProvider.getState(world, random, position));
-            } else if (shell >= outerCrust) {
+            } else {
                 safeSet(position, config.outerLayerProvider.getState(world, random, position));
+            }
+        };
+
+        // The box `betweenClosed` walks, in its order. Most of its blocks lie outside the geode, so
+        // only the ones inside become positions.
+        const low = Math.min(config.minGenOffset, config.maxGenOffset);
+        const high = Math.max(config.minGenOffset, config.maxGenOffset);
+        const noises = new NoiseRow(geodeNoise(world.seed), high - low + 1);
+        for (let z = origin.z + low; z <= origin.z + high; z++) {
+            for (let y = origin.y + low; y <= origin.y + high; y++) {
+                noises.sample(origin.x + low, y, z);
+                for (let x = origin.x + low; x <= origin.x + high; x++) {
+                    const noiseOffset = noises.values[x - origin.x - low]! * config.noiseMultiplier;
+                    let shell = 0;
+                    for (let index = 0; index < points.length; index++) {
+                        const point = points[index]!;
+                        const dx = x - point.x;
+                        const dy = y - point.y;
+                        const dz = z - point.z;
+                        shell += 1 / Math.sqrt(dx * dx + dy * dy + dz * dz + point.offset) + noiseOffset;
+                    }
+                    if (shell >= outerCrust) placeAt({ x, y, z }, shell, noiseOffset);
+                }
             }
         }
 
