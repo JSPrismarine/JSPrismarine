@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { BiomeResolver } from '@jsprismarine/worldgen';
 import { BiomeManager } from '@jsprismarine/worldgen';
 
@@ -14,19 +14,23 @@ const CHUNK = { x: -3, z: 5 };
 const worldCells: BiomeResolver = (quartX, quartY, quartZ) =>
     `biome:${Math.imul(quartX * 31 + quartY * 17 + quartZ * 7, 0x9e3779b1) >>> 29}`;
 
+/** A world of a few wide biomes, the way most of one is. */
+const wideCells: BiomeResolver = (quartX, quartY, quartZ) =>
+    quartX < (CHUNK.x + 1) * 4 - 1
+        ? quartY < 0 && quartZ < CHUNK.z * 4 + 2
+            ? 'biome:cave'
+            : 'biome:west'
+        : 'biome:east';
+
 /** The nine tiles around {@link CHUNK}, each with its own chunk's cells as a terrain pass stores them. */
-const tilesWithCells = (): GenerationRegionPayload[] => {
+const tilesWithCells = (cells: BiomeResolver = worldCells): GenerationRegionPayload[] => {
     const tiles: GenerationRegionPayload[] = [];
     for (let chunkX = CHUNK.x - 1; chunkX <= CHUNK.x + 1; chunkX++) {
         for (let chunkZ = CHUNK.z - 1; chunkZ <= CHUNK.z + 1; chunkZ++) {
             const palette: string[] = [];
             const indices = new Uint16Array((HEIGHT / 4) * 16);
             for (let cell = 0; cell < indices.length; cell++) {
-                const biome = worldCells(
-                    chunkX * 4 + ((cell >> 2) & 3),
-                    MIN_Y / 4 + (cell >> 4),
-                    chunkZ * 4 + (cell & 3)
-                );
+                const biome = cells(chunkX * 4 + ((cell >> 2) & 3), MIN_Y / 4 + (cell >> 4), chunkZ * 4 + (cell & 3));
                 if (!palette.includes(biome)) palette.push(biome);
                 indices[cell] = palette.indexOf(biome);
             }
@@ -39,15 +43,12 @@ const tilesWithCells = (): GenerationRegionPayload[] => {
     return tiles;
 };
 
-const open = (tiles: readonly GenerationRegionPayload[], cells: BiomeResolver, blended = false) =>
-    new FeatureBiomes(CHUNK.x, CHUNK.z, {
-        tiles,
-        minY: MIN_Y,
-        height: HEIGHT,
-        biomes: new BiomeManager(worldCells, 99n),
-        cells,
-        blended
-    });
+const open = (
+    tiles: readonly GenerationRegionPayload[],
+    cells: BiomeResolver,
+    blended = false,
+    biomes = new BiomeManager(worldCells, 99n)
+) => new FeatureBiomes(CHUNK.x, CHUNK.z, { tiles, minY: MIN_Y, height: HEIGHT, biomes, cells, blended });
 
 /** Every biome of the nine chunks, read cell by cell. */
 const biomesAround = (cells: BiomeResolver): ReadonlySet<string> => {
@@ -96,6 +97,65 @@ describe('the biomes of a feature pass', () => {
         );
         expect(asked.length).toBeGreaterThan(0);
         expect(insideTiles).toEqual([]);
+    });
+
+    it('finds the borders of wide biomes where the world has them', () => {
+        const world = new BiomeManager(wideCells, 99n);
+        const biomes = open(tilesWithCells(wideCells), wideCells);
+        const found = new Set<string>();
+        for (const { x, y, z } of positions()) {
+            const biome = biomes.getBiome(x, y, z);
+            expect(biome).toBe(world.getBiome(x, y, z));
+            found.add(biome);
+        }
+        // Block by block across both borders, where the jitter decides.
+        for (let x = (CHUNK.x + 1) * 16 - 12; x < (CHUNK.x + 1) * 16 + 4; x++) {
+            for (let y = -8; y < 8; y++) {
+                for (let z = CHUNK.z * 16; z < CHUNK.z * 16 + 16; z++) {
+                    expect(biomes.getBiome(x, y, z)).toBe(world.getBiome(x, y, z));
+                }
+            }
+        }
+        expect(found).toEqual(new Set(['biome:cave', 'biome:west', 'biome:east']));
+    });
+
+    it('finds a lone cell from the blocks on every side of it', () => {
+        // So far apart that the eight cells of a lookup hold one of them at most.
+        const isLone = (quart: number) => (quart & 3) === 1;
+        const cells: BiomeResolver = (quartX, quartY, quartZ) =>
+            isLone(quartX) && isLone(quartY) && isLone(quartZ) ? 'biome:lone' : 'biome:wide';
+        const world = new BiomeManager(cells, 99n);
+        const biomes = open(tilesWithCells(cells), cells);
+        const wrong: string[] = [];
+        const corners = new Set<string>();
+        for (let x = (CHUNK.x - 1) * 16 + 2; x < (CHUNK.x + 2) * 16 - 4; x++) {
+            for (let z = (CHUNK.z - 1) * 16 + 2; z < (CHUNK.z + 2) * 16 - 4; z++) {
+                for (let y = 0; y < 16; y++) {
+                    const biome = biomes.getBiome(x, y, z);
+                    if (biome !== world.getBiome(x, y, z)) wrong.push(`${x} ${y} ${z}`);
+                    if (biome !== 'biome:lone') continue;
+                    corners.add([x, y, z].map((block) => isLone(BiomeManager.parentCell(block))).join());
+                }
+            }
+        }
+        expect(wrong).toEqual([]);
+        expect(corners.size).toBe(8);
+    });
+
+    it('works no jitter out where the eight cells of a lookup agree', () => {
+        const manager = new BiomeManager(worldCells, 99n);
+        const jittered = vi.spyOn(manager, 'withResolver');
+        const biomes = open(tilesWithCells(wideCells), wideCells, false, manager);
+        const border = (CHUNK.x + 1) * 16 - 4;
+
+        // The lookup at a block takes the cell it is in after moving two blocks down, and the next.
+        expect(biomes.getBiome(border - 3, 20, CHUNK.z * 16)).toBe('biome:west');
+        expect(biomes.getBiome(border + 2, 20, CHUNK.z * 16)).toBe('biome:east');
+        expect(jittered).not.toHaveBeenCalled();
+
+        biomes.getBiome(border - 2, 20, CHUNK.z * 16);
+        biomes.getBiome(border + 1, 20, CHUNK.z * 16);
+        expect(jittered).toHaveBeenCalledTimes(1);
     });
 
     it('knows which lookups stay inside the nine chunks', () => {
