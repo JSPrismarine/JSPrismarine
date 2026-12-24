@@ -6,8 +6,16 @@
  * that a generated chest, spawner, gateway or crystal survives the trip from
  * `@jsprismarine/features` into a chunk, not that the hook was called.
  */
-import type { BlockState, HeightmapType } from '@jsprismarine/features';
-import { WorldgenRandom, bonusChest, endGateway, endSpike, monsterRoom } from '@jsprismarine/features';
+import type { BlockState, FeatureWorld, HeightmapType } from '@jsprismarine/features';
+import {
+    WorldgenRandom,
+    bonusChest,
+    endGateway,
+    endSpike,
+    monsterRoom,
+    ore,
+    parseBlockReplacements
+} from '@jsprismarine/features';
 import type { BedrockBlockState } from '@jsprismarine/structures';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -228,6 +236,54 @@ describe('the terrain a view reads', () => {
 
         expect(view.stateAt(-1, 50, -17).name).toBe('minecraft:gold_block');
         expect(tiles[4]!.stateAt(-1, 50, -17).name).toBe('minecraft:cobblestone');
+    });
+
+    it('takes the blocks of an ore by number as it does by state', () => {
+        // Dirt keeps the veins out, one vein covers a structure's block, and two reach past the view.
+        const tiles = tilesAround(0, 0, (tile, minX, minZ) => {
+            for (let x = minX; x < minX + 16; x++) {
+                for (let z = minZ; z < minZ + 16; z++) {
+                    for (let y = 20; y < 36; y++) {
+                        tile.writeName(x, y, z, (x + y * z) % 5 === 0 ? 'minecraft:dirt' : 'minecraft:stone');
+                    }
+                }
+            }
+        });
+        const vein = ore(
+            parseBlockReplacements(
+                [
+                    {
+                        target: { predicate_type: 'minecraft:block_match', block: 'minecraft:stone' },
+                        state: { Name: 'minecraft:magma_block' }
+                    }
+                ],
+                'test'
+            ),
+            33,
+            0.5
+        );
+        const place = (world: FeatureWorld, view: FeatureView) => {
+            const random = new WorldgenRandom(SEED);
+            view.withStructureWrites(() => view.write(8, 28, 8, STONE));
+            for (const [x, y, z] of [
+                [8, 28, 8],
+                [15, 36, 31],
+                [-16, 20, -3],
+                [31, 30, 0]
+            ] as const) {
+                vein.place(world, random, { x, y, z });
+            }
+            return { patches: view.takePatches(), random: random.saveState() };
+        };
+
+        const byNumber = openView(0, 0, tiles);
+        const byState = openView(0, 0, tiles);
+        // The same view, for a feature that finds no numbers in it.
+        const unnumbered: FeatureWorld = Object.create(byState, { bulk: { value: undefined } });
+        const expected = place(unnumbered, byState);
+
+        expect(expected.patches.length).toBeGreaterThan(3);
+        expect(place(byNumber, byNumber)).toEqual(expected);
     });
 
     it('answers air past its edge and drops what is done there', () => {
@@ -645,5 +701,49 @@ describe('a view against a plain model of one', () => {
     it('gives the same reads and the same patches, pass after pass on the same buffers', () => {
         const views = new FeatureViews({ ...VIEW_OPTIONS, blocks });
         for (let seed = 1n; seed <= 12n; seed++) run(seed, views);
+    });
+
+    it('answers whether a box of columns reaches a height as asking every column does', () => {
+        const random = new WorldgenRandom(5n);
+        const views = new FeatureViews({ ...VIEW_OPTIONS, blocks });
+        const tiles = randomTiles(random).map((tile) => tile.workerInput());
+        const view = views.open(0, 0, tiles, () => 'minecraft:plains');
+        // Taller than any terrain around, one in the middle of a tile and one on each edge of the view.
+        for (const [x, z] of [
+            [20, 20],
+            [-16, 5],
+            [31, 5],
+            [5, -16],
+            [5, 31]
+        ] as const)
+            view.write(x, 80, z, STONE);
+
+        const answers = [0, 0];
+        for (let step = 0; step < 600; step++) {
+            const heightmap = HEIGHTMAPS[step % HEIGHTMAPS.length]!;
+            const y =
+                random.nextIntBounded(4) === 0 ? MIN_Y - 1 + random.nextIntBounded(3) : 58 + random.nextIntBounded(25);
+            const minX = -20 + random.nextIntBounded(50);
+            const minZ = -20 + random.nextIntBounded(50);
+            const maxX = minX + random.nextIntBounded(28);
+            const maxZ = minZ + random.nextIntBounded(28);
+            const reaches = view.reachesHeight(heightmap, y, minX, minZ, maxX, maxZ);
+
+            let expected = false;
+            for (let x = minX; x <= maxX; x++) {
+                for (let z = minZ; z <= maxZ; z++) expected ||= view.getHeight(heightmap, x, z) >= y;
+            }
+            expect([heightmap, y, minX, minZ, maxX, maxZ, reaches]).toEqual([
+                heightmap,
+                y,
+                minX,
+                minZ,
+                maxX,
+                maxZ,
+                expected
+            ]);
+            answers[Number(reaches)]!++;
+        }
+        expect(Math.min(...answers)).toBeGreaterThan(50);
     });
 });

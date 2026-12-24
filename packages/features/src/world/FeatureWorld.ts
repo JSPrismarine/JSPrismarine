@@ -108,6 +108,40 @@ export interface BlockOracle {
     tagMembers?(tag: string): readonly string[];
 }
 
+/** The blocks a world numbers, one number for each distinct block. */
+export interface BlockNumbers {
+    /** The number of a state. */
+    numberOf(state: BlockState): number;
+    /** The state a number stands for. */
+    stateOf(number: number): BlockState;
+    /** {@link BlockOracle.isAir} for the state a number stands for. */
+    isAir(number: number): boolean;
+}
+
+/**
+ * A world's blocks as numbers, for a feature that reads and writes thousands of them. Java's ore
+ * goes through a `BulkSectionAccess` for the same reason.
+ *
+ * @javaSee BulkSectionAccess.getBlockState
+ */
+export interface BulkBlockAccess {
+    /**
+     * What the numbers stand for. A number keeps its meaning for as long as this object lives,
+     * through every chunk decorated in the same world, so a feature may remember what it worked out
+     * about one.
+     */
+    readonly numbers: BlockNumbers;
+    /** The number of the block at a position, or of air outside the generated region. */
+    getNumber(x: number, y: number, z: number): number;
+    /**
+     * Writes a block by its number, and marks nothing for post-processing; see
+     * {@link SetBlockOptions.postProcess}. Returns whether the write landed.
+     */
+    setNumber(x: number, y: number, z: number, number: number): boolean;
+    /** Whether {@link FeatureWorld.getHeight} is at least `y` anywhere in an inclusive box of columns. */
+    reachesHeight(heightmap: HeightmapType, y: number, minX: number, minZ: number, maxX: number, maxZ: number): boolean;
+}
+
 /**
  * Everything a feature may do to the world it decorates.
  *
@@ -138,6 +172,13 @@ export interface FeatureWorld {
     readonly seed: bigint;
     /** The static block facts, shared across worlds. */
     readonly blocks: BlockOracle;
+    /**
+     * The same blocks by number.
+     *
+     * Optional, because only a world that stores numbers gains by it. A feature that uses it does
+     * the same without it, through {@link getBlock} and {@link setBlock}.
+     */
+    readonly bulk?: BulkBlockAccess;
     /** Returns the state at a position, or air outside the generated region. */
     getBlock(position: BlockPos): BlockState;
     /** Writes a state. Returns whether the write landed. */
