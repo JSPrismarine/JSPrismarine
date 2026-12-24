@@ -46,6 +46,7 @@ import type { ServerContent } from '../ServerContent';
 import { bedrockEntityTypeTagsFor } from '../entityTypeTags';
 import type { ContentBlock, ContentPosition, ServerWorldAdapter, ServerWorldSource } from './adapter';
 import { hasBlockTag } from './blockTags';
+import { fluidCellReader } from './fluidCells';
 import { DEFAULT_FLUID_REPLACEMENT, isJavaLiquidContainer, liquidReactionOf } from './fluidReplacement';
 import { CONTENT_AREAS, notWired } from './notWired';
 import {
@@ -300,6 +301,7 @@ const blockActionsOf = (
         isFaceSturdy: (block, face, type) =>
             engineIsFaceSturdy({ name: block.identifier, states: block.states }, face, type),
         faceOccludes: (block, neighbor, face) => faceOccludesIn(content().blocks.types, block, neighbor, face),
+        fluidCells: fluidCellReader(adapter, content, () => actions),
         fluidSourceConversion: (kind) => {
             const value = adapter.level.gameRule(kind === 'water' ? WATER_SOURCE_CONVERSION : LAVA_SOURCE_CONVERSION);
             return typeof value === 'boolean' ? value : kind === 'water';

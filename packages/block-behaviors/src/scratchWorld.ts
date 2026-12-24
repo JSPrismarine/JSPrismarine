@@ -48,6 +48,8 @@ export const scratchWorld = (base: WorldActions): WorldActions => {
     };
     const own: Partial<WorldActions> = {
         getBlock: (position) => overlay.get(keyOf(position)) ?? base.getBlock(position),
+        // The real world's cells do not show the overlay, so the fluid rules read block by block.
+        fluidCells: () => undefined,
         setBlock: (position, identifier, states) => write(position, identifier, states),
         destroyBlock: (position) => {
             write(position, AIR);

@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
+import { scratchWorld } from '../scratchWorld';
 import { createVoxelWorld } from '../voxelWorld';
 import type { WorldActions } from '../world';
+import type { FluidCell } from './fluid';
 import {
     applyLavaWaterReaction,
     depthStep,
+    fluidCellOf,
     fluidNeighborChanged,
     LAVA_SPREAD_TICKS,
     lavaWaterProduct,
+    liquidStateOf,
     MAX_LIQUID_DEPTH,
     NETHER,
     NETHER_LAVA_SPREAD_TICKS,
@@ -380,5 +384,151 @@ describe("Level.removeBlock's leftovers", () => {
             states: {}
         });
         expect(removedBlockOf({ identifier: 'minecraft:air', states: {} }, undefined)).toBeUndefined();
+    });
+});
+
+describe('a host that keeps its fluid cells', () => {
+    type Dimension = ReturnType<typeof createVoxelWorld>['overworld'];
+
+    /** The blocks a layout draws from: open cells, walls, fluids at several depths and partial blocks. */
+    const LAYOUT_BLOCKS = [
+        ['minecraft:air', {}],
+        ['minecraft:air', {}],
+        ['minecraft:air', {}],
+        ['minecraft:stone', {}],
+        ['minecraft:water', { liquid_depth: 0 }],
+        ['minecraft:flowing_water', { liquid_depth: 2 }],
+        ['minecraft:flowing_water', { liquid_depth: 8 }],
+        ['minecraft:lava', { liquid_depth: 0 }],
+        ['minecraft:flowing_lava', { liquid_depth: 4 }],
+        ['minecraft:oak_slab', { 'minecraft:vertical_half': 'bottom' }],
+        ['minecraft:seagrass', { sea_grass_type: 'default' }],
+        ['minecraft:torch', { torch_facing_direction: 'top' }]
+    ] as const;
+
+    const KEPT = ['minecraft:oak_slab', 'minecraft:seagrass'];
+
+    /** One random layout, as the same two worlds build it from the same seed. */
+    const layoutOf = (seed: number): Dimension => {
+        const dimension = createVoxelWorld().overworld;
+        let state = seed;
+        const roll = (bound: number): number => {
+            state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+            return Math.floor((state / 0x1_0000_0000) * bound);
+        };
+        for (let x = -3; x <= 3; x++) {
+            for (let z = -3; z <= 3; z++) {
+                dimension.set({ x, y: 0, z }, roll(6) === 0 ? 'minecraft:air' : 'minecraft:stone');
+                for (const y of [1, 2]) {
+                    const [identifier, states] = LAYOUT_BLOCKS[roll(LAYOUT_BLOCKS.length)]!;
+                    dimension.set({ x, y, z }, identifier, states);
+                    if (KEPT.includes(identifier) && roll(2) === 0)
+                        dimension.setLiquid({ x, y, z }, 'minecraft:water', { liquid_depth: 0 });
+                }
+            }
+        }
+        return dimension;
+    };
+
+    /** A host over a layout that closes a slab's bottom face and logs what the rules do. */
+    const hostOf = (dimension: Dimension, log: string[]): WorldActions => {
+        const host: WorldActions = Object.create(dimension);
+        host.isFullCube = (block) => block.identifier === 'minecraft:stone';
+        host.isSolid = (block) => ['minecraft:stone', 'minecraft:oak_slab'].includes(block.identifier);
+        host.holdsWater = (block) => KEPT.includes(block.identifier);
+        host.liquidReactionOf = (block) => {
+            if (block.identifier === 'minecraft:torch') return 'popped';
+            return liquidStateOf(block) !== undefined || block.identifier === 'minecraft:air' ? 'none' : 'blocking';
+        };
+        host.faceOccludes = (block, neighbor, face) =>
+            (face === 'down' && block.identifier === 'minecraft:oak_slab') ||
+            (face === 'up' && neighbor.identifier === 'minecraft:oak_slab');
+        host.setBlock = (at, identifier, states) => {
+            log.push(`${at.x},${at.y},${at.z} ${identifier} ${JSON.stringify(states)}`);
+            dimension.setBlock(at, identifier, states);
+        };
+        host.setLiquid = (at, identifier, states) => {
+            log.push(`${at.x},${at.y},${at.z} beside ${identifier}`);
+            dimension.setLiquid(at, identifier, states);
+        };
+        host.scheduleTick = (at, delay, kind) => void log.push(`${at.x},${at.y},${at.z} ${kind} in ${delay}`);
+        host.playSound = (at, sound) => void log.push(`${at.x},${at.y},${at.z} ${sound}`);
+        host.dropItem = (at, item) => void log.push(`${at.x},${at.y},${at.z} drops ${item.identifier}`);
+        return host;
+    };
+
+    /** The same host, describing each block state once and answering by state from then on. */
+    const keeping = (dimension: Dimension, host: WorldActions, described: Map<string, FluidCell>): WorldActions => {
+        host.fluidCells = () => ({
+            at: (x, y, z) => {
+                const block = dimension.getBlock({ x, y, z });
+                if (block === undefined) return undefined;
+                const key = `${block.identifier}${JSON.stringify(block.states)}`;
+                const known = described.get(key) ?? fluidCellOf(host, block);
+                described.set(key, known);
+                return known;
+            },
+            liquidAt: (x, y, z) => liquidStateOf(dimension.getLiquid({ x, y, z }))
+        });
+        return host;
+    };
+
+    it('flows as one the rules read block by block', () => {
+        let effects = 0;
+        for (let seed = 1; seed <= 60; seed++) {
+            const [read, kept] = [layoutOf(seed), layoutOf(seed)];
+            const [readLog, keptLog]: [string[], string[]] = [[], []];
+            const reading = hostOf(read, readLog);
+            const keepingHost = keeping(kept, hostOf(kept, keptLog), new Map());
+
+            for (let x = -2; x <= 2; x++) {
+                for (let z = -2; z <= 2; z++) {
+                    const at = { x, y: 1, z };
+                    const [block, liquid] = [read.block(at), read.getLiquid(at)];
+                    const ticked = liquidStateOf(block) === undefined ? liquid : block;
+                    if (ticked === undefined) continue;
+                    expect(spreadLiquid(keepingHost, ticked)).toEqual(spreadLiquid(reading, ticked));
+                }
+            }
+            expect(keptLog).toEqual(readLog);
+            effects += readLog.length;
+        }
+        expect(effects).toBeGreaterThan(1000);
+    });
+
+    it('is not asked for a block it has described, however often the fluid ticks', () => {
+        const dimension = createVoxelWorld().overworld;
+        dimension.fill({ x: -6, y: 0, z: -6 }, { x: 6, y: 0, z: 6 }, 'minecraft:stone');
+        dimension.fill({ x: -6, y: 1, z: -6 }, { x: 6, y: 1, z: 6 }, 'minecraft:water');
+        const host = hostOf(dimension, []);
+        let questions = 0;
+        const { isFullCube } = host;
+        host.isFullCube = (block) => {
+            questions++;
+            return isFullCube!(block);
+        };
+        const described = new Map<string, FluidCell>();
+        keeping(dimension, host, described);
+
+        for (let x = -5; x <= 5; x++) spreadLiquid(host, dimension.block({ x, y: 1, z: 0 }));
+
+        // The pool's water and the floor under it.
+        expect(described.size).toBe(2);
+        // Water is no full cube whatever the host says, so only the floor was asked about.
+        expect(questions).toBe(1);
+    });
+
+    it('does not see a scratch world, which the rules read block by block', () => {
+        const dimension = createVoxelWorld().overworld;
+        floorUnder(dimension);
+        const host = keeping(dimension, hostOf(dimension, []), new Map());
+        const scratch = scratchWorld(host);
+
+        scratch.setBlock(source, 'minecraft:water', { liquid_depth: 0 });
+        scratch.setBlock({ x: 1, y: 1, z: 0 }, 'minecraft:stone');
+
+        // The real world's cells hold neither block, and would have the water flow east.
+        expect(spreadLiquid(scratch, scratch.getBlock(source)!).sides).toEqual(['north', 'south', 'west']);
+        expect(dimension.identifierAt({ x: -1, y: 1, z: 0 })).toBe('minecraft:air');
     });
 });

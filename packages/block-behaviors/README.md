@@ -33,7 +33,7 @@ one. It is a `BlockWorld`, described below.
 
 | Group | Methods |
 | --- | --- |
-| Blocks | `getBlock`, `setBlock`, `propertiesOf`, `lightDampeningOf`, `flammabilityOf`, `hasBlockTag`, `hasSturdyTopFace`, `isSolid`, `isFaceSturdy` |
+| Blocks | `getBlock`, `setBlock`, `propertiesOf`, `lightDampeningOf`, `flammabilityOf`, `hasBlockTag`, `hasSturdyTopFace`, `isSolid`, `isFaceSturdy`, `fluidCells` |
 | Items and entities | `dropItem`, `destroyBlock`, `spawnEntity`, `removeEntity`, `entitiesAt`, `isLivingEntity` |
 | Effects | `playSound`, `spawnParticle` |
 | Scheduling | `scheduleTick(position, delay, kind?, priority?)`, `willTickThisTick` |
@@ -66,6 +66,11 @@ way all go through it.
 `lightDampeningOf` can read a block state's vanilla `minecraft:light_dampening` value, so rules can
 check how much light a cover blocks without treating every support block as opaque. When a host
 cannot report dampening, the shared rule treats it as unknown and does not convert the ground block.
+
+`fluidCells` is optional and speeds up the fluid rules, which read dozens of cells for one tick. A
+host returns the cells itself, as `fluidCellOf` describes them, and can keep one description per
+block state because the state decides all of it. Without it the rules call `getBlock`, `getLiquid`
+and the shape questions for each cell.
 
 Scheduled hooks run from the active block state before the engine fallback. Observer pulses,
 redstone torch burnout, repeater transitions, comparator output updates, and fire spread run

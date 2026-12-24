@@ -53,6 +53,7 @@ import type {
 } from '@jsprismarine/item-behaviors';
 import type { ItemStack } from '@jsprismarine/items';
 
+import type { ReadonlyBlockStorage } from '../../world/chunk/BlockStorage';
 import type { FluidReplacement } from './fluidReplacement';
 import type { BlockSound as FamilyBlockSound, RedstoneActivation, SoundOptions } from '@jsprismarine/block-behaviors';
 
@@ -115,6 +116,19 @@ export interface ContentBlockChunk {
     getBlockRevision(): number;
 }
 
+/** The block storages of the sections a world has in memory. */
+export interface LoadedSections {
+    /**
+     * One layer of the section holding a position.
+     *
+     * @param layer - 0 for the blocks, which is the default, and 1 for the liquid a waterlogged
+     *   block holds.
+     * @returns Null where the section has no such layer, which reads as air, and undefined where
+     *   {@link ContentBlockAccess.get} has no block.
+     */
+    loadedBlockStorageAt(x: number, y: number, z: number, layer?: number): ReadonlyBlockStorage | null | undefined;
+}
+
 /** Reads and writes the blocks of one dimension. */
 export interface ContentBlockAccess {
     /** The block at a position, or undefined when its chunk is not loaded. */
@@ -144,6 +158,12 @@ export interface ContentBlockAccess {
     blockChunkRevisionAt?(at: ContentPosition): number | undefined;
     /** The block's runtime id without constructing a block record. */
     runtimeIdAt?(at: ContentPosition): number | undefined;
+    /**
+     * The sections of the dimension's loaded world, for a caller that reads many blocks in a row
+     * and keeps what it works out per runtime id. The object is the same for as long as the world
+     * is; undefined when no world is loaded.
+     */
+    sections?(): LoadedSections | undefined;
     /**
      * Replaces the block at a position.
      *
