@@ -303,6 +303,8 @@ export interface SteppingHost {
     soundSetIn(block: ContentBlock, tag: string): boolean;
     /** A block's Bedrock runtime id, or undefined for one the palette lacks. */
     runtimeIdOf(block: ContentBlock): number | undefined;
+    /** Whether a body is in water and in lava where it stands, which only a step that is due asks. */
+    mediumOf(entity: DataEntity): { readonly water: boolean; readonly lava: boolean };
     /** Plays a step's sounds from the entity. */
     step(entity: DataEntity, sounds: readonly StepSound[]): void;
 }
@@ -314,14 +316,19 @@ export interface SteppingMove {
     readonly from: EntityPosition;
     /** Whether it stands on the ground after the move. */
     readonly onGround: boolean;
+    /** A player's own state, which it steps by; undefined for a mob. */
+    readonly player?: { readonly sneaking: boolean; readonly sprinting: boolean };
+}
+
+/** A move whose walk has passed the next step, with what the body is in. */
+interface DueStep extends SteppingMove {
     readonly inWater: boolean;
     readonly inLava: boolean;
-    /** A player's own state, which it steps by; undefined for a mob. */
-    readonly player?: {
-        readonly sneaking: boolean;
-        /** Whether the player is swimming, Java's `isSwimming`, which steps on nothing. */
-        readonly swimming: boolean;
-    };
+    /**
+     * Whether a player is swimming, which steps on nothing: a sprint with the body in water.
+     * @javaSee Player.updateSwimming
+     */
+    readonly swimming: boolean;
 }
 
 const isAir = (block: ContentBlock | undefined): boolean => block === undefined || block.identifier === 'minecraft:air';
@@ -409,7 +416,7 @@ const isClimbable = (block: ContentBlock | undefined, host: SteppingHost): boole
  * @javaSource Player.playStepSound
  * @javaSource Entity.playCombinationStepSounds
  */
-const playerStep = (move: SteppingMove, at: BlockPosition, runtimeId: number, host: SteppingHost): StepSound[] => {
+const playerStep = (move: DueStep, at: BlockPosition, runtimeId: number, host: SteppingHost): StepSound[] => {
     if (move.inWater || move.inLava) return [{ kind: 'block', block: runtimeId, muffled: true }];
     const inside = host.blockAt({ ...at, y: at.y + 1 });
     const insideId = inside === undefined ? undefined : host.runtimeIdOf(inside);
@@ -428,10 +435,10 @@ const playerStep = (move: SteppingMove, at: BlockPosition, runtimeId: number, ho
  * level does, and a swimming player does not.
  * @javaSource Entity.vibrationAndSoundEffectsFromBlock
  */
-const takesStep = (move: SteppingMove, block: ContentBlock | undefined, host: SteppingHost): boolean => {
+const takesStep = (move: DueStep, block: ContentBlock | undefined, host: SteppingHost): boolean => {
     if (isAir(block)) return false;
     const creeping = move.player?.sneaking === true && move.entity.position.y === move.from.y;
-    return (move.onGround || isClimbable(block, host) || creeping) && move.player?.swimming !== true;
+    return (move.onGround || isClimbable(block, host) || creeping) && !move.swimming;
 };
 
 /** Whether a mob's moves make step sounds: not when its class's movement emits no sound. */
@@ -471,29 +478,32 @@ export const updateStepping = (move: SteppingMove, host: SteppingHost): void => 
     let { nextStep } = state;
 
     if (moveDist > nextStep && !isAir(on)) {
+        const { water, lava } = host.mediumOf(entity);
+        const swimming = water && move.player?.sprinting === true;
+        const due: DueStep = { ...move, inWater: water, inLava: lava, swimming };
         // The step plays the supporting block under the box nearest the middle,
         // as Java's step sound reads `mainSupportingBlockPos`, not just the cell
         // under the middle.
         const at = supportingBlockPosOf(move, LEGACY_ON_POS_DEPTH, host);
         const block = host.blockAt(at);
         let stepped = false;
-        if (block !== undefined && takesStep(move, block, host)) {
+        if (block !== undefined && takesStep(due, block, host)) {
             stepped = true;
             const runtimeId = host.runtimeIdOf(block);
             if (runtimeId !== undefined && !entity.body.silent)
-                host.step(entity, stepSoundsOf(move, block, runtimeId, at, host));
+                host.step(entity, stepSoundsOf(due, block, runtimeId, at, host));
         }
         // The block `getOnPos` finds, when it is another, takes the step's vibration but no sound.
         const samePos = at.x === onPos.x && at.y === onPos.y && at.z === onPos.z;
-        if (!samePos && takesStep(move, on, host)) stepped = true;
-        if (stepped || move.inWater) nextStep = nextStepOf(entity.identifier, moveDist);
+        if (!samePos && takesStep(due, on, host)) stepped = true;
+        if (stepped || water) nextStep = nextStepOf(entity.identifier, moveDist);
     }
     entity.instance.componentState.set(steppingState, { moveDist, nextStep });
 };
 
 /** The sounds one step plays, as the class's `playStepSound` picks them. */
 const stepSoundsOf = (
-    move: SteppingMove,
+    move: DueStep,
     block: ContentBlock,
     runtimeId: number,
     at: BlockPosition,

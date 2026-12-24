@@ -142,6 +142,14 @@ export class InputQueue {
      * limit cut short to the end of the turn order.
      */
     private take(limit: number): HeldInput[] {
+        // One input each, which is a client's rate: the step is one round, and takes everything.
+        if (this.count === this.sources.size && this.count <= limit) {
+            const step = [...this.sources.values()].flat();
+            this.sources.clear();
+            this.count = 0;
+            return step;
+        }
+
         const turns = [...this.sources];
         const taken = new Array<number>(turns.length).fill(0);
         const step: HeldInput[] = [];

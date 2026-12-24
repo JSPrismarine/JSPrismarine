@@ -20,10 +20,12 @@ import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
 import { Item } from '../../item/Item';
 
 import { definitionOf } from '../../content/ContentOptions';
+import type { ContentPosition } from '../../content/world/adapter';
 import { moveStorePlayer, spawnStorePlayer, StorePlayers } from './storePlayers';
 import type { DataEntity } from './DataEntity';
 import { THORNS_HIT_SOUND } from './EntityRuntime';
 import { SINCE_FALL_RESET_INSIDE_BLOCK } from './fallResetting';
+import type { EntityWorldFacts } from './host';
 import type { EntityFixture } from './testing';
 import { entityFixtureStack, FLOOR_Y, TestEntityWorld } from './testing';
 import { beginMeasuredTick } from '../../testing/changeTicks.test.helper';
@@ -358,6 +360,35 @@ describe('a store player', () => {
             report(fixture, player, { y: FLOOR_Y + 1 }, true);
             expect(healthOf(player)).toBe(20);
             expect(components.get('vitals.fallDistance')).toBe(0);
+        });
+
+        it('asks which blocks the player passes only while a fall is in progress', () => {
+            const read: ContentPosition[] = [];
+            /** The fixture's world, noting each block it is asked for. */
+            class ReadWorld extends TestEntityWorld {
+                public override get world(): EntityWorldFacts {
+                    const { blocks, ...facts } = super.world;
+                    const get = (at: ContentPosition) => {
+                        read.push(at);
+                        return blocks.get(at);
+                    };
+                    return { ...facts, blocks: { ...blocks, get } };
+                }
+            }
+            const fixture = storePlayerFixture(new ReadWorld());
+            const { player } = standingPlayer(fixture);
+            /** The cells of the player's own box it reads while its client reports one move. */
+            const passedIn = (at: { x?: number; y: number }, onGround: boolean): number => {
+                read.length = 0;
+                report(fixture, player, at, onGround);
+                return read.filter(({ y }) => y >= Math.floor(at.y)).length;
+            };
+
+            report(fixture, player, { y: FLOOR_Y + 1 }, true);
+
+            expect(passedIn({ x: 0.75, y: FLOOR_Y + 1 }, true)).toBe(0);
+            expect(passedIn({ x: 0.75, y: FLOOR_Y + 2 }, false)).toBe(0);
+            expect(passedIn({ x: 0.75, y: FLOOR_Y + 1.5 }, false)).toBeGreaterThan(0);
         });
 
         it('lands softly on a block under the feet that breaks a fall', () => {

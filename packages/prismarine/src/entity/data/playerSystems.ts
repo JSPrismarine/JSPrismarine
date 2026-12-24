@@ -443,7 +443,9 @@ export class PlayerSystems {
         if (FALL_STOPPING_EFFECTS.some((effect) => effects.has(effect)))
             survival.components.set('vitals.fallDistance', 0);
         if (wasOnGround || !entity.body.conditions.has('on_ground')) {
-            if (insideBlocksReset(from, to, stuckBodyOf(entity, flying), fallBlocks, dataVersion))
+            // Only a fall in progress can end, so a walk or a climb asks no block.
+            const falls = survival.components.get('vitals.fallDistance') !== 0;
+            if (falls && insideBlocksReset(from, to, stuckBodyOf(entity, flying), fallBlocks, dataVersion))
                 survival.components.set('vitals.fallDistance', 0);
             return;
         }

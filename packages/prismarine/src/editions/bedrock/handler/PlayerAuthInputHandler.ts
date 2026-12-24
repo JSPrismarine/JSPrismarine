@@ -67,10 +67,10 @@ const reportedModes = new WeakMap<PlayerSession, InputMode>();
  */
 const reportModeChange = ({ session, services }: InputContext, mode: InputMode): void => {
     const before = reportedModes.get(session);
+    if (before === mode) return;
     reportedModes.set(session, mode);
-    if (before !== undefined && before !== mode) {
+    if (before !== undefined)
         services.events.post('playerInputModeChange', new PlayerInputModeChangeEvent(session, before, mode));
-    }
 };
 
 const isFiniteVector = (vector: Vector3): boolean =>
@@ -98,7 +98,8 @@ export const rejectionReason = (input: ReturnType<typeof playerAuthInputFromProt
     }
 
     if (!isFiniteVector(input.position)) return 'the position is not finite';
-    if (![input.pitch, input.yaw, input.headYaw].every(Number.isFinite)) return 'the rotation is not finite';
+    if (!Number.isFinite(input.pitch) || !Number.isFinite(input.yaw) || !Number.isFinite(input.headYaw))
+        return 'the rotation is not finite';
     if (
         input.itemUseTransaction !== null &&
         input.inputData.has(PlayerAuthInputData.PERFORM_ITEM_INTERACTION) &&
@@ -131,13 +132,15 @@ const ridingJumpStrength = (inputs: number): number => Math.min(100, inputs * 10
 
 /** The movement keys an input holds, as `steering` keeps them; a diagonal flag holds both of its keys. */
 const moveKeysOf = (flags: ReadonlySet<number>): number => {
-    const held = (...any: readonly PlayerAuthInputData[]) => any.some((flag) => flags.has(flag));
-    const { UP, DOWN, LEFT, RIGHT, UP_LEFT, UP_RIGHT, DOWN_LEFT, DOWN_RIGHT } = PlayerAuthInputData;
+    const upLeft = flags.has(PlayerAuthInputData.UP_LEFT);
+    const upRight = flags.has(PlayerAuthInputData.UP_RIGHT);
+    const downLeft = flags.has(PlayerAuthInputData.DOWN_LEFT);
+    const downRight = flags.has(PlayerAuthInputData.DOWN_RIGHT);
     return (
-        (held(UP, UP_LEFT, UP_RIGHT) ? 1 : 0) |
-        (held(DOWN, DOWN_LEFT, DOWN_RIGHT) ? 2 : 0) |
-        (held(LEFT, UP_LEFT, DOWN_LEFT) ? 4 : 0) |
-        (held(RIGHT, UP_RIGHT, DOWN_RIGHT) ? 8 : 0)
+        (upLeft || upRight || flags.has(PlayerAuthInputData.UP) ? 1 : 0) |
+        (downLeft || downRight || flags.has(PlayerAuthInputData.DOWN) ? 2 : 0) |
+        (upLeft || downLeft || flags.has(PlayerAuthInputData.LEFT) ? 4 : 0) |
+        (upRight || downRight || flags.has(PlayerAuthInputData.RIGHT) ? 8 : 0)
     );
 };
 
@@ -252,8 +255,9 @@ export default class PlayerAuthInputHandler implements InputLaneHandler<PlayerAu
         }
 
         for (const [flag, action] of FLAG_ACTIONS) {
+            if (!input.inputData.has(flag)) continue;
             const intent = MOVEMENT_INTENTS_OF.get(action);
-            if (input.inputData.has(flag) && intent !== undefined) run(intent);
+            if (intent !== undefined) run(intent);
         }
 
         if (

@@ -19,6 +19,8 @@ import type { LiveEntityRuntime } from '../../../entity/data/live';
 import { PlayerComponents } from '../../../entity/playerComponents';
 import type { StorePlayer } from '../../../entity/storePlayer';
 import type { Block } from '../../../block/Block';
+import PlayerInputModeChangeEvent from '../../../events/player/PlayerInputModeChangeEvent';
+import type { Intent } from '../../../input/Intent';
 import type HumanInventory from '../../../inventory/HumanInventory';
 import { Item } from '../../../item/Item';
 import { inputContext } from '../../../testing/handlerContext.test.helper';
@@ -404,6 +406,68 @@ describe('PlayerAuthInputHandler', () => {
         await handle(scene, input());
         await handle(scene, input());
         expect(scene.calls.filter((call) => call.startsWith('riding jump'))).toEqual(['riding jump 30']);
+    });
+
+    it('holds the keys the direction flags name, a diagonal flag both of its keys, each time they change', () => {
+        const { UP, DOWN, LEFT, RIGHT, UP_LEFT, UP_RIGHT, DOWN_LEFT, DOWN_RIGHT } = PlayerAuthInputData;
+        const { session, log, config, services } = fake();
+        const intents: Intent[] = [];
+        const { context } = inputContext(session, {
+            log,
+            config,
+            services: { ...services, intents: { handle: (intent) => void intents.push(intent) } }
+        });
+        /** The keys the handler says a player with these flags holds, or undefined when it says nothing. */
+        const keysOf = (...flags: readonly PlayerAuthInputData[]): string | undefined => {
+            intents.length = 0;
+            const packet = input(({ inputData }) => flags.forEach((flag) => inputData.add(flag)));
+            new PlayerAuthInputHandler().handle(packet, context);
+            const held = intents.find((intent) => intent.kind === 'holdMoveKeys');
+            if (held === undefined) return undefined;
+            return (['forward', 'backward', 'left', 'right'] as const).filter((key) => held[key]).join(' ');
+        };
+
+        expect(keysOf()).toBeUndefined();
+        expect(keysOf(UP)).toBe('forward');
+        expect(keysOf(UP)).toBeUndefined();
+        expect(keysOf(DOWN)).toBe('backward');
+        expect(keysOf(LEFT)).toBe('left');
+        expect(keysOf(RIGHT)).toBe('right');
+        expect(keysOf(UP_LEFT)).toBe('forward left');
+        expect(keysOf(UP, LEFT)).toBeUndefined();
+        expect(keysOf(UP_RIGHT)).toBe('forward right');
+        expect(keysOf(DOWN_LEFT)).toBe('backward left');
+        expect(keysOf(DOWN_RIGHT)).toBe('backward right');
+        expect(keysOf()).toBe('');
+    });
+
+    it('posts a change of input mode, and not the first mode a player reports', () => {
+        const { session, log, config } = fake();
+        const posted: unknown[] = [];
+        const { context } = inputContext(session, {
+            log,
+            config,
+            services: {
+                events: {
+                    post: (_name, event) => {
+                        if (event instanceof PlayerInputModeChangeEvent)
+                            posted.push([event.getPrevious(), event.getNext()]);
+                        return 0;
+                    }
+                }
+            }
+        });
+        const { Mouse, Touch } = InputMode;
+        for (const mode of [Mouse, Mouse, Touch, Touch, Mouse])
+            new PlayerAuthInputHandler().handle(
+                input((packet) => void (packet.inputMode = mode)),
+                context
+            );
+
+        expect(posted).toEqual([
+            [Mouse, Touch],
+            [Touch, Mouse]
+        ]);
     });
 
     it('hands each block action to the action handler, block and face intact', async () => {
