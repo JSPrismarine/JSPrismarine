@@ -25,6 +25,7 @@ import MoveActorAbsolutePacket from '@jsprismarine/protocol/bedrock/packet/MoveA
 import type ClientConnection from './ClientConnection';
 import type PlayerSession from '../player/PlayerSession';
 import { ActorEvent } from '@jsprismarine/protocol/bedrock/packet/ActorEventPacket';
+import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDataPacket';
 import UpdateAttributesPacket from '@jsprismarine/protocol/bedrock/packet/UpdateAttributesPacket';
 import { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import { SyncedProperties } from '@jsprismarine/protocol/bedrock/wire/structures/SyncedProperties';
@@ -236,13 +237,17 @@ const replicatorOverLog = (players: PlayerSession[]) => {
         getStorePlayers: () => new StorePlayers()
     });
     const replicator = new NetworkWorldReplicator(world, server);
-    /** One tick of the store around `work`, sealed into the replicator and flushed. */
-    const tick = async (work: () => void) => {
+    /** One tick of the store around `work`, sealed into the replicator and left for a later flush. */
+    const seal = (work: () => void) => {
         runtime.store.beginTick();
         work();
         const sealed = runtime.store.sealTick();
         if (sealed === undefined) throw new Error('the tick did not seal');
         replicator.tickSealed(sealed);
+    };
+    /** One tick of the store around `work`, sealed into the replicator and flushed. */
+    const tick = async (work: () => void) => {
+        seal(work);
         await replicateEntities(replicator);
         await replicator.flushMovement();
     };
@@ -251,7 +256,7 @@ const replicatorOverLog = (players: PlayerSession[]) => {
         if (entity === undefined) throw new Error(`the fixture declares ${identifier}`);
         return entity;
     };
-    return { runtime, content, replicator, tick, spawn };
+    return { runtime, content, replicator, seal, tick, spawn };
 };
 
 /** The moves in the frames a session was handed, decoded. */
@@ -514,6 +519,40 @@ describe('network', () => {
                     projected: 0
                 });
                 expect(await costOf(() => (body.nameTag = 'Named'))).toEqual({ visited: 1, projected: 1 });
+            });
+
+            it('sends what every tick wrote since the last flush, once for each entity', async () => {
+                const watching = fakePlayer(1001n);
+                const { runtime, seal, tick, spawn } = replicatorOverLog([watching.player]);
+                const spawned: DataEntity[] = [];
+                await tick(() => spawned.push(spawn(), spawn(), spawn()));
+                const [first, second, third] = spawned.map(({ body }) => body);
+                watching.spy.frames.length = 0;
+
+                seal(() => {
+                    first!.nameTag = 'First';
+                    second!.nameTag = 'Second';
+                    third!.nameTag = 'Gone';
+                });
+                seal(() => {
+                    first!.position = { ...first!.position, x: 3.5 };
+                    runtime.remove(spawned[2]!.id, 'test');
+                });
+                await tick(() => (second!.nameTag = 'Second again'));
+
+                const sent = packetsIn(watching.spy.frames)
+                    .filter(({ name }) => name === 'SetActorDataPacket')
+                    .map(({ buffer }) => {
+                        const packet = new SetActorDataPacket(buffer);
+                        packet.codecProtocol = Codec2193.protocolVersion;
+                        packet.decode();
+                        return { entity: packet.runtimeEntityId, nameTag: packet.metadata.nameTag };
+                    });
+                expect(sent).toEqual([
+                    { entity: BigInt(spawned[0]!.id), nameTag: 'First' },
+                    { entity: BigInt(spawned[1]!.id), nameTag: 'Second again' }
+                ]);
+                expect(movesIn(watching.spy.frames).map(({ x }) => x)).toEqual([3.5]);
             });
 
             it('projects an entity again after its entity types were replaced, at its next write', async () => {

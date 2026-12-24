@@ -141,7 +141,7 @@ export type MembershipChange =
     | { readonly change: 'enter'; readonly entity: EntityId; readonly entering: HeldEntity }
     | { readonly change: 'leave'; readonly entity: EntityId };
 
-/** What one sealed tick changed in the entities clients see. */
+/** What one sealed tick changed in the entities clients see. Built for the caller, which may keep and change it. */
 export type EntityTickChanges = {
     /** The entities that entered the world, in the order they entered. */
     readonly entered: ReadonlySet<EntityId>;
@@ -153,9 +153,11 @@ export type EntityTickChanges = {
      * The fields each entity still held at the end of the tick had written, by entity: since the
      * tick began, or since its entering entry for one that entered.
      */
-    readonly fields: ReadonlyMap<EntityId, ReadonlySet<string>>;
+    readonly fields: Map<EntityId, Set<string>>;
     /** The slots each entity still held at the end of the tick had written, as `container:slot`. */
-    readonly slots: ReadonlyMap<EntityId, ReadonlySet<string>>;
+    readonly slots: Map<EntityId, Set<string>>;
+    /** The entities the tick asked to have synced at once. */
+    readonly needingSync: readonly EntityId[];
 };
 
 /** An entity the replica holds, by its id, or one as it entered. */
@@ -221,6 +223,7 @@ export class EntityReplica {
         const memberships: MembershipChange[] = [];
         const fields = new Map<EntityId, Set<string>>();
         const slots = new Map<EntityId, Set<string>>();
+        const needingSync: EntityId[] = [];
         for (const entry of sealed.entries) {
             if (entry.kind === 'membership') {
                 this.entriesRead++;
@@ -239,6 +242,10 @@ export class EntityReplica {
                 }
                 fields.delete(entry.entity);
                 slots.delete(entry.entity);
+                continue;
+            }
+            if (entry.kind === 'occurrence') {
+                if (entry.occurrence === 'needs-sync') needingSync.push(entry.data.entity);
                 continue;
             }
             if (entry.kind !== 'field') continue;
@@ -262,7 +269,7 @@ export class EntityReplica {
             held.slots.set(key, entry.after);
             addTo(slots, entity, key);
         }
-        return { entered, left, memberships, fields, slots };
+        return { entered, left, memberships, fields, slots, needingSync };
     }
 
     /** One entity as the replica holds it, or undefined when it holds none by that id. */

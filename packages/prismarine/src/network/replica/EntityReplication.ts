@@ -303,12 +303,9 @@ export class EntityReplication {
             this.slots.delete(entity);
             this.unsentPoses.delete(entity);
         }
-        for (const entry of sealed.entries) {
-            if (entry.kind === 'occurrence' && entry.occurrence === 'needs-sync')
-                this.needingSync.add(entry.data.entity);
-        }
-        merge(this.fields, changes.fields);
-        merge(this.slots, changes.slots);
+        for (const entity of changes.needingSync) this.needingSync.add(entity);
+        this.fields = merged(this.fields, changes.fields);
+        this.slots = merged(this.slots, changes.slots);
         this.sights.clear();
     }
 
@@ -1090,12 +1087,15 @@ export class EntityReplication {
 
 const NONE: ReadonlySet<string> = new Set();
 
-const merge = (into: Map<EntityId, Set<string>>, from: ReadonlyMap<EntityId, ReadonlySet<string>>): void => {
-    for (const [entity, names] of from) {
-        const known = into.get(entity);
-        if (known === undefined) into.set(entity, new Set(names));
+/** The writes waiting for a flush with a later tick's added, which are taken over as they are when none wait. */
+const merged = (waiting: Map<EntityId, Set<string>>, later: Map<EntityId, Set<string>>): Map<EntityId, Set<string>> => {
+    if (waiting.size === 0) return later;
+    for (const [entity, names] of later) {
+        const known = waiting.get(entity);
+        if (known === undefined) waiting.set(entity, names);
         else for (const name of names) known.add(name);
     }
+    return waiting;
 };
 
 const some = (names: ReadonlySet<string>, test: (name: string) => boolean): boolean => {
