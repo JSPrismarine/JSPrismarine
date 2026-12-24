@@ -3,7 +3,7 @@ import { accepted } from '@jsprismarine/content';
 import { describe, expect, it } from 'vitest';
 
 import type { ComponentStateWrite } from './componentState';
-import { defineComponentState, isComponentStateRecord, stateField } from './componentState';
+import { ComponentStates, defineComponentState, isComponentStateRecord, stateField } from './componentState';
 import { observing, tickThenUndo } from './componentState.test.helper';
 import { createEntityComponentRegistry } from './components';
 import type { EntityInstance } from './entityInstance';
@@ -211,6 +211,70 @@ describe('ComponentStates', () => {
         entity.componentState.get(COUNTER);
 
         expect(() => entity.componentState.get(other)).toThrow('declares its component state twice');
+    });
+
+    it('checks a held state against its declaration once, however often it is read', () => {
+        let checks = 0;
+        const checked = defineComponentState('test:checked', {
+            count: (value: unknown): value is number => {
+                checks += 1;
+                return typeof value === 'number';
+            }
+        });
+        const states = new ComponentStates({ hasComponent: () => true, written: () => undefined });
+
+        states.set(checked, { count: 1 });
+        for (let read = 0; read < 5; read += 1) expect(states.get(checked)).toEqual({ count: 1 });
+        expect(checks).toBe(1);
+
+        states.write('test:checked', { count: 2 });
+        for (let read = 0; read < 5; read += 1) expect(states.get(checked)).toEqual({ count: 2 });
+        expect(checks).toBe(2);
+    });
+
+    it('checks a state a host wrote before the component declared it', () => {
+        const states = new ComponentStates({ hasComponent: () => true, written: () => undefined });
+        const mistaken = defineComponentState('test:mistaken', { count: stateField.number });
+        const declared = defineComponentState('test:declared', { count: stateField.number });
+
+        states.write('test:mistaken', { count: 'three' });
+        states.write('test:declared', { count: 3 });
+
+        expect(states.get(mistaken)).toBeUndefined();
+        expect(states.get(mistaken)).toBeUndefined();
+        expect(states.get(declared)).toEqual({ count: 3 });
+        states.set(mistaken, { count: 4 });
+        expect(states.get(mistaken)).toEqual({ count: 4 });
+    });
+
+    it('freezes a new state that takes parts over from the one before it', () => {
+        const states = new ComponentStates({ hasComponent: () => true, written: () => undefined });
+        states.write('test:parts', { kept: { list: ['a'] }, moved: { list: ['b'] } });
+        const before = Object.fromEntries(states.entries())['test:parts'];
+
+        states.write('test:parts', { kept: before!.kept!, renamed: before!.moved!, fresh: { list: ['c'] } });
+        const after = Object.fromEntries(states.entries())['test:parts'];
+
+        expect(after).toEqual({ kept: { list: ['a'] }, renamed: { list: ['b'] }, fresh: { list: ['c'] } });
+        expect(after!.kept).toBe(before!.kept);
+        const frozenDown = (value: unknown): boolean =>
+            typeof value !== 'object' ||
+            value === null ||
+            (Object.isFrozen(value) && Object.values(value).every(frozenDown));
+        expect(frozenDown(after)).toBe(true);
+    });
+
+    it('lists the held states in the order each was first written, a cleared one last once it is back', () => {
+        const states = new ComponentStates({ hasComponent: () => true, written: () => undefined });
+        for (const component of ['test:c', 'test:a', 'test:b']) states.write(component, { count: 1 });
+        states.write('test:c', { count: 2 });
+        const names = () => [...states.entries()].map(([component]) => component);
+
+        expect(names()).toEqual(['test:c', 'test:a', 'test:b']);
+        states.write('test:c', null);
+        expect(names()).toEqual(['test:a', 'test:b']);
+        states.write('test:c', { count: 3 });
+        expect(names()).toEqual(['test:a', 'test:b', 'test:c']);
     });
 });
 

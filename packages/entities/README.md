@@ -321,7 +321,7 @@ objects, with another entity named by its id. A JSON record writes `Infinity` an
 so the guards refuse them. A value is frozen when it is written, so a component writes a
 new record instead of editing the one it read.
 
-Every write goes through `ComponentStates.write`, which calls the environment's
+Every change, by `set`, `clear`, `write` or `restore`, calls the environment's
 `componentStateWritten(entity, { component, before, after })` hook. `null` means no state, so
 writing `before` back undoes a write exactly, and a write equal to the held value reports nothing.
 A component that leaves the active set loses its state through the same path. `snapshot()` gives
