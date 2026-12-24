@@ -78,8 +78,9 @@ export type StepTask<TChunk extends StagedChunk> = (region: StepRegion<TChunk>) 
 /**
  * The bodies, by status. This is the seam the server's generation code plugs into.
  *
- * A status with no entry passes its chunk through unchanged, which is what `initialize_light`,
- * `light` and `spawn` do today and what every status above `terrain` does until slice 7. A
- * pass-through still climbs the rung, so the accumulated radii and the retention stay Java's.
+ * A status with no entry passes its chunk through unchanged, so a run neither climbs that rung nor
+ * holds the neighbors it would cover. A chunk is at such a status once the last body below it has
+ * run, and a body that reads a neighbor at a status with no body at or below it is refused, since
+ * nothing produces one.
  */
 export type StepTasks<TChunk extends StagedChunk> = Partial<Readonly<Record<ChunkStatus, StepTask<TChunk>>>>;

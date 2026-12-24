@@ -17,7 +17,7 @@ import { ChunkgenErrors } from '@jsprismarine/errors/chunkgen';
  * flight. A caller that wants a chunk to stay resident past a run acquires its own reference.
  */
 export class ChunkHolderMap<TChunk extends StagedChunk> {
-    private readonly holders = new Map<string, ChunkHolder<TChunk>>();
+    private readonly holders = new Map<number, ChunkHolder<TChunk>>();
 
     /**
      * @param newChunk - Allocates the chunk a new holder starts from, called once per holder on
@@ -98,10 +98,14 @@ export class ChunkHolderMap<TChunk extends StagedChunk> {
     }
 }
 
+/** How far apart the keys of two neighbors along x are. */
+const KEY_STRIDE = 2 ** 26;
+
 /**
  * The map key for a chunk position.
  *
- * A string rather than a packed number because chunk coordinates run to about 1.9 million in each
- * direction and a 32-bit pair does not fit in a double without losing a bit.
+ * One number rather than a string of both, since a run looks its whole neighborhood up. The stride
+ * leaves z 26 bits and keeps every key an exact integer in a double, which covers chunks to 33
+ * million on each axis against a world border at 1.9 million.
  */
-const keyOf = (chunkX: number, chunkZ: number): string => `${chunkX},${chunkZ}`;
+const keyOf = (chunkX: number, chunkZ: number): number => chunkX * KEY_STRIDE + chunkZ;

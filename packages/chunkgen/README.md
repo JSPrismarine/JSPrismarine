@@ -101,7 +101,7 @@ awaits that same promise. That is what makes a (chunk, status) body run exactly 
 requests overlap. Java needs a compare-and-exchange on `startedWork` for it, because several pool
 threads reach `applyStep` at once; only the thread that owns the holder map touches a holder here,
 and a map insert cannot be interleaved. `startedWork` is kept anyway, because it is what catches a
-layer loop that skips a rung.
+layer loop that skips a rung it has a body for.
 
 `ChunkHolderMap` decides how long a holder lives, by reference count. A run acquires every chunk
 inside its radius before it runs a step and releases them all when it finishes, so nothing it
@@ -123,9 +123,11 @@ scheduler.layersFor('terrain'); // [['empty', 9], ['structure_starts', 9], ..., 
 const chunk = await scheduler.generate(0, 0, 'terrain');
 ```
 
-A status with no entry in `tasks` passes its chunk through, which is what every status above
-`terrain` does today. The bodies live in the server, because they need the noise, the biome source
-and the feature registries; the scheduler only knows how to order them and what each one may read.
+A status with no entry in `tasks` has nothing to run, so a run passes over it and holds only the
+chunks its bodies cover. The server gives bodies to `terrain`, `features` and `full`, and a `full`
+target then takes a 5 by 5 square rather than the 23 by 23 that `structure_starts` spans in the
+table. The bodies live in the server, because they need the noise, the biome source and the feature
+registries; the scheduler only knows how to order them and what each one may read.
 
 Two properties follow, and the tests count them rather than assert them in prose. Nine chunks asked
 for at once at a `full` target build terrain over the union of their windows, 49 bodies, where

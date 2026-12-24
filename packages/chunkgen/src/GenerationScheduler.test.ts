@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { ChunkHolder } from './ChunkHolder';
+import { ChunkHolder, ChunkNotReadyError } from './ChunkHolder';
 import { ChunkHolderMap } from './ChunkHolderMap';
 import type { ChunkStatus } from './ChunkStatus';
 import { CHUNK_STATUSES } from './ChunkStatus';
@@ -337,6 +337,108 @@ describe('what a retained reference prevents', () => {
         await slow;
 
         expect(holders.size).toBe(0);
+    });
+});
+
+describe('a status with no body', () => {
+    /** The three statuses the server gives bodies, each reading what its step declares. */
+    const sparse = (overrides: StepTasks<TestChunk> = {}): Harness => {
+        const log = new RunLog();
+        const holders = new ChunkHolderMap(newChunk);
+        const reading =
+            (status: ChunkStatus, neighbor: ChunkStatus): StepTask<TestChunk> =>
+            (region) => {
+                for (const [dx, dz] of NEIGHBOR_OFFSETS) region.neighbor(dx, dz, neighbor);
+                log.record(status, region.chunkX, region.chunkZ);
+                return region.center;
+            };
+        const tasks: StepTasks<TestChunk> = {
+            terrain: (region) => {
+                log.record('terrain', region.chunkX, region.chunkZ);
+                return region.center;
+            },
+            features: reading('features', 'terrain'),
+            full: reading('full', 'features'),
+            ...overrides
+        };
+        return { scheduler: new GenerationScheduler({ holders, tasks }), holders, log };
+    };
+
+    it('runs the bodies over the squares the step table gives them, and holds no chunk beyond', async () => {
+        let held = 0;
+        const { scheduler, holders, log } = sparse({
+            full: (region) => {
+                held = holders.size;
+                return region.center;
+            }
+        });
+
+        const chunk = await scheduler.generate(4, -7, 'full');
+
+        expect(chunk.status).toBe('full');
+        expect(log.positionsAt('terrain')).toEqual(sortedPositions(square(2, -9, 5)));
+        expect(log.positionsAt('features')).toEqual(sortedPositions(square(3, -8, 3)));
+        // Java's square for a `full` target is 23 by 23, out to where `structure_starts` has to run.
+        expect(held).toBe(25);
+        expect(holders.size).toBe(0);
+    });
+
+    it('waits for the last body below it, across the statuses in between', async () => {
+        const order: string[] = [];
+        const { scheduler } = sparse({
+            terrain: async (region) => {
+                await Promise.resolve();
+                order.push(`terrain ${region.chunkX},${region.chunkZ}`);
+                return region.center;
+            },
+            features: (region) => {
+                order.push(`features ${region.chunkX},${region.chunkZ}`);
+                return region.center;
+            }
+        });
+
+        await scheduler.generate(0, 0, 'features');
+
+        expect(order.at(-1)).toBe('features 0,0');
+        expect(order).toHaveLength(10);
+    });
+
+    it('still ends a chunk at a target that has no body', async () => {
+        const { scheduler, log } = sparse();
+
+        const chunk = await scheduler.generate(0, 0, 'spawn');
+
+        expect(chunk.status).toBe('spawn');
+        expect(log.runsAt('features')).toBe(9);
+        expect((await scheduler.generate(0, 0, 'empty')).status).toBe('empty');
+    });
+
+    it('shares a run that is already past the target', async () => {
+        const { scheduler, holders, log } = sparse();
+        holders.acquire(0, 0);
+
+        const [, lit] = await Promise.all([scheduler.generate(0, 0, 'full'), scheduler.generate(0, 0, 'light')]);
+
+        // The run to `full` had passed over `light` when the second one asked, so both end there.
+        expect(lit.status).toBe('full');
+        expect(log.repeated()).toEqual([]);
+    });
+
+    it('lets a body read a neighbor there once the last body below has run on it', async () => {
+        const { scheduler } = sparse({
+            light: (region) => {
+                expect(region.neighbor(1, 0, 'initialize_light').status).toBe('features');
+                return region.center;
+            }
+        });
+
+        await expect(scheduler.generate(0, 0, 'light')).resolves.toBeDefined();
+    });
+
+    it('refuses a read of a neighbor at a status nothing produces', async () => {
+        const { scheduler } = sparse({ terrain: (region) => region.neighbor(1, 0, 'biomes') });
+
+        await expect(scheduler.generate(0, 0, 'terrain')).rejects.toThrow(ChunkNotReadyError);
     });
 });
 
