@@ -80,6 +80,9 @@ const ALL_DIRECTIONS = 6;
 const OFFSET_X = Int8Array.of(-1, 1, 0, 0, 0, 0);
 const OFFSET_Z = Int8Array.of(0, 0, -1, 1, 0, 0);
 const OFFSET_Y = Int8Array.of(0, 0, 0, 0, -1, 1);
+/** Whether the engine holds a column and the ones north and south of it. */
+const holdsRow = (column: LightColumn | undefined): boolean =>
+    column !== undefined && column.beside[2] !== undefined && column.beside[3] !== undefined;
 /** A bit for each direction, as {@link LightSection.darkerAround} answers. */
 const EVERY_DIRECTION = (1 << ALL_DIRECTIONS) - 1;
 
@@ -165,6 +168,12 @@ export class LightEngine {
     /** Whether this engine currently holds lighting for a chunk column. */
     public hasChunk(chunkX: number, chunkZ: number): boolean {
         return this.columns.has(columnKeyOf(chunkX, chunkZ));
+    }
+
+    /** Whether this engine currently holds lighting for a chunk column and the eight around it. */
+    public hasChunksAround(chunkX: number, chunkZ: number): boolean {
+        const column = this.columnAt(chunkX * CHUNK_SIZE, chunkZ * CHUNK_SIZE);
+        return holdsRow(column) && holdsRow(column?.beside[0]) && holdsRow(column?.beside[1]);
     }
 
     /** The work the engine still has to do. {@link LightEngine.flush} returns the same numbers. */

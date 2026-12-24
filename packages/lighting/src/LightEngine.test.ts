@@ -453,6 +453,23 @@ describe('LightEngine section hints', () => {
 });
 
 describe('LightEngine column lookups', () => {
+    it('tells whether it holds a chunk and each of the eight around it', () => {
+        const engine = new LightEngine(skyWorld());
+        const nine = [-1, 0, 1].flatMap((chunkX) => [-1, 0, 1].map((chunkZ) => [chunkX, chunkZ] as const));
+        expect(engine.hasChunksAround(0, 0)).toBe(false);
+        for (const [chunkX, chunkZ] of nine) engine.onChunkLoaded(chunkX, chunkZ);
+
+        for (const [chunkX, chunkZ] of nine) {
+            expect(engine.hasChunksAround(0, 0)).toBe(true);
+            engine.onChunkUnloaded(chunkX, chunkZ);
+            expect(engine.hasChunksAround(0, 0)).toBe(false);
+            engine.onChunkLoaded(chunkX, chunkZ);
+        }
+
+        expect(engine.hasChunksAround(0, 0)).toBe(true);
+        expect(engine.hasChunksAround(1, 0)).toBe(false);
+    });
+
     it('looks a column up again only when a flood crosses into another chunk', () => {
         const view = skyWorld();
         for (let x = 0; x <= 15; x++) {
