@@ -1,5 +1,6 @@
 import type { Registry } from '@jsprismarine/content';
 import type { EntityType } from '@jsprismarine/entities';
+import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 import type { Logger } from '@jsprismarine/logger';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -8,6 +9,7 @@ import type { EntityRuntime } from '../../entity/data/EntityRuntime';
 import type { LiveEntityRuntime } from '../../entity/data/live';
 import type { ServerContent, ServerContentEntities } from '../../content/ServerContent';
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
+import { BlockStateSchema, BlockStateSchemas } from '../../block/state/BlockStateSchema';
 import type Server from '../../Server';
 import { stub } from '../../testing/stub.test.helper';
 import BlockUpdateScheduler from '../BlockUpdateScheduler';
@@ -277,6 +279,31 @@ describe('falling blocks', () => {
         await settle(world, physics);
 
         expect(world.nameAt(7, GROUND + 2, 7)).toBe('minecraft:stone');
+    });
+
+    it('asks about a block once, and again after the block catalog changes', () => {
+        try {
+            BlockStateSchemas.register(new BlockStateSchema('test:pebble', {}));
+            world.place(7, GROUND + 1, 7, 'test:pebble');
+            world.place(9, GROUND + 1, 9, 'test:pebble');
+            const chunk = world.getLoadedChunk(0, 0)!;
+            let named = 0;
+            const getBlock = chunk.getBlock.bind(chunk);
+            chunk.getBlock = (...at) => {
+                named += 1;
+                return getBlock(...at);
+            };
+
+            physics.update(7, GROUND + 1, 7, 1);
+            physics.update(9, GROUND + 1, 9, 1);
+            expect(named).toBe(1);
+
+            // The runtime id stands for no block any more, which only a new look can tell.
+            BlockStateSchemas.reset();
+            expect(() => physics.update(9, GROUND + 1, 9, 2)).toThrow(PrismarineWorldErrors.UnknownRuntimeId);
+        } finally {
+            BlockStateSchemas.reset();
+        }
     });
 });
 

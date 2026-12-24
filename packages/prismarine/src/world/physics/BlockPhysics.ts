@@ -1,6 +1,15 @@
+import { BlockStateSchemas } from '../../block/state/BlockStateSchema';
 import { destroyBlock } from '../blockDestroy';
 import type { World } from '../World';
 import { falls, fallsThrough, needsSupport } from './BlockRules';
+
+/** What the rules say about one block. */
+interface BlockFacts {
+    readonly name: string;
+    readonly needsSupport: boolean;
+    readonly falls: boolean;
+    readonly fallsThrough: boolean;
+}
 
 /**
  * What a block does when the world around it changes.
@@ -22,6 +31,15 @@ import { falls, fallsThrough, needsSupport } from './BlockRules';
  */
 
 export class BlockPhysics {
+    /**
+     * The facts of each block met, by runtime id. A write queues seven positions, nearly all of
+     * them hold a block no rule moves, and the rules ask by name.
+     */
+    private readonly facts = new Map<number, BlockFacts>();
+
+    /** The revision of the block catalog {@link facts} was read from; it names the runtime ids. */
+    private factsRevision: number | undefined;
+
     public constructor(private readonly world: World) {}
 
     /**
@@ -32,23 +50,41 @@ export class BlockPhysics {
      * @param {number} now - The current tick, for scheduling anything that follows.
      */
     public update(x: number, y: number, z: number, now: number): void {
-        const name = this.nameAt(x, y, z);
-        if (name === null) return;
+        const block = this.factsAt(x, y, z);
+        if (block === null) return;
 
-        if (needsSupport(name) && !this.isSupported(x, y, z)) {
+        if (block.needsSupport && !this.isSupported(x, y, z)) {
             this.breakUnsupported(x, y, z, now);
             return;
         }
 
-        if (falls(name) && this.canFallInto(x, y - 1, z)) this.fall(name, x, y, z, now);
+        if (block.falls && this.canFallInto(x, y - 1, z)) this.fall(block.name, x, y, z, now);
     }
 
-    /** The block's state name, or null where nothing is loaded. */
-    private nameAt(x: number, y: number, z: number): string | null {
+    /** What the rules say about the block at a position, or null where nothing is loaded. */
+    private factsAt(x: number, y: number, z: number): BlockFacts | null {
         const chunk = this.world.getLoadedChunk(x >> 4, z >> 4);
         if (!chunk || y < chunk.getMinY() || y > chunk.getMaxY()) return null;
 
-        return chunk.getBlock(x & 0xf, y, z & 0xf).name;
+        const catalogRevision = BlockStateSchemas.getRevision();
+        if (catalogRevision !== this.factsRevision) {
+            this.facts.clear();
+            this.factsRevision = catalogRevision;
+        }
+
+        const runtimeId = chunk.getBlockRuntimeId(x & 0xf, y, z & 0xf);
+        let facts = this.facts.get(runtimeId);
+        if (facts === undefined) {
+            const { name } = chunk.getBlock(x & 0xf, y, z & 0xf);
+            facts = {
+                name,
+                needsSupport: needsSupport(name),
+                falls: falls(name),
+                fallsThrough: fallsThrough(name)
+            };
+            this.facts.set(runtimeId, facts);
+        }
+        return facts;
     }
 
     /**
@@ -59,21 +95,18 @@ export class BlockPhysics {
      * moment the farm was generated, and "something solid" is the part that matters here.
      */
     private isSupported(x: number, y: number, z: number): boolean {
-        const below = this.nameAt(x, y - 1, z);
+        const below = this.factsAt(x, y - 1, z);
 
         // Unloaded ground is assumed to be holding it up. Refusing to guess is what stops a
         // plant at the edge of the loaded world from breaking for want of a chunk.
         if (below === null) return true;
 
-        return !fallsThrough(below);
+        return !below.fallsThrough;
     }
 
     /** Whether a falling block can move into this position. */
     private canFallInto(x: number, y: number, z: number): boolean {
-        const name = this.nameAt(x, y, z);
-        if (name === null) return false;
-
-        return fallsThrough(name);
+        return this.factsAt(x, y, z)?.fallsThrough ?? false;
     }
 
     /**

@@ -1,5 +1,5 @@
-import { blockPositionKey, coordinatePairKey } from './positionKeys';
-import type { BlockPositionKey, CoordinatePairKey } from './positionKeys';
+import { coordinatePairKey } from './positionKeys';
+import type { CoordinatePairKey } from './positionKeys';
 
 /**
  * Positions whose block should be given a chance to react, and when.
@@ -29,17 +29,40 @@ import type { BlockPositionKey, CoordinatePairKey } from './positionKeys';
  */
 export const BLOCK_UPDATE_BUDGET_PER_TICK = 4096;
 
-interface PendingUpdate {
-    readonly at: number;
-    readonly update: BlockUpdate;
-}
-
 /** Integer world coordinates queued for a block-physics check. */
 export interface BlockUpdate {
     x: number;
     y: number;
     z: number;
 }
+
+/** A position that waits, linked to the ones queued before and after it. */
+class PendingUpdate {
+    public dueTick = 0;
+    public previous: PendingUpdate | undefined;
+    public next: PendingUpdate | undefined;
+
+    public constructor(
+        public readonly x: number,
+        public readonly y: number,
+        public readonly z: number,
+        public readonly chunk: PendingChunk
+    ) {}
+}
+
+/** The positions waiting in one chunk. */
+class PendingChunk {
+    /** By {@link cellOf}. */
+    public readonly updates = new Map<number, PendingUpdate>();
+
+    public constructor(
+        public readonly x: number,
+        public readonly z: number
+    ) {}
+}
+
+/** A block position as one number no other position of its chunk has. */
+const cellOf = (x: number, y: number, z: number): number => (y * 16 + (z & 15)) * 16 + (x & 15);
 
 /**
  * Hears one change to the queue: a position queued, moved to an earlier tick or taken off. The
@@ -62,19 +85,24 @@ export type BlockUpdateObserver = (
  */
 export class BlockUpdateScheduler {
     /**
-     * Pending updates, keyed by position so duplicate schedules update their due time in place.
+     * The chunks with a position waiting, by {@link coordinatePairKey}.
      *
-     * The value is the tick it comes due. Re-queuing a position that is already waiting keeps the
-     * *earlier* of the two times: a block asked to look at itself now and also in five ticks should
-     * look now, and looking twice would be wasted work.
+     * A position waits once. Re-queuing one that is already waiting keeps the *earlier* of the two
+     * times: a block asked to look at itself now and also in five ticks should look now, and
+     * looking twice would be wasted work.
      */
-    private readonly pending = new Map<BlockPositionKey, PendingUpdate>();
+    private readonly chunks = new Map<CoordinatePairKey, PendingChunk>();
+
+    /** The chunk of the last position asked about. The seven a change queues are mostly in one. */
+    private lastChunk: PendingChunk | undefined;
+
+    /** The waiting positions in the order they are processed in, which is the order they were queued in. */
+    private first: PendingUpdate | undefined;
+    private last: PendingUpdate | undefined;
+    private waiting = 0;
 
     /** Earliest due tick, allowing an all-future queue to return without scanning. */
     private earliestDue = Number.POSITIVE_INFINITY;
-
-    /** How many pending positions each chunk holds, by {@link coordinatePairKey}. */
-    private readonly pendingByChunk = new Map<CoordinatePairKey, number>();
 
     /**
      * Hears each change in the order it happens. The world sets it to its change log;
@@ -92,18 +120,13 @@ export class BlockUpdateScheduler {
      * that caused it would recurse through the whole cascade in one call.
      */
     public schedule(x: number, y: number, z: number, now: number, delay = 1): void {
-        const key = blockPositionKey(x, y, z);
-        const at = now + Math.max(1, delay);
+        const dueTick = now + Math.max(1, delay);
+        const waiting = this.find(x, y, z);
+        if (waiting !== undefined && waiting.dueTick <= dueTick) return;
 
-        const existing = this.pending.get(key);
-        if (existing && existing.at <= at) return;
-
-        this.pending.set(key, { at, update: { x, y, z } });
-        if (existing === undefined) this.count(x, z, 1);
-        this.observer?.(x, y, z, existing?.at ?? null, at);
-
-        if (Number.isNaN(at)) this.earliestDue = Number.NEGATIVE_INFINITY;
-        else if (at < this.earliestDue) this.earliestDue = at;
+        const before = waiting?.dueTick ?? null;
+        this.put(waiting ?? this.append(x, y, z), dueTick);
+        this.observer?.(x, y, z, before, dueTick);
     }
 
     /**
@@ -129,20 +152,14 @@ export class BlockUpdateScheduler {
      * processing order, and a new one goes last, as a schedule does.
      */
     public restore(x: number, y: number, z: number, dueTick: number | null): void {
-        const key = blockPositionKey(x, y, z);
-        const existed = this.pending.has(key);
-        if (dueTick === null) {
-            if (this.pending.delete(key)) this.count(x, z, -1);
-        } else {
-            this.pending.set(key, { at: dueTick, update: { x, y, z } });
-            if (!existed) this.count(x, z, 1);
-        }
-        this.recomputeEarliestDue();
+        const waiting = this.find(x, y, z);
+        if (dueTick !== null) this.put(waiting ?? this.append(x, y, z), dueTick);
+        else if (waiting !== undefined) this.remove(waiting);
     }
 
     /** How many positions are waiting. */
     public size(): number {
-        return this.pending.size;
+        return this.waiting;
     }
 
     /**
@@ -151,25 +168,25 @@ export class BlockUpdateScheduler {
      * @param {number} chunkZ - The chunk's z, in chunks.
      */
     public hasPendingInChunk(chunkX: number, chunkZ: number): boolean {
-        return (this.pendingByChunk.get(coordinatePairKey(chunkX, chunkZ)) ?? 0) > 0;
+        return this.chunks.has(coordinatePairKey(chunkX, chunkZ));
     }
 
     /**
      * Copies pending positions and due ticks in their processing order.
      *
-     * Map insertion order is meaningful: when the per-tick budget leaves work queued, the next
-     * positions processed depend on this order.
+     * The order is meaningful: when the per-tick budget leaves work queued, the next positions
+     * processed depend on it.
      */
     public snapshot(): readonly { readonly dueTick: number; readonly position: BlockUpdate }[] {
-        return [...this.pending.values()].map(({ at, update }) => ({ dueTick: at, position: { ...update } }));
+        const queued: { readonly dueTick: number; readonly position: BlockUpdate }[] = [];
+        for (let update = this.first; update !== undefined; update = update.next)
+            queued.push({ dueTick: update.dueTick, position: { x: update.x, y: update.y, z: update.z } });
+        return queued;
     }
 
     /** Takes every position off the queue, reporting each. */
     public clear(): void {
-        for (const { at, update } of this.pending.values()) this.observer?.(update.x, update.y, update.z, at, null);
-        this.pending.clear();
-        this.pendingByChunk.clear();
-        this.earliestDue = Number.POSITIVE_INFINITY;
+        for (let update = this.first; update !== undefined; update = update.next) this.takeOff(update);
     }
 
     /**
@@ -178,52 +195,88 @@ export class BlockUpdateScheduler {
      * @returns {BlockUpdate[]} At most {@link BLOCK_UPDATE_BUDGET_PER_TICK} of them; the rest stay queued.
      */
     public due(now: number): BlockUpdate[] {
-        if (this.pending.size === 0 || this.earliestDue > now) return [];
-
         const ready: BlockUpdate[] = [];
-        let reachedBudget = false;
+        if (this.earliestDue > now) return ready;
 
-        for (const [key, entry] of this.pending) {
-            if (entry.at > now) continue;
-
-            ready.push(entry.update);
-            this.pending.delete(key);
-            this.count(entry.update.x, entry.update.z, -1);
-            this.observer?.(entry.update.x, entry.update.y, entry.update.z, entry.at, null);
-
-            if (ready.length >= BLOCK_UPDATE_BUDGET_PER_TICK) {
-                reachedBudget = true;
-                break;
+        let update = this.first;
+        this.earliestDue = Number.POSITIVE_INFINITY;
+        while (update !== undefined && ready.length < BLOCK_UPDATE_BUDGET_PER_TICK) {
+            if (update.dueTick > now) this.comesDue(update.dueTick);
+            else {
+                ready.push({ x: update.x, y: update.y, z: update.z });
+                this.takeOff(update);
             }
+            update = update.next;
         }
-
-        if (reachedBudget) this.earliestDue = now;
-        else if (this.earliestDue <= now) this.recomputeEarliestDue();
-        if (this.pending.size === 0) {
-            this.earliestDue = Number.POSITIVE_INFINITY;
-        }
-
+        // The ones the budget left are looked at on the next tick.
+        if (update !== undefined) this.comesDue(now);
         return ready;
     }
 
-    /** Moves a chunk's pending count by one position at block x and z. */
-    private count(x: number, z: number, by: number): void {
-        const key = coordinatePairKey(x >> 4, z >> 4);
-        const next = (this.pendingByChunk.get(key) ?? 0) + by;
-        if (next <= 0) this.pendingByChunk.delete(key);
-        else this.pendingByChunk.set(key, next);
+    /** The update waiting at a position, or undefined when there is none. */
+    private find(x: number, y: number, z: number): PendingUpdate | undefined {
+        return this.chunkOf(x, z)?.updates.get(cellOf(x, y, z));
     }
 
-    /** Re-scans only after the current earliest due tick has left the queue. */
-    private recomputeEarliestDue(): void {
-        this.earliestDue = Number.POSITIVE_INFINITY;
-        for (const { at } of this.pending.values()) {
-            if (Number.isNaN(at)) {
-                this.earliestDue = Number.NEGATIVE_INFINITY;
-                return;
-            }
-            if (at < this.earliestDue) this.earliestDue = at;
+    /** What the chunk of block x and z has waiting, or undefined when it has nothing. */
+    private chunkOf(x: number, z: number): PendingChunk | undefined {
+        const chunkX = x >> 4;
+        const chunkZ = z >> 4;
+        if (this.lastChunk?.x === chunkX && this.lastChunk.z === chunkZ) return this.lastChunk;
+        const chunk = this.chunks.get(coordinatePairKey(chunkX, chunkZ));
+        if (chunk !== undefined) this.lastChunk = chunk;
+        return chunk;
+    }
+
+    /** Queues a position no update waits at, behind every other. */
+    private append(x: number, y: number, z: number): PendingUpdate {
+        let chunk = this.chunkOf(x, z);
+        if (chunk === undefined) {
+            chunk = new PendingChunk(x >> 4, z >> 4);
+            this.chunks.set(coordinatePairKey(chunk.x, chunk.z), chunk);
+            this.lastChunk = chunk;
         }
+        const update = new PendingUpdate(x, y, z, chunk);
+        chunk.updates.set(cellOf(x, y, z), update);
+        update.previous = this.last;
+        if (this.last === undefined) this.first = update;
+        else this.last.next = update;
+        this.last = update;
+        this.waiting += 1;
+        return update;
+    }
+
+    /** Sets the tick a position comes due on. */
+    private put(update: PendingUpdate, dueTick: number): void {
+        update.dueTick = dueTick;
+        this.comesDue(dueTick);
+    }
+
+    /** Takes a position off the queue. It still leads to the one behind it, for the walk that took it off. */
+    private remove(update: PendingUpdate): void {
+        const { chunk, previous, next } = update;
+        chunk.updates.delete(cellOf(update.x, update.y, update.z));
+        if (chunk.updates.size === 0) {
+            this.chunks.delete(coordinatePairKey(chunk.x, chunk.z));
+            if (this.lastChunk === chunk) this.lastChunk = undefined;
+        }
+        if (previous === undefined) this.first = next;
+        else previous.next = next;
+        if (next === undefined) this.last = previous;
+        else next.previous = previous;
+        this.waiting -= 1;
+    }
+
+    /** Takes a position off the queue and reports it. */
+    private takeOff(update: PendingUpdate): void {
+        this.remove(update);
+        this.observer?.(update.x, update.y, update.z, update.dueTick, null);
+    }
+
+    /** Notes that a position comes due on a tick; see {@link earliestDue}. */
+    private comesDue(dueTick: number): void {
+        if (Number.isNaN(dueTick)) this.earliestDue = Number.NEGATIVE_INFINITY;
+        else if (dueTick < this.earliestDue) this.earliestDue = dueTick;
     }
 }
 
