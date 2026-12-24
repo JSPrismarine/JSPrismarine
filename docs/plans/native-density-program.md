@@ -28,7 +28,7 @@ Both interpreters reproduce the closures' arithmetic step by step: each `f32()` 
 
 ## What stays in TypeScript, and how it crosses
 
-- **Hooks.** `beardifier`, `blend_alpha`, `blend_offset` and `blend_density` read structure and world-blender state that lives in TypeScript. They are neutral in most chunks. A cell where a hook is set runs on the TypeScript interpreter, and a counter records how often that happens.
+- **Hooks.** `beardifier`, `blend_alpha`, `blend_offset` and `blend_density` read structure and world-blender state that lives in TypeScript. They are neutral in most chunks. A cell where a hook is set runs on the TypeScript interpreter, and a counter records how often that happens. Step 8 takes the beardifier off this list.
 
 ## Order of landing
 
@@ -55,6 +55,9 @@ Each step is its own pull request, proven by the bit comparison against the clos
 7. **Done: the surface pass in C.** `SurfaceSystem` hands a chunk's columns to the native surface program in one call: the walk with its stone depth and water counters, the material rule program's ops and conditions, the jittered biome lookup over the chunk's cells, which TypeScript resolves once up to the highest column, and the ore veins over their point programs, with each cell's barren verdict from the TypeScript bound. A block that reaches `temperature`, a noise that runs in TypeScript or `bandlands` comes back with its counters for the interpreter; badlands pillars and frozen ocean icebergs stay in TypeScript, before and after the call.
    - Bits: every dimension's vector chunk and every synthetic condition rule match Java's columns through the native pass.
    - Counts: per run of 64 chunks, TypeScript rule runs fall from 11,051,652 to 6, and every terrain tile's surface runs in C; climate searches stay at 1,779 a tile.
+8. **Done: the beard as a chunk volume.** Vanilla's `final_density` adds the beardifier last, to a tree that never reads it. `createBeardifier` adds up each structure piece's and junction's contributions over the chunk before the walk, from a table for each kind of piece, and `CellProgram` adds that volume to a cell the native fill computed without the beardifier. The native aquifer runs in those cells too, since none of its six programs reaches the beardifier.
+   - Bits: the volume matches Java's per-block sum over the pieces and junctions for layouts of every adaptation, and the walk builds the same blocks from the volume as from the per-block sampler.
+   - Counts: over the 81 terrain tiles around a plains village (seed 1234), 34,224 of the 45,519 cells the walk filled called the beardifier for each block. The walk now fills 25,344, none with such a call, because a cell above or below every piece's reach can be proven empty again.
 
 ## Risks
 

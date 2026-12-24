@@ -1,6 +1,8 @@
 import type { CellProgram } from '../density/cellProgram';
 import type { DensitySampler } from '../density/compile';
 import type { DensityFunctionNode } from '../density/DensityFunction';
+import type { PointProgramHooks } from '../density/pointProgram';
+import { setsReachedHook } from '../density/pointProgram';
 import type { SampleContext } from '../density/SampleContext';
 import type { RandomState } from '../RandomState';
 import type { Aquifer, AquiferVolume } from './Aquifer';
@@ -133,6 +135,8 @@ export class ChunkSampler {
     private readonly customFluidPicker: boolean;
     /** The aquifer in the native library, null where it cannot run there, undefined until asked. */
     private nativeAquiferState: NativeAquifer | null | undefined;
+    /** The structure and blending hooks each of the native aquifer's programs reaches. */
+    private nativeAquiferHooks: readonly PointProgramHooks[] = [];
     /** The cell bounds and strides {@link NativeAquifer.fill} reads. */
     private readonly cellBounds = new Int32Array(8);
     /** The fluid codes {@link NativeAquifer.fill} writes, one per block of a cell. */
@@ -140,7 +144,7 @@ export class ChunkSampler {
     /** The block each {@link NativeFluid} code but `none` stands for. */
     private readonly fluidNames: readonly string[];
     private nativeAquiferCells = 0;
-    /** Cells of a chunk with a beardifier that lay beyond every piece's reach. */
+    /** Cells of a chunk with a beardifier that got 0 from it at every block. */
     private beardlessCells = 0;
     /** The {@link CellFluids} handed to a bulk visitor, rewritten for each cell. */
     private cellFluids:
@@ -354,30 +358,25 @@ export class ChunkSampler {
         const firstZ = Math.max(volume.minBlockZ, originZ * this.cellSizeXz);
         const lastZ = Math.min(volume.maxBlockZ, originZ * this.cellSizeXz + this.cellSizeXz - 1);
 
-        // A cell no structure piece reaches gets exactly 0 from the beardifier, so it is walked
-        // as if the chunk had none, which keeps it on the native fill and the proven-cell skip.
-        // Only the cells inside some piece's reach pay for the beardifier's TypeScript path.
-        const context = this.context;
-        const beardifier = context.beardifier;
-        if (beardifier !== undefined && context.beardifierReaches?.(firstX, lastX, firstZ, lastZ) === false) {
-            context.beardifier = undefined;
-            this.beardlessCells++;
-            try {
-                this.walkCell(firstX, lastX, firstY, lastY, firstZ, lastZ, visit, visitCell);
-            } finally {
-                context.beardifier = beardifier;
-            }
-            return;
-        }
-        this.walkCell(firstX, lastX, firstY, lastY, firstZ, lastZ, visit, visitCell);
+        const { beardifier, beardifierVolume } = this.context;
+        const beardless =
+            beardifier === undefined ||
+            beardifierVolume?.isZeroIn(firstX, lastX, firstY, lastY, firstZ, lastZ) === true;
+        if (beardifier !== undefined && beardless) this.beardlessCells++;
+        this.walkCell(firstX, lastX, firstY, lastY, firstZ, lastZ, beardless, visit, visitCell);
     }
 
-    /** How many cells of a chunk with a beardifier were walked without it, being out of its reach. */
+    /** How many cells of a chunk with a beardifier got 0 from it at every block. */
     public get beardlessCellCount(): number {
         return this.beardlessCells;
     }
 
-    /** {@link ChunkSampler.forEachCellBlock} for one cell's block range. */
+    /**
+     * {@link ChunkSampler.forEachCellBlock} for one cell's block range.
+     *
+     * @param beardless - Whether the beardifier adds 0 to the final density of every block of the
+     *   cell. It stays in the context, since a function can also sample it outside the cell.
+     */
     private walkCell(
         firstX: number,
         lastX: number,
@@ -385,13 +384,14 @@ export class ChunkSampler {
         lastY: number,
         firstZ: number,
         lastZ: number,
+        beardless: boolean,
         visit: (x: number, y: number, z: number, state: string, scheduleFluidUpdate: boolean) => void,
         visitCell: ((cell: CellFluids) => void) | undefined
     ): void {
         const aquifer = this.aquifer;
         if (
             this.skipProvenCells &&
-            this.context.beardifier === undefined &&
+            beardless &&
             this.isGlobalFluidOnlyCell(aquifer, firstY) &&
             this.interpolatedCellMaximum(firstX, lastX, firstY, lastY, firstZ, lastZ) <= 0
         ) {
@@ -526,18 +526,10 @@ export class ChunkSampler {
         visit: (x: number, y: number, z: number, state: string, scheduleFluidUpdate: boolean) => void,
         visitCell: ((cell: CellFluids) => void) | undefined
     ): boolean {
-        // Its programs answer structure and blending hooks neutrally, which a set hook would not.
-        const context = this.context;
-        if (
-            context.beardifier !== undefined ||
-            context.blendAlpha !== undefined ||
-            context.blendOffset !== undefined ||
-            context.blendDensity !== undefined
-        ) {
-            return false;
-        }
         const aquifer = this.nativeAquifer();
         if (aquifer === null) return false;
+        // Its programs answer structure and blending hooks neutrally, which a set hook would not.
+        if (this.nativeAquiferHooks.some((hooks) => setsReachedHook(hooks, this.context))) return false;
         const bounds = this.cellBounds;
         bounds[0] = firstX;
         bounds[1] = firstY;
@@ -664,6 +656,14 @@ export class ChunkSampler {
         ) {
             return undefined;
         }
+        this.nativeAquiferHooks = [
+            config.barrierNoise,
+            config.fluidLevelFloodednessNoise,
+            config.fluidLevelSpreadNoise,
+            config.lavaNoise,
+            config.exclusion,
+            config.surfaceLevel
+        ].flatMap((node) => randomState.nativeHooks(node) ?? []);
         const fluid = randomState.settings.defaultFluid;
         const volume = this.volume;
         return library.createAquifer({

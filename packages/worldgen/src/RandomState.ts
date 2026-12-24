@@ -8,6 +8,7 @@ import type {
 import type { CellProgram } from './density/cellProgram';
 import { DensityFunctionCompiler } from './density/compile';
 import type { DensityFunctionNode } from './density/DensityFunction';
+import type { PointProgramHooks } from './density/pointProgram';
 import { SampleContext } from './density/SampleContext';
 import { BLENDED_NOISE_SEED } from './noise/BlendedNoise';
 import type { Noise } from './noise/GradientNoise';
@@ -157,11 +158,19 @@ export class RandomState {
      * A tree's program in the native library, for native code that runs it without TypeScript; or
      * undefined when the library does not load here or the tree has a node it has no operation for.
      * The program answers structure and blending hooks neutrally, so run it only where the context
-     * sets none.
+     * sets none of {@link RandomState.nativeHooks}.
      */
     public nativeProgram(node: DensityFunctionNode): NativeDensityProgram | undefined {
         const evaluate = this.compiler.nativeSampler(node);
         return evaluate === undefined ? undefined : this.nativeProgramsByEvaluator.get(evaluate);
+    }
+
+    /**
+     * The structure and blending hooks a tree reaches, which {@link RandomState.nativeProgram}
+     * answers neutrally, or undefined where the tree has no native program.
+     */
+    public nativeHooks(node: DensityFunctionNode): PointProgramHooks | undefined {
+        return this.compiler.nativeHooks(node);
     }
 
     /** The native library this state's programs live in, or undefined when it does not load here. */

@@ -5,6 +5,7 @@ import type { BlendedNoiseMultipliers } from '../noise/BlendedNoise';
 import type { Noise } from '../noise/GradientNoise';
 import { NativeStackNoise } from '../noise/nativeNoise';
 import type { DensityFunctionNode, SplineNode } from './DensityFunction';
+import type { SampleContext } from './SampleContext';
 
 /**
  * The operations of a point program, which `native/src/density.c` in `@jsprismarine/native-worldgen`
@@ -109,6 +110,16 @@ export interface PointProgramHooks {
      */
     readonly interpolated: boolean;
 }
+
+/**
+ * Whether a context sets a structure or blending hook a tree reaches, which the tree's program
+ * would answer neutrally. A hook the tree never reaches does not change its value.
+ */
+export const setsReachedHook = (hooks: PointProgramHooks, context: SampleContext): boolean =>
+    (hooks.beardifier && context.beardifier !== undefined) ||
+    (hooks.blendAlpha && context.blendAlpha !== undefined) ||
+    (hooks.blendOffset && context.blendOffset !== undefined) ||
+    (hooks.blendDensity && context.blendDensity !== undefined);
 
 /** A tree laid out as point program records, for `NativeWorldgen.createProgram`. */
 export interface PointProgram {
