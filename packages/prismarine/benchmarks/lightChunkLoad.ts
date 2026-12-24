@@ -21,6 +21,8 @@ const AIR: SystemBlock = { name: 'minecraft:air', states: {} };
 const STONE: SystemBlock = { name: 'minecraft:stone', states: {} };
 const STONE_RUNTIME_ID = BlockRuntimeIds.getByName('minecraft:stone');
 
+const inLightRing = (x: number, z: number): boolean => Math.abs(x) <= LIGHT_RADIUS && Math.abs(z) <= LIGHT_RADIUS;
+
 const measure = (deferred: boolean, paletteHints: boolean) => {
     let blockReads = 0;
     let paletteScans = 0;
@@ -43,12 +45,9 @@ const measure = (deferred: boolean, paletteHints: boolean) => {
             })
         }),
         ...(deferred && {
-            shouldInitializeLight: (x, z) => Math.abs(x) <= LIGHT_RADIUS && Math.abs(z) <= LIGHT_RADIUS,
-            lightChunks: function* () {
-                for (const { x, z } of coordinates) {
-                    if (Math.abs(x) <= LIGHT_RADIUS && Math.abs(z) <= LIGHT_RADIUS) yield { x, z };
-                }
-            }
+            shouldInitializeLight: inLightRing,
+            // Every chunk is reported by `onChunkLoaded` below, and the ring never moves.
+            takeLightRingChange: () => undefined
         })
     };
     const systems = new WorldSystems({ view, world: createTestWorld() });

@@ -10,7 +10,14 @@ import { randomTickChunksOf } from '../testing/randomTickChunks.test-utils';
 import Chunk from './chunk/Chunk';
 import { Dimensions } from './DimensionType';
 import { maxY } from './Dimension';
-import type { SystemBlock, WorldSystemsAccess, WorldSystemsOptions, WorldSystemsView } from './WorldSystems';
+import type { ChunkCoordinate } from './ChunkTickets';
+import type {
+    LightRingChange,
+    SystemBlock,
+    WorldSystemsAccess,
+    WorldSystemsOptions,
+    WorldSystemsView
+} from './WorldSystems';
 import {
     LIGHT_BUDGET_PER_TICK,
     LIGHT_CHUNKS_PER_TICK,
@@ -70,6 +77,16 @@ const takeIn = (systems: WorldSystems, chunkCount: number): void => {
     for (let tick = 0; tick < Math.ceil(chunkCount / LIGHT_CHUNKS_PER_TICK); tick++) systems.prepareLighting();
 };
 
+/** A light ring that covers the given chunks from the start and never moves, lit in the order they are listed. */
+const fixedLightRing = (chunks: readonly ChunkCoordinate[]) => {
+    let change: LightRingChange | undefined = { entered: chunks, left: [], inOrder: (waiting) => waiting };
+    return (): LightRingChange | undefined => {
+        const taken = change;
+        change = undefined;
+        return taken;
+    };
+};
+
 /**
  * A square of loaded chunks around the origin that a light ring requires all of, listed nearest
  * first. Empty air under an open sky until a test places blocks.
@@ -90,7 +107,7 @@ const ringOf = (radius: number) => {
         blockAt: (x, y, z) => (loaded.has(`${x >> 4},${z >> 4}`) ? (blocks.get(key(x, y, z)) ?? AIR) : undefined),
         topOfColumn: () => 48,
         loadedChunks: () => chunks,
-        lightChunks: () => chunks,
+        takeLightRingChange: fixedLightRing(chunks),
         shouldInitializeLight: (x, z) => loaded.has(`${x},${z}`)
     };
     const systems = new WorldSystems({ view, world: createTestWorld() });
@@ -345,6 +362,7 @@ describe('world', () => {
                 chunkAt(0, 0).setBlockRuntimeId(15, 42, 9, BlockRuntimeIds.getByName('minecraft:water'));
                 const makeSystems = (deferred: boolean) => {
                     let centerX = 0;
+                    const covers = (x: number, z: number): boolean => Math.abs(x - centerX) <= 1 && Math.abs(z) <= 1;
                     const view: WorldSystemsView = {
                         dimension: Dimensions.Overworld,
                         blockAt: (x, y, z) => {
@@ -358,13 +376,12 @@ describe('world', () => {
                                 maxY(Dimensions.Overworld)) + 1,
                         loadedChunks: () => coordinates,
                         ...(deferred && {
-                            shouldInitializeLight: (x: number, z: number) =>
-                                Math.abs(x - centerX) <= 1 && Math.abs(z) <= 1,
-                            lightChunks: function* () {
-                                for (const { x, z } of coordinates) {
-                                    if (Math.abs(x - centerX) <= 1 && Math.abs(z) <= 1) yield { x, z };
-                                }
-                            }
+                            shouldInitializeLight: covers,
+                            takeLightRingChange: () => ({
+                                entered: coordinates.filter(({ x, z }) => covers(x, z)),
+                                left: coordinates.filter(({ x, z }) => !covers(x, z)),
+                                inOrder: (chunks) => chunks
+                            })
                         })
                     };
                     const systems = new WorldSystems({ view, world: createTestWorld() });
@@ -494,7 +511,7 @@ describe('world', () => {
                 const systems = new WorldSystems({
                     view: {
                         ...view,
-                        lightChunks: () => [{ x: 0, z: 0 }],
+                        takeLightRingChange: fixedLightRing([{ x: 0, z: 0 }]),
                         shouldInitializeLight: () => true,
                         randomTickSpeed: () => 1,
                         randomTickChunks: () => {
