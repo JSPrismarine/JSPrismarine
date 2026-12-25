@@ -653,7 +653,6 @@
     "packages/prismarine/src/world/providers/leveldb/LevelDat.ts exported constant `readLevelName`",
     "packages/prismarine/src/world/providers/leveldb/LevelDat.ts exported constant `writeLevelName`",
     "packages/prismarine/src/world/providers/leveldb/LevelDat.ts exported interface `LevelDat`",
-    "packages/prismarine/src/world/providers/leveldb/PersistentBlockStorage.ts exported constant `decodePersistentStorage`",
     "packages/prismarine/src/world/providers/leveldb/PersistentBlockStorage.ts exported constant `encodePersistentStorage`",
     "packages/prismarine/src/world/providers/leveldb/PersistentPalette.ts exported constant `runtimeIdOf`",
     "packages/prismarine/src/world/providers/leveldb/SubChunkCodec.ts exported constant `decodeSubChunk`",

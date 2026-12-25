@@ -279,15 +279,6 @@ Thrown as `FeaturesErrors.NoiseStateIndexOutOfRange`, which extends `RangeError`
 A noise state provider picked an index past its list. This is a bug in the provider's
 sampling.
 
-## `FEATURES_RANDOM_STATE_ALGORITHM_MISMATCH`
-
-`WorldgenRandom state does not match its algorithm`
-
-Thrown as `FeaturesErrors.RandomStateAlgorithmMismatch`, which extends `TypeError`.
-
-A saved world generation random state was written by the other algorithm, so it belongs to a
-different world or the save is damaged.
-
 ## `FEATURES_TRAPEZOID_MAX_BELOW_MIN`
 
 `trapezoid int max {max} is below min {min}`
@@ -440,15 +431,6 @@ Thrown as `FeaturesErrors.UnknownTrunkPlacerType`, which extends `TypeError`.
 
 A world generation file, from a datapack or the generated Java data, uses a tree trunk placer
 type this server does not implement.
-
-## `FEATURES_UNSUPPORTED_RANDOM_SOURCE`
-
-`WorldgenRandom has an unsupported random source`
-
-Thrown as `FeaturesErrors.UnsupportedRandomSource`, which extends `TypeError`.
-
-A generation random source was saved that is neither of Java's two algorithms. This is a bug
-in the code that built the source.
 
 ## `FEATURES_VERY_BIASED_TO_BOTTOM_MAX_BELOW_MIN`
 

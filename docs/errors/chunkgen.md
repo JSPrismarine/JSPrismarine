@@ -228,12 +228,13 @@ so this is a bug.
 
 ## `CHUNKGEN_REUSABLE_MISS`
 
-`The generation host holds no reusable input {key}`
+`The generation host or worker holds no reusable input {key}`
 
 Thrown as `ChunkgenErrors.ReusableMiss`, which extends `Error`.
 
-The generation host was sent a reference to an input it no longer holds. The server answers
-by sending the value itself, so this never reaches the log on its own.
+The generation host, or one of its workers, was sent a reference to an input it no longer
+holds. The sender answers by sending the value itself, so this never reaches the log on its
+own.
 
 ## `CHUNKGEN_REUSABLE_SLOT_NOT_ARRAY`
 

@@ -190,15 +190,6 @@ Thrown as `PrismarineNetworkErrors.EmptyBlockChangeBatch`, which extends `Error`
 A batch of block changes failed to send and had no packet to name in the report. This is a
 bug in the server; report it with the stack trace.
 
-## `PRISMARINE_EMPTY_BLOCK_CHANGE_SUB_CHUNK`
-
-`A block-change subchunk cannot be empty`
-
-Thrown as `PrismarineNetworkErrors.EmptyBlockChangeSubChunk`, which extends `Error`.
-
-A block change batch was built for a sub-chunk with no changes. This is a bug in the server;
-report it with the stack trace.
-
 ## `PRISMARINE_EMPTY_MESSAGE`
 
 `A message is required`
@@ -365,15 +356,6 @@ Thrown as `PrismarineNetworkErrors.LoginTokenIsNotJwt`, which extends `Error`.
 
 A client's login holds a token that is not a JSON web token, so the client is modified or
 broken.
-
-## `PRISMARINE_MISSING_BLOCK_CHANGE`
-
-`Missing block change at flush index {index}`
-
-Thrown as `PrismarineNetworkErrors.MissingBlockChange`, which extends `Error`.
-
-Sending block changes lost track of a change. This is a bug in the server; report it with the
-stack trace.
 
 ## `PRISMARINE_MISSING_ENCODED_BLOCK_PACKET`
 

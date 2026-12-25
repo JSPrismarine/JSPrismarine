@@ -244,7 +244,7 @@ bug in world generation; report it with the stack trace.
 
 ## `PRISMARINE_INVALID_FEATURE_TILE`
 
-`Feature-view terrain tiles must be radius-zero and match its vertical extent.`
+`Feature-view terrain tiles must match its vertical extent.`
 
 Thrown as `PrismarineGenerationErrors.InvalidFeatureTile`, which extends `RangeError`.
 
@@ -276,15 +276,6 @@ bug in world generation; report it with the stack trace.
 Thrown as `PrismarineGenerationErrors.InvalidSharedCacheLimits`, which extends `RangeError`.
 
 The shared terrain cache was given a size limit that is not a positive whole number.
-
-## `PRISMARINE_INVALID_SHARED_TILE`
-
-`A shared terrain tile builder returned an invalid payload`
-
-Thrown as `PrismarineGenerationErrors.InvalidSharedTile`, which extends `TypeError`.
-
-A worker returned terrain in a shape the shared cache does not read. This is a bug in world
-generation; report it with the stack trace.
 
 ## `PRISMARINE_INVALID_SHARED_TILE_KEY`
 
@@ -346,25 +337,6 @@ it with the stack trace.
 Thrown as `PrismarineGenerationErrors.MansionMarkerWithoutRotation`, which extends `TypeError`.
 
 A woodland mansion template marker was run without its rotation. This is a bug in world
-generation; report it with the stack trace.
-
-## `PRISMARINE_MISSING_CELL_BIOME`
-
-`The tile's biome cells have no biome for cell {quartX}, {quartY}, {quartZ}`
-
-Thrown as `PrismarineGenerationErrors.MissingCellBiome`, which extends `Error`.
-
-A terrain tile's biome cells have no biome for a cell of their own chunk, so the chunk's
-biome sections cannot be packed from them. This is a bug in world generation; report it with
-the stack trace.
-
-## `PRISMARINE_MISSING_FEATURE_TILE`
-
-`A feature view needs every terrain tile in its three by three window.`
-
-Thrown as `PrismarineGenerationErrors.MissingFeatureTile`, which extends `RangeError`.
-
-A feature step was given a gap in the terrain around its chunk. This is a bug in world
 generation; report it with the stack trace.
 
 ## `PRISMARINE_MISSING_FLAT_SETTINGS`
@@ -500,16 +472,6 @@ Thrown as `PrismarineGenerationErrors.PackedWriteOutOfPalette`, which extends `T
 A packed block write points past its palette. This is a bug in world generation; report it
 with the stack trace.
 
-## `PRISMARINE_PACKED_WRITE_OUTSIDE_CHUNK`
-
-`A packed write at {x} {y} {z} lies outside its chunk`
-
-Thrown as `PrismarineGenerationErrors.PackedWriteOutsideChunk`, which extends `RangeError`.
-
-A feature patch holds a block write outside the chunk it belongs to, so the write cannot be
-packed as a position within that chunk. This is a bug in world generation; report it with
-the stack trace.
-
 ## `PRISMARINE_PARTIAL_BIOME_SECTIONS`
 
 `A generation region must carry both biome section buffers or neither`
@@ -528,24 +490,15 @@ Thrown as `PrismarineGenerationErrors.PiecePlanWithoutFields`, which extends `Ty
 A structure piece was sent to a worker without its fields. This is a bug in world generation;
 report it with the stack trace.
 
-## `PRISMARINE_REGION_HEIGHT_MISMATCH`
-
-`Cannot combine generation regions with different vertical extents`
-
-Thrown as `PrismarineGenerationErrors.RegionHeightMismatch`, which extends `RangeError`.
-
-Generation tried to join regions of different heights. This is a bug in world generation;
-report it with the stack trace.
-
 ## `PRISMARINE_REGION_PALETTE_FULL`
 
 `A feature view cannot record more than 65534 distinct block states`
 
 Thrown as `PrismarineGenerationErrors.RegionPaletteFull`, which extends `RangeError`.
 
-A feature pass wrote more distinct block states than its 16-bit write overlay can name. A
-3 by 3 chunk area holds a few hundred, so this is a bug in world generation; report it with
-the stack trace.
+The feature passes of a world met more distinct block states than 16 bits can number. The
+terrain, the features and the structure templates of a world name a few hundred, so this is
+a bug in world generation; report it with the stack trace.
 
 ## `PRISMARINE_REGISTRY_BUNDLE_BAD_MAGIC`
 
@@ -710,7 +663,7 @@ after the data changes. This is a bug in world generation; report it with the st
 
 ## `PRISMARINE_TERRAIN_NAMES_INTO_USED_REGION`
 
-`A terrain name writer requires a fresh, untracked region`
+`A terrain name writer requires a fresh region`
 
 Thrown as `PrismarineGenerationErrors.TerrainNamesIntoUsedRegion`, which extends `Error`.
 

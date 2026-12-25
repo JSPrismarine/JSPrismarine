@@ -153,7 +153,6 @@
         "BinaryHeap.upHeap": "net/minecraft/world/level/pathfinder/BinaryHeap.upHeap(I)V",
         "Biome.coldEnoughToSnow": "net/minecraft/world/level/biome/Biome.coldEnoughToSnow(Lnet/minecraft/core/BlockPos;I)Z",
         "Biome.getPrecipitationAt": "net/minecraft/world/level/biome/Biome.getPrecipitationAt(Lnet/minecraft/core/BlockPos;I)Lnet/minecraft/world/level/biome/Biome$Precipitation;",
-        "Biome.getTemperature": "net/minecraft/world/level/biome/Biome.getTemperature(Lnet/minecraft/core/BlockPos;I)F",
         "Biome.shouldFreeze(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Z)Z": "net/minecraft/world/level/biome/Biome.shouldFreeze(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Z)Z",
         "Biome.shouldSnow": "net/minecraft/world/level/biome/Biome.shouldSnow(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "BiomeManager.getBiome": "net/minecraft/world/level/biome/BiomeManager.getBiome(III)Lnet/minecraft/core/Holder;",
@@ -255,6 +254,7 @@
         "CauldronBlock.receiveStalactiteDrip": "net/minecraft/world/level/block/CauldronBlock.receiveStalactiteDrip(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/material/Fluid;)V",
         "CauldronBlock.shouldHandlePrecipitation": "net/minecraft/world/level/block/CauldronBlock.shouldHandlePrecipitation(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/biome/Biome$Precipitation;)Z",
         "CaveVines.use": "net/minecraft/world/level/block/CaveVines.use(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/InteractionResult;",
+        "CaveWorldCarver.createTunnel": "net/minecraft/world/level/levelgen/carver/CaveWorldCarver.createTunnel(Lnet/minecraft/world/level/ChunkPos;JDDDDDFFFIIDLnet/minecraft/world/level/chunk/CarverOutput;Lnet/minecraft/world/level/levelgen/carver/WorldCarver$CarveSkipChecker;)V",
         "CeilingHangingSignBlock.canSurvive": "net/minecraft/world/level/block/CeilingHangingSignBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "CeilingHangingSignBlock.getStateForPlacement": "net/minecraft/world/level/block/CeilingHangingSignBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "CelebrateVillagersSurvivedRaid.tick": "net/minecraft/world/entity/ai/behavior/CelebrateVillagersSurvivedRaid.tick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)V",
@@ -1690,6 +1690,7 @@
         "WorldBorderCommand.setWarningDistance": "net/minecraft/server/commands/WorldBorderCommand.setWarningDistance(Lnet/minecraft/commands/CommandSourceStack;I)I",
         "WorldBorderCommand.setWarningTime": "net/minecraft/server/commands/WorldBorderCommand.setWarningTime(Lnet/minecraft/commands/CommandSourceStack;I)I",
         "WorldCoordinate.parseDouble": "net/minecraft/commands/arguments/coordinates/WorldCoordinate.parseDouble(Lcom/mojang/brigadier/StringReader;Z)Lnet/minecraft/commands/arguments/coordinates/WorldCoordinate;",
+        "XoroshiroRandomSource.setSeed": "net/minecraft/world/level/levelgen/XoroshiroRandomSource.setSeed(J)V",
         "YieldJobSite.canReachPos": "net/minecraft/world/entity/ai/behavior/YieldJobSite.canReachPos(Lnet/minecraft/world/entity/PathfinderMob;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/ai/village/poi/PoiType;)Z",
         "YieldJobSite.create": "net/minecraft/world/entity/ai/behavior/YieldJobSite.create(F)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "YieldJobSite.nearbyWantsJobsite": "net/minecraft/world/entity/ai/behavior/YieldJobSite.nearbyWantsJobsite(Lnet/minecraft/core/Holder;Lnet/minecraft/world/entity/npc/villager/Villager;Lnet/minecraft/core/BlockPos;)Z",
@@ -5886,10 +5887,6 @@
             "26.3": "sha256:7a17a6f68cff303115e75a045b128fde29427471ed3972f9c945f4ef4991be10",
             "26.4": "sha256:7a17a6f68cff303115e75a045b128fde29427471ed3972f9c945f4ef4991be10"
         },
-        "net/minecraft/world/level/biome/Biome.getTemperature(Lnet/minecraft/core/BlockPos;I)F": {
-            "26.3": "sha256:434fa5ffc2465ac85211d9b7e266dbd90627e25db0ff58dfb713f6dbc9fe9b65",
-            "26.4": "sha256:434fa5ffc2465ac85211d9b7e266dbd90627e25db0ff58dfb713f6dbc9fe9b65"
-        },
         "net/minecraft/world/level/biome/Biome.shouldFreeze(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Z)Z": {
             "26.3": "sha256:d832e6c5788d766522d1934d7377f948eb6f13d6325a6d4dcce58cb5f7d420ff",
             "26.4": "sha256:255544e7a161f430384e307c0156b3f72741edce2d5517fe1c13897e82af25ea"
@@ -7691,6 +7688,9 @@
             "26.3": "sha256:8029d59c146df58cba2f5c293900666d9b3624687e9b54915752a090c9f18b6a",
             "26.4": "sha256:8029d59c146df58cba2f5c293900666d9b3624687e9b54915752a090c9f18b6a"
         },
+        "net/minecraft/world/level/levelgen/carver/CaveWorldCarver.createTunnel(Lnet/minecraft/world/level/ChunkPos;JDDDDDFFFIIDLnet/minecraft/world/level/chunk/CarverOutput;Lnet/minecraft/world/level/levelgen/carver/WorldCarver$CarveSkipChecker;)V": {
+            "26.4": "sha256:f408154aab02a155a6513f2409d771b24e7fb63c628d255e85a29cef2c762d78"
+        },
         "net/minecraft/world/level/levelgen/Column.scan(Lnet/minecraft/world/level/LevelSimulatedReader;Lnet/minecraft/core/BlockPos;ILjava/util/function/Predicate;Ljava/util/function/Predicate;)Ljava/util/Optional;": {
             "26.3": "sha256:66bb001dd1a0b7dcab2c5963ddc26e975bc0245ba6316444f4a3f0085cf6a17d",
             "26.4": "sha256:66bb001dd1a0b7dcab2c5963ddc26e975bc0245ba6316444f4a3f0085cf6a17d"
@@ -8154,6 +8154,9 @@
         "net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate.transform(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Mirror;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/BlockPos;": {
             "26.3": "sha256:350031f0c7319b562db16ed69a637ee55a86ef21b13dd10e295ec8eff8b4417c",
             "26.4": "sha256:350031f0c7319b562db16ed69a637ee55a86ef21b13dd10e295ec8eff8b4417c"
+        },
+        "net/minecraft/world/level/levelgen/XoroshiroRandomSource.setSeed(J)V": {
+            "26.4": "sha256:609915f6fa9a59b302952d6cee9993e3cfaf09c77fd12a5c4e406c5bf33c267f"
         },
         "net/minecraft/world/level/LevelReader.getPathfindingCostFromLightLevels(Lnet/minecraft/core/BlockPos;)F": {
             "26.3": "sha256:b4048bd2d2b9abb76e657eb170ff6ab44643bcf4264ad9b735751395b6c182b8",

@@ -10,15 +10,25 @@ category: Errors
 These are the errors `@jsprismarine/native-worldgen` throws. [The error reference](README.md) explains how to read an entry.
 
 <!-- fact:errors.page.native-worldgen -->
-## `NATIVE_WORLDGEN_AQUIFER_NOT_CREATED`
+## `NATIVE_WORLDGEN_BEARD_TOO_SMALL`
 
-`The native worldgen library could not create an aquifer`
+`A beard of {rows} rows needs 256 values a row; it has {values}`
 
-Thrown as `NativeWorldgenErrors.AquiferNotCreated`, which extends `Error`.
+Thrown as `NativeWorldgenErrors.BeardTooSmall`, which extends `Error`.
 
-The native library refused an aquifer: one of its programs was destroyed, its extent is
-empty, its default fluid is not a fluid code, or memory ran out. The worldgen package only
-hands over live programs and real extents, so this is a bug; report it.
+A terrain fill was handed fewer beardifier values than its rows need, 256 a row; the C would
+read past their end. Hand over a whole chunk's columns.
+
+## `NATIVE_WORLDGEN_BUFFER_TOO_SMALL`
+
+`The native worldgen library needs {needed} values in {buffer}; it was given {length}`
+
+Thrown as `NativeWorldgenErrors.BufferTooSmall`, which extends `Error`.
+
+A tunnel walk was handed only part of Java's sine table, or a surface pass fewer slots than
+its chunk has blocks; the C would read or write past their end. Hand over the whole
+`MthTrig.table`, and lend one slot for each block of the chunk's 256 columns from
+`SurfaceChunk.blocks`.
 
 ## `NATIVE_WORLDGEN_CELL_BUFFER_TOO_SMALL`
 
@@ -116,4 +126,15 @@ The native library refused a surface program: an op names a condition, state or 
 does not exist or jumps outside the program, a biome set lies outside the bitsets, a vein's
 program is destroyed, or memory ran out. The worldgen package lays out only whole programs,
 so this is a bug; report it.
+
+## `NATIVE_WORLDGEN_TERRAIN_NOT_CREATED`
+
+`The native worldgen library could not create a terrain`
+
+Thrown as `NativeWorldgenErrors.TerrainNotCreated`, which extends `Error`.
+
+The native library refused a terrain: one of its programs is missing or was destroyed, its
+interpolation cells do not divide a chunk or the dimension's height evenly, its default
+fluid or block is not a code the library knows, or memory ran out. The worldgen package
+only hands over terrains that fit, so this is a bug; report it.
 <!-- /fact -->
