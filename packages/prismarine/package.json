@@ -3435,13 +3435,13 @@
         "@types/terminal-kit": "2.5.7",
         "@types/ws": "8.18.2",
         "ajv": "8.20.0",
-        "glob": "15.0.10",
+        "glob": "15.0.12",
         "rimraf": "6.1.6",
         "ts-json-schema-generator": "3.0.0",
         "tsc-ts": "0.2.0",
         "tsx": "4.23.16",
         "typescript": "7.1.2",
-        "vite": "8.4.5",
+        "vite": "8.4.6",
         "vitest": "5.1.2",
         "ws": "8.23.4"
     },
@@ -3494,7 +3494,7 @@
         "@jsprismarine/worldgen": "workspace:*",
         "jose": "6.3.1",
         "jsonc-parser": "3.3.1",
-        "minimatch": "11.0.22"
+        "minimatch": "11.0.23"
     },
     "optionalDependencies": {
         "@jsprismarine/script-host": "workspace:*"
