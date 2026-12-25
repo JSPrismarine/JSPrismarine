@@ -4150,7 +4150,13 @@
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4015"
         }
     },
-    "java.transcriptions": {},
+    "java.transcriptions": {
+        "preview:ServerboundSetGameRulePacket.STREAM_CODEC": {
+            "kind": "deferred",
+            "reason": "ServerboundSetGameRulePacket.STREAM_CODEC changed its bytecode in 26.4.1-rc-4. The server runs the default release until 26.4.1-rc-4 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
+            "reference": "Java 26.4.1-rc-4"
+        }
+    },
     "protocol.bedrock-exchanges": {},
     "protocol.java-client": {
         "hud:tab-list-game-modes": {
