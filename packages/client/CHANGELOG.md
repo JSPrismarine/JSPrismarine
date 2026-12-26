@@ -1,5 +1,21 @@
 # @jsprismarine/client
 
+## 0.30.2
+
+### Patch Changes
+
+- Updated dependencies [[`d697ebb`](https://github.com/JSPrismarine/JSPrismarine/commit/d697ebbede7467c1bf1368657ead5e473c428cf7), [`444a018`](https://github.com/JSPrismarine/JSPrismarine/commit/444a018c65a8b6707144ed85bcbc71413cb7e066), [`d7a8f3c`](https://github.com/JSPrismarine/JSPrismarine/commit/d7a8f3c99fd77c813fc8fd65dfead46ce0c79e85), [`238f646`](https://github.com/JSPrismarine/JSPrismarine/commit/238f64674cfe6333d2b9968b82afd74339b271b5), [`d2916fb`](https://github.com/JSPrismarine/JSPrismarine/commit/d2916fbe75df6215a7b1e424231c1895000a4ce4), [`7cb528e`](https://github.com/JSPrismarine/JSPrismarine/commit/7cb528efa4c76dec0c3958d37a32cf310652e473), [`7dc5819`](https://github.com/JSPrismarine/JSPrismarine/commit/7dc581946ae559c0def5bcc090624b4ed2c2281a), [`00c9d64`](https://github.com/JSPrismarine/JSPrismarine/commit/00c9d6423c148fd17f386a55a83744fb6a365120), [`d22b5f8`](https://github.com/JSPrismarine/JSPrismarine/commit/d22b5f8eb1efd48687425b8e2670951da54a5c33), [`d5b585c`](https://github.com/JSPrismarine/JSPrismarine/commit/d5b585c7a3cbae9246bb38523d3d8bcfd5288c1f), [`bce3d27`](https://github.com/JSPrismarine/JSPrismarine/commit/bce3d27557fc85b38df26f0432f076699ece308e), [`14fb771`](https://github.com/JSPrismarine/JSPrismarine/commit/14fb771ba314da4217e7e16cb632feab2322bc82), [`6230b6a`](https://github.com/JSPrismarine/JSPrismarine/commit/6230b6ad2d07d2dfca987fbee0d61dcb6ae7171a), [`97799d7`](https://github.com/JSPrismarine/JSPrismarine/commit/97799d7dc330d880b78763b616abd68a7b3275f0), [`cea2dbf`](https://github.com/JSPrismarine/JSPrismarine/commit/cea2dbf0270c0f6f7157b2db7d944c1ce7f3325b)]:
+  - @jsprismarine/errors@0.30.2
+  - @jsprismarine/protocol@0.30.2
+  - @jsprismarine/math@0.30.2
+  - @jsprismarine/raknet@0.30.2
+  - @jsprismarine/minecraft@0.30.2
+  - @jsprismarine/nbt@0.30.2
+  - @jsprismarine/nethernet@0.30.2
+  - @jsprismarine/auth@0.30.2
+  - @jsprismarine/logger@0.30.2
+  - @jsprismarine/text@0.30.2
+
 ## 0.30.1
 
 ### Patch Changes

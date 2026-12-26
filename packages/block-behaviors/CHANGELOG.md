@@ -1,5 +1,23 @@
 # @jsprismarine/block-behaviors
 
+## 0.30.2
+
+### Patch Changes
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`5e9955d`](https://github.com/JSPrismarine/JSPrismarine/commit/5e9955d74c4aaf99344e92f62c6aff0a62c44800) Thanks [@enricoangelon](https://github.com/enricoangelon)! - A fluid tick reads the cells around it with a lookup per cell. The fluid rules ask a cell's block the same six questions, which its state alone answers, so the server works them out once per block state through the new optional `WorldActions.fluidCells`. The slope search keeps what it learned in arrays instead of building maps for each fluid tick, and stops following a path that can no longer beat the best side. Which sides a fluid flows to, and what it writes, is unchanged.
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`b0b8f3d`](https://github.com/JSPrismarine/JSPrismarine/commit/b0b8f3dda291e364fd075825a645bc8181de977a) Thanks [@enricoangelon](https://github.com/enricoangelon)! - `WorldActions` has a new optional `blockStateAt(x, y, z)`, which answers what `getBlock` does without the position. A leaf looking for its log, grass and mycelium, farmland looking for water, kelp and the growing vines read the blocks around them through it, and through `getBlock` on a host that leaves it out. A leaf first walks straight to the trunk the last leaf beside it found, and searches every way only when no log stands at the end of that one. The search keeps the leaves it reached in one buffer that every search uses, and a lawn works out what a block above it blocks once for each block state. `lightDampeningOf` takes a block without its position. `fluidOfBlockAt`, from `@jsprismarine/block-behaviors/rules/fluid`, is gone; `fluidAt` reads the fluid at a position. What decays, spreads and grows is unchanged.
+
+- [#4425](https://github.com/JSPrismarine/JSPrismarine/pull/4425) [`a7490ff`](https://github.com/JSPrismarine/JSPrismarine/commit/a7490ff74a7b041670f1a2b89681684daf3b93ef) Thanks [@filiphsps](https://github.com/filiphsps)! - Sea lantern no longer requires a support block. Its name matches 'lantern', so the lantern family treated it like a hanging or standing lantern and refused to place it in thin air or popped it when the block below went. In vanilla Java sea lantern is a plain block that needs no support. The lantern family's placement and neighbor-change hooks now check the block's own states — only a block with a `hanging` state needs support above or below it — so any other block whose name happens to match 'lantern' but is not a lantern is fixed too.
+- Updated dependencies [[`d697ebb`](https://github.com/JSPrismarine/JSPrismarine/commit/d697ebbede7467c1bf1368657ead5e473c428cf7), [`d2916fb`](https://github.com/JSPrismarine/JSPrismarine/commit/d2916fbe75df6215a7b1e424231c1895000a4ce4), [`7cb528e`](https://github.com/JSPrismarine/JSPrismarine/commit/7cb528efa4c76dec0c3958d37a32cf310652e473), [`7dc5819`](https://github.com/JSPrismarine/JSPrismarine/commit/7dc581946ae559c0def5bcc090624b4ed2c2281a), [`00c9d64`](https://github.com/JSPrismarine/JSPrismarine/commit/00c9d6423c148fd17f386a55a83744fb6a365120), [`d22b5f8`](https://github.com/JSPrismarine/JSPrismarine/commit/d22b5f8eb1efd48687425b8e2670951da54a5c33), [`bce3d27`](https://github.com/JSPrismarine/JSPrismarine/commit/bce3d27557fc85b38df26f0432f076699ece308e), [`14fb771`](https://github.com/JSPrismarine/JSPrismarine/commit/14fb771ba314da4217e7e16cb632feab2322bc82), [`6230b6a`](https://github.com/JSPrismarine/JSPrismarine/commit/6230b6ad2d07d2dfca987fbee0d61dcb6ae7171a), [`97799d7`](https://github.com/JSPrismarine/JSPrismarine/commit/97799d7dc330d880b78763b616abd68a7b3275f0), [`cea2dbf`](https://github.com/JSPrismarine/JSPrismarine/commit/cea2dbf0270c0f6f7157b2db7d944c1ce7f3325b)]:
+  - @jsprismarine/errors@0.30.2
+  - @jsprismarine/math@0.30.2
+  - @jsprismarine/blocks@0.30.2
+  - @jsprismarine/content@0.30.2
+  - @jsprismarine/items@0.30.2
+  - @jsprismarine/mapping@0.30.2
+  - @jsprismarine/packs@0.30.2
+
 ## 0.30.1
 
 ### Patch Changes

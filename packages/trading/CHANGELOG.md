@@ -1,5 +1,15 @@
 # @jsprismarine/trading
 
+## 0.30.2
+
+### Patch Changes
+
+- Updated dependencies [[`d697ebb`](https://github.com/JSPrismarine/JSPrismarine/commit/d697ebbede7467c1bf1368657ead5e473c428cf7), [`73f8801`](https://github.com/JSPrismarine/JSPrismarine/commit/73f8801a98ff2109ad3cc580c468a32613128d40), [`d2916fb`](https://github.com/JSPrismarine/JSPrismarine/commit/d2916fbe75df6215a7b1e424231c1895000a4ce4), [`5b3d41d`](https://github.com/JSPrismarine/JSPrismarine/commit/5b3d41ddc47126cc665ccd251875c0508d967d46), [`7cb528e`](https://github.com/JSPrismarine/JSPrismarine/commit/7cb528efa4c76dec0c3958d37a32cf310652e473), [`00c9d64`](https://github.com/JSPrismarine/JSPrismarine/commit/00c9d6423c148fd17f386a55a83744fb6a365120), [`bce3d27`](https://github.com/JSPrismarine/JSPrismarine/commit/bce3d27557fc85b38df26f0432f076699ece308e), [`14fb771`](https://github.com/JSPrismarine/JSPrismarine/commit/14fb771ba314da4217e7e16cb632feab2322bc82), [`6230b6a`](https://github.com/JSPrismarine/JSPrismarine/commit/6230b6ad2d07d2dfca987fbee0d61dcb6ae7171a), [`97799d7`](https://github.com/JSPrismarine/JSPrismarine/commit/97799d7dc330d880b78763b616abd68a7b3275f0), [`cea2dbf`](https://github.com/JSPrismarine/JSPrismarine/commit/cea2dbf0270c0f6f7157b2db7d944c1ce7f3325b)]:
+  - @jsprismarine/errors@0.30.2
+  - @jsprismarine/entities@0.30.2
+  - @jsprismarine/packs@0.30.2
+  - @jsprismarine/predicates@0.30.2
+
 ## 0.30.1
 
 ### Patch Changes

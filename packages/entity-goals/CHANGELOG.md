@@ -1,5 +1,17 @@
 # @jsprismarine/entity-goals
 
+## 0.30.2
+
+### Patch Changes
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`7dc5819`](https://github.com/JSPrismarine/JSPrismarine/commit/7dc581946ae559c0def5bcc090624b4ed2c2281a) Thanks [@enricoangelon](https://github.com/enricoangelon)! - Java's `Mth.sin` and `Mth.cos` find their table entry with an integer mask instead of two remainders, and an angle too large for a safe integer no longer goes through a `BigInt`. `MthTrig` is a class now: call `trig.sin(angle)` and `trig.cos(angle)` on the lookup `mthTrig` returns rather than taking the functions out of it. The ender dragon asks for that lookup once a step instead of for every angle. The values are the same.
+- Updated dependencies [[`d697ebb`](https://github.com/JSPrismarine/JSPrismarine/commit/d697ebbede7467c1bf1368657ead5e473c428cf7), [`73f8801`](https://github.com/JSPrismarine/JSPrismarine/commit/73f8801a98ff2109ad3cc580c468a32613128d40), [`d2916fb`](https://github.com/JSPrismarine/JSPrismarine/commit/d2916fbe75df6215a7b1e424231c1895000a4ce4), [`5b3d41d`](https://github.com/JSPrismarine/JSPrismarine/commit/5b3d41ddc47126cc665ccd251875c0508d967d46), [`7cb528e`](https://github.com/JSPrismarine/JSPrismarine/commit/7cb528efa4c76dec0c3958d37a32cf310652e473), [`7dc5819`](https://github.com/JSPrismarine/JSPrismarine/commit/7dc581946ae559c0def5bcc090624b4ed2c2281a), [`00c9d64`](https://github.com/JSPrismarine/JSPrismarine/commit/00c9d6423c148fd17f386a55a83744fb6a365120), [`d22b5f8`](https://github.com/JSPrismarine/JSPrismarine/commit/d22b5f8eb1efd48687425b8e2670951da54a5c33), [`bce3d27`](https://github.com/JSPrismarine/JSPrismarine/commit/bce3d27557fc85b38df26f0432f076699ece308e), [`14fb771`](https://github.com/JSPrismarine/JSPrismarine/commit/14fb771ba314da4217e7e16cb632feab2322bc82), [`6230b6a`](https://github.com/JSPrismarine/JSPrismarine/commit/6230b6ad2d07d2dfca987fbee0d61dcb6ae7171a), [`97799d7`](https://github.com/JSPrismarine/JSPrismarine/commit/97799d7dc330d880b78763b616abd68a7b3275f0), [`cea2dbf`](https://github.com/JSPrismarine/JSPrismarine/commit/cea2dbf0270c0f6f7157b2db7d944c1ce7f3325b)]:
+  - @jsprismarine/errors@0.30.2
+  - @jsprismarine/entities@0.30.2
+  - @jsprismarine/math@0.30.2
+  - @jsprismarine/content@0.30.2
+  - @jsprismarine/packs@0.30.2
+
 ## 0.30.1
 
 ### Patch Changes

@@ -1,5 +1,28 @@
 # @jsprismarine/protocol
 
+## 0.30.2
+
+### Patch Changes
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`444a018`](https://github.com/JSPrismarine/JSPrismarine/commit/444a018c65a8b6707144ed85bcbc71413cb7e066) Thanks [@enricoangelon](https://github.com/enricoangelon)! - `SubChunkPacket` and `LevelChunkPacket` size their stream before they write, so the terrain is copied into the packet once instead of again at every step the stream grows.
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`d7a8f3c`](https://github.com/JSPrismarine/JSPrismarine/commit/d7a8f3c99fd77c813fc8fd65dfead46ce0c79e85) Thanks [@enricoangelon](https://github.com/enricoangelon)! - Add `BatchCodec.decodeAdaptive`, which returns a batch's packets at once, and a promise only when a
+  large compressed body inflates on zlib's thread pool.
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`238f646`](https://github.com/JSPrismarine/JSPrismarine/commit/238f64674cfe6333d2b9968b82afd74339b271b5) Thanks [@enricoangelon](https://github.com/enricoangelon)! - Decode `PlayerAuthInputPacket` into one payload. The item stack request is one versioned field of the definition, where two gated fields had to be split and folded again for every packet, and the field walker an AOT executable uses assigns a payload's fields. `PlayerAuthInputLayoutPayload` is gone with the split.
+- Updated dependencies [[`7ed1a8d`](https://github.com/JSPrismarine/JSPrismarine/commit/7ed1a8d033c1564ead8f0b0f8e4bbaa817af2c8b), [`d697ebb`](https://github.com/JSPrismarine/JSPrismarine/commit/d697ebbede7467c1bf1368657ead5e473c428cf7), [`d2916fb`](https://github.com/JSPrismarine/JSPrismarine/commit/d2916fbe75df6215a7b1e424231c1895000a4ce4), [`7cb528e`](https://github.com/JSPrismarine/JSPrismarine/commit/7cb528efa4c76dec0c3958d37a32cf310652e473), [`7dc5819`](https://github.com/JSPrismarine/JSPrismarine/commit/7dc581946ae559c0def5bcc090624b4ed2c2281a), [`00c9d64`](https://github.com/JSPrismarine/JSPrismarine/commit/00c9d6423c148fd17f386a55a83744fb6a365120), [`d22b5f8`](https://github.com/JSPrismarine/JSPrismarine/commit/d22b5f8eb1efd48687425b8e2670951da54a5c33), [`594b278`](https://github.com/JSPrismarine/JSPrismarine/commit/594b278207201984d4a84a809333852eda4f1e80), [`bce3d27`](https://github.com/JSPrismarine/JSPrismarine/commit/bce3d27557fc85b38df26f0432f076699ece308e), [`14fb771`](https://github.com/JSPrismarine/JSPrismarine/commit/14fb771ba314da4217e7e16cb632feab2322bc82), [`6230b6a`](https://github.com/JSPrismarine/JSPrismarine/commit/6230b6ad2d07d2dfca987fbee0d61dcb6ae7171a), [`97799d7`](https://github.com/JSPrismarine/JSPrismarine/commit/97799d7dc330d880b78763b616abd68a7b3275f0), [`cea2dbf`](https://github.com/JSPrismarine/JSPrismarine/commit/cea2dbf0270c0f6f7157b2db7d944c1ce7f3325b)]:
+  - @jsprismarine/binaryutils@0.30.2
+  - @jsprismarine/errors@0.30.2
+  - @jsprismarine/math@0.30.2
+  - @jsprismarine/minecraft@0.30.2
+  - @jsprismarine/nbt@0.30.2
+  - @jsprismarine/blocks@0.30.2
+  - @jsprismarine/content@0.30.2
+  - @jsprismarine/items@0.30.2
+  - @jsprismarine/packs@0.30.2
+  - @jsprismarine/text@0.30.2
+  - @jsprismarine/recipes@0.30.2
+
 ## 0.30.1
 
 ### Patch Changes
