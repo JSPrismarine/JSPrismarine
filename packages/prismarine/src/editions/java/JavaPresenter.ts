@@ -1238,7 +1238,7 @@ export class JavaPresenter implements SessionPresenter {
     };
 
     /** The storage screen open on the client, and how many of its slots are the block's. */
-    private openScreen:
+    private openScreenByWindow:
         | { readonly window: number; readonly size: number; readonly screen: WindowTypes; totalShown?: boolean }
         | undefined;
 
@@ -1297,7 +1297,7 @@ export class JavaPresenter implements SessionPresenter {
 
     /** Nothing to answer: a Java client does not wait for the server to confirm a close. */
     public async containerClosed(window: number): Promise<void> {
-        if (this.openScreen?.window === window) this.openScreen = undefined;
+        if (this.openScreenByWindow?.window === window) this.openScreenByWindow = undefined;
     }
 
     /**
@@ -2133,10 +2133,21 @@ export class JavaPresenter implements SessionPresenter {
         if (screen === undefined) return;
         // A crafting table's slots are the player's grid, which is empty as the screen opens.
         const slots = Array.from({ length: screen.slots ?? contents.length }, (_, slot) => contents[slot] ?? null);
-        this.openScreen = { window: window.windowId, size: slots.length, screen: window.screen };
+        this.openScreenByWindow = { window: window.windowId, size: slots.length, screen: window.screen };
         this.send(OpenScreen, { window: window.windowId, menu: screen.menu, title: { translate: screen.title } });
         this.showScreen(window.windowId, slots.map(shownStackOf), inventory, null);
         if (properties.size > 0) await this.showContainerData(window, properties);
+    }
+
+    /**
+     * Opens an item's screen for the player. Java's client draws bundle UIs itself, so nothing
+     * goes out for a bundle's screen here.
+     */
+    public async openScreen(
+        _title: string,
+        _contents: readonly Item[]
+    ): Promise<{ readonly windowId: number; readonly sessionId: bigint } | undefined> {
+        return undefined;
     }
 
     /**
@@ -2153,7 +2164,7 @@ export class JavaPresenter implements SessionPresenter {
         inventory: ShownInventory,
         cursor: ShownStack | null
     ): void {
-        if (this.openScreen?.window !== window) return;
+        if (this.openScreenByWindow?.window !== window) return;
         // Below the block's slots, the main inventory's three rows and then the hotbar, as
         // vanilla adds the player's slots to every storage menu.
         const own = [...inventory.inventory.slice(HOTBAR_SIZE), ...inventory.inventory.slice(0, HOTBAR_SIZE)];
@@ -2177,7 +2188,7 @@ export class JavaPresenter implements SessionPresenter {
             trade.title,
             javaType === undefined ? undefined : this.tables.ENTITY_TYPES.nameOf(javaType)
         );
-        this.openScreen = { window: window.windowId, size: MERCHANT_SLOTS, screen: WindowTypes.TRADE };
+        this.openScreenByWindow = { window: window.windowId, size: MERCHANT_SLOTS, screen: WindowTypes.TRADE };
         this.send(OpenScreen, { window: window.windowId, menu: 'minecraft:merchant', title: { translate: title } });
         await this.showTradeOffers(window);
         this.showScreen(window.windowId, [...window.inputs.slice(0, 2), null].map(shownStackOf), inventory, null);
@@ -2196,7 +2207,7 @@ export class JavaPresenter implements SessionPresenter {
     ): Promise<void> {
         const mount = window.mount;
         if (mount === undefined) return;
-        this.openScreen = { window: window.windowId, size: contents.length, screen: window.screen };
+        this.openScreenByWindow = { window: window.windowId, size: contents.length, screen: window.screen };
         this.send(MountScreenOpen, {
             window: window.windowId,
             inventoryColumns: mount.columns,
@@ -2213,7 +2224,7 @@ export class JavaPresenter implements SessionPresenter {
      */
     public async showTradeOffers(window: OpenBlockContainer): Promise<void> {
         const trade = window.trade;
-        if (trade === undefined || this.openScreen?.window !== window.windowId) return;
+        if (trade === undefined || this.openScreenByWindow?.window !== window.windowId) return;
         // A stack no Java item stands for is shown as a barrier rather than left out, so each offer keeps its place.
         const stackOf = (stack: TradeStack): JavaItemStack =>
             this.javaStackOf(shownStackOf(tradeItemOf(stack))) ?? {
@@ -2238,7 +2249,7 @@ export class JavaPresenter implements SessionPresenter {
         offers: readonly ShownEnchantOffer[],
         seed: number
     ): Promise<void> {
-        const open = this.openScreen;
+        const open = this.openScreenByWindow;
         if (open?.window !== window.windowId || open.screen !== WindowTypes.ENCHANTMENT) return;
         for (const property of javaEnchantPropertiesOf(offers, seed)) {
             this.send(ContainerSetData, { window: open.window, ...property });
@@ -2255,7 +2266,7 @@ export class JavaPresenter implements SessionPresenter {
 
     /** Sends the anvil's result slot and its cost, the menu's one property, while the anvil is the open screen. */
     public async showAnvilResult(window: OpenBlockContainer, result: ShownStack | null, cost: number): Promise<void> {
-        const open = this.openScreen;
+        const open = this.openScreenByWindow;
         if (open?.window !== window.windowId || open.screen !== WindowTypes.ANVIL) return;
         this.send(ContainerSetSlot, {
             window: open.window,
@@ -2272,7 +2283,7 @@ export class JavaPresenter implements SessionPresenter {
      * total a station's arrow is a fraction of the first time.
      */
     public async showContainerData(window: OpenBlockContainer, properties: ReadonlyMap<number, number>): Promise<void> {
-        const open = this.openScreen;
+        const open = this.openScreenByWindow;
         const menu = open === undefined ? undefined : JAVA_MENU_DATA.get(open.screen);
         if (open?.window !== window.windowId || menu === undefined) return;
         for (const [id, value] of properties) {
@@ -2295,7 +2306,7 @@ export class JavaPresenter implements SessionPresenter {
         window: OpenBlockContainer,
         slots: readonly { readonly slot: number; readonly item: Item | null }[]
     ): Promise<void> {
-        const open = this.openScreen;
+        const open = this.openScreenByWindow;
         if (open?.window !== window.windowId) return;
         for (const { slot, item } of slots) {
             if (slot >= open.size) continue;
