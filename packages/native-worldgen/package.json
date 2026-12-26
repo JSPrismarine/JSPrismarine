@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/native-worldgen",
-    "version": "0.30.1",
+    "version": "0.30.2",
     "description": "Terrain generation's hot loops in C, loaded through node:ffi and bun:ffi, with the same bits as @jsprismarine/worldgen",
     "sideEffects": false,
     "publishConfig": {

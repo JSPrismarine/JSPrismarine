@@ -1,5 +1,17 @@
 # @jsprismarine/engine-systems
 
+## 0.30.2
+
+### Patch Changes
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`9238682`](https://github.com/JSPrismarine/JSPrismarine/commit/9238682bbb4247d8e11bcba5599ffce64999ee31) Thanks [@enricoangelon](https://github.com/enricoangelon)! - `runRandomTicks` also takes a `RandomTickSections`, a list of sections a host can keep from tick to tick and change in place with `splice`, with the part of it to draw from. A section in the list can have a `RandomTickMask`, which says which of its blocks take random ticks, and the driver then reads the world only for a draw that lands on one of them. The host marks each block as it writes it. A host that keeps the list can also answer the new optional `getRandomlyTickedBlock`, which gets the list and the section's place in it, so the block is read where the host stores that section. The mask replaces the readers a host could add to `WorldAccess` for the same test, so `getBlockRuntimeId`, `getBlockByRuntimeId`, `isRandomlyTickingRuntimeId`, `sectionRuntimeIds` and `sectionRandomTickIds` are removed. An array of section corners still works, and the driver then asks `isRandomlyTicking`, or reads the block itself.
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`22e6dae`](https://github.com/JSPrismarine/JSPrismarine/commit/22e6daedfc9b1ff986d01e3f587d42cb867fa1b7) Thanks [@enricoangelon](https://github.com/enricoangelon)! - A game tick reads only the scheduled block and fluid ticks that are due on it. The tick lists used to sort every queued tick of the world each game tick, and to build a string for each tick they looked up. A chunk at the edge of the loaded world, whose fluid waits for the chunks around it, is asked about again only after a chunk loaded or unloaded, through a new `canTickRevision` argument of `TickList.tick` and `TickScheduler.tick`. `TickList.ticksInChunk` now lists a chunk's ticks in drain order. Which ticks run, and in what order, is unchanged.
+- Updated dependencies [[`d697ebb`](https://github.com/JSPrismarine/JSPrismarine/commit/d697ebbede7467c1bf1368657ead5e473c428cf7), [`d2916fb`](https://github.com/JSPrismarine/JSPrismarine/commit/d2916fbe75df6215a7b1e424231c1895000a4ce4), [`7cb528e`](https://github.com/JSPrismarine/JSPrismarine/commit/7cb528efa4c76dec0c3958d37a32cf310652e473), [`00c9d64`](https://github.com/JSPrismarine/JSPrismarine/commit/00c9d6423c148fd17f386a55a83744fb6a365120), [`bce3d27`](https://github.com/JSPrismarine/JSPrismarine/commit/bce3d27557fc85b38df26f0432f076699ece308e), [`14fb771`](https://github.com/JSPrismarine/JSPrismarine/commit/14fb771ba314da4217e7e16cb632feab2322bc82), [`6230b6a`](https://github.com/JSPrismarine/JSPrismarine/commit/6230b6ad2d07d2dfca987fbee0d61dcb6ae7171a), [`97799d7`](https://github.com/JSPrismarine/JSPrismarine/commit/97799d7dc330d880b78763b616abd68a7b3275f0), [`cea2dbf`](https://github.com/JSPrismarine/JSPrismarine/commit/cea2dbf0270c0f6f7157b2db7d944c1ce7f3325b)]:
+  - @jsprismarine/errors@0.30.2
+  - @jsprismarine/blocks@0.30.2
+  - @jsprismarine/mapping@0.30.2
+
 ## 0.30.1
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @jsprismarine/item-behaviors
 
+## 0.30.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @jsprismarine/content@0.30.2
+  - @jsprismarine/items@0.30.2
+
 ## 0.30.1
 
 ### Patch Changes

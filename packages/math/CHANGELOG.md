@@ -1,5 +1,17 @@
 # @jsprismarine/color-parser
 
+## 0.30.2
+
+### Patch Changes
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`7dc5819`](https://github.com/JSPrismarine/JSPrismarine/commit/7dc581946ae559c0def5bcc090624b4ed2c2281a) Thanks [@enricoangelon](https://github.com/enricoangelon)! - Java's `Mth.sin` and `Mth.cos` find their table entry with an integer mask instead of two remainders, and an angle too large for a safe integer no longer goes through a `BigInt`. `MthTrig` is a class now: call `trig.sin(angle)` and `trig.cos(angle)` on the lookup `mthTrig` returns rather than taking the functions out of it. The ender dragon asks for that lookup once a step instead of for every angle. The values are the same.
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`d22b5f8`](https://github.com/JSPrismarine/JSPrismarine/commit/d22b5f8eb1efd48687425b8e2670951da54a5c33) Thanks [@enricoangelon](https://github.com/enricoangelon)! - The native library walks the tunnels of caves, through the new `NativeWorldgen.walkTunnel`. `MthTrig` shows the table its `sin` and `cos` read as `table`, and whether it does 26.4's lookup as `rounds`. The carved blocks are the same with and without the library.
+- Updated dependencies [[`7ed1a8d`](https://github.com/JSPrismarine/JSPrismarine/commit/7ed1a8d033c1564ead8f0b0f8e4bbaa817af2c8b), [`594b278`](https://github.com/JSPrismarine/JSPrismarine/commit/594b278207201984d4a84a809333852eda4f1e80)]:
+  - @jsprismarine/binaryutils@0.30.2
+  - @jsprismarine/packs@0.30.2
+  - @jsprismarine/color-parser@0.30.2
+
 ## 0.30.1
 
 ### Patch Changes

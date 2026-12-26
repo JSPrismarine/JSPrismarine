@@ -1,5 +1,13 @@
 # @jsprismarine/leveldb
 
+## 0.30.2
+
+### Patch Changes
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`db34ff4`](https://github.com/JSPrismarine/JSPrismarine/commit/db34ff49ab8ec1824ca1502ec9b6cdab90fa2657) Thanks [@enricoangelon](https://github.com/enricoangelon)! - A point lookup compares keys byte by byte in place, where every comparison used to make two buffer views and read two 64-bit integers, and the CRC-32C over blocks and log records covers four bytes a step. Comparing internal keys reports `InternalKeyTooShort` for a key with no room for its trailer.
+- Updated dependencies [[`d697ebb`](https://github.com/JSPrismarine/JSPrismarine/commit/d697ebbede7467c1bf1368657ead5e473c428cf7), [`d2916fb`](https://github.com/JSPrismarine/JSPrismarine/commit/d2916fbe75df6215a7b1e424231c1895000a4ce4), [`7cb528e`](https://github.com/JSPrismarine/JSPrismarine/commit/7cb528efa4c76dec0c3958d37a32cf310652e473), [`00c9d64`](https://github.com/JSPrismarine/JSPrismarine/commit/00c9d6423c148fd17f386a55a83744fb6a365120), [`bce3d27`](https://github.com/JSPrismarine/JSPrismarine/commit/bce3d27557fc85b38df26f0432f076699ece308e), [`14fb771`](https://github.com/JSPrismarine/JSPrismarine/commit/14fb771ba314da4217e7e16cb632feab2322bc82), [`6230b6a`](https://github.com/JSPrismarine/JSPrismarine/commit/6230b6ad2d07d2dfca987fbee0d61dcb6ae7171a), [`97799d7`](https://github.com/JSPrismarine/JSPrismarine/commit/97799d7dc330d880b78763b616abd68a7b3275f0), [`cea2dbf`](https://github.com/JSPrismarine/JSPrismarine/commit/cea2dbf0270c0f6f7157b2db7d944c1ce7f3325b)]:
+  - @jsprismarine/errors@0.30.2
+
 ## 0.30.1
 
 ### Patch Changes

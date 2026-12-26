@@ -1,5 +1,20 @@
 # @jsprismarine/chunkgen
 
+## 0.30.2
+
+### Patch Changes
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`e5ab77a`](https://github.com/JSPrismarine/JSPrismarine/commit/e5ab77a4b0b77a48b19f510f4685d76d1d6f128d) Thanks [@enricoangelon](https://github.com/enricoangelon)! - `GenerationScheduler` passes over a status that has no body, and a run holds only the chunks its bodies cover. A `full` run with bodies for `terrain`, `features` and `full` holds 25 chunks instead of 529 and starts no promise for the statuses in between. A chunk ends at the status it was asked for, as before, and `ChunkHolder.applyStep` takes the rung that has to come first as an optional third argument.
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`4842c31`](https://github.com/JSPrismarine/JSPrismarine/commit/4842c318c63f32331d4a82c32ed0ba1ebf3c421c) Thanks [@enricoangelon](https://github.com/enricoangelon)! - A `GenerationPool` keeps the result of a task that asks for it with `keepResult` and answers with the fields the task lists. A later task names the result in `keptInput`, and the pool puts it into that task's input, building it again when it no longer holds it. `forget` lets go of results, so a `GenerationTransport` of your own needs that method. `KeepResult` names the fields to answer with in `answer`, where `without` named the fields the generation host left out of what it kept, and `keptResultValue` is gone. `ChunkHolderMap` takes a second callback for the chunks whose last holder went.
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`97799d7`](https://github.com/JSPrismarine/JSPrismarine/commit/97799d7dc330d880b78763b616abd68a7b3275f0) Thanks [@enricoangelon](https://github.com/enricoangelon)! - A generation worker keeps the parts of a task's input that were wrapped with `reusableInput`, as the generation host already did. The pool sends each worker a terrain tile once and names it by key in later tasks, and it gives a task to the free worker that already keeps the most of its parts. A body gets the same object for every task that names a part, so it must not write to one. A `SharedArrayBuffer` at the top level of a payload stays shared between the threads of the pool and is copied on its way to or from the host process.
+  
+  A pool whose `worker` is a file runs over piscina and sends every value with every task, as before.
+- Updated dependencies [[`d697ebb`](https://github.com/JSPrismarine/JSPrismarine/commit/d697ebbede7467c1bf1368657ead5e473c428cf7), [`d2916fb`](https://github.com/JSPrismarine/JSPrismarine/commit/d2916fbe75df6215a7b1e424231c1895000a4ce4), [`7cb528e`](https://github.com/JSPrismarine/JSPrismarine/commit/7cb528efa4c76dec0c3958d37a32cf310652e473), [`00c9d64`](https://github.com/JSPrismarine/JSPrismarine/commit/00c9d6423c148fd17f386a55a83744fb6a365120), [`bce3d27`](https://github.com/JSPrismarine/JSPrismarine/commit/bce3d27557fc85b38df26f0432f076699ece308e), [`14fb771`](https://github.com/JSPrismarine/JSPrismarine/commit/14fb771ba314da4217e7e16cb632feab2322bc82), [`6230b6a`](https://github.com/JSPrismarine/JSPrismarine/commit/6230b6ad2d07d2dfca987fbee0d61dcb6ae7171a), [`97799d7`](https://github.com/JSPrismarine/JSPrismarine/commit/97799d7dc330d880b78763b616abd68a7b3275f0), [`cea2dbf`](https://github.com/JSPrismarine/JSPrismarine/commit/cea2dbf0270c0f6f7157b2db7d944c1ce7f3325b)]:
+  - @jsprismarine/errors@0.30.2
+  - @jsprismarine/packs@0.30.2
+
 ## 0.30.1
 
 ### Patch Changes

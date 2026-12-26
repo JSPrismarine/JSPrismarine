@@ -1,5 +1,21 @@
 # @jsprismarine/lighting
 
+## 0.30.2
+
+### Patch Changes
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`0104a7b`](https://github.com/JSPrismarine/JSPrismarine/commit/0104a7bbef84d8e27e404f8d9c69ca304fa5ddb7) Thanks [@enricoangelon](https://github.com/enricoangelon)! - `firstLightOfColumns`, a new export of `@jsprismarine/lighting/firstLight`, lights one chunk from flat arrays: a number for each block and a table of what each number does to light. It gives the light `firstLightOf` gives, without a view call for each block or an object for each queued cell. The generation workers light the chunks they finish with it.
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`7dcc5fb`](https://github.com/JSPrismarine/JSPrismarine/commit/7dcc5fb931c733da509f8533c17afc517f2d5f1b) Thanks [@enricoangelon](https://github.com/enricoangelon)! - A light flood compares a lit block with all six neighbors at once, through the new `LightSection.darkerAround`, and looks up the chunk and the section only for a step that leaves the section. Light levels and the order the work is done in are unchanged.
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`d30994e`](https://github.com/JSPrismarine/JSPrismarine/commit/d30994e54b62f5478881af15c9b55c83a0b49e24) Thanks [@enricoangelon](https://github.com/enricoangelon)! - A light flood looks at a neighbor's light before it reads the neighbor's block, and passes over one that is already as bright as the step could make it. `BlockLightView` has an optional `sectionAt` that hands the engine a whole section, so a flood no longer looks up the chunk and the section for each block. Light levels and the order the work is done in are unchanged.
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`9d9f5b5`](https://github.com/JSPrismarine/JSPrismarine/commit/9d9f5b5bdda2734bef26bb7d938e9f57e5511a28) Thanks [@enricoangelon](https://github.com/enricoangelon)! - `LightEngine.hasChunksAround` tells in one call whether the engine holds a chunk and the eight around it. A light read asks it first, and looks the nine chunks up one by one only when one of them is missing.
+
+- [#4426](https://github.com/JSPrismarine/JSPrismarine/pull/4426) [`808d44c`](https://github.com/JSPrismarine/JSPrismarine/commit/808d44c938fcd1c0b9907501a6f442c9c09520e9) Thanks [@enricoangelon](https://github.com/enricoangelon)! - Settling the light around a chunk takes one node at a time from the queue in place of passing it a callback, and a flood raises a neighbor through one method whether or not the step leaves the section. Light levels and the order the work is done in are unchanged.
+- Updated dependencies [[`d697ebb`](https://github.com/JSPrismarine/JSPrismarine/commit/d697ebbede7467c1bf1368657ead5e473c428cf7), [`d2916fb`](https://github.com/JSPrismarine/JSPrismarine/commit/d2916fbe75df6215a7b1e424231c1895000a4ce4), [`7cb528e`](https://github.com/JSPrismarine/JSPrismarine/commit/7cb528efa4c76dec0c3958d37a32cf310652e473), [`00c9d64`](https://github.com/JSPrismarine/JSPrismarine/commit/00c9d6423c148fd17f386a55a83744fb6a365120), [`bce3d27`](https://github.com/JSPrismarine/JSPrismarine/commit/bce3d27557fc85b38df26f0432f076699ece308e), [`14fb771`](https://github.com/JSPrismarine/JSPrismarine/commit/14fb771ba314da4217e7e16cb632feab2322bc82), [`6230b6a`](https://github.com/JSPrismarine/JSPrismarine/commit/6230b6ad2d07d2dfca987fbee0d61dcb6ae7171a), [`97799d7`](https://github.com/JSPrismarine/JSPrismarine/commit/97799d7dc330d880b78763b616abd68a7b3275f0), [`cea2dbf`](https://github.com/JSPrismarine/JSPrismarine/commit/cea2dbf0270c0f6f7157b2db7d944c1ce7f3325b)]:
+  - @jsprismarine/errors@0.30.2
+
 ## 0.30.1
 
 ### Patch Changes
