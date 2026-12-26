@@ -2160,7 +2160,7 @@
         "@jsprismarine/bedrock-data": "workspace:*",
         "@mtcute/wasm": "0.32.9",
         "@types/node": "26.6.12",
-        "glob": "15.0.12",
+        "glob": "15.0.14",
         "tsx": "4.23.16",
         "typescript": "7.1.2",
         "vite": "8.4.6",
