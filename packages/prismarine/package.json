@@ -3434,7 +3434,7 @@
         "@types/terminal-kit": "2.5.7",
         "@types/ws": "8.18.2",
         "ajv": "8.20.0",
-        "glob": "15.0.12",
+        "glob": "15.0.14",
         "rimraf": "6.1.6",
         "ts-json-schema-generator": "3.0.0",
         "tsc-ts": "0.2.0",
@@ -3493,7 +3493,7 @@
         "@jsprismarine/worldgen": "workspace:*",
         "jose": "6.3.1",
         "jsonc-parser": "3.3.1",
-        "minimatch": "11.0.23"
+        "minimatch": "11.0.27"
     },
     "optionalDependencies": {
         "@jsprismarine/script-host": "workspace:*"

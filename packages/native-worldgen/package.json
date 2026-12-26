@@ -86,7 +86,7 @@
     "homepage": "https://github.com/JSPrismarine/JSPrismarine/tree/master/packages/native-worldgen",
     "devDependencies": {
         "@types/node": "26.6.12",
-        "glob": "15.0.12",
+        "glob": "15.0.14",
         "rimraf": "6.1.6",
         "tsx": "4.23.16",
         "typescript": "7.1.2",
