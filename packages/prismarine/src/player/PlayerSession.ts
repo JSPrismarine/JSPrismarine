@@ -5,6 +5,7 @@ import { CombatTracker } from './combatTracker';
 import { Vector3 } from '@jsprismarine/math';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
 import type { Gametype } from '@jsprismarine/minecraft';
+import type { ItemStack } from '@jsprismarine/items';
 import { CommandPermissionLevel, DisconnectReason } from '@jsprismarine/minecraft';
 import { advancementChangedDimension, advancementPlayerTick } from '../advancement/triggers';
 import type { PlayerIdentity } from '../playerIdentity';
@@ -77,6 +78,8 @@ import { WindowIds } from '../inventory/WindowIds';
 import { entityContainerNamed } from '../inventory/slotLog';
 import { WindowTypes } from '../inventory/WindowTypes';
 import type { Item } from '../item/Item';
+import { bundleItemsOf } from '../item/bundleContents';
+import { itemFromContent } from '../item/itemFromContent';
 import CraftingInput from '../crafting/CraftingInput';
 import { gridCraftOf } from '../crafting/gridCraft';
 import { KEEP_INVENTORY, gameRuleValue } from '../content/world/gameRules';
@@ -498,6 +501,13 @@ export default class PlayerSession {
      * the client is checked against it, see {@link PlayerSession.closeWindow}.
      */
     private readonly openWindows = new Map<number, number>();
+
+    /**
+     * The virtual container windows this session has opened for bundles, by window id, each holding
+     * the virtual `Session Id` announced to the client and the bundle whose contents the window
+     * presents. Retired when the client closes the window, see {@link PlayerSession.closeWindow}.
+     */
+    private readonly bundleWindows = new Map<number, { readonly sessionId: bigint; readonly bundle: Item }>();
 
     /**
      * The block container this session has open, or undefined for none.
@@ -1767,6 +1777,37 @@ export default class PlayerSession {
     }
 
     /**
+     * Opens an item's screen for the player: a bundle's container, a book's editor or reader.
+     *
+     * The packets are sent fire and forget, because the click is answered synchronously and the
+     * window arrives a tick later. A throw reaches the log rather than costing the player the
+     * click.
+     *
+     * @param screen - The screen an item behavior asked for, such as `minecraft:bundle`.
+     * @param item - The stack whose use asked for the screen; a bundle holds its contents on it.
+     */
+    public openScreen(screen: string, item: ItemStack): void {
+        const open = async (): Promise<void> => {
+            if (screen !== 'minecraft:bundle') return;
+            const content = this.getServer().getContent();
+            const bundle = itemFromContent('minecraft:bundle', content);
+            if (bundle === null) return;
+            const templates = item.get('minecraft:bundle_contents');
+            // `withComponents` returns a copy: keep the used stack's contents, not the default
+            // empty bundle, so the screen shows what the player actually has stored.
+            const held = Array.isArray(templates)
+                ? bundle.withComponents({ 'minecraft:bundle_contents': templates })
+                : bundle;
+            const contents = bundleItemsOf(held) ?? [];
+            const opened = await this.presenter.openScreen('Bundle', contents);
+            if (opened !== undefined) {
+                this.bundleWindows.set(opened.windowId, { sessionId: opened.sessionId, bundle: held });
+            }
+        };
+        void open().catch((error: unknown) => this.getServer().getLogger().error(error));
+    }
+
+    /**
      * Sends the open trade screen the trader's offers as they stand, after a trade or a restock.
      *
      * Nothing goes out in the tick the screen opened: a trader that had drawn no offers draws them
@@ -1881,7 +1922,9 @@ export default class PlayerSession {
             else open.trade.release();
         }
 
-        return this.openWindows.delete(windowId);
+        const removed = this.openWindows.delete(windowId);
+        this.bundleWindows?.delete(windowId);
+        return removed;
     }
 
     /** Raises `playerContainer` for a block's or a trader's screen this session opened or closed. */

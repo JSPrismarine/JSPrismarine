@@ -756,6 +756,11 @@
                 "import": "./dist/bedrock/packet/UpdateTradePacket.js",
                 "module": "./dist/bedrock/packet/UpdateTradePacket.js"
             },
+            "./bedrock/packet/VirtualContainerOpenPacket": {
+                "types": "./dist/bedrock/packet/VirtualContainerOpenPacket.d.ts",
+                "import": "./dist/bedrock/packet/VirtualContainerOpenPacket.js",
+                "module": "./dist/bedrock/packet/VirtualContainerOpenPacket.js"
+            },
             "./bedrock/payload": {
                 "types": "./dist/bedrock/payload/index.d.ts",
                 "import": "./dist/bedrock/payload/index.js",
@@ -1757,6 +1762,10 @@
         "./bedrock/packet/UpdateTradePacket": {
             "jsprismarine:dist": "./dist/bedrock/packet/UpdateTradePacket.js",
             "default": "./src/bedrock/packet/UpdateTradePacket.ts"
+        },
+        "./bedrock/packet/VirtualContainerOpenPacket": {
+            "jsprismarine:dist": "./dist/bedrock/packet/VirtualContainerOpenPacket.js",
+            "default": "./src/bedrock/packet/VirtualContainerOpenPacket.ts"
         },
         "./bedrock/payload": {
             "jsprismarine:dist": "./dist/bedrock/payload/index.js",

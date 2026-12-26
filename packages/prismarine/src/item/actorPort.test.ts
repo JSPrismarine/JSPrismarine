@@ -1,5 +1,6 @@
 import { Vector3 } from '@jsprismarine/math';
 import { ArmorSlot, Gametype } from '@jsprismarine/minecraft';
+import type { ItemStack } from '@jsprismarine/items';
 import type { MoveMode } from '../player/presenter/SessionPresenter';
 import { describe, expect, it } from 'vitest';
 
@@ -40,6 +41,8 @@ interface Recorded {
     readonly eyes: { from: EntityPosition; target: EntityPosition; stack: StoredItemStack }[];
     /** Every position the player's session was asked to move the player to. */
     readonly moved: { position: Vector3; type?: MoveMode }[];
+    /** Every screen the session was asked to open, by screen and item name. */
+    readonly openedScreens: { screen: string; item: string }[];
 }
 
 const recording = (): Recorded => ({
@@ -51,7 +54,8 @@ const recording = (): Recorded => ({
     broken: [],
     searches: [],
     eyes: [],
-    moved: []
+    moved: [],
+    openedScreens: []
 });
 
 /** A player reduced to what the port reads and writes, over a store player, with its actor. */
@@ -78,7 +82,9 @@ const playerDouble = (recorded: Recorded): PlayerSession => {
             getInventory: () => new HumanInventory(),
             getServer: () => stub<Server>({ getContent: () => testContent() }),
             setPlayerPosition: async (options: { position: Vector3; type?: MoveMode }) =>
-                void recorded.moved.push(options)
+                void recorded.moved.push(options),
+            openScreen: (screen: string, item: ItemStack) =>
+                void recorded.openedScreens.push({ screen, item: item.identifier })
         },
         { runtimeId: 7n, actor: entity }
     );
@@ -482,7 +488,7 @@ describe('the item actor port', () => {
         const { port } = portUnderTest();
         expect(port.supports('feed')).toBe(true);
         expect(port.supports('map')).toBe(true);
-        expect(port.supports('open-screen')).toBe(false);
+        expect(port.supports('open-screen')).toBe(true);
         // A projectile needs the live entity runtime, which this port was built without.
         expect(port.supports('launch-projectile')).toBe(false);
 
@@ -495,6 +501,17 @@ describe('the item actor port', () => {
             launchProjectile: () => true
         });
         expect(launching.supports('launch-projectile')).toBe(true);
+    });
+
+    it('opens the screen an item use asks for', () => {
+        const { port, recorded } = portUnderTest();
+        port.perform({
+            kind: 'open-screen',
+            source: SOURCE,
+            screen: 'minecraft:bundle',
+            item: stub<ItemStack>({ identifier: 'minecraft:dirt' })
+        });
+        expect(recorded.openedScreens).toEqual([{ screen: 'minecraft:bundle', item: 'minecraft:dirt' }]);
     });
 
     it('reports an action whose system this server has not written, once', () => {

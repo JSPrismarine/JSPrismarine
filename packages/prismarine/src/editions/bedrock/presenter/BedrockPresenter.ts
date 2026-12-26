@@ -28,6 +28,7 @@ import ContainerOpenPacket from '@jsprismarine/protocol/bedrock/packet/Container
 import InventoryContentPacket from '@jsprismarine/protocol/bedrock/packet/InventoryContentPacket';
 import InventorySlotPacket from '@jsprismarine/protocol/bedrock/packet/InventorySlotPacket';
 import MobEquipmentPacket from '@jsprismarine/protocol/bedrock/packet/MobEquipmentPacket';
+import VirtualContainerOpenPacket from '@jsprismarine/protocol/bedrock/packet/VirtualContainerOpenPacket';
 import type HumanInventory from '../../../inventory/HumanInventory';
 import { WindowIds } from '../../../inventory/WindowIds';
 import { WindowTypes } from '../../../inventory/WindowTypes';
@@ -332,6 +333,9 @@ export class BedrockPresenter implements SessionPresenter {
     /** The window a mount's screen is open as, which closes with a type of its own. */
     private mountWindow: number | undefined;
 
+    /** The next `Session Id` to hand a `VirtualContainerOpenPacket`, which the close names back. */
+    private nextVirtualContainerSession = 1n;
+
     /**
      * @param connection - The connection the session's client is on.
      * @param bookEntries - The book entries of each recipe; see {@link RecipeBookEntries}.
@@ -593,6 +597,46 @@ export class BedrockPresenter implements SessionPresenter {
         contents.containerId = NO_CONTAINER_NAME;
         contents.items = windowContents([...window.inputs, null], 0, this.inventoryState().codecContext());
         await this.connection.sendDataPacket(contents);
+    }
+
+    /**
+     * Opens an item's screen as a virtual container: a bundle's contents.
+     *
+     * `VirtualContainerOpenPacket` exists only from protocol 2259; older codecs carry no wire id
+     * for it, so a bundle's screen cannot be announced to them. The capability is decided before
+     * the window is allocated, so an older codec never registers a window it cannot open.
+     * @param title - The title the client draws for the screen.
+     * @param contents - What the screen holds, one entry per slot.
+     * @returns The window id and virtual session id assigned to the open, or undefined when the
+     *   screen could not be announced to this client.
+     * @bdsSee open-bundle
+     */
+    public async openScreen(
+        title: string,
+        contents: readonly Item[]
+    ): Promise<{ readonly windowId: number; readonly sessionId: bigint } | undefined> {
+        const state = this.inventoryState();
+        const codec = state.codecContext();
+        if (codec.protocolVersion < 2259) return undefined;
+        const windowId = state.openWindow(WindowTypes.CONTAINER);
+        const sessionId = this.nextVirtualContainerSession;
+        this.nextVirtualContainerSession += 1n;
+
+        const open = new VirtualContainerOpenPacket();
+        open.containerId = windowId;
+        open.sessionId = sessionId;
+        open.title = title;
+        open.slots = contents.map((item) => wireStackOf(item).toStackDescriptor(codec, this.stackIdFor(item)));
+        await this.connection.sendDataPacket(open);
+
+        const content = new InventoryContentPacket();
+        content.windowId = windowId;
+        content.containerId = NO_CONTAINER_NAME;
+        content.items = contents.map((item) => wireStackOf(item).toStackDescriptor(codec, this.stackIdFor(item)));
+        await this.connection.sendDataPacket(content);
+
+        await this.sendOwnWindows();
+        return { windowId, sessionId };
     }
 
     /** Sends `UpdateTrade`, the offers the client draws a trade screen from. */

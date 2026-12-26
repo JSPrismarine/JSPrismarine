@@ -68,6 +68,8 @@ export interface ItemPlayer extends AdvancementPlayer {
     isGliding(): boolean;
     getFallDistance(): number;
     setPlayerPosition(options: { position: Vector3; type?: MoveMode }): Promise<void>;
+    /** Opens a screen for the player, such as a bundle's container. */
+    openScreen(screen: string, item: ItemStack): void;
 }
 
 /** One taken stack as ammo: its item, and its own components, which a rocket's explosions are. */
@@ -155,8 +157,7 @@ const UNWRITTEN_SYSTEMS = {
     'grant-experience': 'a player experience bar',
     'shear-entity': 'the entity components that hold it',
     brush: 'the brush system',
-    fishing: 'the fishing system',
-    'open-screen': 'the open-screen system'
+    fishing: 'the fishing system'
 } as const satisfies Partial<Record<ActorItemAction['kind'], string>>;
 
 /**
@@ -784,8 +785,13 @@ export const createItemActorPort = (options: ItemActorPortOptions): ServerItemAc
             case 'shear-entity':
             case 'brush':
             case 'fishing':
-            case 'open-screen':
                 return missing(action, UNWRITTEN_SYSTEMS[action.kind]);
+            case 'open-screen': {
+                const player = playerOf(action.source);
+                if (player === undefined) return;
+                player.openScreen(action.screen, action.item);
+                return;
+            }
         }
     };
 

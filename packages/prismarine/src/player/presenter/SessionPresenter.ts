@@ -1111,6 +1111,18 @@ export interface SessionPresenter {
         inventory: ShownInventory
     ): Promise<void>;
 
+    /**
+     * Opens an item's screen for the player: a bundle's container, a book's editor or reader.
+     * @param title - The title the client draws for the screen.
+     * @param contents - What the screen holds, one entry per slot, for a bundle its contents.
+     * @returns The window id and virtual session id assigned to the open, or undefined when the
+     *   screen cannot be announced to this client, such as an older protocol with no wire id for it.
+     */
+    openScreen(
+        title: string,
+        contents: readonly Item[]
+    ): Promise<{ readonly windowId: number; readonly sessionId: bigint } | undefined>;
+
     /** Shows the open trade screen the trader's offers as they stand, after a trade or a restock. */
     showTradeOffers(window: OpenBlockContainer): Promise<void>;
 
