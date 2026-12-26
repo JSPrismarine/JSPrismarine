@@ -50,6 +50,7 @@ import UnlockedRecipesPacket, {
     UnlockedRecipesType
 } from '@jsprismarine/protocol/bedrock/packet/UnlockedRecipesPacket';
 import { BedrockPresenter } from '../../editions/bedrock/presenter/BedrockPresenter';
+import SetDifficultyPacket from '@jsprismarine/protocol/bedrock/packet/SetDifficultyPacket';
 import SetSpawnPositionPacket, {
     SpawnPositionType
 } from '@jsprismarine/protocol/bedrock/packet/SetSpawnPositionPacket';
@@ -311,7 +312,12 @@ const buildFixture = (): Fixture => {
                         }
                     })
             }),
-        getConfig: () => stub<Config>({ getGamemode: () => 'survival' }),
+        getConfig: () =>
+            stub<Config>({
+                getGamemode: () => 'survival',
+                setDifficulty: () => {},
+                isDifficultyLocked: () => false
+            }),
         // The two-block fixture until `useContent` hands over a build with
         // the loot tables or recipes the test is about.
         getContent: () => content ?? testContent(),
@@ -1241,6 +1247,32 @@ describe('the server command host', () => {
                 type: SpawnPositionType.WorldSpawn,
                 position: { x: 8, y: 65, z: 8 }
             });
+        });
+
+        it('shows the difficulty to every player', async () => {
+            // Track each player's packets separately so the test can't pass when one
+            // player receives both packets and the other receives none.
+            const playerPackets: unknown[][] = [[], []];
+            const gotPacket = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+            const presenter = (index: number) =>
+                new BedrockPresenter({
+                    sendDataPacket: async (packet: unknown) => {
+                        playerPackets[index].push(packet);
+                        gotPacket[index].resolve();
+                    }
+                });
+            fixture.players.push(
+                stub<PlayerSession>({ presenter: presenter(0) }),
+                stub<PlayerSession>({ presenter: presenter(1) })
+            );
+
+            await expect(fixture.run('difficulty hard')).resolves.toBe(1);
+
+            await Promise.all([gotPacket[0].promise, gotPacket[1].promise]);
+            for (const packets of playerPackets) {
+                expect(packets).toHaveLength(1);
+                if (!(packets[0] instanceof SetDifficultyPacket)) throw new Error('expected SetDifficultyPacket');
+            }
         });
     });
 
