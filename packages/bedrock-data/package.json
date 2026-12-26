@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/bedrock-data",
-    "version": "0.30.1",
+    "version": "0.30.2",
     "description": "Minecraft: Bedrock Edition game data for Node.js, captured from Mojang's Bedrock and Java Edition servers",
     "sideEffects": false,
     "publishConfig": {

@@ -1,5 +1,13 @@
 # @jsprismarine/advancements
 
+## 0.30.2
+
+### Patch Changes
+
+- [#4430](https://github.com/JSPrismarine/JSPrismarine/pull/4430) [`8750f75`](https://github.com/JSPrismarine/JSPrismarine/commit/8750f75cd9a1849f74173f24b475c9f8484659e7) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+- Updated dependencies [[`8750f75`](https://github.com/JSPrismarine/JSPrismarine/commit/8750f75cd9a1849f74173f24b475c9f8484659e7)]:
+  - @jsprismarine/predicates@0.30.2
+
 ## 0.30.1
 
 ### Patch Changes
