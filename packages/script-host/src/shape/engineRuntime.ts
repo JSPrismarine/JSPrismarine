@@ -57,26 +57,23 @@ export interface EngineRuntime {
 export function engineRuntime(host: RuntimeHost): EngineRuntime {
     // Scripts share this realm and can replace any built-in, so every check below calls copies of
     // the built-ins taken now, before a pack's code runs, and never looks one up on a value.
-    const { apply } = Reflect;
     const { create: createObject, defineProperty, getOwnPropertyDescriptor, setPrototypeOf } = Object;
-    const { isArray } = Array;
     const { isFinite, isInteger } = Number;
-    const { parse, stringify } = JSON;
     const { Error, TypeError, ReferenceError, Map, Set, WeakMap, String, BigInt } = globalThis;
     const iterator = Symbol.iterator;
     const uncurry =
-        <This, Args extends unknown[], Result>(fn: (this: This, ...args: Args) => Result) =>
-        (self: This, ...args: Args): Result =>
-            apply(fn, self, args);
-    const isPrototypeOf = uncurry(Object.prototype.isPrototypeOf);
-    const toFixed = uncurry(Number.prototype.toFixed);
+        (fn: (this: unknown, ...args: unknown[]) => unknown) =>
+        (self: unknown, ...args: unknown[]): unknown =>
+            Reflect.apply(fn, self, args);
+    const isPrototypeOf = uncurry(Object.prototype.isPrototypeOf as any) as (proto: object, value: unknown) => boolean;
+    const toFixed = uncurry(Number.prototype.toFixed as any) as (num: number, fractionDigits?: number) => string;
     // The uncurried accessors lose the collections' type parameters, which these restore.
-    const mapGet = uncurry(Map.prototype.get) as <V>(map: Map<string, V>, key: string) => V | undefined;
-    const mapSet = uncurry(Map.prototype.set);
-    const setHas = uncurry(Set.prototype.has);
-    const weakGet = uncurry(WeakMap.prototype.get) as <V>(map: WeakMap<object, V>, key: object) => V | undefined;
-    const weakSet = uncurry(WeakMap.prototype.set);
-    const weakHas = uncurry(WeakMap.prototype.has);
+    const mapGet = uncurry(Map.prototype.get as any) as <V>(map: Map<string, V>, key: string) => V | undefined;
+    const mapSet = uncurry(Map.prototype.set as any);
+    const setHas = uncurry(Set.prototype.has as any) as (set: ReadonlySet<unknown>, value: unknown) => boolean;
+    const weakGet = uncurry(WeakMap.prototype.get as any) as <V>(map: WeakMap<object, V>, key: object) => V | undefined;
+    const weakSet = uncurry(WeakMap.prototype.set as any);
+    const weakHas = uncurry(WeakMap.prototype.has as any) as (map: WeakMap<object, unknown>, key: object) => boolean;
     const COMMON = '@minecraft/common';
     type NativeClass = { readonly prototype: object };
     type NativeError = new (...args: unknown[]) => Error;
@@ -149,7 +146,7 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
     const invoke = (id: number, self: unknown, args: readonly unknown[]): unknown => {
         const list: unknown[] = [id, self, tagOf(self), stateOf(self)];
         for (let index = 0; index < args.length; index++) put(list, index + 4, args[index]);
-        const result = apply(host, undefined, list);
+        const result = Reflect.apply(host, undefined, list);
         if (pending !== undefined) {
             const { error } = pending;
             pending = undefined;
@@ -171,7 +168,7 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
                 return typeof value === type.kind;
             case 'object':
                 // An interface such as RawMessage is a plain object; BDS refuses an array for one.
-                return typeof value === 'object' && value !== null && !isArray(value);
+                return typeof value === 'object' && value !== null && !Array.isArray(value);
             case 'instance': {
                 const Class =
                     mapGet(classes, key(type.module, type.name)) ?? mapGet(errors, key(type.module, type.name));
@@ -183,7 +180,7 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
                 return values === undefined || setHas(values, value);
             }
             case 'array': {
-                if (!isArray(value)) return false;
+                if (!Array.isArray(value)) return false;
                 for (let index = 0; index < value.length; index++) {
                     if (!matches(type.element, value[index])) return false;
                 }
@@ -338,7 +335,7 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
 
     /** A call's result: nothing for a member that returns nothing, parsed JSON, or the result as it is. */
     const decode = (call: RuntimeCall, result: unknown): unknown =>
-        call.void === true ? undefined : call.json === true && typeof result === 'string' ? parse(result) : result;
+        call.void === true ? undefined : call.json === true && typeof result === 'string' ? JSON.parse(result) : result;
 
     /**
      * @param receiver - How BDS names the member in a receiver error, such as `Native function
@@ -397,7 +394,7 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
                     target
                 );
                 const result = invoke(get, this, []);
-                return json === true && typeof result === 'string' ? parse(result) : result;
+                return json === true && typeof result === 'string' ? JSON.parse(result) : result;
             },
             set [name](value: unknown) {
                 // biome-ignore lint/plugin/no-raw-errors: runs inside the script engine, and the script gets the native error BDS throws.
@@ -552,7 +549,7 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
 
     return {
         bind(planJson: string): object {
-            const plan: RuntimePlan = parse(planJson);
+            const plan: RuntimePlan = JSON.parse(planJson);
             const values = new Map<string, unknown>();
             for (const entry of plan.exports) values.set(entry.name, bindExport(plan.module, entry));
             // A module namespace lists its names in code unit order and has no prototype.
@@ -568,16 +565,16 @@ export function engineRuntime(host: RuntimeHost): EngineRuntime {
         stateOf,
         stringify(value: unknown): string | undefined {
             try {
-                return stringify(value);
+                return JSON.stringify(value);
             } catch {
                 return undefined;
             }
         },
         raise(module: string, name: string, message: string, fields: string): void {
-            pending = { error: makeError(module, name, message, fields === '' ? undefined : parse(fields)) };
+            pending = { error: makeError(module, name, message, fields === '' ? undefined : JSON.parse(fields)) };
         },
         error(module: string, name: string, message: string, fields: string): Error {
-            return makeError(module, name, message, fields === '' ? undefined : parse(fields));
+            return makeError(module, name, message, fields === '' ? undefined : JSON.parse(fields));
         },
         tag(value: unknown): number {
             if ((typeof value !== 'object' && typeof value !== 'function') || value === null) return -1;
