@@ -329,6 +329,8 @@ export interface LaunchNeeds {
      * stays clear of a server already on the default ones.
      */
     serverPort?: number;
+    /** Extra arguments passed to `bedrock_server` (for example `Editor=true`). */
+    serverArgs?: readonly string[];
 }
 
 /** Starts the staged server one way or the other, and cleans up after itself. */
@@ -457,7 +459,10 @@ export const createLauncher = (plan: RunnerPlan, options: LauncherOptions = {}):
             kind: 'native',
             description: `natively on ${NATIVE_PLATFORM}/${NATIVE_ARCH}`,
             timeoutScale: 1,
-            launch: (runRoot) => ({ command: `${runRoot}/${SERVER_BINARY}`, args: [] }),
+            launch: (runRoot, needs) => ({
+                command: `${runRoot}/${SERVER_BINARY}`,
+                args: [...(needs?.serverArgs ?? [])]
+            }),
             ensureImage: () => {},
             cleanup: () => {}
         };
@@ -498,7 +503,7 @@ export const createLauncher = (plan: RunnerPlan, options: LauncherOptions = {}):
                 // The server loads its own shared objects out of its working directory, which is
                 // the mount; the native path sets the same variable in the child's environment.
                 env: { LD_LIBRARY_PATH: '.' },
-                command: [`./${SERVER_BINARY}`]
+                command: [`./${SERVER_BINARY}`, ...(needs?.serverArgs ?? [])]
             })
         }),
         ensureImage: () => {

@@ -205,9 +205,9 @@ export default class LoginHandler implements ConnectionHandler<LoginPacket> {
                 );
                 return undefined;
             }
-            // Editor access requires a verified identity: an offline name-only grant must not
-            // give authority over a privileged session type.
-            if (!identity.verified) {
+            // In online mode, editor access requires a verified identity so operator authority is
+            // bound to a real account. In offline mode, fall back to the operator/config gate.
+            if (config.getOnlineMode() && !identity.verified) {
                 LoginHandler.reportRefusal(
                     login.protocolVersion,
                     identity,

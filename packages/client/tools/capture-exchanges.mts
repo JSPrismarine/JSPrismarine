@@ -12,6 +12,7 @@
  * ```
  */
 import { ClientErrors } from '@jsprismarine/errors/client';
+import EditorNetworkPacket from '@jsprismarine/protocol/bedrock/packet/EditorNetworkPacket';
 import type { PlayerAuthInputData } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -22,7 +23,13 @@ import Client from '../src/Client.ts';
 import ClientWorld from '../src/ClientWorld.ts';
 import type { ExchangeCapture, ExchangeHost } from '../src/exchanges/exchange.ts';
 import { runExchange } from '../src/exchanges/exchange.ts';
-import { EXCHANGE_LEFTOVERS, EXCHANGE_SCENARIOS, EXCHANGE_SETUP } from '../src/exchanges/scenarios.ts';
+import {
+    EDITOR_EXCHANGE_SCENARIOS,
+    EXCHANGE_LEFTOVERS,
+    EXCHANGE_SCENARIOS,
+    EXCHANGE_SETUP
+} from '../src/exchanges/scenarios.ts';
+import { EDITOR_CLIENT_STARTUP } from '../src/exchanges/editorClientStartup.ts';
 import { waitForSignaling } from '../src/exchanges/waitForSignaling.ts';
 import { playerAuthInput } from '../src/playerAuthInput.ts';
 
@@ -39,7 +46,9 @@ const { values } = parseArgs({
         /** The directory the captures go in, `src/jsp/v<protocol>/exchanges`. */
         out: { type: 'string' },
         /** Only the scenarios named, comma separated; `JSP_EXCHANGES`, or every one, by default. */
-        only: { type: 'string', default: process.env['JSP_EXCHANGES'] ?? '' }
+        only: { type: 'string', default: process.env['JSP_EXCHANGES'] ?? '' },
+        /** Log in as a Bedrock Editor client and run editor scenarios. */
+        editor: { type: 'boolean', default: false }
     }
 });
 
@@ -107,8 +116,26 @@ const joined = (name: string): Joined => {
         displayName: name,
         loginTimeoutMs: 120_000,
         network: values.network === 'nethernet' ? 'nethernet' : 'raknet',
-        protocolVersion
+        protocolVersion,
+        editorMode: values.editor
     });
+    if (values.editor) {
+        client.getRegistry().registerHandler(EditorNetworkPacket, async (_ctx, packet) => {
+            const data = (packet as any).getPacketData?.() ?? packet;
+            const name = String(data.rawVariantName ?? '');
+            const reply = (rawVariantName: string, rawVariantData = '') =>
+                client
+                    .getSession()
+                    .send(new EditorNetworkPacket({ routeToManager: false, rawVariantName, rawVariantData }));
+
+            if (name === 'Editor::Network::ServerStartServicesHandshakeRequestPayload') {
+                await reply('Editor::Network::ClientStartServicesHandshakeResponsePayload', '');
+                await reply('Editor::Network::ClientEditorUIReadyPayload', '');
+            } else if (name === 'Editor::Network::BlockPaletteStartHandshakeRequestPayload') {
+                await reply('Editor::Network::BlockPaletteStartHandshakeResponsePayload', '');
+            }
+        });
+    }
     const world = new ClientWorld(client);
     let inputTick = 0n;
     let teleportsHandled = 0;
@@ -234,24 +261,92 @@ if (process.env['JSP_EXCHANGE_TRACE'] === '1') {
         if (!noisy.has(decoded.name)) console.log(`    <- ${decoded.name}`);
     });
 }
-for (const line of EXCHANGE_SETUP) await command(line);
-await connect(player, 'the client was never placed');
+const scenarios = values.editor ? EDITOR_EXCHANGE_SCENARIOS : EXCHANGE_SCENARIOS;
+if (!values.editor) {
+    for (const line of EXCHANGE_SETUP) await command(line);
+}
 
 await mkdir(out, { recursive: true });
-for (const scenario of EXCHANGE_SCENARIOS) {
-    if (only.size > 0 && !only.has(scenario.id)) continue;
-    console.log(`  exchange ${scenario.id}`);
-    const { packets, watched } = await runExchange(scenario, driver, { leftovers: EXCHANGE_LEFTOVERS });
+
+if (values.editor) {
+    const packets: ExchangeCapture['packets'] = [];
+    const sendEditor = async (rawVariantName: string, rawVariantData = '', routeToManager = false): Promise<void> => {
+        await player.client.getSession().send(
+            new EditorNetworkPacket({ routeToManager, rawVariantName, rawVariantData })
+        );
+    };
+    player.client.on('packet', (decoded: any) => {
+        if (decoded?.name !== 'EditorNetworkPacket') return;
+        const data = decoded.packet?.getPacketData?.() ?? {};
+        const variant = String(data.rawVariantName ?? '');
+        console.log('  <- editor', variant);
+        packets.push({
+            name: 'EditorNetworkPacket',
+            fields: {
+                routeToManager: !!data.routeToManager,
+                rawVariantName: variant,
+                rawVariantData: String(data.rawVariantData ?? '')
+            }
+        });
+        // Respond to server messages so BDS continues the bootstrap.
+        void (async () => {
+            if (variant === 'Editor::Network::ServerStartServicesHandshakeRequestPayload') {
+                await sendEditor('Editor::Network::ClientStartServicesHandshakeResponsePayload', '');
+                await sendEditor('Editor::Network::ClientEditorUIReadyPayload', '');
+                await sendEditor('Editor::Network::EditorSessionLifecyclePayload', '');
+            } else if (variant === 'Editor::Network::StructureMetadataListPayload') {
+                // ok
+            }
+        })().catch((e) => console.error('editor auto-reply failed', e));
+    });
+
+    await connect(player, 'the client was never placed');
+
+    // Replay the real editor client's startup sequence and also respond to server handshakes.
+    for (const msg of EDITOR_CLIENT_STARTUP) {
+        await sendEditor(msg.variant, Buffer.from(msg.b64, 'base64').toString('binary'), msg.routeToManager);
+        await wait(20);
+    }
+
+    // Wait for BDS to emit bootstrap packets; respond to handshake requests as they arrive.
+    const deadline = Date.now() + 20000;
+    let lastCount = -1;
+    let quietSince = Date.now();
+    while (Date.now() < deadline) {
+        await wait(200);
+        if (packets.length !== lastCount) {
+            lastCount = packets.length;
+            quietSince = Date.now();
+        } else if (Date.now() - quietSince > 2500) {
+            break;
+        }
+    }
+
     const capture: ExchangeCapture = {
-        scenario: scenario.id,
+        scenario: 'editor-bootstrap',
         protocolVersion,
         server: serverVersion,
-        packets,
-        ...(watched === undefined ? {} : { watched })
+        packets
     };
-    await writeFile(path.join(out, `${scenario.id}.json`), `${JSON.stringify(capture, null, 4)}\n`);
-    const watcherPackets = watched === undefined ? '' : `, ${watched.length} to the watcher`;
-    console.log(`  exchange ${scenario.id}: ${packets.length} packets${watcherPackets}`);
+    await writeFile(path.join(out, 'editor-bootstrap.json'), `${JSON.stringify(capture, null, 4)}\n`);
+    console.log(`  exchange editor-bootstrap: ${packets.length} packets`);
+} else {
+    await connect(player, 'the client was never placed');
+    for (const scenario of scenarios) {
+        if (only.size > 0 && !only.has(scenario.id)) continue;
+        console.log(`  exchange ${scenario.id}`);
+        const { packets, watched } = await runExchange(scenario, driver, { leftovers: EXCHANGE_LEFTOVERS });
+        const capture: ExchangeCapture = {
+            scenario: scenario.id,
+            protocolVersion,
+            server: serverVersion,
+            packets,
+            ...(watched === undefined ? {} : { watched })
+        };
+        await writeFile(path.join(out, `${scenario.id}.json`), `${JSON.stringify(capture, null, 4)}\n`);
+        const watcherPackets = watched === undefined ? '' : `, ${watched.length} to the watcher`;
+        console.log(`  exchange ${scenario.id}: ${packets.length} packets${watcherPackets}`);
+    }
 }
 
 player.client.disconnect('capture finished');

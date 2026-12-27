@@ -27,6 +27,7 @@ import ActorEventPacket from '@jsprismarine/protocol/bedrock/packet/ActorEventPa
 import AnimatePacket from '@jsprismarine/protocol/bedrock/packet/AnimatePacket';
 import BlockActorDataPacket from '@jsprismarine/protocol/bedrock/packet/BlockActorDataPacket';
 import CameraAimAssistPacket from '@jsprismarine/protocol/bedrock/packet/CameraAimAssistPacket';
+import EditorNetworkPacket from '@jsprismarine/protocol/bedrock/packet/EditorNetworkPacket';
 import EmoteListPacket from '@jsprismarine/protocol/bedrock/packet/EmoteListPacket';
 import EmotePacket from '@jsprismarine/protocol/bedrock/packet/EmotePacket';
 import LevelEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelEventPacket';
@@ -187,6 +188,7 @@ export default class Client extends EventEmitter {
             ResourcePackStackPacket,
             StartGamePacket,
             TextPacket,
+            EditorNetworkPacket,
             // The death screen's copy of the cause, which nothing here reads but a listener may.
             DeathInfoPacket,
             // The dimension change sequence, in the order the server sends it, and the
