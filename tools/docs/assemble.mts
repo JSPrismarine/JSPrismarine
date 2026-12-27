@@ -151,7 +151,7 @@ function writeHistorySnapshot(snapshot: TrackerData): void {
     const existing = readParityHistory();
     if (existing.some((stored) => stored.sourceCommit === entry.sourceCommit)) return;
     const name = `${entry.generatedAt.replace(/[:.]/g, '')}.json`;
-    writeFileSync(path.join(historyDir, name), `${JSON.stringify(entry, null, 2)}\n`);
+    writeFileSync(path.join(historyDir, name), `${JSON.stringify(entry, null, 4)}\n`);
 }
 
 /** The most recent history entry, or null when none has been staged. */
