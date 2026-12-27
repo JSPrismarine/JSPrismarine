@@ -8,7 +8,7 @@ import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
 
 import type { WireType } from '../../wire/fieldTypes';
 import { bool, custom, enumOf, int8, list, optional, record, uint8 } from '../../wire/fieldTypes';
-import { javaString, long, textComponent, uuid, varInt } from '../wire/javaTypes';
+import { int, javaString, long, textComponent, uuid, varInt } from '../wire/javaTypes';
 import { defineJavaPacket } from './JavaPacket';
 
 /** `Identifier`: a namespaced id, such as `minecraft:overworld`. */
@@ -189,6 +189,23 @@ export const ConfigurationServerboundKeepAlive = defineJavaPacket(
     'configuration/serverbound/keep_alive',
     { id: long }
 );
+
+/**
+ * `Ping (configuration)` (clientbound): a number the client must answer, which times the round
+ * trip while it configures.
+ * @javaSource ClientboundPingPacket.STREAM_CODEC
+ */
+export const ConfigurationPing = defineJavaPacket('Ping (configuration)', 'configuration/clientbound/ping', {
+    id: int
+});
+
+/**
+ * `Pong (configuration)` (serverbound): the number the server's ping carried.
+ * @javaSource ServerboundPongPacket.STREAM_CODEC
+ */
+export const ConfigurationPong = defineJavaPacket('Pong (configuration)', 'configuration/serverbound/pong', {
+    id: int
+});
 
 /**
  * `Finish Configuration` (clientbound): the server has sent everything; the client acknowledges and enters play.

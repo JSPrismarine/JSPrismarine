@@ -66,6 +66,7 @@ import {
     PlayPingRequest,
     PlayPongResponse,
     ChunkBatchReceived,
+    ClientTickEnd,
     PlayServerboundPluginMessage,
     Punch,
     RecipeBookChangeSettings,
@@ -330,6 +331,8 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
         if (connection.session?.presenter.chunkWire.pace instanceof JavaChunkPace)
             connection.session.presenter.chunkWire.pace.acknowledged(chunksPerTick);
     }),
+    // The client finished a tick, which the server times its movement checks by.
+    intentHandler(ClientTickEnd, () => ({ kind: 'clientTickEnd' })),
     // The ping chart on the client's debug screen times this round trip.
     javaHandler(PlayPingRequest, (ping, { connection }) => connection.send(PlayPongResponse, ping)),
     javaHandler(PlayServerboundPluginMessage, (message, context) => hearPluginMessage(message, context)),

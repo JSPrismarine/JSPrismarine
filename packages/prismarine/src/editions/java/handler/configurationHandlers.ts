@@ -8,6 +8,7 @@ import {
     ConfigurationClientboundKeepAlive,
     ConfigurationClientInformation,
     ConfigurationServerboundKeepAlive,
+    ConfigurationPong,
     ServerboundPluginMessage,
     ClientboundKnownPacks,
     ClientboundPluginMessage,
@@ -69,6 +70,8 @@ export const CONFIGURATION_HANDLERS: readonly JavaPacketHandler[] = [
     javaHandler(ConfigurationServerboundKeepAlive, ({ id }, { connection }) => {
         connection.keepAlive?.answered(id);
     }),
+    // The client answers a ping the server sent to time the round trip; no answer is needed.
+    javaHandler(ConfigurationPong, () => undefined),
     /**
      * Sends the registries and tags vanilla sends, once the client says it has the packs they come
      * from. Each entry goes without its data, which the client takes from its own copy of the pack;

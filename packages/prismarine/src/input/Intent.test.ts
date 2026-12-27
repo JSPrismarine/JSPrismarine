@@ -14,6 +14,7 @@ describe('input/Intent', () => {
             'changeSkin',
             'chat',
             'clickContainer',
+            'clientTickEnd',
             'closeContainer',
             'closeLoadingScreen',
             'closeScreen',

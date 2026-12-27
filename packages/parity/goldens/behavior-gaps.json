@@ -4088,19 +4088,9 @@
             "reason": "In Java: A client's locator bar shows the waypoints of other players. For a Java client here: play/clientbound/waypoint is never sent.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3812"
         },
-        "services:client-tick": {
-            "kind": "deferred",
-            "reason": "In Java: A client says when each of its ticks ends, which the server times its movement checks by. For a Java client here: play/serverbound/client_tick_end is not read.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3814"
-        },
         "services:code-of-conduct": {
             "kind": "deferred",
             "reason": "In Java: A client is shown the server's code of conduct and has to accept it before play. For a Java client here: configuration/clientbound/code_of_conduct is never sent; configuration/serverbound/accept_code_of_conduct is not read.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3814"
-        },
-        "services:configuration-keep-alive": {
-            "kind": "deferred",
-            "reason": "In Java: A client in the configuration phase is pinged and timed out as one in play is. For a Java client here: configuration/clientbound/ping has no layout; configuration/serverbound/pong is not read.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3814"
         },
         "services:cookies": {
