@@ -199,6 +199,7 @@ describe('multiverse', () => {
             await jsp.until(() => !attached(), `/mv unload never closed ${WORLD}`, 400);
         } finally {
             player.leave();
+            await jsp.until(() => player.session() === undefined, 'player left', 400);
             if (attached()) {
                 await jsp.command(`mv unload ${WORLD}`);
                 await jsp.until(() => !attached(), `/mv unload never closed ${WORLD}`, 400);
@@ -311,6 +312,7 @@ describe('multiverse', () => {
             await answers(player, 'mv coords', new RegExp(`${world}, minecraft:overworld:`));
         } finally {
             player.leave();
+            await jsp.until(() => player.session() === undefined, 'player left', 400);
             if (attached()) {
                 await jsp.command(`mv unload ${world}`);
                 await jsp.until(() => !attached(), `/mv unload never closed ${world}`, 400);
@@ -452,6 +454,7 @@ describe('tps-bar', () => {
             expect(bars.size).toBe(1);
         } finally {
             player.leave();
+            await jsp.until(() => player.session() === undefined, 'player left', 400);
             if (attached()) {
                 await jsp.command(`mv unload ${world}`);
                 await jsp.until(() => !attached(), `/mv unload never closed ${world}`, 400);
