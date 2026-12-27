@@ -8,13 +8,13 @@ import type Server from '../Server';
 import type { World } from '../world/World';
 import type PlayerSession from '../player/PlayerSession';
 import { Item } from '../item/Item';
-import GameRuleManager from './src/world/GameRuleManager';
-import { stub } from './src/testing/stub.test.helper';
-import type { SessionPresenter } from './src/player/presenter/SessionPresenter';
-import { sessionOnPrototype } from './src/testing/storePlayer.test.helper';
-import { testContent } from './src/testing/entityServer';
-import { advancementsOf } from './src/advancement/progress';
-import { advancementBrewedPotion } from './src/advancement/triggers';
+import GameRuleManager from '../world/GameRuleManager';
+import { stub } from '../testing/stub.test.helper';
+import { testContent } from '../testing/entityServer';
+import type { SessionPresenter } from '../player/presenter/SessionPresenter';
+import { sessionOnPrototype } from '../testing/storePlayer.test.helper';
+import { advancementsOf } from './progress';
+import { advancementBrewedPotion } from './triggers';
 
 const advancementDefinitions = () =>
     new Map([
@@ -54,10 +54,7 @@ let nextRuntimeId = 1n << 40n;
 const scene = () => {
     const runtimeId = nextRuntimeId++;
     const built = content();
-    const server = stub<Server>({
-        getContent: () => built,
-        getJavaEnglish: () => new Map()
-    });
+    const server = stub<Server>({ getContent: () => built, getJavaEnglish: () => new Map() });
     const gameRules = new GameRuleManager(server);
     const world = stub<World>({
         getGameRuleManager: () => gameRules,
@@ -115,7 +112,7 @@ const done = (player: PlayerSession, id: string): boolean => {
 describe('advancementBrewedPotion', () => {
     it('raises brewed_potion with the taken potion stack', () => {
         const { player } = scene();
-        const potion = new Item({ name: 'minecraft:potion' }, player.getServer().getContent());
+        const potion = new Item({ name: 'minecraft:potion' });
 
         advancementBrewedPotion(player, potion);
 
@@ -123,10 +120,7 @@ describe('advancementBrewedPotion', () => {
     });
 
     it('does nothing when no advancement listens for brewed_potion', () => {
-        const server = stub<Server>({
-            getContent: () => testContent(),
-            getJavaEnglish: () => new Map()
-        });
+        const server = stub<Server>({ getContent: () => testContent() });
         const gameRules = new GameRuleManager(server);
         const world = stub<World>({
             getGameRuleManager: () => gameRules,
@@ -171,7 +165,7 @@ describe('advancementBrewedPotion', () => {
                 }
             }
         );
-        const potion = new Item({ name: 'minecraft:potion' }, server.getContent());
+        const potion = new Item({ name: 'minecraft:potion' });
 
         advancementBrewedPotion(player, potion);
 
