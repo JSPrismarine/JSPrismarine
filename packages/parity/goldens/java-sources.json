@@ -955,6 +955,7 @@
         "MapItemSavedData.locked()Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;": "net/minecraft/world/level/saveddata/maps/MapItemSavedData.locked()Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;",
         "MapItemSavedData.MAX_SCALE": "net/minecraft/world/level/saveddata/maps/MapItemSavedData.MAX_SCALE",
         "MapItemSavedData.scaled": "net/minecraft/world/level/saveddata/maps/MapItemSavedData.scaled()Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;",
+        "MapItemSavedData.toggleBanner": "net/minecraft/world/level/saveddata/maps/MapItemSavedData.toggleBanner(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;)Z",
         "MapItemSavedData$MapPatch.STREAM_CODEC": "net/minecraft/world/level/saveddata/maps/MapItemSavedData$MapPatch.STREAM_CODEC",
         "MeleeAttackGoal.canUse": "net/minecraft/world/entity/ai/goal/MeleeAttackGoal.canUse()Z",
         "MemorySlot.NEVER_EXPIRE": "net/minecraft/world/entity/ai/memory/MemorySlot.NEVER_EXPIRE",
@@ -8296,6 +8297,9 @@
         "net/minecraft/world/level/saveddata/maps/MapItemSavedData.scaled()Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;": {
             "26.3": "sha256:268585db609ad8479fd389fdf7598da5299988e3d664a51af5cfb1e3fd655f8e",
             "26.4": "sha256:42b1de185e8118986dbb934988ef16774ca33cf85e8e4544d3264ed2651641ac"
+        },
+        "net/minecraft/world/level/saveddata/maps/MapItemSavedData.toggleBanner(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.4": "sha256:a5787c79b0654ab51343b7121f9fea7f0d5786f6b554959dc3c928c060695903"
         },
         "net/minecraft/world/level/saveddata/maps/MapItemSavedData$MapPatch.STREAM_CODEC": {
             "26.3": "sha256:88377265ca0d8aeadfb33bf20922dcaea9fc5e72147964bdffc8862394f3f324",
