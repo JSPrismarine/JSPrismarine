@@ -1,12 +1,13 @@
 import { block_definitions } from '@jsprismarine/bedrock-data';
 import { bedrockDimensionOverlay } from '@jsprismarine/mapping';
 import type { Vector3 } from '@jsprismarine/math';
-import { Generator, getGametypeId } from '@jsprismarine/minecraft';
+import { Gametype, Generator, getGametypeId } from '@jsprismarine/minecraft';
 import {
     EditorLevelMigrationVersion,
     EMPTY_COMPOUND,
     GameRuleType
 } from '@jsprismarine/protocol/bedrock/packet/StartGamePacket';
+import { EditorWorldType, ServerEditorConnectionPolicy } from '@jsprismarine/protocol';
 import { writeNetworkNbt } from '@jsprismarine/protocol/bedrock/payload';
 import { OVERWORLD_STEM_ID } from '@jsprismarine/worldgen';
 
@@ -40,6 +41,7 @@ export interface StartGameDataOptions {
         | 'getServerAuthoritativeBlockBreaking'
         | 'getXboxAchievements'
         | 'getEducationFeatures'
+        | 'getEnableEditor'
     >;
     /** The server tick the join runs in. */
     readonly tick: number;
@@ -53,6 +55,8 @@ export interface StartGameDataOptions {
     readonly serverVersion: string;
     /** Content-built declarations; omitted when the captured manager data is used. */
     readonly blockProperties?: readonly BlockProperty[];
+    /** Whether the joining client is a Bedrock Editor session. */
+    readonly editorMode?: boolean;
 }
 
 /**
@@ -68,7 +72,8 @@ export const createStartGameData = ({
     world,
     worldSpawnPosition,
     serverVersion,
-    blockProperties
+    blockProperties,
+    editorMode = false
 }: StartGameDataOptions): StartGame => {
     const joinSpawn = player.getJoinSpawn();
     const position = joinSpawn ? eyePositionAt(joinSpawn.requested) : player.getPosition();
@@ -87,7 +92,8 @@ export const createStartGameData = ({
     return {
         entityId: player.getRuntimeId(),
         runtimeEntityId: player.getRuntimeId(),
-        gamemode: player.gamemode,
+        // BDS reports DEFAULT for editor sessions.
+        gamemode: editorMode ? Gametype.DEFAULT : player.gamemode,
         position: { x: position.getX(), y: position.getY(), z: position.getZ() },
         pitch: player.pitch,
         yaw: player.yaw,
@@ -105,7 +111,7 @@ export const createStartGameData = ({
             z: worldSpawnPosition.getZ()
         },
         achievementsDisabled: !achievements,
-        editorWorldType: 0,
+        editorWorldType: editorMode ? EditorWorldType.EDITOR_PROJECT : EditorWorldType.NON_EDITOR,
         createdInEditor: false,
         exportedFromEditor: false,
         editorLevelMigrationVersion: EditorLevelMigrationVersion.Legacy,
@@ -120,7 +126,7 @@ export const createStartGameData = ({
         lanBroadcast: true,
         xboxLiveBroadcastSetting: 4,
         platformBroadcastSetting: 4,
-        commandsEnabled: !achievements,
+        commandsEnabled: editorMode ? true : !achievements,
         texturePacksRequired: false,
         gameRules,
         experiments: experimentToggles(world.getLevel().getExperiments()),
@@ -146,7 +152,7 @@ export const createStartGameData = ({
         eduSharedUriResource: { buttonName: '', linkUri: '' },
         chatRestrictionLevel: 0,
         disablePlayerInteractions: false,
-        serverEditorConnectionPolicy: 0,
+        serverEditorConnectionPolicy: ServerEditorConnectionPolicy.MATCH_WORLD_TYPE,
         allowAnonymousBlockDropsInEditorWorlds: false,
         levelId: world.getUUID(),
         levelName: world.getName(),

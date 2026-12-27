@@ -360,6 +360,14 @@ export interface IntentPayloads {
      */
     readonly closeScreen: { readonly formId: number; readonly reason: DataDrivenScreenClosedReason };
     /**
+     * A Bedrock Editor network payload (opaque named variant). Editor handshake/UI/movement.
+     */
+    readonly editorNetwork: {
+        readonly routeToManager: boolean;
+        readonly variant: string;
+        readonly data: string;
+    };
+    /**
      * The player changed its skin mid-session, naming itself by the UUID the packet carried.
      * The skin is the server's skin model, which a Java player's profile textures are read into
      * at login, and the two names are the ones the client gave the new skin and the old one.
@@ -636,6 +644,8 @@ export const Intents = {
     // Settles a script's screen or changes an observable, which changes what the scripts do next.
     writeScreenData: { lane: 'input' },
     closeScreen: { lane: 'input' },
+    // Editor handshake/UI/movement payloads.
+    editorNetwork: { lane: 'input' },
     // Writes the player's skin, which the player list keeps and every other player is shown.
     changeSkin: { lane: 'input' },
     // Writes the player's skin parts, which the players tracking it are shown.

@@ -17,4 +17,8 @@ export const canTargetPlayer = (
     player: ContentEntity | undefined,
     level: Pick<ContentLevelFacts, 'difficulty'>
 ): boolean =>
-    player !== undefined && player.creative !== true && player.spectator !== true && level.difficulty() !== 'peaceful';
+    player !== undefined &&
+    player.creative !== true &&
+    player.spectator !== true &&
+    player.editor !== true &&
+    level.difficulty() !== 'peaceful';

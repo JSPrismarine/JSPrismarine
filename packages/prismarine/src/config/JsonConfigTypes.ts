@@ -257,6 +257,8 @@ export interface ConfigFile {
     'enable-server-public-ip-lookup'?: boolean;
     /** Whether players on the local network see the server among their LAN games, as Bedrock Dedicated Server's `enable-lan-visibility`. */
     'enable-lan-visibility'?: boolean;
+    /** Whether Bedrock Editor clients may connect. Editor sessions are still limited to operators. */
+    'enable-editor'?: boolean;
     /** The zlib level for outgoing batches. @asType integer @minimum -1 @maximum 9 */
     'packet-compression-level'?: number;
     /** The batch compression algorithm advertised in `NetworkSettings`. */
@@ -408,6 +410,7 @@ export const CONFIG_KEY_ORDER = [
     'server-public-ip',
     'enable-server-public-ip-lookup',
     'enable-lan-visibility',
+    'enable-editor',
     'packet-compression-level',
     'packet-compression-algorithm',
     'packet-compression-threshold',

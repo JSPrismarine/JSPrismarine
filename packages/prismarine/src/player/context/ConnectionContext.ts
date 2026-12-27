@@ -59,6 +59,7 @@ export type ConnectionConfig = Pick<
     | 'getOnlineMode'
     | 'getTexturepackRequired'
     | 'getDisableClientVibrantVisuals'
+    | 'getEnableEditor'
 >;
 
 /** What a login's edition sets on the player it builds, such as its skin, before anyone sees it. */
@@ -99,8 +100,8 @@ export interface LoginServices {
     readonly bans: Pick<BanManager, 'isBanned' | 'claimLegacy'>;
     /** The allow list, which turns away a player not on it while it is on. */
     readonly allowList: Pick<AllowList, 'allows' | 'ignoresPlayerLimit'>;
-    /** The operator list, which a login may claim an entry of. */
-    readonly permissions: Pick<PermissionManager, 'claimLegacy'>;
+    /** The operator list, which a login may claim an entry of and which gates editor connections. */
+    readonly permissions: Pick<PermissionManager, 'claimLegacy' | 'isOp'>;
     /** The accounts that have joined, which a login that is let in is recorded in. */
     readonly users: Pick<UserCache, 'remember'>;
     /**

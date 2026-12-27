@@ -171,4 +171,13 @@ describe('Login identity parsing', () => {
             parseLoginIdentity(login({ chain: [] }, clientData({ GameVersion: 7 }))).device.gameVersion
         ).toBeUndefined();
     });
+
+    it('reads editor mode from client data', () => {
+        expect(parseLoginIdentity(login({ chain: [] }, clientData({ IsEditorMode: true }))).editorMode).toBe(true);
+        expect(
+            parseLoginIdentity(login({ chain: [] }, clientData({ ClientEditorConnectionIntent: 1 }))).editorMode
+        ).toBe(true);
+        expect(parseLoginIdentity(login({ chain: [] }, clientData({ IsEditorMode: false }))).editorMode).toBe(false);
+        expect(parseLoginIdentity(login({ chain: [] }, clientData())).editorMode).toBe(false);
+    });
 });

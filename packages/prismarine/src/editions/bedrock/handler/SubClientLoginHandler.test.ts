@@ -53,7 +53,7 @@ const loggingIn = (): { context: ConnectionContext; outcome: Outcome } => {
         sessions: new SessionManager(),
         bans: stub<BanManager>({ isBanned: () => false, claimLegacy: async () => false }),
         allowList: stub<AllowList>({ allows: () => true, ignoresPlayerLimit: () => false }),
-        permissions: stub<PermissionManager>({ claimLegacy: () => false }),
+        permissions: stub<PermissionManager>({ claimLegacy: () => false, isOp: () => false }),
         users: stub<UserCache>({ remember: () => {} }),
         links: stub<AccountLinks>({ resolve: (account) => account }),
         players: {

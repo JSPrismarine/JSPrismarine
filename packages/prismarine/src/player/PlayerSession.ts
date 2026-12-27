@@ -4,7 +4,7 @@ import type { GenerationPriority } from '@jsprismarine/chunkgen';
 import { CombatTracker } from './combatTracker';
 import { Vector3 } from '@jsprismarine/math';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
-import type { Gametype } from '@jsprismarine/minecraft';
+import { Gametype } from '@jsprismarine/minecraft';
 import type { ItemStack } from '@jsprismarine/items';
 import { CommandPermissionLevel, DisconnectReason } from '@jsprismarine/minecraft';
 import { advancementChangedDimension, advancementPlayerTick } from '../advancement/triggers';
@@ -35,6 +35,7 @@ import { EYE_HEIGHT } from '../entity/playerEyes';
 import { mayFlyIn } from '../entity/playerComponents';
 import { PLAYER_IDENTIFIER } from '../entity/playerOverlay';
 import PlayerDespawnEvent from '../events/player/PlayerDespawnEvent';
+import { chatToken } from '../modules/tokens';
 import PlayerConnectEvent from '../events/player/PlayerConnectEvent';
 import PlayerDisconnectEvent from '../events/player/PlayerDisconnectEvent';
 import PlayerSetGamemodeEvent from '../events/player/PlayerSetGamemodeEvent';
@@ -742,6 +743,40 @@ export default class PlayerSession {
      */
     public async join(): Promise<void> {
         const player = this.getPlayer();
+        // Editor sessions are ephemeral: they must not load or overwrite the normal player's
+        // survival data (health, inventory, position, progression). BDS editor projects are
+        // separate from normal worlds; we mirror that by starting editor sessions fresh.
+        if (this.getConnection().editorMode) {
+            const player = this.getPlayer();
+            // Match BDS editor StartGame (DEFAULT) for the client and internally, so component
+            // readers (getGametypeId, playerShown) accept it and grant editor abilities from the
+            // first sight. DEFAULT is not a survival gamemode, so fall damage/hunger do not apply.
+            this.inputs().setPlayerGamemode(player, Gametype.DEFAULT);
+            this.inputs().setPlayerFlying(player, true);
+            // BDS editor sessions show no XP bar: start at level 0 with no progress.
+            player.attributes.setValue(AttributeIds.PlayerLevel, 0);
+            player.attributes.setValue(AttributeIds.PlayerExperience, 0);
+
+            const placed = await this.world.placePlayerSpawn();
+            this.joinSpawn = placed;
+            await this.setPlayerPosition(
+                {
+                    position: eyePositionAt(placed.position),
+                    pitch: 0,
+                    yaw: 0,
+                    headYaw: 0,
+                    type: 'respawn'
+                },
+                false
+            );
+
+            this.server.getKernel().get(chatToken).join(this.chatRecipient);
+
+            this.server.getLogger().debug(`(Complete player creation took ${this.timer.stop()} ms)`);
+            this.joined = true;
+            return;
+        }
+
         // The world of the dimension the record was written in, which is not always the one
         // the login built them in: a player who logged out of the nether used to come back in
         // the default world. Moved before anything reads the record, and without a packet:
@@ -796,7 +831,7 @@ export default class PlayerSession {
         // Joined here rather than at the login, and only once the rest has succeeded: a player
         // whose join failed part way through would otherwise stay in the fan-out for the life of
         // the process.
-        this.server.getChatManager().join(this.chatRecipient);
+        this.server.getKernel().get(chatToken).join(this.chatRecipient);
 
         this.server.getLogger().debug(`(Complete player creation took ${this.timer.stop()} ms)`);
         this.joined = true;
@@ -817,7 +852,7 @@ export default class PlayerSession {
         applyPlayerRecord(player, { gamemode }, gamemode, this.server.getContent());
         player.standAt(feet);
         this.joinSpawn = null;
-        this.server.getChatManager().join(this.chatRecipient);
+        this.server.getKernel().get(chatToken).join(this.chatRecipient);
         this.joined = true;
     }
 
@@ -874,8 +909,8 @@ export default class PlayerSession {
         // Whether or not they have an XUID: `keyOfPlayer` falls back to the name for an offline
         // player, and this server accepts offline players. The record is built here and written
         // off the tick.
-        // A simulated player leaves no record, as on BDS.
-        if (!this.simulated) {
+        // A simulated player leaves no record, as on BDS. Editor sessions are ephemeral.
+        if (!this.simulated && !this.getConnection().editorMode) {
             release(
                 () =>
                     void this.world
@@ -893,7 +928,7 @@ export default class PlayerSession {
 
         // Announce disconnection, to players who were told of the join. The leaving player is
         // still in the fan-out here.
-        const chat = this.server.getChatManager();
+        const chat = this.server.getKernel().get(chatToken);
         if (this.joinAnnounced) {
             release(() =>
                 this.released(
@@ -1400,13 +1435,19 @@ export default class PlayerSession {
      */
     public async sendAbilities(player?: ShownPlayer): Promise<void> {
         const target = player ?? this.shown();
+        const isSelf = !player || target.getRuntimeId() === this.runtimeId;
+        // Editor mode is checked explicitly where possible: self players read it from their own
+        // connection, other players are identified by the DEFAULT gamemode we report on the wire.
+        const editor = isSelf ? this.getConnection().editorMode : target.gamemode === Gametype.DEFAULT;
         await this.presenter.sendAbilities({
             runtimeId: target.getRuntimeId(),
-            gamemode: target.gamemode,
-            canFly: target.metadata.canFly,
-            flying: target.isFlying(),
+            // BDS editor sessions report DEFAULT gamemode; editor movement is always noclip/fly.
+            gamemode: editor ? Gametype.DEFAULT : target.gamemode,
+            canFly: editor ? true : target.metadata.canFly,
+            flying: editor ? true : target.isFlying(),
             op: target.isOp(),
-            commandLevel: target.getCommandLevel()
+            commandLevel: target.getCommandLevel(),
+            editor
         });
     }
 
@@ -1541,6 +1582,8 @@ export default class PlayerSession {
      *   edition that tells them apart is shown first.
      */
     public sendInventory(putBack: readonly number[] = []): Promise<void> {
+        // Editor sessions carry no vanilla inventory.
+        if (this.getConnection().editorMode) return allSent([]);
         const player = this.own();
         const shown = this.shownInventory();
         if (putBack.length === 0) return this.presenter.showInventory(shown);
@@ -1982,7 +2025,8 @@ export default class PlayerSession {
      * @param {Gametype} gamemode - the numeric gamemode ID.
      */
     public async sendGamemode(gamemode?: Gametype): Promise<void> {
-        return this.presenter.sendGamemode(gamemode ?? this.own().gamemode);
+        const effective = gamemode ?? (this.getConnection().editorMode ? Gametype.DEFAULT : this.own().gamemode);
+        return this.presenter.sendGamemode(effective);
     }
 
     /**
@@ -2308,6 +2352,8 @@ export default class PlayerSession {
      * @param {Attributes} [attributes] - The attributes to send, the player's own by default.
      */
     public sendAttributes(attributes: Attributes = this.own().attributes): Promise<void> {
+        // Editor sessions carry no vanilla health/hunger/XP attributes.
+        if (this.getConnection().editorMode) return allSent([]);
         const sent = this.sendAttributeList(attributes.getAttributes());
         attributes.clearDirty();
         return this.dirtyUnlessSent(attributes, sent);
@@ -2320,6 +2366,8 @@ export default class PlayerSession {
      * a value that only exists on the server.
      */
     public syncAttributes(): Promise<void> {
+        // Editor sessions carry no vanilla health/hunger/XP attributes.
+        if (this.getConnection().editorMode) return allSent([]);
         const { attributes } = this.own();
         const dirty = attributes.getDirty();
         // Powder snow's slowdown changes the movement the client is shown and not the attribute,
@@ -2514,7 +2562,10 @@ export default class PlayerSession {
         // The record goes to the level being left while the player is still in it, so it
         // carries that world's dimension and the next login finds them where they were should
         // nothing save them again. The record is built here and written off the tick.
-        void from.savePlayerData(player).catch((error: unknown) => this.server.getLogger().error(error));
+        // Editor sessions are ephemeral and must not overwrite normal player data.
+        if (!this.getConnection().editorMode) {
+            void from.savePlayerData(player).catch((error: unknown) => this.server.getLogger().error(error));
+        }
 
         // Out of the old world first, so it stops broadcasting to us and its players are told
         // we left. Then the old world's entities come off this client, before `addPlayer`
@@ -3456,7 +3507,8 @@ export default class PlayerSession {
         // Every second, which is Java's own period for this pair. The `location` conditions are
         // about where the player is standing rather than about anything that happened, so there
         // is nothing else to hang the 67 vanilla criteria that use them on.
-        if (tick % ADVANCEMENT_CHECK_TICKS === 0) advancementPlayerTick(this);
+        // Editor sessions are ephemeral and do not earn survival advancements.
+        if (!this.getConnection().editorMode && tick % ADVANCEMENT_CHECK_TICKS === 0) advancementPlayerTick(this);
 
         // The statistics Java awards each tick, such as the play time, and the vitals criteria.
         tickPlayerScores(this);
@@ -3505,7 +3557,7 @@ export default class PlayerSession {
      */
     public setGamemode(mode?: Gametype): Promise<void> {
         const player = this.getPlayer();
-        mode ??= player.gamemode;
+        mode ??= this.getConnection().editorMode ? Gametype.DEFAULT : player.gamemode;
 
         const previous = player.gamemode;
         const event = new PlayerSetGamemodeEvent(this, mode, previous);
@@ -3520,7 +3572,7 @@ export default class PlayerSession {
         // A logged component field, which the store's player systems and the actor read.
         this.inputs().setPlayerGamemode(player, event.getGamemode());
         sends.push(this.sendGameTypeChange());
-        if (!mayFlyIn(player.gamemode)) sends.push(this.setFlying(false));
+        if (!mayFlyIn(player.gamemode) && !this.getConnection().editorMode) sends.push(this.setFlying(false));
         sends.push(this.sendAbilityChange());
         if (event.getGamemode() !== previous) {
             this.server
@@ -3541,9 +3593,13 @@ export default class PlayerSession {
      */
     public setFlying(flying: boolean): Promise<void> {
         const player = this.getPlayer();
+        // Editor sessions stay in noclip/fly mode (BDS-like); ignore client attempts to stop.
+        if (this.getConnection().editorMode) {
+            flying = true;
+        }
         if (flying === player.isFlying()) return allSent([]);
 
-        if (!mayFlyIn(player.gamemode)) {
+        if (!mayFlyIn(player.gamemode) && !this.getConnection().editorMode) {
             this.inputs().setPlayerFlying(player, false);
             return this.announceSettings();
         }
@@ -3644,15 +3700,18 @@ export default class PlayerSession {
         this.showOwnHealth();
         await this.sendAttributes();
 
-        await this.server.getChatManager().send(
-            new Chat({
-                sender: this.server.getConsoleSender(),
-                message: key,
-                parameters,
-                needsTranslation: true,
-                type: ChatType.TRANSLATION
-            })
-        );
+        await this.server
+            .getKernel()
+            .get(chatToken)
+            .send(
+                new Chat({
+                    sender: this.server.getConsoleSender(),
+                    message: key,
+                    parameters,
+                    needsTranslation: true,
+                    type: ChatType.TRANSLATION
+                })
+            );
     }
 
     /**

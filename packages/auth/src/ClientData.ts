@@ -88,6 +88,8 @@ export interface ClientDataOptions {
     readonly skinImage?: Buffer;
     readonly skinWidth?: number;
     readonly skinHeight?: number;
+    /** Whether the client is connecting as a Bedrock Editor session. */
+    readonly editorMode?: boolean;
 }
 
 /**
@@ -102,6 +104,9 @@ export const createClientData = (options: ClientDataOptions): ClientDataPayload 
 
     return {
         ClientRandomId: options.clientRandomId,
+        ...(options.editorMode
+            ? { ClientEditorConnectionIntent: 1, ClientIsEditorCapable: true, IsEditorMode: true }
+            : {}),
         // 1 is mouse and keyboard in Mojang's InputMode enum, which is what a desktop
         // client reports whether or not anything is actually plugged in.
         CurrentInputMode: 1,

@@ -179,6 +179,9 @@ const brainPlayerOf = (player: ContentEntity, scene: EntityScene): BrainEntity =
         get spectator() {
             return current()?.spectator === true;
         },
+        get editor() {
+            return current()?.editor === true;
+        },
         canBeTargeted: () => canTargetPlayer(current(), scene.world.level),
         conditions: NO_TAGS
     };

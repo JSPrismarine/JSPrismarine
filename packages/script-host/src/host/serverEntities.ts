@@ -368,7 +368,12 @@ export const implementEntities = (implementations: ScriptApiImplementations, hos
             const [amount, options] = call.args;
             return world.applyDamage?.(entity.id, Number(amount), damageSourceArgument(call, options)) ?? false;
         })
-        .implement(SERVER, 'Player', 'getGameMode', (call) => live(call, 'call', 'getGameMode').gameMode ?? 'Survival')
+        .implement(SERVER, 'Player', 'getGameMode', (call) => {
+            const mode = live(call, 'call', 'getGameMode').gameMode as string | undefined;
+            // Editor sessions use internal DEFAULT mode; Script API has no Default member.
+            if (mode === 'Default') return 'Creative';
+            return mode ?? 'Survival';
+        })
         .implement(SERVER, 'Player', 'selectedSlotIndex', {
             get: (call) => live(call, 'get', 'selectedSlotIndex').selectedSlot ?? 0,
             set: (call) => {

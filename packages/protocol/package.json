@@ -231,6 +231,11 @@
                 "import": "./dist/bedrock/packet/DimensionDataPacket.js",
                 "module": "./dist/bedrock/packet/DimensionDataPacket.js"
             },
+            "./bedrock/packet/EditorNetworkPacket": {
+                "types": "./dist/bedrock/packet/EditorNetworkPacket.d.ts",
+                "import": "./dist/bedrock/packet/EditorNetworkPacket.js",
+                "module": "./dist/bedrock/packet/EditorNetworkPacket.js"
+            },
             "./bedrock/packet/EmoteListPacket": {
                 "types": "./dist/bedrock/packet/EmoteListPacket.d.ts",
                 "import": "./dist/bedrock/packet/EmoteListPacket.js",
@@ -2139,6 +2144,10 @@
         "./bedrock/wire/wireGates": {
             "jsprismarine:dist": "./dist/bedrock/wire/wireGates.js",
             "default": "./src/bedrock/wire/wireGates.ts"
+        },
+        "./bedrock/packet/EditorNetworkPacket": {
+            "jsprismarine:dist": "./dist/bedrock/packet/EditorNetworkPacket.js",
+            "default": "./src/bedrock/packet/EditorNetworkPacket.ts"
         }
     },
     "funding": "https://github.com/sponsors/JSPrismarine",

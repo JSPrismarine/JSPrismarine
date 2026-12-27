@@ -50,6 +50,9 @@ export default class ClientConnection extends MinecraftSession {
      */
     public playFabId = '';
 
+    /** Whether this connection logged in as a Bedrock Editor session. */
+    public editorMode = false;
+
     /** The pings that check the client is still there, once its player is in play. */
     private keepAlive: KeepAlive | undefined;
 

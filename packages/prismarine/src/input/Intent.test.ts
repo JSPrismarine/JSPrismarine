@@ -26,6 +26,7 @@ describe('input/Intent', () => {
             'editCommandMinecart',
             'editSign',
             'editStructureBlock',
+            'editorNetwork',
             'emote',
             'equipEmotes',
             'finishCredits',

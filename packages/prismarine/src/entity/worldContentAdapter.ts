@@ -149,6 +149,10 @@ export const worldEntityAccess = (options: WorldEntityAccessOptions): ContentEnt
                                   identifier: PLAYER_IDENTIFIER,
                                   creative: session.gamemode === Gametype.CREATIVE,
                                   spectator: session.gamemode === Gametype.SPECTATOR,
+                                  editor:
+                                      (
+                                          session as { getConnection?: () => { editorMode?: boolean } | undefined }
+                                      ).getConnection?.()?.editorMode ?? session.gamemode === Gametype.DEFAULT,
                                   // Read only by the phantom spawner, and only for a player it looks at.
                                   get timeSinceRest() {
                                       return session.getPlayer().getTimeSinceRest();

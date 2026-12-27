@@ -12,7 +12,7 @@ export { Gametype };
  * Gametype name.
  * @group Gametype
  */
-export type GametypeName = 'Survival' | 'Creative' | 'Adventure' | 'Spectator';
+export type GametypeName = 'Survival' | 'Creative' | 'Adventure' | 'Spectator' | 'Default';
 
 /**
  * Get Gametype name.
@@ -36,6 +36,8 @@ export function getGametypeName(mode: Gametype): GametypeName {
             return 'Adventure';
         case Gametype.SPECTATOR:
             return 'Spectator';
+        case Gametype.DEFAULT:
+            return 'Default';
         default:
             throw new MinecraftErrors.GametypeInvalid({ gametype: mode });
     }
@@ -69,6 +71,8 @@ export function getGametypeId(mode: GametypeName | string | number): Gametype {
             return Gametype.SPECTATOR;
         case type === '6':
             return Gametype.SPECTATOR;
+        case type === '5':
+            return Gametype.DEFAULT;
         default:
             throw new MinecraftErrors.GametypeInvalid({ gametype: mode });
     }

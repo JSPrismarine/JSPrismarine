@@ -34,6 +34,7 @@ import SimpleEventHandler from './handler/SimpleEventHandler';
 import SubChunkRequestHandler from './handler/SubChunkRequestHandler';
 import SubClientLoginHandler from './handler/SubClientLoginHandler';
 import TickingAreasLoadStatusHandler from './handler/TickingAreasLoadStatusHandler';
+import EditorNetworkHandler from './handler/EditorNetworkHandler';
 import UpdateClientOptionsHandler from './handler/UpdateClientOptionsHandler';
 
 export {
@@ -73,5 +74,6 @@ export {
     SubChunkRequestHandler,
     SubClientLoginHandler,
     TickingAreasLoadStatusHandler,
+    EditorNetworkHandler,
     UpdateClientOptionsHandler
 };
