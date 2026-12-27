@@ -652,6 +652,91 @@ const runExchangePass = async (): Promise<void> => {
         const status = await new Promise<number | null>((resolveExit) => child.on('exit', resolveExit));
         if (unanswered !== undefined) throw unanswered;
         if (status !== 0) throw new Error(`The exchange capture client exited with status ${status}`);
+
+        // Editor exchanges: same server but in editor mode, captured as part of normal bootstrapping.
+        await server?.stop(TIMEOUTS.stop);
+        launcher.cleanup();
+        const editorStaged = await stageServer({
+            unpacked,
+            root: runRoot,
+            force: false,
+            levelName: 'jsp-exchanges-editor',
+            properties: {
+                'level-type': 'FLAT',
+                'view-distance': '4',
+                'server-port': String(EXCHANGE_PORT),
+                'server-portv6': String(EXCHANGE_PORT + 1)
+            }
+        });
+        const editorBoot = async () => {
+            const lingered = await waitForPortToClear(EXCHANGE_PORT, { timeoutMs: PORT_CLEAR_MS });
+            if (lingered !== undefined && lingered > 0) {
+                console.log(`  waited for ${lingered} connections in TIME_WAIT on port ${EXCHANGE_PORT} to clear`);
+            }
+            const started = startServer({
+                ...launcher.launch(editorStaged.root, {
+                    clientConnects: true,
+                    serverPort: EXCHANGE_PORT,
+                    serverArgs: ['Editor=true']
+                }),
+                cwd: editorStaged.root,
+                onLine: (line) => console.log(`  ${line}`)
+            });
+            try {
+                await started.waitForLine((line) => line.includes(READY_LINE), 'the ready line', TIMEOUTS.boot);
+                if (
+                    editorStaged.transport === 'nethernet' &&
+                    !started.lines.some((line) => line.includes(LISTENING_LINE))
+                ) {
+                    throw new Error(
+                        `The server started without "${LISTENING_LINE}" on port ${EXCHANGE_PORT}, so no client can join it`
+                    );
+                }
+            } catch (error) {
+                await started.stop(TIMEOUTS.stop);
+                throw error;
+            }
+            return started;
+        };
+        server = await editorBoot();
+        const editorChild = spawn(
+            process.execPath,
+            hostNodeArgs(tool, [
+                '--out',
+                join(outDirectory, 'exchanges'),
+                '--server',
+                pinnedServer.serverVersion,
+                '--protocol',
+                String(protocolVersion),
+                '--port',
+                String(EXCHANGE_PORT),
+                '--network',
+                editorStaged.transport,
+                '--editor'
+            ]),
+            { cwd: repositoryRoot, stdio: ['inherit', 'inherit', 'inherit', 'ipc'] }
+        );
+        let editorUnanswered: unknown;
+        editorChild.on('message', (message: unknown) => {
+            if (typeof message !== 'object' || message === null || !('id' in message)) return;
+            const { id } = message;
+            const request =
+                'restart' in message ? restart() : 'command' in message ? answer(String(message.command)) : undefined;
+            void request?.then(
+                () => editorChild.send({ answered: id }),
+                (error: unknown) => {
+                    editorUnanswered ??= error;
+                    editorChild.kill();
+                }
+            );
+        });
+        const editorStatus = await new Promise<number | null>((resolveExit) => editorChild.on('exit', resolveExit));
+        if (editorUnanswered !== undefined) throw editorUnanswered;
+        if (editorStatus !== 0) {
+            console.warn(
+                `  editor exchange capture exited with status ${editorStatus}; editor bootstrap was not captured`
+            );
+        }
     } finally {
         await server?.stop(TIMEOUTS.stop);
         launcher.cleanup();

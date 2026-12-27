@@ -43,6 +43,7 @@ import PurchaseReceiptPacket from '@jsprismarine/protocol/bedrock/packet/Purchas
 import PlayerToggleCrafterSlotRequestPacket from '@jsprismarine/protocol/bedrock/packet/PlayerToggleCrafterSlotRequestPacket';
 import ItemStackRequestPacket from '@jsprismarine/protocol/bedrock/packet/ItemStackRequestPacket';
 import ItemStackResponsePacket from '@jsprismarine/protocol/bedrock/packet/ItemStackResponsePacket';
+import EditorNetworkPacket from '@jsprismarine/protocol/bedrock/packet/EditorNetworkPacket';
 
 import type { ItemStackDescriptorData, ItemStackRequest } from '@jsprismarine/protocol';
 
@@ -2838,6 +2839,28 @@ export const EXCHANGE_LEFTOVERS: readonly ExchangeLeftover[] = [
                   !(atWorldSpawn(fields, 'blockPosition') || heldByNoBlock(fields, 'blockPosition'))
     }
 ];
+
+/** Editor bootstrap: the packets a BDS editor server sends an editor client on join. */
+const editorBootstrap: ExchangeScenario = {
+    id: 'editor-bootstrap',
+    description: 'An editor client joins and receives the editor UI bootstrap.',
+    editor: true,
+    recordOnStart: true,
+    subjects: { EditorNetworkPacket: ['routeToManager', 'rawVariantName', 'rawVariantData'] },
+    settleTicks: 60,
+    run: async (driver) => {
+        const ready = new EditorNetworkPacket({
+            routeToManager: false,
+            rawVariantName: 'Editor::Network::ClientPlayerReadyPayload',
+            rawVariantData: ''
+        });
+        await driver.client.getSession().send(ready);
+        await driver.wait(60);
+    }
+};
+
+/** Editor-only exchanges, captured with an editor-mode client. */
+export const EDITOR_EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [editorBootstrap];
 
 /** Every exchange, in the order a capture and a replay run them. */
 export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [

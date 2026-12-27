@@ -135,6 +135,10 @@ export interface ExchangeScenario {
      * player entity that never did anything, such as a ride: see {@link ExchangeLeftover}.
      */
     readonly rejoins?: boolean;
+    /** Log in as a Bedrock Editor client for this scenario. */
+    readonly editor?: boolean;
+    /** Start recording as soon as listeners are attached, before the scenario's steps run. */
+    readonly recordOnStart?: boolean;
 }
 
 /**
@@ -393,7 +397,7 @@ export const runExchange = async (
     let ledger = followLeftovers(host.client, leftovers);
     let inherited: string[] = [];
     const packets: ExchangedPacket[] = [];
-    let recording = false;
+    let recording = scenario.recordOnStart === true;
     let stops: (() => void)[] = [];
     let watcher: ExchangeWatcher | undefined;
     let watched: ExchangedPacket[] | undefined;

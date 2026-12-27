@@ -22,6 +22,9 @@ type CapturedEditorPacket = {
 /** Every `EditorNetworkPacket` BDS sent during a real editor handshake, in order. */
 const BDS_EDITOR_INIT = bdsEditorInit as unknown as CapturedEditorPacket[];
 
+/** Remainder of the editor init to send after the client completes the services handshake. */
+const pendingEditorInitRest = new WeakMap<object, CapturedEditorPacket[]>();
+
 /** Per-client-variant overrides BDS sends, so handshake responses match the client exactly. */
 const HANDSHAKE_RESPONSES: Record<string, { variant: string; data: string }> = {
     'Editor::Network::StructureQueryPayload': {
@@ -93,6 +96,7 @@ export default class EditorNetworkIntentHandler implements IntentHandler<'editor
         if (!context.session.getConnection().editorMode) return;
 
         const { session } = context;
+        const variant = intent.variant;
 
         const send = async (rawVariantName: string, rawVariantData = ''): Promise<void> => {
             const pk = new EditorNetworkPacket({ routeToManager: false, rawVariantName, rawVariantData });
@@ -111,30 +115,43 @@ export default class EditorNetworkIntentHandler implements IntentHandler<'editor
             }
         };
 
-        switch (intent.variant) {
-            case 'Editor::Network::ClientPlayerReadyPayload':
-                // Match BDS: stream every captured server->client editor packet in order so the
-                // editor UI (file menu/tool rail/panes) builds exactly as BDS does.
-                await sendCaptured(BDS_EDITOR_INIT);
-                await this.applyEditorMovementState(context);
-                break;
-            case 'Editor::Network::ClientEditorUIReadyPayload':
-                await this.applyEditorMovementState(context);
-                break;
-            case 'Editor::Network::ClientStartServicesHandshakeResponsePayload':
-                await this.applyEditorMovementState(context);
-                break;
-            case 'Editor::Network::EditorSessionLifecyclePayload':
-                await this.applyEditorMovementState(context);
-                break;
-            default: {
-                const override = HANDSHAKE_RESPONSES[intent.variant];
-                if (override) {
-                    await send(override.variant, override.data);
+        const handlers: Record<string, () => Promise<void>> = {
+            'Editor::Network::ClientPlayerReadyPayload': async () => {
+                const handshakeIdx = BDS_EDITOR_INIT.findIndex(
+                    (p) => p.variant === 'Editor::Network::ServerStartServicesHandshakeRequestPayload'
+                );
+                if (handshakeIdx >= 0) {
+                    await sendCaptured(BDS_EDITOR_INIT.slice(0, handshakeIdx + 1));
+                    pendingEditorInitRest.set(context.session, BDS_EDITOR_INIT.slice(handshakeIdx + 1));
+                } else {
+                    await sendCaptured(BDS_EDITOR_INIT);
                 }
-                break;
+                await this.applyEditorMovementState(context);
+            },
+            'Editor::Network::ClientEditorUIReadyPayload': async () => {
+                await this.applyEditorMovementState(context);
+            },
+            'Editor::Network::ClientStartServicesHandshakeResponsePayload': async () => {
+                const rest = pendingEditorInitRest.get(context.session);
+                if (rest) {
+                    pendingEditorInitRest.delete(context.session);
+                    await sendCaptured(rest);
+                }
+                await this.applyEditorMovementState(context);
+            },
+            'Editor::Network::EditorSessionLifecyclePayload': async () => {
+                await this.applyEditorMovementState(context);
             }
+        };
+
+        const handler = handlers[variant];
+        if (handler) {
+            await handler();
+            return;
         }
+
+        const override = HANDSHAKE_RESPONSES[variant];
+        if (override) await send(override.variant, override.data);
     }
 
     private async applyEditorMovementState(context: InputContext): Promise<void> {
