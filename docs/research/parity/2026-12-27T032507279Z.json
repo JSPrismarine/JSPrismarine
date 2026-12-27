@@ -1,21 +1,21 @@
 {
-  "generatedAt": "2026-12-27T03:25:07.279Z",
-  "sourceCommit": "b09cb8976d254acf0d449d784c82746a9a0ed635",
-  "passed": 80518,
-  "failed": 6,
-  "notMeasured": 602,
-  "intentional": 771,
-  "deferred": 242,
-  "defects": 83,
-  "checks": 81126,
-  "tracked": 81451,
-  "caseCount": 82222,
-  "systems": {
-    "passed": 41,
-    "tracked": 60
-  },
-  "behavior": {
-    "passed": 19488,
-    "tracked": 20293
-  }
+    "generatedAt": "2026-12-27T03:25:07.279Z",
+    "sourceCommit": "b09cb8976d254acf0d449d784c82746a9a0ed635",
+    "passed": 80518,
+    "failed": 6,
+    "notMeasured": 602,
+    "intentional": 771,
+    "deferred": 242,
+    "defects": 83,
+    "checks": 81126,
+    "tracked": 81451,
+    "caseCount": 82222,
+    "systems": {
+        "passed": 41,
+        "tracked": 60
+    },
+    "behavior": {
+        "passed": 19488,
+        "tracked": 20293
+    }
 }
