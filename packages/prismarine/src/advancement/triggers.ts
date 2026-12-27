@@ -10,7 +10,7 @@
  *
  * ## What is wired, and what is not
  *
- * Nineteen of the 58 fire here, and a function is here only when something in this
+ * Twenty of the 58 fire here, and a function is here only when something in this
  * server actually calls it. A helper for a trigger with no call site would
  * read as coverage while firing never, which is worth less than saying so.
  *
@@ -31,12 +31,12 @@
  * | `item_used_on_block` | `useItemOnBlock`, when the item took the click |
  * | `started_riding` | the entity runtime's `board`, for a player |
  * | `ride_entity_in_lava` | the entity runtime's player tick, while the vehicle is in lava |
+ * | `brewed_potion` | a potion taken out of a brewing stand's bottle slot |
  *
- * The other 39 have no call site, and the reason is nearly always that the
+ * The other 38 have no call site, and the reason is nearly always that the
  * subsystem which would know the event does not exist. There is no status
  * effect system, so `effects_changed`, `levitation` and `used_totem` cannot
- * fire. Taking a brewed potion raises no `brewed_potion` yet (#3959), and
- * there is no beacon, fishing, breeding, taming, trading, shearing or
+ * fire. There is no beacon, fishing, breeding, taming, trading, shearing or
  * sleeping, so none of those can. There is no recipe
  * book, so `recipe_unlocked` has nothing to unlock, and no container loot
  * generation, so `player_generates_container_loot` has nothing to report.
@@ -391,6 +391,16 @@ export const advancementEnchantedItem = (player: AdvancementPlayer, item: Item, 
         player: advancementSubject(player),
         item: item.asPredicateStack(),
         levels
+    });
+};
+
+/** A player took a brewed potion out of a brewing stand's bottle slot. */
+export const advancementBrewedPotion = (player: AdvancementPlayer, potion: Item): void => {
+    if (!listening(player, 'brewed_potion')) return;
+
+    raiseAdvancement(player, 'brewed_potion', {
+        player: advancementSubject(player),
+        potion: potion.asPredicateStack()
     });
 };
 

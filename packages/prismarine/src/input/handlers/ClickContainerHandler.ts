@@ -1,7 +1,7 @@
 import { Vector3 } from '@jsprismarine/math';
 import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 
-import { advancementItemCrafted } from '../../advancement/triggers';
+import { advancementBrewedPotion, advancementItemCrafted } from '../../advancement/triggers';
 import CraftingInput from '../../crafting/CraftingInput';
 import { gridCraftOf, spendGridCraft, takenOutputOf, workbenchSlotsOf } from '../../crafting/gridCraft';
 import type { GridCraft } from '../../crafting/gridCraft';
@@ -57,6 +57,7 @@ import { otherViewersOf, windowBlockOf } from '../../inventory/containerViewers'
 import { INVENTORY_RESULT_SLOT, inventoryWindow } from '../../inventory/inventoryWindow';
 import type { InventorySlot, WindowGrid } from '../../inventory/inventoryWindow';
 import { WORKBENCH_OWN_SLOTS_FROM_END, WORKBENCH_RESULT_SLOT, workbenchWindow } from '../../inventory/workbenchWindow';
+import { BREWING_BOTTLE_SLOTS, isBrewingStand } from '../../world/brewing';
 import { FURNACE_RESULT_SLOT, isCookingStation } from '../../world/cooking';
 import type { Item } from '../../item/Item';
 import type { InputContext } from '../../player/context/HandlerContext';
@@ -951,6 +952,21 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         const tookResult =
             (before[FURNACE_RESULT_SLOT]?.getAmount() ?? 0) > (block.get(FURNACE_RESULT_SLOT)?.getAmount() ?? 0);
         if (isCookingStation(open.identifier) && tookResult) payCookingExperienceTo(session, open);
+        if (isBrewingStand(open.identifier)) {
+            for (let slot = 0; slot < BREWING_BOTTLE_SLOTS; slot++) {
+                const prev = before[slot] ?? null;
+                if (prev === null) continue;
+                const left = block.get(slot) ?? null;
+                if (left === null || !sameItem(left, prev) || left.getAmount() < prev.getAmount()) {
+                    advancementBrewedPotion(
+                        session,
+                        prev.withCount(
+                            prev.getAmount() - (left !== null && sameItem(left, prev) ? left.getAmount() : 0)
+                        )
+                    );
+                }
+            }
+        }
         if (changed.length > 0) {
             for (const other of otherViewersOf(session, open)) {
                 step.output(

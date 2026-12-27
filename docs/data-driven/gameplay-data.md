@@ -263,33 +263,32 @@ completed criterion, and a file with no `requirements` completes when every crit
 
 ### How many triggers actually fire
 
-Twenty. The rest are parsed, indexed and ready, and nothing in this server ever raises them,
+Twenty-one. The rest are parsed, indexed and ready, and nothing in this server ever raises them,
 because the subsystem that would know the event does not exist.
 
 `packages/prismarine/src/advancement/triggers.ts` holds one function per thing that happens in the
-world, and a function is there only when something calls it. The nineteen it raises are
+world, and a function is there only when something calls it. The twenty it raises are
 `inventory_changed`, `thrown_item_picked_up_by_player`, `recipe_crafted`, `player_killed_entity`,
 `entity_killed_player`, `player_hurt_entity`, `entity_hurt_player`, `placed_block`,
 `enchanted_item`, `location`, `tick`, `changed_dimension`, `consume_item`,
 `item_durability_changed`, `default_block_use`, `any_block_use`, `item_used_on_block`,
-`started_riding` and `ride_entity_in_lava`. The twentieth, `recipe_unlocked`, is raised by the recipe book in
+`started_riding`, `ride_entity_in_lava` and `brewed_potion`. The twenty-first, `recipe_unlocked`, is raised by the recipe book in
 `packages/prismarine/src/crafting/recipeBook.ts` for each recipe a player unlocks.
 
-Those twenty cover 3917 of vanilla's <!-- fact:java.datapack.advancements.criteria -->4153<!-- /fact --> criteria, and because a recipe advancement completes
+Those twenty-one cover 3917 of vanilla's <!-- fact:java.datapack.advancements.criteria -->4153<!-- /fact --> criteria, and because a recipe advancement completes
 on either of its two criteria, 1810 of the <!-- fact:java.datapack.advancements -->1919<!-- /fact --> files have at least one path to completion that a
 wired trigger can take. The remaining 56 have a requirement group with no wired criterion in it,
 so nothing can finish them. `adventure/sleep_in_bed`, `adventure/hero_of_the_village`,
 `adventure/bullseye`, `husbandry/breed_an_animal`, `husbandry/tame_an_animal`,
-`husbandry/fishy_business`, `nether/brew_potion`, `nether/create_beacon` and
+`husbandry/fishy_business`, `nether/create_beacon` and
 `story/cure_zombie_villager` are among them.
 
 The remaining missing subsystems are the whole explanation. The server now tracks active status
 effects, supports `/effect`, applies item actions and configured `minecraft:healable` effects, and
 reads them in entity filters. Periodic effect behavior and advancement hooks are still missing, so
-`effects_changed`, `levitation` and `used_totem` cannot fire. Brewing stands brew, but taking a
-potion out fires no `brewed_potion`
-([#3959](https://github.com/JSPrismarine/JSPrismarine/issues/3959)), and sleeping in a bed fires
-no `slept_in_bed`. There is no beacon, fishing, breeding, taming, trading or shearing. Getting on a
+`effects_changed`, `levitation` and `used_totem` cannot fire. Brewing stands brew, and taking a
+potion out of a bottle slot fires `brewed_potion`. Sleeping in a bed fires no `slept_in_bed`.
+There is no beacon, fishing, breeding, taming, trading or shearing. Getting on a
 vehicle fires `started_riding`, and riding one through lava fires `ride_entity_in_lava`.
 There is no container loot generation, so `player_generates_container_loot` has nothing to report.
 

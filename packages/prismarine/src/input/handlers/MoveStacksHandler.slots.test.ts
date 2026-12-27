@@ -195,6 +195,17 @@ describe("MoveStacksHandler holds a Bedrock client's moves to what a slot takes"
         expect(await put(2, at('block', 3))).toMatchObject({ accepted: true });
     });
 
+    it('takes a potion out of a brewing stand bottle slot', async () => {
+        const { request, items } = scene('minecraft:brewing_stand', WindowTypes.BREWING_STAND, [], {
+            items: [{ identifier: 'minecraft:iron_ingot', count: 1 }, undefined, undefined, undefined, undefined]
+        });
+
+        expect(await request({ kind: 'move', from: at('block', 0), to: at('inventory', 0) })).toMatchObject({
+            accepted: true
+        });
+        expect(items()[0]).toBeNull();
+    });
+
     // @bdsSee enchanting-table-slots
     it("refuses a stone in an enchanting table's lapis slot and two items in its item slot", async () => {
         const { put, open } = scene('minecraft:enchanting_table', WindowTypes.ENCHANTMENT, [
