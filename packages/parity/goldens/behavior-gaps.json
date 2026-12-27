@@ -4511,46 +4511,6 @@
             "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         },
-        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:magma#1969d597": {
-            "kind": "defect",
-            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
-        },
-        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:mossy_cobblestone#08b03ac3": {
-            "kind": "defect",
-            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
-        },
-        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:netherrack#b6b2d40f": {
-            "kind": "defect",
-            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
-        },
-        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:suspicious_gravel#680ffe9e": {
-            "kind": "defect",
-            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
-        },
-        "block:minecraft:ruined_portal_ocean@8,20:minecraft:chest#21d3c92c": {
-            "kind": "defect",
-            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
-        },
-        "block:minecraft:ruined_portal_ocean@8,20:minecraft:magma_block#63061cff": {
-            "kind": "defect",
-            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
-        },
-        "block:minecraft:ruined_portal_ocean@8,20:minecraft:netherrack#d78161b5": {
-            "kind": "defect",
-            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
-        },
-        "block:minecraft:ruined_portal_ocean@8,20:minecraft:suspicious_gravel#5a89951b": {
-            "kind": "defect",
-            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
-        },
         "block:minecraft:village_savanna@69,-23:extra:minecraft:hay_block#e6c72450": {
             "kind": "defect",
             "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
@@ -4572,6 +4532,71 @@
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         },
         "block:minecraft:village_taiga@-112,93:minecraft:spruce_log#745bfc75": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:magma_block#ff1228ae": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:netherrack#4b73b3df": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:netherrack#e07f81a5": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:chest#efd603b4": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:mossy_stone_brick_stairs#ab9b47a5": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:cracked_stone_bricks#d18d74b2": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:obsidian#d4cd22be": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:stone_brick_stairs#215af1ea": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:stone_bricks#7336ec6d": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:mossy_stone_brick_slab#f9725aa6": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:mossy_stone_bricks#8d85289c": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:stone_brick_slab#29f12a71": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:crying_obsidian#0558aa54": {
             "kind": "defect",
             "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
