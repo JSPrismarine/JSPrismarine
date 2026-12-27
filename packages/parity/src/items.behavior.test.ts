@@ -15,6 +15,7 @@ import {
     testSource
 } from '@jsprismarine/item-behaviors';
 import type { TestWorld, WorldActions } from '@jsprismarine/item-behaviors';
+import { kineticDamageOf } from '@jsprismarine/item-behaviors/behaviors/combat';
 import {
     DEFAULT_PROVIDER_CONTEXT,
     FAST_COOKING_CONTEXT,
@@ -23,7 +24,9 @@ import {
     loadItemTypes,
     projectItemToBedrock,
     speedMultiplierOf,
-    vanillaItemDefinitions
+    vanillaItemDefinitions,
+    attackRange,
+    damageType
 } from '@jsprismarine/items';
 import type { ItemHooks, ItemRegistry } from '@jsprismarine/items';
 import { itemTypesTable } from '@jsprismarine/items/tables';
@@ -41,6 +44,13 @@ import { blockFromContent } from '@jsprismarine/prismarine/block/Block';
 import { anvilPreview } from '@jsprismarine/prismarine/enchantment/anvil';
 import { enchantingRows } from '@jsprismarine/prismarine/enchantment/enchantingTable';
 import { Item } from '@jsprismarine/prismarine/item/Item';
+import type { DamageSource } from '@jsprismarine/prismarine/entity/DamageSource';
+import type { PiercingReach } from '@jsprismarine/prismarine/entity/piercingAttack';
+import { stabAttack } from '@jsprismarine/prismarine/entity/piercingAttack';
+import type { StoreActor } from '@jsprismarine/prismarine/entity/data/storeActors';
+import type { World } from '@jsprismarine/prismarine/world/World';
+import { stub } from '@jsprismarine/prismarine/testing/stub.test.helper';
+import type GameRuleManager from '@jsprismarine/prismarine/world/GameRuleManager';
 import { refreshLoom, takeLoomResult } from '@jsprismarine/prismarine/crafting/loom';
 import type { LoomWindow } from '@jsprismarine/prismarine/crafting/loom';
 import { restorePlacedContents } from '@jsprismarine/prismarine/inventory/containerStore';
@@ -466,12 +476,118 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
             "Java 26.3's attack_range, piercing_weapon, kinetic_weapon, minimum_attack_charge and damage_type components",
         subjects: () => withComponent('minecraft:kinetic_weapon'),
         idOf: (subject) => subject.javaId,
-        classify: () => ({
-            kind: 'defect',
-            reason: "The server reads none of a spear's own components, so it fights as a plain melee weapon.",
-            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4015'
-        }),
-        run: () => 'the server gives a spear no reach, jab or charge of its own'
+        run: (subject) => {
+            const stack = stackOf(subject.bedrock);
+            const type = stack.type;
+            const range = type.params(attackRange);
+            const reach: PiercingReach =
+                range === undefined
+                    ? { min: 0, max: 3, margin: 0.3 }
+                    : {
+                          min: Number(range.min_reach ?? 0),
+                          max: Number(range.max_reach ?? 3),
+                          margin: Number(range.hitbox_margin ?? 0.3)
+                      };
+            const weapon = new Item({ name: subject.bedrock, content: serverContent() });
+            const base = weapon.getAttackDamage();
+            // A fresh player is fully charged.
+            const damage = kineticDamageOf(stack, base, 1);
+            const harm: string | undefined =
+                typeof type.params(damageType) === 'string' ? type.params(damageType) : undefined;
+
+            // A position the combat code reads through getX/getY/getZ.
+            const position = (
+                x: number,
+                y: number,
+                z: number
+            ): { getX: () => number; getY: () => number; getZ: () => number } => ({
+                getX: () => x,
+                getY: () => y,
+                getZ: () => z
+            });
+
+            // Targets along the holder's look: within reach, pierced beyond the first, and past reach.
+            const at = position(0, 64, 0);
+            const within = position(0, 64, 3);
+            const beyond = position(0, 64, 5.5);
+            const struck: { readonly target: StoreActor; readonly amount: number; readonly source: DamageSource }[] =
+                [];
+
+            // A test-only world double: `stabAttack` only reads actors, damage, sounds and the game rule.
+            const dataEntities = {
+                damageEntity: (target: StoreActor, amount: number, source: DamageSource, _route: 'melee') => {
+                    struck.push({ target, amount, source });
+                    return true;
+                },
+                runtime: { hasLineOfSight: () => true }
+            };
+            let world: World;
+            const attacker = {
+                getWorld: () => world,
+                getPosition: () => position(at.getX(), at.getY(), at.getZ()),
+                getBox: () => ({ width: 0.6, height: 1.8 }),
+                getFeetY: () => at.getY(),
+                getVelocity: () => position(0, 0, 0),
+                headYaw: 0,
+                pitch: 0,
+                getRuntimeId: () => 1n,
+                getEquipment: () => ({ mainhand: weapon }),
+                getType: () => 'minecraft:player',
+                getServer: () => ({
+                    getContent: () => serverContent(),
+                    getKernel: () => ({ events: { hasListeners: () => false, post: () => undefined } }),
+                    getRandom: () => () => 0
+                }),
+                attributes: { getValue: () => 0 }
+            } as unknown as StoreActor;
+            const targetWithin = {
+                getWorld: () => world,
+                getPosition: () => position(within.getX(), within.getY(), within.getZ()),
+                getBox: () => ({ width: 0.9, height: 1.4 }),
+                getFeetY: () => within.getY(),
+                getRuntimeId: () => 2n,
+                getType: () => 'minecraft:cow',
+                isAttackable: () => true,
+                getEquipment: () => ({})
+            } as unknown as StoreActor;
+            const targetBeyond = {
+                getWorld: () => world,
+                getPosition: () => position(beyond.getX(), beyond.getY(), beyond.getZ()),
+                getBox: () => ({ width: 0.9, height: 1.4 }),
+                getFeetY: () => beyond.getY(),
+                getRuntimeId: () => 3n,
+                getType: () => 'minecraft:cow',
+                isAttackable: () => true,
+                getEquipment: () => ({})
+            } as unknown as StoreActor;
+            world = {
+                getActors: () => [attacker, targetWithin, targetBeyond],
+                dataEntities: () => dataEntities as unknown as ReturnType<World['dataEntities']>,
+                sendActorSound: () => {},
+                playNamedSoundAt: () => {},
+                getGameRuleManager: () => stub<GameRuleManager>({ getGameRule: () => [true, true] })
+            } as unknown as World;
+
+            stabAttack(attacker, {
+                reach,
+                damage,
+                knockback: true,
+                ...(harm === undefined ? {} : { damageType: harm }),
+                allow: () => true
+            });
+
+            const hitWithin = struck.some(({ target }) => target === targetWithin);
+            const hitBeyond = struck.some(({ target }) => target === targetBeyond);
+            if (!hitWithin) return 'a spear did not jab an entity within its attack range';
+            if (hitBeyond) return 'a spear jabbed an entity beyond its attack range';
+            for (const { amount, source } of struck) {
+                if (source.damageType !== harm)
+                    return `a spear dealt its blow as ${String(source.damageType)}, not ${String(harm)}`;
+                if (amount !== damage)
+                    return `a spear dealt ${String(amount)} damage, Java's charged jab is worth ${String(damage)}`;
+            }
+            return undefined;
+        }
     },
     {
         name: 'block-bedrock-lacks',

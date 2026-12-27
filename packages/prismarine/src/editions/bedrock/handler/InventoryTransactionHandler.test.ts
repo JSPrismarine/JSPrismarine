@@ -201,7 +201,7 @@ const fake = (
         // What the content path reads of the player who clicked. Its click guards post the
         // server's player events, which nothing in these tests listens to.
         getRuntimeId: () => runtimeId,
-        getServer: () => stub<Server>({ getKernel: () => kernel }),
+        getServer: () => stub<Server>({ getKernel: () => kernel, getTick: () => TICK }),
         getInventory: () => inventory,
         isConnected: () => true,
         // The slot the drop empties goes out as an `InventorySlot`, recorded by what it names.
