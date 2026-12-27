@@ -123,8 +123,8 @@ export class MetadataWriter {
     }
 
     /** Stores a property together with its wire type. */
-    public setPropertyValue(key: number, ...entry: MetadataEntry): void {
-        this.metadata.set(key, entry);
+    public setPropertyValue(key: number, type: FlagType, value: MetadataValue): void {
+        this.metadata.set(key, [type, value] as MetadataEntry);
     }
 
     /** The property's value when it holds a string, otherwise `fallback`. */
