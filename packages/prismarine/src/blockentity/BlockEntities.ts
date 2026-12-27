@@ -251,6 +251,12 @@ export class Banner extends BlockEntity {
         return this.extra.getNumber('Base', 0);
     }
 
+    /** The banner's custom name, when a player renamed it in an anvil. */
+    public getCustomName(): string | null {
+        const name = this.extra.getString('CustomName', '');
+        return name.length > 0 ? name : null;
+    }
+
     /** The layered pattern compounds, kept as written. */
     public getPatterns(): Set<NBTTagCompound> {
         const patterns = this.extra.getList('Patterns', false);

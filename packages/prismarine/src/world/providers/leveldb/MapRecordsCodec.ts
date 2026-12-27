@@ -29,6 +29,8 @@ const decorationToNbt = (decoration: SavedMapDecoration): NBTTagCompound => {
     entry.addValue('x', new Types.NumberVal(decoration.x));
     entry.addValue('y', new Types.NumberVal(decoration.y));
     entry.addValue('rotation', new Types.NumberVal(decoration.rotation));
+    if (decoration.id !== undefined) entry.addValue('id', new Types.StringVal(decoration.id));
+    if (decoration.name !== undefined) entry.addValue('name', new Types.StringVal(decoration.name));
     return entry;
 };
 
@@ -75,7 +77,9 @@ export const mapsFromNbt = (root: NBTTagCompound): Map<number, SavedMap> => {
                 type: decoration.getString('type', ''),
                 x: decoration.getNumber('x', 0),
                 y: decoration.getNumber('y', 0),
-                rotation: decoration.getNumber('rotation', 0)
+                rotation: decoration.getNumber('rotation', 0),
+                ...(decoration.has('id') ? { id: decoration.getString('id', '') } : {}),
+                ...(decoration.has('name') ? { name: decoration.getString('name', '') } : {})
             }));
         maps.set(entry.getNumber('id', 0), {
             dimension: entry.getString('dimension', ''),

@@ -28,6 +28,13 @@ export interface SavedMapDecoration {
     readonly y: number;
     /** Which way it faces, in sixteenths of a turn. */
     readonly rotation: number;
+    /**
+     * The id Java keys a marker by, such as `banner-8,64,8` for a banner mark or `frame-3` for an
+     * item frame. Absent for markers the server does not track by id, such as explorer targets.
+     */
+    readonly id?: string;
+    /** The custom name the marker shows beneath it, such as a renamed banner's name. */
+    readonly name?: string;
 }
 
 /** One map, as a level keeps it under its id. */
@@ -117,6 +124,47 @@ export const decorationOnMap = (
         y: clampMapCoordinate(pixelsZ),
         rotation: rotationOf(entry.rotation)
     };
+};
+
+/**
+ * Toggles a banner mark on a map, as Java's `MapItemSavedData.toggleBanner`: using a map on a
+ * placed banner adds a marker of the banner's base color and optional custom name at the banner's
+ * position, and using the map on the same banner again removes the mark. A banner outside the
+ * map's reach is left unmarked.
+ *
+ * @param map - The map to mark on.
+ * @param banner - The banner's block position, base color and optional custom name.
+ * @returns The map with the banner mark toggled, unchanged when the banner is outside the map.
+ * @javaSource MapItemSavedData.toggleBanner
+ */
+export const toggleBanner = (
+    map: SavedMap,
+    banner: {
+        readonly pos: { readonly x: number; readonly y: number; readonly z: number };
+        readonly color: string;
+        readonly name?: string;
+    }
+): SavedMap => {
+    const step = 1 << map.scale;
+    const xd = (banner.pos.x + 0.5 - map.centerX) / step;
+    const yd = (banner.pos.z + 0.5 - map.centerZ) / step;
+    if (xd < -63 || yd < -63 || xd > 63 || yd > 63) return map;
+    const id = `banner-${banner.pos.x},${banner.pos.y},${banner.pos.z}`;
+    const existing = map.decorations.findIndex((decoration) => decoration.id === id);
+    const decoration: SavedMapDecoration = {
+        id,
+        type: `minecraft:banner_${banner.color}`,
+        x: clampMapCoordinate(xd),
+        y: clampMapCoordinate(yd),
+        rotation: rotationOf(180),
+        ...(banner.name === undefined ? {} : { name: banner.name })
+    };
+    if (existing !== -1) {
+        const decorations = [...map.decorations];
+        decorations.splice(existing, 1);
+        return { ...map, decorations };
+    }
+    return { ...map, decorations: [...map.decorations, decoration] };
 };
 
 /** Whether a marker's offset is on the map, Java's `isInsideMap`. */

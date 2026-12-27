@@ -1072,6 +1072,18 @@ export class Level {
         return this.maps.get(id);
     }
 
+    /**
+     * Replaces the map saved under an existing id, as Java's `ServerLevel.setMapData` does when
+     * a map's saved data is changed in place (for example a banner mark toggled on it).
+     *
+     * @param id - The id the map is already saved under.
+     * @param map - The map to save under that id.
+     * @javaSource ServerLevel.setMapData
+     */
+    public setMap(id: number, map: SavedMap): void {
+        this.maps.set(id, map);
+    }
+
     /** Whether an earlier explorer map search already found this structure start. */
     public isStructureReferenced(start: StructureReference): boolean {
         return this.referencedStructures.has(structureReferenceKey(start));
