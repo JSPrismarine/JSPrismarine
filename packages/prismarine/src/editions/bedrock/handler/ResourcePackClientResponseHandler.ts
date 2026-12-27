@@ -355,7 +355,8 @@ export default class ResourcePackClientResponseHandler implements InputLaneHandl
                         world,
                         worldSpawnPosition: worldSpawnPos,
                         serverVersion: connection.codec.minecraftVersions.at(-1) ?? '',
-                        blockProperties: payloads?.blockProperties
+                        blockProperties: payloads?.blockProperties,
+                        editorMode: connection.editorMode
                     })
                 )
             )
@@ -440,10 +441,7 @@ export default class ResourcePackClientResponseHandler implements InputLaneHandl
         sends.push(connection.sendDataPacket(playerSpawnPositionPacket(session.getPlayer(), world, spawns.overworld)));
 
         sends.push(session.announceSettings());
-        sends.push(session.sendAttributes());
-        sends.push(session.sendMetadata());
-
-        sends.push(session.sendInventory());
+        sends.push(session.sendAttributes(), session.sendMetadata(), session.sendInventory());
 
         // A packet object encodes once and keeps its bytes, so each of these is its own.
         for (const [position, state, runtimeEntityId] of ResourcePackClientResponseHandler.joinRespawns(session)) {

@@ -5875,6 +5875,8 @@ export class World implements Service {
      */
     public cutSave(pass: ProviderSavePass, players: Map<string, WorldPlayerData>, requireSuccess: boolean): void {
         for (const session of this.getViewers()) {
+            // Editor sessions are ephemeral and must not overwrite a normal player's record.
+            if (session.getConnection().editorMode) continue;
             const player = session.getPlayer();
             const key = keyOfPlayer(player);
             players.set(key, playerRecordOf(player, { key, server: this.server }, this.getDimension()));

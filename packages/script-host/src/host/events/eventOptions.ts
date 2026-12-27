@@ -132,7 +132,7 @@ const passesEntityFilter = (world: ScriptWorld, ref: ScriptEntityRef | undefined
     const name = state?.name ?? state?.nameTag ?? '';
     if (typeof filter.name === 'string' && filter.name !== name) return false;
     if (strings(filter.excludeNames)?.includes(name) === true) return false;
-    const gameMode = state?.gameMode;
+    const gameMode = state?.gameMode === 'Default' ? 'Creative' : state?.gameMode;
     if (typeof filter.gameMode === 'string' && filter.gameMode !== gameMode) return false;
     if (gameMode !== undefined && strings(filter.excludeGameModes)?.includes(gameMode) === true) return false;
     return true;

@@ -88,6 +88,8 @@ export interface ContentEntity {
     readonly creative?: boolean;
     /** Whether this player is in spectator mode; absent for non-players. */
     readonly spectator?: boolean;
+    /** Whether this player is connected as a Bedrock Editor session; absent for non-players. */
+    readonly editor?: boolean;
     /**
      * Ticks since this player last slept or died, Java's `Stats.TIME_SINCE_REST`, which the
      * phantom spawner reads; absent for non-players and read as 0.

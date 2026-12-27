@@ -106,6 +106,8 @@ export interface AbilityTarget {
     readonly flying: boolean;
     readonly op: boolean;
     readonly commandLevel: CommandPermissionLevel;
+    /** Editor session: BDS editor movement defaults (fly + noclip). */
+    readonly editor?: boolean;
 }
 
 /**
@@ -247,7 +249,8 @@ const playerSight = (sight: Extract<FirstSight, { kind: 'player' }>, context: Pr
             canFly: sight.metadata.canFly,
             flying: player.flying,
             op: identity.op,
-            commandLevel: identity.commandLevel
+            commandLevel: identity.commandLevel,
+            editor: player.gamemode === Gametype.DEFAULT
         }),
         // `AddPlayerPacket` carries the held item and nothing else, so armor has to follow the
         // player into view as a packet of its own.
@@ -383,6 +386,7 @@ export const abilitiesPacket = (target: AbilityTarget): UpdateAbilitiesPacket =>
     // spectators and withheld from creative players.
     const creative = target.gamemode === Gametype.CREATIVE;
     const spectator = target.gamemode === Gametype.SPECTATOR;
+    const editor = target.editor === true;
 
     // The base layer names every ability, so the client replaces its whole state rather than
     // keeping stale bits. The three speed flags mark their floats as applying; without
@@ -393,15 +397,15 @@ export const abilitiesPacket = (target: AbilityTarget): UpdateAbilitiesPacket =>
         [AbilityLayerFlag.FLY_SPEED, true],
         [AbilityLayerFlag.WALK_SPEED, true],
         [AbilityLayerFlag.VERTICAL_FLY_SPEED, true],
-        [AbilityLayerFlag.MAY_FLY, creative || spectator || target.canFly],
-        [AbilityLayerFlag.FLYING, spectator || target.flying],
-        [AbilityLayerFlag.NO_CLIP, spectator],
+        [AbilityLayerFlag.MAY_FLY, creative || spectator || editor || target.canFly],
+        [AbilityLayerFlag.FLYING, spectator || editor || target.flying],
+        [AbilityLayerFlag.NO_CLIP, spectator || editor],
         [AbilityLayerFlag.OPERATOR_COMMANDS, target.op],
         [AbilityLayerFlag.TELEPORT, target.op],
-        [AbilityLayerFlag.INVULNERABLE, creative || spectator],
+        [AbilityLayerFlag.INVULNERABLE, creative || spectator || editor],
         [AbilityLayerFlag.MUTED, false],
         [AbilityLayerFlag.WORLD_BUILDER, false],
-        [AbilityLayerFlag.INSTABUILD, creative],
+        [AbilityLayerFlag.INSTABUILD, creative || editor],
         [AbilityLayerFlag.LIGHTNING, false],
         [AbilityLayerFlag.PRIVILEGED_BUILDER, false],
         [AbilityLayerFlag.BUILD, !spectator],

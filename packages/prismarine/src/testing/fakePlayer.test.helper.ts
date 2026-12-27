@@ -116,8 +116,22 @@ export const fakePlayer = ({
     /** The world's tick, which the store's level clock reads; a test moves it. */
     const clock = { ticks: 0 };
 
+    // No session is filed under an entity id, so a chat line, which `ChatManager` hands each joined
+    // player directly, reaches no client.
+    const sessions = sessionsWith({
+        getPlayerList: () => new Map(),
+        getAllPlayers: () => [],
+        getSessions: () => [],
+        sessionOf: () => null
+    });
+    const chat = new ChatManager({
+        post: (name, ...args) => {
+            events.push([name, args[0]]);
+            return 0;
+        }
+    });
     // One bus for the life of the double, as a server has one, so a test can listen on it.
-    const kernel = testKernel();
+    const kernel = testKernel(undefined, undefined, undefined, chat);
     const server: Server = stub<Server>({
         on: () => server,
         getKernel: () => kernel,
@@ -160,21 +174,6 @@ export const fakePlayer = ({
                 getPacketCompressionThreshold: () => 256,
                 getXboxAchievements: () => true
             })
-    });
-
-    // No session is filed under an entity id, so a chat line, which `ChatManager` hands each joined
-    // player directly, reaches no client.
-    const sessions = sessionsWith({
-        getPlayerList: () => new Map(),
-        getAllPlayers: () => [],
-        getSessions: () => [],
-        sessionOf: () => null
-    });
-    const chat = new ChatManager({
-        post: (name, ...args) => {
-            events.push([name, args[0]]);
-            return 0;
-        }
     });
     // The searches a death files, which a test admits as the input step would.
     const respawnRequests = new RespawnRequests((error) => void logged.push(String(error)));

@@ -31,6 +31,10 @@ interface ClientData extends SkinData {
      * connection it joins through.
      */
     PrimaryPlayFabId?: unknown;
+    /** Whether the client is connecting as a Minecraft Bedrock Editor session. */
+    IsEditorMode?: unknown;
+    /** The editor connection intent sent by Bedrock Editor clients. */
+    ClientEditorConnectionIntent?: unknown;
 }
 
 /** The claims in one link of the certificate chain. Only the last link carries `extraData`. */
@@ -149,6 +153,7 @@ export const parseLoginIdentity = (login: Login) => {
         identityPublicKey,
         /** Whether the chain was checked against Xbox Live. Set by the login handler, never by a parse. */
         verified: false,
+        editorMode: clientData.IsEditorMode === true || clientData.ClientEditorConnectionIntent === 1,
         skin: Skin.fromJWT(clientData),
         device: new Device({
             id: clientData.DeviceId,

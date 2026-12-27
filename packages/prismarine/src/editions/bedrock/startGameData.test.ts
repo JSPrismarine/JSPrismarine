@@ -73,7 +73,8 @@ const startGameFor = (world: World, xboxAchievements = true, educationFeatures =
             getDifficulty: () => 1,
             getServerAuthoritativeBlockBreaking: () => true,
             getXboxAchievements: () => xboxAchievements,
-            getEducationFeatures: () => educationFeatures
+            getEducationFeatures: () => educationFeatures,
+            getEnableEditor: () => true
         },
         tick: 0,
         player: stub<PlayerSession>({

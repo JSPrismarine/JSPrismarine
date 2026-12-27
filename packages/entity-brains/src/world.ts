@@ -225,6 +225,7 @@ export interface BrainEntity {
     readonly alive: boolean;
     readonly baby: boolean;
     readonly spectator: boolean;
+    readonly editor?: boolean;
     /** A live check for whether combat AI may choose this entity as a target. */
     canBeTargeted?(): boolean;
     /** See {@link EntityConditions}. */

@@ -883,7 +883,7 @@ export interface ScriptDebugShapeChange {
 }
 
 /** A game mode as the Script API's `GameMode` names it. */
-export type ScriptGameMode = 'Adventure' | 'Creative' | 'Spectator' | 'Survival';
+export type ScriptGameMode = 'Adventure' | 'Creative' | 'Default' | 'Spectator' | 'Survival';
 
 /**
  * What a script tells a GameTest simulated player to do. Each is what a client's input would do

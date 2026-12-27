@@ -47,6 +47,7 @@ export type HandlerConfig = Pick<
     | 'getBedrockKeepAliveTimeoutMs'
     | 'getTexturepackRequired'
     | 'getXboxAchievements'
+    | 'getEnableEditor'
 >;
 
 /** What every handler of a player session is handed, and all a connection-lane or read-lane one gets. */

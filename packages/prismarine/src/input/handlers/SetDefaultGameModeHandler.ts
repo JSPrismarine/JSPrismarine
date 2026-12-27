@@ -11,11 +11,13 @@ import type { IntentHandler } from '../IntentHandler';
  *
  * `getGametypeName` is what `Config.setGamemode` goes through, so it decides what a default
  * can be: Survival, Creative, Adventure or Spectator. It throws for the rest, which a client
- * is free to send (`Default`, `WorldDefault`, or any number at all).
+ * is free to send (`Default`, `WorldDefault`, or any number at all). Editor-only `DEFAULT` (-1)
+ * is never a stored server default.
  */
 const nameOfDefault = (gamemode: Gametype): GametypeName | null => {
     try {
-        return getGametypeName(gamemode);
+        const name = getGametypeName(gamemode);
+        return name === 'Default' ? null : name;
     } catch {
         return null;
     }

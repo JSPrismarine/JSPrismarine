@@ -179,6 +179,8 @@ const COMMENTS = {
     'enable-server-public-ip-lookup':
         'Whether NetherNet looks up the public address, by asking a few free web services, once a player reaches none of the addresses it offered, and offers it beside them when that player tries again. It never replaces server-public-ip. Off, it offers only what server-public-ip and the player give it. Ignored when enable-nethernet is off.',
     'enable-lan-visibility': 'Whether players on the local network see the server among their LAN games.',
+    'enable-editor':
+        'Whether Minecraft Bedrock Editor clients may connect. Editor sessions are still limited to operators.',
     'texturepack-required':
         "Whether a player must take the installed addons' resource packs to join, as Bedrock Dedicated Server's texturepack-required. On, a player who declines them is disconnected. Off, a player may join without them.",
     'disable-client-vibrant-visuals':
@@ -394,6 +396,7 @@ const DEFAULTS = {
     'server-public-ip': '',
     'enable-server-public-ip-lookup': true,
     'enable-lan-visibility': true,
+    'enable-editor': true,
     'texturepack-required': false,
     'disable-client-vibrant-visuals': false,
     'java-resource-pack-url': '',
@@ -613,6 +616,7 @@ export class Config {
     private serverPublicIp: string = DEFAULTS['server-public-ip'];
     private enableServerPublicIpLookup: boolean = DEFAULTS['enable-server-public-ip-lookup'];
     private enableLanVisibility: boolean = DEFAULTS['enable-lan-visibility'];
+    private enableEditor: boolean = DEFAULTS['enable-editor'];
     private texturepackRequired: boolean = DEFAULTS['texturepack-required'];
     private disableClientVibrantVisuals: boolean = DEFAULTS['disable-client-vibrant-visuals'];
     private javaResourcePackUrl: string = DEFAULTS['java-resource-pack-url'];
@@ -826,6 +830,7 @@ export class Config {
             DEFAULTS['enable-server-public-ip-lookup']
         );
         this.enableLanVisibility = read('enable-lan-visibility', DEFAULTS['enable-lan-visibility']);
+        this.enableEditor = read('enable-editor', DEFAULTS['enable-editor']);
         this.texturepackRequired = read('texturepack-required', DEFAULTS['texturepack-required']);
         this.disableClientVibrantVisuals = read(
             'disable-client-vibrant-visuals',
@@ -1151,7 +1156,11 @@ export class Config {
      * @throws Error, through the promise, when the file could not be written.
      */
     public setGamemode(gamemode: number, commit = false): Promise<void> {
-        this.gamemode = getGametypeName(gamemode);
+        const name = getGametypeName(gamemode);
+        if (name === 'Default') {
+            throw new Error(`Invalid default gamemode: ${gamemode}`);
+        }
+        this.gamemode = name;
         return commit ? this.writeLater('gamemode', this.gamemode) : Promise.resolve();
     }
 
@@ -1545,6 +1554,11 @@ export class Config {
     /** Whether the server answers clients looking for games on the local network. */
     public getEnableLanVisibility(): boolean {
         return this.enableLanVisibility;
+    }
+
+    /** Whether Bedrock Editor clients may connect. Editor sessions are still limited to operators. */
+    public getEnableEditor(): boolean {
+        return this.enableEditor;
     }
 
     /** Whether a player must take the installed addons' resource packs to join. */

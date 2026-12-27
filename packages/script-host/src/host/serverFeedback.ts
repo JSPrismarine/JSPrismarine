@@ -163,7 +163,6 @@ const jsonOf = (call: ScriptCall, value: ScriptValue): string | undefined => {
 /** Stringifies a value inside the engine, so a script handle argument is unwrapped to the object
  * it names before it is serialized. */
 function stringifyTextValue(value: unknown): string {
-    'use strict';
     return JSON.stringify(value);
 }
 

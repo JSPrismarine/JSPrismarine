@@ -62,7 +62,8 @@ const login = ({
                 claimLegacy: () => {
                     claimed.push('operator');
                     return false;
-                }
+                },
+                isOp: () => false
             },
             users: {
                 remember: ({ name, uuid, subject }: Pick<PlayerIdentity, 'name' | 'uuid' | 'subject'>) =>

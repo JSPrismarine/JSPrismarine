@@ -88,6 +88,7 @@ describe('the config file a boot generates', () => {
         'server-udp-ports',
         'enable-server-public-ip-lookup',
         'enable-lan-visibility',
+        'enable-editor',
         'packet-compression-level',
         'packet-compression-algorithm',
         'packet-compression-threshold',

@@ -18,6 +18,7 @@ import type { PlayerIdentity } from '../../../playerIdentity';
 import type PlayerSession from '../../../player/PlayerSession';
 import { replaceOtherLogins } from '../../../player/replaceOtherLogins';
 import { packIdVersionOf } from '../../../resourcePacks/ServedResourcePacks';
+import { loginSubject } from '../../../identity/Subject';
 import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
 
 /**
@@ -186,8 +187,64 @@ export default class LoginHandler implements ConnectionHandler<LoginPacket> {
             return undefined;
         }
 
+        // Editor sessions can change the world in ways a normal player cannot, so only verified
+        // operators may open one. The policy is checked after verification so the name and XUID
+        // are the ones the account is admitted as.
+        if (identity.editorMode) {
+            if (!config.getEnableEditor()) {
+                LoginHandler.reportRefusal(
+                    login.protocolVersion,
+                    identity,
+                    log,
+                    'editor mode requested but editor mode is disabled'
+                );
+                await connection.disconnect(
+                    'Editor mode is disabled on this server.',
+                    false,
+                    DisconnectReason.NOT_ALLOWED
+                );
+                return undefined;
+            }
+            // Editor access requires a verified identity: an offline name-only grant must not
+            // give authority over a privileged session type.
+            if (!identity.verified) {
+                LoginHandler.reportRefusal(
+                    login.protocolVersion,
+                    identity,
+                    log,
+                    'editor mode requested without verified operator identity'
+                );
+                await connection.disconnect(
+                    'Only verified operators can connect in editor mode.',
+                    false,
+                    DisconnectReason.NOT_ALLOWED
+                );
+                return undefined;
+            }
+            if (
+                !context.login.permissions.claimLegacy(accountOf(identity)) &&
+                !context.login.permissions.isOp(
+                    loginSubject({ verified: identity.verified, xuid: identity.xuid, name: identity.displayName })
+                )
+            ) {
+                LoginHandler.reportRefusal(
+                    login.protocolVersion,
+                    identity,
+                    log,
+                    'editor mode requested without operator permission'
+                );
+                await connection.disconnect(
+                    'Only operators can connect in editor mode.',
+                    false,
+                    DisconnectReason.NOT_ALLOWED
+                );
+                return undefined;
+            }
+        }
+
         // What a split screen player joining through this connection must name as its primary.
         connection.playFabId = identity.playFabId;
+        connection.editorMode = identity.editorMode;
         return identity;
     }
 

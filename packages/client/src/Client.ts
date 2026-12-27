@@ -88,6 +88,10 @@ export interface ClientOptions {
     readonly displayName?: string;
     readonly auth?: IAuthProvider;
     readonly logger?: Logger;
+    /** Connect as a Bedrock Editor session. When supplying a custom {@link IAuthProvider},
+     * include `editorMode` in that provider's `clientData`; this option only applies to the
+     * default offline auth provider. */
+    readonly editorMode?: boolean;
     /** Supply one for single player; omit it and the client dials over {@link ClientOptions.network}. */
     readonly transport?: ITransport;
     /**
@@ -170,7 +174,7 @@ export default class Client extends EventEmitter {
                 displayName: options.displayName ?? 'Player',
                 // A server checks the version a client reports against the protocol it
                 // announced, so the two have to be set together.
-                clientData: { gameVersion: protocol.minecraftVersion }
+                clientData: { gameVersion: protocol.minecraftVersion, editorMode: options.editorMode }
             });
 
         this.registry.registerAll([

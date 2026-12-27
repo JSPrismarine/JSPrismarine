@@ -68,6 +68,7 @@ import SetFlyingHandler from './handlers/SetFlyingHandler';
 import SetGameRulesHandler from './handlers/SetGameRulesHandler';
 import SetGlidingHandler from './handlers/SetGlidingHandler';
 import SetPlayerPermissionHandler from './handlers/SetPlayerPermissionHandler';
+import EditorNetworkIntentHandler from './handlers/EditorNetworkIntentHandler';
 import SetRecipeBookHandler from './handlers/SetRecipeBookHandler';
 import SetSneakingHandler from './handlers/SetSneakingHandler';
 import SetSprintingHandler from './handlers/SetSprintingHandler';
@@ -158,6 +159,7 @@ export {
     SetGameRulesHandler,
     SetGlidingHandler,
     SetPlayerPermissionHandler,
+    EditorNetworkIntentHandler,
     SetRecipeBookHandler,
     SetSneakingHandler,
     SetSprintingHandler,
