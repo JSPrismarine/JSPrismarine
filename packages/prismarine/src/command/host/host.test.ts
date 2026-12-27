@@ -1257,8 +1257,8 @@ describe('the server command host', () => {
             const presenter = (index: number) =>
                 new BedrockPresenter({
                     sendDataPacket: async (packet: unknown) => {
-                        playerPackets[index].push(packet);
-                        gotPacket[index].resolve();
+                        playerPackets[index]!.push(packet);
+                        gotPacket[index]!.resolve();
                     }
                 });
             fixture.players.push(
@@ -1268,7 +1268,7 @@ describe('the server command host', () => {
 
             await expect(fixture.run('difficulty hard')).resolves.toBe(1);
 
-            await Promise.all([gotPacket[0].promise, gotPacket[1].promise]);
+            await Promise.all([gotPacket[0]!.promise, gotPacket[1]!.promise]);
             for (const packets of playerPackets) {
                 expect(packets).toHaveLength(1);
                 if (!(packets[0] instanceof SetDifficultyPacket)) throw new Error('expected SetDifficultyPacket');

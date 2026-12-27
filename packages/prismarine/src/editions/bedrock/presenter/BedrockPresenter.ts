@@ -609,7 +609,6 @@ export class BedrockPresenter implements SessionPresenter {
      * @param contents - What the screen holds, one entry per slot.
      * @returns The window id and virtual session id assigned to the open, or undefined when the
      *   screen could not be announced to this client.
-     * @bdsSee open-bundle
      */
     public async openScreen(
         title: string,
