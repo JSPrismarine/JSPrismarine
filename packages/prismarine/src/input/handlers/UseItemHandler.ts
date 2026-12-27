@@ -1,8 +1,10 @@
 import { Gametype } from '@jsprismarine/minecraft';
 
 import { BOW } from '../../entity/Archery';
+import { BundleEdit } from '../../item/bundleContents';
 import { Item } from '../../item/Item';
 import { consumeTicksOf, useItemInAir } from '../../item/interaction';
+import { contentStackOf } from '../../item/contentStack';
 import type { InteractionResult } from '../../item/interaction';
 import { HELD_USE_TICKS, startItemUse } from '../../item/itemUse';
 import type { InputContext } from '../../player/context/HandlerContext';
@@ -71,10 +73,11 @@ export default class UseItemHandler implements IntentHandler<'useItem'> {
 
     /** Runs the use for anyone but a spectator, who touches nothing. */
     public handle({ held }: Intent<'useItem'>, context: InputContext): undefined {
-        const { session, step } = context;
+        const { session, step, services } = context;
         const player = session.getPlayer();
         if (player.gamemode === Gametype.SPECTATOR) return;
         const inHand = player.getInventory().equipment('mainhand');
+        const inventory = player.getInventory();
 
         // A held button is not a new eye of ender click, and neither is the air-use report of a
         // click that was just used on a block. After the frame takes an eye, neither may throw it.
@@ -87,6 +90,35 @@ export default class UseItemHandler implements IntentHandler<'useItem'> {
         if (inHand?.getName() === BOW && !held) {
             player.beginItemUse(step.tick);
             startItemUse(session, inHand, HELD_USE_TICKS, step.tick);
+        }
+
+        // A held bundle empties one item a tick into the player's inventory (Java's
+        // BundleItem.onUseTick). The live held stack carries its contents, so the depletion
+        // and the extracted-item delivery happen here rather than in the onUse hook, whose
+        // stack carries no bundle contents and whose writeback reapplies only the outer count.
+        if (
+            held &&
+            inHand !== null &&
+            inHand.getName() === 'minecraft:bundle' &&
+            player.gamemode !== Gametype.CREATIVE
+        ) {
+            const contents = inHand.rawComponent('minecraft:bundle_contents');
+            if (Array.isArray(contents) && contents.length > 0) {
+                const world = session.getWorld();
+                const actors = services.contentWorld.actorsAt(world.getDimension().name, world.getLevel().name);
+                const edit = BundleEdit.of(inHand);
+                if (edit !== undefined) {
+                    const taken = edit.takeOne();
+                    if (taken !== undefined) {
+                        const stack = contentStackOf(services.content, taken);
+                        const source = { identifier: 'minecraft:player', runtimeId: Number(player.getRuntimeId()) };
+                        if (stack !== undefined) {
+                            actors.perform({ kind: 'give-item', source, item: stack });
+                        }
+                        inventory.setEquipment('mainhand', edit.bundle());
+                    }
+                }
+            }
         }
 
         const useDuration = heldUseTicks(session, held, step.tick);

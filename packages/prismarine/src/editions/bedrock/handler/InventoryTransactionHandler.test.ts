@@ -98,6 +98,7 @@ const fake = (
     const itemUse: string[] = [];
     const meals: string[] = [];
     const entityInteractions: number[] = [];
+    const performed: unknown[] = [];
     const dropped: Item[] = [];
     const inventorySyncs: Array<readonly [number, number, number, Item | null]> = [];
     let exhaustion = 0;
@@ -179,7 +180,8 @@ const fake = (
                         interactWithEntity: () => {
                             entityInteractions.push(42);
                             return true;
-                        }
+                        },
+                        perform: (action) => performed.push(action)
                     })
             })
         },
@@ -240,7 +242,8 @@ const fake = (
         actor,
         inventory,
         parts,
-        session
+        session,
+        performed
     };
 };
 
@@ -561,6 +564,32 @@ describe('InventoryTransactionHandler', () => {
         expect(vi.mocked(useItemInAir)).not.toHaveBeenCalled();
     });
 
+    it('empties one item from a held bundle each tick into inventory', async () => {
+        const world = fake(
+            Gametype.SURVIVAL,
+            new Item({ runtimeId: 2, name: 'minecraft:bundle' }).withComponents({
+                'minecraft:bundle_contents': [{ id: 'minecraft:stone', count: 3 }]
+            })
+        );
+        vi.mocked(useItemInAir).mockClear();
+
+        await handle(
+            transaction(TransactionType.USE_ITEM, useItem({ actionType: ItemUseActionType.USE, triggerType: 2 })),
+            world
+        );
+
+        // One stone is delivered to the player's inventory
+        const give = world.performed.find((action) => (action as { kind: string }).kind === 'give-item');
+        expect(give).toBeDefined();
+        const stack = (give as { item: { identifier: string; count: number } }).item;
+        expect(stack.identifier).toBe('minecraft:stone');
+        expect(stack.count).toBe(1);
+
+        // The held bundle is reduced (one stone removed), keeping its stack network id
+        const held = world.inventory.equipment('mainhand');
+        expect(held?.getName()).toBe('minecraft:bundle');
+        expect(held?.getComponents()['minecraft:bundle_contents']).toEqual([{ id: 'minecraft:stone', count: 2 }]);
+    });
     it("throws another player's eye of ender in the tick somebody else used one on a block", async () => {
         const clicker = fake(Gametype.SURVIVAL, new Item({ runtimeId: 2, name: 'minecraft:ender_eye' }));
         const thrower = fake(Gametype.SURVIVAL, new Item({ runtimeId: 2, name: 'minecraft:ender_eye' }));

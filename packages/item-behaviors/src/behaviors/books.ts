@@ -139,21 +139,8 @@ export const bundleBehavior: ItemBehaviorSpec = {
         if (!('minecraft:bundle_contents' in context.components)) return {};
 
         const onUse: ItemHooks['onUse'] = ({ itemStack, source, useDuration }) => {
-            // A held tick: empty one item from the bundle, newest first, and keep the rest.
-            if (useDuration > 0 && !context.world.stateOf(source).creative) {
-                const templates = itemStack.get('minecraft:bundle_contents');
-                if (!Array.isArray(templates) || templates.length === 0) return {};
-                const next = [...templates];
-                const newest = next[0];
-                if (typeof newest === 'object' && newest !== null && typeof newest.count === 'number') {
-                    if (newest.count > 1) newest.count -= 1;
-                    else next.shift();
-                } else {
-                    next.shift();
-                }
-                itemStack.set('minecraft:bundle_contents', next);
-                return { stack: itemStack };
-            }
+            // Only the first click opens the screen; held ticks empty the bundle in the handler.
+            if (useDuration > 0) return {};
             context.world.perform({ kind: 'open-screen', source, screen: BUNDLE_SCREEN, item: itemStack.copy() });
             return {};
         };
