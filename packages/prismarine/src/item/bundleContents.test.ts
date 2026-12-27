@@ -147,6 +147,28 @@ describe('taking out of a bundle', () => {
         expect(contents.roomFor(stack('minecraft:stick'))).toBe(64);
         expect(contents.removeOne()).toBeUndefined();
     });
+
+    it('empties one item from the newest stack each tick', () => {
+        const contents = edit(filledBundle());
+        // Three diamonds: take one count leaves two diamonds as the newest stack.
+        const taken = contents.takeOne();
+        expect(taken?.getName()).toBe('minecraft:diamond');
+        expect(taken?.getAmount()).toBe(1);
+        const [remaining] = bundleItemsOf(contents.bundle()) ?? [];
+        expect(remaining?.getName()).toBe('minecraft:diamond');
+        expect(remaining?.getAmount()).toBe(2);
+    });
+
+    it('takes the last count of a stack and removes the stack', () => {
+        const contents = edit();
+        contents.insert(stack('minecraft:stick', 1));
+        expect(contents.takeOne()?.getName()).toBe('minecraft:stick');
+        expect(contents.contents()).toEqual([]);
+    });
+
+    it('gives out nothing when empty', () => {
+        expect(edit().takeOne()).toBeUndefined();
+    });
 });
 
 describe("a bundle's templates", () => {
