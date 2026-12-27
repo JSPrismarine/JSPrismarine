@@ -13,6 +13,8 @@ import type { TrackerSummaryFamily } from '../../../../../packages/parity/src/da
 import type { ParityPageData } from '../../parity.data.mts';
 import { groupProgress, useTrackerCases, withCases } from './parity';
 import HeadingAnchor from './components/HeadingAnchor.vue';
+import ParityHistoryGraph from './ParityHistoryGraph.vue';
+import { copyText } from './clipboard.ts';
 
 /**
  * The page renders from the build-time summary, on the server and on the client's first render, so
@@ -31,6 +33,8 @@ const statuses = [
     { id: 'defect', label: 'Known defects' }
 ] as const;
 const CASES_PER_FAMILY_PAGE = 20;
+/** Query-parameter keys for the filter state a reader can share in the address, as the benchmarks page does. */
+const QUERY = { group: 'group', status: 'status', search: 'search', sort: 'sort', expanded: 'expanded' } as const;
 /** One locale on the server and in every browser, so the hydrated numbers match the rendered ones. */
 const count = new Intl.NumberFormat('en-US');
 const activeGroup = ref('all');
@@ -49,6 +53,37 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 onMounted(() => {
     hydrated.value = true;
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const group = params.get(QUERY.group);
+    if (group !== null && groups.value.some((entry) => entry.id === group)) activeGroup.value = group;
+    const status = params.get(QUERY.status);
+    if (status !== null && statuses.some((entry) => entry.id === status)) activeStatus.value = status;
+    const search = params.get(QUERY.search);
+    if (search !== null) query.value = search;
+    const sort = params.get(QUERY.sort);
+    if (sort !== null) sortByName.value = sort === '1';
+    const expandedParam = params.get(QUERY.expanded);
+    if (expandedParam !== null) expanded.value = expandedParam === '1';
+
+    // Each later choice rewrites the address in place, so Back still leaves the page and the
+    // filtered view can be shared as a link, as the benchmarks page does.
+    watch([activeGroup, activeStatus, query, sortByName, expanded], () => {
+        const next = new URLSearchParams(window.location.search);
+        const set = (key: string, value: string, fallback: string) =>
+            value === fallback ? next.delete(key) : next.set(key, value);
+        set(QUERY.group, activeGroup.value, 'all');
+        set(QUERY.status, activeStatus.value, 'all');
+        set(QUERY.search, query.value, '');
+        set(QUERY.sort, sortByName.value ? '1' : '0', '0');
+        set(QUERY.expanded, expanded.value ? '1' : '0', '0');
+        const searchStr = next.toString();
+        window.history.replaceState(
+            window.history.state,
+            '',
+            `${window.location.pathname}${searchStr ? `?${searchStr}` : ''}${window.location.hash}`
+        );
+    });
 });
 
 watch(query, (value) => {
@@ -201,6 +236,26 @@ const selectedGroup = (id: string): void => {
 };
 
 const percentage = trackerProgressPercent;
+
+/** The address with the current filter state, or the page path when nothing is filtered. */
+const shareUrl = computed(() => {
+    if (typeof window === 'undefined') return '';
+    const params = new URLSearchParams();
+    if (activeGroup.value !== 'all') params.set(QUERY.group, activeGroup.value);
+    if (activeStatus.value !== 'all') params.set(QUERY.status, activeStatus.value);
+    if (query.value !== '') params.set(QUERY.search, query.value);
+    if (sortByName.value) params.set(QUERY.sort, '1');
+    if (expanded.value) params.set(QUERY.expanded, '1');
+    const search = params.toString();
+    return search
+        ? `${window.location.origin}${window.location.pathname}?${search}`
+        : `${window.location.origin}${window.location.pathname}`;
+});
+
+/** Copies the current filtered address so the reader can share the same view. */
+const copyUrl = async (): Promise<void> => {
+    await copyText(shareUrl.value, { message: 'Link copied', detail: shareUrl.value });
+};
 </script>
 
 <template>
@@ -270,6 +325,23 @@ const percentage = trackerProgressPercent;
                 </li>
             </ul>
         </header>
+
+        <!-- The filter state lives in the address, so a link opens the same filtered view. -->
+        <div v-if="hydrated" class="tracker-url">
+            <span>The filter state is in the address. Copy this link to share the same view:</span>
+            <button type="button" class="tracker-url-copy" @click="copyUrl">Copy link</button>
+            <code class="tracker-url-value">{{ shareUrl }}</code>
+        </div>
+
+        <h2 id="parity-over-time" class="tracker-section-title">
+            Parity over time <HeadingAnchor id="parity-over-time" title="Parity over time" />
+        </h2>
+        <p class="tracker-graph-intro">
+            Overall pass rate across staged snapshots. Each point is one tracker build; a signal rule marks where tests
+            were added or removed, and the tooltip lists the passing and tracked counts so a changed test count reads as
+            one, not a regression.
+        </p>
+        <ParityHistoryGraph :entries="props.snapshot?.history ?? []" />
 
         <details class="tracker-notes">
             <summary>How the tracker counts</summary>
@@ -1366,5 +1438,62 @@ button.group-option:hover {
     margin-bottom: 14px;
     content: '';
     background: var(--vp-c-brand-1);
+}
+
+/* The shared address: the reader can copy it to send the same filtered view. */
+.tracker-url {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    padding: 12px 16px;
+    margin: 0 0 8px;
+    background: var(--tracker-surface);
+    border: 1px solid var(--tracker-border);
+    border-radius: var(--jsp-radius-control);
+    font: var(--jsp-label-size) var(--vp-font-family-mono);
+    color: var(--vp-c-text-2);
+}
+
+.tracker-url span {
+    color: var(--vp-c-text-2);
+    white-space: pre-wrap;
+}
+
+.tracker-url-copy {
+    padding: 4px 12px;
+    font: 700 var(--jsp-label-size) var(--vp-font-family-mono);
+    color: var(--vp-c-text-1);
+    cursor: pointer;
+    background: transparent;
+    border: 2px solid var(--tracker-border);
+    border-radius: var(--jsp-radius-control);
+}
+
+.tracker-url-copy:hover {
+    border-color: var(--jsp-accent);
+}
+
+.tracker-url-copy:focus-visible {
+    border-color: var(--jsp-accent);
+    outline: none;
+}
+
+.tracker-url-value {
+    flex: 1 1 200px;
+    min-width: 0;
+    font: var(--jsp-label-size) var(--vp-font-family-mono);
+    color: var(--vp-c-brand-1);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    overflow-wrap: break-word;
+    white-space: pre-wrap;
+}
+
+.tracker-graph-intro {
+    margin: 0 0 10px;
+    font-size: 13px;
+    color: var(--tracker-muted);
+    max-width: 70ch;
 }
 </style>

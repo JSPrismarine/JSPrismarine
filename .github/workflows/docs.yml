@@ -16,6 +16,9 @@ on:
     push:
         branches:
             - master
+        # Parity history commits append to docs/research/parity and must not retrigger the docs build.
+        paths-ignore:
+            - 'docs/research/parity/'
     # Previews cover changes to the site's own pages and theme. Package sources also feed the API
     # reference, the docs facts and the parity tracker, but a change there alone builds no preview.
     pull_request:
@@ -79,6 +82,9 @@ jobs:
                   # the releases page dates each version by its tag. A shallow clone dates every page
                   # by the newest commit.
                   fetch-depth: 0
+                  # Do not persist the checkout's credential; the history step below authenticates
+                  # with the machine-user token instead.
+                  persist-credentials: false
                   # No old file contents, which are nearly all of the repository's 2 GB.
                   # Git fetches a blob a command needs on demand.
                   filter: blob:none
@@ -190,6 +196,29 @@ jobs:
                   # The contributors page reads GitHub's contributor list at build time.
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: pnpm run build:docs
+
+            # Each master build appends a lightweight parity history entry so the parity-over-time
+            # graph on the docs site accumulates points over time, the way the benchmark results
+            # are committed under docs/research/benchmarks. Only new entries are committed; a
+            # rebuild of the same commit writes nothing new.
+            - name: 📝 Commit parity history
+              if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+              env:
+                  MACHINE_USER: ${{ secrets.MACHINE_USER }}
+              run: |
+                  git config user.name 'github-actions[bot]'
+                  git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+                  git remote set-url origin "https://x-access-token:${MACHINE_USER}@github.com/JSPrismarine/JSPrismarine.git"
+                  git add docs/research/parity/
+                  if git diff --cached --quiet; then
+                      echo "No new parity history to commit."
+                  else
+                      git commit -m "docs(parity): record parity tracker history"
+                      # Master may have advanced while the docs build ran; rebase before pushing so
+                      # the history commit applies cleanly, the way the benchmark publish job does.
+                      git pull --rebase origin master
+                      git push origin master
+                  fi
 
             - name: 🚚 Upload the built site
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
