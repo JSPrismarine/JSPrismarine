@@ -380,6 +380,34 @@ describe('a block entity a processor made rather than the template', () => {
         expect(brushable?.request.lootTable).toBe('minecraft:archaeology/trail_ruins_common');
         expect(brushable).toMatchObject({ x: 10, y: 64, z: 20 });
     });
+
+    it('consumes the structure random for a brushable block entity', () => {
+        const before = createLegacyRandom(1n);
+        const after = createLegacyRandom(1n);
+        const writer: StructureWriter = {
+            level,
+            blockAt: () => ({ name: 'minecraft:air', properties: {} }),
+            setBlock: () => true,
+            setBedrockBlock: () => true,
+            setBlockEntity: () => undefined,
+            spawnEntity: () => undefined,
+            heightAt: () => 64,
+            hasTag: () => false
+        };
+        new TemplatePiece({
+            store: createStructureTemplateStore(
+                createTemplateSource(() => new Map([[GRAVEL, gravelTemplate()]]), new Map())
+            ),
+            template: GRAVEL,
+            position: [10, 64, 20],
+            placement: {},
+            processors: APPEND_LOOT
+        }).place(writer, after);
+
+        // A brushable block is a RandomizableContainer in Java, so placeInWorld draws one loot
+        // seed from the piece random. Skipping it shifts every later piece and feature.
+        expect(after.nextLong()).not.toBe(before.nextLong());
+    });
 });
 
 /** An oak stair as a template palette entry, saved wet or dry. */
