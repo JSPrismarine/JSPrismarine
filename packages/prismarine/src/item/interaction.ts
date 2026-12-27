@@ -39,7 +39,7 @@ import type { Sleeper } from '../world/WorldSleep';
 import type { SessionPresenter } from '../player/presenter/SessionPresenter';
 import { fillContainerLoot } from '../inventory/containerLoot';
 import { luckOf } from '../entity/luck';
-import { openContainerContents, restorePlacedContents } from '../inventory/containerStore';
+import { openContainerContents, restorePlacedBlockEntityData, restorePlacedContents } from '../inventory/containerStore';
 import type { ContentPosition } from '../content/world/adapter';
 import type { ServerContent } from '../content/ServerContent';
 import type { ServerItemActorPort } from './actorPort';
@@ -327,6 +327,8 @@ const placeBlock = (
     // After the hook, which gave a container an empty record: a shulker box put back down
     // holds what it was carrying rather than what a fresh one holds.
     restorePlacedContents(blocks, target, identifier, placed);
+    // And a sign or other block entity keeps the data the stack carried.
+    restorePlacedBlockEntityData(blocks, target, placed, player);
     // A Bedrock placer hears it too: its client plays no sound for a block it placed until the
     // server says so. A Java client plays its own, so the Java presenter leaves out a place sound
     // its own player made. A named sound `place` played nothing, as no client has a sound by that

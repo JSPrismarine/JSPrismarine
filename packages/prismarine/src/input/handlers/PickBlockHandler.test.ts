@@ -124,6 +124,28 @@ describe('PickBlockHandler', () => {
         expect(survival.slots.get(4)?.getContents()).toEqual([]);
     });
 
+    it('gives a creative player who asks for the data a block carrying its block entity data', async () => {
+        const data = {
+            sign: {
+                waxed: true,
+                front: { text: 'hello', color: 'black', glowing: false },
+                back: { text: 'world', color: 'blue', glowing: true }
+            }
+        };
+        const withData = scene(Gametype.CREATIVE, 'minecraft:chest', data);
+        const plain = scene(Gametype.CREATIVE, 'minecraft:chest', data);
+        const survival = scene(Gametype.SURVIVAL, 'minecraft:chest', data);
+        survival.slots.set(4, stack('minecraft:chest'));
+
+        await withData.pick(undefined, true);
+        await plain.pick();
+        await survival.pick(undefined, true);
+
+        expect(withData.slots.get(2)?.getComponents()['minecraft:block_entity_data']).toEqual(data);
+        expect(plain.slots.get(2)?.getComponents()['minecraft:block_entity_data']).toBeUndefined();
+        expect(survival.slots.get(4)?.getComponents()['minecraft:block_entity_data']).toBeUndefined();
+    });
+
     it('picks nothing out of reach, for a block with no item, or for a spectator', async () => {
         const far = scene(Gametype.CREATIVE);
         await far.pick({ x: 40, y: 1, z: 0 });

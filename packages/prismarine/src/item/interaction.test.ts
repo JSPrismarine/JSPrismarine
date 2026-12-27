@@ -414,6 +414,7 @@ const playerHolding = (
                 isOnGround: () => true,
                 isSneaking: () => sneaking,
                 isSprinting: () => false,
+                isOp: () => false,
                 gamemode,
                 pitch: rotation.pitch,
                 yaw: rotation.yaw,
@@ -778,6 +779,50 @@ describe('useItemOnBlock', () => {
             count: 1,
             enchantments: { 'minecraft:fortune': 3 }
         });
+    });
+
+    it('puts a block back down carrying the block entity data it was picked with', () => {
+        place(chunk, { x: 8, y: 63, z: 8 }, 'minecraft:stone');
+
+        const sign = {
+            waxed: true,
+            front: { text: 'hello', color: 'black', glowing: false },
+            back: { text: '', color: 'black', glowing: false }
+        };
+        const chest = new Item({ name: 'minecraft:chest', count: 1, content }).withComponents({
+            'minecraft:block_entity_data': { sign }
+        });
+
+        expect(click(playerHolding(world, chest), { x: 8, y: 63, z: 8 })).toBe('handled');
+
+        const data = content.world.blockWorld.at(DIMENSION).getBlockData({ x: 8, y: 64, z: 8 });
+        expect(data?.capacity).toBe(27);
+        expect(data?.sign).toEqual(sign);
+    });
+
+    it('does not restore command block data for a player who may not edit command blocks', () => {
+        place(chunk, { x: 8, y: 63, z: 8 }, 'minecraft:stone');
+
+        const chest = new Item({ name: 'minecraft:chest', count: 1, content }).withComponents({
+            'minecraft:block_entity_data': {
+                sign: {
+                    waxed: false,
+                    front: { text: 'hi', color: 'black', glowing: false },
+                    back: { text: '', color: 'black', glowing: false }
+                },
+                commandBlock: { command: 'say pwned', successCount: 1 }
+            }
+        });
+
+        expect(click(playerHolding(world, chest, false, Gametype.CREATIVE), { x: 8, y: 63, z: 8 })).toBe('handled');
+
+        const data = content.world.blockWorld.at(DIMENSION).getBlockData({ x: 8, y: 64, z: 8 });
+        expect(data?.sign).toEqual({
+            waxed: false,
+            front: { text: 'hi', color: 'black', glowing: false },
+            back: { text: '', color: 'black', glowing: false }
+        });
+        expect(data?.commandBlock).toBeUndefined();
     });
 
     it('opens a chest, with what the chest is holding', async () => {

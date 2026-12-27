@@ -31,6 +31,9 @@ import type { Gametype } from '@jsprismarine/minecraft';
 import type HumanInventory from './HumanInventory';
 import type { ItemContainer } from './ItemContainer';
 import { dropOfItem, restoredItem, storedItemDrop } from './persistence';
+import { blockEntityDataOfItem } from '../item/blockEntityData';
+import { mayEditCommandBlocks } from '../command/commandBlockAccess';
+import type { CommandBlockEditor } from '../command/commandBlockAccess';
 import type { Item } from '../item/Item';
 import type { BlockEntityData, ContentPosition } from '../content/world/adapter';
 import type { ServerContent } from '../content/ServerContent';
@@ -282,6 +285,34 @@ export const restorePlacedContents = (
 
     const items = Array.from({ length: per }, (_unused, slot) => dropOfItem(contents[slot] ?? null));
     world.setBlockData(at, { ...world.getBlockData(at), items, capacity: per });
+};
+
+/**
+ * Puts the block entity data a placed item was carrying back into the block it just placed.
+ *
+ * A sign picked with its data carries its text as `minecraft:block_entity_data`; placing it
+ * writes that record back so the new block entity shows the same text.
+ *
+ * Does nothing for a stack carrying no block entity data, which is every ordinary item.
+ * Command-block configuration is only restored for a player who may edit command blocks.
+ * @javaSee BlockItem.updateCustomBlockEntityTag
+ */
+export const restorePlacedBlockEntityData = (
+    world: WorldActions,
+    at: ContentPosition,
+    placed: Item,
+    placer?: CommandBlockEditor
+): void => {
+    const data = blockEntityDataOfItem(placed);
+    if (data === undefined) return;
+
+    const record: Record<string, unknown> = { ...data };
+    if (record.commandBlock !== undefined && (placer === undefined || !mayEditCommandBlocks(placer))) {
+        delete record.commandBlock;
+    }
+    if (Object.keys(record).length === 0) return;
+
+    world.setBlockData(at, { ...world.getBlockData(at), ...record });
 };
 
 /**
