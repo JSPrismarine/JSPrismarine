@@ -173,7 +173,7 @@
     },
     "devDependencies": {
         "@types/node": "26.6.12",
-        "glob": "15.0.15",
+        "glob": "15.0.16",
         "prettier": "3.10.3",
         "rimraf": "6.1.6",
         "typescript": "7.1.2",
