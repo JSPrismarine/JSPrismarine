@@ -799,7 +799,10 @@ export class Config {
             host: read('management-server-host', DEFAULTS['management-server-host']),
             port: read('management-server-port', DEFAULTS['management-server-port']),
             secret: read('management-server-secret', DEFAULTS['management-server-secret']),
-            allowedOrigins: read('management-server-allowed-origins', DEFAULTS['management-server-allowed-origins']),
+            allowedOrigins: read(
+                'management-server-allowed-origins',
+                DEFAULTS['management-server-allowed-origins'] as readonly string[]
+            ),
             tlsEnabled: read('management-server-tls-enabled', DEFAULTS['management-server-tls-enabled']),
             tlsKeystore: read('management-server-tls-keystore', DEFAULTS['management-server-tls-keystore']),
             tlsKeystorePassword:

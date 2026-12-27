@@ -210,7 +210,7 @@ export const LOGIN_HANDLERS: readonly JavaPacketHandler[] = [
     javaHandler(EncryptionResponse, async (response, context) => {
         const { connection, services } = context;
         const pending = connection.pending;
-        if (pending?.kind === 'key') return answerKey(response, pending, context);
+        if (pending?.kind === 'key') return answerKey(response, pending!, context);
         if (pending?.kind !== 'rsa') throw outOfTurn(connection, EncryptionResponse);
         connection.pending = undefined;
         const { privateKey, publicDer } = services.key;

@@ -282,7 +282,11 @@ const tempt: Translate = (body, goals, context) => {
         ...new Set(
             goals.flatMap((goal) => {
                 const value = goal.params.items;
-                return isRecord(value) && 'lambda' in value ? context.items(value) : [];
+                return isRecord(value) && 'lambda' in value
+                    ? context.items(
+                          value as { readonly itemTags?: readonly string[]; readonly items?: readonly string[] }
+                      )
+                    : [];
             })
         )
     ];

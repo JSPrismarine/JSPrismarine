@@ -73,10 +73,12 @@ const reachableDeclarations = (named: ReadonlySet<string>, shapes: readonly Modu
         for (const declared of shape.declarations.values()) {
             const { declaration } = declared;
             if (declaration.kind !== 'class' && declaration.kind !== 'interface') continue;
-            const base =
-                typeof declaration.base === 'string'
-                    ? lookup(shape.module, declaration.base)
-                    : declaration.base && lookup(declaration.base.module, declaration.base.name);
+            let base: Declared | undefined;
+            if (typeof declaration.base === 'string') {
+                base = lookup(shape.module, declaration.base);
+            } else if (declaration.base !== undefined) {
+                base = lookup(declaration.base.module, declaration.base.name);
+            }
             if (base !== undefined)
                 subclasses.set(base.shape, [
                     ...(subclasses.get(base.shape) ?? []),

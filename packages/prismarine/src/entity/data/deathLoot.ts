@@ -54,7 +54,7 @@ const CUBE_MOBS: ReadonlySet<string> = new Set(['minecraft:slime', 'minecraft:ma
 export const deathLootState = (entity: DataEntity): MobLootState => {
     const instance = entity.instance;
     const color = entity.body.color;
-    const variant = instance.componentParams('minecraft:variant');
+    const variant = instance.componentParams('minecraft:variant') as unknown;
     const colorName = color === undefined ? undefined : DYE_COLORS[color];
     return {
         flags: { is_on_fire: entity.body.fireTicks > 0, is_baby: instance.hasComponent('minecraft:is_baby') },
