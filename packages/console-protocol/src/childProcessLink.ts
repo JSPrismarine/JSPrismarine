@@ -50,10 +50,11 @@ export interface ChildProcessLink<In, Out> extends MessageLink<In, Out> {
  */
 export function childProcessLink<In, Out>(options: ChildProcessLinkOptions<In>): ChildProcessLink<In, Out> {
     const { validate, proc = process } = options;
-    if (typeof proc.send !== 'function') {
+    const send = proc.send;
+    if (typeof send !== 'function') {
         throw new ConsoleProtocolErrors.NoIpcChannel();
     }
-    const ipcSend = proc.send.bind(proc);
+    const ipcSend = send.bind(proc);
     const events = new EventEmitter<{ message: [In]; close: [] }>();
     let open = proc.connected;
     let pending = 0;
