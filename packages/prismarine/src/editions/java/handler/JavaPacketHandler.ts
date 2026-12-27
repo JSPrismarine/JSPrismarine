@@ -55,7 +55,7 @@ export interface JavaPacketHandler<D extends JavaPacketDefinition = JavaPacketDe
 export const javaHandler = <D extends JavaPacketDefinition>(
     packet: D,
     handle: (payload: JavaPayload<D>, context: JavaContext) => void | Promise<void>
-): JavaPacketHandler<D> => ({ packet, phases: [packet.phase], handle });
+): JavaPacketHandler => ({ packet, phases: [packet.phase], handle }) as JavaPacketHandler;
 
 /** What a frame's id names in a connection's phase. */
 export type JavaLookup =
