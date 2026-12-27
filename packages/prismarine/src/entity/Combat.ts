@@ -62,6 +62,9 @@ export interface MeleeOptions {
 
     /** Sprint and Knockback levels, summed - see `DamageSource.knockbackLevels`. */
     knockbackLevels?: number;
+
+    /** The Java damage type the blow is dealt as, when the weapon names one. */
+    damageType?: string;
 }
 
 /**
@@ -212,7 +215,15 @@ export const meleeAttack = (attacker: StoreActor, target: StoreActor, options: M
     // A store entity takes the blow through the store's damage pipeline. One that has left its
     // world's store takes nothing, which is what the pipeline answers for an entity it no
     // longer holds.
-    const source = DamageSource.entity(attacker, shove);
+    const source =
+        options.damageType === undefined
+            ? DamageSource.entity(attacker, shove)
+            : new DamageSource({
+                  cause: DamageCause.Attack,
+                  attacker,
+                  knockbackLevels: shove,
+                  damageType: options.damageType
+              });
     const landed = damage > NO_DAMAGE && (world.dataEntities().damageEntity(target, damage, source, 'melee') ?? false);
 
     // The sounds and the particles are occurrences in the change log, which replication sends.

@@ -1787,6 +1787,10 @@
             "jsprismarine:dist": "./dist/entity/Combat.js",
             "default": "./src/entity/Combat.ts"
         },
+        "./entity/piercingAttack": {
+            "jsprismarine:dist": "./dist/entity/piercingAttack.js",
+            "default": "./src/entity/piercingAttack.ts"
+        },
         "./entity/Environment": {
             "jsprismarine:dist": "./dist/entity/Environment.js",
             "default": "./src/entity/Environment.ts"

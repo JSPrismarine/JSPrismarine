@@ -11,7 +11,7 @@ import type { IntentHandler } from '../IntentHandler';
 import { playerAttackDamage } from './playerAttackDamage';
 
 /** A sound as an item's data names it: an event's id, or an inline event under `sound_id`. */
-const soundNameOf = (sound: unknown): string | undefined => {
+export const soundNameOf = (sound: unknown): string | undefined => {
     if (typeof sound === 'string') return sound;
     return isRecord(sound) && typeof sound.sound_id === 'string' ? sound.sound_id : undefined;
 };

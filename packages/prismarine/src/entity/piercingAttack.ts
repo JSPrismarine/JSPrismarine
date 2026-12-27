@@ -194,6 +194,8 @@ export interface StabOptions {
     readonly sound?: string;
     /** The weapon's hit sound, played at the holder when a blow landed. */
     readonly hitSound?: string;
+    /** The Java damage type each blow is dealt as, when the weapon names one. */
+    readonly damageType?: string;
     /** Whether the blow at one target may go ahead, which a plugin may refuse; absent, every one may. */
     readonly allow?: (target: StoreActor) => boolean;
 }
@@ -208,7 +210,7 @@ export interface StabOptions {
  * @javaSee LivingEntity.stabAttack
  */
 export const stabAttack = (attacker: StoreActor, options: StabOptions): StoreActor[] => {
-    const { reach, damage, knockback, sound, hitSound, allow = () => true } = options;
+    const { reach, damage, knockback, sound, hitSound, damageType, allow = () => true } = options;
     const look = viewVector({ yaw: attacker.headYaw, pitch: attacker.pitch });
     const at = attacker.getPosition();
     const velocity = attacker.getVelocity();
@@ -230,7 +232,12 @@ export const stabAttack = (attacker: StoreActor, options: StabOptions): StoreAct
     const pierced = piercedBy({ eye, look, reach, forward }, bodies, (from, to) => runtime.hasLineOfSight(from, to));
 
     // In reach already, measured along the look rather than to the body.
-    const blow = { reach: Number.POSITIVE_INFINITY, damage, knockbackLevels: knockback ? STAB_KNOCKBACK : 0 };
+    const blow = {
+        reach: Number.POSITIVE_INFINITY,
+        damage,
+        knockbackLevels: knockback ? STAB_KNOCKBACK : 0,
+        ...(damageType === undefined ? {} : { damageType })
+    };
     const landed = pierced.filter((target) => allow(target) && meleeAttack(attacker, target, blow));
 
     const feet = new Vector3(at.getX(), attacker.getFeetY(), at.getZ());
