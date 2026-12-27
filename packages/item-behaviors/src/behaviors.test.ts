@@ -1139,6 +1139,31 @@ describe('books, horns and bundles', () => {
         use(stackOf('minecraft:bundle'));
         expect(recording.performed('open-screen')[0]?.screen).toBe('minecraft:bundle');
     });
+
+    it('empties one item from a held bundle each tick', () => {
+        withWorld();
+        const bundle = stackOf('minecraft:bundle', 1);
+        bundle.set('minecraft:bundle_contents', [{ id: 'minecraft:dirt', count: 5 }]);
+        const result = use(bundle, 1);
+        expect(result?.stack).toBe(bundle);
+        expect(bundle.get('minecraft:bundle_contents')).toEqual([{ id: 'minecraft:dirt', count: 4 }]);
+    });
+
+    it('takes the last count of a held bundle stack', () => {
+        withWorld();
+        const bundle = stackOf('minecraft:bundle', 1);
+        bundle.set('minecraft:bundle_contents', [{ id: 'minecraft:dirt', count: 1 }]);
+        use(bundle, 1);
+        expect(bundle.get('minecraft:bundle_contents')).toEqual([]);
+    });
+
+    it('keeps a creative players bundle full while held', () => {
+        withWorld({ state: { creative: true } });
+        const bundle = stackOf('minecraft:bundle', 1);
+        bundle.set('minecraft:bundle_contents', [{ id: 'minecraft:dirt', count: 5 }]);
+        use(bundle, 1);
+        expect(bundle.get('minecraft:bundle_contents')).toEqual([{ id: 'minecraft:dirt', count: 5 }]);
+    });
 });
 
 describe('an action the host lacks', () => {

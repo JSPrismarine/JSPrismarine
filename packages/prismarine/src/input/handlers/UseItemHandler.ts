@@ -18,13 +18,20 @@ import { ENDER_EYE, enderEyeEcho } from './eyeOfEnderEcho';
  * @returns Whether a behavior consumed the click. A behavior that throws is logged and declines,
  *   and what it wrote is undone.
  */
-const contentUseInAir = ({ services, log }: InputContext, player: PlayerSession): InteractionResult => {
+const contentUseInAir = (
+    { services, log }: InputContext,
+    player: PlayerSession,
+    useDuration: number
+): InteractionResult => {
     const { content } = services;
     const world = player.getWorld();
     const actors = services.contentWorld.actorsAt(world.getDimension().name, world.getLevel().name);
 
-    return runContentUse(world, log, () => useItemInAir({ content, actors, player }));
+    return runContentUse(world, log, () => useItemInAir({ content, actors, player }, useDuration));
 };
+
+/** When a held use began for a session, to measure how long the button has been held down. */
+const useStartedAt = new WeakMap<PlayerSession, number>();
 
 /**
  * Starts the clock on eating or drinking the item in hand, if it is a consumable.
@@ -39,6 +46,20 @@ const startMeal = ({ services, step }: InputContext, session: PlayerSession): vo
 
     if (session.inputs().beginPlayerMeal(player, ticks))
         startItemUse(session, player.getInventory().equipment('mainhand') ?? Item.air(), ticks, step.tick);
+};
+
+/**
+ * How long the current held use has lasted, in ticks: zero on the first tick of a use, and the
+ * ticks since it began on every tick the client reports the button still held. Forgets the start
+ * when the button is released, so a stale start never measures a later use.
+ */
+const heldUseTicks = (session: PlayerSession, held: boolean, tick: number): number => {
+    if (!held) {
+        useStartedAt.set(session, tick);
+        return 0;
+    }
+    const started = useStartedAt.get(session);
+    return started === undefined ? 0 : Math.max(0, tick - started);
 };
 
 /**
@@ -68,6 +89,7 @@ export default class UseItemHandler implements IntentHandler<'useItem'> {
             startItemUse(session, inHand, HELD_USE_TICKS, step.tick);
         }
 
-        if (contentUseInAir(context, session) === 'handled') startMeal(context, session);
+        const useDuration = heldUseTicks(session, held, step.tick);
+        if (contentUseInAir(context, session, useDuration) === 'handled') startMeal(context, session);
     }
 }

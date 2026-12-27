@@ -235,6 +235,30 @@ export class BundleEdit {
     }
 
     /**
+     * Takes one count from the stack the player picked, or the newest: the bundle empties one
+     * item a tick while it is held. Clears the pick.
+     * @returns The one count taken, or undefined for an empty bundle.
+     * @javaSource BundleItem.onUseTick
+     */
+    public takeOne(): Item | undefined {
+        if (this.items.length === 0) return undefined;
+        const at = this.selected >= 0 && this.selected < this.items.length ? this.selected : 0;
+        const stack = this.items[at];
+        if (stack === undefined) return undefined;
+        let taken: Item;
+        if (stack.getAmount() <= 1) {
+            const [removed] = this.items.splice(at, 1);
+            taken = removed!;
+            this.total = plus(this.total, times(weightOf(taken), -1));
+        } else {
+            taken = stack.withCount(1);
+            this.items[at] = stack.withCount(stack.getAmount() - 1);
+        }
+        this.selected = -1;
+        return taken;
+    }
+
+    /**
      * A copy of the bundle holding the contents as they now stand, with the pick as it now stands.
      * The copy keeps the bundle's stack network id: it is the stack the client already knows.
      * @javaSource BundleContents$Mutable.toImmutable

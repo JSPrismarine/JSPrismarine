@@ -862,7 +862,7 @@ export const useItemOnEntity = (interaction: EntityInteraction): InteractionResu
  *
  * @returns Whether a behavior consumed the click.
  */
-export const useItemInAir = (interaction: AirInteraction): InteractionResult => {
+export const useItemInAir = (interaction: AirInteraction, useDuration: number = 0): InteractionResult => {
     const { content, actors, player } = interaction;
 
     const held = player.getInventory().equipment('mainhand') ?? Item.air();
@@ -875,7 +875,7 @@ export const useItemInAir = (interaction: AirInteraction): InteractionResult => 
     const source = { identifier: 'minecraft:player', runtimeId: Number(player.getRuntimeId()) };
 
     return actors.duringInteraction(source, undefined, () => {
-        const used = stack.dispatchFirst('onUse', { itemStack: stack, source, useDuration: 0 });
+        const used = stack.dispatchFirst('onUse', { itemStack: stack, source, useDuration });
         if (used === undefined) return 'declined';
 
         putBackStack(player, held, used.stack);
