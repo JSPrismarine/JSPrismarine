@@ -71,7 +71,8 @@ const SPREAD_CHANCES = [1, 1, 1, 1, 1, 1, 1, 0.9, 0.9, 0.8, 0.7, 0.6, 0.4, 0.2] 
 /** Lays out one ruined portal. */
 export const buildRuinedPortal: StructureBuilder = (context): StructureLayout | undefined => {
     const setups = setupsOf(context.definition);
-    const setup = setups.length === 1 ? setups[0] : weightedSetup(setups, context.random);
+    // Java always draws from the weighted setup list, even when there is only one entry.
+    const setup = setups.length === 0 ? undefined : weightedSetup(setups, context.random);
     if (setup === undefined) return undefined;
 
     const airPocket = drawAirPocket(context.random, setup.airPocketProbability);
