@@ -66,7 +66,8 @@ const RANDOMIZABLE_CONTAINERS: ReadonlySet<string> = new Set([
     'minecraft:hopper',
     'minecraft:shulker_box',
     'minecraft:crafter',
-    'minecraft:decorated_pot'
+    'minecraft:decorated_pot',
+    'minecraft:brushable_block'
 ]);
 
 /**
