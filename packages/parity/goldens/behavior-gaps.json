@@ -4470,6 +4470,21 @@
             "kind": "defect",
             "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:suspicious_gravel#5a89951b": {
+            "kind": "defect",
+            "reason": "Java's saved chunk has suspicious_gravel at the ruined portal's foot where this server places netherrack.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:mossy_cobblestone#08b03ac3": {
+            "kind": "defect",
+            "reason": "This server's block-age mossiness spreads mossy_cobblestone beside the ruined portal where Java's saved chunk has air.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:suspicious_gravel#680ffe9e": {
+            "kind": "defect",
+            "reason": "This server places suspicious_gravel beside the ruined portal where Java's saved chunk has air.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         }
     }
 }
