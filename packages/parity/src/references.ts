@@ -62,8 +62,9 @@ export const GENERATION_CORPUS_PATH = 'packages/parity/goldens/worldgen-corpus.j
 /** Where Java's structure starts for one seed are committed, as its own `/locate` reported them. */
 export const JAVA_STRUCTURE_STARTS_PATH = 'packages/parity/goldens/java-structure-starts.json';
 
-/** Where the blocks Java placed for a set of structure starts are committed, read from its saved chunks. */
-export const JAVA_STRUCTURE_BLOCKS_PATH = 'packages/parity/goldens/java-structure-blocks.json';
+/** Where the blocks Java placed for a set of structure starts are committed, for one Java release. */
+export const javaStructureBlocksPath = (release: string = PARITY_JAVA_RELEASE): string =>
+    `packages/parity/goldens/${release}/java-structure-blocks.json`;
 
 /**
  * The Java Edition version the pinned datapack and data generator reports come from.
@@ -389,13 +390,12 @@ export const REFERENCES = {
     ),
 
     /** The blocks Java placed for a set of structure starts, from the chunks its server saved. */
-    javaStructureBlocks: capturedFrom(
-        javaServerCacheFolder,
-        committed(
-            'java-structure-blocks',
-            JAVA_STRUCTURE_BLOCKS_PATH,
-            "the non-terrain blocks inside each captured structure's pieces, read from the region files the pinned Java dedicated server saved"
-        )
+    javaStructureBlocks: releaseFile(
+        'java-structure-blocks',
+        'packages/parity/goldens',
+        'java-structure-blocks.json',
+        "the non-terrain blocks inside each captured structure's pieces, read from the region files the pinned Java dedicated server saved",
+        'pnpm --filter @jsprismarine/parity run capture:java-structure-blocks'
     ),
 
     /**

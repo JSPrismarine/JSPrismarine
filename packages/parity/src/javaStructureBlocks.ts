@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { JAVA_STRUCTURE_BLOCKS_PATH } from './references.ts';
+import { PARITY_JAVA_RELEASE } from './javaRelease.ts';
+import { javaStructureBlocksPath } from './references.ts';
 
 /** A box of blocks, both corners inclusive, as `[minX, minY, minZ, maxX, maxY, maxZ]`. */
 export type BlockBox = readonly [number, number, number, number, number, number];
@@ -284,9 +285,9 @@ export const capturedBlocksOf = (structure: CapturedStructure): Map<string, stri
     return blocks;
 };
 
-/** Reads the committed capture. */
-export const loadJavaStructureBlocks = (): JavaStructureBlocks =>
+/** Reads the committed capture for the release the run plays. */
+export const loadJavaStructureBlocks = (release: string = PARITY_JAVA_RELEASE): JavaStructureBlocks =>
     // Parsed JSON boundary; the capture script is the file's only writer.
     JSON.parse(
-        readFileSync(join(import.meta.dirname, '..', '..', '..', JAVA_STRUCTURE_BLOCKS_PATH), 'utf-8')
+        readFileSync(join(import.meta.dirname, '..', '..', '..', javaStructureBlocksPath(release)), 'utf-8')
     ) as JavaStructureBlocks;

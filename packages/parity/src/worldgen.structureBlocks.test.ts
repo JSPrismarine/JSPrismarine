@@ -34,7 +34,7 @@ import { REFERENCES } from './references.ts';
 /**
  * The blocks each structure places, against the chunks Java's own server generated.
  *
- * The reference is `goldens/java-structure-blocks.json`: for a handful of structure starts at
+ * The reference is `goldens/<release>/java-structure-blocks.json`: for a handful of structure starts at
  * seed 1234, every block inside the structure's pieces that is not natural terrain, read out of
  * the region files the pinned Java dedicated server saved after generating those chunks to the
  * end. This server generates the same chunks and the rows compare the two, one row for each

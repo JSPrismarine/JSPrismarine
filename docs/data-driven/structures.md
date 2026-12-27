@@ -146,7 +146,7 @@ The `worldgen.structure-blocks` parity family compares the blocks each structure
 chunks Java's own dedicated server generated for seed 1234: five villages, a pillager outpost, two
 abandoned camps, the scattered temples, ruins, wrecks and three Nether fossils.
 `pnpm --filter @jsprismarine/parity run capture:java-structure-blocks` writes the capture,
-`goldens/java-structure-blocks.json`.
+`goldens/<release>/java-structure-blocks.json`, one capture per pinned Java release.
 
 The capture reads the saved block states inside this server's piece boxes, a few blocks above and
 below them and, for a desert pyramid, down through its trap chamber. It leaves out natural terrain:

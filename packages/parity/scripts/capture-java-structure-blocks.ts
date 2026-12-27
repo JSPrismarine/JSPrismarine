@@ -1,6 +1,7 @@
 /**
- * Captures `goldens/java-structure-blocks.json`: the blocks Java's own generator places for a
- * handful of structure starts, for one seed.
+ * Captures `goldens/<release>/java-structure-blocks.json`: the blocks Java's own generator places
+ * for a handful of structure starts, for one seed. Each pinned Java release keeps its own capture,
+ * and only structures whose blocks changed are rewritten.
  *
  * It runs the release's server jar in a scratch directory with the seed, force-loads every chunk
  * the chosen structures reach so the server generates them to the end, saves the world, and reads
@@ -47,7 +48,7 @@ import {
     positionsOf
 } from '../src/javaStructureBlocks.ts';
 import { loadJavaStructureStarts, startLaidOutIn } from '../src/javaStructureStarts.ts';
-import { JAVA_STRUCTURE_BLOCKS_PATH } from '../src/references.ts';
+import { javaStructureBlocksPath } from '../src/references.ts';
 
 /** The seed the whole capture is of, the one `java-structure-starts.json` is of. */
 const SEED = 1234;
@@ -682,18 +683,52 @@ try {
         },
         structures
     };
-    // One structure to a line, so a recapture's diff names the structures that moved.
-    const text = `{"provenance":${JSON.stringify(golden.provenance)},"structures":[\n${structures
-        .map((structure) => JSON.stringify(structure))
-        .join(',\n')}\n]}\n`;
-    writeFileSync(join(repoRoot, JAVA_STRUCTURE_BLOCKS_PATH), text);
-    captured = true;
-    console.error(
-        `Wrote ${JAVA_STRUCTURE_BLOCKS_PATH}: ${structures.length} structures, ${structures.reduce(
-            (sum, structure) => sum + structure.blocks.length / 2,
-            0
-        )} blocks`
-    );
+    const goldenPath = join(repoRoot, javaStructureBlocksPath(javaServerCacheFolder));
+    /** A structure's stable id: its kind and chunk, the key a recapture compares against. */
+    const idOf = (structure: CapturedStructure): string =>
+        `${structure.structure}@${structure.chunkX},${structure.chunkZ}`;
+
+    const existing: JavaStructureBlocks | undefined = (() => {
+        try {
+            return JSON.parse(readFileSync(goldenPath, 'utf-8')) as JavaStructureBlocks;
+        } catch {
+            return undefined;
+        }
+    })();
+    const existingById = new Map((existing?.structures ?? []).map((structure) => [idOf(structure), structure]));
+
+    const changed = new Set<string>();
+    const merged: CapturedStructure[] = (existing?.structures ?? []).slice();
+    for (const structure of structures) {
+        const key = idOf(structure);
+        const previous = existingById.get(key);
+        const index = merged.findIndex((stored) => idOf(stored) === key);
+        if (previous === undefined || JSON.stringify(previous) !== JSON.stringify(structure)) {
+            changed.add(key);
+            if (index >= 0) merged[index] = structure;
+            else merged.push(structure);
+        }
+    }
+
+    if (changed.size === 0 && existing !== undefined) {
+        console.error(
+            `No structure blocks changed for Java ${javaServerCacheFolder}; ${javaStructureBlocksPath(
+                javaServerCacheFolder
+            )} unchanged`
+        );
+    } else {
+        const next: JavaStructureBlocks = { provenance: golden.provenance, structures: merged };
+        const text = `{"provenance":${JSON.stringify(next.provenance)},"structures":[\n${next.structures
+            .map((structure) => JSON.stringify(structure))
+            .join(',\n')}\n]}\n`;
+        writeFileSync(goldenPath, text);
+        captured = true;
+        console.error(
+            `Wrote ${javaStructureBlocksPath(javaServerCacheFolder)}: ${next.structures.length} structures, ${
+                changed.size
+            } changed, ${next.structures.reduce((sum, structure) => sum + structure.blocks.length / 2, 0)} blocks`
+        );
+    }
 } finally {
     await vite.close();
     if (reused === undefined && captured && process.env.JSP_KEEP_CAPTURE === undefined)
