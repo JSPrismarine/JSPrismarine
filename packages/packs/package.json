@@ -133,7 +133,7 @@
         "@spyglassmc/json": "0.3.63",
         "@spyglassmc/mcdoc": "0.3.63",
         "@types/node": "26.6.12",
-        "glob": "15.0.14",
+        "glob": "15.0.15",
         "rimraf": "6.1.6",
         "typescript": "7.1.2",
         "vite": "8.4.6",
@@ -142,7 +142,7 @@
     },
     "dependencies": {
         "@jsprismarine/errors": "workspace:*",
-        "ajv": "8.20.0"
+        "ajv": "8.21.0"
     },
     "peerDependencies": {
         "@spyglassmc/core": "0.4.59",
