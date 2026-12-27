@@ -8,16 +8,13 @@ import type Server from '../Server';
 import type { World } from '../world/World';
 import type PlayerSession from '../player/PlayerSession';
 import { Item } from '../item/Item';
-import { createItemActorPort } from '../item/actorPort';
-import type { ContentEntityAccess } from '../content/world/adapter';
-import { unwiredWorld } from '../content/world/unwired';
-import GameRuleManager from '../world/GameRuleManager';
-import { testContent } from '../testing/entityServer';
-import { stub } from '../testing/stub.test.helper';
-import type { SessionPresenter } from '../player/presenter/SessionPresenter';
-import { sessionOnPrototype } from '../testing/storePlayer.test.helper';
-import { advancementsOf } from './progress';
-import { advancementBrewedPotion } from './triggers';
+import GameRuleManager from './src/world/GameRuleManager';
+import { stub } from './src/testing/stub.test.helper';
+import type { SessionPresenter } from './src/player/presenter/SessionPresenter';
+import { sessionOnPrototype } from './src/testing/storePlayer.test.helper';
+import { testContent } from './src/testing/entityServer';
+import { advancementsOf } from './src/advancement/progress';
+import { advancementBrewedPotion } from './src/advancement/triggers';
 
 const advancementDefinitions = () =>
     new Map([
@@ -27,7 +24,6 @@ const advancementDefinitions = () =>
                 criteria: {
                     brewed_potion: {
                         conditions: {
-                            potion: { items: 'minecraft:potion' },
                             player: { type: 'minecraft:player' }
                         },
                         trigger: 'minecraft:brewed_potion'
@@ -53,20 +49,15 @@ const content = (): ServerContent =>
         itemDefinitions: fixtureItemDefinitions()
     });
 
-/** Each scene's player runtime id. Distinct from each other and from real entities' ids, because
- * advancement progress is kept by it. */
 let nextRuntimeId = 1n << 40n;
 
-/** A player with an inventory, the attributes a subject reads, and a world to announce into. */
 const scene = () => {
     const runtimeId = nextRuntimeId++;
-    const source = { identifier: 'minecraft:player', runtimeId: Number(runtimeId) };
     const built = content();
-    const announced: Array<{ player: string; frame: string; name: string }> = [];
-    const inventory = new Map<string, unknown>();
-
-    const earned: string[] = [];
-    const server = stub<Server>({ getContent: () => built });
+    const server = stub<Server>({
+        getContent: () => built,
+        getJavaEnglish: () => new Map()
+    });
     const gameRules = new GameRuleManager(server);
     const world = stub<World>({
         getGameRuleManager: () => gameRules,
@@ -86,7 +77,7 @@ const scene = () => {
             getPosition: position,
             getServer: () => server,
             getWorld: () => world,
-            getInventory: () => inventory as never,
+            getInventory: () => new Map() as never,
             getEquipment: () => ({}),
             getStatusEffects: () => [],
             gamemode: 0,
@@ -96,12 +87,8 @@ const scene = () => {
             getSaturation: () => 5,
             addFood: () => {},
             presenter: stub<SessionPresenter>({
-                showAdvancementMade: async ({ player, display, name }) => {
-                    announced.push({ player, frame: display.frame, name });
-                },
-                showAdvancementEarned: async (id) => {
-                    earned.push(id);
-                }
+                showAdvancementMade: async () => {},
+                showAdvancementEarned: async () => {}
             })
         },
         {
@@ -117,13 +104,7 @@ const scene = () => {
         }
     );
 
-    const port = createItemActorPort({
-        world: () => world,
-        entities: stub<ContentEntityAccess>({ drop: () => {} }),
-        level: { ...unwiredWorld().level, gameTime: () => 0 }
-    });
-
-    return { player, inventory, announced, earned, gameRules, port, source, content: built };
+    return { player };
 };
 
 const done = (player: PlayerSession, id: string): boolean => {
@@ -142,8 +123,10 @@ describe('advancementBrewedPotion', () => {
     });
 
     it('does nothing when no advancement listens for brewed_potion', () => {
-        const content = testContent();
-        const server = stub<Server>({ getContent: () => content });
+        const server = stub<Server>({
+            getContent: () => testContent(),
+            getJavaEnglish: () => new Map()
+        });
         const gameRules = new GameRuleManager(server);
         const world = stub<World>({
             getGameRuleManager: () => gameRules,
@@ -188,7 +171,7 @@ describe('advancementBrewedPotion', () => {
                 }
             }
         );
-        const potion = new Item({ name: 'minecraft:potion' }, content);
+        const potion = new Item({ name: 'minecraft:potion' }, server.getContent());
 
         advancementBrewedPotion(player, potion);
 
