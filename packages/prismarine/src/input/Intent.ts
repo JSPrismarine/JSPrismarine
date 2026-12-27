@@ -464,6 +464,8 @@ export interface IntentPayloads {
     };
     /** The player jumped. */
     readonly jump: Record<never, never>;
+    /** The client finished a tick, which the server times its movement checks by. */
+    readonly clientTickEnd: Record<never, never>;
     /** The player started or stopped sprinting. */
     readonly setSprinting: { readonly sprinting: boolean };
     /** The player started or stopped sneaking. */
@@ -665,6 +667,8 @@ export const Intents = {
     move: { lane: 'input' },
     // Tires the player.
     jump: { lane: 'input' },
+    // Marks the end of a client tick, which the server times its movement checks by.
+    clientTickEnd: { lane: 'input' },
     setSprinting: { lane: 'input' },
     setSneaking: { lane: 'input' },
     setFlying: { lane: 'input' },

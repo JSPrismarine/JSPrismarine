@@ -41,6 +41,7 @@ import StartRidingJumpHandler from './handlers/StartRidingJumpHandler';
 import StopRidingJumpHandler from './handlers/StopRidingJumpHandler';
 import OpenMountInventoryHandler from './handlers/OpenMountInventoryHandler';
 import JumpHandler from './handlers/JumpHandler';
+import ClientTickEndHandler from './handlers/ClientTickEndHandler';
 import LeaveBedHandler from './handlers/LeaveBedHandler';
 import MineBlockHandler from './handlers/MineBlockHandler';
 import MoveHandler from './handlers/MoveHandler';
@@ -133,6 +134,7 @@ export {
     StopRidingJumpHandler,
     OpenMountInventoryHandler,
     JumpHandler,
+    ClientTickEndHandler,
     LeaveBedHandler,
     MineBlockHandler,
     MoveHandler,

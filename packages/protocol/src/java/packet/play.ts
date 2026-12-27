@@ -226,6 +226,13 @@ export const ChunkBatchReceived = defineJavaPacket('Chunk Batch Received', 'play
 });
 
 /**
+ * `Client Tick End` (serverbound): the client finished a tick, which the server times its
+ * movement checks by.
+ * @javaSource ServerboundClientTickEndPacket.STREAM_CODEC
+ */
+export const ClientTickEnd = defineJavaPacket('Client Tick End', 'play/serverbound/client_tick_end', {});
+
+/**
  * `Clientbound Keep Alive (play)`: a number the client must send back, or the server drops it.
  * @javaSource ClientboundKeepAlivePacket.STREAM_CODEC
  */
