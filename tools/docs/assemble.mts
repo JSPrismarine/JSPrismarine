@@ -122,10 +122,27 @@ function writeTrackerSnapshot(snapshot: TrackerData) {
     writeHistorySnapshot(snapshot);
 }
 
+/** Whether two history entries record the same parity, ignoring when they were generated. */
+const parityUnchanged = (previous: ParityHistoryEntry, current: ParityHistoryEntry): boolean =>
+    previous.passed === current.passed &&
+    previous.failed === current.failed &&
+    previous.notMeasured === current.notMeasured &&
+    previous.intentional === current.intentional &&
+    previous.deferred === current.deferred &&
+    previous.defects === current.defects &&
+    previous.checks === current.checks &&
+    previous.tracked === current.tracked &&
+    previous.caseCount === current.caseCount &&
+    previous.systems.passed === current.systems.passed &&
+    previous.systems.tracked === current.systems.tracked &&
+    previous.behavior.passed === current.behavior.passed &&
+    previous.behavior.tracked === current.behavior.tracked;
+
 /**
  * Appends one lightweight history entry per staged tracker snapshot, so the docs site can draw the
- * parity-over-time graph. An entry is skipped when the same commit was already recorded, so
- * repeated builds of a commit do not duplicate it.
+ * parity-over-time graph. An entry is skipped when the same commit was already recorded, or when
+ * parity is unchanged from the last recorded entry, so the graph gains a point only when parity
+ * actually moves.
  */
 function writeHistorySnapshot(snapshot: TrackerData): void {
     mkdirSync(historyDir, { recursive: true });
@@ -150,6 +167,10 @@ function writeHistorySnapshot(snapshot: TrackerData): void {
     // history, so a rebuild of the same commit never duplicates an entry.
     const existing = readParityHistory();
     if (existing.some((stored) => stored.sourceCommit === entry.sourceCommit)) return;
+    // Skip when parity is unchanged from the last recorded entry, so repeated rebuilds that move
+    // no parity do not add a point to the graph.
+    const latest = existing.at(-1);
+    if (latest !== undefined && parityUnchanged(latest, entry)) return;
     const name = `${entry.generatedAt.replace(/[:.]/g, '')}.json`;
     writeFileSync(path.join(historyDir, name), `${JSON.stringify(entry, null, 4)}\n`);
 }
