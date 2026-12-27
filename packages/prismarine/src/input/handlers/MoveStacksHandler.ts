@@ -3,7 +3,7 @@ import type { RecipeInput, RecipeItemStack } from '@jsprismarine/recipes';
 import { recipeIngredients, recipeResult } from '@jsprismarine/recipes';
 import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 
-import { advancementItemCrafted } from '../../advancement/triggers';
+import { advancementBrewedPotion, advancementItemCrafted } from '../../advancement/triggers';
 import { autoCraftInputsMatch, javaRequirement } from '../../crafting/autoCraft';
 import type { ConsumedCraftingInput, CraftingRequirement } from '../../crafting/autoCraft';
 import CraftingInput from '../../crafting/CraftingInput';
@@ -54,7 +54,7 @@ import type PlayerSession from '../../player/PlayerSession';
 import type { OpenBlockContainer } from '../../player/PlayerSession';
 import { beaconChoiceRefusal, beaconLevelsIn, storeBeaconEffects } from '../../world/beacon';
 import type { BeaconEffects } from '../../world/beacon';
-import { BREWING_BOTTLE_SLOTS, BREWING_INGREDIENT_SLOT } from '../../world/brewing';
+import { BREWING_BOTTLE_SLOTS, BREWING_INGREDIENT_SLOT, isBrewingStand } from '../../world/brewing';
 import { FURNACE_RESULT_SLOT, isCookingStation } from '../../world/cooking';
 import { payCookingExperienceTo } from '../../inventory/furnaceResult';
 import type { Intent } from '../Intent';
@@ -289,6 +289,11 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
         const cookedBefore =
             open !== undefined && isCookingStation(open.identifier)
                 ? (container()?.get(FURNACE_RESULT_SLOT) ?? null)
+                : null;
+        // What a brewing stand's bottle slots held, which a request that takes from one fires brewed_potion for.
+        const brewedBefore =
+            open !== undefined && isBrewingStand(open.identifier)
+                ? Array.from({ length: BREWING_BOTTLE_SLOTS }, (_, slot) => container()?.get(slot) ?? null)
                 : null;
 
         // The slots the request touched, by how the client named them, in the order touched.
@@ -1025,6 +1030,21 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
             const left = container()?.get(FURNACE_RESULT_SLOT) ?? null;
             if (left === null || !sameItem(left, cookedBefore) || left.getAmount() < cookedBefore.getAmount()) {
                 payCookingExperienceTo(session, open);
+            }
+        }
+        if (open !== undefined && brewedBefore !== null) {
+            for (let slot = 0; slot < BREWING_BOTTLE_SLOTS; slot++) {
+                const prev = brewedBefore[slot] ?? null;
+                if (prev === null) continue;
+                const left = container()?.get(slot) ?? null;
+                if (left === null || !sameItem(left, prev) || left.getAmount() < prev.getAmount()) {
+                    advancementBrewedPotion(
+                        session,
+                        prev.withCount(
+                            prev.getAmount() - (left !== null && sameItem(left, prev) ? left.getAmount() : 0)
+                        )
+                    );
+                }
             }
         }
 
