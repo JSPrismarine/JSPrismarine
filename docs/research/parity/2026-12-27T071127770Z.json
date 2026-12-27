@@ -1,0 +1,21 @@
+{
+    "generatedAt": "2026-12-27T07:11:27.770Z",
+    "sourceCommit": "b42bec340faec67aaf182294ebb75f75f24f1751",
+    "passed": 85133,
+    "failed": 0,
+    "notMeasured": 747,
+    "intentional": 771,
+    "deferred": 240,
+    "defects": 83,
+    "checks": 85880,
+    "tracked": 86203,
+    "caseCount": 86974,
+    "systems": {
+        "passed": 41,
+        "tracked": 60
+    },
+    "behavior": {
+        "passed": 24090,
+        "tracked": 25040
+    }
+}
