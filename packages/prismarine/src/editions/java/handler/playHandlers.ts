@@ -243,7 +243,7 @@ const acknowledgedHandler = <D extends JavaPacketDefinition>(
         world: JavaWorldHost,
         connection: JavaConnection
     ) => { readonly intent: Intent<IntentKind> | undefined; readonly sequence: number | undefined }
-): JavaPacketHandler<D> =>
+): JavaPacketHandler =>
     javaHandler(packet, (payload, context) => {
         const { session, world } = inWorld(context, packet);
         const { connection } = context;
@@ -252,7 +252,7 @@ const acknowledgedHandler = <D extends JavaPacketDefinition>(
         connection.queue(
             sequence === undefined ? applied : applied.then(() => connection.send(BlockChangedAck, { sequence }))
         );
-    });
+    }) as JavaPacketHandler;
 
 /**
  * One move packet, as the movement a Bedrock input reports; the session brings the chunks it moves
@@ -268,7 +268,7 @@ const moveHandler = <D extends JavaPacketDefinition>(
         readonly rotation?: { readonly yaw: number; readonly pitch: number };
         readonly flags: number;
     }
-): JavaPacketHandler<D> =>
+): JavaPacketHandler =>
     javaHandler(packet, (payload, context) => {
         const { session, world } = inWorld(context, packet);
         const { connection } = context;
@@ -316,7 +316,7 @@ const moveHandler = <D extends JavaPacketDefinition>(
         // @javaSee ServerGamePacketListenerImpl.handleMovePlayer
         if (wasOnGround && !pose.onGround && pose.y > fromY)
             connection.queue(players.intent(session, { kind: 'jump' }));
-    });
+    }) as JavaPacketHandler;
 
 /**
  * What a player in the world sends that the server reads. The rest, such as the client's tick end,

@@ -1,3 +1,4 @@
+import { JSPrismarineError } from '@jsprismarine/errors/JSPrismarineError';
 import { ScriptHostErrors } from '@jsprismarine/errors/script-host';
 
 /** What a script's uncaught error reported: its name, message and stack as the engine saw them. */
@@ -55,13 +56,17 @@ export type ScriptApiErrorField = string | number | boolean | undefined;
  * Thrown by a member's implementation to throw one of the API's own error classes in the script,
  * such as `LocationInUnloadedChunkError`, with the fields its properties read.
  */
-export class ScriptApiError extends ScriptHostErrors.ApiError {
+export class ScriptApiError extends JSPrismarineError {
     public override readonly name = 'ScriptApiError';
     /** The error class's module. */
     public readonly errorModule: string;
     /** The error class's name. */
     public readonly errorClass: string;
     public readonly fields: Readonly<Record<string, ScriptApiErrorField>>;
+    public override readonly code = 'SCRIPT_HOST_API_ERROR';
+    public override readonly docs = 'https://jsprismarine.dev/errors/script-host#script-host-api-error';
+    /** The placeholder values the message was built from. */
+    public override readonly params: Readonly<Record<string, unknown>>;
 
     /**
      * @param errorModule - The module that declares the error class, such as `@minecraft/server`.
@@ -75,9 +80,12 @@ export class ScriptApiError extends ScriptHostErrors.ApiError {
         message: string,
         fields: Readonly<Record<string, ScriptApiErrorField>> = {}
     ) {
-        super({ message });
+        super(message);
         this.errorModule = errorModule;
         this.errorClass = errorClass;
         this.fields = fields;
+        // The catalog contract carries the message in params so host consumers can reconstruct
+        // it from the documented parameters, matching ScriptHostErrors.ApiError's behavior.
+        this.params = { message };
     }
 }
