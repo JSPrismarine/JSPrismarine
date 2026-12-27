@@ -87,7 +87,9 @@ export const resolveStems = (
         const type = override.type ?? base?.type;
         const generator =
             override.generator === undefined
-                ? base?.generator
+                ? base === undefined
+                    ? undefined
+                    : base.generator
                 : parseGeneratorDefinition(override.generator, `dimensions['${id}'].generator`);
 
         if (type === undefined || generator === undefined) {

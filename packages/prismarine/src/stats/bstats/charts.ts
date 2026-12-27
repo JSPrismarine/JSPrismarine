@@ -235,5 +235,5 @@ export const encodeChart = (name: string, spec: BStatsChartSpec, snapshot: Stats
 export const encodeCharts = (snapshot: StatsSnapshot): BStatsChart[] =>
     Object.entries(BSTATS_CHARTS).flatMap(([name, spec]) => {
         const encoded = encodeChart(name, spec, snapshot);
-        return encoded === undefined ? [] : [encoded];
+        return encoded === undefined ? ([] as BStatsChart[]) : [encoded];
     });

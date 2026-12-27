@@ -256,7 +256,8 @@ export const levelScriptAccess = (server: Server, level: Level): ScriptLevelAcce
      * while it is in a store, and for a player in none, such as one who has joined but whose chunk
      * is not ready yet, the store player, which carries the tags into the store.
      */
-    const tagHolderOf = (id: string): ActorTagHolder | undefined => actorOf(id) ?? sessionOf(id)?.getPlayer();
+    const tagHolderOf = (id: string): ActorTagHolder | undefined =>
+        (actorOf(id) ?? sessionOf(id)?.getPlayer()) as ActorTagHolder | undefined;
     const verb = scriptHostVerbs(server, level);
     const refOf = (actor: StoreActor) => ({
         id: String(actor.getRuntimeId()),

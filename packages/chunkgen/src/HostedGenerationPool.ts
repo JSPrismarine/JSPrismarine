@@ -510,7 +510,7 @@ export class HostedGenerationPool implements GenerationTransport {
             turnaroundMs
         });
         // The two refusals the pool owes its callers keep their classes across the channel.
-        const error =
+        const error: Error =
             event.error.name === 'GenerationCanceledError'
                 ? new GenerationCanceledError(entry.task.chunkX, entry.task.chunkZ)
                 : event.error.name === 'GenerationPoolClosedError'

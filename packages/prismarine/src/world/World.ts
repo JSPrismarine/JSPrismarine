@@ -5470,7 +5470,7 @@ export class World implements Service {
         if (runtimeId === undefined) return false;
 
         // Created here, for the same hand-built worlds as {@link World.runtimeIdsByChunk}.
-        const memo = (this.portalRuntimeIds ??= new Map());
+        const memo = (this.portalRuntimeIds ??= new Map<number, boolean>());
         const catalogRevision = BlockStateSchemas.getRevision();
         if (catalogRevision !== this.portalRuntimeIdsRevision) {
             memo.clear();

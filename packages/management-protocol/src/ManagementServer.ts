@@ -134,7 +134,8 @@ export const rpcTable = (
         if (handler === undefined) continue;
         // The handler is typed by its name in `Handlers`; the dispatcher has checked the params
         // against that same method's schemas, which is the type the handler declares.
-        const call = handler as (params: Readonly<Record<string, unknown>>) => unknown;
+        const call = (params: Readonly<Record<string, unknown>>): unknown =>
+            (handler as (params: Readonly<Record<string, unknown>>) => unknown)(params);
         const param = paramOf(name);
         methods.set(name, { ...(param === undefined ? {} : { param }), call });
     }

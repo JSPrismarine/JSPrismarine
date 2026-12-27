@@ -409,7 +409,7 @@ const slotsOf = (stacks: Iterable<NBTTagCompound>): Map<number, NBTTagCompound> 
  */
 const keepUnchangedStacks = (tags: NBTTagCompound, stand: BrewingStand, changed: ReadonlySet<number>): void => {
     const before = slotsOf(stand.getItems());
-    const written = slotsOf(tags.getList('Items', false) ?? []);
+    const written = slotsOf((tags.getList('Items', false) ?? []) as Iterable<NBTTagCompound>);
     const stacks: NBTTagCompound[] = [];
     for (let slot = 0; slot <= BREWING_FUEL_SLOT; slot++) {
         const stack = changed.has(slot) ? written.get(slot) : before.get(slot);

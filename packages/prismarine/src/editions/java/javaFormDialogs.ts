@@ -124,7 +124,7 @@ const exitButton = (formId: number): NBTTagCompound =>
 const bodyOf = (texts: readonly JavaText[]): Set<Tag> | undefined => {
     const shown = texts.filter((text) => text !== '');
     if (shown.length === 0) return undefined;
-    return new Set(
+    return new Set<Tag>(
         shown.map((contents) =>
             compoundOf('', { type: new Types.StringVal('minecraft:plain_message'), contents: textTag(contents) })
         )
@@ -143,7 +143,7 @@ const multiAction = (
         type: new Types.StringVal('minecraft:multi_action'),
         title: textTag(title),
         body: bodyOf(body),
-        inputs,
+        inputs: inputs as Set<Tag> | undefined,
         actions: new Set(actions),
         columns: new Types.NumberVal(1),
         exit_action: exitButton(formId)
@@ -251,7 +251,7 @@ const modalInput = (
             const selected = numberOf(element.default, 0);
             return {
                 input: typed('single_option', {
-                    options: new Set(
+                    options: new Set<Tag>(
                         options.map((option: unknown, index) =>
                             compoundOf('', {
                                 id: new Types.StringVal(String(index)),
