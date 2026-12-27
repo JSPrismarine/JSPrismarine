@@ -37,13 +37,17 @@ import {
 import type { TrackerData } from '../../packages/parity/src/dashboard/tracker.ts';
 import { MOVED_ERRORS_FILE, type MovedErrors } from './site/.vitepress/theme/movedErrors.ts';
 import type { TrackerIndex } from './site/.vitepress/theme/parity.ts';
-import { systemProgress } from '../../packages/parity/src/dashboard/trackerProgress.ts';
+import type { ParityHistoryEntry } from './site/parity.data.mts';
+import { readParityHistory } from './site/parity.data.mts';
+import { behaviorProgress, systemProgress } from '../../packages/parity/src/dashboard/trackerProgress.ts';
 
 const packageDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(packageDir, '..', '..');
 const siteDir = path.join(packageDir, 'site');
 const publicDir = path.join(siteDir, 'public');
 const trackerDir = path.join(publicDir, 'parity-tracker');
+/** Where `docs:stage` appends one lightweight history entry per tracker build, oldest first. */
+const historyDir = path.join(repoRoot, 'docs', 'research', 'parity');
 /** Cloudflare Pages rejects files over 25 MiB; each case chunk stays well under it. */
 const trackerChunkBytes = 8 * 1024 * 1024;
 
@@ -115,6 +119,49 @@ function writeTrackerSnapshot(snapshot: TrackerData) {
         systems: systemProgress(snapshot.families.flatMap((family) => family.cases))
     };
     writeFileSync(path.join(trackerDir, 'index.json'), JSON.stringify(index));
+    writeHistorySnapshot(snapshot);
+}
+
+/**
+ * Appends one lightweight history entry per staged tracker snapshot, so the docs site can draw the
+ * parity-over-time graph. An entry is skipped when the same commit was already recorded, so
+ * repeated builds of a commit do not duplicate it.
+ */
+function writeHistorySnapshot(snapshot: TrackerData): void {
+    mkdirSync(historyDir, { recursive: true });
+    const behavior = behaviorProgress(snapshot.families);
+    const systems = systemProgress(snapshot.families.flatMap((family) => family.cases));
+    const entry: ParityHistoryEntry = {
+        generatedAt: snapshot.generatedAt,
+        sourceCommit: snapshot.sourceCommit,
+        passed: snapshot.passed,
+        failed: snapshot.failed,
+        notMeasured: snapshot.notMeasured,
+        intentional: snapshot.intentional,
+        deferred: snapshot.deferred,
+        defects: snapshot.defects,
+        checks: snapshot.checks,
+        tracked: snapshot.checks + snapshot.deferred + snapshot.defects,
+        caseCount: snapshot.cases.length,
+        systems,
+        behavior
+    };
+    // Skip when a snapshot for this commit has already been recorded, wherever it sits in the
+    // history, so a rebuild of the same commit never duplicates an entry.
+    const existing = readParityHistory();
+    if (existing.some((stored) => stored.sourceCommit === entry.sourceCommit)) return;
+    const name = `${entry.generatedAt.replace(/[:.]/g, '')}.json`;
+    writeFileSync(path.join(historyDir, name), `${JSON.stringify(entry, null, 2)}\n`);
+}
+
+/** The most recent history entry, or null when none has been staged. */
+function latestHistoryEntry(): ParityHistoryEntry | null {
+    if (!existsSync(historyDir)) return null;
+    const names = readdirSync(historyDir)
+        .filter((name) => name.endsWith('.json'))
+        .sort();
+    if (names.length === 0) return null;
+    return JSON.parse(readFileSync(path.join(historyDir, names.at(-1)!), 'utf8')) as ParityHistoryEntry;
 }
 
 // The parsed package.json is an untyped boundary; only the repository URL is read.
