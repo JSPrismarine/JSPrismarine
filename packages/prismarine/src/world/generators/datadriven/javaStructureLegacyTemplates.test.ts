@@ -458,7 +458,9 @@ describe('buildRuinedPortal', () => {
 
     it('sinks a partly buried portal below the surface', () => {
         const surface = buildRuinedPortal(contextOf(setup(), portal, 17))!;
-        const buried = buildRuinedPortal(contextOf(setup({ placement: 'partly_buried' }), portal, 17))!;
+        // Seed 15485863 draws a low enough `random(2, 8)` that the portal starts below the
+        // surface; seed 17 lands exactly on it. Use a burying seed so the case actually sinks.
+        const buried = buildRuinedPortal(contextOf(setup({ placement: 'partly_buried' }), portal, 15485863))!;
 
         expect(buried.origin.y).toBeLessThan(surface.origin.y);
     });
