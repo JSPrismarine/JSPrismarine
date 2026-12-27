@@ -24,7 +24,7 @@ import { consumable, food } from '@jsprismarine/items';
 import type { ItemSource } from '@jsprismarine/items';
 import { bedOtherHalfOf, chestOpeningBlocked, stateBoolean } from '@jsprismarine/block-behaviors';
 import { stacksOnto } from '@jsprismarine/block-behaviors/rules/javaPlacement';
-import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
+import { javaBlockStateToBedrock, javaDyeColorAt } from '@jsprismarine/mapping';
 import { Vector3 } from '@jsprismarine/math';
 import { Gametype, LevelSoundEvent, WindowTypes } from '@jsprismarine/minecraft';
 
@@ -36,10 +36,16 @@ import { refreshEnchantOptions } from '../enchantment/enchantingTable';
 import { blockContainerOf } from '../inventory/blockContainers';
 import { isRespawnBlock, respawnBlockExplodesIn, respawnBlockKind, respawnBlockWorksIn } from '../world/RespawnPoint';
 import type { Sleeper } from '../world/WorldSleep';
+import { Banner } from '../blockentity/BlockEntities';
+import { toggleBanner } from '../world/savedMap';
 import type { SessionPresenter } from '../player/presenter/SessionPresenter';
 import { fillContainerLoot } from '../inventory/containerLoot';
 import { luckOf } from '../entity/luck';
-import { openContainerContents, restorePlacedBlockEntityData, restorePlacedContents } from '../inventory/containerStore';
+import {
+    openContainerContents,
+    restorePlacedBlockEntityData,
+    restorePlacedContents
+} from '../inventory/containerStore';
 import type { ContentPosition } from '../content/world/adapter';
 import type { ServerContent } from '../content/ServerContent';
 import type { ServerItemActorPort } from './actorPort';
@@ -778,6 +784,32 @@ export const useItemOnBlock = (interaction: BlockInteraction): InteractionResult
                 advancementBlockUsed(player, event, false);
                 advancementItemUsedOnBlock(player, event);
                 return 'handled';
+            }
+
+            // Java's MapItem.useOn: using a filled map on a banner toggles a banner mark on it.
+            const mapId = held.getMapId();
+            if (mapId !== undefined) {
+                const world = player.getWorld();
+                const chunk = world.getLoadedChunk(block.position.x >> 4, block.position.z >> 4);
+                const blockEntity = chunk?.getBlockEntity(block.position.x, block.position.y, block.position.z);
+                if (blockEntity instanceof Banner) {
+                    const level = world.getLevel();
+                    const map = level.getMap(mapId);
+                    if (map !== undefined) {
+                        const colorIndex = blockEntity.getBaseColor();
+                        const javaColor = javaDyeColorAt(15 - colorIndex);
+                        if (javaColor !== undefined) {
+                            const name = blockEntity.getCustomName();
+                            const toggled = toggleBanner(map, {
+                                pos: block.position,
+                                color: javaColor,
+                                ...(name !== null ? { name } : {})
+                            });
+                            level.setMap(mapId, toggled);
+                            return 'handled';
+                        }
+                    }
+                }
             }
         }
 

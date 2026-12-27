@@ -73,6 +73,7 @@ import { javaItemBehaviors, javaItemClassOf } from './javaItemClasses.ts';
 import { javaClassIsA } from './javaRegistryClasses.ts';
 import { describeFamily } from './measure.ts';
 import { REFERENCES } from './references.ts';
+import { blankSavedMap, toggleBanner } from '@jsprismarine/prismarine/world/savedMap';
 import { heldMapOverGrass } from './mapFixture.ts';
 import { realStack, serverContent } from './serverStack.ts';
 
@@ -635,12 +636,24 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
         reference: 'Java MapItem.useOn and MapItemSavedData.toggleBanner',
         subjects: javaMaps,
         idOf: (subject) => subject.javaId,
-        classify: () => ({
-            kind: 'defect',
-            reason: 'The server keeps no banners on a map, so using one on a banner marks nothing.',
-            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4014'
-        }),
-        run: () => 'using a map on a banner marks nothing'
+        run: (subject) => {
+            const mapping = javaItemToBedrock(subject.javaId);
+            if (mapping.kind !== 'mapped') return 'the server holds no Bedrock item for it';
+            // A banner standing at the map's center: Java's toggleBanner marks it at the banner's
+            // position, in the banner's color, and a second use removes the mark.
+            const map = blankSavedMap({ dimension: 'minecraft:overworld', x: 8, z: 8, scale: 0 });
+            const banner = { pos: { x: 8, y: 64, z: 8 }, color: 'red', name: 'Hilltop' };
+            const marked = toggleBanner(map, banner);
+            const mark = marked.decorations.find((decoration) => decoration.type === 'minecraft:banner_red');
+            if (mark === undefined) return 'using it on a banner marks nothing';
+            if (mark.name !== 'Hilltop') return `the mark is named ${String(mark.name)}, Java ${banner.name}`;
+            if (mark.id !== `banner-${banner.pos.x},${banner.pos.y},${banner.pos.z}`)
+                return `the mark is tracked as ${String(mark.id)}, Java banner-${banner.pos.x},${banner.pos.y},${banner.pos.z}`;
+            const again = toggleBanner(marked, banner);
+            if (again.decorations.some((decoration) => decoration.id === mark.id))
+                return 'using it on the same banner again left the mark';
+            return undefined;
+        }
     },
     {
         name: 'bundle-holds-items',
