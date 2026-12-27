@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
-import { historyPassRate, historyTestDelta } from '../parity.data.mts';
-import type { ParityHistoryEntry } from '../parity.data.mts';
+import { historyPassRate, historyTestDelta } from './parity.ts';
+import type { ParityHistoryEntry } from '../../parity.data.mts';
 
 /**
  * One panel of the parity-over-time graph: a single line for the overall pass rate across staged

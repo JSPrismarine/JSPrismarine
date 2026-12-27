@@ -54,14 +54,6 @@ export interface ParityHistoryEntry {
     readonly behavior: { readonly passed: number; readonly tracked: number };
 }
 
-/** The headline pass rate for one history entry: passing ÷ tracked comparisons. */
-export const historyPassRate = (entry: ParityHistoryEntry): number =>
-    entry.tracked <= 0 ? 0 : entry.passed / entry.tracked;
-
-/** How many tests were added or removed between two consecutive history entries. */
-export const historyTestDelta = (previous: ParityHistoryEntry | null, entry: ParityHistoryEntry): number =>
-    previous === null ? 0 : entry.checks - previous.checks;
-
 export function readTrackerIndex(): TrackerIndex | null {
     const indexFile = path.join(trackerDir, 'index.json');
     if (!existsSync(indexFile)) return null;

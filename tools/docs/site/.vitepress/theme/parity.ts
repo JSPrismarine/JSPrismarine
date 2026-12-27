@@ -3,6 +3,7 @@ import { onMounted, ref, shallowRef } from 'vue';
 
 import type { TrackerCase, TrackerData, TrackerFamily } from '../../../../../packages/parity/src/dashboard/tracker.ts';
 import { trackerProgressTotal } from '../../../../../packages/parity/src/dashboard/trackerProgress.ts';
+import type { ParityHistoryEntry } from '../../parity.data.mts';
 
 /** Passing and tracked counts for one family group, as the parity tracker page shows them. */
 export interface GroupProgress {
@@ -105,3 +106,11 @@ export function groupProgress(families: readonly TrackerFamily[]): GroupProgress
             tracked: trackerProgressTotal(total)
         }));
 }
+
+/** The headline pass rate for one history entry: passing ÷ tracked comparisons. */
+export const historyPassRate = (entry: ParityHistoryEntry): number =>
+    entry.tracked <= 0 ? 0 : entry.passed / entry.tracked;
+
+/** How many tests were added or removed between two consecutive history entries. */
+export const historyTestDelta = (previous: ParityHistoryEntry | null, entry: ParityHistoryEntry): number =>
+    previous === null ? 0 : entry.checks - previous.checks;
