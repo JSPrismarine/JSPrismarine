@@ -6,25 +6,28 @@ import type { ServerContent } from '../../content/ServerContent';
 import { dropOfItem, itemOfDrop } from '../../inventory/persistence';
 import { pickInto } from '../../inventory/pickItem';
 import { pickedItemOf } from '../../item/blockItems';
+import { withBlockEntityData } from '../../item/blockEntityData';
 import type { Item } from '../../item/Item';
 import type { InputContext } from '../../player/context/HandlerContext';
 import type { Intent } from '../Intent';
 import type { IntentHandler } from '../IntentHandler';
 import { MAX_BLOCK_TARGET_DISTANCE } from './BlockTarget';
 
-/**
- * The picked stack carrying what the block entity holds: a container's slots as its
- * `minecraft:container`, which placing the stack puts back. Known gap: the rest of the block
- * entity's data, such as a sign's text, does not reach the stack yet
- * ([#4037](https://github.com/JSPrismarine/JSPrismarine/issues/4037)).
- * @javaSee ServerGamePacketListenerImpl.addBlockDataToItem
- */
-const withBlockData = (picked: Item, data: BlockEntityData | undefined, content: ServerContent): Item => {
+const withContainerContents = (picked: Item, data: BlockEntityData | undefined, content: ServerContent): Item => {
     const items = data?.items;
     if (items === undefined || items.every((held) => held === undefined)) return picked;
     const drop = dropOfItem(picked);
     return drop === undefined ? picked : (itemOfDrop({ ...drop, contents: items }, content) ?? picked);
 };
+
+/**
+ * The picked stack carrying what the block entity holds: a container's slots as its
+ * `minecraft:container`, and the rest of its portable data as `minecraft:block_entity_data`,
+ * which placing the stack puts back.
+ * @javaSee ServerGamePacketListenerImpl.addBlockDataToItem
+ */
+const withBlockData = (picked: Item, data: BlockEntityData | undefined, content: ServerContent): Item =>
+    withBlockEntityData(withContainerContents(picked, data, content), data);
 
 /**
  * The player middle-clicked a block to take its item into the hand.
