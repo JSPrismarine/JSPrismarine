@@ -239,6 +239,17 @@ describe('multiverse', () => {
                 `/mv create never opened ${world}`,
                 400
             );
+            // The spawn position must be known before a /mv tp can land: spawnTarget.prepare() waits
+            // for it, and under load chunk generation can take many ticks. Wait for it here so the
+            // transfer lands at once instead of racing the 400-tick isIn limit.
+            await jsp.until(
+                () => {
+                    const overworld = jsp.server.getWorldManager().getLevel(world)?.loadedWorld('minecraft:overworld');
+                    return overworld?.getKnownSpawnPosition() !== null;
+                },
+                `the spawn of ${world} was never found`,
+                400
+            );
             await jsp.command(`mv modify ${world} gamemode creative`);
             await jsp.command(`mv modify ${ENTRY} gamemode survival`);
             await jsp.tick(5);
