@@ -271,9 +271,9 @@ await mkdir(out, { recursive: true });
 if (values.editor) {
     const packets: ExchangeCapture['packets'] = [];
     const sendEditor = async (rawVariantName: string, rawVariantData = '', routeToManager = false): Promise<void> => {
-        await player.client.getSession().send(
-            new EditorNetworkPacket({ routeToManager, rawVariantName, rawVariantData })
-        );
+        await player.client
+            .getSession()
+            .send(new EditorNetworkPacket({ routeToManager, rawVariantName, rawVariantData }));
     };
     player.client.on('packet', (decoded: any) => {
         if (decoded?.name !== 'EditorNetworkPacket') return;

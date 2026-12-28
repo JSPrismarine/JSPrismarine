@@ -1166,7 +1166,7 @@ export class Config {
     public setGamemode(gamemode: number, commit = false): Promise<void> {
         const name = getGametypeName(gamemode);
         if (name === 'Default') {
-            throw new Error(`Invalid default gamemode: ${gamemode}`);
+            throw new PrismarineServerErrors.InvalidDefaultGamemode({ gamemode });
         }
         this.gamemode = name;
         return commit ? this.writeLater('gamemode', this.gamemode) : Promise.resolve();
