@@ -138,21 +138,6 @@ function writeTrackerSnapshot(snapshot: TrackerData) {
     writeHistorySnapshot(snapshot);
 }
 
-/** Whether two history entries record the same parity, ignoring when they were generated. */
-const parityUnchanged = (previous: ParityHistoryEntry, current: ParityHistoryEntry): boolean =>
-    previous.passed === current.passed &&
-    previous.failed === current.failed &&
-    previous.notMeasured === current.notMeasured &&
-    previous.intentional === current.intentional &&
-    previous.deferred === current.deferred &&
-    previous.defects === current.defects &&
-    previous.checks === current.checks &&
-    previous.tracked === current.tracked &&
-    previous.caseCount === current.caseCount &&
-    previous.systems.passed === current.systems.passed &&
-    previous.systems.tracked === current.systems.tracked &&
-    previous.behavior.passed === current.behavior.passed &&
-    previous.behavior.tracked === current.behavior.tracked;
 
 /**
  * Appends one lightweight history entry per staged tracker snapshot, so the docs site can draw the
