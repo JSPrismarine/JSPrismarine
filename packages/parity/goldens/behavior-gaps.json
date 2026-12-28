@@ -3147,6 +3147,531 @@
         }
     },
     "gameplay.mechanics": {
+        "advancement-grants:minecraft:adventure/adventuring_time": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/adventuring_time use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/arbalistic": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/arbalistic use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/avoid_vibration": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/avoid_vibration use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/blowback": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/blowback use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/brush_armadillo": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/brush_armadillo use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/bullseye": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/bullseye use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/craft_decorated_pot_using_only_sherds": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/craft_decorated_pot_using_only_sherds use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/crafters_crafting_crafters": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/crafters_crafting_crafters use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/fall_from_world_height": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/fall_from_world_height use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/heart_transplanter": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/heart_transplanter use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/hero_of_the_village": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/hero_of_the_village use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/honey_block_slide": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/honey_block_slide use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/kill_a_mob": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/kill_a_mob use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/kill_all_mobs": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/kill_all_mobs use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/kill_mob_near_sculk_catalyst": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/kill_mob_near_sculk_catalyst use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/lighten_up": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/lighten_up use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/lightning_rod_with_villager_no_fire": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/lightning_rod_with_villager_no_fire use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/minecraft_trials_edition": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/minecraft_trials_edition use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/ol_betsy": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/ol_betsy use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/overoverkill": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/overoverkill use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/play_jukebox_in_meadows": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/play_jukebox_in_meadows use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/read_power_of_chiseled_bookshelf": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/read_power_of_chiseled_bookshelf use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/revaulting": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/revaulting use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/root": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/root use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/salvage_sherd": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/salvage_sherd use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/shoot_arrow": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/shoot_arrow use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/sleep_in_bed": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/sleep_in_bed use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/sniper_duel": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/sniper_duel use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/spear_many_mobs": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/spear_many_mobs use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/spyglass_at_dragon": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/spyglass_at_dragon use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/spyglass_at_ghast": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/spyglass_at_ghast use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/spyglass_at_parrot": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/spyglass_at_parrot use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/summon_iron_golem": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/summon_iron_golem use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/throw_trident": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/throw_trident use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/totem_of_undying": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/totem_of_undying use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/trade": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/trade use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/trade_at_world_height": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/trade_at_world_height use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/trim_with_all_exclusive_armor_patterns": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/trim_with_all_exclusive_armor_patterns use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/trim_with_any_armor_pattern": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/trim_with_any_armor_pattern use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/two_birds_one_arrow": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/two_birds_one_arrow use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/under_lock_and_key": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/under_lock_and_key use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/use_lodestone": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/use_lodestone use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/very_very_frightening": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/very_very_frightening use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/voluntary_exile": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/voluntary_exile use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/walk_on_powder_snow_with_leather_boots": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/walk_on_powder_snow_with_leather_boots use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/what_goes_around_comes_around": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/what_goes_around_comes_around use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/who_needs_rockets": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/who_needs_rockets use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:adventure/whos_the_pillager_now": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:adventure/whos_the_pillager_now use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:end/enter_end_gateway": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:end/enter_end_gateway use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:end/find_end_city": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:end/find_end_city use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:end/kill_dragon": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:end/kill_dragon use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:end/levitate": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:end/levitate use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:end/respawn_dragon": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:end/respawn_dragon use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:end/root": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:end/root use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/allay_deliver_cake_to_note_block": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/allay_deliver_cake_to_note_block use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/allay_deliver_item_to_player": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/allay_deliver_item_to_player use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/axolotl_in_a_bucket": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/axolotl_in_a_bucket use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/bred_all_animals": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/bred_all_animals use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/breed_an_animal": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/breed_an_animal use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/complete_catalogue": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/complete_catalogue use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/feed_snifflet": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/feed_snifflet use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/fishy_business": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/fishy_business use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/kill_axolotl_target": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/kill_axolotl_target use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/leash_all_frog_variants": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/leash_all_frog_variants use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/make_a_sign_glow": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/make_a_sign_glow use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/place_dried_ghast_in_water": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/place_dried_ghast_in_water use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/plant_any_sniffer_seed": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/plant_any_sniffer_seed use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/plant_seed": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/plant_seed use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/remove_wolf_armor": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/remove_wolf_armor use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/repair_wolf_armor": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/repair_wolf_armor use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/ride_a_boat_with_a_goat": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/ride_a_boat_with_a_goat use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/safely_harvest_honey": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/safely_harvest_honey use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/silk_touch_nest": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/silk_touch_nest use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/tactical_fishing": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/tactical_fishing use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/tadpole_in_a_bucket": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/tadpole_in_a_bucket use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/tame_an_animal": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/tame_an_animal use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/uh_oh": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/uh_oh use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/wax_off": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/wax_off use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/wax_on": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/wax_on use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:husbandry/whole_pack": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:husbandry/whole_pack use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/all_effects": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/all_effects use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/all_potions": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/all_potions use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/brew_potion": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/brew_potion use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/charge_respawn_anchor": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/charge_respawn_anchor use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/create_beacon": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/create_beacon use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/create_full_beacon": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/create_full_beacon use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/distract_piglin": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/distract_piglin use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/explore_nether": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/explore_nether use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/fast_travel": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/fast_travel use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/find_bastion": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/find_bastion use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/find_fortress": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/find_fortress use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/loot_bastion": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/loot_bastion use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/return_to_sender": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/return_to_sender use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/ride_strider": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/ride_strider use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/ride_strider_in_overworld_lava": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/ride_strider_in_overworld_lava use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/root": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/root use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/summon_wither": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/summon_wither use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:nether/uneasy_alliance": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:nether/uneasy_alliance use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:story/cure_zombie_villager": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:story/cure_zombie_villager use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:story/deflect_arrow": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:story/deflect_arrow use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:story/enchant_item": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:story/enchant_item use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:story/enter_the_end": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:story/enter_the_end use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:story/enter_the_nether": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:story/enter_the_nether use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:story/follow_ender_eye": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:story/follow_ender_eye use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
+        "advancement-grants:minecraft:story/mine_stone": {
+            "kind": "deferred",
+            "reason": "the criteria of minecraft:story/mine_stone use triggers this scenario cannot raise yet",
+            "reference": "Java data/minecraft/advancement; criteria this scenario cannot raise yet"
+        },
         "beacon-and-conduit-powers:mechanic/conduit": {
             "kind": "defect",
             "reason": "The server applies no conduit power.",
