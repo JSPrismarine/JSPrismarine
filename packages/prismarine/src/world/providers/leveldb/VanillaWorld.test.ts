@@ -165,7 +165,7 @@ describe.skipIf(!available)('world', () => {
     });
 });
 
-describe.skipIf(available)('world', () => {
+describe.skipIf(available)('world without a fixture', () => {
     describe('a world Minecraft wrote', () => {
         it.skip(`needs a fixture at ${FIXTURE} - see the comment at the top of this file`, () => {});
     });

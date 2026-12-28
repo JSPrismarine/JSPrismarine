@@ -36,7 +36,7 @@ const placementStatesOf = (
     content: ServerContent,
     identifier: string,
     rotation: { readonly yaw: number; readonly pitch: number },
-    face: BlockFace,
+    _face: BlockFace,
     dataVersion: number | undefined
 ): Record<string, BlockStateValue> => {
     const type = content.blocks.types.get(identifier);

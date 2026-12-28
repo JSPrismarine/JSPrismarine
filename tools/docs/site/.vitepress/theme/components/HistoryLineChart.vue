@@ -251,7 +251,11 @@ const showPoint = (line: ChartLine, segment: readonly ChartPoint[], point: Chart
                             }"
                             :data-tip="point.tip"
                             :aria-label="point.tip"
-                            ><i v-if="showPoint(line, segment, point)" class="hist-point" :class="`is-${line.server}`"></i
+                            ><i
+                                v-if="showPoint(line, segment, point)"
+                                class="hist-point"
+                                :class="`is-${line.server}`"
+                            ></i
                         ></span>
                     </template>
                 </template>

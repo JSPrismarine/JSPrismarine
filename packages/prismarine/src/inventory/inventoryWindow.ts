@@ -32,7 +32,7 @@ export interface WindowGrid {
 export const INVENTORY_RESULT_SLOT = 0;
 
 /** The armor slots from the head down, which window slots 5 to 8 show. */
-const ARMOR = ['head', 'chest', 'legs', 'feet'] as const;
+const ARMOR: readonly string[] = ['head', 'chest', 'legs', 'feet'];
 
 /** Where each part of the window starts. */
 const FIRST_GRID = 1;
@@ -82,7 +82,7 @@ const equippableSlot: WornIn = (item) => item.getEquipmentSlot();
 const armorSlotOf = (wornIn: WornIn, item: Item): number | undefined => {
     const declared = wornIn(item);
     const worn = declared === undefined ? undefined : mobEquipmentSlotOf(declared);
-    const at = ARMOR.findIndex((slot) => slot === worn);
+    const at = ARMOR.indexOf(worn ?? '');
     return at < 0 ? undefined : at;
 };
 

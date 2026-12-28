@@ -138,7 +138,6 @@ function writeTrackerSnapshot(snapshot: TrackerData) {
     writeHistorySnapshot(snapshot);
 }
 
-
 /**
  * Appends one lightweight history entry per staged tracker snapshot, so the docs site can draw the
  * parity-over-time graph. An entry is skipped when the same commit was already recorded, or when

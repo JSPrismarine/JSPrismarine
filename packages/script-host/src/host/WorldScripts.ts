@@ -1376,7 +1376,10 @@ export class WorldScripts {
             // And `serverList` without a status to change.
             if (this.serverList === undefined && (SERVER_LIST_HOST_FUNCTIONS as readonly string[]).includes(name))
                 continue;
-            if (members.customGameRules === undefined && (CUSTOM_GAME_RULE_HOST_FUNCTIONS as readonly string[]).includes(name))
+            if (
+                members.customGameRules === undefined &&
+                (CUSTOM_GAME_RULE_HOST_FUNCTIONS as readonly string[]).includes(name)
+            )
                 continue;
             const access = JSPRISMARINE_HOST_ACCESS[name];
             const run = functions[name];
@@ -1761,7 +1764,11 @@ export class WorldScripts {
         };
         const nameOf = (value: ScriptValue, member: string): string => {
             if (typeof value !== 'string' || value.length < 1)
-                throw new ScriptHostErrors.JspModuleArgument({ member, expected: 'a non-empty string', argument: 'name' });
+                throw new ScriptHostErrors.JspModuleArgument({
+                    member,
+                    expected: 'a non-empty string',
+                    argument: 'name'
+                });
             return value;
         };
         const boolOf = (value: ScriptValue, member: string, argument: string): boolean => {
@@ -1778,7 +1785,10 @@ export class WorldScripts {
             value === undefined ? undefined : intOf(value, member, argument);
         return {
             registerBooleanGameRule: (name, defaultValue) => {
-                rules().registerBoolean(nameOf(name, 'gameRules.registerBoolean'), boolOf(defaultValue, 'gameRules.registerBoolean', 'defaultValue'));
+                rules().registerBoolean(
+                    nameOf(name, 'gameRules.registerBoolean'),
+                    boolOf(defaultValue, 'gameRules.registerBoolean', 'defaultValue')
+                );
                 return undefined;
             },
             registerIntegerGameRule: (name, defaultValue, min, max) => {
@@ -1796,7 +1806,11 @@ export class WorldScripts {
                 const member = 'gameRules.set';
                 const ruleName = nameOf(name, member);
                 if (typeof value !== 'boolean' && (typeof value !== 'number' || !Number.isFinite(value)))
-                    throw new ScriptHostErrors.JspModuleArgument({ member, expected: 'a boolean or a finite number', argument: 'value' });
+                    throw new ScriptHostErrors.JspModuleArgument({
+                        member,
+                        expected: 'a boolean or a finite number',
+                        argument: 'value'
+                    });
                 rules().set(ruleName, value);
                 return undefined;
             },

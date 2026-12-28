@@ -53,7 +53,11 @@ import {
 } from '../../addons/motd/src/motd.ts';
 import { MSPT_LEVELS, PING_LEVELS, TICK_BUDGET_MS, TPS_LEVELS } from '../../addons/tps-bar/src/bar.ts';
 import { DEFAULT_SHOW_TPS_BAR } from '../../addons/tps-bar/src/config.ts';
-import { INVENTORY_LOCK_ACTIONS, INVENTORY_LOCK_DEFAULT, INVENTORY_LOCK_RULE } from '../../addons/inventory-lock/src/constants.ts';
+import {
+    INVENTORY_LOCK_ACTIONS,
+    INVENTORY_LOCK_DEFAULT,
+    INVENTORY_LOCK_RULE
+} from '../../addons/inventory-lock/src/constants.ts';
 import { RAM_BAR_LEVELS, RAM_TEXT_LEVELS } from '../../addons/tps-bar/src/ram.ts';
 import {
     ADDON_INDEX_FILE,

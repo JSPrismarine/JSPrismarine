@@ -234,7 +234,7 @@ export class HangingEntities {
      */
     private facingOf(entity: DataEntity): number {
         const named = entity.spawnData?.['facing'];
-        const index = FACINGS.findIndex((facing) => facing === named);
+        const index = FACINGS.indexOf(named as HangingFacing);
         if (index >= 0) return index;
         const cell = cellOf(entity.position);
         const within = { x: entity.position.x - cell.x, z: entity.position.z - cell.z };

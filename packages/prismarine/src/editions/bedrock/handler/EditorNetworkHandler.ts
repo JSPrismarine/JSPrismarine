@@ -1,4 +1,4 @@
-import EditorNetworkPacket from '@jsprismarine/protocol/bedrock/packet/EditorNetworkPacket';
+import type EditorNetworkPacket from '@jsprismarine/protocol/bedrock/packet/EditorNetworkPacket';
 
 import type { InputContext } from '../../../player/context/HandlerContext';
 import type { InputLaneHandler } from '../../../player/context/SessionHandler';

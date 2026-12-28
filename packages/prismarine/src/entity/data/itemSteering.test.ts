@@ -6,7 +6,12 @@ describe('ItemSteering', () => {
     it("runs a boost for Java's 140 plus a draw under 841 ticks, and refuses a second one meanwhile", () => {
         const steering = new ItemSteering();
         const bounds: number[] = [];
-        expect(steering.boost((bound) => (bounds.push(bound), 10))).toBe(true);
+        expect(
+            steering.boost((bound) => {
+                bounds.push(bound);
+                return 10;
+            })
+        ).toBe(true);
         expect(bounds).toEqual([BOOST_TICK_RANGE]);
         expect(steering.boostTicks).toBe(MIN_BOOST_TICKS + 10);
         expect(steering.boost(() => 0)).toBe(false);

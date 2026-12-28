@@ -205,7 +205,7 @@ export const JSPRISMARINE_SERVER = {
             },
             registerInteger: {
                 summary:
-                    "Registers an integer gamerule. Does nothing when the rule is already registered with the same type and default. `min` and `max` clamp writes when given. Throws when the name is already registered with a different definition, or the bounds are invalid.",
+                    'Registers an integer gamerule. Does nothing when the rule is already registered with the same type and default. `min` and `max` clamp writes when given. Throws when the name is already registered with a different definition, or the bounds are invalid.',
                 parameters: 'name: string, defaultValue: number, options?: GameRuleIntegerOptions',
                 returns: 'void'
             },

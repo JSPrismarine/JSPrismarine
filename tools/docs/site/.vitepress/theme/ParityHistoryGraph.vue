@@ -86,7 +86,9 @@ const rules = computed((): ChartRule[] =>
         if (delta === 0) return [];
         const at = isoMinute(Date.parse(entry.generatedAt));
         const change = delta > 0 ? `${delta} tests added` : `${-delta} tests removed`;
-        return [{ time: Date.parse(entry.generatedAt), label: 'Tests changed', tip: `Tests changed at ${at}\n${change}` }];
+        return [
+            { time: Date.parse(entry.generatedAt), label: 'Tests changed', tip: `Tests changed at ${at}\n${change}` }
+        ];
     })
 );
 

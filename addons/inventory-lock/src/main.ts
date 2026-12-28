@@ -42,7 +42,10 @@ const selectedPlayerIds = (value: unknown): string[] | undefined => {
     return arg.entities.flatMap((entity) => (typeof entity?.id === 'string' ? [entity.id] : []));
 };
 
-const sameItem = (a: { typeId: string; amount: number; nameTag?: string; getLore(): string[] } | undefined, b: typeof a): boolean => {
+const sameItem = (
+    a: { typeId: string; amount: number; nameTag?: string; getLore(): string[] } | undefined,
+    b: typeof a
+): boolean => {
     if (a === undefined && b === undefined) return true;
     if (a === undefined || b === undefined) return false;
     if (a.typeId !== b.typeId || a.amount !== b.amount) return false;
@@ -52,7 +55,8 @@ const sameItem = (a: { typeId: string; amount: number; nameTag?: string; getLore
 
 /** Runs `/jsp:invlock`. */
 const invlock = (_origin: CustomCommandOrigin, action: string, target?: unknown): CustomCommandResult => {
-    if (jsp === undefined) return failure('The inventory lock addon needs a JSPrismarine server with custom gamerule support.');
+    if (jsp === undefined)
+        return failure('The inventory lock addon needs a JSPrismarine server with custom gamerule support.');
 
     const playerIds = selectedPlayerIds(target);
 
@@ -81,9 +85,15 @@ const invlock = (_origin: CustomCommandOrigin, action: string, target?: unknown)
             if (playerIds !== undefined) {
                 if (playerIds.length === 0) return failure('No players matched the selector.');
                 const lockedCount = playerIds.filter((id) => isLockedFor({ id })).length;
-                return success(`${lockedCount} of ${playerIds.length} selected player${playerIds.length === 1 ? '' : 's'} ${lockedCount === 1 ? 'is' : 'are'} locked.`);
+                return success(
+                    `${lockedCount} of ${playerIds.length} selected player${playerIds.length === 1 ? '' : 's'} ${lockedCount === 1 ? 'is' : 'are'} locked.`
+                );
             }
-            return success(lockedGlobally() ? 'Inventories are locked for all players.' : `Inventories are unlocked globally (${lockedPlayers.size} player${lockedPlayers.size === 1 ? '' : 's'} individually locked).`);
+            return success(
+                lockedGlobally()
+                    ? 'Inventories are locked for all players.'
+                    : `Inventories are unlocked globally (${lockedPlayers.size} player${lockedPlayers.size === 1 ? '' : 's'} individually locked).`
+            );
         default:
             return failure(`Usage: /jsp:invlock <${ACTIONS.join('|')}> [player]`);
     }

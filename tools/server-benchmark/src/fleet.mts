@@ -266,13 +266,13 @@ export class BenchmarkFleet {
             for (const [action, count] of bot.bot.actions) actions[action] = (actions[action] ?? 0) + count;
         }
         return this.bots.reduce(
-            (sum, bot) => ({
-                ...sum,
-                columns: sum.columns + bot.columnCount,
-                columnPackets: sum.columnPackets + bot.columnPackets,
-                sections: sum.sections + bot.sections,
-                bytesReceived: sum.bytesReceived + bot.bytesReceived
-            }),
+            (sum, bot) => {
+                sum.columns += bot.columnCount;
+                sum.columnPackets += bot.columnPackets;
+                sum.sections += bot.sections;
+                sum.bytesReceived += bot.bytesReceived;
+                return sum;
+            },
             { columns: 0, columnPackets: 0, sections: 0, bytesReceived: 0, actions }
         );
     }

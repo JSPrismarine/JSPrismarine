@@ -8,7 +8,7 @@ type Workflow = {
     jobs: { 'aot-release': { steps: { run?: string; name: string }[] } };
 };
 
-const GITHUB_EVENT_NAME = '${{ github.event_name }}';
+const GITHUB_EVENT_NAME = `\${{ github.event_name }}`;
 
 const publish = (event: 'push' | 'workflow_dispatch', exists: boolean): string => {
     const workflow: Workflow = parse(

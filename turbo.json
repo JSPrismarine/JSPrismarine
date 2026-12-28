@@ -17,8 +17,13 @@
         "JSP_JAVA_RELEASE",
         "JSP_LINT_ALL",
         "JSP_LINT_BASE",
+        "JSP_DIR",
         "JSP_SHARED_CACHE",
+        "JSP_SKIP_INTEGRATION",
+        "JSP_TEST_WORKERS",
         "npm_config_user_agent",
+        "REGENERATE_BASE",
+        "REGENERATE_HEAD",
         "UPDATE_FEED_SIGNING_KEY",
         "VITEST_SHARD"
     ],

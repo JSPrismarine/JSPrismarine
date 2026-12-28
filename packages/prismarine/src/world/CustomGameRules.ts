@@ -28,7 +28,13 @@ export type CustomGameRuleDefinition = CustomBooleanGameRule | CustomIntegerGame
 /** A saved custom gamerule: its definition and the value this world has, when one was set. */
 export type SavedCustomGameRule =
     | { readonly type: 'boolean'; readonly default: boolean; readonly value?: boolean }
-    | { readonly type: 'integer'; readonly default: number; readonly min?: number; readonly max?: number; readonly value?: number };
+    | {
+          readonly type: 'integer';
+          readonly default: number;
+          readonly min?: number;
+          readonly max?: number;
+          readonly value?: number;
+      };
 
 /** A registered custom gamerule and this world's value. */
 export interface CustomGameRuleState {
@@ -61,11 +67,16 @@ const checkName = (name: string): string => {
 const checkIntegerDefinition = (name: string, definition: CustomIntegerGameRule): void => {
     const { default: defaultValue, min, max } = definition;
     if (!isInteger(defaultValue)) throw new PrismarineWorldErrors.CustomGameRuleIntegerDefinitionInvalid({ name });
-    if (min !== undefined && !isInteger(min)) throw new PrismarineWorldErrors.CustomGameRuleIntegerDefinitionInvalid({ name });
-    if (max !== undefined && !isInteger(max)) throw new PrismarineWorldErrors.CustomGameRuleIntegerDefinitionInvalid({ name });
-    if (min !== undefined && max !== undefined && min > max) throw new PrismarineWorldErrors.CustomGameRuleIntegerDefinitionInvalid({ name });
-    if (min !== undefined && defaultValue < min) throw new PrismarineWorldErrors.CustomGameRuleIntegerDefinitionInvalid({ name });
-    if (max !== undefined && defaultValue > max) throw new PrismarineWorldErrors.CustomGameRuleIntegerDefinitionInvalid({ name });
+    if (min !== undefined && !isInteger(min))
+        throw new PrismarineWorldErrors.CustomGameRuleIntegerDefinitionInvalid({ name });
+    if (max !== undefined && !isInteger(max))
+        throw new PrismarineWorldErrors.CustomGameRuleIntegerDefinitionInvalid({ name });
+    if (min !== undefined && max !== undefined && min > max)
+        throw new PrismarineWorldErrors.CustomGameRuleIntegerDefinitionInvalid({ name });
+    if (min !== undefined && defaultValue < min)
+        throw new PrismarineWorldErrors.CustomGameRuleIntegerDefinitionInvalid({ name });
+    if (max !== undefined && defaultValue > max)
+        throw new PrismarineWorldErrors.CustomGameRuleIntegerDefinitionInvalid({ name });
 };
 
 /** Reads a saved custom gamerule at the JSON boundary. */
@@ -74,7 +85,11 @@ export const savedCustomGameRuleOf = (value: unknown): SavedCustomGameRule | und
     if (value.type === 'boolean') {
         if (typeof value.default !== 'boolean') return undefined;
         if (value.value !== undefined && typeof value.value !== 'boolean') return undefined;
-        return { type: 'boolean', default: value.default, ...(value.value === undefined ? {} : { value: value.value }) };
+        return {
+            type: 'boolean',
+            default: value.default,
+            ...(value.value === undefined ? {} : { value: value.value })
+        };
     }
     if (value.type === 'integer') {
         if (!isInteger(value.default)) return undefined;

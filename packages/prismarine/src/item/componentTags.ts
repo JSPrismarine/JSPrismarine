@@ -30,7 +30,7 @@ import type { StackComponents } from './stackComponents';
  *
  * @javaSource FireworkExplosion$Shape.$VALUES
  */
-const FIREWORK_SHAPES = ['small_ball', 'large_ball', 'star', 'creeper', 'burst'] as const;
+const FIREWORK_SHAPES: readonly string[] = ['small_ball', 'large_ball', 'star', 'creeper', 'burst'];
 
 /** Bedrock's `customColor`: an ARGB int with full alpha, signed as NBT stores it. */
 const argb = (rgb: number): Types.NumberVal => new Types.NumberVal(0xff000000 | (rgb & 0xffffff) | 0);
@@ -64,7 +64,7 @@ const dyeBytes = (colors: readonly number[]): Buffer =>
 const explosionTag = (value: unknown, name: string): NBTTagCompound | undefined => {
     if (!isRecord(value)) return undefined;
     const shape = typeof value['shape'] === 'string' ? pathOf(value['shape']) : 'small_ball';
-    const type = FIREWORK_SHAPES.findIndex((candidate) => candidate === shape);
+    const type = FIREWORK_SHAPES.indexOf(shape);
 
     const tag = new NBTTagCompound(name);
     tag.addValue('FireworkType', new Types.ByteVal(Math.max(0, type)));
