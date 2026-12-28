@@ -3,6 +3,7 @@
  * through the server's own dropped item system over the real content stack.
  */
 import type { EntityPosition } from '@jsprismarine/entities';
+import type { ContentEntity } from '@jsprismarine/prismarine/content/world/adapter';
 import { itemViewOf } from '@jsprismarine/prismarine/entity/data/droppedItems';
 import { TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 
@@ -338,6 +339,91 @@ export const itemEntityScenarios: readonly BehaviorScenario<ItemSubject>[] = [
                 clear(real);
                 real.world.setBlock({ x, y: GROUND.y, z }, 'minecraft:air');
                 real.world.setBlock({ x: x - 1, y: GROUND.y, z }, 'minecraft:air');
+            }
+        }
+    },
+    {
+        name: 'item-entity-despawn',
+        java: 'A dropped stack despawns after five minutes (6000 ticks) of lying in the world.',
+        reference: 'Java ItemEntity.tick and ItemEntity.LIFETIME',
+        subjects: () => [MECHANIC],
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        run: () => {
+            const real = stack();
+            try {
+                // One tick short of the lifetime is still there.
+                real.runtime.store.beginTick();
+                const young = real.runtime.droppedItems.spawn(GROUND, {
+                    stack: { name: 'minecraft:cobblestone', count: 1 },
+                    age: 5998
+                });
+                real.runtime.store.sealTick();
+                if (young === undefined) return 'the server spawned no dropped stack';
+                step(real);
+                if (young.removed !== undefined)
+                    return `a stack one tick short of its lifetime left as ${young.removed}, Java keeps it`;
+                clear(real);
+
+                real.runtime.store.beginTick();
+                const old = real.runtime.droppedItems.spawn(GROUND, {
+                    stack: { name: 'minecraft:cobblestone', count: 1 },
+                    age: 5999
+                });
+                real.runtime.store.sealTick();
+                if (old === undefined) return 'the server spawned no dropped stack';
+                step(real);
+                if (old.removed !== 'despawn')
+                    return `a stack at its lifetime left as ${old.removed ?? 'still there'}, Java despawns it`;
+                return undefined;
+            } finally {
+                real.world.players = [];
+                clear(real);
+            }
+        }
+    },
+    {
+        name: 'item-entity-pickup-delay',
+        java: 'A dropped stack waits its pickup delay before a player may take it: ten ticks for a placed stack and forty for a thrown one.',
+        reference: 'Java ItemEntity.pickupDelay and ItemEntity.tick',
+        subjects: () => [MECHANIC],
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        run: () => {
+            const real = stack();
+            const taker: ContentEntity = { id: 1, identifier: 'minecraft:player', position: GROUND };
+            try {
+                real.world.players = [taker];
+                real.runtime.store.beginTick();
+                const placed = real.runtime.droppedItems.spawn(GROUND, {
+                    stack: { name: 'minecraft:cobblestone', count: 1 }
+                });
+                real.runtime.store.sealTick();
+                if (placed === undefined) return 'the server spawned no dropped stack';
+                // The placed stack's ten-tick delay: still there after nine ticks.
+                step(real, 9);
+                if (placed.removed !== undefined) return `a placed stack was taken after nine ticks, Java waits ten`;
+                step(real);
+                if (placed.removed !== 'picked_up')
+                    return `a placed stack is still there after ten ticks, Java lets a player take it`;
+                clear(real);
+
+                real.world.players = [taker];
+                real.runtime.store.beginTick();
+                const thrown = real.runtime.droppedItems.spawn(GROUND, {
+                    stack: { name: 'minecraft:cobblestone', count: 1 },
+                    thrown: true
+                });
+                real.runtime.store.sealTick();
+                if (thrown === undefined) return 'the server spawned no dropped stack';
+                step(real, 39);
+                if (thrown.removed !== undefined) return `a thrown stack was taken before forty ticks`;
+                step(real);
+                if (thrown.removed !== 'picked_up') return `a thrown stack is still there after forty ticks`;
+                return undefined;
+            } finally {
+                real.world.players = [];
+                clear(real);
             }
         }
     }

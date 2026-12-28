@@ -134,6 +134,13 @@ const FLUID_LIFT_BELOW = Math.fround(0.06);
 const FLUID_LIFT = Math.fround(0.0005);
 
 /**
+ * How far the current carries a floating stack each tick, in blocks a tick, once water or lava
+ * has a downhill direction to flow in. Java's `Entity.updateFluidInteraction` pushes the stack
+ * along that current; drag then slows it as usual.
+ */
+const FLUID_CURRENT = Math.fround(0.05);
+
+/**
  * How far Java shrinks a body's box before it asks which cells hold fluid.
  *
  * @javaSource Entity.getFluidInteractionBox
@@ -667,6 +674,11 @@ export class DroppedItems {
         let motionY = motion.y;
         let motionZ = motion.z;
         if (fluid !== null) {
+            const current = this.fluidFlowDirection(bounds);
+            if (current !== null) {
+                motionX += current.x * FLUID_CURRENT;
+                motionZ += current.z * FLUID_CURRENT;
+            }
             motionX *= fluid.horizontal;
             motionZ *= fluid.horizontal;
             if (motionY < FLUID_LIFT_BELOW) motionY += FLUID_LIFT;
@@ -823,6 +835,50 @@ export class DroppedItems {
                     if (surface >= interactionMinY) height = Math.max(height, surface - bounds.min.y);
                 }
         return height;
+    }
+
+    /**
+     * Which way the current carries a floating stack at the stack's feet, as Java's
+     * `Entity.updateFluidInteraction` pushes it along flowing water or lava. The current runs
+     * downhill: away from a source and toward shallower fluid or air, and a source block itself
+     * has no current. Null when the stack's cell is not flowing, or no neighboring cell is
+     * downhill from it.
+     *
+     * @javaSee Entity.updateFluidInteraction
+     */
+    private fluidFlowDirection(bounds: BoxBounds): { readonly x: number; readonly z: number } | null {
+        const cx = Math.floor(bounds.min.x + FLUID_INTERACTION_INSET);
+        const cy = Math.floor(bounds.min.y + FLUID_INTERACTION_INSET);
+        const cz = Math.floor(bounds.min.z + FLUID_INTERACTION_INSET);
+        const current = this.fluidAtCell({ x: cx, y: cy, z: cz });
+        if (current === undefined || current === null || current.source) return null;
+        // Flow downhill: toward a neighboring cell with a lower fluid level, where air is lowest.
+        // Air counts as level 0. A dry solid block is not downstream: water cannot run into it,
+        // and an unloaded neighbor contributes nothing. The first cell at the lowest level wins,
+        // so a current keeps one downstream direction.
+        let best: { readonly x: number; readonly z: number; readonly amount: number } | undefined;
+        const consider = (dx: number, dz: number): void => {
+            const at = { x: cx + dx, y: cy, z: cz + dz };
+            const neighbor = this.fluidAtCell(at);
+            let amount: number;
+            if (neighbor === undefined) return; // the chunk is not loaded
+            if (neighbor === null) {
+                // No fluid here: air is downstream (level 0), a dry solid block is not.
+                const block = this.host.blockAt(at);
+                amount = block === 'minecraft:air' ? 0 : -1;
+                if (amount < 0) return;
+            } else {
+                amount = neighbor.amount;
+            }
+            if (amount >= current.amount) return;
+            if (best === undefined || amount < best.amount) best = { x: dx, z: dz, amount };
+        };
+        consider(1, 0);
+        consider(-1, 0);
+        consider(0, 1);
+        consider(0, -1);
+        if (best === undefined) return null;
+        return { x: best.x, z: best.z };
     }
 
     /**
