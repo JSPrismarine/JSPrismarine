@@ -11,6 +11,28 @@ import { showToast } from './.vitepress/theme/toast.ts';
 import { data as project } from './project.data.mts';
 import { data as latestRelease } from './latestRelease.data.mts';
 import { data as releaseLine } from './releaseLine.data.mts';
+
+const sampleHistory = {
+    domain: [Date.parse('2026-01-01T00:00:00Z'), Date.parse('2026-04-01T00:00:00Z')],
+    lines: [
+        {
+            key: 'pass-rate',
+            server: 'parity',
+            label: 'Overall pass rate',
+            dashed: false,
+            segments: [
+                [
+                    { time: Date.parse('2026-01-01T00:00:00Z'), value: 0.42, tip: '2026-01-01\n42.0% pass rate\n120 of 286 tracked' },
+                    { time: Date.parse('2026-02-01T00:00:00Z'), value: 0.51, tip: '2026-02-01\n51.0% pass rate\n158 of 310 tracked\n24 tests added' },
+                    { time: Date.parse('2026-03-01T00:00:00Z'), value: 0.58, tip: '2026-03-01\n58.0% pass rate\n201 of 347 tracked' },
+                    { time: Date.parse('2026-04-01T00:00:00Z'), value: 0.67, tip: '2026-04-01\n67.0% pass rate\n248 of 370 tracked' }
+                ]
+            ]
+        }
+    ],
+    rules: [{ time: Date.parse('2026-02-01T00:00:00Z'), label: 'Tests changed', tip: 'Tests changed\n24 tests added' }]
+};
+const sampleRate = (value) => `${(value * 100).toFixed(1)}%`;
 </script>
 
 # Brand kit
@@ -113,6 +135,38 @@ Every component below is registered globally, so a site page can use it without 
 
 ```vue
 <ParityBars :limit="3" />
+```
+
+### HistoryLineChart
+
+<div class="kit-tile is-forest kit-tile--wide">
+    <HistoryLineChart
+        style="width: 100%"
+        :lines="sampleHistory.lines"
+        :domain="sampleHistory.domain"
+        :rules="sampleHistory.rules"
+        :format="sampleRate"
+        label="Sample pass rate over time"
+        :show-all-points="true"
+        :y-range="[0, 1]"
+        :y-ticks="[0, 0.25, 0.5, 0.75, 1]"
+        :format-tick="(value) => `${Math.round(value * 100)}%`"
+        :format-date="(time) => new Date(time).toISOString().slice(0, 10)"
+    />
+</div>
+
+```vue
+<HistoryLineChart
+    :lines="lines"
+    :domain="[startTime, endTime]"
+    :rules="rules"
+    :format="(value) => `${(value * 100).toFixed(1)}%`"
+    label="Overall pass rate over time"
+    :show-all-points="true"
+    :y-range="[0, 1]"
+    :y-ticks="[0, 0.25, 0.5, 0.75, 1]"
+    :format-tick="(value) => `${Math.round(value * 100)}%`"
+/>
 ```
 
 ### LatestRelease

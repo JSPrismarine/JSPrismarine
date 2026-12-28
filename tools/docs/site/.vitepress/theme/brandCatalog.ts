@@ -12,6 +12,8 @@ export const brandPurposes = {
     BentoGrid: 'A grid of solid color tiles, six columns wide.',
     BentoTile: 'One solid color tile, for a short claim or a figure.',
     ParityBars: 'The gameplay systems count and the behavior bars, counted as the tracker counts.',
+    HistoryLineChart:
+        'A line chart for time series: one or more lines on a shared time axis, with rules, hover and focus tooltips, and a log or linear scale.',
     CopyButton: 'Copies a command to the clipboard.',
     HeadingAnchor:
         "The `#` last inside a heading a component draws, so it copies the heading's link as a Markdown heading's does.",
