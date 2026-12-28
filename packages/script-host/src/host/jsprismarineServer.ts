@@ -192,6 +192,42 @@ export const JSPRISMARINE_SERVER = {
             }
         }
     },
+    gameRules: {
+        kind: 'methods',
+        summary:
+            'Custom gamerules the pack registers for this world. A gamerule is per world: each level keeps its own value, and a value persists with the level. Register a rule before reading or writing it. Vanilla `@minecraft/server` gamerules are not registered here.',
+        methods: {
+            registerBoolean: {
+                summary:
+                    'Registers a boolean gamerule. Does nothing when the rule is already registered with the same type and default. Throws when the name is already registered with a different definition.',
+                parameters: 'name: string, defaultValue: boolean',
+                returns: 'void'
+            },
+            registerInteger: {
+                summary:
+                    "Registers an integer gamerule. Does nothing when the rule is already registered with the same type and default. `min` and `max` clamp writes when given. Throws when the name is already registered with a different definition, or the bounds are invalid.",
+                parameters: 'name: string, defaultValue: number, options?: GameRuleIntegerOptions',
+                returns: 'void'
+            },
+            get: {
+                summary:
+                    "The rule's value in this world, or its default when it was never set. Throws when the rule is not registered.",
+                parameters: 'name: string',
+                returns: 'boolean | number'
+            },
+            set: {
+                summary:
+                    "Sets the rule's value in this world. An integer is truncated and clamped to the rule's bounds. Throws when the rule is not registered or the value is the wrong type.",
+                parameters: 'name: string, value: boolean | number',
+                returns: 'void'
+            },
+            isRegistered: {
+                summary: 'Whether a custom gamerule with this name is registered.',
+                parameters: 'name: string',
+                returns: 'boolean'
+            }
+        }
+    },
     serverList: {
         kind: 'methods',
         summary:
@@ -755,6 +791,14 @@ export const JSPRISMARINE_TYPES = {
             port: { type: 'number', summary: 'The port the client connected from.' }
         }
     },
+    GameRuleIntegerOptions: {
+        kind: 'interface',
+        summary: 'Bounds for an integer custom gamerule. A write is clamped to the bounds that are given.',
+        properties: {
+            min: { type: 'number', optional: true, summary: 'The smallest value the rule may have.' },
+            max: { type: 'number', optional: true, summary: 'The largest value the rule may have.' }
+        }
+    },
     ServerListOptions: {
         kind: 'interface',
         summary: 'What `serverList.update` changes. A property left out keeps its value.',
@@ -1227,7 +1271,12 @@ export const JSPRISMARINE_HOST_FUNCTIONS = [
     'broadcastText',
     'textToBedrock',
     'textFromBedrock',
-    'textParse'
+    'textParse',
+    'registerBooleanGameRule',
+    'registerIntegerGameRule',
+    'getCustomGameRule',
+    'setCustomGameRule',
+    'isCustomGameRuleRegistered'
 ] as const;
 
 /**
@@ -1286,7 +1335,12 @@ export const JSPRISMARINE_HOST_ACCESS: Readonly<
     broadcastText: { writes: 'text.broadcast' },
     textToBedrock: 'read',
     textFromBedrock: 'read',
-    textParse: 'read'
+    textParse: 'read',
+    registerBooleanGameRule: { writes: 'gameRules.registerBoolean' },
+    registerIntegerGameRule: { writes: 'gameRules.registerInteger' },
+    getCustomGameRule: 'read',
+    setCustomGameRule: { writes: 'gameRules.set' },
+    isCustomGameRuleRegistered: 'read'
 };
 
 /**
@@ -1530,6 +1584,19 @@ const CALLABLE_SOURCES: Readonly<Record<Exclude<LiveMember, 'performance'>, stri
         '        styled',
         '    });',
         '})()'
+    ].join('\n'),
+    gameRules: [
+        'freeze({',
+        '    registerBoolean: (name, defaultValue) => host.registerBooleanGameRule(name, defaultValue),',
+        '    registerInteger: (name, defaultValue, options) => {',
+        '        const min = options === undefined ? undefined : options.min;',
+        '        const max = options === undefined ? undefined : options.max;',
+        '        host.registerIntegerGameRule(name, defaultValue, min, max);',
+        '    },',
+        '    get: (name) => host.getCustomGameRule(name),',
+        '    set: (name, value) => host.setCustomGameRule(name, value),',
+        '    isRegistered: (name) => host.isCustomGameRuleRegistered(name)',
+        '})'
     ].join('\n')
 };
 
@@ -1591,8 +1658,18 @@ export const SERVER_LIST_HOST_FUNCTIONS = [
     'resetServerList'
 ] as const satisfies readonly (typeof JSPRISMARINE_HOST_FUNCTIONS)[number][];
 
+/** The host functions behind `gameRules`, installed only on a server that keeps custom gamerules. */
+export const CUSTOM_GAME_RULE_HOST_FUNCTIONS = [
+    'registerBooleanGameRule',
+    'registerIntegerGameRule',
+    'getCustomGameRule',
+    'setCustomGameRule',
+    'isCustomGameRuleRegistered'
+] as const satisfies readonly (typeof JSPRISMARINE_HOST_FUNCTIONS)[number][];
+
 /** A member the host object must have more than its existence for, by the check its source makes. */
 const MEMBER_GUARDS: Readonly<Record<string, string>> = {
+    gameRules: `host.${CUSTOM_GAME_RULE_HOST_FUNCTIONS[0]} !== undefined`,
     serverList: `host.${SERVER_LIST_HOST_FUNCTIONS[0]} !== undefined`,
     config: `host.${JSPRISMARINE_CONFIG_FUNCTIONS[0]} !== undefined`,
     // Without the permission files a server installs none of these, and the module leaves `permissions` out.

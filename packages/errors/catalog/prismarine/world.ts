@@ -271,6 +271,48 @@ export const PrismarineWorldErrors = defineErrors('prismarine/world', {
      */
     LegacyGameRulesContainInvalidEntries: 'Legacy game rules contain invalid entries',
     /**
+     * A custom gamerule was registered without a name. Give the rule a non-empty name when
+     * registering it through the JSPrismarine scripting module.
+     */
+    CustomGameRuleNameEmpty: {
+        message: 'A custom gamerule name must not be empty. Give the rule a non-empty name when registering it.',
+        base: TypeError
+    },
+    /**
+     * A custom gamerule was registered again with a different type, default or bounds. Register the
+     * rule once with one definition, or use a different name.
+     */
+    CustomGameRuleDefinitionConflict: {
+        message:
+            "Custom gamerule '{name}' is already registered with a different definition. Register the rule once with one definition, or use a different name.",
+        base: TypeError
+    },
+    /**
+     * A custom gamerule was read or written before it was registered. Register the rule before
+     * reading or writing it.
+     */
+    CustomGameRuleNotRegistered: {
+        message: "Custom gamerule '{name}' is not registered. Register the rule before reading or writing it.",
+        base: ReferenceError
+    },
+    /**
+     * A custom gamerule was set with a value of the wrong type. Pass a boolean for a boolean rule,
+     * or an integer for an integer rule.
+     */
+    CustomGameRuleValueType: {
+        message: "Custom gamerule '{name}' expects a {expected} value. Pass a value of the rule's registered type.",
+        base: TypeError
+    },
+    /**
+     * An integer custom gamerule was registered with invalid bounds or default. Make sure min and
+     * max are integers, min is not greater than max, and default is within the bounds.
+     */
+    CustomGameRuleIntegerDefinitionInvalid: {
+        message:
+            "Custom gamerule '{name}' has an invalid integer definition. Make sure min and max are integers, min is not greater than max, and default is within the bounds.",
+        base: TypeError
+    },
+    /**
      * A world saved by an older version of JSPrismarine has malformed data the server cannot
      * migrate. Restore the world from a backup taken before the error.
      */

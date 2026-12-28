@@ -4,7 +4,8 @@
 import {
     JSPrismarineError,
     JSPrismarineTypeError,
-    JSPrismarineRangeError
+    JSPrismarineRangeError,
+    JSPrismarineReferenceError
 } from '@jsprismarine/errors/JSPrismarineError';
 
 /** A change log was used out of order, such as appending to a tick that is already sealed. */
@@ -1913,6 +1914,202 @@ class LegacyGameRulesContainInvalidEntries extends JSPrismarineError {
 
     public constructor(options?: ErrorOptions) {
         super('Legacy game rules contain invalid entries', options);
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A custom gamerule was registered without a name. Give the rule a non-empty name when
+ * registering it through the JSPrismarine scripting module.
+ */
+class CustomGameRuleNameEmpty extends JSPrismarineTypeError {
+    public static get code(): 'PRISMARINE_CUSTOM_GAME_RULE_NAME_EMPTY' {
+        return 'PRISMARINE_CUSTOM_GAME_RULE_NAME_EMPTY';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'world' {
+        return 'world';
+    }
+    public static get template(): 'A custom gamerule name must not be empty. Give the rule a non-empty name when registering it.' {
+        return 'A custom gamerule name must not be empty. Give the rule a non-empty name when registering it.';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/world#prismarine-custom-game-rule-name-empty' {
+        return 'https://jsprismarine.dev/errors/prismarine/world#prismarine-custom-game-rule-name-empty';
+    }
+
+    public override readonly code = 'PRISMARINE_CUSTOM_GAME_RULE_NAME_EMPTY';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/world#prismarine-custom-game-rule-name-empty';
+    readonly #params: Readonly<Record<string, unknown>> = {};
+
+    public constructor(options?: ErrorOptions) {
+        super('A custom gamerule name must not be empty. Give the rule a non-empty name when registering it.', options);
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A custom gamerule was registered again with a different type, default or bounds. Register the
+ * rule once with one definition, or use a different name.
+ */
+class CustomGameRuleDefinitionConflict extends JSPrismarineTypeError {
+    public static get code(): 'PRISMARINE_CUSTOM_GAME_RULE_DEFINITION_CONFLICT' {
+        return 'PRISMARINE_CUSTOM_GAME_RULE_DEFINITION_CONFLICT';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'world' {
+        return 'world';
+    }
+    public static get template(): "Custom gamerule '{name}' is already registered with a different definition. Register the rule once with one definition, or use a different name." {
+        return "Custom gamerule '{name}' is already registered with a different definition. Register the rule once with one definition, or use a different name.";
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/world#prismarine-custom-game-rule-definition-conflict' {
+        return 'https://jsprismarine.dev/errors/prismarine/world#prismarine-custom-game-rule-definition-conflict';
+    }
+
+    public override readonly code = 'PRISMARINE_CUSTOM_GAME_RULE_DEFINITION_CONFLICT';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/world#prismarine-custom-game-rule-definition-conflict';
+    readonly #params: { readonly name: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly name: unknown }, options?: ErrorOptions) {
+        super(
+            `Custom gamerule '${String(params?.name)}' is already registered with a different definition. Register the rule once with one definition, or use a different name.`,
+            options
+        );
+        this.#params = params ?? { name: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A custom gamerule was read or written before it was registered. Register the rule before
+ * reading or writing it.
+ */
+class CustomGameRuleNotRegistered extends JSPrismarineReferenceError {
+    public static get code(): 'PRISMARINE_CUSTOM_GAME_RULE_NOT_REGISTERED' {
+        return 'PRISMARINE_CUSTOM_GAME_RULE_NOT_REGISTERED';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'world' {
+        return 'world';
+    }
+    public static get template(): "Custom gamerule '{name}' is not registered. Register the rule before reading or writing it." {
+        return "Custom gamerule '{name}' is not registered. Register the rule before reading or writing it.";
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/world#prismarine-custom-game-rule-not-registered' {
+        return 'https://jsprismarine.dev/errors/prismarine/world#prismarine-custom-game-rule-not-registered';
+    }
+
+    public override readonly code = 'PRISMARINE_CUSTOM_GAME_RULE_NOT_REGISTERED';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/world#prismarine-custom-game-rule-not-registered';
+    readonly #params: { readonly name: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly name: unknown }, options?: ErrorOptions) {
+        super(
+            `Custom gamerule '${String(params?.name)}' is not registered. Register the rule before reading or writing it.`,
+            options
+        );
+        this.#params = params ?? { name: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A custom gamerule was set with a value of the wrong type. Pass a boolean for a boolean rule,
+ * or an integer for an integer rule.
+ */
+class CustomGameRuleValueType extends JSPrismarineTypeError {
+    public static get code(): 'PRISMARINE_CUSTOM_GAME_RULE_VALUE_TYPE' {
+        return 'PRISMARINE_CUSTOM_GAME_RULE_VALUE_TYPE';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'world' {
+        return 'world';
+    }
+    public static get template(): "Custom gamerule '{name}' expects a {expected} value. Pass a value of the rule's registered type." {
+        return "Custom gamerule '{name}' expects a {expected} value. Pass a value of the rule's registered type.";
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/world#prismarine-custom-game-rule-value-type' {
+        return 'https://jsprismarine.dev/errors/prismarine/world#prismarine-custom-game-rule-value-type';
+    }
+
+    public override readonly code = 'PRISMARINE_CUSTOM_GAME_RULE_VALUE_TYPE';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/world#prismarine-custom-game-rule-value-type';
+    readonly #params: { readonly name: unknown; readonly expected: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly name: unknown; readonly expected: unknown }, options?: ErrorOptions) {
+        super(
+            `Custom gamerule '${String(params?.name)}' expects a ${String(params?.expected)} value. Pass a value of the rule's registered type.`,
+            options
+        );
+        this.#params = params ?? { name: undefined, expected: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * An integer custom gamerule was registered with invalid bounds or default. Make sure min and
+ * max are integers, min is not greater than max, and default is within the bounds.
+ */
+class CustomGameRuleIntegerDefinitionInvalid extends JSPrismarineTypeError {
+    public static get code(): 'PRISMARINE_CUSTOM_GAME_RULE_INTEGER_DEFINITION_INVALID' {
+        return 'PRISMARINE_CUSTOM_GAME_RULE_INTEGER_DEFINITION_INVALID';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'world' {
+        return 'world';
+    }
+    public static get template(): "Custom gamerule '{name}' has an invalid integer definition. Make sure min and max are integers, min is not greater than max, and default is within the bounds." {
+        return "Custom gamerule '{name}' has an invalid integer definition. Make sure min and max are integers, min is not greater than max, and default is within the bounds.";
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/world#prismarine-custom-game-rule-integer-definition-invalid' {
+        return 'https://jsprismarine.dev/errors/prismarine/world#prismarine-custom-game-rule-integer-definition-invalid';
+    }
+
+    public override readonly code = 'PRISMARINE_CUSTOM_GAME_RULE_INTEGER_DEFINITION_INVALID';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/world#prismarine-custom-game-rule-integer-definition-invalid';
+    readonly #params: { readonly name: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly name: unknown }, options?: ErrorOptions) {
+        super(
+            `Custom gamerule '${String(params?.name)}' has an invalid integer definition. Make sure min and max are integers, min is not greater than max, and default is within the bounds.`,
+            options
+        );
+        this.#params = params ?? { name: undefined };
     }
 
     /** The placeholder values the message was built from. */
@@ -4419,6 +4616,11 @@ export const PrismarineWorldErrors = Object.freeze({
     LegacyEntitySnapshotsContainInvalidEntries,
     LegacyGameRulesAreInvalid,
     LegacyGameRulesContainInvalidEntries,
+    CustomGameRuleNameEmpty,
+    CustomGameRuleDefinitionConflict,
+    CustomGameRuleNotRegistered,
+    CustomGameRuleValueType,
+    CustomGameRuleIntegerDefinitionInvalid,
     LegacySpawnPositionIsInvalid,
     LegacyWeatherIsInvalid,
     LegacyWorldDataMustBeObject,
