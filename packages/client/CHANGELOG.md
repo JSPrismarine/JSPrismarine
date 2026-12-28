@@ -1,5 +1,30 @@
 # @jsprismarine/client
 
+## 0.30.3
+
+### Patch Changes
+
+- [#4439](https://github.com/JSPrismarine/JSPrismarine/pull/4439) [`fcb3f9b`](https://github.com/JSPrismarine/JSPrismarine/commit/fcb3f9b83807c234db896ae21eb8e1f28c64c5c6) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4444](https://github.com/JSPrismarine/JSPrismarine/pull/4444) [`3551fdb`](https://github.com/JSPrismarine/JSPrismarine/commit/3551fdb1c4ca2723fc2579c9e6e6dbb2335c603f) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4443](https://github.com/JSPrismarine/JSPrismarine/pull/4443) [`25bcd2f`](https://github.com/JSPrismarine/JSPrismarine/commit/25bcd2f670ae7668caa7911ff4b019a26f3069f0) Thanks [@filiphsps](https://github.com/filiphsps)! - Allow Bedrock Editor clients to connect when `enable-editor` is enabled, detect editor sessions from login client data, and limit editor sessions to operators.
+  
+  Editor StartGame now matches BDS: `DEFAULT` gamemode, `EDITOR_PROJECT` world type, `MATCH_WORLD_TYPE` editor connection policy, and commands enabled. Editor sessions stay ephemeral (no normal player save/load, no dimension-move save) and start in `DEFAULT` internally with level/XP at zero. Editor movement defaults to flight + noclip (E up / Q down) through permissive abilities, and the editor UI is built from BDS-observed `EditorNetworkPacket` handshake/handshake-response packets.
+  
+  `EditorNetworkPacket` is decoded to an `editorNetwork` intent and handled by `EditorNetworkIntentHandler`, so editor logic stays protocol-agnostic. The `editorMode` client option sends `IsEditorMode`/`ClientEditorConnectionIntent`/`ClientIsEditorCapable` login flags. `Gametype.DEFAULT` (5) is now a valid gametype value. `getChatManager()` usages resolved through `server.getKernel().get(chatToken)`.
+- Updated dependencies [[`0aa5698`](https://github.com/JSPrismarine/JSPrismarine/commit/0aa5698a02e5a7658d886e301cf847003198bade), [`fcb3f9b`](https://github.com/JSPrismarine/JSPrismarine/commit/fcb3f9b83807c234db896ae21eb8e1f28c64c5c6), [`3551fdb`](https://github.com/JSPrismarine/JSPrismarine/commit/3551fdb1c4ca2723fc2579c9e6e6dbb2335c603f), [`25bcd2f`](https://github.com/JSPrismarine/JSPrismarine/commit/25bcd2f670ae7668caa7911ff4b019a26f3069f0), [`b7dd1ee`](https://github.com/JSPrismarine/JSPrismarine/commit/b7dd1ee9eebb45c13e45b0a94e7bb285a0c996bb), [`1de1ad0`](https://github.com/JSPrismarine/JSPrismarine/commit/1de1ad0224a74b1af284291ee17961720b800163), [`e3d7583`](https://github.com/JSPrismarine/JSPrismarine/commit/e3d7583addcf7721f2899446f0c75fdad71a9f47), [`aef01cb`](https://github.com/JSPrismarine/JSPrismarine/commit/aef01cbc2bca4ba386dfcf2556df1044b53fc696)]:
+  - @jsprismarine/errors@0.30.3
+  - @jsprismarine/auth@0.30.3
+  - @jsprismarine/logger@0.30.3
+  - @jsprismarine/math@0.30.3
+  - @jsprismarine/minecraft@0.30.3
+  - @jsprismarine/nbt@0.30.3
+  - @jsprismarine/nethernet@0.30.3
+  - @jsprismarine/protocol@0.30.3
+  - @jsprismarine/raknet@0.30.3
+  - @jsprismarine/text@0.30.3
+
 ## 0.30.2
 
 ### Patch Changes

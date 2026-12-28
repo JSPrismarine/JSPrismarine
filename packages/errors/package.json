@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/errors",
-    "version": "0.30.2",
+    "version": "0.30.3",
     "description": "Every error the JSPrismarine packages throw, each with a code and a link to the error reference",
     "sideEffects": false,
     "publishConfig": {

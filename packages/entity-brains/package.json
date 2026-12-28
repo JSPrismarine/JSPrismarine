@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/entity-brains",
-    "version": "0.30.2",
+    "version": "0.30.3",
     "description": "Java Edition's brain AI: memories, sensors, activities, behavior combinators and the twenty mobs that build a brain",
     "sideEffects": false,
     "publishConfig": {

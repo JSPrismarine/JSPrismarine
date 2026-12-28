@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/item-behaviors",
-    "version": "0.30.2",
+    "version": "0.30.3",
     "description": "The vanilla item behavior families that fill the item hook seam, with Java's mining speed and attack damage formulas.",
     "sideEffects": false,
     "publishConfig": {

@@ -1,5 +1,23 @@
 # @jsprismarine/script-host
 
+## 0.30.3
+
+### Patch Changes
+
+- [#4463](https://github.com/JSPrismarine/JSPrismarine/pull/4463) [`0aa5698`](https://github.com/JSPrismarine/JSPrismarine/commit/0aa5698a02e5a7658d886e301cf847003198bade) Thanks [@filiphsps](https://github.com/filiphsps)! - Add per-world custom gamerule registration for addons through the `@jsprismarine/server` module.
+
+- [#4466](https://github.com/JSPrismarine/JSPrismarine/pull/4466) [`8f96da7`](https://github.com/JSPrismarine/JSPrismarine/commit/8f96da7fc1eceb557ef383958763bed901c71d22) Thanks [@filiphsps](https://github.com/filiphsps)! - Implement `BlockPistonComponent.state` from `@minecraft/server`, so a script can read a piston block's state through its component instead of hitting `NotImplementedError`.
+
+- [#4439](https://github.com/JSPrismarine/JSPrismarine/pull/4439) [`fcb3f9b`](https://github.com/JSPrismarine/JSPrismarine/commit/fcb3f9b83807c234db896ae21eb8e1f28c64c5c6) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4444](https://github.com/JSPrismarine/JSPrismarine/pull/4444) [`3551fdb`](https://github.com/JSPrismarine/JSPrismarine/commit/3551fdb1c4ca2723fc2579c9e6e6dbb2335c603f) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4452](https://github.com/JSPrismarine/JSPrismarine/pull/4452) [`e3d7583`](https://github.com/JSPrismarine/JSPrismarine/commit/e3d7583addcf7721f2899446f0c75fdad71a9f47) Thanks [@filiphsps](https://github.com/filiphsps)! - Fix scriptc ahead-of-time compilation errors in `@jsprismarine/blocks`, `@jsprismarine/entities`, `@jsprismarine/items`, `@jsprismarine/prismarine`, `@jsprismarine/protocol`, and `@jsprismarine/script-host`. Replace `Object.entries` over typed records with `Object.keys` iteration, narrow `ComponentStates.holds` to a boolean return, return non-generic `JavaPacketHandler` from handler factories, type `JavaConnection.transport` as the `TransportConnection` interface, and extend `ScriptApiError` from `JSPrismarineError` instead of `Error`. The experimental `package:scriptc` CI build now uses `--optimization dev` and a persistent build cache so it completes on a hosted runner.
+- Updated dependencies [[`0aa5698`](https://github.com/JSPrismarine/JSPrismarine/commit/0aa5698a02e5a7658d886e301cf847003198bade), [`fcb3f9b`](https://github.com/JSPrismarine/JSPrismarine/commit/fcb3f9b83807c234db896ae21eb8e1f28c64c5c6), [`3551fdb`](https://github.com/JSPrismarine/JSPrismarine/commit/3551fdb1c4ca2723fc2579c9e6e6dbb2335c603f)]:
+  - @jsprismarine/errors@0.30.3
+  - @jsprismarine/native-library@0.30.3
+  - @jsprismarine/text@0.30.3
+
 ## 0.30.2
 
 ### Patch Changes
