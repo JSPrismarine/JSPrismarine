@@ -241,6 +241,15 @@ describe('BedrockPresenter', () => {
         ]);
     });
 
+    it('sends nothing for an empty text component', async () => {
+        const { sent, presenter: bedrock } = presenter();
+
+        await bedrock.sendText('');
+        await bedrock.sendText({ text: '' });
+
+        expect(sent).toEqual([]);
+    });
+
     it('sends a translation with its key and parameters', async () => {
         const { sent, presenter: bedrock } = presenter();
 
