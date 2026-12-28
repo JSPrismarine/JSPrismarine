@@ -39,6 +39,9 @@ import type {
     ScriptDisplaySlot,
     ScriptItemType,
     ScriptSimulatedPlayers,
+    ScriptCatalog,
+    ScriptEnchantmentInfo,
+    ScriptItemInfo,
     ScriptObjective,
     ScriptParticipant,
     ScriptParticipantRef,
@@ -47,6 +50,7 @@ import type {
     ScriptPropertyValue,
     ScriptScoreboard,
     ScriptVector3,
+    ScriptWaterAnswers,
     ScriptWeather,
     ScriptWorld,
     ScriptWorldEvent,
@@ -63,6 +67,7 @@ const BLOCK_TYPES: Readonly<Record<string, Readonly<Record<string, readonly (str
     'minecraft:stone': {},
     'minecraft:oak_log': { pillar_axis: ['y', 'x', 'z'] },
     'minecraft:chest': {},
+    'minecraft:piston': { piston_state: ['retracted', 'extended'] },
     'minecraft:water': {},
     'minecraft:short_grass': {}
 };
@@ -256,6 +261,42 @@ export class MemoryWorld implements ScriptWorld {
         set: (id, structure) => void this.kept.set(id, structure),
         delete: (id) => this.kept.delete(id),
         ids: () => [...this.kept.keys()]
+    };
+
+    /** Water answers for a block type the world's tables do not describe. */
+    private static readonly DRY: ScriptWaterAnswers = {
+        contain: false,
+        blocking: true,
+        destroyed: false,
+        spawns: false
+    };
+
+    /** The block and item types the world's scripts can read facts of: enough for a block's components. */
+    public readonly catalog: ScriptCatalog = {
+        blockTypes: () => Object.keys(BLOCK_TYPES),
+        blockType: (typeId) => {
+            const known = Object.prototype.hasOwnProperty.call(BLOCK_TYPES, typeId);
+            if (!known) return undefined;
+            return {
+                localizationKey: `tile.${typeId}.name`,
+                tags: [],
+                item: typeId,
+                water: MemoryWorld.DRY,
+                waterPermutations: [],
+                liquid: false,
+                air: typeId === 'minecraft:air',
+                solid: true,
+                components: typeId === 'minecraft:piston' ? ['minecraft:piston'] : []
+            };
+        },
+        blockStates: () => [],
+        itemTypes: () => [],
+        itemType: (): ScriptItemInfo | undefined => undefined,
+        enchantments: (): readonly ScriptEnchantmentInfo[] => [],
+        potionEffects: (): readonly { readonly effect: string; readonly durationTicks: number | null }[] => [],
+        potionDeliveries: (): readonly string[] => [],
+        potionItem: (): { readonly typeId: string; readonly data: number } | undefined => undefined,
+        potionOf: (): { readonly effect: string; readonly delivery: string } | undefined => undefined
     };
 
     /** A player clicks a block, past the interact guards. @returns Whether the click went on. */

@@ -154,6 +154,25 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's structures, entity compo
         expect(world.structures.ids()).toEqual(['jsp:saved', 'jsp:empty']);
     });
 
+    it("reads a piston block's state from its component", () => {
+        const world = new MemoryWorld();
+        const { lines } = start(
+            `
+            world.afterEvents.worldLoad.subscribe(() => {
+                const overworld = world.getDimension('overworld');
+                overworld.setBlockPermutation({ x: 0, y: -60, z: 0 }, BlockPermutation.resolve('minecraft:piston', { piston_state: 'extended' }));
+                overworld.setBlockPermutation({ x: 2, y: -60, z: 0 }, BlockPermutation.resolve('minecraft:piston'));
+                const extended = overworld.getBlock({ x: 0, y: -60, z: 0 }).getComponent('minecraft:piston');
+                const retracted = overworld.getBlock({ x: 2, y: -60, z: 0 }).getComponent('minecraft:piston');
+                log('extended', () => extended.state);
+                log('retracted', () => retracted.state);
+                log('unknown block', () => overworld.getBlock({ x: 4, y: -60, z: 0 }).getComponent('minecraft:piston') ?? null);
+            });`,
+            world
+        );
+        expect(lines).toEqual(['extended "Expanded"', 'retracted "Retracted"', 'unknown block null']);
+    });
+
     it("reads and writes a player's equipment and attributes, and a container's slots in place", () => {
         const world = new MemoryWorld();
         world.join('Tester');

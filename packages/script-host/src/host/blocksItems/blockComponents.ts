@@ -130,5 +130,17 @@ export const implementBlockComponents = (implementations: ScriptApiImplementatio
             'BlockVibrationPropertiesComponent',
             'getCanOccludeVibrations',
             (call) => facts(call, 'getCanOccludeVibrations').vibration?.occludes ?? false
-        );
+        )
+        /**
+         * A piston's state is not a fact of its type: it is the block's current extension, which a
+         * permutation's `piston_state` state holds. A block JSPrismarine does not track as a piston
+         * answers as retracted, which is how a freshly placed piston starts.
+         */
+        .implement(SERVER, 'BlockPistonComponent', 'state', {
+            get: (call) => {
+                const key = blockKeyOf(componentBlockState(call.tag, call.state));
+                const pistonState = blockAt(world, key).states?.piston_state;
+                return pistonState === 'extended' ? 'Expanded' : 'Retracted';
+            }
+        });
 };
