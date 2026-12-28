@@ -2775,6 +2775,43 @@ class ListenersFailedToStart extends JSPrismarineError {
 }
 
 /**
+ * The configured `default` gamemode in `config.json` is not one the server accepts. Spell it
+ * as `survival`, `creative`, `adventure` or `spectator`.
+ */
+class InvalidDefaultGamemode extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_INVALID_DEFAULT_GAMEMODE' {
+        return 'PRISMARINE_INVALID_DEFAULT_GAMEMODE';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'server' {
+        return 'server';
+    }
+    public static get template(): 'Invalid default gamemode: {gamemode}' {
+        return 'Invalid default gamemode: {gamemode}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/server#prismarine-invalid-default-gamemode' {
+        return 'https://jsprismarine.dev/errors/prismarine/server#prismarine-invalid-default-gamemode';
+    }
+
+    public override readonly code = 'PRISMARINE_INVALID_DEFAULT_GAMEMODE';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/server#prismarine-invalid-default-gamemode';
+    readonly #params: { readonly gamemode: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly gamemode: unknown }, options?: ErrorOptions) {
+        super(`Invalid default gamemode: ${String(params?.gamemode)}`, options);
+        this.#params = params ?? { gamemode: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * Code read the content settings, such as the world pack directories, before the server built
  * its content, which reads them. This is a bug in the server; report it with the stack trace.
  */
@@ -2885,5 +2922,6 @@ export const PrismarineServerErrors = Object.freeze({
     JavaPortEnvInvalid,
     RaknetIpv6PortNotBound,
     ListenersFailedToStart,
+    InvalidDefaultGamemode,
     ContentSettingsReadBeforeBuild
 });

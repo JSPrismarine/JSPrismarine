@@ -328,6 +328,11 @@ export const PrismarineServerErrors = defineErrors('prismarine/server', {
     /** One or more network listeners could not start. The message joins each listener's own reason with `; `, and the first failure is the cause. */
     ListenersFailedToStart: '{reasons}',
     /**
+     * The configured `default` gamemode in `config.json` is not one the server accepts. Spell it
+     * as `survival`, `creative`, `adventure` or `spectator`.
+     */
+    InvalidDefaultGamemode: 'Invalid default gamemode: {gamemode}',
+    /**
      * Code read the content settings, such as the world pack directories, before the server built
      * its content, which reads them. This is a bug in the server; report it with the stack trace.
      */
