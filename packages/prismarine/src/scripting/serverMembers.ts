@@ -452,6 +452,13 @@ export const scriptCustomGameRuleMembers = (level: Level): ScriptCustomGameRuleM
     };
 };
 
+/**
+ * `server` of `@jsprismarine/server` over one level: permissions, levels, players, the player
+ * store, the server list, custom game rules, performance figures, pings, boss bars and player
+ * list names.
+ * @param server - The server the members read and change.
+ * @param level - The level the runtime's packs run in.
+ */
 export const scriptServerMembers = (server: Server, level: Level): JsprismarineServerMembers => {
     const sessionOf = (player: string): PlayerSession | undefined =>
         server
