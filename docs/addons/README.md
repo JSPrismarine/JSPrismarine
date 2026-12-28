@@ -50,7 +50,7 @@ Locks player inventories with a per-world gamerule.
 
 | Version | Runs on | License |
 | ------- | ------- | ------- |
-| `1.0.0` | JSPrismarine `0.27.0` or newer | (MIT OR MPL-2.0) |
+| `1.0.1` | JSPrismarine `0.27.0` or newer | (MIT OR MPL-2.0) |
 
 ```text
 addon install inventory-lock
