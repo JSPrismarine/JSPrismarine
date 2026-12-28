@@ -13,6 +13,7 @@ import { BossBarColor } from '@jsprismarine/protocol/bedrock/packet/BossEventPac
 import type {
     JsprismarineServerMembers,
     ScriptBossBarState,
+    ScriptCustomGameRuleMembers,
     ScriptKnownPlayer,
     ScriptLevelInfo,
     ScriptLevelMembers,
@@ -424,6 +425,33 @@ export const scriptPlayerStoreMembers = (
  * @param server - The server whose ticker, sessions and transports they read.
  * @param level - The level the runtime's packs run in.
  */
+/**
+ * `gameRules` of `@jsprismarine/server`: custom gamerules registered by addons for this level.
+ * Values are stored per world.
+ */
+export const scriptCustomGameRuleMembers = (level: Level): ScriptCustomGameRuleMembers => {
+    const store = () => level.getScriptSettings().customGameRules;
+    return {
+        registerBoolean: (name, defaultValue) => {
+            store().register(name, { type: 'boolean', default: defaultValue });
+        },
+        registerInteger: (name, defaultValue, min, max) => {
+            const definition = {
+                type: 'integer' as const,
+                default: Math.trunc(defaultValue),
+                ...(min === undefined ? {} : { min: Math.trunc(min) }),
+                ...(max === undefined ? {} : { max: Math.trunc(max) })
+            };
+            store().register(name, definition);
+        },
+        get: (name) => store().get(name),
+        set: (name, value) => {
+            store().set(name, value);
+        },
+        isRegistered: (name) => store().isRegistered(name)
+    };
+};
+
 export const scriptServerMembers = (server: Server, level: Level): JsprismarineServerMembers => {
     const sessionOf = (player: string): PlayerSession | undefined =>
         server
@@ -443,6 +471,7 @@ export const scriptServerMembers = (server: Server, level: Level): JsprismarineS
         ),
         playerStore: scriptPlayerStoreMembers(sessionOf, () => server.getKernel().get(playerStoreToken)),
         serverList: scriptServerListMembers(server.getServerStatus()),
+        customGameRules: scriptCustomGameRuleMembers(level),
         // Getters, since a script reads one property at a time and the heap's figures cost more to read.
         performance: () => ({
             get tps() {

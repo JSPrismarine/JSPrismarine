@@ -97,7 +97,12 @@ const recordingHost = () => {
         broadcastText: record('broadcastText', () => undefined),
         textToBedrock: record('textToBedrock', () => JSON.stringify({ rawtext: [{ text: 'hi' }] })),
         textFromBedrock: record('textFromBedrock', () => JSON.stringify({ text: 'hi', color: 'red' })),
-        textParse: record('textParse', (json) => JSON.stringify(parse(json as string)))
+        textParse: record('textParse', (json) => JSON.stringify(parse(json as string))),
+        registerBooleanGameRule: record('registerBooleanGameRule', () => undefined),
+        registerIntegerGameRule: record('registerIntegerGameRule', () => undefined),
+        getCustomGameRule: record('getCustomGameRule', (name) => (name === 'inventorylock' ? true : undefined)),
+        setCustomGameRule: record('setCustomGameRule', () => undefined),
+        isCustomGameRuleRegistered: record('isCustomGameRuleRegistered', (name) => name === 'inventorylock')
     } satisfies Record<(typeof JSPRISMARINE_HOST_FUNCTIONS)[number], unknown>;
     const placeholdersHost = {
         register: record('register', () => 3),
@@ -719,6 +724,30 @@ describe('@jsprismarine/server', () => {
 
         expect('config' in namespace).toBe(false);
         expect('bossBars' in namespace).toBe(true);
+    });
+
+    it('registers and reads custom gamerules through the host', () => {
+        const { host, calls } = recordingHost();
+        const namespace = namespaceOf(host);
+        const gameRules = namespace.gameRules as {
+            registerBoolean(name: string, defaultValue: boolean): void;
+            registerInteger(name: string, defaultValue: number, options?: { min?: number; max?: number }): void;
+            get(name: string): boolean | number;
+            set(name: string, value: boolean | number): void;
+            isRegistered(name: string): boolean;
+        };
+
+        gameRules.registerBoolean('inventorylock', false);
+        gameRules.registerInteger('maxHomes', 3, { min: 1, max: 10 });
+        expect(gameRules.get('inventorylock')).toBe(true);
+        expect(gameRules.isRegistered('inventorylock')).toBe(true);
+        gameRules.set('inventorylock', false);
+
+        expect(calls).toContainEqual(['registerBooleanGameRule', 'inventorylock', false]);
+        expect(calls).toContainEqual(['registerIntegerGameRule', 'maxHomes', 3, 1, 10]);
+        expect(calls).toContainEqual(['getCustomGameRule', 'inventorylock']);
+        expect(calls).toContainEqual(['isCustomGameRuleRegistered', 'inventorylock']);
+        expect(calls).toContainEqual(['setCustomGameRule', 'inventorylock', false]);
     });
 
     it('declares every member, property and type it defines, under the module name, with its summary', () => {

@@ -5,6 +5,8 @@
  * a `/reload` and a restart. The clock's pause is the level's own clock's.
  */
 import { isRecord } from '../utils/isRecord';
+import type { SavedCustomGameRule } from './CustomGameRules';
+import { CustomGameRules, savedCustomGameRuleOf } from './CustomGameRules';
 
 /** Whether the locator bar shows every player, as the Script API's `playerWaypoints` names it. */
 export type PlayerWaypointsMode = 'Everyone' | 'Off';
@@ -22,6 +24,8 @@ export interface SavedScriptSettings {
     readonly allowCheats: boolean;
     readonly playerWaypoints: PlayerWaypointsMode;
     readonly timeMarkers: readonly LevelTimeMarker[];
+    /** Custom gamerules registered by addons, by name. */
+    readonly customGameRules?: Readonly<Record<string, SavedCustomGameRule>>;
 }
 
 /** What a new Bedrock world starts with, as the `world-settings` parity scenario recorded. */
@@ -33,13 +37,17 @@ export class LevelScriptSettings {
     public playerWaypoints: PlayerWaypointsMode = DEFAULTS.playerWaypoints;
     /** The markers, in the order they were added, which is the order the Script API lists them in. */
     public readonly timeMarkers: LevelTimeMarker[] = [];
+    /** Custom gamerules registered by addons for this world. */
+    public readonly customGameRules = new CustomGameRules();
 
     /** The settings to save. */
     public saved(): SavedScriptSettings {
+        const customGameRules = this.customGameRules.saved();
         return {
             allowCheats: this.allowCheats,
             playerWaypoints: this.playerWaypoints,
-            timeMarkers: this.timeMarkers.map((marker) => ({ ...marker }))
+            timeMarkers: this.timeMarkers.map((marker) => ({ ...marker })),
+            ...(Object.keys(customGameRules).length > 0 ? { customGameRules } : {})
         };
     }
 
@@ -49,6 +57,7 @@ export class LevelScriptSettings {
         this.allowCheats = settings.allowCheats;
         this.playerWaypoints = settings.playerWaypoints;
         this.timeMarkers.splice(0, this.timeMarkers.length, ...settings.timeMarkers);
+        this.customGameRules.restore(settings.customGameRules);
     }
 }
 
@@ -56,6 +65,17 @@ const timeMarkerOf = (value: unknown): LevelTimeMarker | undefined => {
     if (!isRecord(value) || typeof value.name !== 'string' || typeof value.time !== 'number') return undefined;
     const period = typeof value.period === 'number' ? value.period : undefined;
     return { name: value.name, time: value.time, ...(period === undefined ? {} : { period }) };
+};
+
+const customGameRulesOf = (value: unknown): Record<string, SavedCustomGameRule> | undefined => {
+    if (!isRecord(value)) return undefined;
+    const out: Record<string, SavedCustomGameRule> = Object.create(null);
+    for (const [name, entry] of Object.entries(value)) {
+        if (name.length < 1) continue;
+        const rule = savedCustomGameRuleOf(entry);
+        if (rule !== undefined) out[name] = rule;
+    }
+    return out;
 };
 
 /**
@@ -72,6 +92,7 @@ export const savedScriptSettingsOf = (value: unknown): SavedScriptSettings | und
                 : DEFAULTS.playerWaypoints,
         timeMarkers: Array.isArray(value.timeMarkers)
             ? value.timeMarkers.flatMap((entry) => timeMarkerOf(entry) ?? [])
-            : []
+            : [],
+        ...(value.customGameRules === undefined ? {} : { customGameRules: customGameRulesOf(value.customGameRules) })
     };
 };

@@ -68,7 +68,8 @@ import {
     placeholdersModuleSource,
     PLAYER_HOST_FUNCTIONS,
     PLAYER_STORE_HOST_FUNCTIONS,
-    SERVER_LIST_HOST_FUNCTIONS
+    SERVER_LIST_HOST_FUNCTIONS,
+    CUSTOM_GAME_RULE_HOST_FUNCTIONS
 } from './jsprismarineServer';
 import type { JsprismarineServerMembers, ScriptPermissionsChange } from './jsprismarineMembers';
 import {
@@ -1356,7 +1357,8 @@ export class WorldScripts {
                 },
                 ...this.playerFunctions(members, playerOf),
                 ...this.playerStoreFunctions(loaded, members, playerOf),
-                ...this.textFunctions(playerOf)
+                ...this.textFunctions(playerOf),
+                ...this.customGameRuleFunctions(members)
             };
         const permissions = members.permissions;
         const configFunctions: readonly string[] = JSPRISMARINE_CONFIG_FUNCTIONS;
@@ -1373,6 +1375,8 @@ export class WorldScripts {
                 continue;
             // And `serverList` without a status to change.
             if (this.serverList === undefined && (SERVER_LIST_HOST_FUNCTIONS as readonly string[]).includes(name))
+                continue;
+            if (members.customGameRules === undefined && (CUSTOM_GAME_RULE_HOST_FUNCTIONS as readonly string[]).includes(name))
                 continue;
             const access = JSPRISMARINE_HOST_ACCESS[name];
             const run = functions[name];
@@ -1743,6 +1747,60 @@ export class WorldScripts {
                 loaded.permissionsChange = engine.duplicate(dispatch);
                 return undefined;
             }
+        };
+    }
+
+    /** The host functions behind `gameRules` of `@jsprismarine/server`. */
+    private customGameRuleFunctions(
+        members: JsprismarineServerMembers
+    ): Record<(typeof CUSTOM_GAME_RULE_HOST_FUNCTIONS)[number], (...args: ScriptValue[]) => ScriptValue> {
+        const rules = () => {
+            if (members.customGameRules === undefined)
+                throw new ScriptHostErrors.JspMemberUnavailable({ member: 'gameRules' });
+            return members.customGameRules;
+        };
+        const nameOf = (value: ScriptValue, member: string): string => {
+            if (typeof value !== 'string' || value.length < 1)
+                throw new ScriptHostErrors.JspModuleArgument({ member, expected: 'a non-empty string', argument: 'name' });
+            return value;
+        };
+        const boolOf = (value: ScriptValue, member: string, argument: string): boolean => {
+            if (typeof value !== 'boolean')
+                throw new ScriptHostErrors.JspModuleArgument({ member, expected: 'a boolean', argument });
+            return value;
+        };
+        const intOf = (value: ScriptValue, member: string, argument: string): number => {
+            if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isInteger(value))
+                throw new ScriptHostErrors.JspModuleArgument({ member, expected: 'an integer', argument });
+            return value;
+        };
+        const optionalInt = (value: ScriptValue, member: string, argument: string): number | undefined =>
+            value === undefined ? undefined : intOf(value, member, argument);
+        return {
+            registerBooleanGameRule: (name, defaultValue) => {
+                rules().registerBoolean(nameOf(name, 'gameRules.registerBoolean'), boolOf(defaultValue, 'gameRules.registerBoolean', 'defaultValue'));
+                return undefined;
+            },
+            registerIntegerGameRule: (name, defaultValue, min, max) => {
+                const member = 'gameRules.registerInteger';
+                rules().registerInteger(
+                    nameOf(name, member),
+                    intOf(defaultValue, member, 'defaultValue'),
+                    optionalInt(min, member, 'options.min'),
+                    optionalInt(max, member, 'options.max')
+                );
+                return undefined;
+            },
+            getCustomGameRule: (name) => rules().get(nameOf(name, 'gameRules.get')),
+            setCustomGameRule: (name, value) => {
+                const member = 'gameRules.set';
+                const ruleName = nameOf(name, member);
+                if (typeof value !== 'boolean' && (typeof value !== 'number' || !Number.isFinite(value)))
+                    throw new ScriptHostErrors.JspModuleArgument({ member, expected: 'a boolean or a finite number', argument: 'value' });
+                rules().set(ruleName, value);
+                return undefined;
+            },
+            isCustomGameRuleRegistered: (name) => rules().isRegistered(nameOf(name, 'gameRules.isRegistered'))
         };
     }
 

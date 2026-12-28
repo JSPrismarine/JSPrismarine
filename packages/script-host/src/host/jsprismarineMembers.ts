@@ -189,6 +189,20 @@ export interface ScriptPlayerStoreMembers {
 }
 
 /**
+ * The custom gamerules the scripts of a level register and read, per world. Each level keeps its
+ * own values. A rule must be registered before it is read or written.
+ */
+export interface ScriptCustomGameRuleMembers {
+    registerBoolean(name: string, defaultValue: boolean): void;
+    registerInteger(name: string, defaultValue: number, min: number | undefined, max: number | undefined): void;
+    /** The rule's current value. @throws When the rule is not registered. */
+    get(name: string): boolean | number;
+    /** Sets the rule's value. @throws When the rule is not registered or the value is not valid. */
+    set(name: string, value: boolean | number): void;
+    isRegistered(name: string): boolean;
+}
+
+/**
  * What `@jsprismarine/server`'s members that reach the running server read and show. Players are
  * named by their entity ids, as `ScriptWorld.players` lists them. Boss bars are named by an id
  * the runtime gives each bar, which no other bar of the runtime has, a reload included.
@@ -204,6 +218,8 @@ export interface JsprismarineServerMembers {
     readonly playerStore?: ScriptPlayerStoreMembers;
     /** What a server list shows. Without it the module leaves `serverList` out. */
     readonly serverList?: ScriptServerListMembers;
+    /** Custom gamerules for the level this runtime runs in. */
+    readonly customGameRules?: ScriptCustomGameRuleMembers;
     /** How fast the server ticks right now. */
     performance(): ScriptPerformance;
     /** A player's round trip time in milliseconds, or undefined while there is no sample. */
