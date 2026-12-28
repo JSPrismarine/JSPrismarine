@@ -1429,6 +1429,9 @@ export class BedrockPresenter implements SessionPresenter {
      */
     public async sendText(text: TextComponent): Promise<void> {
         const raw = toRawMessage(text);
+        // An empty text names nothing to show: sending it would put an empty message on a
+        // TextPacket, which the client rejects as malformed.
+        if (raw.rawtext.length === 0) return;
         const line = raw.rawtext.every((part) => 'text' in part);
         await this.sendMessage({
             message: line ? toBedrockText(text) : JSON.stringify(raw),
