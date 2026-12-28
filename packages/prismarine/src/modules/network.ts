@@ -798,7 +798,8 @@ export class ServerNetworking implements Networking {
                 ),
             // Started at the first failure, so it has usually answered by the player's next try.
             onUnreached: () => void lookedUp?.(),
-            logger
+            logger,
+            logNonBedrock: config.getLogNonBedrockSignaling()
         });
         listening.push(
             this.signaling.listen(port, address).then(

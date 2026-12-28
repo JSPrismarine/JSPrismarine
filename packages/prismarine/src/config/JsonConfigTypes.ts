@@ -259,6 +259,9 @@ export interface ConfigFile {
     'enable-lan-visibility'?: boolean;
     /** Whether Bedrock Editor clients may connect. Editor sessions are still limited to operators. */
     'enable-editor'?: boolean;
+    /** Whether to log NetherNet signaling requests that are not from Bedrock clients - web crawlers,
+     * browsers opening TLS, and the like - which are answered but otherwise ignored. @asType boolean */
+    'log-non-bedrock-signaling'?: boolean;
     /** The zlib level for outgoing batches. @asType integer @minimum -1 @maximum 9 */
     'packet-compression-level'?: number;
     /** The batch compression algorithm advertised in `NetworkSettings`. */
@@ -411,6 +414,7 @@ export const CONFIG_KEY_ORDER = [
     'enable-server-public-ip-lookup',
     'enable-lan-visibility',
     'enable-editor',
+    'log-non-bedrock-signaling',
     'packet-compression-level',
     'packet-compression-algorithm',
     'packet-compression-threshold',
