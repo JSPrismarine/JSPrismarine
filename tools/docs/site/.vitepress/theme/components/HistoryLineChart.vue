@@ -2,9 +2,10 @@
 import { computed } from 'vue';
 
 /**
- * One panel of the benchmark history: a line per server across the runs, on a time axis the
- * page's panels share. Lines and grid are an SVG stretched over the plot; the marks, labels and
- * rules are HTML placed by percentage, so they keep their size at any width.
+ * A line chart for history over time: one or more series across runs, on a shared time axis.
+ * Lines and grid are an SVG stretched over the plot; marks, labels and rules are HTML placed by
+ * percentage so they keep their size at any width. Based on the benchmark history chart and shared
+ * by the benchmark and parity pages.
  */
 
 /** A point on a line, already worded for its tooltip. */
@@ -24,29 +25,72 @@ export interface ChartLine {
     readonly segments: readonly (readonly ChartPoint[])[];
 }
 
-/** A vertical rule at a run, such as a change of the runner's CPU. */
+/** A vertical rule at a run, such as a change of the runner's CPU or a test-count change. */
 export interface ChartRule {
     readonly time: number;
     readonly label: string;
     readonly tip: string;
 }
 
-const props = defineProps<{
-    readonly lines: readonly ChartLine[];
-    /** `log` draws ratios around 1× so a halving and a doubling are the same distance. */
-    readonly scale: 'linear' | 'log';
-    readonly domain: readonly [number, number];
-    readonly rules: readonly ChartRule[];
-    /** A server drawn flat at 1×, the one a ratio panel divides by. */
-    readonly reference?: { readonly server: string; readonly label: string } | null;
-    readonly format: (value: number) => string;
-    readonly label: string;
-}>();
+const props = withDefaults(
+    defineProps<{
+        readonly lines: readonly ChartLine[];
+        /** `log` draws ratios around 1× so a halving and a doubling are the same distance. */
+        readonly scale?: 'linear' | 'log';
+        readonly domain: readonly [number, number];
+        readonly rules?: readonly ChartRule[];
+        /** A server drawn flat at 1×, the one a ratio panel divides by. */
+        readonly reference?: { readonly server: string; readonly label: string } | null;
+        readonly format: (value: number) => string;
+        readonly label: string;
+        /** Show a mark for every point, not only the latest point of each segment. */
+        readonly showAllPoints?: boolean;
+        /** Fixed y range; when omitted it is worked out from the values. */
+        readonly yRange?: readonly [number, number] | null;
+        /** Fixed y tick values; when omitted they are worked out from the range. */
+        readonly yTicks?: readonly number[] | null;
+        /** Formats a y-axis tick. Defaults to the chart's own tick format. */
+        readonly formatTick?: ((value: number) => string) | null;
+        /** Formats a date label under the plot. */
+        readonly formatDate?: ((time: number) => string) | null;
+    }>(),
+    {
+        scale: 'linear',
+        rules: () => [],
+        reference: null,
+        showAllPoints: false,
+        yRange: null,
+        yTicks: null,
+        formatTick: null,
+        formatDate: null
+    }
+);
 
 const values = computed(() => props.lines.flatMap((line) => line.segments.flat().map((point) => point.value)));
 
 /** The y range, and the values to draw grid lines at. */
 const axis = computed(() => {
+    const at = (value: number) => (props.scale === 'log' ? Math.log2(value) : value);
+
+    if (props.yRange !== null || props.yTicks !== null) {
+        const ticks = props.yTicks !== null ? [...props.yTicks] : null;
+        const low = props.yRange?.[0] ?? Math.min(...(ticks ?? values.value), 0);
+        const high = props.yRange?.[1] ?? Math.max(...(ticks ?? values.value), 1);
+        const resolvedTicks =
+            ticks ??
+            (() => {
+                const span = high - low || 1;
+                const rough = span / 4;
+                const magnitude = 10 ** Math.floor(Math.log10(rough));
+                const step = [1, 2, 5, 10].map((factor) => factor * magnitude).find((candidate) => candidate >= rough)!;
+                const start = Math.ceil(low / step) * step;
+                const out: number[] = [];
+                for (let tick = start; tick <= high + step / 2; tick += step) out.push(tick);
+                return out;
+            })();
+        return { low, high, ticks: resolvedTicks, at };
+    }
+
     if (props.scale === 'log') {
         const logs = values.value.filter((value) => value > 0).map(Math.log2);
         // At least ½× to 2×, so a flat line near 1× does not fill the panel with noise.
@@ -61,7 +105,7 @@ const axis = computed(() => {
         for (let power = Math.ceil(low); power <= Math.floor(high); power++) {
             if (power % step === 0) ticks.push(2 ** power);
         }
-        return { low, high, ticks, at: (value: number) => Math.log2(value) };
+        return { low, high, ticks, at };
     }
     const max = Math.max(0, ...values.value);
     // A step of 1, 2 or 5 times a power of ten, giving three or four grid lines.
@@ -71,11 +115,14 @@ const axis = computed(() => {
     const high = Math.ceil((max * 1.05) / step) * step || step;
     const ticks: number[] = [];
     for (let tick = 0; tick <= high + step / 2; tick += step) ticks.push(tick);
-    return { low: 0, high, ticks, at: (value: number) => value };
+    return { low: 0, high, ticks, at };
 });
 
 /** Percent from the bottom of the plot. */
-const y = (value: number) => (100 * (axis.value.at(value) - axis.value.low)) / (axis.value.high - axis.value.low);
+const y = (value: number) => {
+    const span = axis.value.high - axis.value.low;
+    return span === 0 ? 50 : (100 * (axis.value.at(value) - axis.value.low)) / span;
+};
 /** Percent from the left of the plot; a single run sits in the middle. */
 const x = (time: number) => {
     const [start, end] = props.domain;
@@ -96,8 +143,10 @@ const rulesInDomain = computed(() =>
         .map((rule) => ({ ...rule, at: x(rule.time) }))
 );
 
-const tick = (value: number) =>
-    props.scale === 'log' ? `${value < 1 ? `1/${1 / value}` : value}×` : props.format(value);
+const tick = (value: number) => {
+    if (props.formatTick !== null) return props.formatTick(value);
+    return props.scale === 'log' ? `${value < 1 ? `1/${1 / value}` : value}×` : props.format(value);
+};
 
 /** The last point a line drew, whose mark shows the current value rather than every run. */
 const lastPoint = (line: ChartLine) => line.segments.at(-1)?.at(-1) ?? null;
@@ -109,6 +158,7 @@ const latestLabel = (line: ChartLine) => {
 
 const DAY_MS = 86_400_000;
 const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10);
+const formatDate = (time: number) => (props.formatDate === null ? isoDay(time) : props.formatDate(time));
 
 /**
  * Date labels under the plot, about one a week and at most seven, so a month of runs reads its
@@ -117,24 +167,27 @@ const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10);
  */
 const dateTicks = computed(() => {
     const [start, end] = props.domain;
-    if (end <= start) return [{ at: 50, label: isoDay(start) }];
+    if (end <= start) return [{ at: 50, label: formatDate(start) }];
     const intervals = Math.min(6, Math.max(1, Math.round((end - start) / (7 * DAY_MS))));
     const ticks = Array.from({ length: intervals + 1 }, (_, index) => {
         const time = start + ((end - start) * index) / intervals;
-        return { at: x(time), label: isoDay(time) };
+        return { at: x(time), label: formatDate(time) };
     });
     // A span inside one UTC day has one date to show: either endpoint would carry it, so it
     // sits centered instead of repeating at both ends.
-    if (ticks.every((tick) => tick.label === ticks[0]!.label)) return [{ at: 50, label: ticks[0]!.label }];
+    if (ticks.every((tickLabel) => tickLabel.label === ticks[0]!.label)) return [{ at: 50, label: ticks[0]!.label }];
     return ticks.filter(
-        (tick, index) =>
+        (tickLabel, index) =>
             index === 0 ||
             index === ticks.length - 1 ||
-            (tick.label !== ticks[index - 1]!.label && tick.label !== ticks[index + 1]!.label)
+            (tickLabel.label !== ticks[index - 1]!.label && tickLabel.label !== ticks[index + 1]!.label)
     );
 });
 const polyline = (segment: readonly ChartPoint[]) =>
     segment.map((point) => `${x(point.time)},${100 - y(point.value)}`).join(' ');
+
+const showPoint = (line: ChartLine, segment: readonly ChartPoint[], point: ChartPoint) =>
+    props.showAllPoints || point === lastPoint(line) || segment.length === 1;
 </script>
 
 <template>
@@ -161,10 +214,12 @@ const polyline = (segment: readonly ChartPoint[]) =>
             <div class="hist-area">
                 <span
                     v-for="rule in rulesInDomain"
-                    :key="rule.time"
+                    :key="`${rule.time}-${rule.label}`"
                     class="hist-rule"
+                    tabindex="0"
                     :style="{ left: `${rule.at}%`, '--tip-x': rule.at }"
                     :data-tip="rule.tip"
+                    :aria-label="rule.tip"
                 ></span>
                 <span
                     v-if="reference"
@@ -183,22 +238,20 @@ const polyline = (segment: readonly ChartPoint[]) =>
                     </template>
                 </svg>
                 <template v-for="line in lines" :key="line.key">
-                    <template v-for="segment in line.segments">
+                    <template v-for="(segment, segmentIndex) in line.segments" :key="segmentIndex">
                         <span
                             v-for="point in segment"
                             :key="point.time"
                             class="hist-hit"
+                            tabindex="0"
                             :style="{
                                 left: `${x(point.time)}%`,
                                 bottom: `${y(point.value)}%`,
                                 '--tip-x': x(point.time)
                             }"
                             :data-tip="point.tip"
-                            ><i
-                                v-if="point === lastPoint(line) || segment.length === 1"
-                                class="hist-point"
-                                :class="`is-${line.server}`"
-                            ></i
+                            :aria-label="point.tip"
+                            ><i v-if="showPoint(line, segment, point)" class="hist-point" :class="`is-${line.server}`"></i
                         ></span>
                     </template>
                 </template>
@@ -206,15 +259,15 @@ const polyline = (segment: readonly ChartPoint[]) =>
         </div>
         <div class="hist-dates" aria-hidden="true">
             <span
-                v-for="(tick, index) in dateTicks"
-                :key="`${tick.label}-${index}`"
-                :style="{ left: `${tick.at}%` }"
+                v-for="(tickLabel, index) in dateTicks"
+                :key="`${tickLabel.label}-${index}`"
+                :style="{ left: `${tickLabel.at}%` }"
                 :class="{
                     'is-first': index === 0 && dateTicks.length > 1,
                     'is-last': index === dateTicks.length - 1 && index > 0,
                     'is-mid': index > 0 && index < dateTicks.length - 1
                 }"
-                ><time :datetime="tick.label">{{ tick.label }}</time></span
+                ><time :datetime="tickLabel.label">{{ tickLabel.label }}</time></span
             >
         </div>
     </figure>
@@ -251,7 +304,7 @@ const polyline = (segment: readonly ChartPoint[]) =>
 .hist-key i {
     width: 18px;
     height: 0;
-    border-top: 2.5px solid var(--bench-color);
+    border-top: 2.5px solid var(--bench-color, var(--jsp-accent));
 }
 
 .hist-key .is-dashed i,
@@ -318,7 +371,7 @@ const polyline = (segment: readonly ChartPoint[]) =>
 
 polyline {
     fill: none;
-    stroke: var(--bench-color);
+    stroke: var(--bench-color, var(--jsp-accent));
     stroke-width: 2px;
     stroke-linejoin: round;
     stroke-linecap: round;
@@ -331,7 +384,8 @@ polyline.is-dashed {
 
 /* JSPrismarine is the series the page is about, so its line carries the extra weight. */
 polyline.is-jsprismarine-nethernet,
-polyline.is-jsprismarine-raknet {
+polyline.is-jsprismarine-raknet,
+polyline.is-parity {
     stroke-width: 2.5px;
 }
 
@@ -340,7 +394,7 @@ polyline.is-jsprismarine-raknet {
     right: 0;
     left: 0;
     height: 0;
-    border-top: 2px dashed var(--bench-color);
+    border-top: 2px dashed var(--bench-color, var(--jsp-accent));
 }
 
 /* A change of runner CPU: the spot color for what needs a look but has not failed. The rule is
@@ -435,31 +489,40 @@ polyline.is-jsprismarine-raknet {
     margin: 0 0 -12px -12px;
 }
 
-/* Only the latest point of each line is drawn, plus any point alone in its segment (a one-point
-   segment draws no line, so its mark is the measurement). The runs behind them stay readable as
-   the line alone, and their hover targets still name each one. */
+.hist-hit:focus-visible {
+    outline: none;
+}
+
+/* Only the latest point of each line is drawn by default, plus any point alone in its segment (a
+   one-point segment draws no line, so its mark is the measurement). The runs behind them stay
+   readable as the line alone, and their hover targets still name each one. */
 .hist-point {
     width: 12px;
     height: 12px;
-    background: var(--bench-color);
+    background: var(--bench-color, var(--jsp-accent));
     outline: 1.5px solid var(--jsp-deep);
 }
 
 .hist-point.is-jsprismarine-nethernet,
-.hist-point.is-jsprismarine-raknet {
+.hist-point.is-jsprismarine-raknet,
+.hist-point.is-parity {
     border-radius: 50%;
 }
 
 .hist-point.is-jsprismarine-raknet {
-    background: var(--jsp-deep);
-    box-shadow: inset 0 0 0 2.5px var(--bench-color);
+    background: var(--hist-plot-bg, var(--jsp-deep));
+    box-shadow: inset 0 0 0 2.5px var(--bench-color, var(--jsp-accent));
 }
 
 .hist-point.is-bds {
     transform: rotate(45deg) scale(0.85);
 }
 
-/* The hover layer: each mark and rule names its run, its commit and its value. The tooltip
+.is-parity {
+    --bench-color: var(--jsp-accent);
+}
+
+/* The hover/focus layer: each mark and rule names its run, its commit and its value. The tooltip
    slides along its mark by the mark's position across the plot, left edge on the mark at the
    start and right edge on it at the end, so it never reaches past the chart. */
 .hist-hit::after,
@@ -488,7 +551,9 @@ polyline.is-jsprismarine-raknet {
 }
 
 .hist-hit:hover::after,
-.hist-rule:hover::after {
+.hist-hit:focus-visible::after,
+.hist-rule:hover::after,
+.hist-rule:focus-visible::after {
     display: block;
 }
 </style>

@@ -10,7 +10,7 @@ import type { CellSummary, MetricId, MetricKind, MetricSummary } from '../../../
 import { SERVER_IDS, jspBuild, jspBuildLabel, namedBuild } from '../../../../server-benchmark/src/results.mts';
 import { BASELINE, METRICS, baselinesOf } from '../../../../server-benchmark/src/summary.mts';
 import type { BenchmarkPageData } from '../../benchmarks.data.mts';
-import BenchmarkHistoryChart from './BenchmarkHistoryChart.vue';
+import HistoryLineChart from './components/HistoryLineChart.vue';
 import { EVEN_WITHIN, compareMedians } from './benchmarkCompare.ts';
 import { timeAgo } from './relativeTime.ts';
 import {
@@ -26,7 +26,7 @@ import {
 import BrandButton from './components/BrandButton.vue';
 import HeadingAnchor from './components/HeadingAnchor.vue';
 import type { GroupId } from './benchmarkCopy.ts';
-import type { ChartLine, ChartRule } from './BenchmarkHistoryChart.vue';
+import type { ChartLine, ChartRule } from './components/HistoryLineChart.vue';
 
 /**
  * The server benchmark page. Every figure comes from the results files through
@@ -1172,7 +1172,7 @@ const ratioCaption = (metric: MetricId) =>
                     <p v-if="historyRows.length" class="hist-full">Full history below.</p>
                     <div v-if="panels(historyChart).length" class="hist-panels">
                         <div v-for="panel in panels(historyChart)" :key="panel.key" class="hist-panel">
-                            <BenchmarkHistoryChart
+                            <HistoryLineChart
                                 :lines="panel.lines"
                                 :scale="historyChart.view === 'ratio' ? 'log' : 'linear'"
                                 :domain="chartDomain(historyChart)"

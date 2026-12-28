@@ -14,6 +14,7 @@ import BoardingPass from './components/BoardingPass.vue';
 import BrandButton from './components/BrandButton.vue';
 import CopyButton from './components/CopyButton.vue';
 import DemoServer from './components/DemoServer.vue';
+import HistoryLineChart from './components/HistoryLineChart.vue';
 import HeadingAnchor from './components/HeadingAnchor.vue';
 import LatestRelease from './components/LatestRelease.vue';
 import PackageDirectory from './components/PackageDirectory.vue';
@@ -51,6 +52,7 @@ const brandComponents = {
     LatestRelease,
     PackageDirectory,
     ParityBars,
+    HistoryLineChart,
     PassingLand,
     PrismMark,
     ReleaseLine,
