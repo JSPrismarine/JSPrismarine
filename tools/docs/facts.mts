@@ -53,6 +53,7 @@ import {
 } from '../../addons/motd/src/motd.ts';
 import { MSPT_LEVELS, PING_LEVELS, TICK_BUDGET_MS, TPS_LEVELS } from '../../addons/tps-bar/src/bar.ts';
 import { DEFAULT_SHOW_TPS_BAR } from '../../addons/tps-bar/src/config.ts';
+import { INVENTORY_LOCK_ACTIONS, INVENTORY_LOCK_DEFAULT, INVENTORY_LOCK_RULE } from '../../addons/inventory-lock/src/constants.ts';
 import { RAM_BAR_LEVELS, RAM_TEXT_LEVELS } from '../../addons/tps-bar/src/ram.ts';
 import {
     ADDON_INDEX_FILE,
@@ -1768,6 +1769,17 @@ function multiverseFacts() {
     };
 }
 
+/** The inventory lock addon's command and gamerule, read from the module that defines them. */
+function inventoryLockFacts() {
+    return {
+        'addons.inventory-lock.commands.lock': inlineCode(`/jsp:invlock ${INVENTORY_LOCK_ACTIONS[0]}`),
+        'addons.inventory-lock.commands.unlock': inlineCode(`/jsp:invlock ${INVENTORY_LOCK_ACTIONS[1]}`),
+        'addons.inventory-lock.commands.status': inlineCode(`/jsp:invlock ${INVENTORY_LOCK_ACTIONS[2]}`),
+        'addons.inventory-lock.rule': inlineCode(INVENTORY_LOCK_RULE),
+        'addons.inventory-lock.default': inlineCode(String(INVENTORY_LOCK_DEFAULT))
+    };
+}
+
 /** The hub's commands, defaults and service, read from the modules that decide them. */
 function hubFacts() {
     return {
@@ -1954,6 +1966,7 @@ export async function loadFacts(): Promise<Facts> {
             ...tabListFacts(),
             ...motdFacts(),
             ...multiverseFacts(),
+            ...inventoryLockFacts(),
             ...hubFacts(),
             ...leveldbFacts(),
             ...tickBudgetFacts(),

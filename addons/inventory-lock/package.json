@@ -1,0 +1,18 @@
+{
+    "name": "@jsprismarine/addon-inventory-lock",
+    "private": true,
+    "license": "(MIT OR MPL-2.0)",
+    "description": "The inventory-lock addon's scripts, built from TypeScript",
+    "type": "module",
+    "scripts": {
+        "build": "tsc-ts -p tsconfig.json",
+        "clean": "rimraf scripts",
+        "typecheck": "tsc-ts --noEmit -p tsconfig.json"
+    },
+    "devDependencies": {
+        "@jsprismarine/script-types": "workspace:*",
+        "@minecraft/server": "2.12.0",
+        "rimraf": "6.1.6",
+        "tsc-ts": "0.2.0"
+    }
+}
