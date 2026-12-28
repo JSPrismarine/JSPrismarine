@@ -237,7 +237,7 @@ const showPoint = (line: ChartLine, segment: readonly ChartPoint[], point: Chart
                         />
                     </template>
                 </svg>
-                <template v-for="line in lines" :key="line.key">
+                <template v-for="(line, lineIndex) in lines" :key="line.key">
                     <template v-for="(segment, segmentIndex) in line.segments" :key="segmentIndex">
                         <span
                             v-for="point in segment"
@@ -245,9 +245,9 @@ const showPoint = (line: ChartLine, segment: readonly ChartPoint[], point: Chart
                             class="hist-hit"
                             tabindex="0"
                             :style="{
-                                left: `${x(point.time)}%`,
+                                left: `${x(point.time) + lineIndex * 3}%`,
                                 bottom: `${y(point.value)}%`,
-                                '--tip-x': x(point.time)
+                                '--tip-x': x(point.time) + lineIndex * 3
                             }"
                             :data-tip="point.tip"
                             :aria-label="point.tip"
@@ -389,7 +389,8 @@ polyline.is-dashed {
 /* JSPrismarine is the series the page is about, so its line carries the extra weight. */
 polyline.is-jsprismarine-nethernet,
 polyline.is-jsprismarine-raknet,
-polyline.is-parity {
+polyline.is-parity,
+polyline.is-systems {
     stroke-width: 2.5px;
 }
 
@@ -509,7 +510,8 @@ polyline.is-parity {
 
 .hist-point.is-jsprismarine-nethernet,
 .hist-point.is-jsprismarine-raknet,
-.hist-point.is-parity {
+.hist-point.is-parity,
+.hist-point.is-systems {
     border-radius: 50%;
 }
 
@@ -524,6 +526,10 @@ polyline.is-parity {
 
 .is-parity {
     --bench-color: var(--jsp-accent);
+}
+
+.is-systems {
+    --bench-color: var(--jsp-mint);
 }
 
 /* The hover/focus layer: each mark and rule names its run, its commit and its value. The tooltip

@@ -337,9 +337,9 @@ const copyUrl = async (): Promise<void> => {
             Parity over time <HeadingAnchor id="parity-over-time" title="Parity over time" />
         </h2>
         <p class="tracker-graph-intro">
-            Overall pass rate across staged snapshots. Each point is one tracker build; a signal rule marks where tests
-            were added or removed, and the tooltip lists the passing and tracked counts so a changed test count reads as
-            one, not a regression.
+            Overall pass rate and gameplay systems across staged snapshots. Each point is one tracker build; a signal
+            rule marks where tests were added or removed, and the tooltip lists the passing and tracked counts so a
+            changed test count reads as one, not a regression.
         </p>
         <ParityHistoryGraph :entries="props.snapshot?.history ?? []" />
 
