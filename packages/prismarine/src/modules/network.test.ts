@@ -116,7 +116,8 @@ describe('modules/network', () => {
                     getMotd: () => 'test server',
                     getEnableRakNet: () => false,
                     getEnableNetherNet: () => false,
-                    getJavaEnabled: () => false
+                    getJavaEnabled: () => false,
+                    getLogNonBedrockSignaling: () => false
                 })
         });
         const networking = new ServerNetworking(server);
@@ -151,7 +152,8 @@ describe('modules/network', () => {
                     getServerUdpPorts: () => '',
                     getServerPublicIp: () => publicIp,
                     getEnableServerPublicIpLookup: () => lookup,
-                    getLevelName: () => 'world'
+                    getLevelName: () => 'world',
+                    getLogNonBedrockSignaling: () => false
                 }),
             getLogger: () =>
                 stub<Logger>({ debug: () => {}, info: () => {}, verbose: () => {}, warn, error: () => {} }),
@@ -238,7 +240,8 @@ describe('modules/network', () => {
                     getEnableNetherNet: () => true,
                     getJavaEnabled: () => false,
                     getServerUdpPorts: () => 'ports',
-                    getServerPublicIp: () => ''
+                    getServerPublicIp: () => '',
+                    getLogNonBedrockSignaling: () => false
                 }),
             getLogger: () => stub<Logger>({ info: () => {}, verbose: () => {}, warn: () => {}, error: () => {} })
         });
@@ -606,7 +609,8 @@ describe('modules/network', () => {
                     getJavaEnabled: () => java,
                     getJavaPort: () => 0,
                     getServerPublicIp: () => publicIp,
-                    getUseRakNetWorker: () => false
+                    getUseRakNetWorker: () => false,
+                    getLogNonBedrockSignaling: () => false
                 }),
             getPlugins: () => addonPlugins(addons),
             getAllowList: () => stub<AllowList>({ isEnabled: () => allowList }),
@@ -832,7 +836,8 @@ describe('modules/network', () => {
                     getEnableRakNet: () => true,
                     getEnableNetherNet: () => false,
                     getJavaEnabled: () => false,
-                    getUseRakNetWorker: () => false
+                    getUseRakNetWorker: () => false,
+                    getLogNonBedrockSignaling: () => false
                 }),
             getLogger: () =>
                 stub<Logger>({
@@ -900,7 +905,8 @@ describe('modules/network', () => {
                     getServerUdpPorts: () => udpPorts,
                     getServerPublicIp: () => '',
                     getEnableServerPublicIpLookup: () => false,
-                    getLevelName: () => 'world'
+                    getLevelName: () => 'world',
+                    getLogNonBedrockSignaling: () => false
                 }),
             getPlugins: () => addonPlugins([]),
             getAllowList: () => stub<AllowList>({ isEnabled: () => false }),
