@@ -137,6 +137,8 @@ const FLUID_LIFT = Math.fround(0.0005);
  * How far the current carries a floating stack each tick, in blocks a tick, once water or lava
  * has a downhill direction to flow in. Java's `Entity.updateFluidInteraction` pushes the stack
  * along that current; drag then slows it as usual.
+ *
+ * @javaSee Entity.updateFluidInteraction
  */
 const FLUID_CURRENT = Math.fround(0.05);
 
