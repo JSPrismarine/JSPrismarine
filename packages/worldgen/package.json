@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/worldgen",
-    "version": "0.30.2",
+    "version": "0.30.3",
     "description": "Java Edition terrain generation: randoms, noise, density functions, aquifers and chunk sampling",
     "sideEffects": false,
     "publishConfig": {

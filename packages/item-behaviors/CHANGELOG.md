@@ -1,5 +1,20 @@
 # @jsprismarine/item-behaviors
 
+## 0.30.3
+
+### Patch Changes
+
+- [#4439](https://github.com/JSPrismarine/JSPrismarine/pull/4439) [`fcb3f9b`](https://github.com/JSPrismarine/JSPrismarine/commit/fcb3f9b83807c234db896ae21eb8e1f28c64c5c6) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4444](https://github.com/JSPrismarine/JSPrismarine/pull/4444) [`3551fdb`](https://github.com/JSPrismarine/JSPrismarine/commit/3551fdb1c4ca2723fc2579c9e6e6dbb2335c603f) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4440](https://github.com/JSPrismarine/JSPrismarine/pull/4440) [`ad51d90`](https://github.com/JSPrismarine/JSPrismarine/commit/ad51d902e53eb85017e4ab15bc08aff631935076) Thanks [@filiphsps](https://github.com/filiphsps)! - Bundles now empty one item a tick while held in the air (`BundleItem.onUseTick`). The bundle's
+  `minecraft:bundle_contents` are depleted newest-first, respecting creative mode (which keeps the
+  bundle full). The bundle still opens its screen on the first use click.
+- Updated dependencies [[`fcb3f9b`](https://github.com/JSPrismarine/JSPrismarine/commit/fcb3f9b83807c234db896ae21eb8e1f28c64c5c6), [`3551fdb`](https://github.com/JSPrismarine/JSPrismarine/commit/3551fdb1c4ca2723fc2579c9e6e6dbb2335c603f), [`e3d7583`](https://github.com/JSPrismarine/JSPrismarine/commit/e3d7583addcf7721f2899446f0c75fdad71a9f47)]:
+  - @jsprismarine/content@0.30.3
+  - @jsprismarine/items@0.30.3
+
 ## 0.30.2
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @jsprismarine/parity
 
+## 0.30.3
+
+### Patch Changes
+
+- [#4453](https://github.com/JSPrismarine/JSPrismarine/pull/4453) [`3648ce7`](https://github.com/JSPrismarine/JSPrismarine/commit/3648ce7356f83179e03d074d161189629e9bd95c) Thanks [@filiphsps](https://github.com/filiphsps)! - Maps mark banners when used on them. A filled map used on a placed banner adds a marker of the banner's base color and optional name at the banner's position, and using the map on the same banner again removes the mark, matching Java's `MapItem.useOn` and `MapItemSavedData.toggleBanner`. The toggle runs server-side in the item use-on-block flow and the mark is saved on the map, so clients see it. The `map-marks-banners` parity rows now pass, closing https://github.com/JSPrismarine/JSPrismarine/issues/4014.
+
+- [#4442](https://github.com/JSPrismarine/JSPrismarine/pull/4442) [`8d435be`](https://github.com/JSPrismarine/JSPrismarine/commit/8d435be0c9a74d16d589138034941aaac0a7e7cb) Thanks [@filiphsps](https://github.com/filiphsps)! - Spears now fight as spears rather than plain melee weapons. A player's attack with a piercing weapon stabs along their look: it reaches as far as the weapon's `minecraft:attack_range` says, jabs every entity the stab crosses, deals the weapon's `minecraft:damage_type` once charged past its `minecraft:minimum_attack_charge`, and scales damage with the `minecraft:kinetic_weapon` charge. The `spear-reaches-jabs-and-charges` parity rows now pass, closing https://github.com/JSPrismarine/JSPrismarine/issues/4015.
+- Updated dependencies [[`fcb3f9b`](https://github.com/JSPrismarine/JSPrismarine/commit/fcb3f9b83807c234db896ae21eb8e1f28c64c5c6), [`3551fdb`](https://github.com/JSPrismarine/JSPrismarine/commit/3551fdb1c4ca2723fc2579c9e6e6dbb2335c603f)]:
+  - @jsprismarine/management-protocol@0.30.3
+
 ## 0.30.2
 
 ### Patch Changes

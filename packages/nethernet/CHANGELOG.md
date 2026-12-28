@@ -1,5 +1,22 @@
 # @jsprismarine/nethernet
 
+## 0.30.3
+
+### Patch Changes
+
+- [#4439](https://github.com/JSPrismarine/JSPrismarine/pull/4439) [`fcb3f9b`](https://github.com/JSPrismarine/JSPrismarine/commit/fcb3f9b83807c234db896ae21eb8e1f28c64c5c6) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4444](https://github.com/JSPrismarine/JSPrismarine/pull/4444) [`3551fdb`](https://github.com/JSPrismarine/JSPrismarine/commit/3551fdb1c4ca2723fc2579c9e6e6dbb2335c603f) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4462](https://github.com/JSPrismarine/JSPrismarine/pull/4462) [`b7dd1ee`](https://github.com/JSPrismarine/JSPrismarine/commit/b7dd1ee9eebb45c13e45b0a94e7bb285a0c996bb) Thanks [@filiphsps](https://github.com/filiphsps)! - Stop warning about NetherNet signaling requests that are not from Bedrock clients - web crawlers, browsers opening TLS, and the like - which are answered but otherwise ignored. They no longer produce a WARN log by default.
+  
+  Enable `log-non-bedrock-signaling` in `config.json` to log these discarded requests again. The `HttpSignaling` library option `logNonBedrock` does the same for standalone consumers of `@jsprismarine/nethernet`, defaulting to off.
+- Updated dependencies [[`0aa5698`](https://github.com/JSPrismarine/JSPrismarine/commit/0aa5698a02e5a7658d886e301cf847003198bade), [`fcb3f9b`](https://github.com/JSPrismarine/JSPrismarine/commit/fcb3f9b83807c234db896ae21eb8e1f28c64c5c6), [`3551fdb`](https://github.com/JSPrismarine/JSPrismarine/commit/3551fdb1c4ca2723fc2579c9e6e6dbb2335c603f)]:
+  - @jsprismarine/errors@0.30.3
+  - @jsprismarine/binaryutils@0.30.3
+  - @jsprismarine/logger@0.30.3
+  - @jsprismarine/native-network@0.30.3
+
 ## 0.30.2
 
 ### Patch Changes

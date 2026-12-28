@@ -1,5 +1,11 @@
 # @jsprismarine/docs
 
+## 0.30.3
+
+### Patch Changes
+
+- [#4447](https://github.com/JSPrismarine/JSPrismarine/pull/4447) [`95fb57d`](https://github.com/JSPrismarine/JSPrismarine/commit/95fb57d3dc23d6d9a468298e5e6c60c5e5d95aa4) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency markdown-it to v15.2.2
+
 ## 0.30.2
 
 No changes in this release.

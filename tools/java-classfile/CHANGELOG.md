@@ -1,5 +1,9 @@
 # @jsprismarine/java-classfile
 
+## 0.30.3
+
+No changes in this release.
+
 ## 0.30.2
 
 No changes in this release.
