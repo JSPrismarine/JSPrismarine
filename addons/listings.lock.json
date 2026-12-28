@@ -91,6 +91,68 @@
         },
         {
             "repository": "JSPrismarine/JSPrismarine",
+            "name": "inventory-lock",
+            "entry": {
+                "name": "inventory-lock",
+                "version": "1.0.1",
+                "description": "Locks player inventories with a per-world gamerule.",
+                "minServer": "0.27.0",
+                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/inventory-lock-1.0.1.mcpack",
+                "sha256": "de4d0235435a5fcd8edcfaaa8d768222bb83d244e55bd5a937abecaec7d432b4"
+            },
+            "listing": {
+                "title": "Inventory Lock",
+                "license": "(MIT OR MPL-2.0)",
+                "tags": [],
+                "authors": [],
+                "commands": [
+                    {
+                        "name": "jsp:invlock",
+                        "description": "Locks or unlocks player inventories.",
+                        "permissionLevel": 1,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "jsp:invlock_action",
+                                "type": "Enum",
+                                "optional": false,
+                                "values": [
+                                    "lock",
+                                    "unlock",
+                                    "status"
+                                ]
+                            },
+                            {
+                                "name": "player",
+                                "type": "PlayerSelector",
+                                "optional": true
+                            }
+                        ]
+                    }
+                ],
+                "readme": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/inventory-lock-1.0.1.md",
+                    "sha256": "9acf5b75f604506139fc961d3b3f442a4f51779de98b2f4eecd6bfd49a220ae0"
+                },
+                "screenshots": []
+            },
+            "versions": [
+                {
+                    "version": "1.0.1",
+                    "minServer": "0.27.0",
+                    "sha256": "de4d0235435a5fcd8edcfaaa8d768222bb83d244e55bd5a937abecaec7d432b4",
+                    "published": "2026-12-28"
+                },
+                {
+                    "version": "1.0.0",
+                    "minServer": "0.27.0",
+                    "sha256": "2ff8fda825fd51e523d5a689296831fdb4788b566732392450851ee2bf787b00",
+                    "published": "2026-12-28"
+                }
+            ]
+        },
+        {
+            "repository": "JSPrismarine/JSPrismarine",
             "name": "motd",
             "entry": {
                 "name": "motd",
