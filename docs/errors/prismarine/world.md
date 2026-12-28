@@ -145,6 +145,51 @@ Thrown as `PrismarineWorldErrors.CustomDimensionIdTooLow`, which extends `RangeE
 A custom dimension was given a Bedrock dimension id that belongs to a vanilla dimension. Give
 it an id at or above the first custom id.
 
+## `PRISMARINE_CUSTOM_GAME_RULE_DEFINITION_CONFLICT`
+
+`Custom gamerule '{name}' is already registered with a different definition. Register the rule once with one definition, or use a different name.`
+
+Thrown as `PrismarineWorldErrors.CustomGameRuleDefinitionConflict`, which extends `TypeError`.
+
+A custom gamerule was registered again with a different type, default or bounds. Register the
+rule once with one definition, or use a different name.
+
+## `PRISMARINE_CUSTOM_GAME_RULE_INTEGER_DEFINITION_INVALID`
+
+`Custom gamerule '{name}' has an invalid integer definition. Make sure min and max are integers, min is not greater than max, and default is within the bounds.`
+
+Thrown as `PrismarineWorldErrors.CustomGameRuleIntegerDefinitionInvalid`, which extends `TypeError`.
+
+An integer custom gamerule was registered with invalid bounds or default. Make sure min and
+max are integers, min is not greater than max, and default is within the bounds.
+
+## `PRISMARINE_CUSTOM_GAME_RULE_NAME_EMPTY`
+
+`A custom gamerule name must not be empty. Give the rule a non-empty name when registering it.`
+
+Thrown as `PrismarineWorldErrors.CustomGameRuleNameEmpty`, which extends `TypeError`.
+
+A custom gamerule was registered without a name. Give the rule a non-empty name when
+registering it through the JSPrismarine scripting module.
+
+## `PRISMARINE_CUSTOM_GAME_RULE_NOT_REGISTERED`
+
+`Custom gamerule '{name}' is not registered. Register the rule before reading or writing it.`
+
+Thrown as `PrismarineWorldErrors.CustomGameRuleNotRegistered`, which extends `ReferenceError`.
+
+A custom gamerule was read or written before it was registered. Register the rule before
+reading or writing it.
+
+## `PRISMARINE_CUSTOM_GAME_RULE_VALUE_TYPE`
+
+`Custom gamerule '{name}' expects a {expected} value. Pass a value of the rule's registered type.`
+
+Thrown as `PrismarineWorldErrors.CustomGameRuleValueType`, which extends `TypeError`.
+
+A custom gamerule was set with a value of the wrong type. Pass a boolean for a boolean rule,
+or an integer for an integer rule.
+
 ## `PRISMARINE_DIMENSIONS_SHARE_TYPE`
 
 `The {earlier} and {id} stems of level {name} both bind the dimension type {type}; a type backs one dimension per level`

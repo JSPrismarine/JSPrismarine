@@ -14,6 +14,18 @@
             "preLaunchTask": "Dev server with script debugging"
         },
         {
+            "name": "Debug addon scripts: Inventory Lock",
+            "type": "minecraft-js",
+            "request": "attach",
+            "mode": "listen",
+            "port": 19144,
+            "localRoot": "${workspaceFolder}/addons/inventory-lock/src",
+            "sourceMapRoot": "${workspaceFolder}/addons/inventory-lock/scripts",
+            "generatedSourceRoot": "${workspaceFolder}/addons/inventory-lock/scripts",
+            "targetModuleUuid": "f6a0725f-ff44-4f11-a64b-6392ed05cf27",
+            "preLaunchTask": "Dev server with script debugging"
+        },
+        {
             "name": "Debug addon scripts: MOTD",
             "type": "minecraft-js",
             "request": "attach",

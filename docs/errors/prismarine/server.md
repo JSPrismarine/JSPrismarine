@@ -203,6 +203,15 @@ Thrown as `PrismarineServerErrors.InvalidBlockPropertyValue`, which extends `Err
 Code set a block property to a value outside its allowed set. The message lists the allowed
 values.
 
+## `PRISMARINE_INVALID_DEFAULT_GAMEMODE`
+
+`Invalid default gamemode: {gamemode}`
+
+Thrown as `PrismarineServerErrors.InvalidDefaultGamemode`, which extends `Error`.
+
+The configured `default` gamemode in `config.json` is not one the server accepts. Spell it
+as `survival`, `creative`, `adventure` or `spectator`.
+
 ## `PRISMARINE_INVALID_LOGGED_BLOCK_ENTITY_VALUE`
 
 `A logged block entity field holds {value}`
