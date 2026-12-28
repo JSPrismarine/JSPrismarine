@@ -37,14 +37,16 @@ const start = async (
     answerer: NetherNetOfferAnswerer,
     answerTimeoutMs?: number,
     debug: (line: string) => void = () => {},
-    warn: (line: string) => void = () => {}
+    warn: (line: string) => void = () => {},
+    options: { logNonBedrock?: boolean } = {}
 ) => {
     const signaling = new HttpSignaling({
         answerer,
         status: () => '{"name":"Test"}',
         sign: (answer) => `${answer}a=identity:signed\r\n`,
         logger: { debug, info: debug, warn, error: () => {} },
-        answerTimeoutMs
+        answerTimeoutMs,
+        ...options
     });
     running.push(signaling);
     const port = await signaling.listen(0, '127.0.0.1');
@@ -390,9 +392,22 @@ describe('HttpSignaling', () => {
         expect(warnings[0]).toContain('refused');
     });
 
-    it('answers anything else with 404, as Bedrock Dedicated Server does, and logs the route', async () => {
+    it('answers anything else with 404, as Bedrock Dedicated Server does, without warning by default', async () => {
         const warnings: string[] = [];
         const base = await start(fakeAnswerer(() => {}).answerer, undefined, undefined, (line) => warnings.push(line));
+
+        for (const response of [await fetch(`${base}/`), await post(`${base}/v1/join`, OFFER)]) {
+            expect(response.status).toBe(404);
+            expect(await response.text()).toBe('Not Found');
+        }
+        expect(warnings).toStrictEqual([]);
+    });
+
+    it('logs requests that are not NetherNet signaling when logNonBedrock is on', async () => {
+        const warnings: string[] = [];
+        const base = await start(fakeAnswerer(() => {}).answerer, undefined, undefined, (line) => warnings.push(line), {
+            logNonBedrock: true
+        });
 
         for (const response of [await fetch(`${base}/`), await post(`${base}/v1/join`, OFFER)]) {
             expect(response.status).toBe(404);
@@ -431,10 +446,26 @@ describe('HttpSignaling', () => {
             expect(offers).toHaveLength(1);
         });
 
-        it('logs a client that opens TLS, which plain HTTP signaling cannot answer', async () => {
+        it('does not warn when a client opens TLS, which plain HTTP signaling cannot answer, unless logNonBedrock is on', async () => {
             const warnings: string[] = [];
             const base = await start(fakeAnswerer(() => {}).answerer, undefined, undefined, (line) =>
                 warnings.push(line)
+            );
+
+            const answer = await exchange(base, Buffer.from([0x16, 0x03, 0x01, 0x00, 0x05, 0x01, 0x00, 0x00, 0x01]));
+
+            expect(answer).toMatch(/^HTTP\/1\.1 400 /);
+            expect(warnings).toStrictEqual([]);
+        });
+
+        it('warns about a client that opens TLS when logNonBedrock is on', async () => {
+            const warnings: string[] = [];
+            const base = await start(
+                fakeAnswerer(() => {}).answerer,
+                undefined,
+                undefined,
+                (line) => warnings.push(line),
+                { logNonBedrock: true }
             );
 
             const answer = await exchange(base, Buffer.from([0x16, 0x03, 0x01, 0x00, 0x05, 0x01, 0x00, 0x00, 0x01]));

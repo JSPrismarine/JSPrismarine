@@ -181,6 +181,8 @@ const COMMENTS = {
     'enable-lan-visibility': 'Whether players on the local network see the server among their LAN games.',
     'enable-editor':
         'Whether Minecraft Bedrock Editor clients may connect. Editor sessions are still limited to operators.',
+    'log-non-bedrock-signaling':
+        'Whether to log NetherNet signaling requests that are not from Bedrock clients - web crawlers, browsers opening TLS, and the like - which are answered but otherwise ignored. Off, such requests are answered but produce no warning.',
     'texturepack-required':
         "Whether a player must take the installed addons' resource packs to join, as Bedrock Dedicated Server's texturepack-required. On, a player who declines them is disconnected. Off, a player may join without them.",
     'disable-client-vibrant-visuals':
@@ -397,6 +399,7 @@ const DEFAULTS = {
     'enable-server-public-ip-lookup': true,
     'enable-lan-visibility': true,
     'enable-editor': true,
+    'log-non-bedrock-signaling': false,
     'texturepack-required': false,
     'disable-client-vibrant-visuals': false,
     'java-resource-pack-url': '',
@@ -617,6 +620,7 @@ export class Config {
     private enableServerPublicIpLookup: boolean = DEFAULTS['enable-server-public-ip-lookup'];
     private enableLanVisibility: boolean = DEFAULTS['enable-lan-visibility'];
     private enableEditor: boolean = DEFAULTS['enable-editor'];
+    private logNonBedrockSignaling: boolean = DEFAULTS['log-non-bedrock-signaling'];
     private texturepackRequired: boolean = DEFAULTS['texturepack-required'];
     private disableClientVibrantVisuals: boolean = DEFAULTS['disable-client-vibrant-visuals'];
     private javaResourcePackUrl: string = DEFAULTS['java-resource-pack-url'];
@@ -834,6 +838,7 @@ export class Config {
         );
         this.enableLanVisibility = read('enable-lan-visibility', DEFAULTS['enable-lan-visibility']);
         this.enableEditor = read('enable-editor', DEFAULTS['enable-editor']);
+        this.logNonBedrockSignaling = read('log-non-bedrock-signaling', DEFAULTS['log-non-bedrock-signaling']);
         this.texturepackRequired = read('texturepack-required', DEFAULTS['texturepack-required']);
         this.disableClientVibrantVisuals = read(
             'disable-client-vibrant-visuals',
@@ -1562,6 +1567,11 @@ export class Config {
     /** Whether Bedrock Editor clients may connect. Editor sessions are still limited to operators. */
     public getEnableEditor(): boolean {
         return this.enableEditor;
+    }
+
+    /** Whether to log NetherNet signaling requests that are not from Bedrock clients. */
+    public getLogNonBedrockSignaling(): boolean {
+        return this.logNonBedrockSignaling;
     }
 
     /** Whether a player must take the installed addons' resource packs to join. */

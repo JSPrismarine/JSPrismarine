@@ -89,6 +89,7 @@ describe('the config file a boot generates', () => {
         'enable-server-public-ip-lookup',
         'enable-lan-visibility',
         'enable-editor',
+        'log-non-bedrock-signaling',
         'packet-compression-level',
         'packet-compression-algorithm',
         'packet-compression-threshold',

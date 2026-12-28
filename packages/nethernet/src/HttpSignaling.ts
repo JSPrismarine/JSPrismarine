@@ -112,6 +112,11 @@ export interface HttpSignalingOptions {
     readonly maxPendingJoins?: number;
     /** How many of those one client address may hold; 4 when absent. */
     readonly maxPendingJoinsPerAddress?: number;
+    /**
+     * Whether to log requests that are not NetherNet signaling - web crawlers, browsers opening
+     * TLS, and the like - which are answered but otherwise ignored. Off by default.
+     */
+    readonly logNonBedrock?: boolean;
 }
 
 /** How a negotiation ended. */
@@ -181,11 +186,15 @@ export class HttpSignaling {
         }
         const raw = error.rawPacket;
         const tls = raw !== undefined && raw[0] === TLS_HANDSHAKE_RECORD;
-        this.options.logger.warn(
-            tls
-                ? `NetherNet signaling from ${from} refused: the client opened TLS (HTTPS), and signaling speaks plain HTTP`
-                : `NetherNet signaling from ${from} refused: the request could not be parsed (${error.code ?? error.message})${raw === undefined ? '' : `, starting ${JSON.stringify(raw.subarray(0, 64).toString('latin1'))}`}`
-        );
+        // Not Bedrock signaling: a browser opening TLS, or anything else Node could not parse.
+        // Answer it, but only warn when `logNonBedrock` is on.
+        if (this.options.logNonBedrock) {
+            this.options.logger.warn(
+                tls
+                    ? `NetherNet signaling from ${from} refused: the client opened TLS (HTTPS), and signaling speaks plain HTTP`
+                    : `NetherNet signaling from ${from} refused: the request could not be parsed (${error.code ?? error.message})${raw === undefined ? '' : `, starting ${JSON.stringify(raw.subarray(0, 64).toString('latin1'))}`}`
+            );
+        }
         socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
     }
 
@@ -234,9 +243,13 @@ export class HttpSignaling {
                 await this.join(networkId, request, response);
                 return;
             }
-            this.options.logger.warn(
-                `NetherNet signaling from ${from} refused: no route for ${request.method} ${JSON.stringify(request.url ?? '')}`
-            );
+            // Not a Bedrock signaling request: a web crawler, a browser speaking plain HTTP, or
+            // the like. Answer it, but only warn when `logNonBedrock` is on.
+            if (this.options.logNonBedrock) {
+                this.options.logger.warn(
+                    `NetherNet signaling from ${from} refused: no route for ${request.method} ${JSON.stringify(request.url ?? '')}`
+                );
+            }
             text(response, 404, 'Not Found');
         } catch (error: unknown) {
             if (error instanceof RefusedRequest) {
