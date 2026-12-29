@@ -105,6 +105,11 @@
                 "license": "(MIT OR MPL-2.0)",
                 "tags": [],
                 "authors": [],
+                "readme": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/inventory-lock-1.0.1.md",
+                    "sha256": "9acf5b75f604506139fc961d3b3f442a4f51779de98b2f4eecd6bfd49a220ae0"
+                },
+                "screenshots": [],
                 "commands": [
                     {
                         "name": "jsp:invlock",
@@ -129,12 +134,7 @@
                             }
                         ]
                     }
-                ],
-                "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/inventory-lock-1.0.1.md",
-                    "sha256": "9acf5b75f604506139fc961d3b3f442a4f51779de98b2f4eecd6bfd49a220ae0"
-                },
-                "screenshots": []
+                ]
             },
             "versions": [
                 {
