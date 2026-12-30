@@ -13,7 +13,7 @@
         "@jsprismarine/script-types": "workspace:*",
         "@minecraft/server": "2.12.0",
         "@minecraft/server-ui": "2.4.0",
-        "rimraf": "6.1.6",
+        "rimraf": "6.1.7",
         "tsc-ts": "0.2.0"
     }
 }
