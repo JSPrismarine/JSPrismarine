@@ -583,6 +583,11 @@ export default class PlayerSession {
      * The move a caller asked for while {@link pendingChange} was open, run once it closes, with
      * what follows it.
      */
+    /**
+     * Whether the player may move, drop or swap nothing they hold, which a script sets. What they
+     * ask for is refused before it touches a stack, and their client is shown its slots again.
+     */
+    public inventoryLocked = false;
     private queuedChange: { readonly arrival: Arrival; readonly then: (() => void) | undefined } | undefined;
 
     /**
@@ -2550,7 +2555,11 @@ export default class PlayerSession {
         const from = this.world;
         // Every move between levels comes through here: a transfer, a detach and a respawn in the
         // entry world. Recorded before the new level's scripts first see the player.
-        if (world.getLevel() !== from.getLevel()) this.server.getWorldManager().recordTransfer(this);
+        if (world.getLevel() !== from.getLevel()) {
+            this.server.getWorldManager().recordTransfer(this);
+            // The scripts of the level they leave locked it, and can no longer unlock it.
+            this.inventoryLocked = false;
+        }
         const left = from.getDimension();
         const eyesBefore = player.getPosition();
         const feetBefore = new Vector3(eyesBefore.getX(), eyesBefore.getY() - EYE_HEIGHT, eyesBefore.getZ());

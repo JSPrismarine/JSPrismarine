@@ -101,6 +101,9 @@ if (jsp !== undefined) {
     if ('players' in jsp) {
         const player = { id: '-4294967295', name: 'Steve', isOp: () => false };
         const identity = jsp.players.identity(player);
+        jsp.players.setInventoryLocked(player, true);
+        // @ts-expect-error Whether it is locked is a boolean.
+        jsp.players.setInventoryLocked(player, 'yes');
         const edition: 'bedrock' | 'java' = identity.edition;
         const connection: [string, number, number] = [identity.address, identity.port, identity.protocolVersion];
         const optional: (string | undefined)[] = [identity.xuid, identity.clientVersion, identity.deviceOs];

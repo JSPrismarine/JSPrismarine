@@ -76,6 +76,7 @@ import {
     bossBarOptions,
     isListName,
     ScriptBossBars,
+    ScriptInventoryLocks,
     ScriptPlayerListNames,
     ScriptServerList,
     levelPlaceOption,
@@ -541,6 +542,7 @@ export class WorldScripts {
     private readonly bossBars: ScriptBossBars | undefined;
     /** The player list names the packs set through `@jsprismarine/server`. */
     private readonly playerListNames: ScriptPlayerListNames | undefined;
+    private readonly inventoryLocks: ScriptInventoryLocks | undefined;
     /** The server list changes the packs make through `@jsprismarine/server`, each pack its own owner. */
     private readonly serverList: ScriptServerList | undefined;
     /**
@@ -593,6 +595,8 @@ export class WorldScripts {
         this.custom = this.customContent();
         this.bossBars = options.members === undefined ? undefined : new ScriptBossBars(options.members);
         this.playerListNames = options.members === undefined ? undefined : new ScriptPlayerListNames(options.members);
+        const playerMembers = options.members?.players;
+        this.inventoryLocks = playerMembers === undefined ? undefined : new ScriptInventoryLocks(playerMembers);
         const serverList = options.members?.serverList;
         this.serverList = serverList === undefined ? undefined : new ScriptServerList(serverList);
         const permissions = options.members?.permissions;
@@ -888,6 +892,7 @@ export class WorldScripts {
         // and a change of the server list.
         this.bossBars?.hideAll();
         this.playerListNames?.resetAll();
+        this.inventoryLocks?.resetAll();
         this.serverList?.resetAll();
         for (const loaded of this.loaded) {
             // So does a placeholder namespace, whose resolver is one of the pack's functions.
@@ -1358,7 +1363,7 @@ export class WorldScripts {
                     this.setPriority(loaded, signal, callback, priority);
                     return undefined;
                 },
-                ...this.playerFunctions(members, playerOf),
+                ...this.playerFunctions(loaded, members, playerOf),
                 ...this.playerStoreFunctions(loaded, members, playerOf),
                 ...this.textFunctions(playerOf),
                 ...this.customGameRuleFunctions(members)
@@ -1965,6 +1970,7 @@ export class WorldScripts {
 
     /** The host functions behind `players` of `@jsprismarine/server`, which answer as JSON. */
     private playerFunctions(
+        loaded: LoadedPack,
         members: JsprismarineServerMembers,
         playerOf: (value: ScriptValue, member: string) => FormPlayer
     ): Record<(typeof PLAYER_HOST_FUNCTIONS)[number], (...args: ScriptValue[]) => ScriptValue> {
@@ -1984,6 +1990,14 @@ export class WorldScripts {
                         argument: 'player'
                     });
                 return JSON.stringify(identity);
+            },
+            setInventoryLocked: (value, locked) => {
+                const member = 'players.setInventoryLocked';
+                const player = playerOf(value, member);
+                if (typeof locked !== 'boolean')
+                    throw new ScriptHostErrors.JspModuleArgument({ member, expected: 'a boolean', argument: 'locked' });
+                if (player.present) this.inventoryLocks?.set(loaded, player.id, locked);
+                return undefined;
             },
             findPlayer: (value) => {
                 if (typeof value !== 'string' || value === '')
@@ -2379,8 +2393,12 @@ export class WorldScripts {
             );
         } else if (event.type === 'playerJoin' || event.type === 'playerLeave') {
             const { playerId, playerName } = event;
-            // A move to another level tells no leave watcher, and the bars would stay on the player's screen.
-            if (event.type === 'playerLeave') this.bossBars?.playerLeft(playerId);
+            // A move to another level tells no leave watcher: the bars would stay on the player's screen,
+            // and a lock kept here would pass for one the server already has when they come back.
+            if (event.type === 'playerLeave') {
+                this.bossBars?.playerLeft(playerId);
+                this.inventoryLocks?.playerLeft(playerId);
+            }
             this.dispatchWith(
                 event.type === 'playerJoin' ? 'PlayerJoinAfterEventSignal' : 'PlayerLeaveAfterEventSignal',
                 event.type === 'playerJoin' ? 'PlayerJoinAfterEvent' : 'PlayerLeaveAfterEvent',
@@ -2539,6 +2557,7 @@ export class WorldScripts {
     private playerLeaving(player: string): void {
         this.bossBars?.playerLeft(player);
         this.playerListNames?.playerLeft(player);
+        this.inventoryLocks?.playerLeft(player);
         if (this.stopped || !this.subscriptions.some((each) => each.signal === 'PlayerLeaveBeforeEventSignal')) return;
         this.refreshClock();
         const tag = this.addEvent({ kind: 'playerLeaving', player: { id: player, typeId: PLAYER } });
@@ -3106,6 +3125,7 @@ export class WorldScripts {
             // Nothing redraws a bar or a name once the scripts stop, so they go now rather than at the teardown.
             this.bossBars?.hideAll();
             this.playerListNames?.resetAll();
+            this.inventoryLocks?.resetAll();
             this.serverList?.resetAll();
             this.options.onShutdown?.(kind);
         }

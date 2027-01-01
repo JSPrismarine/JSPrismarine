@@ -13,6 +13,7 @@ import * as IntentHandlers from './IntentHandlers';
 import type { Intent, IntentKind } from './Intent';
 import { Intents, isIntentKind } from './Intent';
 import type { IntentHandler } from './IntentHandler';
+import { refusedByLock, showLockedInventory } from './lockedInventory';
 
 /**
  * The intents a player acts on the world with, which a dead player's client may still send and
@@ -133,6 +134,10 @@ export class IntentHandlerRegistry {
         if (handler === undefined) throw new PrismarineInputErrors.NoIntentHandler({ kind: intent.kind });
         // A client on the death screen still sends what its player did, and the player is dead.
         if (ACTS_IN_WORLD.has(intent.kind) && isDead(context.session)) return undefined;
+        if (isInputContext(context) && refusedByLock(intent, context)) {
+            showLockedInventory(intent, context);
+            return undefined;
+        }
         return handler.handle(intent, context);
     }
 
