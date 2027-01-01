@@ -26,7 +26,7 @@
     "devDependencies": {
         "@resvg/resvg-js": "2.6.2",
         "@types/markdown-it": "14.2.0",
-        "@vue/compiler-dom": "3.5.48",
+        "@vue/compiler-dom": "3.5.49",
         "focus-trap": "8.2.6",
         "markdown-it": "15.3.0",
         "minisearch": "7.3.0",
