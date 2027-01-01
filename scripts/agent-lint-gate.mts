@@ -160,7 +160,7 @@ const lintCustomChecks = (cwd: string): string[] | undefined => {
  * Lints the uncommitted changes in `cwd` and returns the trimmed output when
  * they fail. Skips a clean tree and changes that already passed.
  */
-const lintFailure = (cwd: string): string | undefined => {
+export const lintFailure = (cwd: string): string | undefined => {
     if (git(cwd, ['status', '--porcelain'])?.trim() === '') return undefined;
     const changes = fingerprint(cwd);
     const file = passFile(cwd);
@@ -205,24 +205,40 @@ const commitMessageFailure = (cwd: string, message: string): string | undefined 
     return `${result.stdout}${result.stderr}`.trim();
 };
 
-let input: HookInput;
-try {
-    // Hook payloads are untrusted JSON from the agent host.
-    input = JSON.parse(
-        await new Promise<string>((resolve) => {
-            let data = '';
-            process.stdin.setEncoding('utf8');
-            process.stdin.on('data', (chunk) => (data += chunk));
-            process.stdin.on('end', () => resolve(data));
-        })
-    );
-} catch {
-    process.exit(0);
-}
+const readStdin = (): Promise<string> =>
+    new Promise((resolve) => {
+        let data = '';
+        process.stdin.setEncoding('utf8');
+        process.stdin.on('data', (chunk) => (data += chunk));
+        process.stdin.on('end', () => resolve(data));
+    });
+
+// A piped hook event carries JSON on stdin; a terminal (such as Git's pre-commit hook) does not.
+// When stdin is a TTY this was started directly, so lint the changes and exit without waiting on input.
+let input: HookInput | undefined = process.stdin.isTTY
+    ? undefined
+    : await (async (): Promise<HookInput | undefined> => {
+          try {
+              return JSON.parse(await readStdin());
+          } catch {
+              return undefined;
+          }
+      })();
 
 // Cursor sends an empty `cwd` on Cloud Agent hooks; `??` would keep that empty string
 // and `spawnSync` would then fail with ENOENT.
-const cwd = input.cwd !== undefined && input.cwd !== '' ? input.cwd : process.cwd();
+const cwd = input?.cwd !== undefined && input?.cwd !== '' ? input.cwd : process.cwd();
+
+// Run directly, such as from .husky/pre-commit: lint the uncommitted changes and exit
+// nonzero on failure, with no hook-event handling.
+if (!input || (!isShellEvent(input.hook_event_name) && !isStopEvent(input.hook_event_name))) {
+    const failure = lintFailure(cwd);
+    if (failure !== undefined) {
+        console.error(failure);
+        process.exit(1);
+    }
+    process.exit(0);
+}
 
 if (isShellEvent(input.hook_event_name)) {
     const command = shellCommand(input);

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Lints the uncommitted changes before the commit is created, mirroring the
+# agent lint gate (scripts/agent-lint-gate.mts). A lint failure blocks the
+# commit, so no form of linting issue can reach master through any commit,
+# not only an agent-driven one.
+PATH="/usr/local/bin:/usr/local/cargo/bin:${PATH}"
+export PATH
+
+node_bin=$(command -v node || true)
+if [ -z "$node_bin" ] && [ -x /usr/local/bin/node ]; then
+    node_bin=/usr/local/bin/node
+fi
+
+exec "$node_bin" "$(git rev-parse --show-toplevel)/scripts/agent-lint-gate.mts"
