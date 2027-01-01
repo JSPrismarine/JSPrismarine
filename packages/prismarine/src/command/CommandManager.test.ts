@@ -24,6 +24,7 @@ import { sessionOnPrototype } from '../testing/storePlayer.test.helper';
 import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
 import type GameRuleManager from '../world/GameRuleManager';
 import type { GameRuleEntry } from '../world/GameRuleManager';
+import { LevelScriptSettings } from '../world/LevelScriptSettings';
 import { DEFAULT_JAVA_DATA_TARGET } from '@jsprismarine/packs/javaDataTarget';
 import { Dimensions } from '../world/DimensionType';
 import { Position } from '../world/Position';
@@ -108,11 +109,15 @@ describe('command', () => {
             ]);
             const gameRules = stub<GameRuleManager>({
                 getGameRule: (name: string) => rules.get(name) ?? null,
+                findGameRule: (name: string) => rules.get(name),
                 setGameRule: (name: string, value: boolean | number, editable: boolean) => {
                     rules.set(name, [value, editable]);
                 }
             });
-            const level: Level = stub<Level>({ loadedWorld: () => world });
+            const level: Level = stub<Level>({
+                loadedWorld: () => world,
+                getScriptSettings: () => new LevelScriptSettings()
+            });
             const world: World = stub<World>({ getGameRuleManager: () => gameRules, getLevel: () => level });
             const worldManager = stub<WorldManager>({ getEntryWorld: () => world, getEntryLevel: () => level });
 
@@ -144,7 +149,11 @@ describe('command', () => {
                         rules.set(name.toLowerCase(), [value, editable]);
                     }
                 });
-                const level: Level = stub<Level>({ loadedWorld: () => world, name: 'world' });
+                const level: Level = stub<Level>({
+                    loadedWorld: () => world,
+                    name: 'world',
+                    getScriptSettings: () => new LevelScriptSettings()
+                });
                 const worldManager = stub<WorldManager>({ getEntryWorld: () => world, getEntryLevel: () => level });
                 const blockServer = stub<Server>({ ...server, getWorldManager: () => worldManager });
                 const world: World = stub<World>({
@@ -303,8 +312,15 @@ describe('command', () => {
         describe('for a Java client', () => {
             /** A manager over one overworld, and an operator standing in it, as a Java client's session is. */
             const operatorIn = async () => {
-                const gameRules = stub<GameRuleManager>({ getGameRule: () => [true, true] });
-                const level: Level = stub<Level>({ loadedWorld: () => world, worlds: () => [world].values() });
+                const gameRules = stub<GameRuleManager>({
+                    getGameRule: () => [true, true],
+                    findGameRule: () => [true, true]
+                });
+                const level: Level = stub<Level>({
+                    loadedWorld: () => world,
+                    worlds: () => [world].values(),
+                    getScriptSettings: () => new LevelScriptSettings()
+                });
                 const worldManager = stub<WorldManager>({
                     getEntryWorld: () => world,
                     getEntryLevel: () => level,
@@ -588,7 +604,10 @@ describe('command', () => {
             const gameRules = stub<GameRuleManager>({
                 getGameRule: (name: string) => (name === 'sendCommandFeedback' ? [true, true] : null)
             });
-            const level: Level = stub<Level>({ loadedWorld: () => world });
+            const level: Level = stub<Level>({
+                loadedWorld: () => world,
+                getScriptSettings: () => new LevelScriptSettings()
+            });
             const world: World = stub<World>({ getGameRuleManager: () => gameRules, getLevel: () => level });
             return new CommandManager(
                 stub<Server>({
@@ -818,7 +837,8 @@ describe('command', () => {
                 const level: Level = stub<Level>({
                     worlds: function* () {
                         yield world;
-                    }
+                    },
+                    getScriptSettings: () => new LevelScriptSettings()
                 });
                 const server: Server = stub<Server>({
                     getConfig: () => stub<Config>({ getConsoleCommandDialect: () => 'java' }),

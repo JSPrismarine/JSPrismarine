@@ -176,7 +176,7 @@ describe('the command set', () => {
         // `/reload` at 1, `/op` and `/place` at 2 and `/transfer` at 4.
         // `/aimassist` then joined the Bedrock-only commands.
         // `/clearspawnpoint [player]` then joined the Bedrock-only commands.
-        expect(digest).toBe('1a1688afaa1efdccf6c614333946ba45d3aa046c');
+        expect(digest).toBe('2af6857b472becf8ecefa61512ca778f16a37e1b');
     });
 
     it("keeps the Java command graph and usage strings at Java 26.3's baseline", () => {
@@ -204,7 +204,7 @@ describe('the command set', () => {
         // The Bedrock command data, which `/gamerule` and the shared argument enums read, then
         // moved to bedrock-samples v1.26.70.3, which adds the `invisiblearmor` rule. `/fillbiome`
         // and `/worldborder` then joined the Java-only commands.
-        expect(digest).toBe('66f7f014cdb32c849545464e21696d456478f321');
+        expect(digest).toBe('c54ddb4e2fe38323c7c25fe8a28d5ff7943f90a0');
     });
 });
 
@@ -1114,6 +1114,100 @@ describe('the world commands', () => {
         run('gamerule doMobSpawning', { world: { getGameRule: () => false } }, { feedback });
 
         expect(feedback).toEqual(['minecraft:spawn_mobs = false']);
+    });
+
+    it('/gamerule reads a custom gamerule by its namespaced name', () => {
+        const feedback: string[] = [];
+        const world = {
+            getGameRule: (name: string) => (name === 'inventorylock:locked' ? false : undefined)
+        };
+        run('gamerule inventorylock:locked', { world }, { feedback });
+
+        expect(feedback).toEqual(['inventorylock:locked = false']);
+    });
+
+    it('/gamerule writes a custom boolean gamerule by its namespaced name', () => {
+        const set: unknown[] = [];
+        const world = {
+            getGameRule: (name: string) => (name === 'inventorylock:locked' ? false : undefined),
+            setGameRule: (name: string, value: boolean | number) => {
+                set.push({ name, value });
+                return true;
+            }
+        };
+        run('gamerule inventorylock:locked true', { world });
+
+        expect(set).toEqual([{ name: 'inventorylock:locked', value: true }]);
+    });
+
+    it('/gamerule writes a custom integer gamerule by its namespaced name', () => {
+        const set: unknown[] = [];
+        const world = {
+            getGameRule: (name: string) => (name === 'mypack:max_uses' ? 3 : undefined),
+            setGameRule: (name: string, value: boolean | number) => {
+                set.push({ name, value });
+                return true;
+            }
+        };
+        run('gamerule mypack:max_uses 10', { world });
+
+        expect(set).toEqual([{ name: 'mypack:max_uses', value: 10 }]);
+    });
+
+    it('/gamerule refuses a custom gamerule that no world holds', () => {
+        expect(() => run('gamerule nonexistent:rule true', { world: { getGameRule: () => undefined } })).toThrow();
+    });
+
+    it('/gamerule reads a custom gamerule by its namespaced name on Bedrock', () => {
+        const feedback: string[] = [];
+        const world = {
+            getGameRule: (name: string) => (name === 'inventorylock:locked' ? false : undefined)
+        };
+        run('gamerule inventorylock:locked', { world }, { dialect: 'bedrock', feedback });
+
+        expect(feedback).toEqual(['inventorylock:locked = false']);
+    });
+
+    it('/gamerule writes a custom boolean gamerule by its namespaced name on Bedrock', () => {
+        const set: unknown[] = [];
+        const world = {
+            getGameRule: (name: string) => (name === 'inventorylock:locked' ? false : undefined),
+            setGameRule: (name: string, value: boolean | number) => {
+                set.push({ name, value });
+                return true;
+            }
+        };
+        run('gamerule inventorylock:locked true', { world }, { dialect: 'bedrock' });
+
+        expect(set).toEqual([{ name: 'inventorylock:locked', value: true }]);
+    });
+
+    it('/gamerule reports the clamped stored value after a custom integer write on Bedrock', () => {
+        const feedback: string[] = [];
+        let stored = 5;
+        const world = {
+            getGameRule: (name: string) => (name === 'mypack:max_uses' ? stored : undefined),
+            setGameRule: (name: string, value: boolean | number) => {
+                if (name === 'mypack:max_uses' && typeof value === 'number') {
+                    stored = Math.min(10, Math.max(1, Math.trunc(value)));
+                }
+                return true;
+            }
+        };
+        run('gamerule mypack:max_uses 99', { world }, { dialect: 'bedrock', feedback });
+
+        expect(stored).toBe(10);
+        expect(feedback).toEqual(['mypack:max_uses = 10']);
+    });
+
+    it('/gamerule rejects a non-boolean token for a custom boolean rule on Bedrock', () => {
+        const world = {
+            getGameRule: (name: string) => (name === 'inventorylock:locked' ? false : undefined),
+            setGameRule: (name: string, value: boolean | number) => {
+                return true;
+            }
+        };
+        expect(() => run('gamerule inventorylock:locked maybe', { world }, { dialect: 'bedrock' })).toThrow();
     });
 
     it('/weather sets the weather and the duration', () => {

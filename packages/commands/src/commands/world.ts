@@ -8,7 +8,7 @@
  * 1.21.11 id, its pre-1.21.11 camelCase name and Bedrock's lowercase name all
  * parse, and the Bedrock-only rules from Bedrock's own enums.
  */
-import type { ArgumentType } from '@jsprismarine/brigadier';
+import type { ArgumentCommandNode, ArgumentType } from '@jsprismarine/brigadier';
 import { javaIdentifiersTable } from '@jsprismarine/mapping/tables';
 import { CommandPermissionLevel } from '@jsprismarine/minecraft';
 
@@ -358,6 +358,59 @@ const gameRuleNode = (spelling: string, rule: Pick<GameRule, 'name' | 'type' | '
         );
 };
 
+/**
+ * The catch-all read and write branch for a custom addon gamerule, such as `inventorylock:locked`,
+ * whose name is not enumerated by Java's registry or Bedrock's enums.
+ *
+ * A custom rule's value is read and written through the host. When written, the value reported
+ * back is read from the store again, so an integer store's clamping (its registered bounds) is
+ * reflected rather than the requested value. A boolean write accepts only `true` or `false`, so a
+ * mistyped token leaves the rule unchanged instead of coercing it.
+ */
+export const customGameruleArgument = (): ArgumentCommandNode<CommandSource, string> =>
+    arg('name', stringArgument())
+        .executes(
+            command((context) => {
+                const current = source(context);
+                const name = value<string>(context, 'name');
+                const found = current.host.world.getGameRule(name);
+                if (found === undefined) fail(`No game rule called '${name}' is available`);
+                current.sendFeedback(`${name} = ${String(found)}`);
+                return typeof found === 'number' ? found : found === true ? 1 : 0;
+            })
+        )
+        .then(
+            arg('value', stringArgument()).executes(
+                command((context) => {
+                    const current = source(context);
+                    const name = value<string>(context, 'name');
+                    const raw = value<string>(context, 'value');
+                    const found = current.host.world.getGameRule(name);
+                    if (found === undefined) fail(`No game rule called '${name}' is available`);
+                    const takesBoolean = typeof found === 'boolean';
+                    let parsed: boolean | number;
+                    if (takesBoolean) {
+                        if (raw !== 'true' && raw !== 'false') {
+                            fail(`'${raw}' is not a boolean value`);
+                        }
+                        parsed = raw === 'true';
+                    } else {
+                        parsed = Number(raw);
+                        if (typeof parsed !== 'number' || !Number.isInteger(parsed)) {
+                            fail(`'${raw}' is not a whole number`);
+                        }
+                    }
+                    const set = current.host.world.setGameRule(name, parsed);
+                    if (!set) fail(`No game rule called '${name}' is available`);
+                    // Report the value the store actually holds, which may clamp an integer to its
+                    // registered bounds.
+                    const stored = current.host.world.getGameRule(name);
+                    return report(current, 1, `${name} = ${String(stored ?? raw)}`);
+                })
+            )
+        )
+        .build();
+
 /** Registers the 15 world commands. */
 export const registerWorldCommands = (registry: CommandRegistry<CommandSource>): void => {
     const content = registry.getContent();
@@ -561,6 +614,11 @@ export const registerWorldCommands = (registry: CommandRegistry<CommandSource>):
     for (const name of bedrockOnlyGameRuleNames()) {
         gamerule.then(gameRuleNode(name, { name, type: BEDROCK_BOOLEAN_RULES.has(name) ? 'boolean' : 'integer' }));
     }
+    // A custom gamerule an addon registered, such as `inventorylock:locked`, has no literal
+    // branch: its name is not in Java's registry or Bedrock's enums. Take any word as the rule's
+    // name and read or write it through the host. Literals are tried before arguments, so known
+    // rules keep their dedicated branches and only an unmatched name reaches this one.
+    gamerule.then(customGameruleArgument());
     registry.register(gamerule, { description: 'Reads and writes gamerules.', ...CHEATS });
 
     registry.register(

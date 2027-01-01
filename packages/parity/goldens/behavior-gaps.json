@@ -1392,11 +1392,6 @@
             "reason": "The server has no host verb or hand-written form for the overload yet.",
             "reference": "issue #4072"
         },
-        "bedrock-overload:gamerule <rule:PLAYERWAYPOINTSRULE> <value:PLAYERWAYPOINTSVALUES>": {
-            "kind": "deferred",
-            "reason": "The server has no host verb or hand-written form for the overload yet.",
-            "reference": "issue #4072"
-        },
         "bedrock-overload:give <player:SELECTION> <itemName:ITEM> [amount:INT] [data:INT] [components:JSON_OBJECT]": {
             "kind": "deferred",
             "reason": "The server has no host verb or hand-written form for the overload yet.",
