@@ -3,6 +3,7 @@ import type { CommandSource } from '@jsprismarine/commands/host';
 import { createCommandSource } from '@jsprismarine/commands/host';
 import { testCommandHost, testEntity } from '@jsprismarine/commands/testing';
 import { CommandRegistry } from '@jsprismarine/commands/tree';
+import { ASK_SERVER, commandGraph } from '@jsprismarine/commands/commandGraph';
 import type {
     ScriptCommandArgument,
     ScriptCommandOrigin,
@@ -92,6 +93,27 @@ describe('registerScriptCommands', () => {
         const listed = flattenCommandTree(registry).commands.find((command) => command.name === 'jsp:types');
         const color = listed?.overloads.at(-1)?.parameters.at(-1);
         expect(color?.shape).toEqual({ kind: 'enum', name: 'jsp:color', values: ['red', 'green'] });
+    });
+
+    it('lets a Java client complete an Enum argument by asking the server', () => {
+        const registry = new CommandRegistry<CommandSource>();
+        registerScriptCommands(registry, commandSet().set);
+        const graph = commandGraph(registry.getRoot(), new Set(['jsp:types']));
+        // The `jsp:types` command's optional `jsp:color` enum is a `brigadier:string` word the
+        // client has no values for, so it completes by asking the server. It sits after every
+        // mandatory parameter.
+        const at = (graph: import('@jsprismarine/commands/commandGraph').CommandGraph, ...names: string[]) => {
+            let node = graph.nodes[graph.root]!;
+            for (const name of names) {
+                node = node.children
+                    .map((index) => graph.nodes[index]!)
+                    .find((child) => 'name' in child && child.name === name)!;
+            }
+            return node;
+        };
+        expect(at(graph, 'jsp:types', 'text', 'count', 'ratio', 'flag', 'where', 'jsp:color')).toMatchObject({
+            suggestions: ASK_SERVER
+        });
     });
 
     it('runs nothing for a sender below its level, and fails without a number', () => {
