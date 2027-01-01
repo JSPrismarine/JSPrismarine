@@ -799,7 +799,8 @@ export enum JavaEntityEvent {
 export enum PlayerInfoAction {
     AddPlayer = 0x01,
     UpdateGameMode = 0x04,
-    UpdateListed = 0x08
+    UpdateListed = 0x08,
+    UpdateDisplayName = 0x20
 }
 
 /**
@@ -822,6 +823,18 @@ export const PlayerInfoUpdateGameMode = defineJavaPacket(
     'Player Info Update (game mode)',
     'play/clientbound/player_info_update',
     { actions: uint8, players: list(record({ uuid, gameMode: varInt })) }
+);
+
+/**
+ * `Player Info Update` (clientbound) changing a listed player's display name, which the tab list
+ * shows above its name: the action set is fixed to
+ * {@link PlayerInfoAction.UpdateDisplayName}, whose one field each entry carries.
+ * @javaSource ClientboundPlayerInfoUpdatePacket.STREAM_CODEC
+ */
+export const PlayerInfoUpdateDisplayName = defineJavaPacket(
+    'Player Info Update (display name)',
+    'play/clientbound/player_info_update',
+    { actions: uint8, players: list(record({ uuid, displayName: optional(textComponent) })) }
 );
 
 /**
