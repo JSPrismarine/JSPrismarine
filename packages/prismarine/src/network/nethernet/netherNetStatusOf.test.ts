@@ -25,4 +25,11 @@ describe('network/nethernet/netherNetStatusOf', () => {
             gameType: 1
         });
     });
+
+    it("takes the formatting codes out of the names, which Bedrock's server list shows as text", () => {
+        expect(netherNetStatusOf({ ...status, motd: '§d§lWelcome &dall', levelName: '§aLobby' })).toMatchObject({
+            motd: 'Welcome all',
+            levelName: 'Lobby'
+        });
+    });
 });
