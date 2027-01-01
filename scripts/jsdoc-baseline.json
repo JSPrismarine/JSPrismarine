@@ -7,7 +7,6 @@
     "packages/auth/src/OfflineAuthProvider.ts public method `OfflineAuthProvider.getIdentity`",
     "packages/brigadier/src/AmbiguityConsumer.ts exported interface `AmbiguityConsumer`",
     "packages/brigadier/src/CommandDispatcher.ts exported class `CommandDispatcher`",
-    "packages/brigadier/src/CommandDispatcher.ts public method `CommandDispatcher.execute`",
     "packages/brigadier/src/CommandDispatcher.ts public method `CommandDispatcher.findAmbiguities`",
     "packages/brigadier/src/CommandDispatcher.ts public method `CommandDispatcher.findNode`",
     "packages/brigadier/src/CommandDispatcher.ts public method `CommandDispatcher.getAllUsage`",
