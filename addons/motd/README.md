@@ -16,7 +16,7 @@ addon install standard-placeholders
 addon install motd
 ```
 
-It needs JSPrismarine <!-- fact:addons.motd.minServer -->0.27.0<!-- /fact --> or newer. The pack
+It needs JSPrismarine <!-- fact:addons.motd.minServer -->0.30.4<!-- /fact --> or newer. The pack
 also loads on Bedrock Dedicated Server, where `/motd` says the addon needs JSPrismarine, since only
 JSPrismarine lets a script change the server list.
 
