@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Registry } from './registry';
 import type { TagSource } from './tags';
@@ -64,6 +64,40 @@ describe('Tags', () => {
         expect(tags.diagnostics).toEqual([]);
     });
 
+    it('resolves a shared dependency once per rebuild', () => {
+        const has = vi.spyOn(registry, 'has');
+        try {
+            tags.rebuild([
+                source('jsp:wood', 'base', ['#jsp:logs', 'jsp:oak_planks', '#jsp:oak']),
+                source('jsp:logs', 'base', ['#jsp:oak']),
+                source('jsp:oak', 'base', ['jsp:oak_log', { id: 'jsp:cherry_log', required: false }])
+            ]);
+
+            expect(tags.get('jsp:wood')?.members.map((member) => member.key)).toEqual([
+                'jsp:oak_log',
+                'jsp:oak_planks'
+            ]);
+            expect(has).toHaveBeenCalledTimes(3);
+
+            registry.rebuild([['jsp:cherry_log', { name: 'cherry' }]]);
+            tags.rebuild([source('jsp:oak', 'base', [{ id: 'jsp:cherry_log', required: false }])]);
+            expect(tags.get('jsp:oak')?.values()).toEqual([{ name: 'cherry' }]);
+        } finally {
+            has.mockRestore();
+        }
+    });
+
+    it('expands deeply nested tags without using the call stack', () => {
+        const depth = 12_000;
+        const sources = Array.from({ length: depth }, (_, index) =>
+            source(`jsp:tag_${index}`, 'base', [`#jsp:tag_${index + 1}`])
+        );
+        tags.rebuild([...sources, source(`jsp:tag_${depth}`, 'base', ['jsp:oak_log'])]);
+
+        expect(tags.get('jsp:tag_0')?.members.map((member) => member.key)).toEqual(['jsp:oak_log']);
+        expect(tags.diagnostics).toEqual([]);
+    });
+
     it('reports a cycle instead of throwing and keeps the members outside it', () => {
         tags.rebuild([
             source('jsp:a', 'base', ['jsp:oak_log', '#jsp:b']),
@@ -71,6 +105,7 @@ describe('Tags', () => {
         ]);
 
         expect(tags.get('jsp:a')?.members.map((member) => member.key)).toEqual(['jsp:oak_log', 'jsp:birch_log']);
+        expect(tags.get('jsp:b')?.members.map((member) => member.key)).toEqual(['jsp:birch_log', 'jsp:oak_log']);
         expect(tags.diagnostics).toHaveLength(1);
         expect(tags.diagnostics[0]).toMatchObject({ severity: 'error', code: 'tag.cycle', pack: 'base' });
         expect(tags.diagnostics[0]?.message).toContain('jsp:a');
