@@ -513,7 +513,7 @@ describe('motd', () => {
         if (folder !== undefined) rmSync(folder, { recursive: true, force: true });
     }, 60_000);
 
-    it("shows the MOTD the console sets in the server list, rendered, and the server's own again on reset", async (context) => {
+    it("shows the MOTD the console sets in the server list, rendered, and the server's own again once disabled", async (context) => {
         requireScripts(context, listed);
         const status = listed.server.getServerStatus();
         const own = status.getMotd();
@@ -523,9 +523,29 @@ describe('motd', () => {
         await listed.until(() => status.getMotd() !== own, 'the addon never changed the server list');
         expect(await listed.javaStatus()).toMatchObject({ description: { text: `§aWelcome §7${slots} slots` } });
 
-        await listed.command('motd reset');
-        await listed.until(() => status.getMotd() === own, 'the reset never gave the MOTD back');
+        await listed.command('motd disable');
+        await listed.until(() => status.getMotd() === own, 'disabling the addon never gave the MOTD back');
         expect(await listed.javaStatus()).toMatchObject({ description: { text: own } });
+
+        await listed.command('motd temp set "&cDown for maintenance"');
+        await listed.until(() => status.getMotd() !== own, 'the temporary MOTD never showed');
+        expect(await listed.javaStatus()).toMatchObject({ description: { text: '§cDown for maintenance' } });
+
+        await listed.command('motd temp clear');
+        await listed.until(() => status.getMotd() === own, 'the temporary MOTD never went');
+    });
+
+    it('shows a Java client the next MOTD at each refresh of its server list', async (context) => {
+        requireScripts(context, listed);
+        const owner = {};
+        listed.server.getServerStatus().override(owner, { motd: { motds: ['One', 'Two'], order: 'in-order' } });
+        try {
+            for (const text of ['One', 'Two', 'One']) {
+                expect(await listed.javaStatus()).toMatchObject({ description: { text } });
+            }
+        } finally {
+            listed.server.getServerStatus().clear(owner);
+        }
     });
 });
 
