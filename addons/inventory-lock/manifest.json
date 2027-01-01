@@ -4,7 +4,7 @@
         "name": "Inventory Lock",
         "description": "Locks player inventories with a per-world gamerule.",
         "uuid": "31cbc834-cf42-426d-baf2-d169ee12651c",
-        "version": [1, 0, 1],
+        "version": [1, 1, 0],
         "min_engine_version": [1, 26, 70]
     },
     "modules": [
@@ -12,7 +12,7 @@
             "type": "script",
             "language": "javascript",
             "uuid": "f6a0725f-ff44-4f11-a64b-6392ed05cf27",
-            "version": [1, 0, 1],
+            "version": [1, 1, 0],
             "entry": "scripts/main.js"
         }
     ],

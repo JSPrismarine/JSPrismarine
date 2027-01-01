@@ -1,9 +1,9 @@
 // @module-tag integration
 
 /**
- * What players see of the addons that shape worlds, on one server with all four installed:
+ * What players see of the addons that shape worlds, on one server with all of them installed:
  * Multiverse's damage, PvP and hunger rules, WorldEdit's edits, the hub's bounds and inventories,
- * and Multiverse-Portals' trips within a world and between two.
+ * Multiverse-Portals' trips within a world and between two, and Inventory Lock's refusals.
  *
  * Each addon is compiled from its sources, as in `addons.test.ts`, and the tests skip on a machine
  * without the script host library unless `JSP_SCRIPT_HOST_REQUIRE=1` asks for a failure instead.
@@ -11,8 +11,10 @@
 import BlockRuntimeIds from '@jsprismarine/prismarine/block/state/BlockRuntimeIds';
 import { Vector3 } from '@jsprismarine/math';
 import {
+    ContainerUiId,
     emptyItemStackDescriptor,
     HandSlot,
+    ItemStackRequestActionType,
     ItemUseOnActorActionType,
     PlayerActionType,
     PlayerAuthInputData,
@@ -24,6 +26,9 @@ import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/In
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
 import SetActorMotionPacket from '@jsprismarine/protocol/bedrock/packet/SetActorMotionPacket';
 import BlockPos from '@jsprismarine/protocol/bedrock/structure/BlockPos';
+import ItemStackRequestPacket from '@jsprismarine/protocol/bedrock/packet/ItemStackRequestPacket';
+import ItemStackResponsePacket from '@jsprismarine/protocol/bedrock/packet/ItemStackResponsePacket';
+import { ContainerClick } from '@jsprismarine/protocol/java/packet/play';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -37,7 +42,7 @@ import { startLoopbackServer } from '../testing/loopbackServer.test-utils';
 import { answersOf, compiledAddon } from './addonScenario.test-utils';
 import { EYE_HEIGHT, leaveAndWait, shownCount, useItemOn, wasShown } from './scenarioSupport.test-utils';
 
-const ADDONS = ['multiverse', 'worldedit', 'hub', 'multiverse-portals'] as const;
+const ADDONS = ['multiverse', 'worldedit', 'hub', 'multiverse-portals', 'inventory-lock'] as const;
 /** The entry level, which is the lobby. */
 const LOBBY = 'world';
 /** A level that shares the lobby's inventory. */
@@ -467,6 +472,148 @@ describe('worldedit for a Java player', () => {
     });
 });
 
+describe('inventory-lock', () => {
+    /** Gives a player nothing but five torches in the first slot, and sets whether the world locks inventories. */
+    const supply = async (name: string, locked: boolean): Promise<void> => {
+        await jsp.command('gamerule inventorylock:locked false');
+        await jsp.command(`clear ${name}`);
+        await jsp.command(`give ${name} minecraft:torch 5`);
+        await jsp.command(`gamerule inventorylock:locked ${locked}`);
+        await jsp.tick(5);
+    };
+    /** What a session holds on the server, by container, as `slot xcount`. */
+    const holdings = (session: LoopbackPlayer['session'] extends () => infer Session ? Session : never) =>
+        (['inventory', 'offhand', 'cursor'] as const).map((name) =>
+            (session?.getInventory().container(name).items() ?? []).flatMap((item, slot) =>
+                item === null ? [] : [`${slot} x${item.getAmount()}`]
+            )
+        );
+    const UNTOUCHED = [['0 x5'], [], []];
+
+    it('leaves every item where it is when a locked player moves or drops it, and lets go once unlocked', async (context) => {
+        requireScripts(context);
+        const player = await jsp.join('Prisoner');
+        const answers: boolean[] = [];
+        const registry = player.client.getRegistry();
+        if (!registry.has(new ItemStackResponsePacket().getId())) registry.register(ItemStackResponsePacket);
+        player.client.on('packet', ({ packet }: DecodedPacket) => {
+            if (packet instanceof ItemStackResponsePacket)
+                answers.push(...packet.responses.map(({ result }) => result === 0));
+        });
+        const slot = (containerId: number, slotId: number, stackNetId = 0) => ({
+            container: { containerId, dynamicId: null },
+            slotId,
+            stackNetId
+        });
+        const { DROP, PLACE, TAKE } = ItemStackRequestActionType;
+        let requestId = 1;
+        /** Asks to move the five torches one way, as a client does. */
+        const ask = async (kind: 'drop' | 'place' | 'take'): Promise<void> => {
+            const stackNetId = player.world.inventory(WINDOWS.inventory)[0]?.stackNetId ?? 0;
+            const source = slot(ContainerUiId.HOTBAR, 0, stackNetId);
+            const actions = {
+                drop: { type: DROP, count: 5, source, randomly: false },
+                place: { type: PLACE, count: 5, source, destination: slot(ContainerUiId.HOTBAR, 4) },
+                take: { type: TAKE, count: 5, source, destination: slot(ContainerUiId.CURSOR, 0) }
+            };
+            const packet = new ItemStackRequestPacket();
+            packet.requests = [
+                { requestId: (requestId -= 2), actions: [actions[kind]], filterStrings: [], filterStringCause: 0 }
+            ];
+            await player.client.getSession().send(packet);
+            await jsp.tick(3);
+        };
+        try {
+            for (const kind of ['drop', 'place', 'take'] as const) {
+                await supply('Prisoner', true);
+                await ask(kind);
+                expect(answers.splice(0), kind).toEqual([false]);
+                expect(holdings(player.session()), kind).toEqual(UNTOUCHED);
+                expect(held(player), kind).toEqual(['0 minecraft:torch x5']);
+            }
+            for (const [kind, after] of [
+                ['drop', [[], [], []]],
+                ['place', [['4 x5'], [], []]],
+                ['take', [[], [], ['0 x5']]]
+            ] as const) {
+                await supply('Prisoner', false);
+                await ask(kind);
+                expect(answers.splice(0), kind).toEqual([true]);
+                expect(holdings(player.session()), kind).toEqual(after);
+            }
+        } finally {
+            await jsp.command('gamerule inventorylock:locked false');
+            await jsp.command('kill @e[type=minecraft:item]');
+            await leaveAndWait(jsp, player);
+        }
+    });
+
+    it('locks a player again who visited another world, where they were not', async (context) => {
+        requireScripts(context);
+        const player = await jsp.join('Visitor');
+        const isLocked = () => player.session()?.inventoryLocked;
+        try {
+            await supply('Visitor', true);
+            expect(isLocked()).toBe(true);
+            await jsp.command(`world tp ${SURVIVAL} Visitor`);
+            await arrivesIn(player, SURVIVAL);
+            expect(isLocked()).toBe(false);
+            await jsp.command(`world tp ${LOBBY} Visitor`);
+            await arrivesIn(player, LOBBY);
+            expect(isLocked()).toBe(true);
+        } finally {
+            await jsp.command('gamerule inventorylock:locked false');
+            await jsp.command('clear Visitor');
+            await leaveAndWait(jsp, player);
+        }
+    });
+
+    it('does the same for a Java player who clicks, drops and swaps hands', async (context) => {
+        requireScripts(context);
+        const java = await jsp.joinJava('JavaPrisoner');
+        const session = jsp.server
+            .getSessionManager()
+            .getSessions()
+            .find((each) => each.identity.name === 'JavaPrisoner');
+        const act = async (send: () => void): Promise<void> => {
+            send();
+            let turns = 0;
+            await jsp.untilJava(() => ++turns > 20, 'the action was never sent');
+        };
+        const actions = [
+            ['drop', () => java.dropHeldItem(true), [[], [], []]],
+            ['swap', () => java.swapHands(), [[], ['0 x5'], []]],
+            [
+                'click',
+                () =>
+                    java.send(ContainerClick, {
+                        window: 0,
+                        stateId: 1,
+                        slot: 36,
+                        button: 0,
+                        input: 'pickup',
+                        changed: [],
+                        carried: null
+                    }),
+                [[], [], ['0 x5']]
+            ]
+        ] as const;
+        try {
+            for (const locked of [true, false])
+                for (const [kind, send, after] of actions) {
+                    await supply('JavaPrisoner', locked);
+                    await act(send);
+                    expect(holdings(session), `${kind}, locked: ${locked}`).toEqual(locked ? UNTOUCHED : after);
+                }
+        } finally {
+            await jsp.command('gamerule inventorylock:locked false');
+            await jsp.command('kill @e[type=minecraft:item]');
+            java.disconnect();
+            await jsp.tick(5);
+        }
+    });
+});
+
 describe('the hub', () => {
     it('brings a player who leaves the bounds back to the spawn alive, and lets a builder out', async (context) => {
         requireScripts(context);
@@ -566,6 +713,7 @@ describe('the hub', () => {
             await arrivesIn(guest, LOBBY);
 
             // A login that lands here since the level they left in is closed clears too.
+            await answers(owner, 'hub inventory clearonarrival false', 'Set clearOnArrival');
             await jsp.command(`mv create ${CLOSING} minecraft:flat 1`);
             const isOpen = () => jsp.server.getWorldManager().getLevel(CLOSING) !== undefined;
             // A level is listed before its Overworld has loaded, and refuses a move until then.
@@ -596,12 +744,14 @@ describe('the hub without clearing', () => {
         const first = await jsp.join('Collector');
         await jsp.command('replaceitem entity Collector slot.armor.head 0 minecraft:diamond_helmet 1', 'bedrock');
         await jsp.command('replaceitem entity Collector slot.weapon.offhand 0 minecraft:arrow 1', 'bedrock');
+        // One torch where the layout has one, which the stack of 64 must not grow from.
+        await jsp.command('replaceitem entity Collector slot.hotbar 5 minecraft:torch 1', 'bedrock');
         await jsp.tick(5);
         await leaveAndWait(jsp, first);
         try {
             await jsp.command('clear Outfitter');
             await jsp.command('replaceitem entity Outfitter slot.hotbar 2 minecraft:torch 64', 'bedrock');
-            await jsp.command('replaceitem entity Outfitter slot.hotbar 5 minecraft:torch 64', 'bedrock');
+            await jsp.command('replaceitem entity Outfitter slot.hotbar 5 minecraft:torch 1', 'bedrock');
             await jsp.command('replaceitem entity Outfitter slot.armor.head 0 minecraft:iron_helmet 1', 'bedrock');
             await jsp.command('replaceitem entity Outfitter slot.weapon.offhand 0 minecraft:arrow 64', 'bedrock');
             await jsp.tick(5);
@@ -614,7 +764,7 @@ describe('the hub without clearing', () => {
                 expect(held(player)).toEqual([
                     '0 minecraft:iron_helmet x1',
                     '2 minecraft:torch x64',
-                    '5 minecraft:torch x64'
+                    '5 minecraft:torch x1'
                 ]);
                 expect(held(player, 'armor')).toEqual(['0 minecraft:diamond_helmet x1']);
                 // Read on the server: the client is not sent its off hand here (#4495).
@@ -726,7 +876,27 @@ describe('without WorldEdit', () => {
         const packs = await Promise.all(
             (['multiverse', 'hub', 'multiverse-portals'] as const).map((name) => compiledAddon(name, bareFolder))
         );
-        bare = await startLoopbackServer({ name: 'no-worldedit', config: { 'content-world-packs': packs } });
+        const box = (x: number) => ({
+            world: 'world',
+            dimension: 'minecraft:overworld',
+            min: { x, y: GROUND_Y, z: 10 },
+            max: { x: x + 1, y: GROUND_Y + 2, z: 10 }
+        });
+        writeFileSync(
+            path.join(bareFolder, 'multiverse-portals.config.json'),
+            JSON.stringify({ portals: { gate: { ...box(10), to: { portal: 'exit' } }, exit: box(-10) } })
+        );
+        writeFileSync(
+            path.join(bareFolder, 'hub.config.json'),
+            JSON.stringify({ levels: { 'hub:lobby': { bounds: { min: { x: -50 }, max: { x: 50 } } } } })
+        );
+        bare = await startLoopbackServer({
+            name: 'no-worldedit',
+            config: {
+                'content-world-packs': packs,
+                worlds: { world: { preset: 'minecraft:flat', provider: 'LevelDB', seed: '1' } }
+            }
+        });
     }, 1_200_000);
 
     afterAll(async () => {
@@ -734,34 +904,23 @@ describe('without WorldEdit', () => {
         if (bareFolder !== undefined) rmSync(bareFolder, { recursive: true, force: true });
     }, 60_000);
 
-    it('marks the corners of portals and bounds with their own commands', async (context) => {
+    it('takes portals and bounds from the config file, and has no commands for them', async (context) => {
         requireScripts(context);
         const owner = await bare.join('Mason');
         await bare.command('op Mason');
+        await bare.command('gamemode survival Mason');
         await bare.tick(10);
-        const says = (line: string, expected: string): Promise<void> => answersOf(bare, owner, line, expected);
 
-        await says('mvp create gate here', 'Mark two corners first');
-        await says('mvp wand', 'The wand is a part of WorldEdit.');
-        await says(`mvp pos1 10,${GROUND_Y},10`, `First corner at 10, ${GROUND_Y}, 10.`);
-        await says(`mvp pos2 11,${GROUND_Y + 2},10`, 'Second corner');
-        await says('mvp create gate here', 'Created gate');
-        // The corners are used up, until a portal's are taken up again.
-        await says('mvp resize gate', 'Mark two corners first');
-        await says('mvp select gate', 'Selected gate.');
-        await says('mvp resize gate', 'Moved gate.');
-        const portals: unknown = JSON.parse(
-            readFileSync(path.join(bareFolder, 'multiverse-portals.config.json'), 'utf8')
-        );
-        expect(portals).toMatchObject({
-            portals: { gate: { min: { x: 10, y: GROUND_Y, z: 10 }, max: { x: 11, y: GROUND_Y + 2, z: 10 } } }
-        });
+        await answersOf(bare, owner, 'mvp list', 'Unknown command');
+        await answersOf(bare, owner, 'hub bounds show', 'Usage: /hub <destination|inventory>');
+        await answersOf(bare, owner, 'hub inventory clear', 'gives no items');
 
-        await says('hub bounds set', 'Mark two corners first');
-        await says('hub bounds pos1', 'First corner at');
-        await says(`hub bounds pos2 50,${GROUND_Y + 50},50`, 'Second corner');
-        await says('hub bounds set xz', 'keeps players from');
-        await says('hub bounds clear', 'Removed the bounds');
+        await bare.command(`tp Mason 11 ${GROUND_Y} 10.5`);
+        await bare.until(() => feetOf(owner).x < -8, 'the portal never took the player');
+        await bare.tick(5);
+        const spawn = bare.server.getWorldManager().getEntryWorld().getKnownSpawnPosition()!;
+        await bare.command(`tp Mason 60 ${GROUND_Y} 0`);
+        await bare.until(() => Math.abs(feetOf(owner).x - spawn.getX()) < 2, 'the bounds let the player stay');
         owner.leave();
         await bare.tick();
     });

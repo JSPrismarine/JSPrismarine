@@ -12,4 +12,6 @@ Operators (Game Directors) can run the command by default. Permissions can chang
 
 The addon registers the boolean custom gamerule <!-- fact:addons.inventory-lock.rule -->`inventorylock:locked`<!-- /fact --> (default <!-- fact:addons.inventory-lock.default -->`false`<!-- /fact -->) through `@jsprismarine/server`. The value is stored per world. Without a player selector, `lock` and `unlock` set this gamerule for everyone.
 
-While locked, the addon cancels item pickup and cancels interactions with container blocks. It also attempts to restore detected player inventory slot changes; this is best-effort and does not undo changes that cannot be safely reversed (such as dropped items) and may miss moves that have no before-event hook.
+While a player's inventory is locked, they cannot move, drop, swap or craft with what they hold. The server refuses before an item moves and shows them their inventory as it was, so nothing is lost. They also cannot pick items up or open containers. They can still use the item in their hand, such as placing blocks or eating, and commands such as `/give` and `/clear` still work on them.
+
+A lock on one player lasts until they are unlocked or leave the world, or the scripts reload. The gamerule stays.
