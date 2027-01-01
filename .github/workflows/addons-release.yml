@@ -88,6 +88,12 @@ jobs:
               if: ${{ inputs.tools != 'workspace' && hashFiles('package-lock.json') != '' }}
               run: npm ci
 
+            # A version keeps the README it is first published with, and master's Regenerate workflow
+            # may not have filled a new README's facts yet. Only the packs see these values.
+            - name: 📝 Fill the READMEs' docs facts
+              if: ${{ inputs.tools == 'workspace' }}
+              run: pnpm run docs:facts
+
             # GITHUB_REPOSITORY names the caller's repository, whose release the index's URLs
             # point at and whose published index the build merges with.
             - name: 🔨 Check and pack every addon
