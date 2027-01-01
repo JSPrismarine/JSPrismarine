@@ -54,6 +54,11 @@ import {
 import { LOBBY_NAME } from '../../addons/hub/src/destinations.ts';
 import { LEVEL_COMMANDS, LEVEL_PERMISSIONS } from '../../addons/hub/src/levelCommands.ts';
 import { DEFAULT_BOUNDS_DIMENSION, ITEM_DOCS as HUB_ITEM_DOCS, LOBBY_KEY } from '../../addons/hub/src/levels.ts';
+import {
+    ACTION_DOCS as PORTALS_ACTIONS,
+    DESTINATION_DOCS as PORTALS_DESTINATIONS,
+    PERMISSION as PORTALS_PERMISSION
+} from '../../addons/multiverse-portals/src/portals.ts';
 import { COMMANDS, docOf, isCommandName, usageOf } from '../../addons/worldedit/src/commands.ts';
 import {
     CONFIG_DOCS as WORLDEDIT_CONFIG_DOCS,
@@ -1874,6 +1879,18 @@ function worldEditFacts() {
     };
 }
 
+/** Multiverse-Portals' commands and destinations, read from the module that decides them. */
+function multiversePortalsFacts() {
+    return {
+        'addons.multiverse-portals.permission': inlineCode(PORTALS_PERMISSION),
+        'addons.multiverse-portals.commands': commandTable('mvp', PORTALS_ACTIONS),
+        'addons.multiverse-portals.destinations': `\n${table(
+            ['Destination', 'Where it leads'],
+            Object.entries(PORTALS_DESTINATIONS).map(([written, summary]) => [inlineCode(written), summary])
+        )}\n`
+    };
+}
+
 /** The hub's commands, defaults and service, read from the modules that decide them. */
 function hubFacts() {
     return {
@@ -2080,6 +2097,7 @@ export async function loadFacts(): Promise<Facts> {
             ...tabListFacts(),
             ...motdFacts(),
             ...multiverseFacts(),
+            ...multiversePortalsFacts(),
             ...worldEditFacts(),
             ...inventoryLockFacts(),
             ...hubFacts(),

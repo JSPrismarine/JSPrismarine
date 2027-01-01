@@ -364,6 +364,21 @@ importers:
         specifier: 0.2.0
         version: 0.2.0(@scriptc/threads@0.6.1)
 
+  addons/multiverse-portals:
+    devDependencies:
+      '@jsprismarine/script-types':
+        specifier: workspace:*
+        version: link:../../packages/script-types
+      '@minecraft/server':
+        specifier: 2.12.0
+        version: 2.12.0(@minecraft/common@1.3.0)(@minecraft/vanilla-data@1.26.70)
+      rimraf:
+        specifier: 6.1.7
+        version: 6.1.7
+      tsc-ts:
+        specifier: 0.2.0
+        version: 0.2.0(@scriptc/threads@0.6.1)
+
   addons/standard-placeholders:
     devDependencies:
       '@jsprismarine/script-types':
