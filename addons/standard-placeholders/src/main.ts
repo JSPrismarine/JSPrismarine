@@ -57,6 +57,17 @@ const resolvers = (server: Jsprismarine): Readonly<Record<Namespace, Resolver>> 
             case 'name':
                 return player.name;
             case 'ping': {
+                if ('getPing' in player) {
+                    const getPing = (player as { getPing?: unknown }).getPing;
+                    if (typeof getPing === 'function') {
+                        try {
+                            const own = (getPing as () => unknown).call(player);
+                            if (typeof own === 'number' && Number.isFinite(own)) return Math.round(own);
+                        } catch {
+                            // No sample yet.
+                        }
+                    }
+                }
                 const ping = server.getPing(player);
                 return ping === undefined ? undefined : Math.round(ping);
             }
