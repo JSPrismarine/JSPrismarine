@@ -35,7 +35,8 @@ import { EYE_HEIGHT } from '../entity/playerEyes';
 import { mayFlyIn } from '../entity/playerComponents';
 import { PLAYER_IDENTIFIER } from '../entity/playerOverlay';
 import PlayerDespawnEvent from '../events/player/PlayerDespawnEvent';
-import { chatToken } from '../modules/tokens';
+import PlayerLeaveMessageEvent from '../events/player/PlayerLeaveMessageEvent';
+import { accountLinksToken, chatToken, permissionsToken } from '../modules/tokens';
 import PlayerConnectEvent from '../events/player/PlayerConnectEvent';
 import PlayerDisconnectEvent from '../events/player/PlayerDisconnectEvent';
 import PlayerSetGamemodeEvent from '../events/player/PlayerSetGamemodeEvent';
@@ -104,7 +105,7 @@ import type { SessionPlayer, SessionPlayerRef, SessionPlayers } from './sessionP
 import { recipeBookEntriesOf } from '../editions/bedrock/contentPayloads';
 import { knownOverworldSpawnOf, overworldSpawnOf, playerSpawnPositionPacket } from '../editions/bedrock/spawnPosition';
 import { playerListAddOf, playerListRemoveOf } from '../editions/bedrock/presenter/bedrockPlayerList';
-import { listedPlayerOf, setPlayerListName } from '../network/playerListEntry';
+import { listedPlayerOf } from '../network/playerListEntry';
 import { broadcastSharedBatches } from '../network/MinecraftSession';
 import { BedrockPresenter } from '../editions/bedrock/presenter/BedrockPresenter';
 import { JavaPresenter } from '../editions/java/JavaPresenter';
@@ -622,6 +623,7 @@ export default class PlayerSession {
                 {
                     runtimeId: player.runtimeId,
                     lastInputTick: () => this.getLastInputTick(),
+                    deviceOs: () => this.shown().device?.os,
                     loadingScreens: { begin: () => this.beginLoadingScreen() },
                     resendChunks: (chunks) => {
                         for (const { x, z } of chunks) this.resendChunk(x, z);
@@ -932,20 +934,16 @@ export default class PlayerSession {
         // still in the fan-out here.
         const chat = this.server.getKernel().get(chatToken);
         if (this.joinAnnounced) {
-            release(() =>
-                this.released(
-                    chat.send(
-                        new Chat({
-                            sender: this.server.getConsoleSender(),
-                            // The bare translation key, for the reason given in `announceArrival`.
-                            message: `%multiplayer.player.left`,
-                            parameters: [this.identity.name],
-                            needsTranslation: true,
-                            type: ChatType.TRANSLATION
-                        })
-                    )
-                )
-            );
+            const message = new Chat({
+                sender: this.server.getConsoleSender(),
+                message: `§e${this.identity.name} left the game`,
+                type: ChatType.RAW
+            });
+            const event = new PlayerLeaveMessageEvent(this, message);
+            this.server.getKernel().events.post('playerLeaveMessage', event);
+            if (!event.isCanceled()) {
+                release(() => this.released(chat.send(message)));
+            }
         }
 
         this.joined = false;
@@ -2127,7 +2125,7 @@ export default class PlayerSession {
         const players = this.server
             .getSessionManager()
             .getSessions()
-            .map(({ identity }) => identity.name);
+            .map((session) => session.identity.name);
 
         const commandManager = this.server.getCommandManager();
         const own = this.getCommandLevel();
@@ -3127,6 +3125,17 @@ export default class PlayerSession {
         await this.broadcastToBedrock(playerListRemoveOf([uuid]));
     }
 
+    /** The name the player list shows for this player, when a script set one. */
+    private playerListDisplayName?: string;
+
+    /**
+     * The name the player list shows for this player: the display name when one was set, otherwise
+     * the login name. Chat keeps the login name.
+     */
+    public getDisplayName(): string {
+        return this.playerListDisplayName ?? this.identity.name;
+    }
+
     /**
      * Changes the name every client's player list shows for this player, or gives it the login
      * name back. The entry later joiners get changes too. Chat and the name above the head keep
@@ -3134,22 +3143,13 @@ export default class PlayerSession {
      * @param name - The name to show, or the login name when left out.
      */
     public async setPlayerListName(name?: string): Promise<void> {
+        this.playerListDisplayName = name;
         const list = this.server.getSessionManager().getPlayerList();
         if (!list.has(this.identity.uuid)) return;
         const sessions = this.server.getSessionManager().getSessions();
-        // Bedrock clients share one Remove and one Add, compressed once per codec. Java clients
-        // are told individually, through their presenter, so each receives its own edition's
-        // packet on the network level.
-        await setPlayerListName(
-            list,
-            (packet) => this.broadcastToBedrock(packet),
-            this.shown(),
-            this.identity.uuid,
-            name
-        );
-        const current = list.get(this.identity.uuid);
-        if (current === undefined) return;
-        const displayName = current.name === this.own().getName() ? undefined : current.name;
+        // Bedrock uses the player list name for command autocomplete, so the real login name must
+        // stay there. Java clients get the display name through their presenter.
+        const displayName = name;
         for (const session of sessions) {
             if (session.presenter instanceof JavaPresenter) {
                 session.presenter.setListedName(this.identity.uuid.toString(), displayName);
@@ -3489,6 +3489,36 @@ export default class PlayerSession {
     /** The name the player logged in with. */
     public getName(): string {
         return this.identity.name;
+    }
+
+    /** The name used in chat, with permissions prefix/suffix/username format when set. */
+    public getChatDisplayName(): string {
+        const permissions = (() => {
+            try {
+                return this.server.getKernel().get(permissionsToken);
+            } catch {
+                // No permissions service.
+                return undefined;
+            }
+        })();
+        if (permissions === undefined) return this.identity.name;
+        let identity = this.identity;
+        try {
+            identity = this.server.getKernel().get(accountLinksToken).resolve(this.identity);
+        } catch {
+            // No account links service.
+        }
+        const prefix = permissions.metaOf(identity, 'prefix');
+        const suffix = permissions.metaOf(identity, 'suffix');
+        const usernameFormat = permissions.metaOf(identity, 'username');
+        if (prefix === undefined && suffix === undefined && usernameFormat === undefined) {
+            return this.identity.name;
+        }
+        const color = (text: string): string => text.replace(/&([0-9a-v])/gi, '§$1');
+        const username = color(
+            (usernameFormat ?? '<{player:name}>').replaceAll('{player:name}', () => this.identity.name)
+        );
+        return `${color(prefix ?? '')}${username}${color(suffix ?? '')}`;
     }
 
     /** The name as a chat line attributes it. */

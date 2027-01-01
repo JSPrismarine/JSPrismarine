@@ -10,6 +10,7 @@ import { Chat, ChatType } from '../chat/Chat';
 import { englishOf } from '../chat/ConsoleText';
 import type { ChatManager } from '../chat/ChatManager';
 import type { ConsoleSender } from '../command/ConsoleSender';
+import PlayerJoinMessageEvent from '../events/player/PlayerJoinMessageEvent';
 import PlayerSpawnEvent from '../events/player/PlayerSpawnEvent';
 import type { ServerEventBus } from '../events/ServerEvents';
 import type { HandlerLog } from './context/HandlerContext';
@@ -53,21 +54,21 @@ export const playerArriving = (
  * @param session - The player who joined.
  * @returns Settles once the message is sent.
  */
-export const announceArrival = (
+export const announceArrival = async (
     { chat, console }: { readonly chat: Pick<ChatManager, 'send'>; readonly console: ConsoleSender },
     session: PlayerSession
 ): Promise<void> => {
-    const sent = chat.send(
-        new Chat({
-            sender: console,
-            // The bare translation key: a color code in front of the `%` stops the client
-            // resolving it, and it renders the unresolved string instead.
-            message: `%multiplayer.player.joined`,
-            parameters: [session.identity.name],
-            needsTranslation: true,
-            type: ChatType.TRANSLATION
-        })
-    );
+    const message = new Chat({
+        sender: console,
+        message: `§e${session.identity.name} joined the game`,
+        type: ChatType.RAW
+    });
+    const event = new PlayerJoinMessageEvent(session, message);
+    session.getServer().getKernel().events.post('playerJoinMessage', event);
+    let sent: Promise<void> | undefined;
+    if (!event.isCanceled()) {
+        sent = chat.send(message);
+    }
     session.announcedJoin();
-    return sent;
+    if (sent) await sent;
 };

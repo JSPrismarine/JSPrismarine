@@ -111,6 +111,10 @@ const hasIdentity = (
 ): sender is CommandExecutor & { readonly identity: { readonly uuid: string } } =>
     'identity' in sender && isRecord(sender.identity) && typeof sender.identity.uuid === 'string';
 
+/** A sender with a chat-specific display name, such as permissions prefix/suffix. */
+const hasChatDisplayName = (sender: CommandExecutor): sender is CommandExecutor & { getChatDisplayName(): string } =>
+    'getChatDisplayName' in sender && typeof sender.getChatDisplayName === 'function';
+
 /**
  * Whether a message on `channel` reaches a recipient.
  *
@@ -238,10 +242,22 @@ export class ChatManager {
         // player list. Every other type is a line the server formatted, sent as written.
         const sender = chat.getSender();
         const signature = chat.getSignature();
+        const name = sender.getName();
+        const displayName = hasChatDisplayName(sender) ? sender.getChatDisplayName() : name;
+        const component = chat.getComponent();
+        if (chat.getType() === ChatType.CHAT && displayName !== name && component === undefined) {
+            await recipient.receive({
+                message: `${displayName}: ${chat.getMessage()}`,
+                kind: 'raw',
+                parameters: [],
+                needsTranslation: false
+            });
+            return;
+        }
         const author =
             chat.getType() === ChatType.CHAT
                 ? {
-                      sourceName: sender.getName(),
+                      sourceName: displayName,
                       xuid: hasXuid(sender) ? (sender.getXUID() ?? '') : '',
                       ...(hasIdentity(sender)
                           ? {
@@ -254,7 +270,6 @@ export class ChatManager {
                   }
                 : {};
 
-        const component = chat.getComponent();
         await recipient.receive({
             message: chat.getMessage(),
             kind: CHAT_MESSAGE_KIND[chat.getType()],

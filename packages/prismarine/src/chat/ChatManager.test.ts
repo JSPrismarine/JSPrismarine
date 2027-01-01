@@ -95,6 +95,44 @@ describe('ChatManager', () => {
         ]);
     });
 
+    it("keeps a player's login name in chat when a display name is set for the tab list", async () => {
+        const chat = new ChatManager(new KernelEventBus<ServerEvents>());
+        const alex = recipient('Alex');
+        chat.join(alex.player);
+        const author = Object.assign(sender('Steve', '2535'), { getDisplayName: () => '§c[Admin] §rSteve' });
+
+        await chat.send(new Chat({ sender: author, message: 'hi', type: ChatType.CHAT }));
+
+        expect(alex.lines).toEqual([
+            {
+                message: 'hi',
+                kind: 'chat',
+                parameters: [],
+                needsTranslation: false,
+                sourceName: 'Steve',
+                xuid: '2535'
+            }
+        ]);
+    });
+
+    it('formats chat as raw when the sender has a chat display name', async () => {
+        const chat = new ChatManager(new KernelEventBus<ServerEvents>());
+        const alex = recipient('Alex');
+        chat.join(alex.player);
+        const author = Object.assign(sender('Steve', '2535'), { getChatDisplayName: () => '[VIP] Steve' });
+
+        await chat.send(new Chat({ sender: author, message: 'hi', type: ChatType.CHAT }));
+
+        expect(alex.lines).toEqual([
+            {
+                message: '[VIP] Steve: hi',
+                kind: 'raw',
+                parameters: [],
+                needsTranslation: false
+            }
+        ]);
+    });
+
     it('reaches only the operators on `*.ops` and only the named player on `*.player.<name>`', async () => {
         const chat = new ChatManager(new KernelEventBus<ServerEvents>());
         const op = recipient('Op', { op: true });

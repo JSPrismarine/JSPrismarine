@@ -141,6 +141,7 @@ export const fakePlayer = ({
             stub<Logger>({
                 debug: (...message) => void logged.push(String(message[0] ?? '')),
                 warn: (...message) => void logged.push(String(message[0] ?? '')),
+                error: (...message) => void logged.push(String(message[0] ?? '')),
                 verbose: () => {}
             }),
         // What leaving and a change of game mode tell everyone else.

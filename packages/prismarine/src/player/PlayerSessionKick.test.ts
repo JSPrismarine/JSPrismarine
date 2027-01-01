@@ -121,7 +121,7 @@ describe('PlayerSession', () => {
 
             session.leave();
 
-            expect(chatSent(events)).toEqual(['%multiplayer.player.left']);
+            expect(chatSent(events)).toEqual(['§eLeaver left the game']);
         });
 
         it("disables itself even when the player's leave fails", async () => {
