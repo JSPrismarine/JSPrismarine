@@ -234,6 +234,9 @@ const typeOfValues = (values: readonly BlockStateValue[]): 'bool' | 'int' | 'str
     return 'string';
 };
 
+// Match the 16-value limit in the Bedrock schema for the equivalent wrapped array.
+const MAX_NUMERIC_STATE_VALUES = 16;
+
 /**
  * Reads one `description.states` entry: an array of values, `{"values": [...]}`
  * or `{"values": {"min": n, "max": m}}`.
@@ -247,8 +250,10 @@ const readStateValues = (value: unknown): readonly BlockStateValue[] | undefined
 
     if (isRecord(values) && typeof values.min === 'number' && typeof values.max === 'number') {
         const { min, max } = values;
-        if (!Number.isInteger(min) || !Number.isInteger(max) || max < min) return undefined;
-        return Array.from({ length: max - min + 1 }, (_unused, offset) => min + offset);
+        if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || max < min) return undefined;
+        const span = max - min;
+        if (span >= MAX_NUMERIC_STATE_VALUES) return undefined;
+        return Array.from({ length: span + 1 }, (_unused, offset) => min + offset);
     }
 
     return undefined;

@@ -20,6 +20,9 @@ import { BlockPalette, BlockStateModel, vanillaBlockPalette } from './state';
 import { TRAIT_STATES, traitStateDomains } from './traits';
 import { BlocksErrors } from '@jsprismarine/errors/blocks';
 
+// Use the documented Bedrock world permutation cap as the resolver's allocation budget.
+const MAX_RESOLVED_BLOCK_STATES = 65_536;
+
 /** The load-time flags a block type answers by name. */
 export interface BlockFlags {
     /** Whether anything can stand on the block, read from `minecraft:collision_box`. */
@@ -284,6 +287,7 @@ export const resolveBlocks = (
 
     const parsed: { definition: Definition; document: BlockDefinitionDocument; model: BlockStateModel }[] = [];
 
+    let remainingStates = MAX_RESOLVED_BLOCK_STATES;
     for (const definition of definitions) {
         const result = parseBlockDefinition(definition.data, {
             pack: definition.pack,
@@ -303,6 +307,18 @@ export const resolveBlocks = (
                 ? new BlockStateModel(declared)
                 : (statePalette.entry(document.description.identifier)?.model ?? new BlockStateModel([]));
 
+        if (model.size > remainingStates) {
+            add({
+                severity: 'error',
+                code: 'block.state-budget',
+                pack: definition.pack,
+                path: definition.path,
+                message: `${document.description.identifier} exceeds the block state budget of ${MAX_RESOLVED_BLOCK_STATES} per load`
+            });
+            continue;
+        }
+
+        remainingStates -= model.size;
         parsed.push({ definition, document, model });
     }
 

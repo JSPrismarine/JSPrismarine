@@ -33,10 +33,21 @@ One block file is `format_version`, `minecraft:block.description`, `components` 
 }
 ```
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:1af1386ce6f99a494250e520846b699a294856a1427cf19342b46699d2a5000a -->
+
 `parseBlockDefinition` reads one file into a `BlockDefinitionDocument`. Bad data comes back as a
 `Diagnostic` with the same shape `@jsprismarine/packs` and `@jsprismarine/content` use, never as a
 throw, so one broken file cannot stop a load. A `BlockError` means a mistake against this package's
 own interface instead: a state the block does not carry, a runtime id outside the palette.
+
+Numeric ranges must have safe integer endpoints and fit the Bedrock schema's value limit for wrapped
+arrays. The parser skips invalid ranges with a diagnostic. The resolver also limits the total
+number of state combinations in one load. It skips a definition that would exceed the remaining budget
+and reports an error. Strict mode fails the load if it reports a diagnostic.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 The parser also reads `internal_vanilla_data`, the undocumented key all 98 of Mojang's own
 data-driven block files carry. Its `block_archetype` is how Mojang attaches engine code to a
