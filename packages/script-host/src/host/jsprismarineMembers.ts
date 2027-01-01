@@ -291,13 +291,15 @@ export const bossBarOptions = (
     };
 };
 
-/** The largest count a server list carries: Java Edition's status reads the counts as 32-bit integers. */
+/** The smallest and largest count a server list carries: Java Edition's status and Bedrock's LAN view read 32-bit integers. */
+const MIN_COUNT = -2_147_483_648;
 const MAX_COUNT = 2_147_483_647;
 
 /**
  * The changes a pack's `serverList.update` options ask for, checked.
  * @throws JspModuleArgument for options that are not an object, a name that is not a string or
- *   holds a `;`, or a count that is not a whole number from 0 to {@link MAX_COUNT}.
+ *   holds a `;`, or a count that is not a whole number from
+ *   {@link MIN_COUNT} to {@link MAX_COUNT}.
  */
 export const serverListOptions = (
     engine: ScriptEngine,
@@ -318,10 +320,10 @@ export const serverListOptions = (
     const count = (key: 'onlinePlayers' | 'maxPlayers'): number | undefined => {
         const number = readProperty(engine, value, key);
         if (number === undefined) return undefined;
-        if (typeof number !== 'number' || !Number.isInteger(number) || number < 0 || number > MAX_COUNT) {
+        if (typeof number !== 'number' || !Number.isInteger(number) || number < MIN_COUNT || number > MAX_COUNT) {
             throw new ScriptHostErrors.JspModuleArgument({
                 member,
-                expected: `a whole number from 0 to ${MAX_COUNT}`,
+                expected: `a whole number from ${MIN_COUNT} to ${MAX_COUNT}`,
                 argument: key
             });
         }

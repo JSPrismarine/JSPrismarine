@@ -1367,7 +1367,7 @@ system.run(() => {
                             show('after', read);
                             show('semicolon', () => jsp.serverList.update({ motd: 'a;b' }));
                             show('fraction', () => jsp.serverList.update({ onlinePlayers: 1.5 }));
-                            show('negative', () => jsp.serverList.update({ maxPlayers: -1 }));
+                            show('range', () => jsp.serverList.update({ maxPlayers: -2147483649 }));
                             show('options', () => jsp.serverList.update('motd'));
                             show('frozen', () => Object.isFrozen(jsp.serverList));
                         }, 1);
@@ -1375,7 +1375,7 @@ system.run(() => {
                             jsp.serverList.reset();
                             // A reset of a pack that changed nothing since reaches nothing.
                             jsp.serverList.reset();
-                            jsp.serverList.update({ onlinePlayers: 3 });
+                            jsp.serverList.update({ onlinePlayers: -3 });
                         }, 2);`)
                 ],
                 { members }
@@ -1387,15 +1387,15 @@ system.run(() => {
                 'before ["A JSPrismarine server","JSPrismarine",2,20]',
                 'after ["§aLobby","JSPrismarine",2,100]',
                 'semicolon TypeError: serverList.update takes a string without `;` as its motd',
-                'fraction TypeError: serverList.update takes a whole number from 0 to 2147483647 as its onlinePlayers',
-                'negative TypeError: serverList.update takes a whole number from 0 to 2147483647 as its maxPlayers',
+                'fraction TypeError: serverList.update takes a whole number from -2147483648 to 2147483647 as its onlinePlayers',
+                'range TypeError: serverList.update takes a whole number from -2147483648 to 2147483647 as its maxPlayers',
                 'options TypeError: serverList.update takes an object as its options',
                 'frozen true'
             ]);
             expect(list.calls).toEqual([
                 'update {"motd":"§aLobby","maxPlayers":100}',
                 'reset',
-                'update {"onlinePlayers":3}',
+                'update {"onlinePlayers":-3}',
                 'reset'
             ]);
         });
