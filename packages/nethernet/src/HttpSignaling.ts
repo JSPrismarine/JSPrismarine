@@ -86,8 +86,8 @@ export interface SignalingLogger {
 export interface HttpSignalingOptions {
     /** Turns an offer into an answer and keeps the peer it negotiates. */
     readonly answerer: NetherNetOfferAnswerer;
-    /** The `GET /v1/join` body, read per request. */
-    readonly status: () => string;
+    /** The `GET /v1/join` body, read per request, for the client at an IP address. */
+    readonly status: (client: string) => string;
     /**
      * Adds the server's `a=identity` to an answer; the client refuses one without it. `dialed` is
      * where the client sent its offer, for `withDialedCandidates` to add to the answer first.
@@ -235,7 +235,7 @@ export class HttpSignaling {
         try {
             if (request.method === 'GET' && path === '/v1/join') {
                 this.options.logger.debug(`NetherNet status asked for by ${from}`);
-                reply(response, 200, 'application/json', this.options.status());
+                reply(response, 200, 'application/json', this.options.status(request.socket.remoteAddress ?? ''));
                 return;
             }
             const networkId = /^\/v1\/join\/([^/]*)$/.exec(path ?? '')?.[1];

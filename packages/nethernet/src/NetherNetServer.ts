@@ -88,7 +88,7 @@ export class NetherNetServer extends EventEmitter {
     private readonly portOf = new Map<bigint, number>();
     private readonly acceptTimeoutMs: number;
     private socket: dgram.Socket | undefined;
-    private advertisement: Buffer | undefined;
+    private advertisement: Buffer | ((client: string) => Buffer) | undefined;
     /** This server's token on reliable LAN messages, which acknowledgments name. */
     private readonly reliableToken = randomUint64();
     /**
@@ -245,9 +245,10 @@ export class NetherNetServer extends EventEmitter {
 
     /**
      * Sets what a LAN discovery request is answered with.
-     * @param advertisement - The bytes `encodeLanAdvertisement` makes.
+     * @param advertisement - The bytes `encodeLanAdvertisement` makes, or a function that makes them
+     *   for each request from the IP address that sent it.
      */
-    public setAdvertisement(advertisement: Buffer): void {
+    public setAdvertisement(advertisement: Buffer | ((client: string) => Buffer)): void {
         this.advertisement = advertisement;
     }
 
@@ -311,11 +312,12 @@ export class NetherNetServer extends EventEmitter {
             this.socket?.send(datagram, from.port, from.address);
         };
         if (packet.type === DiscoveryPacketType.Request) {
-            if (this.advertisement === undefined) return;
+            const { advertisement } = this;
+            if (advertisement === undefined) return;
             send({
                 type: DiscoveryPacketType.Response,
                 senderId: this.networkId,
-                advertisement: this.advertisement,
+                advertisement: typeof advertisement === 'function' ? advertisement(from.address) : advertisement,
                 ...(packet.version === undefined ? {} : { version: packet.version })
             });
             return;

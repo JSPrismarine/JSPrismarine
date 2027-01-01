@@ -11,7 +11,8 @@ import { ScriptHandle } from '../values';
 import type {
     JsprismarineBossBarColor,
     JsprismarineLevelArrivalCause,
-    JsprismarinePlayerEdition
+    JsprismarinePlayerEdition,
+    JsprismarineServerListOrder
 } from './jsprismarineServer';
 import type { JSPRISMARINE_SERVER } from './jsprismarineServer';
 import { JSPRISMARINE_TYPES } from './jsprismarineServer';
@@ -77,16 +78,28 @@ export interface ScriptServerListStatus {
     readonly maxPlayers: number;
 }
 
+/** MOTDs each client gets in turn, one per refresh of its server list. */
+export interface ScriptServerListRotation {
+    /** At least one MOTD. */
+    readonly motds: readonly string[];
+    readonly order: JsprismarineServerListOrder;
+}
+
+/** What a pack changes of the server list: its fields, where the MOTD may also be a rotation. */
+export type ScriptServerListChanges = Partial<
+    Omit<ScriptServerListStatus, 'motd'> & { readonly motd: string | ScriptServerListRotation }
+>;
+
 /**
  * What `serverList` in `@jsprismarine/server` reads and changes of the status every transport
  * advertises. Each change belongs to an owner, one pack's scripts, and the owner that changed a
  * field last shows.
  */
 export interface ScriptServerListMembers {
-    /** What the list shows now. */
+    /** What the list shows now, with the first MOTD of a rotation. */
     current(): ScriptServerListStatus;
     /** Layers an owner's changes over the status, merged with its earlier ones. */
-    update(owner: object, fields: Partial<ScriptServerListStatus>): void;
+    update(owner: object, fields: ScriptServerListChanges): void;
     /** Takes every change an owner made back. */
     reset(owner: object): void;
 }
@@ -295,27 +308,76 @@ export const bossBarOptions = (
 const MIN_COUNT = -2_147_483_648;
 const MAX_COUNT = 2_147_483_647;
 
+const LIST_ORDERS: readonly string[] = JSPRISMARINE_TYPES.ServerListOrder.values;
+
+const isListOrder = (value: unknown): value is JsprismarineServerListOrder =>
+    typeof value === 'string' && LIST_ORDERS.includes(value);
+
+/** Whether a value is a name the list can carry. RakNet's pong separates its fields with `;`, so one in a name would shift every field after it. */
+const isListName = (value: unknown): value is string => typeof value === 'string' && !value.includes(';');
+
+/**
+ * The rotation a pack passed as its `motd`, checked.
+ * @throws JspModuleArgument for an empty or malformed list of MOTDs, or an order the module does not name.
+ */
+const serverListRotation = (engine: ScriptEngine, value: ScriptHandle, member: string): ScriptServerListRotation => {
+    const refuse = () =>
+        new ScriptHostErrors.JspModuleArgument({
+            member,
+            expected: 'a list of at least one string without `;`',
+            argument: 'motd.motds'
+        });
+    const list = engine.get(value, 'motds');
+    if (!(list instanceof ScriptHandle)) throw refuse();
+    const motds: string[] = [];
+    try {
+        const length = readProperty(engine, list, 'length');
+        if (typeof length !== 'number' || !Number.isInteger(length) || length < 1) throw refuse();
+        for (let index = 0; index < length; index++) {
+            const motd = readProperty(engine, list, String(index));
+            if (!isListName(motd)) throw refuse();
+            motds.push(motd);
+        }
+    } finally {
+        engine.free(list);
+    }
+    const order = readProperty(engine, value, 'order') ?? 'in-order';
+    if (!isListOrder(order)) {
+        throw new ScriptHostErrors.JspModuleArgument({
+            member,
+            expected: `one of ${LIST_ORDERS.join(', ')}`,
+            argument: 'motd.order'
+        });
+    }
+    return { motds, order };
+};
+
 /**
  * The changes a pack's `serverList.update` options ask for, checked.
  * @throws JspModuleArgument for options that are not an object, a name that is not a string or
- *   holds a `;`, or a count that is not a whole number from
+ *   holds a `;`, a malformed rotation, or a count that is not a whole number from
  *   {@link MIN_COUNT} to {@link MAX_COUNT}.
  */
 export const serverListOptions = (
     engine: ScriptEngine,
     value: ScriptValue,
     member: string
-): Partial<ScriptServerListStatus> => {
+): ScriptServerListChanges => {
     if (!(value instanceof ScriptHandle)) {
         throw new ScriptHostErrors.JspModuleArgument({ member, expected: 'an object', argument: 'options' });
     }
-    const name = (key: 'motd' | 'levelName'): string | undefined => {
-        const text = readProperty(engine, value, key);
-        if (text === undefined) return undefined;
-        // RakNet's pong separates its fields with `;`, so one in a name would shift every field after it.
-        if (typeof text !== 'string' || text.includes(';'))
-            throw new ScriptHostErrors.JspModuleArgument({ member, expected: 'a string without `;`', argument: key });
-        return text;
+    const checkedName = (text: unknown, argument: 'motd' | 'levelName'): string | undefined => {
+        if (text === undefined || isListName(text)) return text;
+        throw new ScriptHostErrors.JspModuleArgument({ member, expected: 'a string without `;`', argument });
+    };
+    const motdOf = (): string | ScriptServerListRotation | undefined => {
+        const text = engine.get(value, 'motd');
+        if (!(text instanceof ScriptHandle)) return checkedName(text, 'motd');
+        try {
+            return serverListRotation(engine, text, member);
+        } finally {
+            engine.free(text);
+        }
     };
     const count = (key: 'onlinePlayers' | 'maxPlayers'): number | undefined => {
         const number = readProperty(engine, value, key);
@@ -329,8 +391,8 @@ export const serverListOptions = (
         }
         return number;
     };
-    const motd = name('motd');
-    const levelName = name('levelName');
+    const motd = motdOf();
+    const levelName = checkedName(readProperty(engine, value, 'levelName'), 'levelName');
     const onlinePlayers = count('onlinePlayers');
     const maxPlayers = count('maxPlayers');
     return {
@@ -467,7 +529,7 @@ export class ScriptServerList {
     }
 
     /** Layers a pack's changes over the list. */
-    public update(owner: object, fields: Partial<ScriptServerListStatus>): void {
+    public update(owner: object, fields: ScriptServerListChanges): void {
         this.owners.add(owner);
         this.members.update(owner, fields);
     }

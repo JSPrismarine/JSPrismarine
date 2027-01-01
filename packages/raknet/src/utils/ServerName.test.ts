@@ -121,4 +121,24 @@ describe('ServerName', () => {
         name.setSessionCount(1);
         expect(name.getOnlinePlayerCount()).toBe(5);
     });
+
+    it('gives each client the next MOTD of a rotation, and keeps its place while the texts change', () => {
+        const name = build();
+        const changes: unknown[] = [];
+        name.onChange(({ rotation }) => changes.push(rotation));
+        const motdFor = (client: string) => name.lineFor(client).split(';')[1];
+        const rotation = { motds: ['one', 'two', 'three'], order: 'in-order' } as const;
+
+        name.update({ rotation });
+        name.update({ rotation: { ...rotation, motds: [...rotation.motds] } });
+        expect(changes).toEqual([rotation]);
+        expect([motdFor('a'), motdFor('a'), motdFor('b')]).toEqual(['one', 'two', 'one']);
+
+        name.update({ rotation: { ...rotation, motds: ['1', '2', '3'] } });
+        expect(motdFor('a')).toBe('3');
+        expect(name.toString().split(';')[1]).toBe('A JSPrismarine server');
+
+        name.update({ rotation: undefined });
+        expect(motdFor('a')).toBe('A JSPrismarine server');
+    });
 });

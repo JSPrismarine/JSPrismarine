@@ -12,6 +12,8 @@ import SharedByteRing from './SharedByteRing';
 import WorkerEventQueue from './WorkerEventQueue';
 import WorkerPump from './WorkerPump';
 import { ServerName } from './utils/ServerName';
+import { MOTD_ORDERS } from './utils/RefreshBank';
+import type { MotdRotation } from './utils/RefreshBank';
 import type { ServerNameSnapshot } from './utils/ServerName';
 import type { SocketBufferOptions } from './SocketBuffers';
 import { RaknetErrors } from '@jsprismarine/errors/raknet';
@@ -45,9 +47,16 @@ interface WorkerServerOptions {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
+const isMotdRotation = (value: unknown): value is MotdRotation =>
+    isRecord(value) &&
+    Array.isArray(value.motds) &&
+    value.motds.every((motd) => typeof motd === 'string') &&
+    MOTD_ORDERS.some((order) => order === value.order);
+
 const isServerNameSnapshot = (value: unknown): value is ServerNameSnapshot =>
     isRecord(value) &&
     typeof value.motd === 'string' &&
+    (value.rotation === undefined || isMotdRotation(value.rotation)) &&
     typeof value.name === 'string' &&
     typeof value.protocol === 'number' &&
     typeof value.version === 'string' &&
@@ -133,8 +142,7 @@ const serverName = new ServerName(
 serverName.ownPlayerCount();
 
 const applyServerName = (snapshot: ServerNameSnapshot): void => {
-    serverName.setMotd(snapshot.motd);
-    serverName.setName(snapshot.name);
+    serverName.update({ motd: snapshot.motd, rotation: snapshot.rotation, name: snapshot.name });
     serverName.setProtocol(snapshot.protocol);
     serverName.setVersion(snapshot.version);
     serverName.setOnlinePlayerCount(snapshot.onlinePlayers);

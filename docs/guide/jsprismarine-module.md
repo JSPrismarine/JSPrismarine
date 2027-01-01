@@ -353,6 +353,16 @@ may be negative.
 Color codes show on Java Edition and through the query protocol. The server takes them out for
 Bedrock clients, whose server list shows a code as text.
 
+`motd` also takes several MOTDs that take turns. Each time a client refreshes its server list it
+gets another one, the next in the list or any other at random:
+
+```js
+jsp.serverList.update({ motd: { motds: ['§bWelcome!', '§eNow with minigames!'], order: 'random' } });
+```
+
+The server remembers the place of a limited number of clients by IP address, so a flood of pings
+cannot fill its memory.
+
 `maxPlayers` changes only what the list shows: the server still turns a player away at
 `max-players`. [The MOTD addon](../../addons/motd/README.md) renders the MOTD from
 templates with placeholders, colors and animations.

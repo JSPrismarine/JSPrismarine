@@ -5,6 +5,9 @@
  * them at once.
  */
 
+import type { MotdRotation } from '@jsprismarine/raknet';
+import { RefreshBank, sameRotation } from '@jsprismarine/raknet';
+
 /** The fields of the status that an owner, such as a behavior pack, may change. */
 export interface ServerListFields {
     /** The MOTD, the first line a server list shows. */
@@ -29,11 +32,27 @@ export interface ServerStatusSnapshot extends ServerListFields {
     readonly version: string;
     /** The default game mode, as the config names it. */
     readonly gamemode: string;
+    /**
+     * The MOTDs each client gets in turn, one per refresh, when an owner set some. `motd` is then
+     * the first of them, for what asks for no client in particular.
+     */
+    readonly rotation?: MotdRotation;
 }
+
+/** What an owner changes: the fields, where the MOTD may also be a rotation. */
+export type ServerListChanges = Partial<Omit<ServerListFields, 'motd'> & { readonly motd: string | MotdRotation }>;
+
+/** A status with its MOTD changed: a text takes a rotation out, and a rotation shows its first MOTD. */
+const withMotd = (
+    { rotation: _rotation, ...status }: ServerStatusSnapshot,
+    motd: string | MotdRotation
+): ServerStatusSnapshot =>
+    typeof motd === 'string' ? { ...status, motd } : { ...status, motd: motd.motds[0] ?? status.motd, rotation: motd };
 
 /** Whether two snapshots show the same thing. */
 const same = (a: ServerStatusSnapshot, b: ServerStatusSnapshot): boolean =>
     a.motd === b.motd &&
+    sameRotation(a.rotation, b.rotation) &&
     a.levelName === b.levelName &&
     a.onlinePlayers === b.onlinePlayers &&
     a.maxPlayers === b.maxPlayers &&
@@ -49,7 +68,7 @@ const same = (a: ServerStatusSnapshot, b: ServerStatusSnapshot): boolean =>
 export class ServerStatus {
     private base: ServerStatusSnapshot;
     /** Each owner's changes, the owner that changed something last at the end. */
-    private readonly overrides = new Map<object, Partial<ServerListFields>>();
+    private readonly overrides = new Map<object, ServerListChanges>();
     private shown: ServerStatusSnapshot;
     private readonly listeners = new Set<(status: ServerStatusSnapshot) => void>();
 
@@ -62,6 +81,21 @@ export class ServerStatus {
     /** What a server list shows now. */
     public current(): ServerStatusSnapshot {
         return this.shown;
+    }
+
+    /**
+     * Makes a reader of the status for one transport. Each read is one refresh of the client that
+     * asks, and carries that client's next MOTD while there is a rotation. Every transport has a
+     * reader of its own, so a client that asks over two of them for one refresh does not skip a MOTD.
+     * @returns The reader, which takes the client's IP address.
+     */
+    public perClient(): (client: string) => ServerStatusSnapshot {
+        const refreshes = new RefreshBank();
+        return (client) => {
+            const { rotation } = this.shown;
+            if (rotation === undefined) return this.shown;
+            return { ...this.shown, motd: rotation.motds[refreshes.next(client, rotation)] ?? this.shown.motd };
+        };
     }
 
     /** The MOTD shown now. */
@@ -95,7 +129,7 @@ export class ServerStatus {
      * @param owner - Whoever makes the change, which {@link ServerStatus.clear} names again.
      * @param fields - The new values; a field left out keeps the owner's earlier value, or none.
      */
-    public override(owner: object, fields: Partial<ServerListFields>): void {
+    public override(owner: object, fields: ServerListChanges): void {
         const earlier = this.overrides.get(owner);
         this.overrides.delete(owner);
         this.overrides.set(owner, { ...earlier, ...fields });
@@ -122,7 +156,10 @@ export class ServerStatus {
 
     private refresh(): void {
         let next = this.base;
-        for (const fields of this.overrides.values()) next = { ...next, ...fields };
+        for (const { motd, ...fields } of this.overrides.values()) {
+            next = { ...next, ...fields };
+            if (motd !== undefined) next = withMotd(next, motd);
+        }
         if (same(next, this.shown)) return;
         this.shown = next;
         for (const listener of [...this.listeners]) listener(next);

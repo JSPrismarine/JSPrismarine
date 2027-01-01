@@ -109,4 +109,18 @@ describe('OfflineHandler unconnected pong cache', () => {
         decoded.decode();
         expect(decoded.serverName).toBe(serverName.toString());
     });
+
+    it('answers each ping of a client with its next MOTD while the server rotates them', () => {
+        const serverName = makeServerName();
+        serverName.update({ rotation: { motds: ['one', 'two'], order: 'in-order' } });
+        const { handler, responses } = makeHandler(serverName);
+        for (let ping = 0n; ping < 3n; ping++) sendPing(handler, ping);
+
+        const motds = responses.map((response) => {
+            const pong = new UnconnectedPong(response);
+            pong.decode();
+            return pong.serverName.split(';')[1];
+        });
+        expect(motds).toEqual(['one', 'two', 'one']);
+    });
 });

@@ -39,7 +39,11 @@ import type { JavaPlayers } from './javaPlayers';
 
 /** What a server list ping shows, read when the ping arrives: the RakNet pong's server name. */
 export interface JavaStatusSource {
-    getMotd(): string;
+    /**
+     * @param client - The IP address of the client that asked for the server list entry, which counts
+     *   as its refresh. Left out for a player who joins, which is no refresh.
+     */
+    getMotd(client?: string): string;
     /** Players of both editions. */
     getOnlinePlayerCount(): number;
     getMaxPlayerCount(): number;

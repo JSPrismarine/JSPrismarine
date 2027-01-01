@@ -17,22 +17,26 @@ const serverStatus = () =>
     });
 
 describe('network/nethernet/advertiseOnLan', () => {
-    it('advertises at once and again whenever the status changes, until stopped', () => {
+    it('answers each request with the status of the moment, negative counts and the next MOTD included', () => {
         const status = serverStatus();
-        const sent: Buffer[] = [];
-        const stop = advertiseOnLan({ setAdvertisement: (buffer) => void sent.push(buffer) }, status, true, 'n');
+        let answer: ((client: string) => Buffer) | undefined;
+        advertiseOnLan({ setAdvertisement: (advertisement) => void (answer = advertisement) }, status, true, 'n');
+        const ask = () => decodeLanAdvertisement(answer!('192.168.1.5'));
 
-        status.setBase({ onlinePlayers: 2 });
-        status.override({}, { motd: 'Hello' });
-        stop();
-        status.setBase({ onlinePlayers: 3 });
+        expect(ask()).toMatchObject({ motd: 'Hello', levelName: 'JSPrismarine', playerCount: 0, nonce: 'n' });
 
-        expect(sent.map((buffer) => decodeLanAdvertisement(buffer).playerCount)).toStrictEqual([0, 2]);
-        expect(decodeLanAdvertisement(sent[0]!)).toMatchObject({
-            motd: 'Hello',
-            levelName: 'JSPrismarine',
-            nonce: 'n'
-        });
+        status.override(
+            {},
+            {
+                motd: { motds: ['one', 'two'], order: 'in-order' },
+                onlinePlayers: -2_147_483_648,
+                maxPlayers: -1
+            }
+        );
+        expect([ask(), ask()]).toMatchObject([
+            { motd: 'one', playerCount: -2_147_483_648, maxPlayers: -1 },
+            { motd: 'two' }
+        ]);
     });
 
     it('makes nonces of up to 16 hex digits that differ between starts', () => {

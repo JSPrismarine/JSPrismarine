@@ -231,12 +231,12 @@ export const JSPRISMARINE_SERVER = {
     serverList: {
         kind: 'methods',
         summary:
-            "What a server list shows of the server, the same over every way a client asks: Bedrock's server list and LAN, the query protocol and Java Edition's multiplayer screen. Each property reads what the list shows now. A change belongs to the pack that made it and goes when the pack's scripts stop, as on `/reload`; where two packs change one property, the one that changed it last shows.",
+            "What a server list shows of the server, over every way a client asks: Bedrock's server list and LAN, the query protocol and Java Edition's multiplayer screen. Each property reads what the list shows now. A change belongs to the pack that made it and goes when the pack's scripts stop, as on `/reload`; where two packs change one property, the one that changed it last shows.",
         properties: {
             motd: {
                 type: 'string',
                 summary:
-                    "The MOTD, the server's first line, which `§` format codes color. `config.json`'s `motd` until a pack changes it."
+                    "The MOTD, the server's first line, or the first MOTD of a rotation. `config.json`'s `motd` until a pack changes it. `§` format codes color it on Java Edition; a Bedrock client gets it without them, since its server list shows the codes as text."
             },
             levelName: {
                 type: 'string',
@@ -257,7 +257,7 @@ export const JSPRISMARINE_SERVER = {
         methods: {
             update: {
                 summary:
-                    "Changes what the server list shows. A property the options leave out keeps the value the pack gave it before, or the server's own. Throws a `TypeError` for a MOTD or second name with a `;`, which the Bedrock ping cannot carry, and for a count that is not a whole number from -2147483648 to 2147483647.",
+                    "Changes what the server list shows. A property the options leave out keeps the value the pack gave it before, or the server's own. Throws a `TypeError` for a MOTD or second name with a `;`, which the Bedrock ping cannot carry, for a rotation with no MOTD or an unknown order, and for a count that is not a whole number from -2147483648 to 2147483647.",
                 parameters: 'options: ServerListOptions',
                 returns: 'void'
             },
@@ -803,7 +803,11 @@ export const JSPRISMARINE_TYPES = {
         kind: 'interface',
         summary: 'What `serverList.update` changes. A property left out keeps its value.',
         properties: {
-            motd: { type: 'string', optional: true, summary: 'The MOTD, without a `;`.' },
+            motd: {
+                type: 'string | ServerListRotation',
+                optional: true,
+                summary: 'The MOTD, without a `;`, or several that take turns as a client refreshes its list.'
+            },
             levelName: { type: 'string', optional: true, summary: 'The second name, without a `;`.' },
             onlinePlayers: {
                 type: 'number',
@@ -816,6 +820,25 @@ export const JSPRISMARINE_TYPES = {
                 summary: 'The player limit to show, a whole number from -2147483648 to 2147483647.'
             }
         }
+    },
+    ServerListRotation: {
+        kind: 'interface',
+        summary:
+            'MOTDs that take turns: each time a client asks for the server list entry, it gets another one. The server remembers the place of a limited number of clients by IP address, and the client that asked longest ago loses its place first.',
+        properties: {
+            motds: { type: 'readonly string[]', summary: 'The MOTDs, at least one, each without a `;`.' },
+            order: {
+                type: 'ServerListOrder',
+                optional: true,
+                summary: 'Which MOTD a client gets next. `in-order` when left out.'
+            }
+        }
+    },
+    ServerListOrder: {
+        kind: 'union',
+        summary:
+            'Which MOTD of a rotation a client gets next: `in-order` the one after its last, `random` any but its last.',
+        values: ['in-order', 'random']
     },
     AddonConfigEvents: {
         kind: 'interface',
@@ -1195,6 +1218,9 @@ export const JSPRISMARINE_SERVICE_TYPES = {
 
 /** A boss bar color as a script names it. */
 export type JsprismarineBossBarColor = (typeof JSPRISMARINE_TYPES)['BossBarColor']['values'][number];
+
+/** Which MOTD of a rotation a client gets next, as `serverList.update` names it. */
+export type JsprismarineServerListOrder = (typeof JSPRISMARINE_TYPES)['ServerListOrder']['values'][number];
 
 /** What brought a player into their level, as a script names it. */
 export type JsprismarineLevelArrivalCause = (typeof JSPRISMARINE_TYPES)['LevelArrivalCause']['values'][number];

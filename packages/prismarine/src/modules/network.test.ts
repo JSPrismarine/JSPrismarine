@@ -725,6 +725,34 @@ describe('modules/network', () => {
         }
     });
 
+    it('gives a client the next MOTD at each ping and each query, without color codes in the pong', async () => {
+        const networking = new ServerNetworking(queryServer(19_132, 19_132));
+        try {
+            networking
+                .getServerStatus()
+                .override(
+                    {},
+                    { motd: { motds: ['§aOne', '&bTwo'], order: 'in-order' }, onlinePlayers: -1, maxPlayers: -20 }
+                );
+            await networking.start('127.0.0.1', 0);
+            const port = networking.getServerName()!.getPort();
+            const pings = [];
+            for (let refresh = 0; refresh < 3; refresh++) {
+                const fields = pongFields(await pingOnce('127.0.0.1', port));
+                pings.push([fields[1], fields[4], fields[5]]);
+            }
+
+            expect(pings).toStrictEqual([
+                ['One', '-1', '-20'],
+                ['Two', '-1', '-20'],
+                ['One', '-1', '-20']
+            ]);
+            expect([(await queryStat(port))[0], (await queryStat(port))[0]]).toStrictEqual(['§aOne', '&bTwo']);
+        } finally {
+            networking.kill();
+        }
+    });
+
     it('answers a full stat with the version, software, addons and players every other surface reports', async () => {
         const networking = new ServerNetworking(
             queryServer(19_132, 19_132, { addons: [{ name: 'warps', version: '1.2.0' }] })

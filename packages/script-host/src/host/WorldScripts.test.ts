@@ -27,6 +27,7 @@ import type {
     ScriptBossBarState,
     ScriptLevelInfo,
     ScriptLevelMembers,
+    ScriptServerListChanges,
     ScriptServerListMembers,
     ScriptServerListStatus,
     ScriptPerformance,
@@ -1083,9 +1084,9 @@ system.run(() => {
             public current(): ScriptServerListStatus {
                 return this.shown;
             }
-            public update(_owner: object, fields: Partial<ScriptServerListStatus>): void {
-                this.calls.push(`update ${JSON.stringify(fields)}`);
-                this.shown = { ...this.shown, ...fields };
+            public update(_owner: object, { motd, ...fields }: ScriptServerListChanges): void {
+                this.calls.push(`update ${JSON.stringify({ ...(motd === undefined ? {} : { motd }), ...fields })}`);
+                this.shown = { ...this.shown, ...fields, ...(typeof motd === 'string' ? { motd } : {}) };
             }
             public reset(): void {
                 this.calls.push('reset');
@@ -1368,6 +1369,10 @@ system.run(() => {
                             show('semicolon', () => jsp.serverList.update({ motd: 'a;b' }));
                             show('fraction', () => jsp.serverList.update({ onlinePlayers: 1.5 }));
                             show('range', () => jsp.serverList.update({ maxPlayers: -2147483649 }));
+                            show('no motds', () => jsp.serverList.update({ motd: { motds: [] } }));
+                            show('NaN motds', () => jsp.serverList.update({ motd: { motds: { length: NaN } } }));
+                            show('rotated semicolon', () => jsp.serverList.update({ motd: { motds: ['a', 'b;c'] } }));
+                            show('order', () => jsp.serverList.update({ motd: { motds: ['a'], order: 'backwards' } }));
                             show('options', () => jsp.serverList.update('motd'));
                             show('frozen', () => Object.isFrozen(jsp.serverList));
                         }, 1);
@@ -1376,6 +1381,8 @@ system.run(() => {
                             // A reset of a pack that changed nothing since reaches nothing.
                             jsp.serverList.reset();
                             jsp.serverList.update({ onlinePlayers: -3 });
+                            jsp.serverList.update({ motd: { motds: ['one', 'two'] } });
+                            jsp.serverList.update({ motd: { motds: ['one', 'two'], order: 'random' } });
                         }, 2);`)
                 ],
                 { members }
@@ -1389,6 +1396,10 @@ system.run(() => {
                 'semicolon TypeError: serverList.update takes a string without `;` as its motd',
                 'fraction TypeError: serverList.update takes a whole number from -2147483648 to 2147483647 as its onlinePlayers',
                 'range TypeError: serverList.update takes a whole number from -2147483648 to 2147483647 as its maxPlayers',
+                'no motds TypeError: serverList.update takes a list of at least one string without `;` as its motd.motds',
+                'NaN motds TypeError: serverList.update takes a list of at least one string without `;` as its motd.motds',
+                'rotated semicolon TypeError: serverList.update takes a list of at least one string without `;` as its motd.motds',
+                'order TypeError: serverList.update takes one of in-order, random as its motd.order',
                 'options TypeError: serverList.update takes an object as its options',
                 'frozen true'
             ]);
@@ -1396,6 +1407,8 @@ system.run(() => {
                 'update {"motd":"§aLobby","maxPlayers":100}',
                 'reset',
                 'update {"onlinePlayers":-3}',
+                'update {"motd":{"motds":["one","two"],"order":"in-order"}}',
+                'update {"motd":{"motds":["one","two"],"order":"random"}}',
                 'reset'
             ]);
         });

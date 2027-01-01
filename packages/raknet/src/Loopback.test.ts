@@ -20,6 +20,7 @@ import type { SocketBufferOptions } from './SocketBuffers';
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), verbose: vi.fn(), debug: vi.fn(), silly: vi.fn() };
 const serverName: any = {
     toString: () => 'MCPE;test;748;1.21.40;0;10;',
+    lineFor: () => 'MCPE;test;748;1.21.40;0;10;',
     setOnlinePlayerCount: vi.fn(),
     setSessionCount: vi.fn(),
     setPort: vi.fn(),
