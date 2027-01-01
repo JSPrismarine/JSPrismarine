@@ -156,24 +156,62 @@
             "name": "motd",
             "entry": {
                 "name": "motd",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "description": "Renders the server list's MOTD from templates: colors, gradients, animations and placeholders.",
-                "minServer": "0.27.0",
-                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/motd-1.0.0.mcpack",
-                "sha256": "22e041bbbfefbe4351a0e6f6edfa356e8bcca76b5fca18da523f1864464fb45f"
+                "minServer": "0.30.4",
+                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/motd-1.1.0.mcpack",
+                "sha256": "9be6bbdaa7b14dde54a0cda166d0b3c124c2b812bba15c40d5ee4ad74b90d721"
             },
             "listing": {
                 "title": "MOTD",
                 "license": "(MIT OR MPL-2.0)",
                 "tags": [],
                 "authors": [],
+                "commands": [
+                    {
+                        "name": "jsp:motd",
+                        "description": "Shows, sets, enables or disables the MOTD the server list renders from a template.",
+                        "permissionLevel": 1,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "jsp:motd_action",
+                                "type": "Enum",
+                                "optional": false,
+                                "values": [
+                                    "show",
+                                    "set",
+                                    "temp",
+                                    "enable",
+                                    "disable"
+                                ]
+                            },
+                            {
+                                "name": "value",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "text",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    }
+                ],
                 "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/motd-1.0.0.md",
-                    "sha256": "43c403303983a84869ef65ca39ab739ccab383617ed13f858750b52b12da981c"
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/motd-1.1.0.md",
+                    "sha256": "2dcd50d7fdfdb414566a37786e949d23a071ea144d4494b640f04b9d38c5b8a9"
                 },
                 "screenshots": []
             },
             "versions": [
+                {
+                    "version": "1.1.0",
+                    "minServer": "0.30.4",
+                    "sha256": "9be6bbdaa7b14dde54a0cda166d0b3c124c2b812bba15c40d5ee4ad74b90d721",
+                    "published": "2027-01-01"
+                },
                 {
                     "version": "1.0.0",
                     "minServer": "0.27.0",
@@ -187,22 +225,17 @@
             "name": "multiverse",
             "entry": {
                 "name": "multiverse",
-                "version": "1.1.0",
+                "version": "1.1.1",
                 "description": "Creates worlds, each a level of its own, and moves players between them, with per-world game mode and access.",
                 "minServer": "0.25.0",
-                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.1.0.mcpack",
-                "sha256": "21a7617e31d868bf383c6bce9cad7b16d29d26ca8124cc12b17c11919f46681c"
+                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.1.1.mcpack",
+                "sha256": "442fe9bf8245c0e86185714b1531188268feca40edc7cd94f6036d8f3eb1b879"
             },
             "listing": {
                 "title": "Multiverse",
                 "license": "(MIT OR MPL-2.0)",
                 "tags": [],
                 "authors": [],
-                "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.1.0.md",
-                    "sha256": "a6724af579f27756f24de45c15d14a3be002c8faeb9e0ce653fb1e3ff6ce8c22"
-                },
-                "screenshots": [],
                 "commands": [
                     {
                         "name": "jsp:mv",
@@ -245,9 +278,20 @@
                             }
                         ]
                     }
-                ]
+                ],
+                "readme": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.1.1.md",
+                    "sha256": "9a0253130b43806ff7a4a50a9b4c2a87c8eb35e716e09569f4b00d69261a113c"
+                },
+                "screenshots": []
             },
             "versions": [
+                {
+                    "version": "1.1.1",
+                    "minServer": "0.25.0",
+                    "sha256": "442fe9bf8245c0e86185714b1531188268feca40edc7cd94f6036d8f3eb1b879",
+                    "published": "2027-01-01"
+                },
                 {
                     "version": "1.1.0",
                     "minServer": "0.25.0",
@@ -273,24 +317,54 @@
             "name": "standard-placeholders",
             "entry": {
                 "name": "standard-placeholders",
-                "version": "1.0.1",
+                "version": "1.0.2",
                 "description": "Provides the standard player, server and world placeholders, and /placeholders to list and try them.",
                 "minServer": "0.23.0",
-                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/standard-placeholders-1.0.1.mcpack",
-                "sha256": "965c3113fa635d1228185bccd159db33e946c862b49e9d7905de1b4762a9422a"
+                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/standard-placeholders-1.0.2.mcpack",
+                "sha256": "053ec7e909adb2da4f65366c70606b30777a7bd394f743677b13154b04a26554"
             },
             "listing": {
                 "title": "Standard Placeholders",
                 "license": "(MIT OR MPL-2.0)",
                 "tags": [],
                 "authors": [],
+                "commands": [
+                    {
+                        "name": "jsp:placeholders",
+                        "description": "Lists the placeholders, or renders a text with them for you.",
+                        "permissionLevel": 1,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "jsp:placeholders_action",
+                                "type": "Enum",
+                                "optional": false,
+                                "values": [
+                                    "list",
+                                    "parse"
+                                ]
+                            },
+                            {
+                                "name": "text",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    }
+                ],
                 "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/standard-placeholders-1.0.1.md",
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/standard-placeholders-1.0.2.md",
                     "sha256": "bf66fa902470123fa3dfb9ee524f0604fdbb136195d329b08ea8b6a87077ab60"
                 },
                 "screenshots": []
             },
             "versions": [
+                {
+                    "version": "1.0.2",
+                    "minServer": "0.23.0",
+                    "sha256": "053ec7e909adb2da4f65366c70606b30777a7bd394f743677b13154b04a26554",
+                    "published": "2027-01-01"
+                },
                 {
                     "version": "1.0.1",
                     "minServer": "0.23.0",
@@ -310,24 +384,62 @@
             "name": "tab-list",
             "entry": {
                 "name": "tab-list",
-                "version": "1.0.1",
+                "version": "1.0.2",
                 "description": "Renames the entries in the player list from templates: one per player, per group or for everyone.",
                 "minServer": "0.23.0",
-                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/tab-list-1.0.1.mcpack",
-                "sha256": "e6b7005da3a90d057edfc89809bba25962a4f5530ee5a898740e4ac8bc1cb9db"
+                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/tab-list-1.0.2.mcpack",
+                "sha256": "4460d0987f34e15d091fd9e41a9c021464bbf59b6b0959aec00fe00bd1ab810a"
             },
             "listing": {
                 "title": "Tab List",
                 "license": "(MIT OR MPL-2.0)",
                 "tags": [],
                 "authors": [],
+                "commands": [
+                    {
+                        "name": "jsp:tablist",
+                        "description": "Sets the templates the player list renders names from.",
+                        "permissionLevel": 1,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "jsp:tablist_action",
+                                "type": "Enum",
+                                "optional": false,
+                                "values": [
+                                    "format",
+                                    "reset",
+                                    "group",
+                                    "player",
+                                    "show"
+                                ]
+                            },
+                            {
+                                "name": "name",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "template",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    }
+                ],
                 "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/tab-list-1.0.1.md",
-                    "sha256": "a4fbf1d2d68fa357e4572471ad227ce1b0932c99ecb83e433322780d041b7053"
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/tab-list-1.0.2.md",
+                    "sha256": "139d84230447812f465c0a96962ea24559e10058e6fe21b00404e12d5886baac"
                 },
                 "screenshots": []
             },
             "versions": [
+                {
+                    "version": "1.0.2",
+                    "minServer": "0.23.0",
+                    "sha256": "4460d0987f34e15d091fd9e41a9c021464bbf59b6b0959aec00fe00bd1ab810a",
+                    "published": "2027-01-01"
+                },
                 {
                     "version": "1.0.1",
                     "minServer": "0.23.0",
