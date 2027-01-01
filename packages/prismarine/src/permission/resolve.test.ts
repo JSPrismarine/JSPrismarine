@@ -241,13 +241,21 @@ describe('permission resolution', () => {
         expect(metaOf(view(inherited, { groups: [{ group: 'vip' }, { group: 'staff' }] }), 'prefix')).toBe('L');
     });
 
-    it('reads the level meta as 0 to 4, and gives an operator at least 4', () => {
+    it('reads the level meta as 0 to 5, and gives an operator at least 4', () => {
         const leveled = { default: group({ meta: { level: '2' } }) };
         expect(commandLevelOf(view(leveled))).toBe(CommandPermissionLevel.ADMIN);
         expect(commandLevelOf(view(leveled, {}, true))).toBe(CommandPermissionLevel.OWNER);
+        expect(commandLevelOf(view({ default: group({ meta: { level: '5' } }) }))).toBe(
+            CommandPermissionLevel.INTERNAL
+        );
         expect(commandLevelOf(view({ default: group({ meta: { level: '7' } }) }))).toBe(CommandPermissionLevel.ANY);
         expect(commandLevelOf(view({ default: group({ meta: { level: 'two' } }) }))).toBe(CommandPermissionLevel.ANY);
         expect(commandLevelOf(view(groups))).toBe(CommandPermissionLevel.ANY);
-        expect([levelOf('0'), levelOf('4'), levelOf('5'), levelOf(undefined)]).toEqual([0, 4, undefined, undefined]);
+        expect([levelOf('0'), levelOf('4'), levelOf('5'), levelOf(undefined)]).toEqual([
+            CommandPermissionLevel.ANY,
+            CommandPermissionLevel.OWNER,
+            CommandPermissionLevel.INTERNAL,
+            undefined
+        ]);
     });
 });

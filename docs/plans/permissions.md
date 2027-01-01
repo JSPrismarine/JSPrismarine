@@ -93,7 +93,7 @@ interface Group {
     weight: number;
     parents: string[];
     nodes: Node[];
-    meta: Record<string, string>; // `prefix`, `suffix`, `level`, anything else
+    meta: Record<string, string>; // `prefix`, `suffix`, `username`, `level`, anything else
 }
 
 interface User {
@@ -251,7 +251,8 @@ The server registers a `perms` placeholder namespace with `primary_group`, `grou
        change event, and the `perms` placeholder namespace once slice 2 of the placeholders plan
        has landed. Built on the registry branch of that slice, so the namespace is registered;
        an unset `prefix` or `suffix` renders as empty text rather than the token, since a tab
-       list template reads better that way.
+       list template reads better that way. `username` formats the name in chat
+       (default `<{player:name}>`, with `{player:name}` replaced), so prefix/suffix wrap it.
 6. [x] [#3371](https://github.com/JSPrismarine/JSPrismarine/issues/3371) **Docs.** The permissions section of [Running](../guide/running.md), the
        [command reference](../guide/commands.md) and
        [the module page](../guide/jsprismarine-module.md), with their facts regenerated. The

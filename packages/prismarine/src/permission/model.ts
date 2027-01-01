@@ -203,9 +203,16 @@ export const checkExpiry = (expires: string, now: number): string => {
     return new Date(at).toISOString();
 };
 
-/** Whether a value is a map of string to string. */
-const isMeta = (value: unknown): value is Record<string, string> =>
-    isRecord(value) && Object.values(value).every((entry) => typeof entry === 'string');
+/** Reads meta as string values, coercing numbers and booleans written by hand. */
+const readMeta = (value: unknown): Readonly<Record<string, string>> => {
+    if (!isRecord(value)) return {};
+    const meta: Record<string, string> = Object.create(null);
+    for (const [key, entry] of Object.entries(value)) {
+        if (typeof entry === 'string') meta[key] = entry;
+        else if (typeof entry === 'number' || typeof entry === 'boolean') meta[key] = String(entry);
+    }
+    return meta;
+};
 
 /**
  * The expiry an entry of the file carries: a string, absent for never, or `null` for an entry whose
@@ -245,7 +252,7 @@ export const readGroup = (value: unknown): Group => {
         weight: typeof value.weight === 'number' && Number.isFinite(value.weight) ? value.weight : 0,
         parents: isStringList(value.parents) ? value.parents : [],
         nodes: readList(value.nodes, readNode),
-        meta: isMeta(value.meta) ? value.meta : {}
+        meta: readMeta(value.meta)
     };
 };
 
@@ -256,7 +263,7 @@ export const readUser = (value: unknown): User | undefined => {
         name: value.name,
         groups: readList(value.groups, readMembership),
         nodes: readList(value.nodes, readNode),
-        meta: isMeta(value.meta) ? value.meta : {}
+        meta: readMeta(value.meta)
     };
 };
 
