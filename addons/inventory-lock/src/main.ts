@@ -7,15 +7,15 @@ import { INVENTORY_LOCK_ACTIONS, INVENTORY_LOCK_DEFAULT, INVENTORY_LOCK_RULE } f
  * The members of `@jsprismarine/server` the addon needs. It is loaded at runtime because Bedrock
  * Dedicated Server does not know the module name at manifest validation time.
  */
-type Jsprismarine = Pick<typeof import('@jsprismarine/server'), 'gameRules'>;
+type Jsprismarine = Pick<typeof import('@jsprismarine/server'), 'gameRules' | 'players'>;
 
 const LOG = '[InventoryLock]';
 const RULE = INVENTORY_LOCK_RULE;
 const ACTIONS = INVENTORY_LOCK_ACTIONS;
 
 let jsp: Jsprismarine | undefined;
-/** Slot restores this addon scheduled, so its own change events are not restored again. */
-const pendingRestores = new Set<string>();
+/** Whether each player's inventory was locked when the addon last set it, by player id. */
+const applied = new Map<string, boolean>();
 /** Player IDs locked individually by `/jsp:invlock lock <player>`. */
 const lockedPlayers = new Set<string>();
 
@@ -42,15 +42,15 @@ const selectedPlayerIds = (value: unknown): string[] | undefined => {
     return arg.entities.flatMap((entity) => (typeof entity?.id === 'string' ? [entity.id] : []));
 };
 
-const sameItem = (
-    a: { typeId: string; amount: number; nameTag?: string; getLore(): string[] } | undefined,
-    b: typeof a
-): boolean => {
-    if (a === undefined && b === undefined) return true;
-    if (a === undefined || b === undefined) return false;
-    if (a.typeId !== b.typeId || a.amount !== b.amount) return false;
-    if ((a.nameTag ?? '') !== (b.nameTag ?? '')) return false;
-    return a.getLore().join('\n') === b.getLore().join('\n');
+/** Locks or unlocks the inventory of every player whose lock changed since the last look. */
+const applyLocks = (): void => {
+    if (jsp === undefined) return;
+    for (const player of world.getAllPlayers()) {
+        const locked = isLockedFor(player);
+        if (applied.get(player.id) === locked) continue;
+        applied.set(player.id, locked);
+        jsp.players.setInventoryLocked(player, locked);
+    }
 };
 
 /** Runs `/jsp:invlock`. */
@@ -117,8 +117,8 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
 // On JSPrismarine it loads and gives access to per-world custom gamerules.
 import('@jsprismarine/server').then(
     (module) => {
-        if (!('gameRules' in module)) {
-            console.warn(`${LOG} This JSPrismarine server does not support custom gamerules.`);
+        if (!('gameRules' in module) || !('players' in module) || !('setInventoryLocked' in module.players)) {
+            console.warn(`${LOG} This JSPrismarine server is too old to lock inventories.`);
             return;
         }
         jsp = module;
@@ -145,31 +145,11 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
     event.cancel = true;
 });
 
-// Restore inventory changes while locked.
-world.afterEvents.playerInventoryItemChange.subscribe((event) => {
-    if (!isLockedFor(event.player)) return;
-    if (!event.player.isValid) return;
-    const key = `${event.player.id}:${event.slot}`;
-    const inventory = event.player.getComponent('minecraft:inventory')?.container;
-    if (inventory === undefined) return;
-    const current = inventory.getItem(event.slot);
-    const before = event.beforeItemStack;
-    const after = event.itemStack;
+// The server refuses a move before it touches an item. The gamerule can change without the addon's
+// command, so each tick compares it with what was last set.
+system.runInterval(applyLocks);
 
-    // This event was produced by our own restore.
-    if (pendingRestores.has(key) && sameItem(current, before)) {
-        pendingRestores.delete(key);
-        return;
-    }
-
-    // Only restore when the slot still has the new item; this avoids a loop from our own write.
-    if (sameItem(current, before) || !sameItem(current, after)) return;
-
-    // Dropping/consuming removes an item and can create a world item entity. Restoring here would
-    // duplicate it because the drop cannot be undone from this after-event.
-    if (after === undefined) return;
-    if (before !== undefined && after.amount < before.amount && after.typeId === before.typeId) return;
-
-    pendingRestores.add(key);
-    inventory.setItem(event.slot, before);
+world.afterEvents.playerLeave.subscribe(({ playerId }) => {
+    applied.delete(playerId);
+    lockedPlayers.delete(playerId);
 });
