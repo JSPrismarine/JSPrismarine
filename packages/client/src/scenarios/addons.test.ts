@@ -32,13 +32,9 @@ import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/In
 import AddActorPacket from '@jsprismarine/protocol/bedrock/packet/AddActorPacket';
 import PlayerListPacket from '@jsprismarine/protocol/bedrock/packet/PlayerListPacket';
 import type { PlayerListAction } from '@jsprismarine/protocol/bedrock/packet/PlayerListPacket';
-import { execFile } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { TestContext } from 'vitest';
@@ -46,50 +42,11 @@ import type Client from '../Client';
 import type { DecodedPacket, PacketConstructor } from '../net/ClientPacketRegistry';
 import type { LoopbackPlayer, LoopbackServer } from '../testing/loopbackServer.test-utils';
 import { startLoopbackServer } from '../testing/loopbackServer.test-utils';
+import { answersOf, compiledAddon } from './addonScenario.test-utils';
 import { isRecord, leaveAndWait, shownCount, shownText, wasShown } from './scenarioSupport.test-utils';
 
 /** The addons the cinnabar scenarios install, the tab list's placeholders first. */
 const ADDONS = ['standard-placeholders', 'tab-list', 'tps-bar', 'multiverse'] as const;
-
-/** The repository's `addons/` folder. */
-const ADDONS_ROOT = fileURLToPath(new URL('../../../../addons/', import.meta.url));
-
-/** What a copy of an addon leaves out: the project that builds its scripts, and any scripts a build left there. */
-const SKIPPED = ['package.json', 'tsconfig.json', 'turbo.json', 'src', 'node_modules', 'scripts'];
-
-/**
- * Copies an addon into `into` and compiles its scripts there with the `tsc-ts` it builds with, as
- * `@jsprismarine/addon-tools`' `compileAddon` does, so a stale or missing `scripts/` in the
- * checkout cannot stand in for the sources.
- * @returns The copy's folder.
- */
-const compiledAddon = async (name: string, into: string): Promise<string> => {
-    const source = path.join(ADDONS_ROOT, name);
-    const target = path.join(into, name);
-    cpSync(source, target, {
-        recursive: true,
-        filter: (file) => !SKIPPED.some((entry) => file === path.join(source, entry))
-    });
-    const tscTs = path.join(
-        path.dirname(createRequire(path.join(source, 'package.json')).resolve('tsc-ts/package.json')),
-        'bin',
-        'tsc-ts.js'
-    );
-    await promisify(execFile)(
-        process.execPath,
-        [
-            tscTs,
-            '-p',
-            path.join(source, 'tsconfig.json'),
-            '--pretty',
-            'false',
-            '--outDir',
-            path.join(target, 'scripts')
-        ],
-        { cwd: source, env: { ...process.env, TSC_TS_CACHE: '0' } }
-    );
-    return target;
-};
 
 let jsp: LoopbackServer;
 let packs: string;
@@ -131,23 +88,13 @@ const joinOperator = async (name: string): Promise<LoopbackPlayer> => {
     return player;
 };
 
-/** Runs a player's command and ticks until the player is shown a line matching `expected`. */
-const answers = async (
+/** {@link answersOf} on the server most scenarios here share, unless told another. */
+const answers = (
     player: LoopbackPlayer,
     line: string,
     expected: string | RegExp,
     server: LoopbackServer = jsp
-): Promise<void> => {
-    const from = shownCount(player);
-    await player.runCommand(line);
-    try {
-        await server.until(() => wasShown(player, expected, from), `${line} never answered ${String(expected)}`);
-    } catch (error) {
-        // The lines it did answer with say more than the timeout does.
-        expect(JSON.stringify(shownText(player, from)), `${line} never answered ${String(expected)}`).toMatch(expected);
-        throw error;
-    }
-};
+): Promise<void> => answersOf(server, player, line, expected);
 
 describe('multiverse', () => {
     /** The world the scenario creates. */
@@ -178,15 +125,26 @@ describe('multiverse', () => {
             /** Sends the player to a world with `/mv tp`, and waits until the client closed the loading screen. */
             const visit = async (world: string): Promise<void> => {
                 const before = changes;
+                const from = shownCount(player);
                 await player.runCommand(`mv tp ${world}`);
-                await jsp.until(
-                    () =>
-                        player.session()?.getWorld().getLevel().name === world &&
-                        changes > before &&
-                        player.client.getDimensionChange().getPending() === null,
-                    `the player never arrived in ${world}`,
-                    400
-                );
+                const level = () => player.session()?.getWorld().getLevel().name;
+                const pending = () => player.client.getDimensionChange().getPending();
+                try {
+                    await jsp.until(
+                        () => level() === world && changes > before && pending() === null,
+                        `the player never arrived in ${world}`,
+                        400
+                    );
+                } catch (error) {
+                    // What the player was told and how far the move got say more than the timeout does.
+                    expect({
+                        level: level(),
+                        changes: changes - before,
+                        pending: pending(),
+                        shown: shownText(player, from)
+                    }).toEqual({ level: world, changes: 1, pending: null, shown: [] });
+                    throw error;
+                }
                 await jsp.tick(20);
             };
 
@@ -492,6 +450,9 @@ describe('tps-bar', () => {
 });
 
 describe('motd', () => {
+    /** A blank 64 by 64 PNG. */
+    const ICON =
+        'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAAAAACPAi4CAAAAG0lEQVR42u3BgQAAAADDoPlT3+AEVQEAAAB8AxBAAAG9PLePAAAAAElFTkSuQmCC';
     let listed: LoopbackServer;
     let folder: string;
 
@@ -504,6 +465,7 @@ describe('motd', () => {
         );
         listed = await startLoopbackServer({
             name: 'motd-scenario',
+            files: { 'server-icon.png': Buffer.from(ICON, 'base64') },
             config: { 'content-world-packs': folders, 'java-enabled': true, 'java-port': 0 }
         });
     }, 1_200_000);
@@ -512,6 +474,10 @@ describe('motd', () => {
         await listed?.close();
         if (folder !== undefined) rmSync(folder, { recursive: true, force: true });
     }, 60_000);
+
+    it('shows the server-icon.png in the server folder to a Java client', async () => {
+        expect(await listed.javaStatus()).toMatchObject({ favicon: `data:image/png;base64,${ICON}` });
+    });
 
     it("shows the MOTD the console sets in the server list, rendered, and the server's own again once disabled", async (context) => {
         requireScripts(context, listed);
