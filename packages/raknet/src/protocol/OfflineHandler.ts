@@ -64,8 +64,12 @@ const isOfflineMessage = (msg: Buffer, magicOffset: number, minimumLength: numbe
         magicOffset + OFFLINE_MESSAGE_DATA_ID.byteLength
     ) === 0;
 
+/** The most MOTD lines whose encoded pong is kept. A server that rotates more encodes some of them again. */
+const MAX_CACHED_PONG_TAILS = 32;
+
 export class OfflineHandler {
-    private cachedPongTail: { serverGuid: bigint; serverName: string; bytes: Buffer } | undefined;
+    /** The pong's bytes after the timestamp, by the MOTD line they carry: one line for each MOTD a server rotates. */
+    private readonly cachedPongTails = new Map<string, { readonly serverGuid: bigint; readonly bytes: Buffer }>();
 
     public constructor(private readonly listener: OfflineHandlerListener) {}
 
@@ -87,7 +91,7 @@ export class OfflineHandler {
                 const ping = new UnconnectedPing(msg);
                 ping.decode();
 
-                this.listener.sendBuffer(this.createUnconnectedPong(ping.timestamp), rinfo);
+                this.listener.sendBuffer(this.createUnconnectedPong(ping.timestamp, rinfo.address), rinfo);
                 break;
             // https://github.com/facebookarchive/RakNet/blob/master/Source/RakPeer.cpp#L5127
             case MessageIdentifiers.OPEN_CONNECTION_REQUEST_1:
@@ -210,11 +214,11 @@ export class OfflineHandler {
             );
     }
 
-    private createUnconnectedPong(timestamp: bigint): Buffer {
+    private createUnconnectedPong(timestamp: bigint, client: string): Buffer {
         const serverGuid = this.listener.getServerGuid();
-        const serverName = this.listener.serverName.toString();
-        let tail = this.cachedPongTail;
-        if (tail === undefined || tail.serverGuid !== serverGuid || tail.serverName !== serverName) {
+        const serverName = this.listener.serverName.lineFor(client);
+        let tail = this.cachedPongTails.get(serverName);
+        if (tail === undefined || tail.serverGuid !== serverGuid) {
             const template = new UnconnectedPong();
             template.timestamp = 0n;
             template.serverGuid = serverGuid;
@@ -224,10 +228,11 @@ export class OfflineHandler {
             // so the offline magic and RakNet string length stay tied to the wire contract.
             tail = {
                 serverGuid,
-                serverName,
                 bytes: Buffer.from(template.getWriteBuffer().subarray(UNCONNECTED_PONG_PREFIX_LENGTH))
             };
-            this.cachedPongTail = tail;
+            // A line nothing sends anymore, such as one with an old player count, leaves with the rest.
+            if (this.cachedPongTails.size >= MAX_CACHED_PONG_TAILS) this.cachedPongTails.clear();
+            this.cachedPongTails.set(serverName, tail);
         }
 
         // dgram may retain the buffer until its send callback; never rewrite a shared header.

@@ -243,6 +243,33 @@ describe('WorkerServerSocket', () => {
         expect(serverSession.getRTT()).toBeGreaterThanOrEqual(0);
     });
 
+    it("rotates the MOTDs of the main thread's server name on the worker, and keeps a client's place through an update", async () => {
+        const serverName = makeServerName();
+        serverName.update({ rotation: { motds: ['one', 'two', 'three'], order: 'in-order' } });
+        server = new WorkerServerSocket(10, false, serverName, logger, {}, 1024 * 1024);
+        server.start('127.0.0.1', 0);
+        await server.waitUntilReady();
+        client = new ClientSocket(logger);
+        const pings: string[] = [];
+        /** Pings once, keeps the MOTD and gives back the online count beside it. */
+        const ping = async () => {
+            const { serverName: line } = await client!.ping('127.0.0.1', serverName.getPort());
+            const fields = line.split(';');
+            pings.push(fields[1]!);
+            return fields[4];
+        };
+
+        await ping();
+        await ping();
+        serverName.update({ onlinePlayers: 1 });
+        // The update reaches the worker in its own time, so this pings until a pong carries it.
+        while ((await ping()) !== '1');
+        await ping();
+
+        const { motds } = serverName.getSnapshot().rotation!;
+        expect(pings).toEqual(pings.map((_, index) => motds[index % motds.length]));
+    });
+
     it('sends a raw datagram whenever one is written, with no session to keep the worker busy', async () => {
         server = new WorkerServerSocket(10, false, makeServerName(), logger, {}, 1024 * 1024);
         const receiver = createSocket('udp4');

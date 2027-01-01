@@ -18,13 +18,19 @@ import { javaHandler } from './JavaPacketHandler';
  * @param status - The server's name, MOTD and counts.
  * @param enforcesSecureChat - Whether chat must be signed.
  * @param newest - The newest release the server lets join, which the client's server list shows.
+ * @param client - The IP address of the client that asked.
  * @returns The JSON.
  */
-export const statusJson = (status: JavaStatusSource, enforcesSecureChat: boolean, newest: JavaProtocol): string =>
+export const statusJson = (
+    status: JavaStatusSource,
+    enforcesSecureChat: boolean,
+    newest: JavaProtocol,
+    client: string
+): string =>
     JSON.stringify({
         version: { name: newest.minecraftVersion, protocol: newest.protocolVersion },
         players: { max: status.getMaxPlayerCount(), online: status.getOnlinePlayerCount() },
-        description: { text: status.getMotd() },
+        description: { text: status.getMotd(client) },
         enforcesSecureChat
     });
 
@@ -62,7 +68,8 @@ export const STATUS_HANDLERS: readonly JavaPacketHandler[] = [
             json: statusJson(
                 services.options.status,
                 services.options.enforcesSecureChat(),
-                servedReleases(services.options)[0]!
+                servedReleases(services.options)[0]!,
+                connection.transport.address.getAddress()
             )
         })
     ),

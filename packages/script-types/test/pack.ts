@@ -71,6 +71,9 @@ if (jsp !== undefined) {
         const { motd, onlinePlayers, maxPlayers } = jsp.serverList;
         jsp.serverList.update({ motd: `${motd} §7${onlinePlayers}/${maxPlayers}`, levelName: 'Lobby' });
         jsp.serverList.update({ maxPlayers: 100 });
+        jsp.serverList.update({ motd: { motds: ['One', 'Two'], order: 'random' } });
+        // @ts-expect-error An order the module does not name.
+        jsp.serverList.update({ motd: { motds: ['One'], order: 'backwards' } });
         jsp.serverList.reset();
         // @ts-expect-error A count is a number.
         jsp.serverList.update({ onlinePlayers: '7' });

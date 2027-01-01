@@ -1,5 +1,8 @@
 import { RaknetErrors } from '@jsprismarine/errors/raknet';
 
+import type { MotdRotation } from './RefreshBank';
+import { RefreshBank, sameRotation } from './RefreshBank';
+
 /** The protocol version and Minecraft releases a server supports. */
 export interface ServerProtocolInfo {
     /** The newest protocol version the server accepts. */
@@ -17,6 +20,8 @@ export interface ServerNameSource {
 /** The values a network worker needs to reproduce the server-list pong. */
 export interface ServerNameSnapshot {
     readonly motd: string;
+    /** The MOTDs each client gets in turn instead of `motd`, when there are some. */
+    readonly rotation?: MotdRotation | undefined;
     readonly name: string;
     readonly protocol: number;
     readonly version: string;
@@ -28,8 +33,13 @@ export interface ServerNameSnapshot {
     readonly portV6: number;
 }
 
-/** The fields {@link ServerName.update} changes together. */
-export type ServerNameFields = Partial<Pick<ServerNameSnapshot, 'motd' | 'name' | 'onlinePlayers' | 'maxPlayers'>>;
+/**
+ * The fields {@link ServerName.update} changes together. A `rotation` given as undefined takes the
+ * rotation out.
+ */
+export type ServerNameFields = Partial<
+    Pick<ServerNameSnapshot, 'motd' | 'rotation' | 'name' | 'onlinePlayers' | 'maxPlayers'>
+>;
 
 /** The default Bedrock port, advertised until {@link ServerName.setPort} says otherwise. */
 const DEFAULT_PORT = 19_132;
@@ -48,6 +58,9 @@ const NINTH_FIELD_FLAG = 1;
 export class ServerName {
     private readonly server: ServerNameSource;
     private motd: string;
+    private rotation: MotdRotation | undefined;
+    /** Which MOTD of the rotation each client was last shown, kept while the MOTDs' text changes. */
+    private readonly refreshes = new RefreshBank();
     private name = 'JSRakNet';
     private protocol: number;
     private version: string;
@@ -60,6 +73,8 @@ export class ServerName {
     private port = DEFAULT_PORT;
     private portV6 = DEFAULT_PORT_V6;
     private cachedPongName: string | null = null;
+    /** The line of each MOTD of the rotation that was asked for since the last change, by its index. */
+    private readonly cachedRotationNames = new Map<number, string>();
     private readonly changeListeners = new Set<(snapshot: ServerNameSnapshot) => void>();
 
     /**
@@ -93,6 +108,7 @@ export class ServerName {
     public getSnapshot(): ServerNameSnapshot {
         return {
             motd: this.motd,
+            ...(this.rotation === undefined ? {} : { rotation: this.rotation }),
             name: this.name,
             protocol: this.protocol,
             version: this.version,
@@ -130,12 +146,15 @@ export class ServerName {
      * @param fields - The new values.
      */
     public update(fields: ServerNameFields): void {
+        const rotation = 'rotation' in fields ? fields.rotation : this.rotation;
         const changed =
+            !sameRotation(rotation, this.rotation) ||
             (fields.motd !== undefined && fields.motd !== this.motd) ||
             (fields.name !== undefined && fields.name !== this.name) ||
             (fields.onlinePlayers !== undefined && fields.onlinePlayers !== this.onlinePlayers) ||
             (fields.maxPlayers !== undefined && fields.maxPlayers !== this.maxPlayers);
         if (!changed) return;
+        this.rotation = rotation;
         this.motd = fields.motd ?? this.motd;
         this.name = fields.name ?? this.name;
         this.onlinePlayers = fields.onlinePlayers ?? this.onlinePlayers;
@@ -304,30 +323,51 @@ export class ServerName {
      * @returns {string} The MOTD line.
      */
     public toString(): string {
-        if (this.cachedPongName === null) {
-            this.cachedPongName =
-                [
-                    'MCPE',
-                    this.getMotd() || 'Example motd',
-                    this.getProtocol(),
-                    this.getVersion(),
-                    this.getOnlinePlayerCount(),
-                    this.getMaxPlayerCount(),
-                    this.getServerId(),
-                    this.getName(),
-                    this.getGamemode(),
-                    NINTH_FIELD_FLAG,
-                    this.getPort(),
-                    this.getPortV6(),
-                    0,
-                    0
-                ].join(';') + ';';
-        }
+        this.cachedPongName ??= this.pongName(this.motd);
         return this.cachedPongName;
+    }
+
+    /**
+     * The MOTD line for the pong to one client. With a rotation, each call counts as one refresh
+     * of that client and carries its next MOTD; without one, it is {@link ServerName.toString}.
+     * @param client - The client's IP address, without its port.
+     * @returns The MOTD line.
+     */
+    public lineFor(client: string): string {
+        if (this.rotation === undefined) return this.toString();
+        const index = this.refreshes.next(client, this.rotation);
+        let line = this.cachedRotationNames.get(index);
+        if (line === undefined) {
+            line = this.pongName(this.rotation.motds[index] ?? this.motd);
+            this.cachedRotationNames.set(index, line);
+        }
+        return line;
+    }
+
+    private pongName(motd: string): string {
+        return (
+            [
+                'MCPE',
+                motd || 'Example motd',
+                this.getProtocol(),
+                this.getVersion(),
+                this.getOnlinePlayerCount(),
+                this.getMaxPlayerCount(),
+                this.getServerId(),
+                this.getName(),
+                this.getGamemode(),
+                NINTH_FIELD_FLAG,
+                this.getPort(),
+                this.getPortV6(),
+                0,
+                0
+            ].join(';') + ';'
+        );
     }
 
     private invalidatePongName(): void {
         this.cachedPongName = null;
+        this.cachedRotationNames.clear();
         const snapshot = this.getSnapshot();
         for (const listener of this.changeListeners) listener(snapshot);
     }

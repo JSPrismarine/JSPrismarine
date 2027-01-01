@@ -173,8 +173,6 @@ export class ServerNetworking implements Networking {
     private dispatcher: NetworkDispatcher<TransportConnection> | undefined;
     /** Runs the intents the server makes for its players, from {@link start} on. */
     private intents: IntentRunner | undefined;
-    /** Stops keeping the LAN advertisement current; set while the server advertises on the LAN. */
-    private stopLanAdvertisement: (() => void) | undefined;
     /** NetherNet's HTTP signaling on the game port's TCP side; set while NetherNet is on. */
     private signaling: HttpSignaling | undefined;
     /** Stops the public address lookup; set while NetherNet may look one up. */
@@ -229,6 +227,10 @@ export class ServerNetworking implements Networking {
         const mirror = (status: ServerStatusSnapshot): void =>
             serverName.update({
                 motd: stripServerListCodes(status.motd),
+                rotation: status.rotation && {
+                    ...status.rotation,
+                    motds: status.rotation.motds.map(stripServerListCodes)
+                },
                 name: stripServerListCodes(status.levelName),
                 onlinePlayers: status.onlinePlayers,
                 maxPlayers: status.maxPlayers
@@ -374,8 +376,6 @@ export class ServerNetworking implements Networking {
     public kill(): void {
         for (const port of this.sharedPorts) port.close();
         this.sharedPorts = [];
-        this.stopLanAdvertisement?.();
-        this.stopLanAdvertisement = undefined;
         this.stopStatusMirror?.();
         this.stopStatusMirror = undefined;
         this.publicIpLookup?.abort();
@@ -471,8 +471,13 @@ export class ServerNetworking implements Networking {
         const config = server.getConfig();
         // The converted resource pack's downloads share the Java port, so no second port is needed.
         const transport = new TcpTransport(ids, logger, javaResourcePackHttp(server.getJavaResourcePacks()));
+        const statusFor = this.status.perClient();
         const connections = new JavaConnections(transport, {
-            status: this.status,
+            status: {
+                getMotd: (client) => (client === undefined ? this.status.getMotd() : statusFor(client).motd),
+                getOnlinePlayerCount: () => this.status.getOnlinePlayerCount(),
+                getMaxPlayerCount: () => this.status.getMaxPlayerCount()
+            },
             brand: about().software,
             onlineMode: () => config.getOnlineMode(),
             compressionThreshold: () => config.getPacketCompressionThreshold(),
@@ -591,8 +596,8 @@ export class ServerNetworking implements Networking {
                 return address;
             }
         };
-        const status = (edition: 'bedrock' | 'java'): QueryStatus => {
-            const shown = this.status.current();
+        // The colors stay: a status tool reads this, not a Bedrock client's server list.
+        const status = (edition: 'bedrock' | 'java', shown: ServerStatusSnapshot): QueryStatus => {
             return {
                 motd: shown.motd,
                 ...(edition === 'java'
@@ -619,7 +624,8 @@ export class ServerNetworking implements Networking {
             };
         };
         const answerer = (edition: 'bedrock' | 'java') => {
-            const responder = new QueryResponder(() => status(edition));
+            const statusFor = this.status.perClient();
+            const responder = new QueryResponder((client) => status(edition, statusFor(client)));
             return (datagram: Buffer, from: string, fromPort: number): Buffer | undefined =>
                 server.getConfig().getEnableQuery() ? responder.respond(datagram, from, fromPort) : undefined;
         };
@@ -783,9 +789,10 @@ export class ServerNetworking implements Networking {
         // Kept in the server directory: a client joining over plain HTTP remembers the key and
         // asks the player again if it ever changes.
         const identity = NetherNetIdentity.loadOrCreate(withCwd(NETHERNET_IDENTITY_FILE));
+        const statusFor = this.status.perClient();
         this.signaling = new HttpSignaling({
             answerer: nethernet,
-            status: () => joinStatusJson(netherNetStatusOf(this.status.current())),
+            status: (client) => joinStatusJson(netherNetStatusOf(statusFor(client))),
             // After the configured addresses, the one this client dialed: behind NAT or in a
             // container it reaches the server where the interface addresses do not. The looked-up
             // address goes beside them only for a client the last answer did not reach.
@@ -818,7 +825,7 @@ export class ServerNetworking implements Networking {
         );
 
         if (config.getEnableLanVisibility()) {
-            this.stopLanAdvertisement = advertiseOnLan(nethernet, this.status, config.getOnlineMode());
+            advertiseOnLan(nethernet, this.status, config.getOnlineMode());
             nethernet.listen().then(
                 () =>
                     logger.verbose(

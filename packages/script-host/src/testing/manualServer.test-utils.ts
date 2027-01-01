@@ -8,6 +8,7 @@ import type {
     ScriptBossBarState,
     ScriptLevelMembers,
     ScriptPerformance,
+    ScriptServerListChanges,
     ScriptServerListMembers,
     ScriptServerListStatus
 } from '../host/jsprismarineMembers';
@@ -27,9 +28,10 @@ export class ManualServerList implements ScriptServerListMembers {
     public current(): ScriptServerListStatus {
         return this.shown;
     }
-    public update(_owner: object, fields: Partial<ScriptServerListStatus>): void {
-        this.calls.push(`update ${JSON.stringify(fields)}`);
-        this.shown = { ...this.shown, ...fields };
+    public update(_owner: object, { motd, ...fields }: ScriptServerListChanges): void {
+        this.calls.push(`update ${JSON.stringify({ ...(motd === undefined ? {} : { motd }), ...fields })}`);
+        const first = typeof motd === 'object' ? motd.motds[0] : motd;
+        this.shown = { ...this.shown, ...fields, ...(first === undefined ? {} : { motd: first }) };
     }
     public reset(): void {
         this.calls.push('reset');

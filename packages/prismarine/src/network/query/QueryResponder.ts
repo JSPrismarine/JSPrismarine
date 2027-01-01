@@ -66,11 +66,11 @@ export interface QueryStatus {
  */
 export class QueryResponder {
     /**
-     * @param status - Reads the status a stat reply reports.
+     * @param status - Reads the status a stat reply reports to the client at an IP address.
      * @param secret - The key challenge tokens are derived under; fresh random bytes by default.
      */
     public constructor(
-        private readonly status: () => QueryStatus,
+        private readonly status: (client: string) => QueryStatus,
         private readonly secret: Buffer = randomBytes(32)
     ) {}
 
@@ -104,7 +104,7 @@ export class QueryResponder {
         }
 
         if (type !== TYPE_STAT || payload.byteLength < 4 || payload.readInt32BE(0) !== token) return undefined;
-        const status = this.status();
+        const status = this.status(address);
         return payload.byteLength >= 4 + FULL_STAT_PADDING_BYTES
             ? fullStat(sessionId, status)
             : basicStat(sessionId, status);

@@ -84,4 +84,38 @@ describe('ServerStatus', () => {
 
         expect(heard).toStrictEqual(['changed:0', 'changed:1']);
     });
+
+    it('gives each client the next MOTD of a rotation, on each transport apart', () => {
+        const status = new ServerStatus(BASE);
+        const java = status.perClient();
+        const http = status.perClient();
+        expect(java('192.0.2.1')).toStrictEqual(BASE);
+
+        status.override({}, { motd: { motds: ['one', 'two'], order: 'in-order' } });
+
+        expect(status.getMotd()).toBe('one');
+        expect([java('192.0.2.1').motd, java('192.0.2.1').motd, java('192.0.2.2').motd]).toStrictEqual([
+            'one',
+            'two',
+            'one'
+        ]);
+        expect(http('192.0.2.1').motd).toBe('one');
+    });
+
+    it('takes a rotation out when its owner or a later one sets a single MOTD', () => {
+        const status = new ServerStatus(BASE);
+        const first = {};
+        const second = {};
+        const rotation = { motds: ['one', 'two'], order: 'random' } as const;
+
+        status.override(first, { motd: rotation });
+        status.override(second, { motd: 'maintenance' });
+        expect(status.current()).toStrictEqual({ ...BASE, motd: 'maintenance' });
+
+        status.clear(second);
+        expect(status.current()).toStrictEqual({ ...BASE, motd: 'one', rotation });
+
+        status.override(first, { motd: 'alone' });
+        expect(status.current()).toStrictEqual({ ...BASE, motd: 'alone' });
+    });
 });
