@@ -143,4 +143,4 @@ world, and `/mv` says it needs JSPrismarine there.
 ## What it cannot do
 
 Multiverse-Core also deletes, copies and regenerates worlds. A world unloaded here keeps its
-files.
+files. [Multiverse-Portals](../multiverse-portals/README.md) adds portals between worlds.

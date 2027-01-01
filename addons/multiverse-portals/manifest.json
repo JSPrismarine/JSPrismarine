@@ -1,0 +1,20 @@
+{
+    "format_version": 2,
+    "header": {
+        "name": "Multiverse-Portals",
+        "description": "Turns any box of blocks into a portal to another world, a position or another portal.",
+        "uuid": "66281433-fd7d-4080-b253-fabc340b7a9c",
+        "version": [1, 0, 0],
+        "min_engine_version": [1, 26, 60]
+    },
+    "modules": [
+        {
+            "type": "script",
+            "language": "javascript",
+            "uuid": "568b477a-89d7-42c7-aa9b-0a7b5169a3d1",
+            "version": [1, 0, 0],
+            "entry": "scripts/main.js"
+        }
+    ],
+    "dependencies": [{ "module_name": "@minecraft/server", "version": "2.11.0" }]
+}

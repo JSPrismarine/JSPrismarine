@@ -1,0 +1,11 @@
+{
+    "description": "Turns any box of blocks into a portal to another world, a position or another portal.",
+    "minServer": "0.30.4",
+    "license": "(MIT OR MPL-2.0)",
+    "title": "Multiverse-Portals",
+    "tags": ["world"],
+    "authors": ["JSPrismarine"],
+    "dependencies": {
+        "multiverse": "^1.2.0"
+    }
+}
