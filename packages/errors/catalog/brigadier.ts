@@ -14,6 +14,11 @@ export const BrigadierErrors = defineErrors('brigadier', {
     CannotAddChildrenToRedirectedNode: 'Cannot add children to a redirected node',
     /** A root node was added as another node's child. A command tree has one root. */
     RootNodeAsChild: 'Cannot add a RootCommandNode as a child to any other CommandNode',
+    /**
+     * Merging command nodes would discard an explicit permission requirement. Reuse the same
+     * predicate for both registrations, or register the commands under different names.
+     */
+    ConflictingCommandRequirements: "Cannot merge command node '{name}' with a different requirement",
     /** Code asked the root node for a builder; only literal and argument nodes have one. */
     CannotConvertRootIntoBuilder: 'Cannot convert root into a builder',
     /**
