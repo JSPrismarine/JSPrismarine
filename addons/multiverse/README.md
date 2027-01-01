@@ -1,6 +1,7 @@
 # Multiverse
 
-Creates worlds and moves players between them, each world with its own game mode and access. It
+Creates worlds and moves players between them, each world with its own game mode, damage, PvP,
+hunger and access. It
 brings the core of [Multiverse-Core](https://www.spigotmc.org/resources/multiverse-core.390/) from
 Java Edition servers to JSPrismarine.
 
@@ -55,6 +56,9 @@ limit binds players who are not operators.
 | `hidden`       | true or false                                    |
 | `playerlimit`  | a whole number of players, or none               |
 | `respawnworld` | a world, or none                                 |
+| `damage`       | true or false                                    |
+| `pvp`          | true or false                                    |
+| `hunger`       | true or false                                    |
 <!-- /fact -->
 
 - `gamemode` is the mode a player is put in when they join the server in the world or arrive
@@ -66,6 +70,19 @@ limit binds players who are not operators.
 - `playerlimit` caps how many players `/mv tp` lets in.
 - `respawnworld` is the world a player who dies in this one respawns in, at its spawn, when they
   have no bed or respawn anchor. Without it they respawn in the world they died in.
+- `damage` set to `false` stops every blow in the world before it lands, to players and mobs alike:
+  no health lost, no push, no red flash and no sound. `/kill` still works. The void still removes
+  mobs, and a player who falls into it goes back to the world's spawn. Boats and minecarts still
+  break.
+- `pvp` set to `false` stops what players do to each other, by hand, with a projectile or with a
+  potion of harming, and leaves every other damage on. A player can still hurt themselves, which the
+  `pvp` game rule stops too.
+- `hunger` set to `false` keeps the hunger bar and the saturation under it full. A full bar heals
+  fast, so turn the `naturalRegeneration` game rule off as well for a world where wounds last.
+
+Bedrock's own game rules are per world too. `/gamerule` in a world turns off one kind of damage,
+such as `fallDamage`, `drowningDamage` or `fireDamage`, and `mobGriefing`, `doWeatherCycle` and the
+rest for that world alone.
 
 The rules live in `addons/multiverse.config.json` beside the addon, keyed by each level's name,
 which `/mv info` shows. The file's layout is marked with schema version
@@ -84,6 +101,8 @@ the level's name when it was written, so after a rename update the world key and
         "lobby": {
             "hidden": true,
             "playerLimit": 20,
+            "damage": false,
+            "hunger": false,
             "respawnWorld": "sky"
         }
     }
@@ -94,6 +113,20 @@ the level's name when it was written, so after a rename update the world key and
 
 Where a pack renders placeholders, such as the [tab list](../tab-list/README.md),
 `{multiverse:world}` is the name of the player's world and `{multiverse:alias}` its alias.
+
+## Asking about the worlds from an addon
+
+Multiverse provides the service <!-- fact:addons.multiverse.service -->`multiverse:worlds`<!-- /fact -->,
+version <!-- fact:addons.multiverse.serviceVersion -->`1.0.0`<!-- /fact -->, through
+[`@jsprismarine/services`](../../docs/guide/jsprismarine-module.md#call-another-packs-services), so a
+pack that moves players itself can keep to the hidden worlds and player limits set here:
+
+<!-- fact:addons.multiverse.serviceMethods -->
+| Method                     | What it does                                                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `refusal(playerId, world)` | Why the player with that entity id may not enter a world, by name or UUID, as a line to show them, or `null` when they may.                   |
+| `displayName(world)`       | The world's alias, or its name without one, or `null` for a world that is not loaded.                                                         |
+<!-- /fact -->
 
 ## Installing it
 
@@ -109,6 +142,5 @@ world, and `/mv` says it needs JSPrismarine there.
 
 ## What it cannot do
 
-Multiverse-Core also deletes, copies and regenerates worlds, and turns PvP off per world. A world
-unloaded here keeps its files, and the stable Script API cannot cancel damage, so this addon does
-none of those.
+Multiverse-Core also deletes, copies and regenerates worlds. A world unloaded here keeps its
+files.

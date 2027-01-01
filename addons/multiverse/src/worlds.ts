@@ -34,7 +34,10 @@ export const PROPERTIES = {
     gamemode: `${GAME_MODES.join(', ')} or none`,
     hidden: 'true or false',
     playerlimit: 'a whole number of players, or none',
-    respawnworld: 'a world, or none'
+    respawnworld: 'a world, or none',
+    damage: 'true or false',
+    pvp: 'true or false',
+    hunger: 'true or false'
 } as const;
 export type Property = keyof typeof PROPERTIES;
 
@@ -50,7 +53,16 @@ export interface World {
     readonly playerLimit?: number;
     /** The name of the level a player who dies here respawns in, when they have no bed or anchor. */
     readonly respawnWorld?: string;
+    /** Whether anything in the world takes damage. */
+    readonly damage: boolean;
+    /** Whether players can hurt each other. */
+    readonly pvp: boolean;
+    /** Whether players get hungry. */
+    readonly hunger: boolean;
 }
+
+/** The rules that are on or off, by the name the config file gives each. */
+const SWITCHES = ['hidden', 'damage', 'pvp', 'hunger'] as const satisfies readonly (Property & keyof World)[];
 
 /** The config file as Multiverse reads it. */
 export interface Config {
@@ -85,7 +97,7 @@ export const isAction = (value: unknown): value is Action =>
 export const isProperty = (value: string): value is Property => Object.hasOwn(PROPERTIES, value);
 
 /** The rules of a world the file has none for. */
-export const DEFAULT_WORLD: World = { hidden: false };
+export const DEFAULT_WORLD: World = { hidden: false, damage: true, pvp: true, hunger: true };
 
 /** The layout of `addons/multiverse.config.json` this release reads and writes. */
 export const CONFIG_SCHEMA_VERSION = 1 as const;
@@ -94,7 +106,7 @@ export const CONFIG_SCHEMA_VERSION = 1 as const;
 const readWorld = (id: string, value: Record<string, unknown>, problems: string[]): World => {
     const where = `\`worlds.${id}`;
     let world: World = DEFAULT_WORLD;
-    const { alias, gamemode, hidden, playerLimit, respawnWorld } = value;
+    const { alias, gamemode, playerLimit, respawnWorld } = value;
     if (alias !== undefined) {
         if (typeof alias === 'string' && alias.length > 0) world = { ...world, alias };
         else problems.push(`${where}.alias\` is not a name`);
@@ -103,9 +115,10 @@ const readWorld = (id: string, value: Record<string, unknown>, problems: string[
         if (isGameMode(gamemode)) world = { ...world, gamemode };
         else problems.push(`${where}.gamemode\` is not one of ${GAME_MODES.join(', ')}`);
     }
-    if (hidden !== undefined) {
-        if (typeof hidden === 'boolean') world = { ...world, hidden };
-        else problems.push(`${where}.hidden\` is not true or false`);
+    for (const rule of SWITCHES) {
+        const on = value[rule];
+        if (typeof on === 'boolean') world = { ...world, [rule]: on };
+        else if (on !== undefined) problems.push(`${where}.${rule}\` is not true or false`);
     }
     if (playerLimit !== undefined) {
         if (typeof playerLimit === 'number' && Number.isInteger(playerLimit) && playerLimit >= 0)
@@ -227,7 +240,7 @@ const worldFile = (world: World): Record<string, unknown> => {
     const file: Record<string, unknown> = {};
     if (world.alias !== undefined) file.alias = world.alias;
     if (world.gamemode !== undefined) file.gamemode = world.gamemode;
-    if (world.hidden) file.hidden = true;
+    for (const rule of SWITCHES) if (world[rule] !== DEFAULT_WORLD[rule]) file[rule] = world[rule];
     if (world.playerLimit !== undefined) file.playerLimit = world.playerLimit;
     if (world.respawnWorld !== undefined) file.respawnWorld = world.respawnWorld;
     return file;
@@ -292,10 +305,13 @@ export const modify = (
             const mode = value.toLowerCase();
             return isGameMode(mode) ? { ok: true, world: { ...world, gamemode: mode } } : refuse();
         }
-        case 'hidden': {
+        case 'hidden':
+        case 'damage':
+        case 'pvp':
+        case 'hunger': {
             const flag = value.toLowerCase();
             if (flag !== 'true' && flag !== 'false') return refuse();
-            return { ok: true, world: { ...world, hidden: flag === 'true' } };
+            return { ok: true, world: { ...world, [key]: flag === 'true' } };
         }
         case 'playerlimit': {
             if (none) {
@@ -318,4 +334,53 @@ export const modify = (
                 : { ok: true, world: { ...world, respawnWorld: level.name } };
         }
     }
+};
+
+/** A blow about to land, as {@link judgeHurt} weighs it. */
+export interface Hurt {
+    /** The Script API's name for what causes it, such as `fall`. */
+    readonly cause: string;
+    /** Whether it lands on a player. */
+    readonly onPlayer: boolean;
+    /** Whether another player is behind it, by hand or through a projectile. */
+    readonly byOtherPlayer: boolean;
+}
+
+/**
+ * What to do with a blow: let it land, cancel it, or cancel it and bring the player back to the
+ * world's spawn.
+ *
+ * `/kill` lands whatever the rules say. With `damage` off the void still removes mobs, which
+ * would otherwise fall forever, and a player in it goes back to the spawn for the same reason.
+ * @param world - The rules of the world it lands in.
+ */
+export const judgeHurt = (world: World, hurt: Hurt): 'allow' | 'cancel' | 'rescue' => {
+    if (hurt.cause === 'selfDestruct') return 'allow';
+    if (!world.damage) {
+        if (hurt.cause !== 'void') return 'cancel';
+        return hurt.onPlayer ? 'rescue' : 'allow';
+    }
+    return !world.pvp && hurt.onPlayer && hurt.byOtherPlayer ? 'cancel' : 'allow';
+};
+
+/** Who asks to enter a world, and how full it is. */
+export interface Visit {
+    /** Whether the player may enter hidden and full worlds. */
+    readonly operator: boolean;
+    /** How many players are in the world now. */
+    readonly players: number;
+}
+
+/**
+ * Why a player may not enter a world, or undefined when they may.
+ * @param config - The config file.
+ * @param level - The world they go to.
+ */
+export const entryRefusal = (config: Config, level: LevelRef, { operator, players }: Visit): string | undefined => {
+    if (operator) return undefined;
+    const { hidden, playerLimit } = worldRules(config, level);
+    if (hidden) return `There is no world ${level.name}. /mv list shows the worlds.`;
+    return playerLimit !== undefined && players >= playerLimit
+        ? `${displayName(config, level)} is full: ${playerLimit} players.`
+        : undefined;
 };
