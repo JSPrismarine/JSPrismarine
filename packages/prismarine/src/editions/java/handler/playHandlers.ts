@@ -173,6 +173,13 @@ const hangUpWith = (connection: JavaConnection, key: TranslationKey): void => {
 };
 
 /**
+ * A command as the player typed it. The client sends it without its slash, so one whose name
+ * starts with a slash of its own, such as `//set`, gets the first one back: the command manager
+ * takes one off any line.
+ */
+const lineOf = (command: string): string => (command.startsWith('/') ? `/${command}` : command);
+
+/**
  * Hangs up on a client whose chat line or command holds a character no chat box types, as
  * vanilla does.
  * @javaSee ServerGamePacketListenerImpl.isChatMessageIllegal
@@ -403,7 +410,7 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
               };
     }),
     intentHandler(ChatCommand, ({ command }, { connection }) =>
-        refusesIllegalChat(connection, command) ? undefined : { kind: 'runCommand', command }
+        refusesIllegalChat(connection, command) ? undefined : { kind: 'runCommand', command: lineOf(command) }
     ),
     // A command with message arguments, which the client signed. The command runs as any other;
     // only the messages it saw are kept, so its later lines stay in step.
@@ -411,7 +418,7 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
     intentHandler(ChatCommandSigned, (command, { connection }) => {
         if (refusesIllegalChat(connection, command.command)) return undefined;
         acknowledge(connection, command);
-        return { kind: 'runCommand', command: command.command };
+        return { kind: 'runCommand', command: lineOf(command.command) };
     }),
     // How far the client's window of seen messages moved.
     // @javaSee ServerGamePacketListenerImpl.handleChatAck
