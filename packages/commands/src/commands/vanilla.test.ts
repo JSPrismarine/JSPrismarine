@@ -70,6 +70,21 @@ const run = (
 };
 
 describe('the command set', () => {
+    it.each(['java', 'bedrock'] as const)(
+        'applies the %s operator command authority in a standalone registry',
+        (dialect) => {
+            const registry = registerVanillaCommands(dialect);
+            const host = testCommandHost();
+            const required = registry.getMetadata('op')!.permissionLevel;
+            const operator = createCommandSource({ host, dialect, permissionLevel: required });
+            const guest = createCommandSource({ host, dialect, permissionLevel: CommandPermissionLevel.ANY });
+            const command = registry.getRoot().getChild('op');
+
+            expect(command?.canUse(operator)).toBe(true);
+            expect(command?.canUse(guest)).toBe(false);
+        }
+    );
+
     it('registers every shared, Java-only and Bedrock-only command', () => {
         const names = [
             ...new Set([

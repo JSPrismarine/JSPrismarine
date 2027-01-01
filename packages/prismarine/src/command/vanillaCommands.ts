@@ -105,13 +105,14 @@ export const contentRegistryIds = (content: ServerContent): ContentRegistryIds =
  * accept on top of Mojang's. Left out before the content build has run, which
  * is the registry `CommandManager`'s constructor holds until `enable`
  * replaces it.
+ * @param hasAuthority - The server policy for command levels and named permissions.
  * @returns {CommandRegistry<CommandSource>} The registry, with
  * {@link UNWIRED_COMMANDS} left out.
  */
 export const buildVanillaCommands = (
     dialect: SelectorDialect,
     content?: ContentRegistryIds,
-    canUse?: CommandRegistryOptions<CommandSource>['canUse']
+    hasAuthority?: CommandRegistryOptions<CommandSource>['hasAuthority']
 ): CommandRegistry<CommandSource> =>
     registerVanillaCommands(
         dialect,
@@ -121,6 +122,6 @@ export const buildVanillaCommands = (
             // own commands registered into the same tree included.
             permissionLevelOf: (name) => publishedPermissionLevel(dialect, name),
             ...(content === undefined ? {} : { content }),
-            ...(canUse === undefined ? {} : { canUse })
+            ...(hasAuthority === undefined ? {} : { hasAuthority })
         })
     );

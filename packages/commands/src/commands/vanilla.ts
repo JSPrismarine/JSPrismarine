@@ -174,6 +174,7 @@ export const registerVanillaCommands = (
         permissionLevelOf: (name) => publishedPermissionLevel(dialect, name)
     })
 ): CommandRegistry<CommandSource> => {
+    registry.setDefaultAuthority((_name, source, required) => source.permissionLevel >= required);
     const leftOut = dialect === 'java' ? BEDROCK_ONLY_COMMAND_NAMES : JAVA_ONLY_COMMAND_NAMES;
     for (const name of leftOut) registry.exclude(name);
     registerHandlers(registry);

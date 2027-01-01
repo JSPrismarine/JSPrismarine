@@ -95,13 +95,17 @@ export interface CommandRegistryOptions<S = unknown> {
      */
     readonly include?: (name: string) => boolean;
     /**
-     * Whether a source may use a command, asked by name each time the dispatcher parses the
-     * command's root literal or one of its aliases, however the line reached it: typed, or
-     * nested in `execute ... run` or a function. A command the source may not use parses as
-     * unknown and is left out of its suggestions and usage. Omit the option to let every
-     * source use every command; the requirement a builder carries still applies.
+     * Whether a source may use a command, asked by name during parsing and execution, even for
+     * aliases and nested commands. A refused command parses as unknown and is left out of the
+     * source's suggestions and usage. The authority check and the builder's own requirement
+     * still apply.
      */
     readonly canUse?: (name: string, source: S) => boolean;
+    /**
+     * A host's authority policy. A command set can supply a default policy with
+     * {@link CommandRegistry.setDefaultAuthority}.
+     */
+    readonly hasAuthority?: (name: string, source: S, required: CommandPermissionLevel) => boolean;
     /**
      * The level a command needs as its edition's published data records it, asked by name as the
      * command registers. An answer takes the place of the level `register` is given, so a command
@@ -121,7 +125,11 @@ export interface CommandRegistryOptions<S = unknown> {
  * none of them could read.
  */
 export class CommandRegistry<S> {
-    private readonly dispatcher = new CommandDispatcher<S>(null, { spaceRuns: true, farthestFailure: true });
+    private readonly dispatcher = new CommandDispatcher<S>(null, {
+        spaceRuns: true,
+        farthestFailure: true,
+        checkRequirementsOnExecute: true
+    });
     private readonly metadata = new Map<string, CommandMetadata>();
     private readonly aliasOwners = new Map<string, string>();
     private readonly excluded = new Set<string>();
@@ -129,6 +137,7 @@ export class CommandRegistry<S> {
     private readonly otherEdition = new Set<string>();
     private readonly include: (name: string) => boolean;
     private readonly canUse: ((name: string, source: S) => boolean) | undefined;
+    private hasAuthority: CommandRegistryOptions<S>['hasAuthority'];
     private readonly permissionLevelOf: (name: string) => CommandPermissionLevel | undefined;
 
     private readonly content: ContentRegistryIds;
@@ -139,22 +148,40 @@ export class CommandRegistry<S> {
     public constructor(options: CommandRegistryOptions<S> = {}) {
         this.include = options.include ?? (() => true);
         this.canUse = options.canUse;
+        this.hasAuthority = options.hasAuthority;
         this.permissionLevelOf = options.permissionLevelOf ?? (() => undefined);
         this.content = options.content ?? {};
+    }
+
+    /**
+     * Sets the authority policy to use if the host did not supply one. Call before registering
+     * the commands that need the policy.
+     */
+    public setDefaultAuthority(policy: NonNullable<CommandRegistryOptions<S>['hasAuthority']>): void {
+        this.hasAuthority ??= policy;
     }
 
     /**
      * The builder with the registry's gate behind its own requirement, so the dispatcher asks
      * {@link CommandRegistryOptions.canUse} wherever it reaches the literal.
      */
-    private gated(name: string, builder: LiteralArgumentBuilder<S>): LiteralArgumentBuilder<S> {
-        const { canUse } = this;
-        if (canUse === undefined) return builder;
+    private gated(
+        name: string,
+        builder: LiteralArgumentBuilder<S>,
+        required: CommandPermissionLevel
+    ): LiteralArgumentBuilder<S> {
+        const { canUse, hasAuthority } = this;
+        if (canUse === undefined && hasAuthority === undefined) return builder;
         // A builder nobody called `requires` on has no requirement yet; the node it builds passes.
         const own: ((source: S) => boolean) | undefined = builder.getRequirement();
         // The builder's own requirement first: it is the cheaper check, and a command that refuses
         // the source anyway, such as a console-only one, is never asked about through the gate.
-        return builder.requires((source) => (own === undefined || own(source)) && canUse(name, source));
+        return builder.requires(
+            (source) =>
+                (own === undefined || own(source)) &&
+                (hasAuthority === undefined || hasAuthority(name, source, required)) &&
+                (canUse === undefined || canUse(name, source))
+        );
     }
 
     /**
@@ -215,7 +242,7 @@ export class CommandRegistry<S> {
             requiresCheats: metadata.requiresCheats ?? false
         };
 
-        const node = this.dispatcher.register(this.gated(name, builder));
+        const node = this.dispatcher.register(this.gated(name, builder, resolved.permissionLevel));
         this.metadata.set(name, resolved);
 
         for (const alias of resolved.aliases) {
@@ -224,8 +251,7 @@ export class CommandRegistry<S> {
             }
             // A bare `/tp` has no further input for the redirect to consume, so
             // the alias carries the same executor as well as the redirect. The
-            // dispatcher checks the alias node and never the root it redirects
-            // to, so the alias asks the root's requirement, gate included.
+            // parser checks the alias node, so it needs the root's requirement too.
             const aliasBuilder = literal<S>(alias)
                 .redirect(node)
                 .requires((source) => node.canUse(source));

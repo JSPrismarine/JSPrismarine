@@ -168,18 +168,18 @@ export const commandPermissionOf = (name: string): string =>
  * Builds the one registry this server dispatches: the vanilla set, this
  * server's own commands, and the custom commands behavior pack scripts registered.
  *
- * @param canUse - The gate the dispatcher asks for each command a line reaches; see
+ * @param hasAuthority - The gate the dispatcher asks for each command a line reaches; see
  *   {@link CommandManager.mayUse}.
  */
 const buildCommands = (
     server: Server,
-    canUse: CommandRegistryOptions<CommandSource>['canUse'],
+    hasAuthority: CommandRegistryOptions<CommandSource>['hasAuthority'],
     content?: Parameters<typeof buildVanillaCommands>[1],
     scripts?: ScriptCommandSet,
     scriptsFor?: ScriptCommandsOf
 ): VanillaRegistries => {
     const build = (dialect: SelectorDialect): CommandRegistry<CommandSource> => {
-        const registry = buildVanillaCommands(dialect, content, canUse);
+        const registry = buildVanillaCommands(dialect, content, hasAuthority);
         registerJsprismarineCommands(registry, server);
         if (scripts !== undefined) registerScriptCommands(registry, scripts, scriptsFor);
         return registry;
@@ -341,9 +341,7 @@ export class CommandManager implements Service {
      * it from `/op` and `/stop`, and the console and functions run at the internal level, which
      * passes every command. A script's custom command asks {@link CommandManager.mayRunScriptCommand}.
      */
-    private readonly mayUse = (name: string, source: CommandSource): boolean => {
-        const level =
-            this.vanillaRegistry(source.dialect).getMetadata(name)?.permissionLevel ?? CommandPermissionLevel.ANY;
+    private readonly mayUse = (name: string, source: CommandSource, level: CommandPermissionLevel): boolean => {
         if (source.caller === undefined) return level <= source.permissionLevel;
         // The caller's session by its runtime id among the online players, not through the world
         // that views it: a Java player is sent its command tree as it joins, before any world
@@ -428,16 +426,14 @@ export class CommandManager implements Service {
         source: CommandSource
     ): { result?: number; forks?: number; successes?: number } {
         const dispatcher = this.vanillaRegistry(source.dialect).getDispatcher();
-        // A parse holds the permission gate's answers for the source it was built for, and only a
-        // source with no caller gets the same answers every time: `mayUse` lets it run everything.
-        // A player's line is parsed against what they may run now, so a parse built for the
-        // server, or for a player before they were deopped, never runs for them.
+        // A player's permissions can change between lines, so parse against their current grants.
+        // Execution also rechecks the requirements with the current source.
         if (source.caller !== undefined) {
             const results = dispatcher.execute(dispatcher.parse(commandLine, source));
             return Array.isArray(results) ? summed(results) : {};
         }
-        // One line reads differently in each edition's tree, so the dialect is part of the key.
-        const key = `${source.dialect} ${commandLine}`;
+        // The dialect selects the grammar, and the level decides which commands can parse.
+        const key = `${source.dialect} ${source.permissionLevel} ${commandLine}`;
         let parsed = this.functionParseCache.get(key);
         if (parsed === undefined) {
             parsed = dispatcher.parse(commandLine, source);
