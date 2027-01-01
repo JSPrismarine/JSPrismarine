@@ -116,6 +116,37 @@ describe('the block description', () => {
         expect(result.document?.stateModel.size).toBe(8);
     });
 
+    it('includes both endpoints of the largest supported numeric range', () => {
+        const result = file('1.26.50', {
+            description: {
+                identifier: 'test:thing',
+                states: { 'test:age': { values: { min: -8, max: 7 } } }
+            }
+        });
+
+        expect(result.diagnostics).toEqual([]);
+        expect(result.document?.stateModel.size).toBe(16);
+        expect(result.document?.stateModel.decode(0)).toEqual({ 'test:age': -8 });
+        expect(result.document?.stateModel.decode(15)).toEqual({ 'test:age': 7 });
+    });
+
+    it.each([
+        { min: 0, max: 16 },
+        { min: 0, max: 1.5 },
+        { min: 1, max: 0 },
+        { min: Number.MAX_SAFE_INTEGER + 1, max: Number.MAX_SAFE_INTEGER + 1 }
+    ])('reports an invalid numeric range $min through $max and keeps the other states', (values) => {
+        const result = file('1.26.50', {
+            description: {
+                identifier: 'test:thing',
+                states: { 'test:bad': { values }, 'test:ok': [1, 2] }
+            }
+        });
+
+        expect(result.diagnostics).toEqual([expect.objectContaining({ code: 'block.state-invalid', ...source })]);
+        expect(result.document?.stateModel.names()).toEqual(['test:ok']);
+    });
+
     it('reports a state with no readable values and keeps the rest', () => {
         const result = file('1.26.50', {
             description: { identifier: 'test:thing', states: { 'test:bad': {}, 'test:ok': [1, 2] } }

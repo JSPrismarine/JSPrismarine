@@ -52,6 +52,28 @@ describe('resolving block definitions', () => {
         expect(resolved.states[1]?.values).toEqual({ growth: 1 });
     });
 
+    it('counts resolved states across definitions before allocating their permutations', () => {
+        const range = { values: { min: 0, max: 15 } };
+        const large = (identifier: string, max: number) =>
+            definition(identifier, {
+                description: {
+                    identifier,
+                    states: { a: range, b: range, c: range, d: { values: { min: 0, max } } }
+                }
+            });
+
+        const resolved = resolveBlocks([large('test:first', 7), large('test:second', 8), shelfMushroom()], {
+            statePalette: emptyPalette
+        });
+
+        expect(resolved.diagnostics).toEqual([
+            expect.objectContaining({ code: 'block.state-budget', path: 'blocks/second.block.json' })
+        ]);
+        expect(resolved.types.has('test:second')).toBe(false);
+        expect(resolved.palette.stateCount).toBe(32_770);
+        expect(resolved.types.get('minecraft:shelf_mushroom')?.states).toHaveLength(2);
+    });
+
     it('applies the matching permutation to the state that matches it', () => {
         const resolved = resolveBlocks([shelfMushroom()], { statePalette: emptyPalette });
         const type = resolved.types.get('minecraft:shelf_mushroom')!;
