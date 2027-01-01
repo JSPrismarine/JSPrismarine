@@ -314,14 +314,16 @@ export const levelScriptAccess = (server: Server, level: Level): ScriptLevelAcce
             );
             return spawned?.id ?? 'unknown-type';
         },
-        teleport: (id, dimension, location) => {
+        teleport: (id, dimension, location, rotation) => {
             const actor = actorOf(id);
             if (actor !== undefined) {
                 verb((host) =>
                     host.entities.teleport(
                         refOf(actor),
                         location,
-                        { yaw: actor.yaw, pitch: actor.pitch },
+                        rotation === undefined
+                            ? { yaw: actor.yaw, pitch: actor.pitch }
+                            : { yaw: rotation.y, pitch: rotation.x },
                         javaDimension(dimension)
                     )
                 );

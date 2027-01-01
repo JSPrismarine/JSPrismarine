@@ -1241,8 +1241,11 @@ export interface ScriptWorld {
      *   `unloaded` when the location's chunk is not loaded.
      */
     spawnEntity(dimension: string, typeId: string, location: ScriptVector3): string | 'unknown-type' | 'unloaded';
-    /** Moves an entity to a location of a dimension, as `/teleport` does. */
-    teleport(id: string, dimension: string, location: ScriptVector3): void;
+    /**
+     * Moves an entity to a location of a dimension, as `/teleport` does.
+     * @param rotation - The way it then faces, pitch as `x` and yaw as `y`; as before when left out.
+     */
+    teleport(id: string, dimension: string, location: ScriptVector3, rotation?: ScriptVector2): void;
     /**
      * Kills an entity through the world's damage pipeline, as `/kill` does.
      * @returns Whether it died.

@@ -2566,6 +2566,24 @@ system.run(() => {
             ]);
         });
 
+        it('turns an entity the way the rotation of a teleport says, and leaves it facing as it did without one', () => {
+            const { printed } = run(`
+                const stand = world.getDimension('overworld').spawnEntity('armor_stand', { x: 0, y: -60, z: 0 });
+                stand.teleport({ x: 1, y: -60, z: 0 }, { rotation: { x: 10, y: 90 } });
+                show('turned', () => stand.getRotation());
+                stand.teleport({ x: 2, y: -60, z: 0 });
+                show('kept', () => stand.getRotation());
+                show('half', () => stand.teleport({ x: 9, y: -60, z: 0 }, { rotation: { x: 10 } }));
+                show('still', () => stand.location.x);`);
+
+            expect(printed).toEqual([
+                'turned {"x":10,"y":90}',
+                'kept {"x":10,"y":90}',
+                expect.stringContaining('half "TypeError: Native type conversion failed.'),
+                'still 2'
+            ]);
+        });
+
         it("reads and writes an entity's inventory through copies of its stacks", () => {
             const { printed } = run(`
                 const cart = world.getDimension('overworld').spawnEntity('chest_minecart', { x: 0, y: -60, z: 0 });
