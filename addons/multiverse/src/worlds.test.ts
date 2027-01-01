@@ -7,7 +7,9 @@ import {
     CONFIG_SCHEMA_VERSION,
     DEFAULT_WORLD,
     displayName,
+    entryRefusal,
     gameModeToRemember,
+    judgeHurt,
     migrateConfig,
     modify,
     readConfig,
@@ -48,12 +50,17 @@ describe('the Multiverse config', () => {
 
     it('writes the worlds back in order without their defaults, keeping what else the file holds', () => {
         const config = readConfig({ note: 'keep', worlds: { [SKY]: { hidden: true }, [LOBBY]: {} } });
-        const worlds = new Map(config.worlds).set(SKY, { hidden: true, respawnWorld: LOBBY });
+        const worlds = new Map(config.worlds).set(SKY, {
+            ...DEFAULT_WORLD,
+            hidden: true,
+            pvp: false,
+            respawnWorld: LOBBY
+        });
 
         expect(configFile({ note: 'keep' }, worlds)).toEqual({
             note: 'keep',
             schemaVersion: 1,
-            worlds: { [SKY]: { hidden: true, respawnWorld: LOBBY }, [LOBBY]: {} }
+            worlds: { [SKY]: { hidden: true, pvp: false, respawnWorld: LOBBY }, [LOBBY]: {} }
         });
         expect(readConfig(configFile(undefined, worlds)).worlds).toEqual(worlds);
     });
@@ -208,6 +215,46 @@ describe('/mv modify', () => {
 
     it('refuses a value a property does not take, and a property there is not', () => {
         expect(set('playerlimit', '1.5')).toBe('playerlimit takes a whole number of players, or none.');
-        expect(set('pvp', 'false')).toMatch(/^There is no property pvp\./);
+        expect(set('pvp', 'off')).toBe('pvp takes true or false.');
+        expect(set('keepinventory', 'false')).toMatch(/^There is no property keepinventory\./);
+    });
+});
+
+describe("a world's damage rules", () => {
+    const blow = { cause: 'entityAttack', onPlayer: true, byOtherPlayer: true };
+    const safe = { ...DEFAULT_WORLD, damage: false };
+    const peaceful = { ...DEFAULT_WORLD, pvp: false };
+
+    it('lets every blow land by default', () => {
+        expect(judgeHurt(DEFAULT_WORLD, blow)).toBe('allow');
+    });
+
+    it('cancels only the blows between players with PvP off', () => {
+        expect(judgeHurt(peaceful, blow)).toBe('cancel');
+        expect(judgeHurt(peaceful, { ...blow, cause: 'projectile' })).toBe('cancel');
+        expect(judgeHurt(peaceful, { ...blow, byOtherPlayer: false })).toBe('allow');
+        expect(judgeHurt(peaceful, { ...blow, onPlayer: false })).toBe('allow');
+    });
+
+    it('cancels every blow with damage off, but for /kill and the void under a mob', () => {
+        expect(judgeHurt(safe, { ...blow, cause: 'fall' })).toBe('cancel');
+        expect(judgeHurt(safe, { cause: 'fire', onPlayer: false, byOtherPlayer: false })).toBe('cancel');
+        expect(judgeHurt(safe, { ...blow, cause: 'selfDestruct' })).toBe('allow');
+        expect(judgeHurt(safe, { cause: 'void', onPlayer: true, byOtherPlayer: false })).toBe('rescue');
+        expect(judgeHurt(safe, { cause: 'void', onPlayer: false, byOtherPlayer: false })).toBe('allow');
+    });
+});
+
+describe('who may enter a world', () => {
+    const level = { id: SKY, name: 'sky' };
+
+    it('keeps players out of a hidden and a full world, and lets operators in', () => {
+        const hidden = readConfig({ worlds: { [SKY]: { hidden: true } } });
+        const full = readConfig({ worlds: { [SKY]: { alias: 'Sky', playerLimit: 2 } } });
+
+        expect(entryRefusal(hidden, level, { operator: false, players: 0 })).toMatch('no world sky');
+        expect(entryRefusal(full, level, { operator: false, players: 2 })).toBe('Sky is full: 2 players.');
+        expect(entryRefusal(full, level, { operator: false, players: 1 })).toBeUndefined();
+        expect(entryRefusal(hidden, level, { operator: true, players: 0 })).toBeUndefined();
     });
 });

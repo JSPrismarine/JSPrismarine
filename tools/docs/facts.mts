@@ -29,6 +29,11 @@ import {
     PLAYER_ACTIONS,
     PROPERTIES as MULTIVERSE_PROPERTIES
 } from '../../addons/multiverse/src/worlds.ts';
+import {
+    WORLDS_SERVICE,
+    WORLDS_SERVICE_METHODS,
+    WORLDS_SERVICE_VERSION
+} from '../../addons/multiverse/src/services.ts';
 import { PLACEHOLDERS } from '../../addons/standard-placeholders/src/placeholders.ts';
 import {
     ACTION_DOCS,
@@ -1776,6 +1781,12 @@ function multiverseFacts() {
         'addons.multiverse.properties': `\n${table(
             ['Property', 'Value'],
             Object.entries(MULTIVERSE_PROPERTIES).map(([property, value]) => [inlineCode(property), value])
+        )}\n`,
+        'addons.multiverse.service': inlineCode(WORLDS_SERVICE),
+        'addons.multiverse.serviceVersion': inlineCode(WORLDS_SERVICE_VERSION),
+        'addons.multiverse.serviceMethods': `\n${table(
+            ['Method', 'What it does'],
+            Object.values(WORLDS_SERVICE_METHODS).map(({ usage, summary }) => [inlineCode(usage), summary])
         )}\n`
     };
 }

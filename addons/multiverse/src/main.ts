@@ -9,15 +9,19 @@ import {
 } from '@minecraft/server';
 
 import { deferOperation } from './deferred.ts';
+import { loadServices, WORLDS_SERVICE, WORLDS_SERVICE_METHODS, WORLDS_SERVICE_VERSION } from './services.ts';
 import type { Action, Config, GameModeName, World } from './worlds.ts';
 import {
     ACTIONS,
+    DEFAULT_WORLD,
     PLAYER_ACTIONS,
     arrivalGameMode,
     configFile,
     displayName,
+    entryRefusal,
     gameModeToRemember,
     isAction,
+    judgeHurt,
     migrateConfig,
     modify,
     readConfig,
@@ -58,6 +62,13 @@ let rawConfig: unknown;
 const diedHere = new Set<string>();
 /** The players this level's game mode was put on as they arrived, by player id, until they leave. */
 const arrivedHere = new Set<string>();
+
+/** The rules of this level, as the config file last set them. */
+let rules: World = DEFAULT_WORLD;
+/** The players on their way from the void to the spawn, by player id. */
+const rescued = new Set<string>();
+/** How often, in ticks, the players of a world without hunger are fed. */
+const FEED_TICKS = 10;
 
 /** Whether an entity is a player. */
 const isPlayer = (entity: Entity | undefined): entity is Player => entity?.typeId === 'minecraft:player';
@@ -122,6 +133,7 @@ const applyConfig = (
     if (migrated.changed) server.config.write(migrated.value);
     rawConfig = migrated.value;
     config = readConfig(migrated.value);
+    rules = worldRules(config, server.levels.current);
     for (const problem of [...migrated.problems, ...config.problems])
         console.warn(`${LOG} addons/multiverse.config.json: ${problem}.`);
 };
@@ -175,6 +187,9 @@ const visibleLevel = (
     return { level };
 };
 
+/** The names of the players in a level. */
+const playersIn = ({ players }: LevelInfo): readonly string[] => players;
+
 /** One line of `/mv list` and `/mv who` naming a level, with its alias. */
 const levelLine = (level: LevelInfo): string => {
     const alias = worldRules(config, level).alias;
@@ -191,7 +206,7 @@ const listCommand = (server: Jsprismarine, caller: Caller): CustomCommandResult 
                 level.entry ? 'entry' : undefined,
                 worldRules(config, level).hidden ? 'hidden' : undefined
             ].filter((note) => note !== undefined);
-            return `${levelLine(level)}: ${level.players.length} online${notes.length === 0 ? '' : ` §7[${notes.join(', ')}]§r`}`;
+            return `${levelLine(level)}: ${playersIn(level).length} online${notes.length === 0 ? '' : ` §7[${notes.join(', ')}]§r`}`;
         });
     if (caller.operator) {
         const unloaded = levels.filter((level) => !level.attached).map((level) => level.name);
@@ -199,6 +214,9 @@ const listCommand = (server: Jsprismarine, caller: Caller): CustomCommandResult 
     }
     return success(lines.join('\n'));
 };
+
+/** A rule as `/mv info` shows it. */
+const onOff = (on: boolean): string => (on ? 'on' : 'off');
 
 /** `/mv info <world>`: a world's rules, and its name, which the config file keys them by. */
 const infoCommand = (server: Jsprismarine, caller: Caller, name: string | undefined): CustomCommandResult => {
@@ -214,22 +232,22 @@ const infoCommand = (server: Jsprismarine, caller: Caller, name: string | undefi
         [
             `${levelLine(level)}: ${level.id}`,
             `Game mode: ${rules.gamemode ?? 'unchanged'}`,
-            `Players: ${level.players.length}${rules.playerLimit === undefined ? '' : ` of ${rules.playerLimit}`}`,
+            `Players: ${playersIn(level).length}${rules.playerLimit === undefined ? '' : ` of ${rules.playerLimit}`}`,
             `Respawn in: ${rules.respawnWorld === undefined ? 'the world' : (respawn?.name ?? rules.respawnWorld)}`,
-            `Hidden: ${rules.hidden ? 'yes' : 'no'}`
+            `Hidden: ${rules.hidden ? 'yes' : 'no'}`,
+            `Damage: ${onOff(rules.damage)}, PvP: ${onOff(rules.damage && rules.pvp)}, hunger: ${onOff(rules.hunger)}`
         ].join('\n')
     );
 };
 
-/** Moves a player to a level's spawn, and tells them if the move failed. */
-const sendTo = (server: Jsprismarine, player: Player, level: LevelInfo): void => {
+/** Moves a player to a level's spawn, and tells them if the move failed. Settles once it is over. */
+const sendTo = (server: Jsprismarine, player: Player, level: LevelInfo): Promise<void> =>
     server.levels.transfer(player, level.id, { toSpawn: true }).then(
         (landed) => {
             if (!landed) tell(player, `§cYou could not be moved to ${displayName(config, level)}.`);
         },
         (error: unknown) => tell(player, `§c${error instanceof Error ? error.message : String(error)}`)
     );
-};
 
 /**
  * `/mv tp <world> [player]`: sends the caller, or for an operator a named player in this world,
@@ -252,11 +270,10 @@ const tpCommand = (
             return failure(`No player named ${target} is in this world. /world tp moves a player from any world.`);
     }
     if (player === undefined) return failure('Name the player to send.');
-    const limit = worldRules(config, level).playerLimit;
-    if (limit !== undefined && !caller.operator && level.players.length >= limit)
-        return failure(`${displayName(config, level)} is full: ${limit} players.`);
+    const refusal = entryRefusal(config, level, { operator: caller.operator, players: playersIn(level).length });
+    if (refusal !== undefined) return failure(refusal);
     const sent = player;
-    onTick(caller, () => sendTo(server, sent, level), sent);
+    onTick(caller, () => void sendTo(server, sent, level), sent);
     return success(`Sending ${player.name} to ${displayName(config, level)}.`);
 };
 
@@ -265,7 +282,7 @@ const spawnCommand = (server: Jsprismarine, caller: Caller): CustomCommandResult
     const player = caller.player;
     if (player === undefined) return failure('Only a player can go to a spawn.');
     const level = server.levels.current;
-    onTick(caller, () => sendTo(server, player, level), player);
+    onTick(caller, () => void sendTo(server, player, level), player);
     return success(`Sending you to the spawn of ${displayName(config, level)}.`);
 };
 
@@ -283,7 +300,10 @@ const whoCommand = (server: Jsprismarine, caller: Caller, name: string | undefin
     }
     return success(
         levels
-            .map((level) => `${levelLine(level)}: ${level.players.length === 0 ? 'nobody' : level.players.join(', ')}`)
+            .map(
+                (level) =>
+                    `${levelLine(level)}: ${playersIn(level).length === 0 ? 'nobody' : playersIn(level).join(', ')}`
+            )
             .join('\n')
     );
 };
@@ -465,7 +485,7 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
     if (!diedHere.delete(player.id) || player.getSpawnPoint() !== undefined) return;
     const respawn = worldRules(config, server.levels.current).respawnWorld;
     const level = respawn === undefined ? undefined : server.levels.list().find((each) => each.name === respawn);
-    if (level?.attached === true) sendTo(server, player, level);
+    if (level?.attached === true) void sendTo(server, player, level);
 });
 
 // `applyGameMode` raises this too, and what it sets is what is remembered already.
@@ -474,10 +494,74 @@ world.afterEvents.playerGameModeChange.subscribe(({ player, toGameMode }) => {
     rememberGameMode(jsp, player, toGameMode);
 });
 
+/** Fills a player's hunger bar and the saturation under it, so neither ever shows a drop. */
+const feed = (player: Player): void => {
+    for (const id of ['minecraft:player.hunger', 'minecraft:player.saturation'] as const) {
+        const bar = player.getComponent(id);
+        if (bar !== undefined && bar.currentValue < bar.effectiveMax) bar.resetToMaxValue();
+    }
+    const exhaustion = player.getComponent('minecraft:player.exhaustion');
+    if (exhaustion !== undefined && exhaustion.currentValue > 0) exhaustion.resetToMinValue();
+};
+
+// Canceled here, a blow never lands: no health, no push, no hurt animation and no sound.
+world.beforeEvents.entityHurt.subscribe((event) => {
+    if (rules.damage && rules.pvp) return;
+    const { hurtEntity, damageSource } = event;
+    const attacker = damageSource.damagingEntity;
+    const verdict = judgeHurt(rules, {
+        cause: damageSource.cause,
+        onPlayer: isPlayer(hurtEntity),
+        byOtherPlayer: isPlayer(attacker) && attacker.id !== hurtEntity.id
+    });
+    if (verdict === 'allow') return;
+    event.cancel = true;
+    const server = jsp;
+    if (verdict !== 'rescue' || server === undefined || !isPlayer(hurtEntity) || rescued.has(hurtEntity.id)) return;
+    rescued.add(hurtEntity.id);
+    // A before-event cannot move anyone, so the player goes on the tick.
+    system.run(() => {
+        if (hurtEntity.isValid)
+            void sendTo(server, hurtEntity, server.levels.current).then(() => rescued.delete(hurtEntity.id));
+        else rescued.delete(hurtEntity.id);
+    });
+});
+
+system.runInterval(() => {
+    if (!rules.hunger) for (const player of world.getAllPlayers()) feed(player);
+}, FEED_TICKS);
+
 world.afterEvents.playerLeave.subscribe(({ playerId }) => {
+    rescued.delete(playerId);
     diedHere.delete(playerId);
     arrivedHere.delete(playerId);
 });
+
+/** Provides {@link WORLDS_SERVICE} where the server has a service registry. */
+const provideService = async (server: Jsprismarine): Promise<void> => {
+    const services = await loadServices();
+    /** The attached level an argument names. */
+    const attached = (name: unknown): LevelInfo | undefined => {
+        const level = typeof name === 'string' ? levelNamed(server, name) : undefined;
+        return level?.attached === true ? level : undefined;
+    };
+    services?.provide(WORLDS_SERVICE, {
+        version: WORLDS_SERVICE_VERSION,
+        methods: {
+            refusal: (playerId, name) => {
+                const level = attached(name);
+                if (level === undefined) return `There is no world ${String(name)}.`;
+                const player = world.getAllPlayers().find((each) => each.id === playerId);
+                const operator = player !== undefined && isOperator(player);
+                return entryRefusal(config, level, { operator, players: playersIn(level).length }) ?? null;
+            },
+            displayName: (name) => {
+                const level = attached(name);
+                return level === undefined ? null : displayName(config, level);
+            }
+        } satisfies Record<keyof typeof WORLDS_SERVICE_METHODS, (...args: unknown[]) => unknown>
+    });
+};
 
 // Neither module is in the manifest, and both load with import(): Bedrock Dedicated Server refuses
 // a pack that declares a module it does not know or imports one statically. There the imports
@@ -491,6 +575,7 @@ import('@jsprismarine/server').then(
             migrateConfig(server.config.value, (uuid) => server.levels.list().find((level) => level.id === uuid)?.name)
         );
         server.config.afterEvents.change.subscribe(({ value }) => changeConfig(server, value));
+        void provideService(server);
     },
     () => {}
 );
