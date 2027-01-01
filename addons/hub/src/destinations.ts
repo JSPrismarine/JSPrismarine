@@ -5,7 +5,8 @@
  * Nothing here imports a module at run time, so the tests load it directly.
  */
 import type { Config, Presentation } from './config.ts';
-import { DEFAULT_ORDER, HUB_NAMESPACE, LOBBY_ID, isAddonId, isPermissionNode, isRecord } from './config.ts';
+import { DEFAULT_ORDER, HUB_NAMESPACE, LOBBY_ID, isAddonId, isPermissionNode } from './config.ts';
+import { isRecord } from './isRecord.ts';
 
 /** Where a destination comes from. */
 export type Source = 'hub' | 'config' | 'addon';

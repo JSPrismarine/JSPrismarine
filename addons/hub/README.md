@@ -2,7 +2,8 @@
 
 A lobby that leads to the other levels on the server. Players open a destination selector with
 `/hub` or the selector item and pick where to go. The owner defines destinations in the config
-file or with commands, and other addons register their own.
+file or with commands, and other addons register their own. The hub also hands out a set inventory
+and keeps players inside an area, in the lobby or in any other level.
 
 ## The lobby
 
@@ -80,12 +81,15 @@ everyone: a destination of the file's own is left out, and an override hides the
 }
 ```
 
-| Key | What it does |
-| --- | --- |
-| `lobby` | The lobby, by level name or UUID. The `level-name` level when left out, or when the level named is not attached. |
-| `alwaysStartInLobby` | `true` sends every login outside the lobby to the lobby. <!-- fact:addons.hub.alwaysStartInLobby -->`false`<!-- /fact --> by default. |
-| `selector` | The item, the hotbar slot from 0 to 8 and the name of the selector item. `false` gives no item. |
-| `destinations` | The destinations and overrides, by id. |
+<!-- fact:addons.hub.configKeys -->
+| Key                  | What it does                                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `lobby`              | The lobby, by level name or UUID. The `level-name` level when left out, or when the level named is not attached. |
+| `alwaysStartInLobby` | `true` sends every login outside the lobby to the lobby. `false` by default.                                     |
+| `selector`           | The item, the hotbar slot from 0 to 8 and the name of the selector item. `false` gives no item.                  |
+| `destinations`       | The destinations and overrides, by id.                                                                           |
+| `levels`             | The inventory and the bounds of single levels ([below](#levels-in-the-config-file)).                             |
+<!-- /fact -->
 
 Every entry may set these fields:
 
@@ -147,6 +151,103 @@ changes the addon.
 | `tospawn`     | true to arrive at the level's spawn (the config file's own destinations only)    |
 <!-- /fact -->
 
+## Inventories
+
+A level can give every player who arrives the same items in the same slots. Stand in the level,
+arrange your own inventory and armor the way players should get them, and run
+`/hub inventory save`. The hub leaves its selector item out of what it saves, and gives it as
+before in the slot `selector` names, or in the next free one when your layout uses that slot.
+
+Players get the items when they join in the level, arrive there from another, or respawn there.
+Without clearing, the hub gives an item only to a player who does not hold it, tops up a stack that
+ran low, and puts it in a free slot when something of the player's is in its place. These
+settings clear the inventory, the armor and the offhand:
+
+- `clearOnArrival` empties them before the items go in, so players have those items and nothing
+  else. It applies to joining and arriving, not to a respawn.
+- `clearOnLeave` takes away what players hold in the level when they move to another, picked up
+  there or given by the hub.
+
+Each level keeps its own inventory for a player, so what they hold in survival is safe while they
+are in the lobby. Levels in one
+[`player-data-groups`](../../docs/data-driven/dimensions.md#the-runtime-model) group share the parts
+the group lists, and the inventory, the armor and the offhand are each a part of their own. For a
+shared part `clearOnArrival` empties the only one they have, and `clearOnLeave` is what keeps the
+lobby's items out of the other levels. Nothing is put back afterward, so check which parts your groups
+share first.
+
+`/hub inventory` needs the permission node
+<!-- fact:addons.hub.inventoryPermission -->`hub.command.inventory`<!-- /fact -->, which operators hold. It acts on the level you are in:
+
+<!-- fact:addons.hub.inventoryCommands -->
+| Command | What it does |
+| ------- | ------------ |
+<!-- /fact -->
+
+## Bounds
+
+A level can have an area players stay in. A player who leaves it, by walking, flying or falling, is
+back at the level's spawn at once. They come back as from a respawn, with full health, no fire
+and no effects, but they did not die: there is no death screen, and they keep their items.
+
+Bounds live in the [config file](#levels-in-the-config-file). Each limit can be left out,
+so `{ "min": { "y": 50 } }` catches only those who fall.
+
+With [WorldEdit](../worldedit/README.md) installed there are commands too. Select the area with its wand
+and run `/hub bounds set`, or `/hub bounds set xz` to limit how far players go at any height.
+
+Players in creative and spectator mode may leave, so builders can work outside. Bounds apply in one
+dimension of the level. The hub ignores bounds that leave out the level's spawn, and says so in the
+log.
+
+`/hub bounds` is there only with WorldEdit installed. It needs the permission node <!-- fact:addons.hub.boundsPermission -->`hub.command.bounds`<!-- /fact -->. It acts on the level you
+are in:
+
+<!-- fact:addons.hub.boundsCommands -->
+| Command | What it does |
+| ------- | ------------ |
+<!-- /fact -->
+
+## Levels in the config file
+
+Both settings live under `levels`, by level name, by UUID, or as
+<!-- fact:addons.hub.lobbyKey -->`hub:lobby`<!-- /fact --> for whichever level is the lobby:
+
+```json
+{
+    "levels": {
+        "hub:lobby": {
+            "inventory": {
+                "clearOnArrival": true,
+                "clearOnLeave": true,
+                "items": [
+                    { "slot": 0, "item": "minecraft:clock", "name": "§eWelcome", "lock": "slot" },
+                    { "slot": 8, "item": "minecraft:firework_rocket", "amount": 16 },
+                    { "slot": "chest", "item": "minecraft:elytra", "keepOnDeath": true }
+                ]
+            },
+            "bounds": {
+                "min": { "x": -100, "y": 50, "z": -100 },
+                "max": { "x": 100, "z": 100 }
+            }
+        },
+        "minigames": {
+            "inventory": { "clearOnArrival": true }
+        }
+    }
+}
+```
+
+`min` and `max` name blocks, both inside. `bounds` also takes a `dimension`,
+<!-- fact:addons.hub.boundsDimension -->`minecraft:overworld`<!-- /fact --> when left out. Each item takes these fields:
+
+<!-- fact:addons.hub.itemFields -->
+| Field | What it does |
+| ----- | ------------ |
+<!-- /fact -->
+
+Potions, written books and other items whose contents are more than these fields come out empty.
+
 ## Registering a destination from an addon
 
 The hub provides the service <!-- fact:addons.hub.service -->`hub:destinations`<!-- /fact -->,
@@ -205,7 +306,7 @@ From the server console:
 addon install hub
 ```
 
-It needs JSPrismarine <!-- fact:addons.hub.minServer -->0.28.1<!-- /fact --> or newer. On Bedrock
+It needs JSPrismarine <!-- fact:addons.hub.minServer -->0.30.4<!-- /fact --> or newer. On Bedrock
 Dedicated Server the pack loads, and `/hub` says it needs JSPrismarine.
 
 ## What it cannot do yet

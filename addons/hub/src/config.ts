@@ -4,6 +4,10 @@
  * at run time, so the tests and the docs build load it directly.
  */
 
+import { isRecord } from './isRecord.ts';
+import type { LevelSettings } from './levels.ts';
+import { readLevels } from './levels.ts';
+
 /** A destination the config file defines: an id of its own, without a `:`. */
 export const CONFIG_ID = /^[a-z][a-z0-9_-]{0,63}$/;
 
@@ -105,6 +109,8 @@ export interface Config {
     readonly selector: SelectorItem | undefined;
     /** Every entry, by id, in the file's order. */
     readonly destinations: ReadonlyMap<string, ConfigEntry>;
+    /** The inventory and the bounds of single levels, by the key the file names each level with. */
+    readonly levels: ReadonlyMap<string, LevelSettings>;
     /** What the file held that the hub left out, each a sentence without its full stop. */
     readonly problems: readonly string[];
 }
@@ -117,12 +123,18 @@ export const DEFAULT_CONFIG: Config = {
     alwaysStartInLobby: false,
     selector: DEFAULT_SELECTOR,
     destinations: new Map(),
+    levels: new Map(),
     problems: []
 };
 
-/** Whether a value is a plain JSON object, not `null` or an array. */
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
+/** What each key of the config file does, as the README says it. */
+export const CONFIG_DOCS = {
+    lobby: 'The lobby, by level name or UUID. The `level-name` level when left out, or when the level named is not attached.',
+    alwaysStartInLobby: `\`true\` sends every login outside the lobby to the lobby. \`${DEFAULT_CONFIG.alwaysStartInLobby}\` by default.`,
+    selector: 'The item, the hotbar slot from 0 to 8 and the name of the selector item. `false` gives no item.',
+    destinations: 'The destinations and overrides, by id.',
+    levels: 'The inventory and the bounds of single levels ([below](#levels-in-the-config-file)).'
+} as const satisfies Readonly<Record<Exclude<keyof Config, 'problems'>, string>>;
 
 /** Whether a field is one of {@link SHARED_FIELDS} or {@link TARGET_FIELDS}. */
 export const isField = (value: string): value is Field =>
@@ -263,12 +275,13 @@ export const readConfig = (value: unknown, previous: Config = DEFAULT_CONFIG): C
     if (value === undefined) return DEFAULT_CONFIG;
     if (!isRecord(value)) return { ...previous, problems: ['the file is not a JSON object, so the last one stays'] };
     const problems: string[] = [];
-    const { lobby, alwaysStartInLobby, selector, destinations } = value;
+    const { lobby, alwaysStartInLobby, selector, destinations, levels } = value;
     const selectorProblems = problems.length;
     const readSelectorItem = readSelector(selector, problems);
     let config: Config = {
         ...DEFAULT_CONFIG,
-        selector: problems.length > selectorProblems ? previous.selector : readSelectorItem
+        selector: problems.length > selectorProblems ? previous.selector : readSelectorItem,
+        levels: readLevels(levels, previous.levels, problems)
     };
     if (lobby !== undefined) {
         if (typeof lobby === 'string' && lobby.length > 0) config = { ...config, lobby };
