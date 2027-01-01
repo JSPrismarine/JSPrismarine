@@ -12,8 +12,14 @@ export const HUB_SERVICE = 'hub:destinations';
 /** The version of {@link HUB_SERVICE}, which a pack asks for with a range such as `^1.0.0`. */
 export const HUB_SERVICE_VERSION = '1.0.0';
 
+/** The service WorldEdit lends its selections through. `/hub bounds` is there only where a pack provides it. */
+export const SELECTION_SERVICE = 'worldedit:selection';
+
+/** The versions of {@link SELECTION_SERVICE} the hub can read. */
+export const SELECTION_SERVICE_RANGE = '^1.0.0';
+
 /** What the hub uses of `@jsprismarine/services`. */
-export type Services = Pick<typeof import('@jsprismarine/services'), 'provide'>;
+export type Services = Pick<typeof import('@jsprismarine/services'), 'get' | 'provide'>;
 
 /**
  * Loads `@jsprismarine/services`, or gives `undefined` on a server without it, such as Bedrock

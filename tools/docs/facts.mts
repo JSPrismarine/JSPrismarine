@@ -42,6 +42,7 @@ import {
     EDIT_FIELDS
 } from '../../addons/hub/src/commands.ts';
 import {
+    CONFIG_DOCS as HUB_CONFIG_DOCS,
     CONFIG_ID_RULE,
     DEFAULT_CONFIG,
     DEFAULT_SELECTOR,
@@ -51,6 +52,8 @@ import {
     TARGET_FIELDS
 } from '../../addons/hub/src/config.ts';
 import { LOBBY_NAME } from '../../addons/hub/src/destinations.ts';
+import { LEVEL_COMMANDS, LEVEL_PERMISSIONS } from '../../addons/hub/src/levelCommands.ts';
+import { DEFAULT_BOUNDS_DIMENSION, ITEM_DOCS as HUB_ITEM_DOCS, LOBBY_KEY } from '../../addons/hub/src/levels.ts';
 import { COMMANDS, docOf, isCommandName, usageOf } from '../../addons/worldedit/src/commands.ts';
 import {
     CONFIG_DOCS as WORLDEDIT_CONFIG_DOCS,
@@ -1814,6 +1817,20 @@ function inventoryLockFacts() {
     };
 }
 
+/** A table of a command's actions, from the docs the addon keeps beside them. */
+function commandTable(
+    command: string,
+    actions: Readonly<Record<string, { readonly usage: string; readonly summary: string }>>
+): string {
+    return `\n${table(
+        ['Command', 'What it does'],
+        Object.entries(actions).map(([action, { usage, summary }]) => [
+            inlineCode(`/${command} ${action} ${usage}`.trimEnd()),
+            summary
+        ])
+    )}\n`;
+}
+
 /** WorldEdit's commands, config and service, read from the modules that decide them. */
 function worldEditFacts() {
     const names = Object.keys(COMMANDS).filter(isCommandName);
@@ -1887,6 +1904,20 @@ function hubFacts() {
                 inlineCode(`/hub destination ${action} ${ACTION_DOCS[action].usage}`.trimEnd()),
                 ACTION_DOCS[action].summary
             ])
+        )}\n`,
+        'addons.hub.boundsPermission': inlineCode(LEVEL_PERMISSIONS.bounds),
+        'addons.hub.inventoryPermission': inlineCode(LEVEL_PERMISSIONS.inventory),
+        'addons.hub.boundsCommands': commandTable('hub bounds', LEVEL_COMMANDS.bounds),
+        'addons.hub.inventoryCommands': commandTable('hub inventory', LEVEL_COMMANDS.inventory),
+        'addons.hub.boundsDimension': inlineCode(DEFAULT_BOUNDS_DIMENSION),
+        'addons.hub.lobbyKey': inlineCode(LOBBY_KEY),
+        'addons.hub.itemFields': `\n${table(
+            ['Field', 'What it does'],
+            Object.entries(HUB_ITEM_DOCS).map(([field, summary]) => [inlineCode(field), summary])
+        )}\n`,
+        'addons.hub.configKeys': `\n${table(
+            ['Key', 'What it does'],
+            Object.entries(HUB_CONFIG_DOCS).map(([key, summary]) => [inlineCode(key), summary])
         )}\n`,
         'addons.hub.service': inlineCode(HUB_SERVICE),
         'addons.hub.serviceVersion': inlineCode(HUB_SERVICE_VERSION)

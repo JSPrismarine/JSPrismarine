@@ -11,16 +11,30 @@ import {
 import { ActionFormData } from '@minecraft/server-ui';
 
 import { SEEN_PROPERTY, sendsToLobby } from './arrival.ts';
-import type { DestinationAction } from './commands.ts';
+import { BOUNDS_TICKS, BoundsGuard } from './bounds.ts';
+import type { DestinationAction, Outcome } from './commands.ts';
 import { DESTINATION_ACTIONS, DESTINATION_PERMISSION, isDestinationAction, runDestinationCommand } from './commands.ts';
 import type { Config } from './config.ts';
 import { DEFAULT_CONFIG, readConfig } from './config.ts';
 import type { AddonDestination, Destination } from './destinations.ts';
 import { readRegistration, resolveDestinations, sameTarget, visibleTo } from './destinations.ts';
-import { HUB_SERVICE, HUB_SERVICE_VERSION, loadServices } from './services.ts';
+import { arrangeInventory, readLayout } from './inventory.ts';
+import { isRecord } from './isRecord.ts';
+import type { LevelCommandState, LevelSection } from './levelCommands.ts';
+import { LEVEL_COMMANDS, LEVEL_PERMISSIONS, runLevelCommand } from './levelCommands.ts';
+import type { LevelSettings } from './levels.ts';
+import { settingsFor } from './levels.ts';
+import type { Services } from './services.ts';
+import {
+    HUB_SERVICE,
+    HUB_SERVICE_VERSION,
+    loadServices,
+    SELECTION_SERVICE,
+    SELECTION_SERVICE_RANGE
+} from './services.ts';
 
 /** The members of `@jsprismarine/server` the hub needs. */
-type Jsprismarine = Pick<typeof import('@jsprismarine/server'), 'config' | 'levels' | 'permissions'>;
+type Jsprismarine = Pick<typeof import('@jsprismarine/server'), 'config' | 'levels' | 'permissions' | 'playerStore'>;
 type LevelInfo = import('@jsprismarine/server').LevelInfo;
 
 const LOG = '[Hub]';
@@ -36,6 +50,10 @@ let config: Config = DEFAULT_CONFIG;
 let rawConfig: unknown;
 /** The problems the content log has reported, so each is reported once until it is fixed. */
 let reported = new Set<string>();
+/** `@jsprismarine/services` once it has loaded, where the server has it. */
+let services: Services | undefined;
+/** What the config says about this level, until the config changes. */
+let here: LevelSettings | undefined;
 /** The destinations other packs registered, by id, in the order they registered. */
 const registered = new Map<string, AddonDestination>();
 
@@ -73,6 +91,7 @@ const report = (problem: string): void => {
 const applyConfig = (value: unknown): void => {
     rawConfig = value;
     config = readConfig(value, config);
+    here = undefined;
     reported = new Set();
     for (const problem of config.problems) report(problem);
 };
@@ -232,6 +251,64 @@ const refreshSelectors = (server: Jsprismarine): void => {
 /** Whether this level is the lobby, as the config names it now. */
 const isLobby = (server: Jsprismarine): boolean => lobbyLevel(server)?.id === server.levels.current.id;
 
+/** What the config says about this level. */
+const settingsHere = (server: Jsprismarine): LevelSettings =>
+    (here ??= settingsFor(config.levels, server.levels.current, isLobby(server)));
+
+/** The player store key that holds the level a player was last seen in, by UUID. */
+const LAST_LEVEL_KEY = 'level';
+
+/**
+ * The level a player was in before this one, and what it shares with this one, or undefined for a
+ * player who was last seen here. Every arrival is remembered, so a level that starts to clear on
+ * leaving knows the players already in it.
+ *
+ * A login can come from another level too, when the one they logged out in is closed. They then
+ * hold what they held here when they left, so that level is not named and shares nothing.
+ */
+const cameFrom = (
+    server: Jsprismarine,
+    player: Player
+): { readonly level?: LevelInfo; readonly shared: readonly string[] } | undefined => {
+    const { playerStore, levels } = server;
+    const current = levels.current.id;
+    const last = playerStore.get(player, LAST_LEVEL_KEY);
+    if (last !== current) playerStore.set(player, LAST_LEVEL_KEY, current);
+    if (last === undefined || last === current) return undefined;
+    if (levels.arrivalOf(player).cause !== 'transfer') return { shared: [] };
+    const level = levels.list().find(({ id }) => id === last);
+    return level === undefined ? undefined : { level, shared: levels.sharedParts(level.id, current) };
+};
+
+/** Gives an arriving player this level's items, and empties what they should not bring or keep. */
+const arrangeArrival = (server: Jsprismarine, player: Player): void => {
+    const from = cameFrom(server, player);
+    arrangeInventory(
+        player,
+        {
+            here: settingsHere(server).inventory,
+            from:
+                from?.level === undefined
+                    ? undefined
+                    : settingsFor(config.levels, from.level, lobbyLevel(server)?.id === from.level.id).inventory,
+            moved: from !== undefined,
+            shared: from?.shared ?? []
+        },
+        report
+    );
+};
+
+/** Gives a player who died here this level's items again, and clears nothing. */
+const arrangeRespawn = (server: Jsprismarine, player: Player): void => {
+    const { inventory } = settingsHere(server);
+    if (inventory === undefined) return;
+    arrangeInventory(
+        player,
+        { here: { ...inventory, clearOnArrival: false }, from: undefined, moved: false, shared: [] },
+        report
+    );
+};
+
 const success = (message: string): CustomCommandResult => ({ status: CustomCommandStatus.Success, message });
 const failure = (message: string): CustomCommandResult => ({ status: CustomCommandStatus.Failure, message });
 
@@ -242,11 +319,40 @@ const answer = (player: Player | undefined, message: string): void => {
 };
 
 /**
+ * Runs a command that changes the config file, on the next tick, since a command's callback cannot
+ * change the world. It runs against the file as it is then: every level's hub writes the same file,
+ * and an editor may have saved it since this level last read it. The caller hears the outcome once
+ * the file is written, or that it could not be.
+ */
+const changeFile = (server: Jsprismarine, player: Player | undefined, run: () => Outcome): CustomCommandResult => {
+    system.run(() => {
+        // Every level's scripts run on the world thread, one task at a time, so nothing writes the
+        // file between this read and the write below.
+        applyConfig(server.config.value);
+        const outcome = run();
+        if (!outcome.ok || outcome.file === undefined) {
+            answer(player, outcome.ok ? outcome.message : `§c${outcome.message}`);
+            return;
+        }
+        try {
+            server.config.write(outcome.file);
+        } catch (error) {
+            answer(
+                player,
+                `§caddons/hub.config.json could not be written, so nothing changed: ${error instanceof Error ? error.message : String(error)}`
+            );
+            return;
+        }
+        applyConfig(outcome.file);
+        refreshSelectors(server);
+        answer(player, outcome.message);
+    });
+    return success('');
+};
+
+/**
  * `/hub destination <action> ...`: changes the config file's destinations, for a caller allowed
- * to. `list` answers at once. A change runs on the next tick, since a command's callback cannot
- * change the world, against the file as it is then: every level's hub writes the same file, and
- * an editor may have saved it since this level last read it. The caller hears the outcome once the
- * file is written, or that it could not be.
+ * to. `list` answers at once.
  */
 const destinationCommand = (
     server: Jsprismarine,
@@ -268,38 +374,79 @@ const destinationCommand = (
         );
         return listed.ok ? success(listed.message) : failure(listed.message);
     }
-    system.run(() => {
-        // Every level's scripts run on the world thread, one task at a time, so nothing writes the
-        // file between this read and the write below.
-        applyConfig(server.config.value);
-        const outcome = runDestinationCommand(
+    return changeFile(server, player, () =>
+        runDestinationCommand(
             { config, raw: rawConfig, destinations: destinations(server) },
             action,
             first,
             second,
             third
-        );
-        if (!outcome.ok || outcome.file === undefined) {
-            answer(player, outcome.ok ? outcome.message : `§c${outcome.message}`);
-            return;
-        }
-        try {
-            server.config.write(outcome.file);
-        } catch (error) {
-            answer(
-                player,
-                `§caddons/hub.config.json could not be written, so nothing changed: ${error instanceof Error ? error.message : String(error)}`
-            );
-            return;
-        }
-        applyConfig(outcome.file);
-        refreshSelectors(server);
-        answer(player, outcome.message);
-    });
-    return success('');
+        )
+    );
 };
 
-/** Runs `/hub`: the selector for a player, or with `destination`, the changes to the destinations. */
+/** WorldEdit's selections, or undefined where no pack provides them. */
+const worldEdit = (): ReturnType<Services['get']> | undefined => {
+    try {
+        return services?.get(SELECTION_SERVICE, SELECTION_SERVICE_RANGE);
+    } catch {
+        return undefined;
+    }
+};
+
+/** The box a player selected with WorldEdit, or why there is none. */
+const selectionOf = (player: Player | undefined): ReturnType<LevelCommandState['selection']> => {
+    if (player === undefined) return { problem: 'Only a player can select an area.' };
+    const selected: unknown = worldEdit()?.call('get', player.id);
+    if (!isRecord(selected)) return { problem: 'Select the area with WorldEdit first.' };
+    const { dimension, min, max } = selected;
+    const corner = (value: unknown) => {
+        if (!isRecord(value)) return undefined;
+        const { x, y, z } = value;
+        return typeof x === 'number' && typeof y === 'number' && typeof z === 'number' ? { x, y, z } : undefined;
+    };
+    const [low, high] = [corner(min), corner(max)];
+    return typeof dimension !== 'string' || low === undefined || high === undefined
+        ? { problem: 'WorldEdit answered with something that is not a box.' }
+        : { dimension, min: low, max: high };
+};
+
+/** `/hub bounds` and `/hub inventory`: changes the settings of this level, for a caller allowed to. */
+const levelCommand = (
+    server: Jsprismarine,
+    player: Player | undefined,
+    section: LevelSection,
+    action: string | undefined,
+    value: string | undefined
+): CustomCommandResult => {
+    const permission = LEVEL_PERMISSIONS[section];
+    if (player !== undefined && !server.permissions.has(player, permission))
+        return failure(`Changing the ${section} of a level needs ${permission}.`);
+    return changeFile(server, player, () =>
+        runLevelCommand(
+            section,
+            {
+                config,
+                raw: rawConfig,
+                level: server.levels.current,
+                isLobby: isLobby(server),
+                settings: settingsHere(server),
+                selection: () => selectionOf(player),
+                layout: () => (player === undefined ? undefined : readLayout(player, isHubSelector))
+            },
+            action,
+            value
+        )
+    );
+};
+
+/** The sections `/hub` has on this server. */
+const offered = new Set<string>(Object.keys(LEVEL_COMMANDS));
+
+/** Whether a word names a section of a level's settings that `/hub` has here. */
+const isLevelSection = (value: string): value is LevelSection => offered.has(value);
+
+/** Runs `/hub`: the selector for a player, or with a section, the changes to the config file. */
 const hub = (
     origin: CustomCommandOrigin,
     section?: string,
@@ -318,6 +465,8 @@ const hub = (
         system.run(() => openSelector(server, player));
         return success('');
     }
+    if (isLevelSection(section)) return levelCommand(server, player, section, action, first);
+    if (section !== 'destination') return failure(`Usage: /hub <${['destination', ...offered].join('|')}> ...`);
     if (!isDestinationAction(action)) return failure(`Usage: /hub destination <${DESTINATION_ACTIONS.join('|')}> ...`);
     return destinationCommand(server, player, action, first, second, third);
 };
@@ -344,7 +493,7 @@ const listed = (server: Jsprismarine): readonly Record<string, unknown>[] =>
 
 /** Provides {@link HUB_SERVICE} where the server has a service registry. */
 const provideService = async (server: Jsprismarine): Promise<void> => {
-    const services = await loadServices();
+    services = await loadServices();
     services?.provide(HUB_SERVICE, {
         version: HUB_SERVICE_VERSION,
         methods: {
@@ -363,16 +512,17 @@ const provideService = async (server: Jsprismarine): Promise<void> => {
 
 /** What the hub does when a player appears in this level, by logging in or arriving from another. */
 const arrive = (server: Jsprismarine, player: Player): void => {
-    const here = server.levels.current;
+    const level = server.levels.current;
     const lobby = lobbyLevel(server);
-    const firstTimeInEntry = here.entry && player.getDynamicProperty(SEEN_PROPERTY) !== true;
-    if (here.entry) player.setDynamicProperty(SEEN_PROPERTY, true);
-    const inLobby = lobby !== undefined && lobby.id === here.id;
+    const firstTimeInEntry = level.entry && player.getDynamicProperty(SEEN_PROPERTY) !== true;
+    if (level.entry) player.setDynamicProperty(SEEN_PROPERTY, true);
+    const inLobby = lobby !== undefined && lobby.id === level.id;
+    arrangeArrival(server, player);
     if (inLobby) giveSelector(player);
     if (lobby === undefined) return;
     const toLobby = sendsToLobby({
         inLobby,
-        inEntry: here.entry,
+        inEntry: level.entry,
         firstTimeInEntry,
         cause: server.levels.arrivalOf(player).cause,
         alwaysStartInLobby: config.alwaysStartInLobby
@@ -387,12 +537,19 @@ const arrive = (server: Jsprismarine, player: Player): void => {
 };
 
 system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
-    customCommandRegistry.registerEnum('jsp:hub_section', ['destination']);
-    customCommandRegistry.registerEnum('jsp:hub_action', [...DESTINATION_ACTIONS]);
+    // Every pack has run by now, so WorldEdit has provided its selections if it is installed. Bounds
+    // are an area, which nobody can select without it: the config file is where they are set then.
+    if (worldEdit() === undefined) offered.delete('bounds');
+    const sections = [...offered].filter(isLevelSection);
+    customCommandRegistry.registerEnum('jsp:hub_section', ['destination', ...sections]);
+    customCommandRegistry.registerEnum('jsp:hub_action', [
+        ...new Set([...DESTINATION_ACTIONS, ...sections.flatMap((section) => Object.keys(LEVEL_COMMANDS[section]))])
+    ]);
     customCommandRegistry.registerCommand(
         {
             name: 'jsp:hub',
-            description: 'Opens the destination selector. Operators also change the destinations.',
+            description:
+                'Opens the destination selector. Operators also change the destinations, and the inventory and bounds of a level.',
             permissionLevel: CommandPermissionLevel.Any,
             optionalParameters: [
                 { name: 'jsp:hub_section', type: CustomCommandParamType.Enum },
@@ -407,10 +564,33 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
 });
 
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
-    if (jsp !== undefined && initialSpawn) arrive(jsp, player);
+    if (jsp === undefined) return;
+    if (initialSpawn) arrive(jsp, player);
+    else arrangeRespawn(jsp, player);
 });
 
+const guard = new BoundsGuard({
+    toSpawn: async (player) => {
+        const server = jsp;
+        if (server === undefined) return false;
+        try {
+            return await server.levels.transfer(player, server.levels.current.id, { toSpawn: true });
+        } catch (error) {
+            report(`a player could not be brought back: ${error instanceof Error ? error.message : String(error)}`);
+            return false;
+        }
+    },
+    report
+});
 system.runInterval(() => {
+    if (jsp === undefined) return;
+    const { bounds } = settingsHere(jsp);
+    if (bounds !== undefined) guard.check(world.getAllPlayers(), bounds);
+}, BOUNDS_TICKS);
+
+system.runInterval(() => {
+    // The lobby can change without the config, as when the level it names is attached.
+    here = undefined;
     const server = jsp;
     if (waitingForRoom.size === 0 || server === undefined) return;
     if (!isLobby(server)) {
@@ -420,7 +600,9 @@ system.runInterval(() => {
     for (const player of world.getAllPlayers()) if (waitingForRoom.has(player.id)) giveSelector(player);
 }, ROOM_RETRY_TICKS);
 
-world.afterEvents.playerLeave.subscribe(({ playerId }) => waitingForRoom.delete(playerId));
+world.afterEvents.playerLeave.subscribe(({ playerId }) => {
+    waitingForRoom.delete(playerId);
+});
 
 world.afterEvents.itemUse.subscribe(({ source, itemStack }) => {
     if (jsp !== undefined && isSelector(itemStack)) openSelector(jsp, source);
@@ -431,7 +613,8 @@ world.afterEvents.itemUse.subscribe(({ source, itemStack }) => {
 // the import rejects, and `/hub` says what it needs.
 const loaded = import('@jsprismarine/server').then(
     (server): Jsprismarine | undefined => {
-        if (!('config' in server) || !('levels' in server) || !('permissions' in server)) return undefined;
+        if (!('config' in server) || !('levels' in server) || !('permissions' in server) || !('playerStore' in server))
+            return undefined;
         jsp = server;
         applyConfig(server.config.value);
         // The file as it is now, not the event's value: a delayed event can arrive after a command
@@ -448,7 +631,9 @@ const loaded = import('@jsprismarine/server').then(
 
 world.afterEvents.worldLoad.subscribe(() => {
     void loaded.then((server) => {
-        // The players in the lobby before the scripts started, as after a reload.
-        if (server !== undefined) refreshSelectors(server);
+        if (server === undefined) return;
+        // The players here before the scripts started, as after a reload or the hub's install.
+        for (const player of world.getAllPlayers()) cameFrom(server, player);
+        refreshSelectors(server);
     });
 });

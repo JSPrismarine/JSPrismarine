@@ -5,8 +5,9 @@
  * never changes the addon. Nothing here imports a module at run time, so the tests load it directly.
  */
 import type { Config, ConfigEntry, ConfigOverride, Field } from './config.ts';
-import { CONFIG_ID_RULE, configFile, isAddonId, isConfigId, isField, isPermissionNode, isRecord } from './config.ts';
+import { CONFIG_ID_RULE, configFile, isAddonId, isConfigId, isField, isPermissionNode } from './config.ts';
 import type { Destination } from './destinations.ts';
+import { isRecord } from './isRecord.ts';
 
 /** The words `/hub destination` takes, in the order its enum lists them. */
 export const DESTINATION_ACTIONS = Object.freeze(['list', 'add', 'remove', 'edit', 'move', 'reset'] as const);
