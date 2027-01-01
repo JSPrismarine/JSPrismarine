@@ -213,7 +213,7 @@ const takeResult = (
  * beacon, the stonecutter and the smithing table each take it by the rule Bedrock's
  * `ItemStackRequest` takes it by, and the cartography table by vanilla's. A click in a lectern's
  * screen moves nothing yet ([#4080](https://github.com/JSPrismarine/JSPrismarine/issues/4080)),
- * and nor does a spectator's, as vanilla's does not.
+ * and nor does a spectator's, as vanilla's does not, or one in a locked inventory.
  *
  * Whatever the click did, the window is shown back as the server holds it, cursor included: the
  * client moved the stacks on its own screen as it clicked, and a move the server did not make has
@@ -231,7 +231,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         const player = session.getPlayer();
         const open = session.getOpenBlockContainer();
         const blockWindow = window !== INVENTORY_WINDOW && open?.windowId === window ? open : undefined;
-        if (player.gamemode !== Gametype.SPECTATOR) {
+        if (player.gamemode !== Gametype.SPECTATOR && !session.inventoryLocked) {
             const click = { slot, button, input };
             const creative = player.gamemode === Gametype.CREATIVE;
             const thrown =

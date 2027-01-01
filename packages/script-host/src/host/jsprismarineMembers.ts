@@ -204,6 +204,11 @@ export interface ScriptPlayerIdentity {
 export interface ScriptPlayerMembers {
     /** An online player's identity, or undefined for a player who left. */
     identity(player: string): ScriptPlayerIdentity | undefined;
+    /**
+     * Keeps an online player from moving, dropping or swapping what they hold, or lets them again.
+     * The server lets go of a lock as the player moves to another level.
+     */
+    setInventoryLocked(player: string, locked: boolean): void;
     /** A player who joined, by key, name, XUID or UUID, or undefined for one the server does not know. */
     find(query: string): ScriptKnownPlayer | undefined;
 }
@@ -597,6 +602,42 @@ export class ScriptPlayerListNames {
     /** Gives every player their login name back, as the scripts stop. */
     public resetAll(): void {
         for (const player of [...this.named]) this.reset(player);
+    }
+}
+
+/**
+ * The inventories the packs of one runtime lock. One stays locked while any pack locks it. The
+ * packs' scripts stop together, on a reload or a shutdown, so the runtime lets go of every lock then.
+ */
+export class ScriptInventoryLocks {
+    private readonly members: ScriptPlayerMembers;
+    /** The packs that lock each player's inventory, by player. */
+    private readonly locks = new Map<string, Set<object>>();
+
+    public constructor(members: ScriptPlayerMembers) {
+        this.members = members;
+    }
+
+    /** Locks a player's inventory for a pack, or lets go of the pack's lock. */
+    public set(owner: object, player: string, locked: boolean): void {
+        const owners = this.locks.get(player) ?? new Set();
+        const wasLocked = owners.size > 0;
+        if (locked) owners.add(owner);
+        else owners.delete(owner);
+        if (owners.size > 0) this.locks.set(player, owners);
+        else this.locks.delete(player);
+        if (owners.size > 0 !== wasLocked) this.members.setInventoryLocked(player, owners.size > 0);
+    }
+
+    /** Forgets a player's locks as they leave the level, since the server lets go of them then. */
+    public playerLeft(player: string): void {
+        this.locks.delete(player);
+    }
+
+    /** Lets go of every lock, as the scripts stop. */
+    public resetAll(): void {
+        for (const player of this.locks.keys()) this.members.setInventoryLocked(player, false);
+        this.locks.clear();
     }
 }
 

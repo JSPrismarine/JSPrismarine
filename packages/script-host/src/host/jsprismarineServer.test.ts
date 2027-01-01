@@ -92,6 +92,7 @@ const recordingHost = () => {
         deleteLevel: record('deleteLevel', () => undefined),
         setEventPriority: record('setEventPriority', () => undefined),
         playerIdentity: record('playerIdentity', () => JSON.stringify(steve)),
+        setInventoryLocked: record('setInventoryLocked', () => undefined),
         findPlayer: record('findPlayer', (query) => (query === 'Steve' ? JSON.stringify(steve) : undefined)),
         storeGet: record('storeGet', () => JSON.stringify({ coins: 12 })),
         storeSet: record('storeSet', () => undefined),
@@ -342,6 +343,10 @@ describe('@jsprismarine/server', () => {
         expect(find('Steve')).toEqual(steve);
         expect(find('Alex')).toBeUndefined();
         expect(calls).toContainEqual(['playerIdentity', player]);
+        const lock = at(players, 'setInventoryLocked');
+        if (typeof lock !== 'function') throw new TypeError('players lacks setInventoryLocked');
+        lock(player, true);
+        expect(calls).toContainEqual(['setInventoryLocked', player, true]);
     });
 
     it('leaves players out of a namespace whose host has no player functions', () => {

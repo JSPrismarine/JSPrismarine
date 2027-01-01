@@ -447,6 +447,12 @@ operating system as the Bedrock login names it, such as `WIN32`, `GOOGLE` or `IO
 `player.inputInfo.lastInputModeUsed` the input mode. `players.identity` throws a `TypeError` for a
 player who left. Every pack can read a player's address, so install only packs you trust with it.
 
+`players.setInventoryLocked(player, true)` keeps an online player from moving, dropping, swapping or
+crafting with what they hold, and `false` lets them again. The server refuses before an item moves
+and shows the client its slots as they are. Commands and scripts can still change the inventory.
+The lock ends when the player leaves the level or the scripts stop, so set it again in
+`playerSpawn`.
+
 ## Keep data about a player in every level
 
 A dynamic property is saved with its level, so a pack that runs in two levels keeps two copies.

@@ -2230,12 +2230,85 @@ system.run(() => {
             ]);
         });
 
+        it('locks an inventory while any pack does, and lets go as the scripts stop', () => {
+            const members = new RecordingMembers();
+            /** Each change the server was asked for, with the flush it came in. */
+            const locks: [number, string][] = [];
+            let flushes = 0;
+            members.players = {
+                identity: () => undefined,
+                find: () => undefined,
+                setInventoryLocked: (_player, locked) => void locks.push([flushes, locked ? 'locked' : 'unlocked'])
+            };
+            const world = new MemoryWorld();
+            const pack = (steps: string) =>
+                writePack(`import { system, world } from '@minecraft/server';
+                    let jsp;
+                    import('@jsprismarine/server').then((module) => { jsp = module; });
+                    const lock = (locked) => jsp.players.setInventoryLocked(world.getAllPlayers()[0], locked);
+                    ${steps}`);
+            const { scripts, log } = start(
+                [
+                    pack(`system.runTimeout(() => { lock(true); lock(true); }, 1);
+                        system.runTimeout(() => lock(false), 2);
+                        system.runTimeout(() => { try { lock('yes'); } catch (error) { console.warn(String(error)); } }, 2);`),
+                    pack(`system.runTimeout(() => lock(true), 1);
+                        system.runTimeout(() => lock(false), 3);
+                        system.runTimeout(() => lock(true), 4);`)
+                ],
+                { world, members }
+            );
+            world.join('Steve');
+            for (; flushes < 6; flushes++) scripts.flush();
+            scripts.shutdown();
+
+            const [[first = 0] = []] = locks;
+            // The pack that unlocks a tick after both locked it leaves the other's lock in place.
+            expect(locks).toEqual([
+                [first, 'locked'],
+                [first + 2, 'unlocked'],
+                [first + 3, 'locked'],
+                [6, 'unlocked']
+            ]);
+            expect(log.printed()).toEqual(['TypeError: players.setInventoryLocked takes a boolean as its locked']);
+        });
+
+        it('leaves the lock of a player who moved to another level alone as the scripts stop', () => {
+            const members = new RecordingMembers();
+            const locks: string[] = [];
+            members.players = {
+                identity: () => undefined,
+                find: () => undefined,
+                setInventoryLocked: (player, locked) => void locks.push(`${player} ${locked}`)
+            };
+            const world = new MemoryWorld();
+            const { scripts } = start(
+                [
+                    writePack(`import { world } from '@minecraft/server';
+                        let jsp;
+                        import('@jsprismarine/server').then((module) => { jsp = module; });
+                        world.afterEvents.playerSpawn.subscribe(({ player }) => jsp.players.setInventoryLocked(player, true));`)
+                ],
+                { world, members }
+            );
+            const steve = world.join('Steve');
+            scripts.flush();
+            scripts.flush();
+            expect(locks).toEqual([`${steve} true`]);
+
+            world.moveAway(steve);
+            scripts.flush();
+            scripts.shutdown();
+            expect(locks).toEqual([`${steve} true`]);
+        });
+
         it("reads an online player's identity and finds a known player, leaving out what the server does not know", () => {
             const members = new RecordingMembers();
             const online = new Map<string, ScriptPlayerIdentity>();
             const asked: string[] = [];
             members.players = {
                 identity: (player) => online.get(player),
+                setInventoryLocked: () => {},
                 find: (query) => {
                     asked.push(query);
                     return query === 'alex'

@@ -465,6 +465,12 @@ export const JSPRISMARINE_SERVER = {
                 parameters: 'player: Player',
                 returns: 'PlayerIdentity'
             },
+            setInventoryLocked: {
+                summary:
+                    "Locks an online player's inventory, or unlocks it: while locked, the player cannot move, drop, swap or craft with anything they hold, and the server shows their client its slots again when they try. They can still use what is in their hand, and commands and scripts can still change the inventory. It stays locked while any pack locks it, until the player leaves the level or the pack's scripts stop. Throws a `TypeError` for a `locked` that is not a boolean, and does nothing for a player who left.",
+                parameters: 'player: Player, locked: boolean',
+                returns: 'void'
+            },
             find: {
                 summary:
                     "A player who joined the server, online or not, by their key, name, XUID or UUID. A name is matched without regard to case; when several accounts joined under it, the one that joined last answers. `undefined` for a player the server does not know, or one whose last join is older than the server's user cache keeps.",
@@ -1341,6 +1347,7 @@ export const JSPRISMARINE_HOST_FUNCTIONS = [
     'deleteLevel',
     'setEventPriority',
     'playerIdentity',
+    'setInventoryLocked',
     'findPlayer',
     'storeGet',
     'storeSet',
@@ -1409,6 +1416,7 @@ export const JSPRISMARINE_HOST_ACCESS: Readonly<
     deleteLevel: { writes: 'levels.delete' },
     setEventPriority: 'read',
     playerIdentity: 'read',
+    setInventoryLocked: { writes: 'players.setInventoryLocked' },
     findPlayer: 'read',
     storeGet: 'read',
     storeSet: { writes: 'playerStore.set' },
@@ -1626,6 +1634,7 @@ const CALLABLE_SOURCES: Readonly<Record<Exclude<LiveMember, 'performance'>, stri
         '    const info = (json) => (json === undefined ? undefined : freeze(parse(json)));',
         '    return freeze({',
         '        identity: (player) => info(host.playerIdentity(player)),',
+        '        setInventoryLocked: (player, locked) => host.setInventoryLocked(player, locked),',
         '        find: (player) => info(host.findPlayer(player))',
         '    });',
         '})()'
@@ -1745,6 +1754,7 @@ export const LEVEL_HOST_FUNCTIONS = [
 /** The host functions behind `players`, installed only on a server that knows its players' accounts. */
 export const PLAYER_HOST_FUNCTIONS = [
     'playerIdentity',
+    'setInventoryLocked',
     'findPlayer'
 ] as const satisfies readonly (typeof JSPRISMARINE_HOST_FUNCTIONS)[number][];
 

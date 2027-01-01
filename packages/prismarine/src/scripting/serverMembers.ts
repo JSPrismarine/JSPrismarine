@@ -408,11 +408,13 @@ export const scriptPlayerIdentity = (session: PlayerSession): ScriptPlayerIdenti
  * @param sessionOf - The session of a player, by the entity id the scripts know them by.
  * @param users - The user cache.
  * @param links - The account links.
+ * @param level - The level the runtime's packs run in, whose players alone they lock.
  */
 export const scriptPlayerMembers = (
     sessionOf: (player: string) => PlayerSession | undefined,
     users: () => Pick<UserCache, 'named' | 'of' | 'withId'>,
-    links: () => Pick<AccountLinks, 'resolve'>
+    links: () => Pick<AccountLinks, 'resolve'>,
+    level: Level
 ): ScriptPlayerMembers => {
     /** The cached accounts a query names: a key first, as `/perms` reads one, then an id or a name. */
     const cachedBy = (query: string): CachedUser[] => {
@@ -426,6 +428,11 @@ export const scriptPlayerMembers = (
         identity: (player) => {
             const session = sessionOf(player);
             return session === undefined ? undefined : scriptPlayerIdentity(session);
+        },
+        setInventoryLocked: (player, locked) => {
+            const session = sessionOf(player);
+            // Another level's packs decide for a player who moved there.
+            if (session?.getWorld().getLevel() === level) session.inventoryLocked = locked;
         },
         find: (query): ScriptKnownPlayer | undefined => {
             // An entry lapses a fixed time after its account last joined, so the latest expiry joined last.
@@ -534,7 +541,8 @@ export const scriptServerMembers = (server: Server, level: Level): JsprismarineS
         players: scriptPlayerMembers(
             sessionOf,
             () => server.getKernel().get(userCacheToken),
-            () => server.getKernel().get(accountLinksToken)
+            () => server.getKernel().get(accountLinksToken),
+            level
         ),
         playerStore: scriptPlayerStoreMembers(sessionOf, () => server.getKernel().get(playerStoreToken)),
         serverList: scriptServerListMembers(server.getServerStatus()),

@@ -541,6 +541,7 @@ describe('scriptPlayerMembers', () => {
         guiScale: 0,
         gameVersion: '1.26.50'
     });
+    const lobby = stub<Level>({ name: 'lobby' });
     /** Members over a user cache, with the linked account the test names playing as Steve. */
     const setUp = (linked?: PlayerIdentity) => {
         let now = Date.parse('2026-12-02T12:00:00Z');
@@ -554,10 +555,24 @@ describe('scriptPlayerMembers', () => {
                     linked !== undefined && identity.uuid === linked.uuid
                         ? { ...identity, name: xboxSteve.name, xuid: XUID, subject: xboxSteve.subject }
                         : identity
-            })
+            }),
+            lobby
         );
         return { members, cache, sessions, later: () => (now += 1000) };
     };
+
+    it("locks the inventory of a player in the packs' own level, and leaves one who moved on alone", () => {
+        const { members, sessions } = setUp();
+        const inLevel = (level: Level) =>
+            stub<PlayerSession>({ inventoryLocked: false, getWorld: () => stub<World>({ getLevel: () => level }) });
+        const here = inLevel(lobby);
+        const gone = inLevel(stub<Level>({ name: 'arena' }));
+        sessions.set('1', here).set('2', gone);
+
+        members.setInventoryLocked('1', true);
+        members.setInventoryLocked('2', true);
+        expect([here.inventoryLocked, gone.inventoryLocked]).toEqual([true, false]);
+    });
 
     it("gives a Bedrock player's account, client and connection, keyed as /perms names the account", () => {
         const { members, sessions } = setUp();
