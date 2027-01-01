@@ -1,11 +1,18 @@
 import NetworkPacket from '../../NetworkPacket';
 import { PacketIdentifier } from '../PacketIdentifier';
-import { TextPacketType, textBodyCarries, textPacket } from '../wire/definitions/chat';
+import {
+    MAX_CHAT_MESSAGE_BYTES,
+    MAX_CHAT_MESSAGE_LENGTH,
+    serverboundTextPacket,
+    textBodyCarries,
+    textPacket,
+    TextPacketType
+} from '../wire/definitions/chat';
 import { layoutAt } from '../../wire/WireLayout';
 
 import type NetworkBinaryStream from '../../NetworkBinaryStream';
 
-export { TextPacketType };
+export { MAX_CHAT_MESSAGE_BYTES, MAX_CHAT_MESSAGE_LENGTH, TextPacketType };
 
 /** The fields of a text packet. Which optional ones are written depends on `type`. */
 export interface Text {
@@ -48,6 +55,9 @@ export interface Text {
  * @see https://mojang.github.io/bedrock-protocol-docs/1.26.60/packets/text-packet/
  */
 export default class TextPacket extends NetworkPacket<Text> {
+    /** Apply the server's chat byte limit when decoding client input. */
+    public serverbound = false;
+
     /** The name this packet's wire id is listed under. */
     public getName(): string {
         return 'TextPacket';
@@ -74,7 +84,7 @@ export default class TextPacket extends NetworkPacket<Text> {
 
     protected deserializePayload(stream: NetworkBinaryStream): Text {
         const { needsTranslation, body, xuid, platformChatId, filtered } = layoutAt(
-            textPacket,
+            this.serverbound ? serverboundTextPacket : textPacket,
             this.codecProtocol
         ).decode(stream);
         const carries = textBodyCarries(body.type);

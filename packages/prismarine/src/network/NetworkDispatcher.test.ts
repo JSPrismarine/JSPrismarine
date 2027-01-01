@@ -845,6 +845,41 @@ describe('network', () => {
             decode.mockRestore();
         });
 
+        it('admits chat at the UTF-8 byte limit and drops chat over it before dispatch', async () => {
+            const handled: string[] = [];
+            const { transport, built, lines } = makeDispatcher({
+                handler: {
+                    phases: ['play'],
+                    handle: async (packet) => {
+                        if (!(packet instanceof TextPacket)) return;
+                        handled.push(packet.getPacketData()!.message);
+                    }
+                }
+            });
+            await transport.emitConnect(fakeConnection(1).connection);
+            built[0]!.phase = 'play';
+            built[0]!.getPlayerSession = () => stub<PlayerSession>();
+
+            const chat = (text: string) =>
+                new TextPacket({
+                    type: TextPacketType.Chat,
+                    needsTranslation: false,
+                    sourceName: 'runner',
+                    message: text,
+                    xuid: '',
+                    platformChatId: '',
+                    filtered: ''
+                });
+            const atLimit = 'é'.repeat(1024);
+            await transport.emitFrame(frameOf(chat(atLimit)), 1);
+            await transport.emitFrame(frameOf(chat(atLimit + 'a')), 1);
+
+            expect(handled).toEqual([atLimit]);
+            expect(lines.some(({ message }) => message.includes('Chat message is 2049 bytes, limit is 2048'))).toBe(
+                true
+            );
+        });
+
         it('hands a play-phase handler the player session once login has created one', async () => {
             const session = stub<PlayerSession>();
             const trace = new InboundPacketTrace();

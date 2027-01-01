@@ -154,11 +154,13 @@ describe('chat', () => {
         const sender = await jsp.join('Talker');
         const listener = await jsp.join('Listener');
 
+        await sender.chat('oversized '.padEnd(2049, 'a'));
         await sender.chat('hello from the loopback');
         await jsp.tick();
 
         const lines = listener.world.chat().map((text) => text.message);
         expect(lines.some((line) => line.includes('hello from the loopback'))).toBe(true);
+        expect(lines.some((line) => line.includes('oversized '))).toBe(false);
         sender.leave();
         listener.leave();
         await jsp.tick();
