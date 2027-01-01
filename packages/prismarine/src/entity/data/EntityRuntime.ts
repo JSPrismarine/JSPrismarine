@@ -128,6 +128,7 @@ import {
     FALL_DAMAGE,
     FIRE_DAMAGE,
     FREEZE_DAMAGE as FREEZE_DAMAGE_RULE,
+    PVP,
     ENDER_PEARLS_VANISH_ON_DEATH,
     FORGIVE_DEAD_PLAYERS,
     MAX_ENTITY_CRAMMING,
@@ -1115,7 +1116,8 @@ const PLAYER_DAMAGE_RULE_IDS: Readonly<Record<PlayerDamageRule, string>> = {
     drowningDamage: DROWNING_DAMAGE,
     fallDamage: FALL_DAMAGE,
     fireDamage: FIRE_DAMAGE,
-    freezeDamage: FREEZE_DAMAGE_RULE
+    freezeDamage: FREEZE_DAMAGE_RULE,
+    pvp: PVP
 };
 
 /** The live entities of one dimension, and the AI that drives them. */
