@@ -117,6 +117,14 @@ describe('Java play handlers', () => {
             expect(intents).toEqual([{ kind: 'runCommand', command: 'say hi' }]);
             expect(sent).toEqual([]);
         });
+
+        it('keeps the slash a command name starts with, which the client sends after dropping its own', async () => {
+            const { intents, handle } = inPlay();
+
+            await handle(ChatCommand, { command: '/set stone' });
+
+            expect(intents).toEqual([{ kind: 'runCommand', command: '//set stone' }]);
+        });
     });
 
     describe('movement', () => {
