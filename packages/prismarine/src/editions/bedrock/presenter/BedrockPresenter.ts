@@ -40,6 +40,7 @@ import { CommandEnum } from '@jsprismarine/protocol/bedrock/wire/structures/Comm
 import { commandDataOf, commandNameEnumOf } from '../../../command/availableCommands';
 import { PLAYER_SOFT_ENUM } from '../../../command/jsprismarineCommands';
 import type { BedrockChunkWire } from '../BedrockChunkWire';
+import { rendersMinecraftCodesLiterally, stripMinecraftCodes } from '../../../utils/minecraftFormatting';
 import { armorPackets } from '../../../network/replica/firstSight';
 import { Vector3 } from '@jsprismarine/math';
 import { Dimension, PlayerRespawnState } from '@jsprismarine/minecraft';
@@ -221,6 +222,8 @@ export interface BedrockSessionState {
     readonly runtimeId: bigint;
     /** The tick of the last `PlayerAuthInput` the session handled; see `PlayerSession.recordInputTick`. */
     lastInputTick(): bigint;
+    /** The client's platform, for decisions that depend on what the client can render. */
+    deviceOs?(): number | undefined;
     /**
      * The player's own slots, in which Bedrock names each stack by a network id the server assigns
      * on the inventory, the codec context the stacks are written in, and the equipment the
@@ -1392,6 +1395,8 @@ export class BedrockPresenter implements SessionPresenter {
         sourceName,
         xuid
     }: ShownMessage): Promise<void> {
+        const strip = rendersMinecraftCodesLiterally(this.state.deviceOs?.());
+        const fmt = (text: string): string => (strip ? stripMinecraftCodes(text) : text);
         if (component !== undefined && kind !== 'chat') {
             const raw = toRawMessage(component);
             const line = raw.rawtext.every((part) => 'text' in part);
@@ -1399,9 +1404,9 @@ export class BedrockPresenter implements SessionPresenter {
                 new TextPacket({
                     type: line ? TEXT_TYPE[kind] : TEXT_TYPE.rawText,
                     needsTranslation: line ? needsTranslation : false,
-                    sourceName,
-                    message: line ? toBedrockText(component) : JSON.stringify(raw),
-                    parameters: line ? [...parameters] : [],
+                    sourceName: fmt(sourceName),
+                    message: line ? fmt(toBedrockText(component)) : JSON.stringify(raw),
+                    parameters: line ? parameters.map(fmt) : [],
                     xuid,
                     platformChatId: '',
                     filtered: ''
@@ -1413,9 +1418,9 @@ export class BedrockPresenter implements SessionPresenter {
             new TextPacket({
                 type: TEXT_TYPE[kind],
                 needsTranslation,
-                sourceName,
-                message,
-                parameters: [...parameters],
+                sourceName: fmt(sourceName),
+                message: fmt(message),
+                parameters: parameters.map(fmt),
                 xuid,
                 platformChatId: '',
                 filtered: ''

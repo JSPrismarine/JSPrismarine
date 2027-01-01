@@ -7,6 +7,7 @@ import { assert, describe, expect, it, vi } from 'vitest';
 
 import type { ConsoleSender } from '../../../command/ConsoleSender';
 import type { ServerContent } from '../../../content/ServerContent';
+import type Server from '../../../Server';
 import { buildServerContent } from '../../../content/ServerContent';
 import { EntityStore } from '../../../entity/data/EntityStore';
 import { fixtureBlockPalette, fixtureContentOptions } from '../../../content/testing';
@@ -174,6 +175,15 @@ const harness = ({
         sendMetadata: record('SetActorData'),
         sendInventory: record('InventoryContent'),
         announcedJoin: () => {},
+        getServer: () =>
+            stub<Server>({
+                getKernel: () =>
+                    stub<ReturnType<Server['getKernel']>>({
+                        events: stub<ReturnType<Server['getKernel']>['events']>({
+                            post: () => 0
+                        })
+                    })
+            }),
         // The recipe book the join shows after the recipes, which no test here has filled.
         keyed: () => stub<KeyedPlayer>({ key: 'runner' })
     });
@@ -589,7 +599,7 @@ describe('ResourcePackClientResponseHandler', () => {
         await respond(new ResourcePackClientResponseHandler(), response(ResourcePackStatus.Completed), parts, session);
 
         expect(announce).toHaveBeenCalledOnce();
-        expect(announce.mock.calls[0]?.[0].getMessage()).toBe('%multiplayer.player.joined');
+        expect(announce.mock.calls[0]?.[0].getMessage()).toBe('§erunner joined the game');
         expect(sent.at(-1)).toBe('InventoryContent');
     });
 

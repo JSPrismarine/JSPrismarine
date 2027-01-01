@@ -30,7 +30,8 @@ import {
 } from '@jsprismarine/protocol';
 import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
 import AddActorPacket from '@jsprismarine/protocol/bedrock/packet/AddActorPacket';
-import PlayerListPacket, { PlayerListAction } from '@jsprismarine/protocol/bedrock/packet/PlayerListPacket';
+import PlayerListPacket from '@jsprismarine/protocol/bedrock/packet/PlayerListPacket';
+import type { PlayerListAction } from '@jsprismarine/protocol/bedrock/packet/PlayerListPacket';
 import { execFile } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -341,7 +342,7 @@ describe('tab-list', () => {
         readonly names: readonly (string | null)[];
     }
 
-    it('renames the entry with a Remove and an Add when an operator sets a template, and back on reset', async (context) => {
+    it('keeps the Bedrock player list name unchanged when a template is set (Bedrock uses it for command autocomplete)', async (context) => {
         requireScripts(context);
         const player = await joinOperator('Listed');
         decode(player.client, PlayerListPacket);
@@ -356,35 +357,19 @@ describe('tab-list', () => {
             });
         });
 
-        /** Ticks until two more updates came, and checks they are a Remove and an Add of the player's one entry. */
-        const removedAndAdded = async (from: number): Promise<readonly [ListUpdate, ListUpdate]> => {
-            await jsp.until(() => updates.length >= from + 2, 'the client was never sent the Remove and the Add');
-            const [removed, added] = updates.slice(from);
-            const seen = JSON.stringify(updates.slice(from));
-            expect(removed?.action, `the first update is not a Remove: ${seen}`).toBe(PlayerListAction.TYPE_REMOVE);
-            expect(added?.action, `the second update is not an Add: ${seen}`).toBe(PlayerListAction.TYPE_ADD);
-            // With the player the only one online, the list empties and fills again.
-            expect(removed?.uuids).toHaveLength(1);
-            expect(added?.uuids).toEqual(removed?.uuids);
-            return [removed!, added!];
-        };
-
         // Until a template is set, the list is untouched: no update arrives.
         await jsp.tick(45);
         expect(updates, 'the client was sent a list update before any template was set').toEqual([]);
 
         await answers(player, 'tablist format "&a{player:name} &7{player:ping}ms"', 'Global template set.');
-        await removedAndAdded(0);
-
-        // `{player:ping}` stays as written until the connection has a latency sample, which comes from
-        // the client's answers to `NetworkStackLatency`. `Client` answers none, where cinnabar's
-        // answers give it a number.
         await answers(player, `tablist show ${player.name}`, `renders to: §a${player.name} §7{player:ping}ms`);
+        await jsp.tick(45);
+        expect(updates, 'Bedrock player list name must stay real for command autocomplete').toEqual([]);
 
-        const beforeReset = updates.length;
         await answers(player, 'tablist reset', 'Global template cleared.');
-        const [, restored] = await removedAndAdded(beforeReset);
-        expect(restored.names, 'the reset did not give the entry its login name back').toEqual([player.name]);
+        await answers(player, 'tablist format', 'No global template is set.');
+        await jsp.tick(20);
+        expect(updates, 'Bedrock player list name must stay real for command autocomplete').toEqual([]);
         player.leave();
         await jsp.tick();
     });

@@ -23,7 +23,7 @@ const makeShown = (name: string, uuid: string): ShownPlayer =>
     });
 
 describe('PlayerSession player list', () => {
-    it('sends Bedrock player list packets only to Bedrock sessions and updates Java sessions by name', async () => {
+    it('keeps Bedrock player list names real and updates Java sessions by name', async () => {
         // The broadcast goes out once per codec group; capture the batches so the test can count
         // them instead of spying on broadcastSharedBatches.
         const bedrockBatches: Array<{ content: Buffer }> = [];
@@ -84,8 +84,8 @@ describe('PlayerSession player list', () => {
 
         await session.setPlayerListName('Renamed');
 
-        // A name change broadcasts one Remove and one Add to the Bedrock clients.
-        expect(bedrockBatches).toHaveLength(2);
+        // Bedrock keeps the real login name for command autocomplete; only Java gets the display name.
+        expect(bedrockBatches).toHaveLength(0);
 
         expect(javaSent).toEqual([
             {

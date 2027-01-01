@@ -51,6 +51,8 @@ import type PlayerDisconnectEvent from './player/PlayerDisconnectEvent';
 import type PlayerEntityInteractedEvent from './player/PlayerEntityInteractedEvent';
 import type PlayerInteractBlockEvent from './player/PlayerInteractBlockEvent';
 import type PlayerInteractEntityEvent from './player/PlayerInteractEntityEvent';
+import type PlayerJoinMessageEvent from './player/PlayerJoinMessageEvent';
+import type PlayerLeaveMessageEvent from './player/PlayerLeaveMessageEvent';
 import type PlayerItemUsedEvent from './player/PlayerItemUsedEvent';
 import type PlayerItemUseStageEvent from './player/PlayerItemUseStageEvent';
 import type PlayerMoveEvent from './player/PlayerMoveEvent';
@@ -112,6 +114,8 @@ export type ServerEvents = {
     playerDisconnect: [PlayerDisconnectEvent];
     playerSpawn: [PlayerSpawnEvent];
     playerDespawn: [PlayerDespawnEvent];
+    playerJoinMessage: [PlayerJoinMessageEvent];
+    playerLeaveMessage: [PlayerLeaveMessageEvent];
     playerEmote: [PlayerEmoteEvent];
     playerSwing: [PlayerSwingEvent];
     playerNameEntity: [PlayerNameEntityEvent];
