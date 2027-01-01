@@ -2,14 +2,24 @@ import type { CustomCommandOrigin, CustomCommandResult, Player } from '@minecraf
 import { CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus, system, world } from '@minecraft/server';
 
 import type { Config, Request, TemplateValue } from './templates.ts';
-import { ACTIONS, EVENTS, configFile, isTemplate, parseMessage, pickTemplate, readConfig } from './templates.ts';
+import {
+    ACTIONS,
+    EVENTS,
+    configFile,
+    isGlobalAffixTemplate,
+    isTemplate,
+    parseMessage,
+    pickTemplate,
+    readConfig
+} from './templates.ts';
 
 /**
  * `@jsprismarine/server`, with the members the list needs, and `@jsprismarine/placeholders`
  * beside it.
  */
 interface Api {
-    readonly jsp: Pick<typeof import('@jsprismarine/server'), 'config' | 'playerList'>;
+    readonly jsp: Pick<typeof import('@jsprismarine/server'), 'config' | 'playerList'> &
+        Partial<Pick<typeof import('@jsprismarine/server'), 'permissions'>>;
     readonly placeholders: typeof import('@jsprismarine/placeholders');
 }
 
@@ -70,14 +80,40 @@ const persistedOf = (player: Player): TemplateValue | undefined => {
 };
 
 /** The template a player renders now, or undefined when no level has one. */
-const templateFor = (loaded: Api, player: Player): TemplateValue | undefined =>
-    pickTemplate({
+const templateFor = (loaded: Api, player: Player): TemplateValue | undefined => {
+    const global = config.global;
+    const globalAffix = isGlobalAffixTemplate(global) ? global : undefined;
+    const picked = pickTemplate({
         session: session.get(player.id),
         persisted: persistedOf(player),
         group: groupOf(loaded, player),
         groups: config.groups,
-        global: config.global
+        global: isGlobalAffixTemplate(global) ? undefined : global
     });
+    if (picked !== undefined) return picked;
+
+    const permissions = loaded.jsp.permissions;
+    const metaOf = (key: string): string | undefined => {
+        try {
+            return permissions?.metaOf(player, key);
+        } catch {
+            return undefined;
+        }
+    };
+    const color = (text: string): string =>
+        text.replace(/&([0-9a-v])/gi, (_m, code: string) => `§${code.toLowerCase()}`);
+    const prefix = metaOf('prefix');
+    const suffix = metaOf('suffix');
+    const username = metaOf('username');
+    const hasMeta = prefix !== undefined || suffix !== undefined || username !== undefined;
+    const nameTemplate = hasMeta ? color(username ?? '<{player:name}>') : '{player:name}';
+    const base = `${color(prefix ?? '')}${nameTemplate}${color(suffix ?? '')}`;
+    if (globalAffix) {
+        return `${color(globalAffix.prefix ?? '')}${base}${color(globalAffix.suffix ?? '')}`;
+    }
+    if (!hasMeta) return undefined;
+    return base;
+};
 
 /** Stops showing a name for a player: the login name comes back when one was sent. */
 const forget = ({ jsp }: Api, player: Player): void => {

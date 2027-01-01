@@ -8,12 +8,18 @@ import type { Template } from '@jsprismarine/placeholders';
 /** A template as a file or a message holds it: a shorthand string or a rawtext-style tree. */
 export type TemplateValue = Template | string;
 
+/** Prefix/suffix added around the permissions-formatted name when used as `templates.global`. */
+export interface GlobalAffixTemplate {
+    readonly prefix?: string;
+    readonly suffix?: string;
+}
+
 /** The config file as the list reads it. */
 export interface Config {
     /** Ticks between two renders. */
     interval: number;
     /** The template of every player without one of their own or their group's. */
-    global: TemplateValue | undefined;
+    global: TemplateValue | GlobalAffixTemplate | undefined;
     /** The template of each group, by group name. */
     readonly groups: Map<string, TemplateValue>;
     /** What the file held that the list left out, each a sentence without its full stop. */
@@ -61,6 +67,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  */
 export const isTemplate = (value: unknown): value is TemplateValue => typeof value === 'string' || isRecord(value);
 
+/** Whether a value is a global affix amendment (`{ prefix?, suffix? }`). */
+export const isGlobalAffixTemplate = (value: unknown): value is GlobalAffixTemplate => {
+    if (!isRecord(value)) return false;
+    const keys = Object.keys(value);
+    if (keys.length === 0 || keys.length > 2) return false;
+    return keys.every((key) => (key === 'prefix' || key === 'suffix') && typeof value[key] === 'string');
+};
+
 /**
  * Reads the config file's value. A field of the wrong shape is left out and named in `problems`,
  * so a typo in one group's template does not take every template down.
@@ -86,7 +100,7 @@ export const readConfig = (value: unknown): Config => {
         return config;
     }
     if (templates.global !== undefined) {
-        if (isTemplate(templates.global)) config.global = templates.global;
+        if (isGlobalAffixTemplate(templates.global) || isTemplate(templates.global)) config.global = templates.global;
         else problems.push('`templates.global` is not a template');
     }
     if (templates.groups !== undefined) {

@@ -19,6 +19,10 @@ It needs JSPrismarine <!-- fact:addons.tab-list.minServer -->0.23.0<!-- /fact --
 pack also loads on Bedrock Dedicated Server, where `/tablist` says the list needs JSPrismarine,
 since only JSPrismarine lets a script rename an entry.
 
+**Bedrock note:** Tab-list display names are applied to Java clients only. Bedrock clients keep
+their real username in the player list because Bedrock uses the `PlayerList` name for command
+target autocomplete (so formatted names would break `/give`, `/tp`, `/xp`, etc.).
+
 ## Templates
 
 A template is a shorthand string, such as `{player:name} &7{player:ping}ms`, or a tree in the
@@ -34,8 +38,23 @@ Three levels hold a template, and the first that has one wins:
    that placeholder, this level is skipped, and the console says so once.
 3. The global one, set with `/tablist format`.
 
-A player with no template at any level keeps the login name. Until an owner sets a template, the
-list is untouched.
+`templates.global` can be a full template (a string or rawtext tree) that replaces the formatting
+completely, or an affix object that amends the permissions-formatted name:
+
+```json
+{
+    "templates": {
+        "global": { "prefix": "", "suffix": " &7{player:ping}ms" }
+    }
+}
+```
+
+With the affix form, the global `prefix`/`suffix` are added around the name formatted by
+`permissions.json` (its `prefix`, `suffix` and name). Per-player and per-group templates still
+replace formatting completely.
+
+A player with no template at any level keeps the login name unless permissions `prefix`/`suffix`/`username` meta is set, in which case that formatting is used. Until an owner sets a template, the
+list follows permissions metadata (or the login name).
 
 ## Commands
 
@@ -46,7 +65,7 @@ does.
 | ------------------------------------ | --------------------------------------------------- |
 | `/tablist format`                    | Shows the global template.                          |
 | `/tablist format "<template>"`       | Sets it.                                            |
-| `/tablist reset`                     | Clears it, so every entry without another template shows its login name again. |
+| `/tablist reset`                     | Clears it, so every entry without another template falls back to permissions formatting (or the login name). |
 | `/tablist group <group> "<template>"` | Sets a group's template.                           |
 | `/tablist group <group> remove`      | Removes it.                                         |
 | `/tablist player <name> "<template>"` | Sets a player's own template, kept across their sessions and a restart. |
