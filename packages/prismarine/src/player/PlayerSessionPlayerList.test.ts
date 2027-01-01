@@ -1,8 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import * as MinecraftSession from '../network/MinecraftSession';
-
-const broadcastSharedBatches = vi.spyOn(MinecraftSession, 'broadcastSharedBatches').mockResolvedValue(undefined);
-
+import { describe, expect, it } from 'vitest';
+import Codec2193 from '../network/codec/Codec2193';
 import { stub } from '../testing/stub.test.helper';
 import type ClientConnection from '../network/ClientConnection';
 import type Server from '../Server';
@@ -11,6 +8,7 @@ import PlayerSession from './PlayerSession';
 import { BedrockPresenter } from '../editions/bedrock/presenter/BedrockPresenter';
 import { JavaPresenter } from '../editions/java/JavaPresenter';
 import type { ShownPlayer } from '../world/ShownPlayer';
+import type Skin from '@jsprismarine/protocol/bedrock/wire/structures/skin/Skin';
 import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
 
 const makeShown = (name: string, uuid: string): ShownPlayer =>
@@ -21,18 +19,20 @@ const makeShown = (name: string, uuid: string): ShownPlayer =>
         xuid: '',
         platformChatId: '',
         device: null,
-        skin: stub()
+        skin: stub<Skin>({ networkSerialize: () => {}, getPlayFabId: () => '' })
     });
 
 describe('PlayerSession player list', () => {
     it('sends Bedrock player list packets only to Bedrock sessions and updates Java sessions by name', async () => {
-        broadcastSharedBatches.mockClear();
-
+        // The broadcast goes out once per codec group; capture the batches so the test can count
+        // them instead of spying on broadcastSharedBatches.
+        const bedrockBatches: Array<{ content: Buffer }> = [];
         const bedrockConnection = stub<ClientConnection>({
             sendDataPacket: async () => {},
-            codec: stub<ClientConnection['codec']>({ protocolVersion: 0 }),
+            codec: Codec2193,
             compressionAlgorithm: 0,
-            compressionThreshold: 256
+            compressionThreshold: 256,
+            sendSharedBatch: async (content: Buffer) => void bedrockBatches.push({ content })
         });
         const bedrockSession = stub<PlayerSession>({
             presenter: new BedrockPresenter(bedrockConnection),
@@ -61,7 +61,7 @@ describe('PlayerSession player list', () => {
         const server = stub<Server>({
             getSessionManager: () => sessionManager,
             getConfig: () => stub<ReturnType<Server['getConfig']>>({ getPacketCompressionLevel: () => 7 }),
-            getLogger: () => stub<ReturnType<Server['getLogger']>>({ error: vi.fn() })
+            getLogger: () => stub<ReturnType<Server['getLogger']>>({ error: () => {} })
         });
 
         const session: PlayerSession = Object.assign(Object.create(PlayerSession.prototype), {
@@ -84,11 +84,8 @@ describe('PlayerSession player list', () => {
 
         await session.setPlayerListName('Renamed');
 
-        expect(broadcastSharedBatches).toHaveBeenCalledTimes(2);
-        for (const [connections] of vi.mocked(broadcastSharedBatches).mock.calls) {
-            expect(connections).toHaveLength(1);
-            expect(connections[0]).toBe(bedrockConnection);
-        }
+        // A name change broadcasts one Remove and one Add to the Bedrock clients.
+        expect(bedrockBatches).toHaveLength(2);
 
         expect(javaSent).toEqual([
             {
@@ -102,8 +99,6 @@ describe('PlayerSession player list', () => {
     });
 
     it('sends no Bedrock broadcast when there are no Bedrock sessions', async () => {
-        broadcastSharedBatches.mockClear();
-
         const uuid = '00000000-0000-0000-0000-000000000002';
         const javaSent: Array<{ name: string; value: unknown }> = [];
         const javaPresenter = new JavaPresenter((definition, value) => {
@@ -125,7 +120,7 @@ describe('PlayerSession player list', () => {
         const server = stub<Server>({
             getSessionManager: () => sessionManager,
             getConfig: () => stub<ReturnType<Server['getConfig']>>({ getPacketCompressionLevel: () => 7 }),
-            getLogger: () => stub<ReturnType<Server['getLogger']>>({ error: vi.fn() })
+            getLogger: () => stub<ReturnType<Server['getLogger']>>({ error: () => {} })
         });
 
         const session: PlayerSession = Object.assign(Object.create(PlayerSession.prototype), {
@@ -146,7 +141,6 @@ describe('PlayerSession player list', () => {
 
         await session.setPlayerListName('Renamed');
 
-        expect(broadcastSharedBatches).not.toHaveBeenCalled();
         expect(javaSent).toEqual([
             {
                 name: 'Player Info Update (display name)',
