@@ -71,6 +71,7 @@ import {
     PlayerActionStatus,
     PlayerInfoAction,
     PlayerInfoAdd,
+    PlayerInfoUpdateDisplayName,
     PlayerInfoUpdateGameMode,
     PlayerInfoInitializeChat,
     INITIALIZE_CHAT,
@@ -216,7 +217,9 @@ const read = (protocol: JavaProtocol, candidates: readonly JavaPacketDefinition[
                 ? PlayerInfoAdd
                 : actions === INITIALIZE_CHAT
                   ? PlayerInfoInitializeChat
-                  : PlayerInfoUpdateGameMode;
+                  : (actions & PlayerInfoAction.UpdateDisplayName) !== 0
+                    ? PlayerInfoUpdateDisplayName
+                    : PlayerInfoUpdateGameMode;
     }
     return { definition, payload: decodeJavaPacket(protocol, definition, body) };
 };

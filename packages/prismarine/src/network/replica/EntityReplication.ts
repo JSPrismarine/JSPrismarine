@@ -987,6 +987,7 @@ export class EntityReplication {
                               player: {
                                   uuid: identity.uuid.toString(),
                                   name: identity.name,
+                                  ...(identity.listName === undefined ? {} : { displayName: identity.listName }),
                                   ...(identity.textures === undefined ? {} : { textures: identity.textures }),
                                   ...(identity.skinParts === undefined ? {} : { skinParts: identity.skinParts }),
                                   ...(gamemode === undefined ? {} : { gamemode })

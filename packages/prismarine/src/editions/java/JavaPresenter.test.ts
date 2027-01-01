@@ -34,7 +34,8 @@ import {
     JavaBossEventOperation,
     JavaEntityDataSerializer,
     JavaEntityEvent,
-    SetEntityData
+    SetEntityData,
+    PlayerInfoAction
 } from '@jsprismarine/protocol/java/packet/play';
 import {
     bossBarUuidOf,
@@ -1072,6 +1073,54 @@ describe('JavaPresenter', () => {
                 players: [{ uuid: '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f1', name: 'Alex', properties: [], listed: true }]
             }
         ]);
+    });
+
+    it("updates a listed player's display name, and clears it so the login name shows again", () => {
+        const { sent, java } = presenter();
+        const uuid = '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0';
+
+        java.listOwnProfile({ uuid, name: 'Steve' });
+        java.setListedName(uuid, 'Renamed');
+        java.setListedName(uuid);
+
+        expect(sent.map(({ value }) => value)).toEqual([
+            {
+                actions: PlayerInfoAction.AddPlayer | PlayerInfoAction.UpdateListed,
+                players: [{ uuid, name: 'Steve', properties: [], listed: true }]
+            },
+            {
+                actions: PlayerInfoAction.UpdateDisplayName,
+                players: [{ uuid, displayName: 'Renamed' }]
+            },
+            {
+                actions: PlayerInfoAction.UpdateDisplayName,
+                players: [{ uuid, displayName: null }]
+            }
+        ]);
+    });
+
+    it('lists a player with its tab-list display name when one is set', () => {
+        const { sent, java } = presenter();
+        const uuid = '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0';
+
+        java.listProfile({ uuid, name: 'Steve', displayName: '§aSteve §7{ping}ms' });
+
+        expect(sent.map(({ value }) => value)).toEqual([
+            {
+                actions: PlayerInfoAction.AddPlayer | PlayerInfoAction.UpdateListed,
+                players: [{ uuid, name: 'Steve', properties: [], listed: true }]
+            },
+            {
+                actions: PlayerInfoAction.UpdateDisplayName,
+                players: [{ uuid, displayName: '§aSteve §7{ping}ms' }]
+            }
+        ]);
+    });
+
+    it('ignores a display name update for a player the client has not listed', () => {
+        const { sent, java } = presenter();
+        java.setListedName('0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0', 'Renamed');
+        expect(sent).toEqual([]);
     });
 
     it("turns the dragon's yaw around for a Java client, which draws it facing its yRot's tail", async () => {
