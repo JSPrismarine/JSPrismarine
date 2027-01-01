@@ -17,6 +17,8 @@ import { dataEntityRecordIn, writeDataEntityRecord } from './data/persistence';
 import { PrismarineEntityErrors } from '@jsprismarine/errors/prismarine/entity';
 
 const TNT_IDENTIFIER = 'minecraft:tnt';
+const STACK_TAG = 'JSPStack';
+const MAX_NBT_STRING_BYTES = 0xffff;
 
 /**
  * Reads and writes the actor NBT a Bedrock world stores.
@@ -154,7 +156,14 @@ export class EntitySerializer {
                 itemNbt.addValue('Name', new Types.StringVal(stack.name));
                 itemNbt.addValue('Count', new Types.ByteVal(stack.count));
                 itemNbt.addValue('Damage', new Types.ShortVal(stack.meta ?? 0));
-                itemNbt.addValue('JSPStack', new Types.StringVal(JSON.stringify(stack)));
+                const encoded = JSON.stringify(stack);
+                // Keep the existing tag type when it fits. NBT byte arrays have a 32-bit length.
+                itemNbt.addValue(
+                    STACK_TAG,
+                    Buffer.byteLength(encoded, 'utf8') <= MAX_NBT_STRING_BYTES
+                        ? new Types.StringVal(encoded)
+                        : Buffer.from(encoded, 'utf8')
+                );
                 nbt.addValue('Item', itemNbt);
             }
         }
@@ -207,7 +216,8 @@ const itemStackFrom = (nbt: NBTTagCompound): StoredItemStack | null => {
     const item = nbt.getCompound('Item', false);
     if (item === null) return null;
 
-    const encoded = item.getString('JSPStack', '');
+    const payload: unknown = item.children.get(STACK_TAG);
+    const encoded = Buffer.isBuffer(payload) ? payload.toString('utf8') : item.getString(STACK_TAG, '');
     if (encoded.length > 0) {
         try {
             const parsed: unknown = JSON.parse(encoded);

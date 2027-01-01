@@ -9,7 +9,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { BlockEntityRegistry } from '../../../blockentity/BlockEntityRegistry';
 import { BlockRuntimeIds } from '../../../block/state/BlockRuntimeIds';
+import { storedItemActorOf } from '../../../entity/EntitySerializer';
 import type { StoreActor } from '../../../entity/data/storeActors';
+import { storeWorld } from '../../../testing/storeWorld.test.helper';
 import {
     ChunkTag,
     decodeChunkKey,
@@ -1185,6 +1187,45 @@ describe('world', () => {
                 const restored = await reopened.provider.readChunk(Dimensions.Overworld, 0, 0, 1234n, generator());
                 expect(restored.takePendingFluidTicks()).toEqual([{ x: 2, y: 70, z: 3, delay: 30 }]);
                 await reopened.provider.disable();
+            });
+
+            it('saves terrain and a dropped stack whose metadata exceeds an NBT string', async () => {
+                const worldPath = scratch();
+                const { live } = storeWorld();
+                const stack: StoredItemStack = {
+                    name: 'minecraft:shulker_box',
+                    count: 1,
+                    contents: Array.from({ length: 27 }, () => ({
+                        name: 'minecraft:stone',
+                        count: 1,
+                        customName: '石'.repeat(1_000)
+                    }))
+                };
+                const dropped = live.dropItem({ x: 1, y: 70, z: 1 }, { stack });
+                const actor = dropped === undefined ? undefined : live.actors.actorOf(dropped.id);
+                if (actor === undefined) throw new Error('Expected a dropped item actor');
+
+                const { provider } = harness(worldPath, undefined, undefined, [actor]);
+                await provider.enable();
+                try {
+                    const chunk = buildChunk();
+                    chunk.setBlockRuntimeId(1, 70, 1, id('minecraft:stone'));
+                    await provider.writeChunk(chunk);
+                } finally {
+                    await provider.disable();
+                }
+
+                const reopened = harness(worldPath).provider;
+                await reopened.enable();
+                try {
+                    const restored = await reopened.readChunk(Dimensions.Overworld, 0, 0, 1234n, generator());
+                    expect(restored.getBlockRuntimeId(1, 70, 1)).toBe(id('minecraft:stone'));
+                    expect(restored.takeStoredEntities().map((record) => storedItemActorOf(record)?.stack)).toEqual([
+                        stack
+                    ]);
+                } finally {
+                    await reopened.disable();
+                }
             });
 
             it('round-trips block entities, including one it does not model', async () => {
