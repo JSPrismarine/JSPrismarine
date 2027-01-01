@@ -197,13 +197,14 @@ export class ScriptBossBarScreens {
 export const scriptPermissionMembers = (
     permissions: PermissionManager,
     sessionOf: (player: string) => PlayerSession | undefined,
-    sessions: () => readonly PlayerSession[]
+    sessions: () => readonly PlayerSession[],
+    links?: () => Pick<AccountLinks, 'resolve'>
 ): ScriptPermissionMembers => {
     /** The identity of an online player. @throws PlayerNotFound for one who left. */
     const identityOf = (player: string) => {
         const session = sessionOf(player);
         if (session === undefined) throw new PrismarineServerErrors.PlayerNotFound({ username: player });
-        return session.identity;
+        return links ? links().resolve(session.identity) : session.identity;
     };
     /** @throws PermissionGroupNotFound when the file has no such group. */
     const checkGroup = (group: string): string => {
@@ -467,8 +468,11 @@ export const scriptServerMembers = (server: Server, level: Level): JsprismarineS
             .find((session) => String(session.getRuntimeId()) === player);
     const screens = new ScriptBossBarScreens(sessionOf);
     return {
-        permissions: scriptPermissionMembers(server.getPermissionManager(), sessionOf, () =>
-            server.getSessionManager().getSessions()
+        permissions: scriptPermissionMembers(
+            server.getPermissionManager(),
+            sessionOf,
+            () => server.getSessionManager().getSessions(),
+            () => server.getKernel().get(accountLinksToken)
         ),
         levels: scriptLevelMembers(server, level, sessionOf),
         players: scriptPlayerMembers(

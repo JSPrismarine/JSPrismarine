@@ -171,10 +171,11 @@ const LEVELS: readonly CommandPermissionLevel[] = [
     CommandPermissionLevel.GAME_DIRECTORS,
     CommandPermissionLevel.ADMIN,
     CommandPermissionLevel.HOST,
-    CommandPermissionLevel.OWNER
+    CommandPermissionLevel.OWNER,
+    CommandPermissionLevel.INTERNAL
 ];
 
-/** The level a `level` meta value names, or undefined for one outside 0 to 4. */
+/** The level a `level` meta value names, or undefined for one outside 0 to 5. */
 export const levelOf = (value: string | undefined): CommandPermissionLevel | undefined => {
     if (value === undefined) return undefined;
     const level = Number(value);
