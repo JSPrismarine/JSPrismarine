@@ -34,11 +34,11 @@ listed here goes onto the <!-- fact:addons.releaseTag -->`addons`<!-- /fact --> 
 <!-- fact:addons.catalog -->
 ### [Hub](../../addons/hub/README.md)
 
-A lobby with a destination selector and /hub, which other addons and the config file add destinations to.
+A lobby with a destination selector and /hub, and an inventory and bounds for it or any other world.
 
 | Version | Runs on | License |
 | ------- | ------- | ------- |
-| `1.0.1` | JSPrismarine `0.28.1` or newer | (MIT OR MPL-2.0) |
+| `1.1.0` | JSPrismarine `0.30.4` or newer | (MIT OR MPL-2.0) |
 
 ```text
 addon install hub
@@ -50,7 +50,7 @@ Locks player inventories with a per-world gamerule.
 
 | Version | Runs on | License |
 | ------- | ------- | ------- |
-| `1.0.1` | JSPrismarine `0.27.0` or newer | (MIT OR MPL-2.0) |
+| `1.1.0` | JSPrismarine `0.30.4` or newer | (MIT OR MPL-2.0) |
 
 ```text
 addon install inventory-lock
@@ -70,14 +70,26 @@ addon install motd
 
 ### [Multiverse](../../addons/multiverse/README.md)
 
-Creates worlds, each a level of its own, and moves players between them, with per-world game mode and access.
+Creates worlds, each a level of its own, and moves players between them, with per-world game mode, damage, PvP, hunger and access.
 
 | Version | Runs on | License |
 | ------- | ------- | ------- |
-| `1.1.1` | JSPrismarine `0.25.0` or newer | (MIT OR MPL-2.0) |
+| `1.2.0` | JSPrismarine `0.25.0` or newer | (MIT OR MPL-2.0) |
 
 ```text
 addon install multiverse
+```
+
+### [Multiverse-Portals](../../addons/multiverse-portals/README.md)
+
+Turns any box of blocks into a portal to another world, a position or another portal.
+
+| Version | Runs on | License |
+| ------- | ------- | ------- |
+| `1.0.0` | JSPrismarine `0.30.4` or newer | (MIT OR MPL-2.0) |
+
+```text
+addon install multiverse-portals
 ```
 
 ### [Standard Placeholders](../../addons/standard-placeholders/README.md)
@@ -114,6 +126,18 @@ Shows TPS, MSPT and ping, memory, or a compass on a boss bar.
 
 ```text
 addon install tps-bar
+```
+
+### [WorldEdit](../../addons/worldedit/README.md)
+
+Selects, fills, replaces and copies blocks with a wand and //commands, and lends its selections to other addons.
+
+| Version | Runs on | License |
+| ------- | ------- | ------- |
+| `1.0.0` | JSPrismarine `0.30.4` or newer | (MIT OR MPL-2.0) |
+
+```text
+addon install worldedit
 ```
 <!-- /fact -->
 

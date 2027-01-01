@@ -180,8 +180,12 @@ share first.
 <!-- fact:addons.hub.inventoryPermission -->`hub.command.inventory`<!-- /fact -->, which operators hold. It acts on the level you are in:
 
 <!-- fact:addons.hub.inventoryCommands -->
-| Command | What it does |
-| ------- | ------------ |
+| Command                                       | What it does                                                           |
+| --------------------------------------------- | ---------------------------------------------------------------------- |
+| `/hub inventory save`                         | Makes what you hold and wear now what every player gets in this level. |
+| `/hub inventory clearonarrival <true\|false>` | Whether players arrive in this level with nothing but those items.     |
+| `/hub inventory clearonleave <true\|false>`   | Whether what they hold here is gone once they leave.                   |
+| `/hub inventory clear`                        | Removes the level's items and both settings.                           |
 <!-- /fact -->
 
 ## Bounds
@@ -204,8 +208,11 @@ log.
 are in:
 
 <!-- fact:addons.hub.boundsCommands -->
-| Command | What it does |
-| ------- | ------------ |
+| Command                  | What it does                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `/hub bounds set [axes]` | Keeps players inside the area you selected with WorldEdit. `axes` names the axes to limit, such as `xz` for any height. |
+| `/hub bounds show`       | Shows the bounds of this level.                                                                                         |
+| `/hub bounds clear`      | Removes them.                                                                                                           |
 <!-- /fact -->
 
 ## Levels in the config file
@@ -242,8 +249,16 @@ Both settings live under `levels`, by level name, by UUID, or as
 <!-- fact:addons.hub.boundsDimension -->`minecraft:overworld`<!-- /fact --> when left out. Each item takes these fields:
 
 <!-- fact:addons.hub.itemFields -->
-| Field | What it does |
-| ----- | ------------ |
+| Field          | What it does                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| `slot`         | 0 to 35, where 0 to 8 is the hotbar, or `head`, `chest`, `legs`, `feet`, `offhand`. Needed. |
+| `item`         | The item id, such as `minecraft:iron_sword`. Needed.                                        |
+| `amount`       | How many. 1 when left out.                                                                  |
+| `name`         | The name it shows.                                                                          |
+| `lore`         | A list of lines under the name.                                                             |
+| `lock`         | `slot` keeps it where it is, and `inventory` lets the player move it but not drop it.       |
+| `keepOnDeath`  | `true` keeps it through death.                                                              |
+| `enchantments` | Levels by enchantment id, such as `{ "sharpness": 3 }`.                                     |
 <!-- /fact -->
 
 Potions, written books and other items whose contents are more than these fields come out empty.

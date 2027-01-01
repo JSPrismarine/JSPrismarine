@@ -122,10 +122,10 @@ version <!-- fact:addons.multiverse.serviceVersion -->`1.0.0`<!-- /fact -->, thr
 pack that moves players itself can keep to the hidden worlds and player limits set here:
 
 <!-- fact:addons.multiverse.serviceMethods -->
-| Method                     | What it does                                                                                                                                |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `refusal(playerId, world)` | Why the player with that entity id may not enter a world, by name or UUID, as a line to show them, or `null` when they may.                   |
-| `displayName(world)`       | The world's alias, or its name without one, or `null` for a world that is not loaded.                                                         |
+| Method                     | What it does                                                                                                                |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `refusal(playerId, world)` | Why the player with that entity id may not enter a world, by name or UUID, as a line to show them, or `null` when they may. |
+| `displayName(world)`       | The world's alias, or its name without one, or `null` for a world that is not loaded.                                       |
 <!-- /fact -->
 
 ## Installing it

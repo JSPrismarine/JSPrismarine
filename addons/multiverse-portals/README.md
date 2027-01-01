@@ -26,15 +26,27 @@ blocks of a nether or end portal, which take players to those dimensions.
 `/mvp` is there only with WorldEdit installed. It needs the permission node <!-- fact:addons.multiverse-portals.permission -->`multiverse.portals`<!-- /fact -->, which operators hold.
 
 <!-- fact:addons.multiverse-portals.commands -->
-| Command | What it does |
-| ------- | ------------ |
+| Command                               | What it does                                                       |
+| ------------------------------------- | ------------------------------------------------------------------ |
+| `/mvp list`                           | Lists the portals of every world and where each leads.             |
+| `/mvp wand`                           | Gives you WorldEdit's wand to select a box with.                   |
+| `/mvp create <name> [destination]`    | Makes the box you selected a portal.                               |
+| `/mvp to <name> <destination>`        | Changes where a portal leads.                                      |
+| `/mvp resize <name>`                  | Moves a portal to the box you selected.                            |
+| `/mvp select <name>`                  | Selects the box of a portal in the world you are in.               |
+| `/mvp permission <name> <node\|none>` | Lets only holders of a permission node through, or everyone again. |
+| `/mvp remove <name>`                  | Removes a portal. Its blocks stay.                                 |
 <!-- /fact -->
 
 A destination is one of these:
 
 <!-- fact:addons.multiverse-portals.destinations -->
-| Destination | Where it leads |
-| ----------- | -------------- |
+| Destination           | Where it leads                                                                                                  |
+| --------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `<world>`             | The world's spawn, such as `arena`.                                                                             |
+| `<world>:<x>,<y>,<z>` | A position in the world's Overworld, such as `arena:0,64,-20`.                                                  |
+| `p:<portal>`          | The middle of another portal, such as `p:lobby-gate`.                                                           |
+| `here`                | Where you stand now, facing the way you face. Run `/mvp to <name> here` in the world the portal should lead to. |
 <!-- /fact -->
 
 ## Who may go through

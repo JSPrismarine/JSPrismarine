@@ -525,6 +525,15 @@ Thrown as `PrismarineServerErrors.SelectorWithoutAt`, which extends `Error`.
 
 A target selector was parsed from text that does not start with `@`.
 
+## `PRISMARINE_SERVER_ICON_INVALID`
+
+`The server icon cannot be used: {problem}`
+
+Thrown as `PrismarineServerErrors.ServerIconInvalid`, which extends `TypeError`.
+
+A pack gave `serverList.update` of `@jsprismarine/server` an icon no client would show. The
+script sees a `TypeError`. Pass a 64 by 64 PNG, or the picture's RGBA bytes.
+
 ## `PRISMARINE_SERVER_IS_NOT_STARTED`
 
 `Server is not started`

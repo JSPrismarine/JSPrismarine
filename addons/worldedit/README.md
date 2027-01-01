@@ -21,15 +21,53 @@ Each command needs its own permission node. Operators hold all of them, and `wor
 `permissions.json` gives them to a group.
 
 <!-- fact:addons.worldedit.commands -->
-| Command | Also | Permission | What it does |
-| ------- | ---- | ---------- | ------------ |
+| Command                                           | Also                    | Permission                     | What it does                                                                                  |
+| ------------------------------------------------- | ----------------------- | ------------------------------ | --------------------------------------------------------------------------------------------- |
+| `//wand`                                          |                         | `worldedit.wand`               | Gives you the wand.                                                                           |
+| `//pos1 [coordinates]`                            |                         | `worldedit.selection.pos`      | Sets position 1 to the block you stand in, or to `x,y,z`.                                     |
+| `//pos2 [coordinates]`                            |                         | `worldedit.selection.pos`      | Sets position 2.                                                                              |
+| `//hpos1`                                         |                         | `worldedit.selection.hpos`     | Sets position 1 to the block you look at.                                                     |
+| `//hpos2`                                         |                         | `worldedit.selection.hpos`     | Sets position 2 to the block you look at.                                                     |
+| `//sel [selector]`                                | `//desel`, `//deselect` | `worldedit.selection.pos`      | Clears the selection. `cuboid` is the only selector.                                          |
+| `//size [-c]`                                     |                         | `worldedit.selection.size`     | Shows the size of the selection.                                                              |
+| `//expand <amount> [reverseAmount] [direction]`   |                         | `worldedit.selection.expand`   | Expands the selection, or with `vert` as the amount, to the full height of the world.         |
+| `//contract <amount> [reverseAmount] [direction]` |                         | `worldedit.selection.contract` | Contracts the selection toward a direction: `//contract 10 down` takes 10 blocks off the top. |
+| `//shift <amount> [direction]`                    |                         | `worldedit.selection.shift`    | Moves the selection, not the blocks in it.                                                    |
+| `//outset [-hv] <amount>`                         |                         | `worldedit.selection.outset`   | Expands the selection in every direction.                                                     |
+| `//inset [-hv] <amount>`                          |                         | `worldedit.selection.inset`    | Contracts the selection in every direction.                                                   |
+| `//set <pattern>`                                 |                         | `worldedit.region.set`         | Sets every block in the selection.                                                            |
+| `//replace <from> [to]`                           | `//re`, `//rep`         | `worldedit.region.replace`     | Replaces the blocks the mask `from` names, or with one argument, every block but air.         |
+| `//walls <pattern>`                               |                         | `worldedit.region.walls`       | Builds the four sides of the selection.                                                       |
+| `//faces <pattern>`                               | `//outline`             | `worldedit.region.faces`       | Builds the walls, the ceiling and the floor of the selection.                                 |
+| `//move [-as] [multiplier] [offset] [replace]`    |                         | `worldedit.region.move`        | Moves the blocks in the selection, and leaves air or the pattern `replace`.                   |
+| `//stack [-as] [count] [offset]`                  |                         | `worldedit.region.stack`       | Repeats the blocks in the selection.                                                          |
+| `//copy`                                          |                         | `worldedit.clipboard.copy`     | Copies the selection to the clipboard.                                                        |
+| `//cut [leavePattern]`                            |                         | `worldedit.clipboard.cut`      | Cuts the selection to the clipboard, and leaves air or a pattern.                             |
+| `//paste [-aosn]`                                 |                         | `worldedit.clipboard.paste`    | Pastes the clipboard, as far from you as it was when you copied it.                           |
+| `/clearclipboard`                                 |                         | `worldedit.clipboard.clear`    | Clears your clipboard.                                                                        |
+| `/undo [times]`                                   | `//undo`                | `worldedit.history.undo`       | Undoes your last edit.                                                                        |
+| `/redo [times]`                                   | `//redo`                | `worldedit.history.redo`       | Redoes the edit you undid.                                                                    |
+| `/clearhistory`                                   | `//clearhistory`        | `worldedit.history.clear`      | Clears your history.                                                                          |
 <!-- /fact -->
 
 Flags go anywhere after the command, together or apart: `//stack -as 3 up`.
 
 <!-- fact:addons.worldedit.flags -->
-| Command | Flag | What it does |
-| ------- | ---- | ------------ |
+| Command    | Flag | What it does                          |
+| ---------- | ---- | ------------------------------------- |
+| `//size`   | `-c` | Shows the clipboard in its place.     |
+| `//outset` | `-h` | Only horizontally.                    |
+| `//outset` | `-v` | Only vertically.                      |
+| `//inset`  | `-h` | Only horizontally.                    |
+| `//inset`  | `-v` | Only vertically.                      |
+| `//move`   | `-a` | Leaves out air.                       |
+| `//move`   | `-s` | Moves the selection along.            |
+| `//stack`  | `-a` | Leaves out air.                       |
+| `//stack`  | `-s` | Moves the selection to the last copy. |
+| `//paste`  | `-a` | Leaves out air.                       |
+| `//paste`  | `-o` | Pastes where the copy was made.       |
+| `//paste`  | `-s` | Selects the pasted blocks.            |
+| `//paste`  | `-n` | Selects them without pasting.         |
 <!-- /fact -->
 
 A direction is <!-- fact:addons.worldedit.directions -->`up`, `down`, `north`, `south`, `east` or `west`<!-- /fact -->, its first letter, or one from where you look:
@@ -57,8 +95,11 @@ or with `!` in front every block but those. <!-- fact:addons.worldedit.existing 
 The config file is `addons/worldedit.config.json`. WorldEdit reads an edit without a restart.
 
 <!-- fact:addons.worldedit.config -->
-| Key | Default | What it does |
-| --- | ------- | ------------ |
+| Key         | Default                  | What it does                                                                                 |
+| ----------- | ------------------------ | -------------------------------------------------------------------------------------------- |
+| `wand`      | `"minecraft:wooden_axe"` | The item the wand is made of.                                                                |
+| `maxBlocks` | `250000`                 | The most blocks one command may cover.                                                       |
+| `history`   | `10`                     | How many edits each player can undo. The server keeps them in memory until the scripts stop. |
 <!-- /fact -->
 
 ## Using selections from an addon
@@ -79,8 +120,13 @@ else claims.push({ owner: player.name, dimension: box.dimension, min: box.min, m
 ```
 
 <!-- fact:addons.worldedit.serviceMethods -->
-| Method | What it does |
-| ------ | ------------ |
+| Method                                              | What it does                                                                                                                                                  |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get(playerId)`                                     | The box a player selected, as `{ dimension, min, max }` with both corners included, or `null` until they have set both corners.                               |
+| `set(playerId, dimension, corner1, corner2)`        | Selects a box for a player, such as an area they are about to edit.                                                                                           |
+| `clear(playerId)`                                   | Drops a player's selection.                                                                                                                                   |
+| `wand(playerId)`                                    | Gives a player the wand. Returns whether it fit in their inventory. Call it outside before-events.                                                            |
+| `fill(dimension, corner1, corner2, pattern, done?)` | Fills a box with a pattern over the next ticks, then calls `done` with `{ changed, skipped }`. Nobody can undo it. Throws for a pattern `//set` would refuse. |
 <!-- /fact -->
 
 Players are named by their entity ids, dimensions by ids such as `minecraft:overworld`, and corners

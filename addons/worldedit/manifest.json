@@ -4,7 +4,7 @@
         "name": "WorldEdit",
         "description": "Selects, fills, replaces and copies blocks with a wand and //commands, and lends its selections to other addons.",
         "uuid": "cabc631c-03ab-4b7c-9540-b05646d9b323",
-        "version": [1, 0, 0],
+        "version": [1, 0, 1],
         "min_engine_version": [1, 26, 60]
     },
     "modules": [
@@ -12,7 +12,7 @@
             "type": "script",
             "language": "javascript",
             "uuid": "72ffc8a6-1b33-4598-a52b-90d94737d867",
-            "version": [1, 0, 0],
+            "version": [1, 0, 1],
             "entry": "scripts/main.js"
         }
     ],

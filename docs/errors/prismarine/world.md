@@ -597,6 +597,14 @@ Thrown as `PrismarineWorldErrors.LevelNotAttached`, which extends `Error`.
 
 No attached level has that name or UUID. `/world list` shows the attached levels.
 
+## `PRISMARINE_LEVEL_NOT_KNOWN`
+
+`No level is named {name}`
+
+Thrown as `PrismarineWorldErrors.LevelNotKnown`, which extends `Error`.
+
+No level, attached or detached, has that name or UUID. `/world list` shows them all.
+
 ## `PRISMARINE_LEVEL_NOT_OPENED`
 
 `Level {name} is not enabled, so it cannot build {dimensionId}`

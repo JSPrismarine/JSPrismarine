@@ -50,6 +50,18 @@
             "preLaunchTask": "Dev server with script debugging"
         },
         {
+            "name": "Debug addon scripts: Multiverse-Portals",
+            "type": "minecraft-js",
+            "request": "attach",
+            "mode": "listen",
+            "port": 19144,
+            "localRoot": "${workspaceFolder}/addons/multiverse-portals/src",
+            "sourceMapRoot": "${workspaceFolder}/addons/multiverse-portals/scripts",
+            "generatedSourceRoot": "${workspaceFolder}/addons/multiverse-portals/scripts",
+            "targetModuleUuid": "568b477a-89d7-42c7-aa9b-0a7b5169a3d1",
+            "preLaunchTask": "Dev server with script debugging"
+        },
+        {
             "name": "Debug addon scripts: Standard Placeholders",
             "type": "minecraft-js",
             "request": "attach",
@@ -83,6 +95,18 @@
             "sourceMapRoot": "${workspaceFolder}/addons/tps-bar/scripts",
             "generatedSourceRoot": "${workspaceFolder}/addons/tps-bar/scripts",
             "targetModuleUuid": "70cbd34f-d349-4b2a-859d-9e9ed618ab55",
+            "preLaunchTask": "Dev server with script debugging"
+        },
+        {
+            "name": "Debug addon scripts: WorldEdit",
+            "type": "minecraft-js",
+            "request": "attach",
+            "mode": "listen",
+            "port": 19144,
+            "localRoot": "${workspaceFolder}/addons/worldedit/src",
+            "sourceMapRoot": "${workspaceFolder}/addons/worldedit/scripts",
+            "generatedSourceRoot": "${workspaceFolder}/addons/worldedit/scripts",
+            "targetModuleUuid": "72ffc8a6-1b33-4598-a52b-90d94737d867",
             "preLaunchTask": "Dev server with script debugging"
         }
     ]
