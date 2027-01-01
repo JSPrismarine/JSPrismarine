@@ -84,6 +84,7 @@ const recordingHost = () => {
         currentLevel: record('currentLevel', () => JSON.stringify(lobby)),
         levelOf: record('levelOf', () => JSON.stringify(arena)),
         arrivalOf: record('arrivalOf', () => 'transfer'),
+        sharedLevelParts: record('sharedLevelParts', () => JSON.stringify(['inventory'])),
         transferPlayer: record('transferPlayer', () => undefined),
         createLevel: record('createLevel', () => undefined),
         attachLevel: record('attachLevel', () => undefined),
@@ -312,7 +313,7 @@ describe('@jsprismarine/server', () => {
             callback(...outcome);
             return call?.slice(1, -1);
         };
-        expect(settle('transferPlayer', undefined, 'true')).toEqual([player, 'arena', true]);
+        expect(settle('transferPlayer', undefined, 'true')).toEqual([player, 'arena', true, undefined]);
         expect(settle('createLevel', undefined, JSON.stringify(arena))).toEqual([
             'skyblock',
             'minecraft:flat',

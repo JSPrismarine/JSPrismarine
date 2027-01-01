@@ -211,6 +211,7 @@ const levelMembers = (entry: boolean): ScriptLevelMembers => {
         list: () => [level],
         levelOf: () => level,
         arrivalOf: () => undefined,
+        sharedParts: () => [],
         transfer: unused,
         create: unused,
         attach: unused,

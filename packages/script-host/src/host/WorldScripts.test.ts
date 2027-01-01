@@ -27,6 +27,7 @@ import type {
     ScriptBossBarState,
     ScriptLevelInfo,
     ScriptLevelMembers,
+    ScriptLevelPlace,
     ScriptServerListChanges,
     ScriptServerListMembers,
     ScriptServerListStatus,
@@ -1901,8 +1902,18 @@ system.run(() => {
                     );
                 });
             }
-            public transfer(player: string, level: string, toSpawn: boolean): Promise<boolean> {
-                return this.later(`transfer ${player} ${level} ${toSpawn}`);
+            public sharedParts(level: string, other: string): readonly string[] {
+                return level === other ? ['inventory', 'armor'] : [];
+            }
+            public transfer(
+                player: string,
+                level: string,
+                toSpawn: boolean,
+                place?: ScriptLevelPlace
+            ): Promise<boolean> {
+                return this.later(
+                    `transfer ${player} ${level} ${toSpawn}${place === undefined ? '' : ` ${JSON.stringify(place)}`}`
+                );
             }
             public create(name: string, preset?: string, seed?: string): Promise<ScriptLevelInfo> {
                 return this.later(`create ${name} ${preset} ${seed}`);
@@ -2091,6 +2102,46 @@ system.run(() => {
                 'later undefined'
             ]);
             expect([...entries]).toEqual([[`${steve} coins`, '2']]);
+        });
+
+        it('sends a player to a place in a level, refusing one without coordinates, and answers what levels share', () => {
+            const members = new RecordingMembers();
+            const levels = new RecordingLevels();
+            members.levels = levels;
+            const { scripts, world, log } = start(
+                [
+                    writePack(`import { system, world } from '@minecraft/server';
+                        let jsp;
+                        import('@jsprismarine/server').then((module) => { jsp = module; });
+                        const go = (options) => {
+                            const [steve] = world.getAllPlayers();
+                            jsp.levels.transfer(steve, 'arena', options).catch((error) => console.warn(String(error)));
+                        };
+                        system.runTimeout(() => {
+                            go({ location: { x: 1.5, y: 64, z: -3 } });
+                            go({ location: { x: 0, y: 0, z: 0 }, dimension: 'minecraft:nether', rotation: { x: 10, y: 90 } });
+                            go({ location: { x: 0, y: 0 } });
+                            go({ location: { x: 0, y: 0, z: 0 }, dimension: () => 'minecraft:nether' });
+                            go({ location: { x: 0, y: 0, z: 0 }, rotation: { x: 0 } });
+                            console.warn(JSON.stringify([jsp.levels.sharedParts('a', 'a'), jsp.levels.sharedParts('a', 'b')]));
+                        }, 1);`)
+                ],
+                { members }
+            );
+            const steve = world.join('Steve');
+            for (let tick = 0; tick < 3; tick++) scripts.flush();
+
+            expect(levels.started).toEqual([
+                `transfer ${steve} arena false {"location":{"x":1.5,"y":64,"z":-3}}`,
+                `transfer ${steve} arena false {"location":{"x":0,"y":0,"z":0},"dimension":"minecraft:nether","rotation":{"x":10,"y":90}}`
+            ]);
+            expect(log.printed()).toEqual([
+                '[["inventory","armor"],[]]',
+                'TypeError: levels.transfer takes an object of finite numbers x, y and z as its location',
+                'TypeError: levels.transfer takes a string as its dimension',
+                'TypeError: levels.transfer takes an object of finite numbers x and y as its rotation'
+            ]);
+            scripts.shutdown();
         });
 
         it('sends components, refuses one a client would, and converts both ways', () => {

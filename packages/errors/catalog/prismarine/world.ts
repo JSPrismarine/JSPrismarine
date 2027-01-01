@@ -352,6 +352,8 @@ export const PrismarineWorldErrors = defineErrors('prismarine/world', {
     LevelNameTaken: 'A level named {name} is attached or declared in config.json already',
     /** No detached level in `levels.json` has that name or UUID. `/world list` shows them. */
     LevelNotRegistered: 'No detached level is named {name}',
+    /** No level, attached or detached, has that name or UUID. `/world list` shows them all. */
+    LevelNotKnown: 'No level is named {name}',
     /**
      * The level players join first, the one `level-name` names, cannot be deleted. Name another
      * level in `level-name` and restart the server first.
