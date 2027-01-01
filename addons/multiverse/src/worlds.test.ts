@@ -4,33 +4,36 @@ import type { LevelRef } from './worlds.ts';
 import {
     arrivalGameMode,
     configFile,
+    CONFIG_SCHEMA_VERSION,
     DEFAULT_WORLD,
     displayName,
     gameModeToRemember,
+    migrateConfig,
     modify,
     readConfig,
     worldRules
 } from './worlds.ts';
 
-const SKY = '6f1c9d2a-3b4e-4f5a-8b6c-7d8e9f0a1b2c';
-const LOBBY = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+const SKY = 'sky';
+const LOBBY = 'lobby';
 
 describe('the Multiverse config', () => {
     it('leaves out each world and field of the wrong shape and names it, keeping the rest', () => {
         const config = readConfig({
             worlds: {
-                [SKY.toUpperCase()]: { gamemode: 'hardcore', alias: 'Sky', playerLimit: -1, respawnWorld: 'lobby' },
-                sky: {},
+                [SKY]: { gamemode: 'hardcore', alias: 'Sky', playerLimit: -1, respawnWorld: LOBBY },
+                overworld: {},
                 [LOBBY]: 'yes'
             }
         });
 
-        expect([...config.worlds]).toEqual([[SKY, { ...DEFAULT_WORLD, alias: 'Sky' }]]);
+        expect([...config.worlds]).toEqual([
+            [SKY, { ...DEFAULT_WORLD, alias: 'Sky', respawnWorld: LOBBY }],
+            ['overworld', DEFAULT_WORLD]
+        ]);
         expect(config.problems).toEqual([
-            `\`worlds.${SKY.toUpperCase()}.gamemode\` is not one of survival, creative, adventure, spectator`,
-            `\`worlds.${SKY.toUpperCase()}.playerLimit\` is not a whole number, 0 or more`,
-            `\`worlds.${SKY.toUpperCase()}.respawnWorld\` is not a level UUID`,
-            "`worlds.sky` is not a level UUID; /mv info shows a world's",
+            `\`worlds.${SKY}.gamemode\` is not one of survival, creative, adventure, spectator`,
+            `\`worlds.${SKY}.playerLimit\` is not a whole number, 0 or more`,
             `\`worlds.${LOBBY}\` is not an object`
         ]);
     });
@@ -52,6 +55,69 @@ describe('the Multiverse config', () => {
             worlds: { [SKY]: { hidden: true, respawnWorld: LOBBY }, [LOBBY]: {} }
         });
         expect(readConfig(configFile(undefined, worlds)).worlds).toEqual(worlds);
+    });
+});
+
+describe('upgrading an older config to level names', () => {
+    const levelOf = (id: string, name: string): LevelRef => ({ id, name });
+    const levels: readonly LevelRef[] = [
+        levelOf('6f1c9d2a-3b4e-4f5a-8b6c-7d8e9f0a1b2c', SKY),
+        levelOf('0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', LOBBY)
+    ];
+    const nameOf = (uuid: string): string | undefined => levels.find((level) => level.id === uuid)?.name;
+
+    it('keys worlds and respawnWorld by level name, marks the version, and writes nothing back when already current', () => {
+        const before = {
+            worlds: {
+                [levels[0].id]: { gamemode: 'creative', alias: 'Sky' },
+                [levels[1].id]: { hidden: true, respawnWorld: levels[0].id }
+            }
+        };
+        const { value, changed, problems } = migrateConfig(before, nameOf);
+
+        expect(changed).toBe(true);
+        expect(problems).toEqual([]);
+        expect(value).toEqual({
+            schemaVersion: CONFIG_SCHEMA_VERSION,
+            worlds: {
+                [SKY]: { gamemode: 'creative', alias: 'Sky' },
+                [LOBBY]: { hidden: true, respawnWorld: SKY }
+            }
+        });
+        expect(readConfig(value).worlds.get(SKY)).toEqual({
+            ...DEFAULT_WORLD,
+            gamemode: 'creative',
+            alias: 'Sky'
+        });
+
+        // A second run changes nothing.
+        const again = migrateConfig(value, nameOf);
+        expect(again.changed).toBe(false);
+        expect(again.value).toBe(value);
+    });
+
+    it('leaves out a world whose UUID names no level, and names it', () => {
+        const { value, changed, problems } = migrateConfig(
+            { worlds: { '00000000-0000-0000-0000-000000000000': { gamemode: 'creative' } } },
+            nameOf
+        );
+
+        expect(changed).toBe(true);
+        expect([...readConfig(value).worlds]).toEqual([]);
+        expect(problems).toEqual([
+            '`worlds.00000000-0000-0000-0000-000000000000` names no level; its rules are left out'
+        ]);
+    });
+
+    it('leaves a file at the current version alone', () => {
+        const current = {
+            schemaVersion: CONFIG_SCHEMA_VERSION,
+            worlds: { [SKY]: { alias: 'Skylands' } }
+        };
+        const again = migrateConfig(current, nameOf);
+
+        expect(again.changed).toBe(false);
+        expect(again.value).toBe(current);
     });
 });
 
@@ -77,8 +143,8 @@ describe("a player's game mode in a world", () => {
 
 describe('/mv modify', () => {
     const levels: readonly LevelRef[] = [
-        { id: SKY, name: 'sky' },
-        { id: LOBBY, name: 'lobby' }
+        { id: '6f1c9d2a-3b4e-4f5a-8b6c-7d8e9f0a1b2c', name: 'sky' },
+        { id: '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', name: 'lobby' }
     ];
     const levelNamed = (name: string) => levels.find((level) => level.name === name || level.id === name);
     const set = (property: string, value: string) => {
@@ -94,8 +160,8 @@ describe('/mv modify', () => {
         expect(set('alias', 'none')).toEqual(DEFAULT_WORLD);
     });
 
-    it('keeps the respawn world by its UUID, so renaming the level keeps the rule', () => {
-        expect(set('respawnworld', 'lobby')).toEqual({ ...DEFAULT_WORLD, respawnWorld: LOBBY });
+    it('keeps the respawn world by its name, so renaming the level keeps the rule', () => {
+        expect(set('respawnworld', 'lobby')).toEqual({ ...DEFAULT_WORLD, respawnWorld: 'lobby' });
         expect(set('respawnworld', 'nowhere')).toBe('There is no world nowhere. /mv list shows the worlds.');
     });
 
