@@ -1,0 +1,8 @@
+{
+    "description": "Selects, fills, replaces and copies blocks with a wand and //commands, and lends its selections to other addons.",
+    "minServer": "0.30.4",
+    "license": "(MIT OR MPL-2.0)",
+    "title": "WorldEdit",
+    "tags": ["world", "admin"],
+    "authors": ["JSPrismarine"]
+}
