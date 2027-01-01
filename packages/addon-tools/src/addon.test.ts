@@ -45,9 +45,10 @@ describe('readAddon', () => {
         expect((await readAddon(addon)).title).toBe('Hello Header');
     });
 
-    it('reads the listing fields and keeps media out of the pack', async () => {
+    it('reads the listing fields and keeps media and the drawing of the icon out of the pack', async () => {
         const { addon } = await copyHello();
         await listHello(addon);
+        await writeFile(path.join(addon, 'pack_icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
         await editJson(path.join(addon, 'addon.json'), (value) => ({
             ...value,
             deprecated: 'Use greetings instead.',
@@ -261,6 +262,11 @@ describe('readAddon', () => {
         [
             'holds a symbolic link',
             (addon) => symlink(path.join(addon, 'README.md'), path.join(addon, 'LICENSE')),
+            AddonToolsErrors.UnsupportedAddonEntry
+        ],
+        [
+            'links to the drawing of its icon',
+            (addon) => symlink(path.join(addon, 'README.md'), path.join(addon, 'pack_icon.svg')),
             AddonToolsErrors.UnsupportedAddonEntry
         ]
     ];

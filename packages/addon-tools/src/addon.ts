@@ -41,6 +41,12 @@ export const ADDON_MEDIA_DIRECTORY = 'media';
 /** The pack's icon, which Bedrock shows and the marketplace uses as the addon's icon. */
 export const ADDON_ICON_FILE = 'pack_icon.png';
 
+/**
+ * The drawing {@link ADDON_ICON_FILE} was rendered from, kept beside it. The pack leaves it out:
+ * Bedrock reads no SVG, and a server takes a file it does not know for content.
+ */
+export const ADDON_ICON_SOURCE_FILE = 'pack_icon.svg';
+
 /** The file types a screenshot may have. */
 export const ADDON_SCREENSHOT_TYPES: readonly string[] = ['.png', '.jpg', '.jpeg', '.webp'];
 
@@ -109,7 +115,7 @@ export interface Addon extends AddonMetadata {
     readonly title: string;
     /**
      * Every file the pack holds, by its path in the folder with `/` separators, in path order:
-     * every file but those under {@link ADDON_MEDIA_DIRECTORY}, and for a TypeScript addon those
+     * every file but those under {@link ADDON_MEDIA_DIRECTORY} and the {@link ADDON_ICON_SOURCE_FILE}, and for a TypeScript addon those
      * that build its scripts.
      */
     readonly files: ReadonlyMap<string, Uint8Array>;
@@ -146,7 +152,8 @@ const METADATA_KEYS: readonly string[] = [
 ];
 
 /**
- * Reads every file under a folder, skipping names that start with a dot. For a TypeScript addon it
+ * Reads every file under a folder, skipping names that start with a dot and the
+ * {@link ADDON_ICON_SOURCE_FILE}. For a TypeScript addon it
  * also skips the {@link ADDON_SOURCE_ENTRIES} and the source maps, which build the pack's scripts
  * but are not part of the pack.
  * @throws {InvalidAddonError} `UnsupportedAddonEntry` for a link or another special entry.
@@ -157,6 +164,7 @@ const readFiles = async (addon: string, root: string): Promise<Map<string, Uint8
     const walk = async (relative: string): Promise<void> => {
         for (const entry of await readdir(path.join(root, relative), { withFileTypes: true })) {
             if (entry.name.startsWith('.')) continue;
+            if (relative === '' && entry.isFile() && entry.name === ADDON_ICON_SOURCE_FILE) continue;
             if (typescript && relative === '' && ADDON_SOURCE_ENTRIES.includes(entry.name)) continue;
             if (typescript && entry.isFile() && entry.name.endsWith(ADDON_SOURCE_MAP_EXTENSION)) continue;
             const child = relative === '' ? entry.name : `${relative}/${entry.name}`;

@@ -5,12 +5,13 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 
 import { AddonToolsErrors } from '@jsprismarine/errors/addon-tools';
-import { readZip } from '@jsprismarine/packs/zip';
+import { readZip, writeZip } from '@jsprismarine/packs/zip';
 import { afterEach, assert, describe, expect, it } from 'vitest';
 
 import { createAddonIndex, parseAddonIndex } from './addonIndex';
 import { buildAddons, fetchPublishedIndex, readAddons, releaseDownloadUrl } from './build';
 import { copyHello, FIXTURE_ADDONS, listHello, setHelloVersion, temporaryDirectory } from './fixture.test-utils';
+import { sha256Of } from './sha256';
 
 const BASE_URL = releaseDownloadUrl('owner/repo');
 
@@ -308,6 +309,26 @@ describe('buildAddons on a version whose README facts changed after it was publi
         );
         expect(await readFile(path.join(out, 'hello-1.2.3.md'), 'utf8')).toBe(README('`20`'));
         expect(requested).toEqual([`${BASE_URL}/hello-1.2.3.mcpack`, `${BASE_URL}/hello-1.2.3.md`]);
+    });
+
+    it('keeps the published pack of a version that was packed with the drawing of its icon', async () => {
+        const { addons, addon, release, first } = await publish('# Hello\n\nIt greets each player.\n');
+        const drawing = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>');
+        await writeFile(path.join(addon, 'pack_icon.svg'), drawing);
+        const pack = path.join(release, 'hello-1.2.3.mcpack');
+        const bytes = writeZip(new Map([...readZip(new Uint8Array(await readFile(pack))), ['pack_icon.svg', drawing]]));
+        const entry = first.index.addons.find(({ name }) => name === 'hello')!;
+        const published = { ...first.index, addons: [{ ...entry, sha256: sha256Of(bytes) }] };
+
+        const again = await buildAddons({
+            addonsDirectory: addons,
+            outDirectory: await temporaryDirectory(),
+            baseUrl: BASE_URL,
+            published,
+            fetcher: async () => new Response(bytes)
+        });
+        expect(again.added).toEqual([]);
+        expect(again.index.addons[0]?.sha256).toBe(sha256Of(bytes));
     });
 
     it('refuses a README whose text outside the facts changed', async () => {
