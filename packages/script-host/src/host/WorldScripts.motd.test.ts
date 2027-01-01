@@ -181,7 +181,7 @@ describe.skipIf(!scriptHostAvailable())('the MOTD addon', () => {
             world,
             packs: [providerPack(), pack],
             config: readScriptConfig(undefined),
-            log: { info: () => {}, warn: (line) => warnings.push(line), error: () => {} },
+            log: { info: () => {}, warn: (line) => warnings.push(line), verbose: () => {}, error: () => {} },
             randomSeed: () => 1n,
             members: server,
             addonConfig: store

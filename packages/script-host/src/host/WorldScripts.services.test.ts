@@ -25,6 +25,10 @@ class Log {
         this.lines.push(`warn ${message}`);
     }
 
+    public verbose(message: string): void {
+        this.lines.push(`verbose ${message}`);
+    }
+
     public error(message: string): void {
         this.lines.push(`error ${message}`);
     }

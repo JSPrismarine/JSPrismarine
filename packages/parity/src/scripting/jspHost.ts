@@ -443,7 +443,12 @@ const runLoadedPacks = async (
         randomSeed: () => 0n,
         watchdog: watchdogOf(scenario.properties),
         experiments: scenario.experiments ?? [],
-        log: { info: (line) => lines.push(line), warn: (line) => lines.push(line), error: (line) => lines.push(line) },
+        log: {
+            info: (line) => lines.push(line),
+            warn: (line) => lines.push(line),
+            verbose: (line) => lines.push(line),
+            error: (line) => lines.push(line)
+        },
         onShutdown: () => {
             throw new Error(`Scenario ${scenario.id} asked for a server shutdown`);
         }

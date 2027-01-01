@@ -66,6 +66,7 @@ describe.skipIf(!scriptHostAvailable())('events.setPriority', () => {
             log: {
                 info: () => {},
                 warn: (line) => void printed.push(line.replace('[Scripting] ', '')),
+                verbose: () => {},
                 error: (line) => void printed.push(`error ${line}`)
             },
             randomSeed: () => 1n,

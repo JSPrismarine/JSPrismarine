@@ -176,16 +176,16 @@ To see what your pack needs before it runs into one, read the lines the server l
 loads:
 
 ```text
-[Scripting] [<pack>] uses <n> Script API members, <n> of them implemented (<module> <version>: <n> of <n>)
-[Scripting] [<pack>] not implemented yet: <member>, <member>, ...
+[Scripting] [<pack>] uses <n> Script API members, all of them implemented (<module> <version>: <n> of <n>)
+[Scripting] [<pack>] uses <n> Script API members, <n> of them implemented (<module> <version>: <n> of <n>), missing: <member>, <member>, ...
 ```
 
-The first line counts the members your scripts name, and how many members of each module version
-have behavior. The second lists the members your scripts name that don't, and is left out when
-there are none. The scan reads the script text, so a member reached in a way the text doesn't
-show, such as through a computed property name, isn't counted. A name counts only when it is a
-member of a class your scripts can reach from what they import, so `server.levels` on another
-API isn't taken for a Script API class's `levels`.
+The first line is logged at `verbose` when every member the pack names has behavior. The second is
+logged at `warn` when some are not, and lists the members your scripts name that don't. The scan
+reads the script text, so a member reached in a way the text doesn't show, such as through a
+computed property name, isn't counted. A name counts only when it is a member of a class your
+scripts can reach from what they import, so `server.levels` on another API isn't taken for a Script
+API class's `levels`.
 
 Where JSPrismarine's behavior differs from BDS's, the `scripting` rows of the
 [parity dashboard](https://jsprismarine.dev/parity) say so. Each scenario there runs one pack on

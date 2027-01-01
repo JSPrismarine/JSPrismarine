@@ -136,6 +136,7 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's jobs, feedback, effects,
             log: {
                 info: () => {},
                 warn: (line: string) => lines.push(line.replace(/^\[Scripting\] /, '')),
+                verbose: () => {},
                 error: (line: string) => lines.push(`error ${line.replace(/^\[Scripting\] \[feedback\] /, '')}`)
             },
             randomSeed: () => 1n

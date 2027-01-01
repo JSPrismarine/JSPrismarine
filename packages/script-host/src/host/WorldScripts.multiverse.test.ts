@@ -70,7 +70,12 @@ describe.skipIf(!scriptHostAvailable())('the Multiverse addon', () => {
             world,
             packs: [pack],
             config: readScriptConfig(undefined),
-            log: { info: () => {}, warn: (line) => warnings.push(line), error: (line) => warnings.push(line) },
+            log: {
+                info: () => {},
+                warn: (line) => warnings.push(line),
+                verbose: () => {},
+                error: (line) => warnings.push(line)
+            },
             randomSeed: () => 1n,
             ...(bds ? {} : { members, addonConfig: store })
         });

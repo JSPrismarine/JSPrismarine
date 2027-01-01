@@ -76,6 +76,7 @@ describe.skipIf(!scriptHostAvailable())('WorldScripts GameTests', () => {
         const log = {
             info: (line: string) => lines.push(line),
             warn: (line: string) => lines.push(line.replace('[Scripting] ', '')),
+            verbose: () => {},
             error: (line: string) => lines.push(line)
         };
         const scripts = new WorldScripts({

@@ -34,7 +34,12 @@ export interface ScriptDebuggerHost {
     readonly PortDebuggerChannel: typeof PortDebuggerChannel;
     readonly DebuggerThread: typeof DebuggerThread;
     /** `LogLevel` of the extension's protocol. */
-    readonly LogLevel: { readonly log: number; readonly warn: number; readonly error: number };
+    readonly LogLevel: {
+        readonly verbose: number;
+        readonly log: number;
+        readonly warn: number;
+        readonly error: number;
+    };
     /** The port the extension and BDS use when none is given. */
     readonly DEFAULT_DEBUGGER_PORT: number;
     /** Reads a file of a pack, by its path relative to the pack; undefined outside it or when missing. */
@@ -344,13 +349,19 @@ export class ScriptDebugger {
     }
 
     /** Shows a line of the scripts' content log in the extension's debug console. */
-    public print(message: string, level: 'info' | 'warn' | 'error'): void {
+    public print(message: string, level: 'info' | 'warn' | 'verbose' | 'error'): void {
         const connection = this.connection;
         if (connection?.state !== 'attached') return;
         const { LogLevel } = this.options.host;
         connection.session.print(
             message,
-            level === 'error' ? LogLevel.error : level === 'warn' ? LogLevel.warn : LogLevel.log
+            level === 'error'
+                ? LogLevel.error
+                : level === 'warn'
+                  ? LogLevel.warn
+                  : level === 'verbose'
+                    ? LogLevel.verbose
+                    : LogLevel.log
         );
     }
 

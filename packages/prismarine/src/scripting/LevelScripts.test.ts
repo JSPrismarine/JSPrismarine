@@ -64,6 +64,7 @@ const options = (packDirectories: string[], lines: string[], onShutdown = () => 
     log: {
         info: (message) => lines.push(`info ${message}`),
         warn: (message) => lines.push(`warn ${message}`),
+        verbose: (message) => lines.push(`verbose ${message}`),
         error: (message) => lines.push(`error ${message}`)
     },
     onShutdown
