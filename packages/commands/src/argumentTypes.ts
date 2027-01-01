@@ -67,20 +67,21 @@ export const describesBedrock = (type: unknown): type is BedrockDescribedType<un
     'describeBedrock' in type &&
     typeof type.describeBedrock === 'function';
 
-/**
- * The suggestions of an argument that takes one of a fixed list of values: each value the typed
- * prefix starts, as a client that completes the argument is offered them.
- */
-const suggestValues =
-    (values: readonly string[]): NonNullable<ArgumentType<unknown>['listSuggestions']> =>
-    <S>(context: CommandContext<S>, builder: SuggestionsBuilder) =>
-        suggestFromData<S>(values).getSuggestions(context, builder);
-
 // The annotation is on the constant, not just the arrow, so TypeScript treats
 // a call as unreachable-after and narrows the value that preceded it.
 const fail: (reader: StringReader, message: string) => never = (reader, message) => {
     throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherParseException().createWithContext(reader, message);
 };
+
+/**
+ * A suggestion provider that offers each value whose spelling starts with the typed prefix,
+ * case-insensitively and without duplicates. Used by every fixed-value argument, so Java
+ * clients complete enums and script commands' `Enum` arguments by asking the server.
+ */
+export const suggestValues =
+    (values: readonly string[]): NonNullable<ArgumentType<unknown>['listSuggestions']> =>
+    <S>(context: CommandContext<S>, builder: SuggestionsBuilder) =>
+        suggestFromData<S>(values).getSuggestions(context, builder);
 
 const basic = <T>(
     type: BedrockParameterTypeName,

@@ -16,7 +16,8 @@ import {
     integerArgument,
     positionArgument,
     resourceArgument,
-    stringArgument
+    stringArgument,
+    suggestValues
 } from '@jsprismarine/commands/argumentTypes';
 import type { Context } from '@jsprismarine/commands/commands/support';
 import { arg, command, lit, resolvePosition, select, source, value } from '@jsprismarine/commands/commands/support';
@@ -127,6 +128,9 @@ const parameterKind = (
             // BDS took a word the enum does not list, so only the client's completion is bound to it.
             const type: BedrockDescribedType<string> = {
                 parse: stringArgument().parse,
+                // A Java client completes the argument by asking the server, which answers with
+                // these values, just as `enumArgument` does for built-in commands.
+                listSuggestions: suggestValues(values),
                 describeBedrock: () => ({ kind: 'enum', name: enumName, values })
             };
             return plain(type);
