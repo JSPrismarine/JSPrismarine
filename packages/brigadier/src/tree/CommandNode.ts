@@ -11,6 +11,8 @@ import type SuggestionsBuilder from '../suggestion/SuggestionsBuilder';
 import isEqual from '../util/isEqual';
 import { BrigadierErrors } from '@jsprismarine/errors/brigadier';
 
+const allowAnySource = (): boolean => true;
+
 /** One node of a command tree: a literal, an argument or the root, with its children. */
 abstract class CommandNode<S> {
     private children: Map<string, CommandNode<S>> = new Map();
@@ -40,7 +42,7 @@ abstract class CommandNode<S> {
         forks: boolean
     ) {
         this.command = command;
-        this.requirement = requirement || (() => true);
+        this.requirement = requirement ?? allowAnySource;
         this.redirect = redirect;
         this.modifier = modifier;
         this.forks = forks;
@@ -81,7 +83,10 @@ abstract class CommandNode<S> {
         return this.requirement(source);
     }
 
-    /** Adds a child, merging it into an existing child of the same name. Throws for a root node. */
+    /**
+     * Adds a child, merging it into an existing child of the same name.
+     * Throws for a root node or if a merge would discard an explicit requirement.
+     */
     public addChild(node: CommandNode<S>) {
         if (node.getNodeType() === 'root') {
             throw new BrigadierErrors.RootNodeAsChild();
@@ -89,7 +94,10 @@ abstract class CommandNode<S> {
 
         let child = this.children.get(node.getName());
         if (child != null) {
-            //  We've found something to merge onto
+            if (node.requirement !== allowAnySource && node.requirement !== child.requirement) {
+                throw new BrigadierErrors.ConflictingCommandRequirements({ name: node.getName() });
+            }
+
             if (node.getCommand() != null) {
                 child.command = node.getCommand();
             }

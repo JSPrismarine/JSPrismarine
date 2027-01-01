@@ -98,6 +98,40 @@ class RootNodeAsChild extends JSPrismarineError {
     }
 }
 
+/**
+ * Merging command nodes would discard an explicit permission requirement. Reuse the same
+ * predicate for both registrations, or register the commands under different names.
+ */
+class ConflictingCommandRequirements extends JSPrismarineError {
+    public static get code(): 'BRIGADIER_CONFLICTING_COMMAND_REQUIREMENTS' {
+        return 'BRIGADIER_CONFLICTING_COMMAND_REQUIREMENTS';
+    }
+    public static get domain(): 'brigadier' {
+        return 'brigadier';
+    }
+    public static get template(): "Cannot merge command node '{name}' with a different requirement" {
+        return "Cannot merge command node '{name}' with a different requirement";
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/brigadier#brigadier-conflicting-command-requirements' {
+        return 'https://jsprismarine.dev/errors/brigadier#brigadier-conflicting-command-requirements';
+    }
+
+    public override readonly code = 'BRIGADIER_CONFLICTING_COMMAND_REQUIREMENTS';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/brigadier#brigadier-conflicting-command-requirements';
+    readonly #params: { readonly name: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly name: unknown }, options?: ErrorOptions) {
+        super(`Cannot merge command node '${String(params?.name)}' with a different requirement`, options);
+        this.#params = params ?? { name: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
 /** Code asked the root node for a builder; only literal and argument nodes have one. */
 class CannotConvertRootIntoBuilder extends JSPrismarineError {
     public static get code(): 'BRIGADIER_CANNOT_CONVERT_ROOT_INTO_BUILDER' {
@@ -229,6 +263,7 @@ export const BrigadierErrors = Object.freeze({
     CannotFindNodeBeforeCursor,
     CannotAddChildrenToRedirectedNode,
     RootNodeAsChild,
+    ConflictingCommandRequirements,
     CannotConvertRootIntoBuilder,
     CannotForwardNodeWithChildren,
     UnknownArgument,
