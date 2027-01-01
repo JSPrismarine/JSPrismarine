@@ -16,6 +16,7 @@ import { loadLibrary, scriptHostAvailable, TEST_SERVER } from '../testing/librar
 import { ManualServer, ManualServerList } from '../testing/manualServer.test-utils';
 import { MemoryConfigStore } from '../testing/memoryConfigStore.test-utils';
 import { MemoryWorld } from '../testing/memoryWorld.test-utils';
+import type { ScriptLevelInfo, ScriptLevelMembers } from './jsprismarineMembers';
 import type { ScriptPack } from './pack';
 import { readScriptConfig } from './pack';
 import type { ScriptCommandArgument, ScriptCommandOutcome } from './world';
@@ -23,19 +24,21 @@ import { WorldScripts } from './WorldScripts';
 
 const MOTD = await addonDirectory('motd');
 
-/** A template tree, as the tests build them. */
-interface Tree {
-    readonly rawtext: readonly unknown[];
-}
-
 /** The functions `motd.js` exports, typed as the tests call them. */
 interface MotdModule {
     readonly DEFAULT_INTERVAL: number;
     readonly DEFAULT_FRAME_INTERVAL: number;
     readonly ACTIONS: readonly string[];
     readConfig(value: unknown): Record<string, unknown> & { problems: string[] };
-    withMotd(raw: unknown, motd: unknown): unknown;
-    lineTemplate(line: unknown, frameInterval: number, parse: (shorthand: string) => Tree): unknown;
+    withChanges(raw: unknown, changes: Record<string, unknown>): unknown;
+    readonly FramePicker: new (random?: () => number) => {
+        pick(
+            count: number,
+            tick: number,
+            frameInterval: number,
+            order: string
+        ): { index: number; nextChangeTick?: number };
+    };
     countOf(text: string): number | undefined;
     lineOf(text: string): string;
 }
@@ -44,13 +47,16 @@ interface MotdModule {
 const motd: MotdModule = await import(pathToFileURL(join(MOTD, 'scripts', 'motd.js')).href);
 
 describe('the MOTD module', () => {
-    const { readConfig, withMotd, lineTemplate, countOf, lineOf, DEFAULT_INTERVAL, DEFAULT_FRAME_INTERVAL } = motd;
+    const { readConfig, withChanges, FramePicker, countOf, lineOf, DEFAULT_INTERVAL, DEFAULT_FRAME_INTERVAL } = motd;
 
     it('reads an absent or empty file as the defaults, changing nothing', () => {
         for (const value of [undefined, {}]) {
             expect(readConfig(value)).toEqual({
+                enabled: true,
                 interval: DEFAULT_INTERVAL,
                 frameInterval: DEFAULT_FRAME_INTERVAL,
+                rotation: 'interval',
+                order: 'in-order',
                 motd: undefined,
                 levelName: undefined,
                 onlinePlayers: undefined,
@@ -66,62 +72,102 @@ describe('the MOTD module', () => {
             readConfig({
                 interval: 10,
                 frameInterval: 40,
+                enabled: false,
+                rotation: 'refresh',
+                order: 'random',
                 motd: ['&aOne', tree],
                 levelName: 'Hub',
                 onlinePlayers: '{server:online}',
-                maxPlayers: 100
+                maxPlayers: -5
             })
         ).toMatchObject({
             interval: 10,
             frameInterval: 40,
+            enabled: false,
+            rotation: 'refresh',
+            order: 'random',
             motd: ['&aOne', tree],
             levelName: 'Hub',
             onlinePlayers: '{server:online}',
-            maxPlayers: 100,
+            maxPlayers: -5,
             problems: []
         });
     });
 
     it('leaves out each field of the wrong shape and names it, keeping the rest', () => {
-        const config = readConfig({ interval: 0, motd: [], levelName: 7, onlinePlayers: -1, maxPlayers: 1.5 });
+        const config = readConfig({
+            enabled: 'yes',
+            interval: 0,
+            rotation: 'hourly',
+            order: 'backwards',
+            motd: [],
+            levelName: 7,
+            onlinePlayers: -2_147_483_649,
+            maxPlayers: 1.5
+        });
 
-        expect(config).toMatchObject({ interval: DEFAULT_INTERVAL, motd: undefined, maxPlayers: undefined });
+        expect(config).toMatchObject({
+            enabled: true,
+            interval: DEFAULT_INTERVAL,
+            rotation: 'interval',
+            order: 'in-order',
+            motd: undefined,
+            maxPlayers: undefined
+        });
         expect(config.problems).toEqual([
+            '`enabled` is not true or false',
             '`interval` is not a whole number of ticks, 1 or more',
+            '`rotation` is not one of interval, refresh',
+            '`order` is not one of in-order, random',
             '`motd` is not a template or a list of templates',
             '`levelName` is not a template or a list of templates',
-            '`onlinePlayers` is not a whole number from 0 to 2147483647 or a template',
-            '`maxPlayers` is not a whole number from 0 to 2147483647 or a template'
+            '`onlinePlayers` is not a whole number from -2147483648 to 2147483647 or a template',
+            '`maxPlayers` is not a whole number from -2147483648 to 2147483647 or a template'
         ]);
         expect(readConfig([]).problems).toEqual(['the file is not a JSON object']);
     });
 
-    it('makes a list of frames one animation, parsing the shorthand ones, and leaves a template as it is', () => {
-        const parse = (shorthand: string): Tree => ({ rawtext: [{ text: shorthand.toUpperCase() }] });
-        const tree = { rawtext: [{ text: 'two' }] };
+    it('gives each frame its turn in order, and never changes a list of one', () => {
+        const picker = new FramePicker();
 
-        expect(lineTemplate(['one', tree], 30, parse)).toEqual({
-            rawtext: [{ animate: { interval: 30, frames: [[{ text: 'ONE' }], [{ text: 'two' }]] } }]
-        });
-        expect(lineTemplate('one', 30, parse)).toBe('one');
-        expect(lineTemplate(tree, 30, parse)).toBe(tree);
+        expect([0, 9, 10, 20, 30].map((tick) => picker.pick(3, tick, 10, 'in-order'))).toEqual([
+            { index: 0, nextChangeTick: 10 },
+            { index: 0, nextChangeTick: 10 },
+            { index: 1, nextChangeTick: 20 },
+            { index: 2, nextChangeTick: 30 },
+            { index: 0, nextChangeTick: 40 }
+        ]);
+        expect(picker.pick(1, 50, 10, 'random')).toEqual({ index: 0, nextChangeTick: undefined });
+    });
+
+    it('keeps a random frame for its whole turn, and never gives it the next one', () => {
+        const rolls = [0.5, 0.5, 0, 0.99];
+        const picker = new FramePicker(() => rolls.shift() ?? 0);
+
+        // Of the frames 0, 1 and 2: the roll picks 1, then among 0 and 2, then 0 and 1, then 1 and 2.
+        expect([0, 5, 10, 20, 30].map((tick) => picker.pick(3, tick, 10, 'random').index)).toEqual([1, 1, 2, 0, 2]);
+        // A list that got shorter since picks among what is left.
+        expect(picker.pick(2, 31, 10, 'random').index).toBe(0);
     });
 
     it('reads a rendered count, refusing what is not a whole number in range', () => {
-        expect([countOf('12'), countOf(' 7 '), countOf('0')]).toEqual([12, 7, 0]);
-        expect([countOf('{server:online}'), countOf('-1'), countOf('1.5'), countOf(''), countOf('2147483648')]).toEqual(
-            [undefined, undefined, undefined, undefined, undefined]
-        );
+        expect([countOf('12'), countOf(' 7 '), countOf('0'), countOf('-1')]).toEqual([12, 7, 0, -1]);
+        expect([
+            countOf('{server:online}'),
+            countOf('--1'),
+            countOf('1.5'),
+            countOf(''),
+            countOf('2147483648')
+        ]).toEqual([undefined, undefined, undefined, undefined, undefined]);
     });
 
-    it('writes the MOTD into the file, keeping what else the owner put in it, and takes it out', () => {
-        expect(withMotd({ interval: 5, motd: 'old', note: 'mine' }, '&anew')).toEqual({
+    it('writes a change into the file, keeping what else the owner put in it', () => {
+        expect(withChanges({ interval: 5, motd: 'old', note: 'mine' }, { motd: '&anew' })).toEqual({
             interval: 5,
             note: 'mine',
             motd: '&anew'
         });
-        expect(withMotd({ motd: 'old', note: 'mine' }, undefined)).toEqual({ note: 'mine' });
-        expect(withMotd(undefined, 'x')).toEqual({ motd: 'x' });
+        expect(withChanges(undefined, { enabled: false })).toEqual({ enabled: false });
     });
 
     it('swaps a semicolon the Bedrock ping cannot carry for a colon', () => {
@@ -156,6 +202,23 @@ const providerPack = (): ScriptPack => {
     return pack;
 };
 
+/** The members of a level, whether or not it is the one players join in. */
+const levelMembers = (entry: boolean): ScriptLevelMembers => {
+    const level: ScriptLevelInfo = { id: 'level', name: 'world', attached: true, entry, players: [] };
+    const unused = () => Promise.reject(new TypeError('The MOTD addon changes no level.'));
+    return {
+        current: () => level,
+        list: () => [level],
+        levelOf: () => level,
+        arrivalOf: () => undefined,
+        transfer: unused,
+        create: unused,
+        attach: unused,
+        detach: unused,
+        delete: unused
+    };
+};
+
 describe.skipIf(!scriptHostAvailable())('the MOTD addon', () => {
     let library: ScriptHostLibrary;
     beforeAll(() => {
@@ -167,11 +230,12 @@ describe.skipIf(!scriptHostAvailable())('the MOTD addon', () => {
     });
 
     /** Starts the addon beside the provider, with the config file holding `configured` when given. */
-    const start = (configured?: unknown, pack = readAddonPack(MOTD)) => {
+    const start = (configured?: unknown, pack = readAddonPack(MOTD), entry = true) => {
         const world = new MemoryWorld();
         const server = new ManualServer();
         const list = new ManualServerList();
         server.serverList = list;
+        server.levels = levelMembers(entry);
         const store = new MemoryConfigStore();
         if (configured !== undefined) store.values.set(pack.directory, configured);
         const warnings: string[] = [];
@@ -208,12 +272,15 @@ describe.skipIf(!scriptHostAvailable())('the MOTD addon', () => {
         expect(world.commandSet?.commands).toEqual([
             {
                 name: 'jsp:motd',
-                description: 'Shows or sets the template the server list renders its MOTD from.',
+                description: 'Shows, sets, enables or disables the MOTD the server list renders from a template.',
                 // CommandPermissionLevel.GameDirectors, which an operator has.
                 permissionLevel: 1,
                 cheatsRequired: false,
                 mandatoryParameters: [{ name: 'jsp:motd_action', type: 'Enum' }],
-                optionalParameters: [{ name: 'template', type: 'String' }]
+                optionalParameters: [
+                    { name: 'value', type: 'String' },
+                    { name: 'text', type: 'String' }
+                ]
             }
         ]);
         expect(world.commandSet?.enums).toEqual([{ name: 'jsp:motd_action', values: [...motd.ACTIONS] }]);
@@ -253,7 +320,28 @@ describe.skipIf(!scriptHostAvailable())('the MOTD addon', () => {
         expect(list.calls).toEqual(['update {"motd":"§aOne"}', 'update {"motd":"§bTwo"}', 'update {"motd":"§aOne"}']);
     });
 
-    it('sets and clears the MOTD with /motd, giving the server its own back', () => {
+    it('gives the server every template of a list to rotate per refresh, once while none changes', () => {
+        const { list, tick } = start({
+            rotation: 'refresh',
+            order: 'random',
+            motd: ['&aOne', '{server:online} online'],
+            levelName: 'Hub'
+        });
+        tick(60);
+
+        expect(list.calls).toEqual([
+            'update {"motd":{"motds":["§aOne","3 online"],"order":"random"},"levelName":"Hub"}'
+        ]);
+    });
+
+    it('shows a negative count, fixed or rendered', () => {
+        const { list, tick } = start({ onlinePlayers: '-{server:online}', maxPlayers: -1 });
+        tick(2);
+
+        expect(list.current()).toMatchObject({ onlinePlayers: -3, maxPlayers: -1 });
+    });
+
+    it('sets the MOTD with /motd set, and keeps it in the config', () => {
         const { list, store, pack, tick, command } = start({ maxPlayers: 10 });
         tick(2);
 
@@ -266,15 +354,70 @@ describe.skipIf(!scriptHostAvailable())('the MOTD addon', () => {
             message:
                 'The server list shows: §e50 slots (JSPrismarine), 2/10 players.\nThe MOTD template is &e{server:max} slots'
         });
-
+        expect(command(['set'])).toEqual({ status: 'failure', message: 'Usage: /motd set <template>' });
         expect(command(['reset'])).toEqual({
+            status: 'failure',
+            message: 'Usage: /motd <show|set|temp|enable|disable> ...'
+        });
+    });
+
+    it("gives the list back to the server with /motd disable, and the config's values again with /motd enable", () => {
+        const { list, store, pack, tick, command } = start({ motd: 'Hi', levelName: 'Hub', maxPlayers: 10 });
+        tick(2);
+
+        expect(command(['disable'])).toMatchObject({ status: 'success' });
+        tick(2);
+        expect(store.values.get(pack.directory)).toEqual({
+            motd: 'Hi',
+            levelName: 'Hub',
+            maxPlayers: 10,
+            enabled: false
+        });
+        expect(list.current()).toEqual(ManualServerList.OWN);
+
+        expect(command(['set', 'Later'])).toEqual({
             status: 'success',
-            message: "MOTD template cleared, so the list shows the server's own MOTD."
+            message: 'MOTD template set. Run /motd enable to show it in the list.'
         });
         tick(2);
-        expect(list.calls.slice(-2)).toEqual(['reset', 'update {"maxPlayers":10}']);
-        expect(list.current()).toEqual({ ...ManualServerList.OWN, maxPlayers: 10 });
-        expect(command(['set'])).toEqual({ status: 'failure', message: 'Usage: /motd set <template>' });
+        expect(list.current()).toEqual(ManualServerList.OWN);
+
+        expect(command(['enable'])).toMatchObject({ status: 'success' });
+        tick(2);
+        expect(list.current()).toMatchObject({ motd: 'Later', levelName: 'Hub', maxPlayers: 10 });
+    });
+
+    it('pins a temporary MOTD over the config, without writing it there, and unpins it', () => {
+        const configured = { enabled: false, motd: 'Hi' };
+        const { list, store, pack, tick, command } = start(configured);
+        tick(2);
+
+        expect(command(['temp', 'set', '&cBack at {server:max}; sorry'])).toMatchObject({ status: 'success' });
+        tick(1);
+        expect(list.calls).toEqual(['pin §cBack at 50: sorry']);
+        expect(store.values.get(pack.directory)).toEqual(configured);
+        expect(command(['show'])?.message).toContain('A temporary MOTD shows over it');
+
+        expect(command(['temp', 'clear'])).toMatchObject({ status: 'success' });
+        tick(1);
+        expect(list.calls.at(-1)).toBe('unpin');
+        expect(command(['temp', 'clear'])).toEqual({ status: 'failure', message: 'No temporary MOTD is set.' });
+        for (const args of [['temp'], ['temp', 'set'], ['temp', 'pause']]) {
+            expect(command(args)).toEqual({
+                status: 'failure',
+                message: 'Usage: /motd temp set <text>, or /motd temp clear'
+            });
+        }
+    });
+
+    it('leaves the list to the copy in the entry level, and still pins a temporary MOTD from another', () => {
+        const { list, tick, command } = start({ motd: ['One', 'Two'], frameInterval: 5 }, readAddonPack(MOTD), false);
+        tick(20);
+        expect(list.calls).toEqual([]);
+
+        command(['temp', 'set', 'Down']);
+        tick(1);
+        expect(list.calls).toEqual(['pin Down']);
     });
 
     it('keeps the real count and says so once when a count template renders no number', () => {
@@ -309,7 +452,7 @@ describe.skipIf(!scriptHostAvailable())('the MOTD addon', () => {
 
         expect(command(['show'])).toEqual({
             status: 'failure',
-            message: 'The MOTD addon needs JSPrismarine 0.27.0 or newer, and this server is not one.'
+            message: 'The MOTD addon needs JSPrismarine 0.30.4 or newer, and this server is not one.'
         });
         expect(list.calls).toEqual([]);
     });

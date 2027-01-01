@@ -50,7 +50,11 @@ import { HUB_SERVICE, HUB_SERVICE_VERSION } from '../../addons/hub/src/services.
 import { DEFAULT_INTERVAL, EVENTS as TAB_LIST_EVENTS } from '../../addons/tab-list/src/templates.ts';
 import {
     DEFAULT_FRAME_INTERVAL as MOTD_FRAME_INTERVAL,
-    DEFAULT_INTERVAL as MOTD_INTERVAL
+    DEFAULT_INTERVAL as MOTD_INTERVAL,
+    DEFAULT_ORDER as MOTD_ORDER,
+    DEFAULT_ROTATION as MOTD_ROTATION,
+    ORDERS as MOTD_ORDERS,
+    ROTATIONS as MOTD_ROTATIONS
 } from '../../addons/motd/src/motd.ts';
 import { MSPT_LEVELS, PING_LEVELS, TICK_BUDGET_MS, TPS_LEVELS } from '../../addons/tps-bar/src/bar.ts';
 import { DEFAULT_SHOW_TPS_BAR } from '../../addons/tps-bar/src/config.ts';
@@ -1840,11 +1844,15 @@ function tabListFacts() {
     };
 }
 
-/** The MOTD addon's default intervals, read from the module that decides them. */
+/** The MOTD addon's defaults and the rotations and orders it takes, read from the module that decides them. */
 function motdFacts() {
     return {
         'addons.motd.interval': String(MOTD_INTERVAL),
-        'addons.motd.frameInterval': String(MOTD_FRAME_INTERVAL)
+        'addons.motd.frameInterval': String(MOTD_FRAME_INTERVAL),
+        'addons.motd.rotations': MOTD_ROTATIONS.map(inlineCode).join(' or '),
+        'addons.motd.rotation': inlineCode(MOTD_ROTATION),
+        'addons.motd.orders': MOTD_ORDERS.map(inlineCode).join(' or '),
+        'addons.motd.order': inlineCode(MOTD_ORDER)
     };
 }
 
