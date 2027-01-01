@@ -328,8 +328,7 @@ name again.
 ## Change what the server list shows
 
 `serverList` changes what a server list shows of the server: the MOTD, the second name and the
-two player counts. The change shows the same way however a client asks, in Bedrock's server list
-and LAN view, through the query protocol and on Java Edition's multiplayer screen. This one puts
+two player counts. The change shows however a client asks, in Bedrock's server list and LAN view, through the query protocol and on Java Edition's multiplayer screen. This one puts
 the day in the MOTD, once a second:
 
 ```js
@@ -349,6 +348,9 @@ pack made back. The changes also go when the pack's scripts stop, on `/reload` o
 Where two packs change one property, the one that changed it last shows, and a reset shows the
 other pack's change again. A MOTD or second name with a `;` throws a `TypeError`, since the
 Bedrock ping separates its fields with it, and so does a count that is not a whole number.
+
+Color codes show on Java Edition and through the query protocol. The server takes them out for
+Bedrock clients, whose server list shows a code as text.
 
 `maxPlayers` changes only what the list shows: the server still turns a player away at
 `max-players`. [The MOTD addon](../../addons/motd/README.md) renders the MOTD from

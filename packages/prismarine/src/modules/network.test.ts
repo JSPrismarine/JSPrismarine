@@ -702,7 +702,8 @@ describe('modules/network', () => {
             const port = networking.getServerName()!.getPort();
 
             expect(pongFields(await pingOnce('127.0.0.1', port)).slice(1, 6)).toStrictEqual([
-                '§bLobby',
+                // Bedrock's server list shows a color code as text, so the pong carries none.
+                'Lobby',
                 String(about().protocolVersion),
                 about().minecraftVersion,
                 '42',

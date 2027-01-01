@@ -59,6 +59,7 @@ import { softwareLabel } from '../version';
 import type Server from '../Server';
 import { withCwd } from '../utils/cwd';
 import { errorMessage } from '../utils/errorMessage';
+import { stripServerListCodes } from '../utils/minecraftFormatting';
 import { networkToken } from './tokens';
 import { PrismarineServerErrors } from '@jsprismarine/errors/prismarine/server';
 import { gameRuleValue } from '../content/world/gameRules';
@@ -223,11 +224,12 @@ export class ServerNetworking implements Networking {
         this.serverName.ownPlayerCount();
 
         const serverName = this.serverName;
-        // The pong shows what every other transport shows, in one update per change.
+        // The pong shows what every other transport shows, in one update per change. Only Bedrock
+        // clients read it, and their server list shows formatting codes as text, so they come out.
         const mirror = (status: ServerStatusSnapshot): void =>
             serverName.update({
-                motd: status.motd,
-                name: status.levelName,
+                motd: stripServerListCodes(status.motd),
+                name: stripServerListCodes(status.levelName),
                 onlinePlayers: status.onlinePlayers,
                 maxPlayers: status.maxPlayers
             });
