@@ -128,8 +128,8 @@ const IS_FIRE = 'minecraft:is_fire';
 /** The causes that stand for {@link IS_FIRE} when a blow names no damage type. */
 const FIRE_CAUSES: ReadonlySet<string> = new Set(['fire', 'fire_tick', 'lava']);
 
-/** The game rules that spare a player one kind of blow when off. */
-export type PlayerDamageRule = 'drowningDamage' | 'fallDamage' | 'fireDamage' | 'freezeDamage';
+/** The game rules that spare a player some blows when off: one kind of damage, or every blow by a player. */
+export type PlayerDamageRule = 'drowningDamage' | 'fallDamage' | 'fireDamage' | 'freezeDamage' | 'pvp';
 
 /**
  * Each rule and the damage type tag whose blows it covers, with the causes that stand for that
@@ -310,11 +310,15 @@ export const damageGuards = (reads: DamageStageReads, sensing: DamageSensingSlot
     },
     {
         // Java's `Player.isInvulnerableTo` spares a player the drowning, falling, burning and
-        // freezing blows whose rule is off. A mob takes them whatever the rules say.
+        // freezing blows whose rule is off, and `ServerPlayer.hurtServer` the blows a player is
+        // answerable for with `pvp` off, a projectile's and their own included. A mob takes them
+        // whatever the rules say.
         name: 'player_damage_rules',
         stage: 'game_rule',
         check: (intent) => {
             if (reads.target(intent.target)?.identifier !== 'minecraft:player') return PASS;
+            const attacker = intent.attacker === undefined ? undefined : reads.storeEntity(intent.attacker);
+            if (attacker?.identifier === 'minecraft:player' && !reads.gameRule('pvp')) return VETO;
             const tags = intent.source.tags;
             const off = PLAYER_DAMAGE_RULES.some(
                 ({ rule, tag, causes }) =>

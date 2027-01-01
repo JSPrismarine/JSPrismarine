@@ -90,6 +90,9 @@ export const MAX_ENTITY_CRAMMING = idOf('maxEntityCramming');
 /** `minecraft:freeze_damage`: whether powder snow's cold hurts players. */
 export const FREEZE_DAMAGE = idOf('freezeDamage');
 
+/** `minecraft:pvp`: whether a player can hurt another. */
+export const PVP = idOf('pvp');
+
 /** `minecraft:water_source_conversion`: whether adjacent water sources create another source. */
 export const WATER_SOURCE_CONVERSION = idOf('waterSourceConversion');
 

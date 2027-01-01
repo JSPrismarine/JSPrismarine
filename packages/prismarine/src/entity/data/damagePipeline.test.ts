@@ -94,6 +94,24 @@ describe('the damage pipeline', () => {
             expect(entries.map((entry) => entry.kind)).toEqual(['occurrence']);
         });
 
+        it('turns aside what a player does to a player with pvp off, by projectile too, and nothing else', () => {
+            const { runtime } = entityFixture(new TestEntityWorld({ gameRules: { pvp: false } }));
+            const spawn = (type: string) => {
+                const entity = runtime.spawn(type, GROUND);
+                if (entity === undefined) throw new Error(`the fixture declares no ${type}`);
+                return entity;
+            };
+            const victim = spawn('minecraft:player');
+            const shooter = spawn('minecraft:player');
+            const cow = spawn('minecraft:cow');
+            const shot = (target: number, attacker: number) =>
+                runtime.damage(blow(target, 1, { attacker, cause: 'projectile', source: { route: 'projectile' } }));
+
+            expect(shot(victim.id, shooter.id)).toMatchObject({ committed: false, rejectedBy: 'player_damage_rules' });
+            expect(shot(victim.id, cow.id).committed).toBe(true);
+            expect(shot(cow.id, shooter.id).committed).toBe(true);
+        });
+
         it("leaves a mob to burn with fireDamage off, which Java's rule spares only players", () => {
             const { runtime } = entityFixture(new TestEntityWorld({ gameRules: { fireDamage: false } }));
             const cow = runtime.spawn('minecraft:cow', GROUND);

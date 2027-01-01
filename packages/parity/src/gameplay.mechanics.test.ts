@@ -1470,6 +1470,46 @@ const shieldScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const pvpScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'pvp-rule-stops-projectiles',
+    java: 'With the pvp game rule off a player takes nothing from a blow another player is answerable for, an arrow they shot included, and everything from a mob.',
+    reference: 'Java ServerPlayer.hurtServer and ServerPlayer.canHarmPlayer',
+    subjects: () => [subject('game_rule', 'minecraft:pvp')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['effect'],
+    run: () => {
+        const { runtime, world } = realStack();
+        const at = { x: 74_000.5, y: 64, z: 74_000.5 };
+        const victim = runtime.spawn('minecraft:player', at);
+        const shooter = runtime.spawn('minecraft:player', at);
+        const skeleton = runtime.spawn('minecraft:skeleton', at);
+        if (victim === undefined || shooter === undefined || skeleton === undefined)
+            return 'the server spawned no body';
+        try {
+            const taken = (attacker: number, pvp: boolean) => {
+                world.gameRules.set('pvp', pvp);
+                victim.instance.attributes.set('health', 20);
+                runtime.damage({
+                    target: victim.id,
+                    attacker,
+                    cause: 'projectile',
+                    amount: 4,
+                    source: { route: 'projectile' }
+                });
+                return 20 - (victim.instance.attributes.get('health')?.current ?? 20);
+            };
+            if (taken(shooter.id, true) === 0) return 'an arrow of a player hurts nobody with pvp on';
+            const spared = taken(shooter.id, false);
+            if (spared !== 0) return `an arrow of a player takes ${spared} with pvp off, Java nothing`;
+            return taken(skeleton.id, false) > 0 ? undefined : 'pvp off spares a player the arrow of a skeleton too';
+        } finally {
+            world.gameRules.delete('pvp');
+            for (const body of [victim, shooter, skeleton])
+                if (body.removed === undefined) runtime.remove(body.id, 'parity pvp scenario complete');
+        }
+    }
+};
+
 const craftRemainderScenario: BehaviorScenario<GameplaySubject> = {
     name: 'craft-leaves-remainders',
     java: 'A cake crafted from three milk buckets leaves the three buckets in the grid.',
@@ -3093,6 +3133,7 @@ describeFamily(
                 scenarioGroup([mobGriefingScenario]),
                 scenarioGroup([randomTickScenario]),
                 scenarioGroup([shieldScenario]),
+                scenarioGroup([pvpScenario]),
                 scenarioGroup([enchantingScenario]),
                 scenarioGroup([stationScenario]),
                 scenarioGroup([craftRemainderScenario]),
