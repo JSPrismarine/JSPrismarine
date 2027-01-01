@@ -2740,6 +2740,42 @@ class RaknetIpv6PortNotBound extends JSPrismarineError {
     }
 }
 
+/**
+ * A pack gave `serverList.update` of `@jsprismarine/server` an icon no client would show. The
+ * script sees a `TypeError`. Pass a 64 by 64 PNG, or the picture's RGBA bytes.
+ */
+class ServerIconInvalid extends JSPrismarineTypeError {
+    public static get code(): 'PRISMARINE_SERVER_ICON_INVALID' {
+        return 'PRISMARINE_SERVER_ICON_INVALID';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'server' {
+        return 'server';
+    }
+    public static get template(): 'The server icon cannot be used: {problem}' {
+        return 'The server icon cannot be used: {problem}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/server#prismarine-server-icon-invalid' {
+        return 'https://jsprismarine.dev/errors/prismarine/server#prismarine-server-icon-invalid';
+    }
+
+    public override readonly code = 'PRISMARINE_SERVER_ICON_INVALID';
+    public override readonly docs = 'https://jsprismarine.dev/errors/prismarine/server#prismarine-server-icon-invalid';
+    readonly #params: { readonly problem: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly problem: unknown }, options?: ErrorOptions) {
+        super(`The server icon cannot be used: ${String(params?.problem)}`, options);
+        this.#params = params ?? { problem: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
 /** One or more network listeners could not start. The message joins each listener's own reason with `; `, and the first failure is the cause. */
 class ListenersFailedToStart extends JSPrismarineError {
     public static get code(): 'PRISMARINE_LISTENERS_FAILED_TO_START' {
@@ -2921,6 +2957,7 @@ export const PrismarineServerErrors = Object.freeze({
     JavaPortNotBound,
     JavaPortEnvInvalid,
     RaknetIpv6PortNotBound,
+    ServerIconInvalid,
     ListenersFailedToStart,
     InvalidDefaultGamemode,
     ContentSettingsReadBeforeBuild

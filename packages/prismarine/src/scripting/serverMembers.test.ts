@@ -267,6 +267,13 @@ describe('scriptServerMembers', () => {
         });
         expect(status.current()).toMatchObject({ motd: '§aLobby', onlinePlayers: 64, maxPlayers: 100 });
 
+        // An icon is a PNG or drawn pixels; one that is neither is refused and changes nothing.
+        serverList.update(ranks, { icon: { pixels: new Uint8Array(64 * 64 * 4) } });
+        expect(serverList.current().icon).toMatch(/^data:image\/png;base64,/);
+        expect(() => serverList.update(ranks, { icon: { png: Buffer.from('GIF') } })).toThrow('it is not a PNG');
+        serverList.update(ranks, { icon: null });
+        expect(serverList.current().icon).toBeUndefined();
+
         serverList.reset(lobby);
         serverList.reset(ranks);
         expect(serverList.current()).toStrictEqual({

@@ -15,7 +15,7 @@ import type {
     JsprismarineServerListOrder
 } from './jsprismarineServer';
 import type { JSPRISMARINE_SERVER } from './jsprismarineServer';
-import { JSPRISMARINE_TYPES } from './jsprismarineServer';
+import { JSPRISMARINE_TYPES, SERVER_ICON_PIXEL_BYTES } from './jsprismarineServer';
 
 /** The properties the `performance` member of `@jsprismarine/server` declares. */
 export type PerformanceProperties = (typeof JSPRISMARINE_SERVER)['performance']['properties'];
@@ -78,6 +78,8 @@ export interface ScriptServerListStatus {
     readonly maxPlayers: number;
     /** The MOTD pinned over every pack's, while there is one. */
     readonly pinnedMotd?: string;
+    /** The icon as a PNG data URL, absent while there is none. */
+    readonly icon?: string;
 }
 
 /** MOTDs each client gets in turn, one per refresh of its server list. */
@@ -87,9 +89,18 @@ export interface ScriptServerListRotation {
     readonly order: JsprismarineServerListOrder;
 }
 
-/** What a pack changes of the server list: its fields, where the MOTD may also be a rotation. */
+/**
+ * An icon a pack gives the server list: a PNG file's bytes, or 64 by 64 RGBA pixels from the top
+ * left. The embedder checks the PNG's size.
+ */
+export type ScriptServerIcon = { readonly png: Uint8Array } | { readonly pixels: Uint8Array };
+
+/** What a pack changes of the server list: its fields, where the MOTD may also be a rotation, and a `null` icon shows none. */
 export type ScriptServerListChanges = Partial<
-    Omit<ScriptServerListStatus, 'motd' | 'pinnedMotd'> & { readonly motd: string | ScriptServerListRotation }
+    Omit<ScriptServerListStatus, 'motd' | 'pinnedMotd' | 'icon'> & {
+        readonly motd: string | ScriptServerListRotation;
+        readonly icon: ScriptServerIcon | null;
+    }
 >;
 
 /**
@@ -100,7 +111,10 @@ export type ScriptServerListChanges = Partial<
 export interface ScriptServerListMembers {
     /** What the list shows now, with the first MOTD of a rotation. */
     current(): ScriptServerListStatus;
-    /** Layers an owner's changes over the status, merged with its earlier ones. */
+    /**
+     * Layers an owner's changes over the status, merged with its earlier ones.
+     * @throws {TypeError} For an icon that is not a 64 by 64 PNG.
+     */
     update(owner: object, fields: ScriptServerListChanges): void;
     /** Takes every change an owner made back. */
     reset(owner: object): void;
@@ -356,16 +370,37 @@ const serverListRotation = (engine: ScriptEngine, value: ScriptHandle, member: s
     return { motds, order };
 };
 
+/** The start of the only URL an icon may be given as. */
+const PNG_DATA_URL = 'data:image/png;base64,';
+
+/** The icon `serverList.update` options ask for, or undefined when they leave it out. */
+const serverIconOption = (icon: ScriptValue, pixels: ScriptValue, member: string): ScriptServerListChanges['icon'] => {
+    if (icon === undefined || icon === null) return icon;
+    if (typeof pixels === 'string' && pixels.length === SERVER_ICON_PIXEL_BYTES * 2)
+        return { pixels: Buffer.from(pixels, 'hex') };
+    if (typeof icon === 'string' && icon.startsWith(PNG_DATA_URL))
+        return { png: Buffer.from(icon.slice(PNG_DATA_URL.length), 'base64') };
+    throw new ScriptHostErrors.JspModuleArgument({
+        member,
+        expected: `a \`${PNG_DATA_URL}\` URL, a Uint8Array of ${SERVER_ICON_PIXEL_BYTES} bytes or null`,
+        argument: 'icon'
+    });
+};
+
 /**
  * The changes a pack's `serverList.update` options ask for, checked.
+ * @param image - The options' `icon`, which the module read once, and the bytes of one given as a
+ *   `Uint8Array`, in hexadecimal, as the module read them in the pack's context. Those are empty
+ *   for an array of another length.
  * @throws JspModuleArgument for options that are not an object, a name that is not a string or
- *   holds a `;`, a malformed rotation, or a count that is not a whole number from
- *   {@link MIN_COUNT} to {@link MAX_COUNT}.
+ *   holds a `;`, a malformed rotation, a count that is not a whole number from {@link MIN_COUNT}
+ *   to {@link MAX_COUNT}, or an icon of another form.
  */
 export const serverListOptions = (
     engine: ScriptEngine,
     value: ScriptValue,
-    member: string
+    member: string,
+    { icon: givenIcon, pixels }: { readonly icon: ScriptValue; readonly pixels: ScriptValue }
 ): ScriptServerListChanges => {
     if (!(value instanceof ScriptHandle)) {
         throw new ScriptHostErrors.JspModuleArgument({ member, expected: 'an object', argument: 'options' });
@@ -399,11 +434,13 @@ export const serverListOptions = (
     const levelName = checkedName(readProperty(engine, value, 'levelName'), 'levelName');
     const onlinePlayers = count('onlinePlayers');
     const maxPlayers = count('maxPlayers');
+    const icon = serverIconOption(givenIcon, pixels, member);
     return {
         ...(motd === undefined ? {} : { motd }),
         ...(levelName === undefined ? {} : { levelName }),
         ...(onlinePlayers === undefined ? {} : { onlinePlayers }),
-        ...(maxPlayers === undefined ? {} : { maxPlayers })
+        ...(maxPlayers === undefined ? {} : { maxPlayers }),
+        ...(icon === undefined ? {} : { icon })
     };
 };
 
@@ -534,8 +571,8 @@ export class ScriptServerList {
 
     /** Layers a pack's changes over the list. */
     public update(owner: object, fields: ScriptServerListChanges): void {
-        this.owners.add(owner);
         this.members.update(owner, fields);
+        this.owners.add(owner);
     }
 
     /** Shows a MOTD over every pack's in every level, or takes it out when undefined. */

@@ -36,7 +36,12 @@ import { JavaConnections } from './JavaConnections';
 import { javaServedReleases } from './javaServedReleases';
 
 const quiet = { debug: () => {}, info: () => {}, warn: () => {} };
-const status = { getMotd: () => 'A preview server', getOnlinePlayerCount: () => 0, getMaxPlayerCount: () => 20 };
+const status = {
+    getMotd: () => 'A preview server',
+    getOnlinePlayerCount: () => 0,
+    getMaxPlayerCount: () => 20,
+    getIcon: () => undefined
+};
 const NOTCH: JavaProfile = {
     id: '069a79f4-44e9-4726-a5be-fca90e38aaf5',
     name: 'Notch',

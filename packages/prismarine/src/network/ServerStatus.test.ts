@@ -56,6 +56,18 @@ describe('ServerStatus', () => {
         expect(status.current()).toMatchObject({ motd: 'second', maxPlayers: 20 });
     });
 
+    it("shows an owner's icon over the server's, and none when the owner asks for none", () => {
+        const status = new ServerStatus({ ...BASE, icon: 'data:own' });
+        const owner = {};
+
+        status.override(owner, { icon: 'data:event' });
+        expect(status.getIcon()).toBe('data:event');
+        status.override(owner, { icon: undefined });
+        expect(status.getIcon()).toBeUndefined();
+        status.clear(owner);
+        expect(status.getIcon()).toBe('data:own');
+    });
+
     it('keeps an owner over the base it changes while the base moves under it', () => {
         const status = new ServerStatus(BASE);
         const owner = {};

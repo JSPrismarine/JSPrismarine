@@ -325,6 +325,11 @@ export const PrismarineServerErrors = defineErrors('prismarine/server', {
      * machine has IPv6 turned off. Free the port, or change `server-portv6` in `config.json`.
      */
     RaknetIpv6PortNotBound: 'RakNet cannot listen for IPv6 clients on UDP port {port}: {reason}',
+    /**
+     * A pack gave `serverList.update` of `@jsprismarine/server` an icon no client would show. The
+     * script sees a `TypeError`. Pass a 64 by 64 PNG, or the picture's RGBA bytes.
+     */
+    ServerIconInvalid: { message: 'The server icon cannot be used: {problem}', base: TypeError },
     /** One or more network listeners could not start. The message joins each listener's own reason with `; `, and the first failure is the cause. */
     ListenersFailedToStart: '{reasons}',
     /**

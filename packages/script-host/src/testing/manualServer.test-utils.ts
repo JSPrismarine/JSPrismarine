@@ -33,7 +33,7 @@ export class ManualServerList implements ScriptServerListMembers {
         this.calls.push(motd === undefined ? 'unpin' : `pin ${motd}`);
         this.pinned = motd;
     }
-    public update(_owner: object, { motd, ...fields }: ScriptServerListChanges): void {
+    public update(_owner: object, { motd, icon: _icon, ...fields }: ScriptServerListChanges): void {
         this.calls.push(`update ${JSON.stringify({ ...(motd === undefined ? {} : { motd }), ...fields })}`);
         const first = typeof motd === 'object' ? motd.motds[0] : motd;
         this.shown = { ...this.shown, ...fields, ...(first === undefined ? {} : { motd: first }) };

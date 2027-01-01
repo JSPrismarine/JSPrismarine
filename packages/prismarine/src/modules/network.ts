@@ -41,6 +41,7 @@ import type { QueryStatus } from '../network/query/QueryResponder';
 import { QuerySocket } from '../network/query/QuerySocket';
 import { ServerStatus } from '../network/ServerStatus';
 import type { ServerStatusSnapshot } from '../network/ServerStatus';
+import { readServerIcon, SERVER_ICON_FILE } from '../network/serverIcon';
 import { advertiseOnLan } from '../network/nethernet/advertiseOnLan';
 import { NETHERNET_IDENTITY_FILE } from '../network/nethernet/NetherNetDefaults';
 import { netherNetStatusOf } from '../network/nethernet/netherNetStatusOf';
@@ -215,7 +216,8 @@ export class ServerNetworking implements Networking {
         this.status.setBase({
             motd: config.getMotd(),
             maxPlayers: config.getMaxPlayers(),
-            gamemode: config.getGamemode()
+            gamemode: config.getGamemode(),
+            icon: this.readIcon()
         });
         this.serverName = new ServerName(server, { protocolVersion, minecraftVersions: [minecraftVersion] });
         // Players arrive over every transport, so RakNet's sessions are not the count; see countConnection.
@@ -455,6 +457,17 @@ export class ServerNetworking implements Networking {
         return delivered;
     }
 
+    /** The icon file's data URL, or undefined without one, naming in the log a file that is no icon. */
+    private readIcon(): string | undefined {
+        const icon = readServerIcon(withCwd(SERVER_ICON_FILE));
+        if (icon === undefined) return undefined;
+        if ('url' in icon) return icon.url;
+        this.server
+            .getLogger()
+            .warn(`The server list shows no icon: ${SERVER_ICON_FILE} was left out because ${icon.problem}`);
+        return undefined;
+    }
+
     /**
      * Binds the Java Edition listener, which answers a server list ping with the same name and
      * counts the RakNet pong shows, and logs a player in under `online-mode`.
@@ -475,6 +488,7 @@ export class ServerNetworking implements Networking {
         const connections = new JavaConnections(transport, {
             status: {
                 getMotd: (client) => (client === undefined ? this.status.getMotd() : statusFor(client).motd),
+                getIcon: () => this.status.getIcon(),
                 getOnlinePlayerCount: () => this.status.getOnlinePlayerCount(),
                 getMaxPlayerCount: () => this.status.getMaxPlayerCount()
             },

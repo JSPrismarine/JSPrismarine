@@ -117,6 +117,7 @@ import {
     PERMISSIONS_SCHEMA_VERSION,
     VERSION_3_DEFAULT_PERMISSIONS
 } from '../../packages/prismarine/src/permission/PermissionsFile.ts';
+import { SERVER_ICON_FILE, SERVER_ICON_SIZE } from '../../packages/prismarine/src/network/serverIcon.ts';
 import { backupPathOf } from '../../packages/prismarine/src/config/FileMigrations.ts';
 import { PERMS_COMMAND_PERMISSION, PERMS_SUBCOMMANDS } from '../../packages/prismarine/src/command/permsCommand.ts';
 import {
@@ -1896,6 +1897,8 @@ export async function loadFacts(): Promise<Facts> {
             'server.version': project.version,
             'server.port': String(project.defaultPort),
             'server.javaPort': String(project.javaPort),
+            'server.iconFile': inlineCode(SERVER_ICON_FILE),
+            'server.iconSize': `${SERVER_ICON_SIZE} by ${SERVER_ICON_SIZE}`,
             'server.queryPort': String(project.queryPort),
             'demo.address': project.demo.address,
             'demo.port': String(project.demo.port),

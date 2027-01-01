@@ -37,6 +37,7 @@ import type PlayerSession from '../player/PlayerSession';
 import type { PermissionManager } from '../permission/PermissionManager';
 import { checkExpiry, checkNode } from '../permission/model';
 import type { ServerStatus } from '../network/ServerStatus';
+import { serverIconOf, serverIconOfPixels } from '../network/serverIcon';
 import type Server from '../Server';
 import type { Level } from '../world/Level';
 import type { LevelSummary } from '../world/levelSummaries';
@@ -270,11 +271,30 @@ export const scriptPermissionMembers = (
  */
 export const scriptServerListMembers = (status: ServerStatus): ScriptServerListMembers => ({
     current: () => {
-        const { motd, levelName, onlinePlayers, maxPlayers } = status.current();
+        const { motd, levelName, onlinePlayers, maxPlayers, icon } = status.current();
         const pinnedMotd = status.getPinnedMotd();
-        return { motd, levelName, onlinePlayers, maxPlayers, ...(pinnedMotd === undefined ? {} : { pinnedMotd }) };
+        return {
+            motd,
+            levelName,
+            onlinePlayers,
+            maxPlayers,
+            ...(pinnedMotd === undefined ? {} : { pinnedMotd }),
+            ...(icon === undefined ? {} : { icon })
+        };
     },
-    update: (owner, fields) => status.override(owner, fields),
+    update: (owner, { icon, ...fields }) => {
+        if (icon === undefined) {
+            status.override(owner, fields);
+            return;
+        }
+        if (icon === null) {
+            status.override(owner, { ...fields, icon: undefined });
+            return;
+        }
+        const made = 'pixels' in icon ? serverIconOfPixels(icon.pixels) : serverIconOf(icon.png);
+        if ('problem' in made) throw new PrismarineServerErrors.ServerIconInvalid({ problem: made.problem });
+        status.override(owner, { ...fields, icon: made.url });
+    },
     reset: (owner) => status.clear(owner),
     pinMotd: (motd) => status.pinMotd(motd)
 });

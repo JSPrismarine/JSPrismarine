@@ -256,12 +256,17 @@ export const JSPRISMARINE_SERVER = {
             pinnedMotd: {
                 type: 'string | undefined',
                 summary: 'The MOTD `pinMotd` shows, or `undefined` while none is pinned.'
+            },
+            icon: {
+                type: 'string | undefined',
+                summary:
+                    "The icon, as a `data:image/png;base64,` URL, or `undefined` while there is none. The data folder's `server-icon.png` until a pack changes it. Only Java Edition's multiplayer screen shows it."
             }
         },
         methods: {
             update: {
                 summary:
-                    "Changes what the server list shows. A property the options leave out keeps the value the pack gave it before, or the server's own. Throws a `TypeError` for a MOTD or second name with a `;`, which the Bedrock ping cannot carry, for a rotation with no MOTD or an unknown order, and for a count that is not a whole number from -2147483648 to 2147483647.",
+                    "Changes what the server list shows. A property the options leave out keeps the value the pack gave it before, or the server's own. Throws a `TypeError` for a MOTD or second name with a `;`, which the Bedrock ping cannot carry, for a rotation with no MOTD or an unknown order, for a count that is not a whole number from -2147483648 to 2147483647, and for an icon that is not a 64 by 64 picture.",
                 parameters: 'options: ServerListOptions',
                 returns: 'void'
             },
@@ -833,6 +838,12 @@ export const JSPRISMARINE_TYPES = {
                 type: 'number',
                 optional: true,
                 summary: 'The player limit to show, a whole number from -2147483648 to 2147483647.'
+            },
+            icon: {
+                type: 'string | Uint8Array | null',
+                optional: true,
+                summary:
+                    'The icon to show: a 64 by 64 PNG of at most 20000 bytes as a `data:image/png;base64,` URL, or the picture itself as 16384 bytes, 64 rows of 64 pixels from the top left with a byte each of red, green, blue and alpha. `null` shows none.'
             }
         }
     },
@@ -1274,6 +1285,7 @@ export const JSPRISMARINE_HOST_FUNCTIONS = [
     'setListName',
     'resetListName',
     'serverListStatus',
+    'serverListIcon',
     'updateServerList',
     'resetServerList',
     'pinServerListMotd',
@@ -1340,6 +1352,7 @@ export const JSPRISMARINE_HOST_ACCESS: Readonly<
     setListName: { writes: 'playerList.setDisplayName' },
     resetListName: { writes: 'playerList.reset' },
     serverListStatus: 'read',
+    serverListIcon: 'read',
     updateServerList: { writes: 'serverList.update' },
     resetServerList: { writes: 'serverList.reset' },
     pinServerListMotd: { writes: 'serverList.pinMotd' },
@@ -1439,6 +1452,9 @@ export const JSPRISMARINE_CONFIG_FUNCTIONS = [
     'setConfigEventMaker'
 ] as const;
 
+/** The bytes of a server icon's 64 by 64 RGBA pixels, which a pack passes `serverList.update`. */
+export const SERVER_ICON_PIXEL_BYTES = 64 * 64 * 4;
+
 /**
  * The script of each member that calls the host, as an expression over `host` and `freeze`:
  * `host.read(name, index)` answers a property of `performance`, one entry of a list at a time,
@@ -1468,12 +1484,27 @@ const CALLABLE_SOURCES: Readonly<Record<Exclude<LiveMember, 'performance'>, stri
     serverList: [
         '(() => {',
         '    const status = () => parse(host.serverListStatus());',
+        '    const isView = ArrayBuffer.isView;',
+        '    const DIGITS = "0123456789abcdef";',
+        '    // Bytes cross to the host as hexadecimal text. A picture of another size crosses as none.',
+        '    const hex = (bytes) => {',
+        `        if (bytes.length !== ${SERVER_ICON_PIXEL_BYTES}) return "";`,
+        '        let text = "";',
+        '        for (let index = 0; index < bytes.length; index++) text += DIGITS[(bytes[index] >> 4) & 15] + DIGITS[bytes[index] & 15];',
+        '        return text;',
+        '    };',
+        '    const pixelsOf = (icon) => (isView(icon) && icon.BYTES_PER_ELEMENT === 1 ? hex(icon) : undefined);',
         '    return freeze({',
         '        get motd() { return status().motd; },',
         '        get levelName() { return status().levelName; },',
         '        get onlinePlayers() { return status().onlinePlayers; },',
         '        get maxPlayers() { return status().maxPlayers; },',
-        '        update(options) { host.updateServerList(options); },',
+        '        get icon() { return host.serverListIcon(); },',
+        '        update(options) {',
+        '            // Read once: a getter may give another value the next time.',
+        '            const icon = typeof options === "object" && options !== null ? options.icon : undefined;',
+        '            host.updateServerList(options, icon, pixelsOf(icon));',
+        '        },',
         '        get pinnedMotd() { return status().pinnedMotd; },',
         '        reset() { host.resetServerList(); },',
         '        pinMotd(motd) { host.pinServerListMotd(motd); },',
@@ -1702,6 +1733,7 @@ export const TEXT_HOST_FUNCTIONS = [
 /** The host functions behind `serverList`, installed only on a server that advertises a status. */
 export const SERVER_LIST_HOST_FUNCTIONS = [
     'serverListStatus',
+    'serverListIcon',
     'updateServerList',
     'resetServerList',
     'pinServerListMotd',
