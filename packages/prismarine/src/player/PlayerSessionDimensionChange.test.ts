@@ -187,7 +187,7 @@ describe('PlayerSession.changeWorld', () => {
         expect(change).toBeGreaterThan(removal);
         expect(ack).toBeGreaterThan(change);
         expect(publisher).toBeGreaterThan(ack);
-        // Neither is in the `change-dimension` capture of any pinned server.
+        // Neither StopSound nor a PlayStatus is in the `change-dimension` capture of any pinned server.
         expect(stopSound).toBe(-1);
         expect(spawn).toBe(-1);
         expect(session.sender.size).toBeGreaterThan(0);
@@ -236,14 +236,9 @@ describe('PlayerSession.changeWorld', () => {
         await session.changeWorld(arrivalIn(worldOf(Dimensions.Overworld)));
 
         const changes = sent.filter((p) => p instanceof ChangeDimensionPacket);
-        expect(changes.map((p) => p.getPacketData()?.dimension)).toEqual([
-            Dimension.OVERWORLD,
-            Dimension.NETHER,
-            Dimension.NETHER,
-            Dimension.OVERWORLD
-        ]);
+        expect(changes.map((p) => p.getPacketData()?.dimension)).toEqual([Dimension.NETHER, Dimension.OVERWORLD]);
         const ids = changes.map((p) => p.getPacketData()?.loadingScreenId);
-        expect(new Set(ids).size).toBe(4);
+        expect(new Set(ids).size).toBe(2);
         expect(ids.at(-1)).toBe(session.pendingDimensionChange()?.loadingScreenId);
         for (const id of ids) expect(session.endLoadingScreen(id!)).toBe(true);
     });

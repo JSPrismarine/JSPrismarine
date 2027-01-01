@@ -1217,28 +1217,23 @@ export class BedrockPresenter implements SessionPresenter {
     }
 
     /**
-     * The detour {@link showWorldChange} takes between two worlds of one Bedrock id: the current
-     * id, another and that other again, each with its own screen and spawn status, ahead of the
-     * real `ChangeDimension`.
+     * The detour {@link showWorldChange} takes between two worlds of one Bedrock id: through one
+     * other dimension and back, each under a loading screen of its own, ahead of the real
+     * `ChangeDimension`. A client sent `ChangeDimension` into the dimension it is already in never
+     * closes the screen, so the detour forces a real dimension change first so the client clears
+     * its chunks and actors for the level it leaves.
      */
     private detourFrom(bedrockId: number, eyes: ShownWorldChange['eyes']): Promise<void> {
         const away = bedrockId === Dimension.NETHER ? Dimension.OVERWORLD : Dimension.NETHER;
         const position = new Vector3(eyes.x, eyes.y, eyes.z);
-        const sends: Promise<void>[] = [];
-        for (const dimension of [bedrockId, away, away]) {
-            sends.push(
-                this.connection.sendDataPacket(
-                    new ChangeDimensionPacket({
-                        dimension,
-                        position,
-                        respawn: false,
-                        loadingScreenId: this.loadingScreens().begin()
-                    })
-                ),
-                this.connection.sendDataPacket(new PlayStatusPacket({ status: PlayStatus.PlayerSpawn }))
-            );
-        }
-        return Promise.all(sends).then(() => undefined);
+        return this.connection.sendDataPacket(
+            new ChangeDimensionPacket({
+                dimension: away,
+                position,
+                respawn: false,
+                loadingScreenId: this.loadingScreens().begin()
+            })
+        );
     }
 
     /** Sends `PlayStatus(PlayerSpawn)`, ahead of anything else queued, as the join's last word. */

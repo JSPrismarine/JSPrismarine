@@ -68,10 +68,13 @@ limit binds players who are not operators.
   have no bed or respawn anchor. Without it they respawn in the world they died in.
 
 The rules live in `addons/multiverse.config.json` beside the addon, keyed by each level's name,
-which `/mv info` shows. A level keeps its name as its config key even when renamed, so the rules
-follow it. You can edit the file by hand: Multiverse reads a change without a restart, and the
-console says which fields it could not read. A config an older release wrote, keyed by each
-level's UUID, is upgraded in place on load and keeps its original beside the file.
+which `/mv info` shows. The file's layout is marked with schema version
+<!-- fact:addons.multiverse.schemaVersion -->1<!-- /fact -->. You can edit the file by hand:
+Multiverse reads a change without a restart, and the console says which fields it could not read.
+A config an older release wrote, keyed by each level's UUID, is upgraded in place on load and
+keeps its original beside the file. Renaming a level does not move its rules: the config key is
+the level's name when it was written, so after a rename update the world key and any
+`respawnWorld` value that named the old name.
 
 ```json
 {

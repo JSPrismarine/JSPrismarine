@@ -52,6 +52,7 @@ describe('the Multiverse config', () => {
 
         expect(configFile({ note: 'keep' }, worlds)).toEqual({
             note: 'keep',
+            schemaVersion: 1,
             worlds: { [SKY]: { hidden: true, respawnWorld: LOBBY }, [LOBBY]: {} }
         });
         expect(readConfig(configFile(undefined, worlds)).worlds).toEqual(worlds);
@@ -118,6 +119,46 @@ describe('upgrading an older config to level names', () => {
 
         expect(again.changed).toBe(false);
         expect(again.value).toBe(current);
+    });
+
+    it('normalizes uppercase UUID keys and respawnWorld to level names', () => {
+        const { value, changed, problems } = migrateConfig(
+            {
+                worlds: {
+                    [levels[0].id.toUpperCase()]: {
+                        alias: 'Sky',
+                        respawnWorld: levels[1].id.toUpperCase()
+                    }
+                }
+            },
+            nameOf
+        );
+
+        expect(changed).toBe(true);
+        expect(problems).toEqual([]);
+        expect(readConfig(value).worlds.get(SKY)).toEqual({
+            ...DEFAULT_WORLD,
+            alias: 'Sky',
+            respawnWorld: LOBBY
+        });
+    });
+
+    it('keeps the first world when two legacy keys resolve to the same level name, and reports the rest', () => {
+        const { value, changed, problems } = migrateConfig(
+            {
+                worlds: {
+                    [levels[0].id]: { alias: 'First' },
+                    [SKY]: { alias: 'Second' }
+                }
+            },
+            nameOf
+        );
+
+        expect(changed).toBe(true);
+        expect([...readConfig(value).worlds]).toEqual([[SKY, { ...DEFAULT_WORLD, alias: 'First' }]]);
+        expect(problems).toEqual([
+            `\`worlds.${SKY}\` and an earlier world both name the level ${SKY}; the first one's rules are kept`
+        ]);
     });
 });
 
