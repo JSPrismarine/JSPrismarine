@@ -49,6 +49,7 @@ import type {
     ScriptPropertyOwner,
     ScriptPropertyValue,
     ScriptScoreboard,
+    ScriptVector2,
     ScriptVector3,
     ScriptWaterAnswers,
     ScriptWeather,
@@ -608,11 +609,12 @@ export class MemoryWorld implements ScriptWorld {
         this.committed.push({ type: 'entitySpawn', entity: { id, typeId }, cause: 'Spawned' });
         return id;
     }
-    public teleport(id: string, dimension: string, location: ScriptVector3): void {
+    public teleport(id: string, dimension: string, location: ScriptVector3, rotation?: ScriptVector2): void {
         const found = this.live.get(id);
         if (found === undefined) return;
         found.dimension = dimension;
         found.location = { ...location };
+        if (rotation !== undefined) found.rotation = { ...rotation };
     }
     public kill(id: string): boolean {
         return this.live.delete(id);

@@ -40,6 +40,7 @@ import type {
     ScriptEntityRef,
     ScriptEntityState,
     ScriptItem,
+    ScriptVector2,
     ScriptVector3
 } from './world';
 import { isRecord } from '../isRecord';
@@ -328,12 +329,35 @@ export const implementEntities = (implementations: ScriptApiImplementations, hos
             const entity = live(call, 'call', 'teleport');
             const options = call.args[1];
             let dimension = '';
+            let rotation: ScriptVector2 | undefined;
             if (options instanceof ScriptHandle) {
                 const target = call.engine.get(options, 'dimension');
                 dimension = call.stateOf(target ?? null);
                 if (target instanceof ScriptHandle) call.engine.free(target);
+                const turn = call.engine.get(options, 'rotation');
+                if (turn !== undefined && turn !== null) {
+                    const axis = (name: 'x' | 'y'): number => {
+                        const value = turn instanceof ScriptHandle ? call.engine.get(turn, name) : undefined;
+                        if (value instanceof ScriptHandle) call.engine.free(value);
+                        if (typeof value === 'number' && Number.isFinite(value)) return value;
+                        throw new ScriptHostErrors.ArgumentConversionFailed({
+                            target: call.argument(1).target,
+                            expected: 'TeleportOptions'
+                        });
+                    };
+                    try {
+                        rotation = { x: axis('x'), y: axis('y') };
+                    } finally {
+                        if (turn instanceof ScriptHandle) call.engine.free(turn);
+                    }
+                }
             }
-            world.teleport(entity.id, dimension === '' ? entity.dimension : dimension, vectorArgument(call, 0));
+            world.teleport(
+                entity.id,
+                dimension === '' ? entity.dimension : dimension,
+                vectorArgument(call, 0),
+                rotation
+            );
             return undefined;
         })
         .implement(SERVER, 'Entity', 'kill', (call) => world.kill(live(call, 'call', 'kill').id))
