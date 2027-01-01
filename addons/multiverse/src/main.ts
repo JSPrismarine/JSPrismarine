@@ -18,6 +18,7 @@ import {
     displayName,
     gameModeToRemember,
     isAction,
+    migrateConfig,
     modify,
     readConfig,
     worldRules
@@ -110,32 +111,42 @@ const onTick = (caller: Caller, operation: () => void, player?: Player): void =>
         player
     );
 
-/** Takes the config file's value in and says what it left out. */
-const applyConfig = (value: unknown): void => {
-    rawConfig = value;
-    config = readConfig(value);
-    for (const problem of config.problems) console.warn(`${LOG} addons/multiverse.config.json: ${problem}.`);
+/** Takes the config file's value in, upgrades an older one to level names, and says what it left out. */
+const applyConfig = (server: Jsprismarine, value: unknown): void => {
+    const migrated = migrateConfig(
+        value,
+        (uuid): string | undefined => server.levels.list().find((level) => level.id === uuid)?.name
+    );
+    rawConfig = migrated.value;
+    config = readConfig(migrated.value);
+    for (const problem of [...migrated.problems, ...config.problems])
+        console.warn(`${LOG} addons/multiverse.config.json: ${problem}.`);
+    if (migrated.changed) server.config.write(migrated.value);
 };
 
 /** Takes a changed config file in, and puts the players here in this level's game mode when that changed. */
 const changeConfig = (server: Jsprismarine, value: unknown): void => {
     const level = server.levels.current;
+    const migrated = migrateConfig(
+        value,
+        (uuid): string | undefined => server.levels.list().find((each) => each.id === uuid)?.name
+    );
     const before = worldRules(config, level).gamemode;
-    if (worldRules(readConfig(value), level).gamemode === before) {
-        applyConfig(value);
+    if (worldRules(readConfig(migrated.value), level).gamemode === before) {
+        applyConfig(server, migrated.value);
         return;
     }
     const players = world.getAllPlayers();
     // A mode changed in this tick has its event still to come, so it is remembered by the old rule first.
     for (const player of players)
         if (arrivedHere.has(player.id)) rememberGameMode(server, player, player.getGameMode());
-    applyConfig(value);
+    applyConfig(server, migrated.value);
     for (const player of players) applyGameMode(server, player);
 };
 
 /** Writes one world's rules, and takes the file in without waiting for its watch. */
 const writeWorld = (server: Jsprismarine, level: LevelInfo, rules: World): void => {
-    const file = configFile(rawConfig, new Map(config.worlds).set(level.id, rules));
+    const file = configFile(rawConfig, new Map(config.worlds).set(level.name, rules));
     server.config.write(file);
     changeConfig(server, file);
 };
@@ -187,7 +198,7 @@ const listCommand = (server: Jsprismarine, caller: Caller): CustomCommandResult 
     return success(lines.join('\n'));
 };
 
-/** `/mv info <world>`: a world's rules, and its UUID, which the config file keys them by. */
+/** `/mv info <world>`: a world's rules, and its name, which the config file keys them by. */
 const infoCommand = (server: Jsprismarine, caller: Caller, name: string | undefined): CustomCommandResult => {
     const found = visibleLevel(server, caller, name);
     if ('problem' in found) return failure(found.problem);
@@ -196,7 +207,7 @@ const infoCommand = (server: Jsprismarine, caller: Caller, name: string | undefi
     const respawn =
         rules.respawnWorld === undefined
             ? undefined
-            : server.levels.list().find((each) => each.id === rules.respawnWorld);
+            : server.levels.list().find((each) => each.name === rules.respawnWorld);
     return success(
         [
             `${levelLine(level)}: ${level.id}`,
@@ -451,7 +462,7 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
     }
     if (!diedHere.delete(player.id) || player.getSpawnPoint() !== undefined) return;
     const respawn = worldRules(config, server.levels.current).respawnWorld;
-    const level = respawn === undefined ? undefined : server.levels.list().find((each) => each.id === respawn);
+    const level = respawn === undefined ? undefined : server.levels.list().find((each) => each.name === respawn);
     if (level?.attached === true) sendTo(server, player, level);
 });
 
@@ -473,7 +484,7 @@ import('@jsprismarine/server').then(
     (server) => {
         if (!('config' in server) || !('levels' in server)) return;
         jsp = server;
-        applyConfig(server.config.value);
+        applyConfig(jsp, server.config.value);
         server.config.afterEvents.change.subscribe(({ value }) => changeConfig(server, value));
     },
     () => {}

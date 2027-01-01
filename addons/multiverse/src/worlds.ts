@@ -1,8 +1,8 @@
 /**
  * What Multiverse decides on its own: what the config file may hold, and what `/mv modify`
  * changes. A world is one of the server's levels, and the file keys each world's rules by the
- * level's UUID, which stays the same when the level is renamed. Nothing here imports a module at
- * run time, so the tests and the docs build load it directly.
+ * level's name. Nothing here imports a module at run time, so the tests and the docs build load
+ * it directly.
  */
 
 /** The game modes a world can put its players in, as the config file names them. */
@@ -48,13 +48,13 @@ export interface World {
     readonly hidden: boolean;
     /** How many players `/mv tp` lets in at once. */
     readonly playerLimit?: number;
-    /** The UUID of the level a player who dies here respawns in, when they have no bed or anchor. */
+    /** The name of the level a player who dies here respawns in, when they have no bed or anchor. */
     readonly respawnWorld?: string;
 }
 
 /** The config file as Multiverse reads it. */
 export interface Config {
-    /** Every world with rules, by level UUID, in the file's order. */
+    /** Every world with rules, by level name, in the file's order. */
     readonly worlds: ReadonlyMap<string, World>;
     /** What the file held that Multiverse left out, each a sentence without its full stop. */
     readonly problems: readonly string[];
@@ -87,6 +87,9 @@ export const isProperty = (value: string): value is Property => Object.hasOwn(PR
 /** The rules of a world the file has none for. */
 export const DEFAULT_WORLD: World = { hidden: false };
 
+/** The layout of `addons/multiverse.config.json` this release reads and writes. */
+export const CONFIG_SCHEMA_VERSION = 1 as const;
+
 /** Reads one world's rules, naming each field it leaves out. */
 const readWorld = (id: string, value: Record<string, unknown>, problems: string[]): World => {
     const where = `\`worlds.${id}`;
@@ -110,11 +113,57 @@ const readWorld = (id: string, value: Record<string, unknown>, problems: string[
         else problems.push(`${where}.playerLimit\` is not a whole number, 0 or more`);
     }
     if (respawnWorld !== undefined) {
-        if (typeof respawnWorld === 'string' && isUuid(respawnWorld))
-            world = { ...world, respawnWorld: respawnWorld.toLowerCase() };
-        else problems.push(`${where}.respawnWorld\` is not a level UUID`);
+        if (typeof respawnWorld === 'string') world = { ...world, respawnWorld };
+        else problems.push(`${where}.respawnWorld\` is not a level name`);
     }
     return world;
+};
+
+/**
+ * Upgrades a config an older release wrote: its `worlds` were keyed by each level's UUID and its
+ * `respawnWorld` held one. Converts both to level names with `nameOf`, and marks the file with
+ * the current `schemaVersion`. A world whose UUID names no level is left out and named in
+ * `problems`. A file already at the current version comes back unchanged.
+ * @returns The value to store, whether it differs from `value`, and the problems the upgrade left out.
+ */
+export const migrateConfig = (
+    value: unknown,
+    nameOf: (uuid: string) => string | undefined
+): { readonly value: unknown; readonly changed: boolean; readonly problems: readonly string[] } => {
+    const problems: string[] = [];
+    if (!isRecord(value)) return { value, changed: false, problems };
+    const version = value.schemaVersion;
+    if (typeof version === 'number' && Number.isInteger(version) && version >= CONFIG_SCHEMA_VERSION) {
+        return { value, changed: false, problems };
+    }
+    const listed = value.worlds;
+    if (!isRecord(listed)) {
+        return { value: { ...value, schemaVersion: CONFIG_SCHEMA_VERSION }, changed: true, problems };
+    }
+    const worlds: Record<string, unknown> = {};
+    let changed = true; // the rewrite adds `schemaVersion` even when no world key changes
+    for (const [key, rules] of Object.entries(listed)) {
+        const name = isUuid(key) ? nameOf(key) : key;
+        if (name === undefined) {
+            problems.push(`\`worlds.${key}\` names no level; its rules are left out`);
+            changed = true;
+            continue;
+        }
+        if (name !== key) changed = true;
+        worlds[name] = migrateWorld(rules, nameOf);
+    }
+    return { value: { ...value, schemaVersion: CONFIG_SCHEMA_VERSION, worlds }, changed, problems };
+};
+
+/** Converts one old world's rules: its `respawnWorld` UUID to a level name. */
+const migrateWorld = (rules: unknown, nameOf: (uuid: string) => string | undefined): unknown => {
+    if (!isRecord(rules)) return rules;
+    const { respawnWorld, ...rest } = rules;
+    if (typeof respawnWorld === 'string' && isUuid(respawnWorld)) {
+        const name = nameOf(respawnWorld);
+        if (name !== undefined) return { ...rest, respawnWorld: name };
+    }
+    return rules;
 };
 
 /**
@@ -130,16 +179,15 @@ export const readConfig = (value: unknown): Config => {
     const listed = value.worlds;
     if (listed === undefined) return { worlds, problems };
     if (!isRecord(listed)) return { worlds, problems: ['`worlds` is not an object'] };
-    for (const [id, rules] of Object.entries(listed)) {
-        if (!isUuid(id)) problems.push(`\`worlds.${id}\` is not a level UUID; /mv info shows a world's`);
-        else if (!isRecord(rules)) problems.push(`\`worlds.${id}\` is not an object`);
-        else worlds.set(id.toLowerCase(), readWorld(id, rules, problems));
+    for (const [name, rules] of Object.entries(listed)) {
+        if (!isRecord(rules)) problems.push(`\`worlds.${name}\` is not an object`);
+        else worlds.set(name, readWorld(name, rules, problems));
     }
     return { worlds, problems };
 };
 
-/** The rules of a level: the file's, or the defaults. */
-export const worldRules = (config: Config, level: LevelRef): World => config.worlds.get(level.id) ?? DEFAULT_WORLD;
+/** The rules of a level: the file's, keyed by level name, or the defaults. */
+export const worldRules = (config: Config, level: LevelRef): World => config.worlds.get(level.name) ?? DEFAULT_WORLD;
 
 /**
  * The game mode to put a player in as they arrive in a world, or undefined to leave theirs alone.
@@ -177,13 +225,13 @@ const worldFile = (world: World): Record<string, unknown> => {
 /**
  * The file to write for a set of worlds, keeping whatever else the owner put in it.
  * @param raw - The file as it is now.
- * @param worlds - Every world's rules, by level UUID, in order.
+ * @param worlds - Every world's rules, by level name, in order.
  */
 export const configFile = (raw: unknown, worlds: ReadonlyMap<string, World>): Record<string, unknown> => {
     const base = isRecord(raw) ? raw : {};
     return {
         ...base,
-        worlds: Object.fromEntries([...worlds].map(([id, world]) => [id, worldFile(world)]))
+        worlds: Object.fromEntries([...worlds].map(([name, world]) => [name, worldFile(world)]))
     };
 };
 
@@ -251,7 +299,7 @@ export const modify = (
             const level = levelNamed(value);
             return level === undefined
                 ? { ok: false, reason: `There is no world ${value}. /mv list shows the worlds.` }
-                : { ok: true, world: { ...world, respawnWorld: level.id } };
+                : { ok: true, world: { ...world, respawnWorld: level.name } };
         }
     }
 };

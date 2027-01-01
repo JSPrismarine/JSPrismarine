@@ -67,19 +67,21 @@ limit binds players who are not operators.
 - `respawnworld` is the world a player who dies in this one respawns in, at its spawn, when they
   have no bed or respawn anchor. Without it they respawn in the world they died in.
 
-The rules live in `addons/multiverse.config.json` beside the addon, keyed by each level's UUID,
-which `/mv info` shows. A UUID stays the same when a level is renamed, so the rules follow it.
-You can edit the file by hand: Multiverse reads a change without a restart, and the console says
-which fields it could not read.
+The rules live in `addons/multiverse.config.json` beside the addon, keyed by each level's name,
+which `/mv info` shows. A level keeps its name as its config key even when renamed, so the rules
+follow it. You can edit the file by hand: Multiverse reads a change without a restart, and the
+console says which fields it could not read. A config an older release wrote, keyed by each
+level's UUID, is upgraded in place on load and keeps its original beside the file.
 
 ```json
 {
+    "schemaVersion": 1,
     "worlds": {
-        "6f1c9d2a-3b4e-4f5a-8b6c-7d8e9f0a1b2c": { "alias": "Creative", "gamemode": "creative" },
-        "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d": {
+        "sky": { "alias": "Creative", "gamemode": "creative" },
+        "lobby": {
             "hidden": true,
             "playerLimit": 20,
-            "respawnWorld": "6f1c9d2a-3b4e-4f5a-8b6c-7d8e9f0a1b2c"
+            "respawnWorld": "sky"
         }
     }
 }
