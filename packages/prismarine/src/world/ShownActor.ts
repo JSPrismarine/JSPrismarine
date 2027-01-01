@@ -52,6 +52,11 @@ export interface ShownProfile {
     readonly uuid: string;
     readonly name: string;
     /**
+     * The name the player list shows instead of the login name, set by the tab list. Left out
+     * when the login name shows.
+     */
+    readonly displayName?: string;
+    /**
      * The `textures` property Mojang's session server signed, for a Java player who logged in
      * online: a Java client draws the player's skin and cape from it.
      */

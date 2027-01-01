@@ -49,6 +49,11 @@ import { bedrockYawOf } from '../../entity/data/bedrockBoats';
 export interface SightIdentity {
     readonly uuid: UUID;
     readonly name: string;
+    /**
+     * The name the player list shows instead of the login name, set by the tab list. Left out
+     * when the login name shows.
+     */
+    readonly listName?: string;
     readonly platformChatId: string;
     readonly device: Device | null;
     /** The split screen player's sub-client id on the connection it shares, or 0 for a connection's own player. */

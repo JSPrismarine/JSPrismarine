@@ -89,6 +89,7 @@ import {
     PlayerInfoAction,
     PlayerInfoAdd,
     PlayerInfoRemove,
+    PlayerInfoUpdateDisplayName,
     PlayerInfoUpdateGameMode,
     ResetScore,
     RemoveEntities,
@@ -1340,10 +1341,11 @@ export class JavaPresenter implements SessionPresenter {
     /**
      * Lists a profile in the client's tab list. A Java client draws a player's skin from the
      * `textures` property of its entry, its own player's included, and the default skin without one.
-     * A profile with a game mode is listed with it.
+     * A profile with a game mode is listed with it. A profile with a display name is listed with it,
+     * so a tab-list name set before the player came into view is shown at once.
      * @param profile - The player's profile.
      */
-    public listProfile({ uuid, name, textures, gamemode }: ShownProfile): void {
+    public listProfile({ uuid, name, displayName, textures, gamemode }: ShownProfile): void {
         this.send(PlayerInfoAdd, {
             actions: PlayerInfoAction.AddPlayer | PlayerInfoAction.UpdateListed,
             players: [
@@ -1358,10 +1360,31 @@ export class JavaPresenter implements SessionPresenter {
         // The player's chat session, by which the client checks the player's signed messages.
         const session = this.chat?.enabled === true ? this.chatSessionOf(uuid) : undefined;
         if (session !== undefined) this.sendChatSession(uuid, session);
+        if (displayName !== undefined) this.sendListedName(uuid, displayName);
         if (gamemode === undefined) return;
         this.send(PlayerInfoUpdateGameMode, {
             actions: PlayerInfoAction.UpdateGameMode,
             players: [{ uuid, gameMode: javaGameModeOf(gamemode) }]
+        });
+    }
+
+    /**
+     * Updates a listed player's display name in the client's tab list, or clears it so the login
+     * name shows again. Sends `Player Info Update` with {@link PlayerInfoAction.UpdateDisplayName}.
+     * A player the client has no entry for is not shown.
+     * @param uuid - The listed player.
+     * @param name - The display name, or undefined to clear it.
+     */
+    public setListedName(uuid: string, name?: string): void {
+        if (!this.lists(uuid)) return;
+        this.sendListedName(uuid, name);
+    }
+
+    /** Sends a display name update for a listed player. */
+    private sendListedName(uuid: string, name?: string): void {
+        this.send(PlayerInfoUpdateDisplayName, {
+            actions: PlayerInfoAction.UpdateDisplayName,
+            players: [{ uuid, displayName: name ?? null }]
         });
     }
 

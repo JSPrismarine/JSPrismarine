@@ -373,9 +373,15 @@ export class NetworkWorldReplicator implements WorldChangeSink {
             identityOf: (runtimeId) => {
                 const player = server.getStorePlayers().of(Number(runtimeId));
                 if (player === undefined) return undefined;
+                const sessionManager =
+                    'getSessionManager' in server && typeof server.getSessionManager === 'function'
+                        ? server.getSessionManager()
+                        : undefined;
+                const listName = sessionManager?.getPlayerList().get(player.getUUID().toString())?.name;
                 return {
                     uuid: player.getUUID(),
                     name: player.getName(),
+                    ...(listName !== undefined && listName !== player.getName() ? { listName } : {}),
                     platformChatId: player.platformChatId,
                     device: player.device,
                     subClientId: subClientIdOf(world.viewerOf(runtimeId)?.getConnection()),
