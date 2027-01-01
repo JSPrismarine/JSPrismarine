@@ -71,6 +71,7 @@ import { Scoreboard } from '../../world/Scoreboard';
 import { Dimensions } from '../../world/DimensionType';
 import type GameRuleManager from '../../world/GameRuleManager';
 import type { Level } from '../../world/Level';
+import { LevelScriptSettings } from '../../world/LevelScriptSettings';
 import type { GameRuleEntry } from '../../world/GameRuleManager';
 import { Position } from '../../world/Position';
 import { DimensionTravel } from '../../world/portal/DimensionTravel';
@@ -173,6 +174,7 @@ const buildFixture = (): Fixture => {
     const keyFor = (name: string) => [...rules.keys()].find((key) => key.toLowerCase() === name.toLowerCase()) ?? name;
     const gameRules = stub<GameRuleManager>({
         getGameRule: (name: string) => rules.get(keyFor(name)) ?? null,
+        findGameRule: (name: string) => rules.get(keyFor(name)),
         setGameRule: (name: string, value: boolean | number, editable: boolean) => {
             rules.set(keyFor(name), [value, editable]);
         }
@@ -260,6 +262,7 @@ const buildFixture = (): Fixture => {
     const level = stub<Level>({
         getScoreboard: () => scoreboard,
         getCommandStorage: () => commandStorage,
+        getScriptSettings: () => new LevelScriptSettings(),
         getStems: () =>
             new Map<string, LevelStem>([
                 [Dimensions.Overworld.id, { type: Dimensions.Overworld.id, generator: DEBUG }],

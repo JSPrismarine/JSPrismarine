@@ -574,8 +574,15 @@ export const worldCommandHost = (
         setWeather: (kind, durationTicks) => levelWorld().setWeather(kind, durationTicks),
 
         getGameRule: (name) => {
-            const stored = levelWorld().getGameRuleManager()?.getGameRule(serverGameRuleName(name));
-            return !stored ? undefined : stored[0];
+            const spelling = serverGameRuleName(name);
+            const gameRules = levelWorld().getGameRuleManager();
+            const stored = gameRules?.findGameRule(spelling);
+            if (stored !== undefined) return stored[0];
+            // A custom gamerule an addon registered, such as `inventorylock:locked`, is kept in
+            // CustomGameRules rather than GameRuleManager. Fall through to it.
+            const custom = levelWorld().getLevel().getScriptSettings().customGameRules;
+            if (custom.isRegistered(name)) return custom.get(name);
+            return undefined;
         },
         setGameRule: (name, value) => {
             if (typeof value === 'string') return false;
@@ -584,13 +591,18 @@ export const worldCommandHost = (
             assert(gameRules);
 
             const spelling = serverGameRuleName(name);
-            // Only a rule the world already holds, which are the ones BDS
-            // registers; inventing another would store a value nothing ever
-            // looks at.
-            if (gameRules.getGameRule(spelling) === null) return false;
+            if (gameRules.findGameRule(spelling) !== undefined) {
+                gameRules.setGameRule(spelling, value, true);
+                return true;
+            }
 
-            gameRules.setGameRule(spelling, value, true);
-            return true;
+            // A custom gamerule an addon registered: write it to CustomGameRules instead.
+            const custom = levelWorld().getLevel().getScriptSettings().customGameRules;
+            if (custom.isRegistered(name)) {
+                custom.set(name, value);
+                return true;
+            }
+            return false;
         },
 
         getDifficulty: () => difficultyName(server.getConfig().getDifficulty()),

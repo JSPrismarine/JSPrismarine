@@ -22,6 +22,7 @@ import { registerExecute, storeCommandResults } from './execute';
 import { extendWithJavaCommandData, javaCommandPermissionLevel } from './javaSchema';
 import { registerServerCommands } from './server';
 import { registerWorldCommands } from './world';
+import { customGameruleArgument } from './world';
 import { registerWorldBorder } from './worldBorder';
 
 /**
@@ -179,7 +180,27 @@ export const registerVanillaCommands = (
     // Each edition's published data owns its syntax. Java's signatures join the hand-written
     // nodes; Bedrock's overloads replace them, since a Bedrock client is sent exactly those.
     if (dialect === 'java') extendWithJavaCommandData(registry, [...SHARED_COMMAND_NAMES, ...JAVA_ONLY_COMMAND_NAMES]);
-    else rebuildFromBedrockCommandData(registry, registry.getNames());
+    else {
+        rebuildFromBedrockCommandData(registry, registry.getNames());
+        // Bedrock's rebuild replaces `/gamerule`'s hand-written children with routes whose rule
+        // values are literals from Mojang's metadata. A custom addon gamerule name is not
+        // enumerated, so re-attach the catch-all read/write branch the rebuild replaced. The
+        // enumerated rule literals are tried before the argument, so known rules keep their
+        // dedicated branches.
+        const gamerule = registry.getRoot().getChild('gamerule');
+        if (gamerule !== undefined) {
+            // The rebuild replaced /gamerule's hand-written children with routes whose rule value
+            // is the `rule` argument from Mojang's metadata. That argument has no hand-written
+            // executor, so it swallows every custom addon gamerule name (such as
+            // `inventorylock:locked`) without running anything, which makes reading a custom rule
+            // fail with "Unknown command". Drop it so unmatched names fall through to the
+            // catch-all `name` argument below. Known rule literals are tried first and keep their
+            // dedicated branches, and publishing the `rule` overload is unchanged.
+            const ruleChild = [...gamerule.getChildren()].find((node) => node.getNodeType() === 'argument');
+            if (ruleChild !== undefined) gamerule.removeChild(ruleChild.getName());
+            gamerule.addChild(customGameruleArgument());
+        }
+    }
     storeCommandResults(registry.getDispatcher());
     return registry;
 };
