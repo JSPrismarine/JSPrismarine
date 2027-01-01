@@ -87,7 +87,10 @@ const viewer = (runtimeId: bigint, roundTripTime?: number) => {
 
 describe('ScriptBossBarScreens', () => {
     it('shows a player every bar the scripts give them at once, each bound to an actor of its own', async () => {
-        const steve = viewer(9n);
+        // The bars draw their actors from a pool the other test files in this worker draw from too, so
+        // the player's own id is one it never reaches.
+        const own = 9_000_000_000n;
+        const steve = viewer(own);
         const screens = new ScriptBossBarScreens((player) => (player === '9' ? steve.session : undefined));
 
         screens.show('9', 1, { text: 'TPS: 20', progress: 0.25, color: 'green' });
@@ -99,7 +102,7 @@ describe('ScriptBossBarScreens', () => {
         // Neither bar is bound to the player's own entity, and they share no actor, so the client
         // keeps both on screen.
         expect(steve.actors.size).toBe(2);
-        expect(steve.actors.has(9n)).toBe(false);
+        expect(steve.actors.has(own)).toBe(false);
 
         // A bar changes only itself.
         screens.update('9', 1, { text: 'TPS: 12', progress: 0.5, color: 'green' });
