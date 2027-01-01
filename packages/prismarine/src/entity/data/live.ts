@@ -1110,6 +1110,8 @@ export class LiveEntityRuntime {
      *
      * @param target - The entity, a store entity through its actor.
      * @param route - Which path the blow came by.
+     * @param canceled - Called when a before-hook, such as a pack's `entityHurt` before-event,
+     *   canceled the blow, which a caller that answers a blow with no effect may leave unanswered.
      * @returns Whether it took health off the entity, or undefined when it is not a store entity
      *   and the caller still owns the blow.
      */
@@ -1117,12 +1119,15 @@ export class LiveEntityRuntime {
         target: StoreActor,
         amount: number,
         source: DamageSource,
-        route: DamageRoute
+        route: DamageRoute,
+        canceled?: () => void
     ): boolean | undefined {
         const entity = this.storeEntityOf(target);
         if (entity === undefined) return undefined;
         if (amount <= 0) return false;
-        return this.landed(this.runtime.damage(intentOfLegacyBlow(entity, amount, source, route)));
+        const outcome = this.runtime.damage(intentOfLegacyBlow(entity, amount, source, route));
+        if (!outcome.committed && outcome.stage === 'before_hook') canceled?.();
+        return this.landed(outcome);
     }
 
     /**

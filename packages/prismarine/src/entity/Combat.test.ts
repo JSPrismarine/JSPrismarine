@@ -204,6 +204,18 @@ describe('melee', () => {
             expect(cow.getHealth()).toBe(10);
         });
 
+        it('makes no noise and no shove for a blow a listener canceled', () => {
+            const attacker = stage.spawn('minecraft:cow', 0, 0);
+            const cow = stage.spawn('minecraft:cow', 1, 0);
+            stage.live.runtime.damagePipeline.addBeforeHook('test', () => ({ verdict: 'veto' }));
+
+            expect(meleeAttack(attacker, cow, { damage: 4, knockbackLevels: 1 })).toBe(false);
+
+            expect(stage.noises).toEqual([]);
+            expect(cow.getHealth()).toBe(10);
+            expect(cow.entity.body.velocity).toMatchObject({ x: 0, z: 0 });
+        });
+
         it('makes the strong noise for a critical and the plain one otherwise', async () => {
             const soft = scene();
             const hard = scene();
