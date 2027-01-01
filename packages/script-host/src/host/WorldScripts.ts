@@ -74,6 +74,7 @@ import {
 import type { JsprismarineServerMembers, ScriptPermissionsChange } from './jsprismarineMembers';
 import {
     bossBarOptions,
+    isListName,
     ScriptBossBars,
     ScriptPlayerListNames,
     ScriptServerList,
@@ -1839,6 +1840,21 @@ export class WorldScripts {
             },
             resetServerList: () => {
                 list().reset(loaded);
+                return undefined;
+            },
+            pinServerListMotd: (motd) => {
+                if (!isListName(motd)) {
+                    throw new ScriptHostErrors.JspModuleArgument({
+                        member: 'serverList.pinMotd',
+                        expected: 'a string without `;`',
+                        argument: 'motd'
+                    });
+                }
+                list().pinMotd(motd);
+                return undefined;
+            },
+            unpinServerListMotd: () => {
+                list().pinMotd(undefined);
                 return undefined;
             }
         };

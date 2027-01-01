@@ -69,6 +69,8 @@ export class ServerStatus {
     private base: ServerStatusSnapshot;
     /** Each owner's changes, the owner that changed something last at the end. */
     private readonly overrides = new Map<object, ServerListChanges>();
+    /** The MOTD that shows over every owner's, or undefined while none is pinned. */
+    private pinned: string | undefined;
     private shown: ServerStatusSnapshot;
     private readonly listeners = new Set<(status: ServerStatusSnapshot) => void>();
 
@@ -145,6 +147,21 @@ export class ServerStatus {
     }
 
     /**
+     * Shows one MOTD over every owner's, whichever of them changes the status later, until it is
+     * taken out. It belongs to no owner, so it stays when the scripts that pinned it stop.
+     * @param motd - The MOTD, or undefined to take the pinned one out.
+     */
+    public pinMotd(motd: string | undefined): void {
+        this.pinned = motd;
+        this.refresh();
+    }
+
+    /** The MOTD {@link ServerStatus.pinMotd} shows, or undefined while none is pinned. */
+    public getPinnedMotd(): string | undefined {
+        return this.pinned;
+    }
+
+    /**
      * Hears of each change of what a server list shows.
      * @param listener - Called with the new status after each change.
      * @returns A function that stops listening.
@@ -160,6 +177,7 @@ export class ServerStatus {
             next = { ...next, ...fields };
             if (motd !== undefined) next = withMotd(next, motd);
         }
+        if (this.pinned !== undefined) next = withMotd(next, this.pinned);
         if (same(next, this.shown)) return;
         this.shown = next;
         for (const listener of [...this.listeners]) listener(next);

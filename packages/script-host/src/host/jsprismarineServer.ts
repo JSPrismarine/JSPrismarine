@@ -252,6 +252,10 @@ export const JSPRISMARINE_SERVER = {
                 type: 'number',
                 summary:
                     'The player limit the list shows. `max-players` until a pack changes it. A change shows in the list only: the server still turns a player away at `max-players`.'
+            },
+            pinnedMotd: {
+                type: 'string | undefined',
+                summary: 'The MOTD `pinMotd` shows, or `undefined` while none is pinned.'
             }
         },
         methods: {
@@ -264,6 +268,17 @@ export const JSPRISMARINE_SERVER = {
             reset: {
                 summary:
                     "Takes back every change the pack made, at once rather than when its scripts stop, so the list shows another pack's change or the server's own values again.",
+                parameters: '',
+                returns: 'void'
+            },
+            pinMotd: {
+                summary:
+                    "Shows a MOTD over every pack's, in every level, whichever pack changes the list later, such as for maintenance. It stays when the pack's scripts stop, as on `/reload`, until a pack takes it out or the server stops. Throws a `TypeError` for a MOTD that is not a string or holds a `;`.",
+                parameters: 'motd: string',
+                returns: 'void'
+            },
+            unpinMotd: {
+                summary: 'Takes the pinned MOTD out, whichever pack or level pinned it.',
                 parameters: '',
                 returns: 'void'
             }
@@ -1261,6 +1276,8 @@ export const JSPRISMARINE_HOST_FUNCTIONS = [
     'serverListStatus',
     'updateServerList',
     'resetServerList',
+    'pinServerListMotd',
+    'unpinServerListMotd',
     'readConfig',
     'writeConfig',
     'onConfigChange',
@@ -1325,6 +1342,8 @@ export const JSPRISMARINE_HOST_ACCESS: Readonly<
     serverListStatus: 'read',
     updateServerList: { writes: 'serverList.update' },
     resetServerList: { writes: 'serverList.reset' },
+    pinServerListMotd: { writes: 'serverList.pinMotd' },
+    unpinServerListMotd: { writes: 'serverList.unpinMotd' },
     readConfig: 'read',
     writeConfig: { writes: 'config.write' },
     onConfigChange: 'read',
@@ -1455,7 +1474,10 @@ const CALLABLE_SOURCES: Readonly<Record<Exclude<LiveMember, 'performance'>, stri
         '        get onlinePlayers() { return status().onlinePlayers; },',
         '        get maxPlayers() { return status().maxPlayers; },',
         '        update(options) { host.updateServerList(options); },',
-        '        reset() { host.resetServerList(); }',
+        '        get pinnedMotd() { return status().pinnedMotd; },',
+        '        reset() { host.resetServerList(); },',
+        '        pinMotd(motd) { host.pinServerListMotd(motd); },',
+        '        unpinMotd() { host.unpinServerListMotd(); }',
         '    });',
         '})()'
     ].join('\n'),
@@ -1681,7 +1703,9 @@ export const TEXT_HOST_FUNCTIONS = [
 export const SERVER_LIST_HOST_FUNCTIONS = [
     'serverListStatus',
     'updateServerList',
-    'resetServerList'
+    'resetServerList',
+    'pinServerListMotd',
+    'unpinServerListMotd'
 ] as const satisfies readonly (typeof JSPRISMARINE_HOST_FUNCTIONS)[number][];
 
 /** The host functions behind `gameRules`, installed only on a server that keeps custom gamerules. */

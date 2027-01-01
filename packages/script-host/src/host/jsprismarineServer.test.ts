@@ -61,6 +61,8 @@ const recordingHost = () => {
         ),
         updateServerList: record('updateServerList', () => undefined),
         resetServerList: record('resetServerList', () => undefined),
+        pinServerListMotd: record('pinServerListMotd', () => undefined),
+        unpinServerListMotd: record('unpinServerListMotd', () => undefined),
         readConfig: record('readConfig', () => JSON.stringify({ interval: 20, groups: { vip: 'x' } })),
         writeConfig: record('writeConfig', () => undefined),
         onConfigChange: record('onConfigChange', () => undefined),

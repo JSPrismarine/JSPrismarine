@@ -72,6 +72,9 @@ if (jsp !== undefined) {
         jsp.serverList.update({ motd: `${motd} §7${onlinePlayers}/${maxPlayers}`, levelName: 'Lobby' });
         jsp.serverList.update({ maxPlayers: 100 });
         jsp.serverList.update({ motd: { motds: ['One', 'Two'], order: 'random' } });
+        const pinned: string | undefined = jsp.serverList.pinnedMotd;
+        if (pinned === undefined) jsp.serverList.pinMotd('Down for maintenance');
+        else jsp.serverList.unpinMotd();
         // @ts-expect-error An order the module does not name.
         jsp.serverList.update({ motd: { motds: ['One'], order: 'backwards' } });
         jsp.serverList.reset();

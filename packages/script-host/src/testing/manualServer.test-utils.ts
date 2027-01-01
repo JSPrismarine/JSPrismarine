@@ -21,12 +21,17 @@ export class ManualServerList implements ScriptServerListMembers {
         onlinePlayers: 2,
         maxPlayers: 20
     };
-    /** Every change, as `update <fields>` or `reset`. */
+    /** Every change, as `update <fields>`, `reset`, `pin <motd>` or `unpin`. */
     public readonly calls: string[] = [];
     private shown = ManualServerList.OWN;
+    private pinned: string | undefined;
 
     public current(): ScriptServerListStatus {
-        return this.shown;
+        return this.pinned === undefined ? this.shown : { ...this.shown, motd: this.pinned, pinnedMotd: this.pinned };
+    }
+    public pinMotd(motd: string | undefined): void {
+        this.calls.push(motd === undefined ? 'unpin' : `pin ${motd}`);
+        this.pinned = motd;
     }
     public update(_owner: object, { motd, ...fields }: ScriptServerListChanges): void {
         this.calls.push(`update ${JSON.stringify({ ...(motd === undefined ? {} : { motd }), ...fields })}`);

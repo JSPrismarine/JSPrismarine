@@ -1092,6 +1092,9 @@ system.run(() => {
                 this.calls.push('reset');
                 this.shown = RecordingServerList.BASE;
             }
+            public pinMotd(motd: string | undefined): void {
+                this.calls.push(motd === undefined ? 'unpin' : `pin ${motd}`);
+            }
         }
 
         /** Each bar call the server got, as its kind, its player and the bar's id. */
@@ -1374,6 +1377,7 @@ system.run(() => {
                             show('rotated semicolon', () => jsp.serverList.update({ motd: { motds: ['a', 'b;c'] } }));
                             show('order', () => jsp.serverList.update({ motd: { motds: ['a'], order: 'backwards' } }));
                             show('options', () => jsp.serverList.update('motd'));
+                            show('pinned semicolon', () => jsp.serverList.pinMotd('a;b'));
                             show('frozen', () => Object.isFrozen(jsp.serverList));
                         }, 1);
                         system.runTimeout(() => {
@@ -1383,6 +1387,8 @@ system.run(() => {
                             jsp.serverList.update({ onlinePlayers: -3 });
                             jsp.serverList.update({ motd: { motds: ['one', 'two'] } });
                             jsp.serverList.update({ motd: { motds: ['one', 'two'], order: 'random' } });
+                            jsp.serverList.pinMotd('down');
+                            jsp.serverList.unpinMotd();
                         }, 2);`)
                 ],
                 { members }
@@ -1401,6 +1407,7 @@ system.run(() => {
                 'rotated semicolon TypeError: serverList.update takes a list of at least one string without `;` as its motd.motds',
                 'order TypeError: serverList.update takes one of in-order, random as its motd.order',
                 'options TypeError: serverList.update takes an object as its options',
+                'pinned semicolon TypeError: serverList.pinMotd takes a string without `;` as its motd',
                 'frozen true'
             ]);
             expect(list.calls).toEqual([
@@ -1409,6 +1416,8 @@ system.run(() => {
                 'update {"onlinePlayers":-3}',
                 'update {"motd":{"motds":["one","two"],"order":"in-order"}}',
                 'update {"motd":{"motds":["one","two"],"order":"random"}}',
+                'pin down',
+                'unpin',
                 'reset'
             ]);
         });

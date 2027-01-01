@@ -118,4 +118,19 @@ describe('ServerStatus', () => {
         status.override(first, { motd: 'alone' });
         expect(status.current()).toStrictEqual({ ...BASE, motd: 'alone' });
     });
+
+    it("shows a pinned MOTD over every owner's, later changes included, until it is taken out", () => {
+        const status = new ServerStatus(BASE);
+        const entry = {};
+
+        status.pinMotd('maintenance');
+        status.override(entry, { motd: { motds: ['one', 'two'], order: 'in-order' }, maxPlayers: 50 });
+        expect(status.current()).toStrictEqual({ ...BASE, motd: 'maintenance', maxPlayers: 50 });
+        status.clear(entry);
+        expect([status.getMotd(), status.getPinnedMotd()]).toStrictEqual(['maintenance', 'maintenance']);
+
+        status.pinMotd(undefined);
+        expect(status.current()).toStrictEqual(BASE);
+        expect(status.getPinnedMotd()).toBeUndefined();
+    });
 });

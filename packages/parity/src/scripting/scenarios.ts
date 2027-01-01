@@ -283,7 +283,10 @@ export const SCRIPT_SCENARIOS: readonly ScriptScenario[] = [
                             maxPlayers: 'number',
                             motd: 'string',
                             onlinePlayers: 'number',
+                            pinMotd: 'function',
+                            pinnedMotd: 'undefined',
                             reset: 'function',
+                            unpinMotd: 'function',
                             update: 'function'
                         },
                         placeholders: {

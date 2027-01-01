@@ -271,10 +271,12 @@ export const scriptPermissionMembers = (
 export const scriptServerListMembers = (status: ServerStatus): ScriptServerListMembers => ({
     current: () => {
         const { motd, levelName, onlinePlayers, maxPlayers } = status.current();
-        return { motd, levelName, onlinePlayers, maxPlayers };
+        const pinnedMotd = status.getPinnedMotd();
+        return { motd, levelName, onlinePlayers, maxPlayers, ...(pinnedMotd === undefined ? {} : { pinnedMotd }) };
     },
     update: (owner, fields) => status.override(owner, fields),
-    reset: (owner) => status.clear(owner)
+    reset: (owner) => status.clear(owner),
+    pinMotd: (motd) => status.pinMotd(motd)
 });
 
 /**
