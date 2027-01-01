@@ -257,7 +257,7 @@ export const JSPRISMARINE_SERVER = {
         methods: {
             update: {
                 summary:
-                    "Changes what the server list shows. A property the options leave out keeps the value the pack gave it before, or the server's own. Throws a `TypeError` for a MOTD or second name with a `;`, which the Bedrock ping cannot carry, and for a count that is not a whole number from 0 to 2147483647.",
+                    "Changes what the server list shows. A property the options leave out keeps the value the pack gave it before, or the server's own. Throws a `TypeError` for a MOTD or second name with a `;`, which the Bedrock ping cannot carry, and for a count that is not a whole number from -2147483648 to 2147483647.",
                 parameters: 'options: ServerListOptions',
                 returns: 'void'
             },
@@ -808,12 +808,12 @@ export const JSPRISMARINE_TYPES = {
             onlinePlayers: {
                 type: 'number',
                 optional: true,
-                summary: 'The online count to show, a whole number from 0 to 2147483647.'
+                summary: 'The online count to show, a whole number from -2147483648 to 2147483647.'
             },
             maxPlayers: {
                 type: 'number',
                 optional: true,
-                summary: 'The player limit to show, a whole number from 0 to 2147483647.'
+                summary: 'The player limit to show, a whole number from -2147483648 to 2147483647.'
             }
         }
     },

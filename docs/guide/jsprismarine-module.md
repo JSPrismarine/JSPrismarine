@@ -347,7 +347,8 @@ A property `update` leaves out keeps its value, and `serverList.reset()` takes e
 pack made back. The changes also go when the pack's scripts stop, on `/reload` or at shutdown.
 Where two packs change one property, the one that changed it last shows, and a reset shows the
 other pack's change again. A MOTD or second name with a `;` throws a `TypeError`, since the
-Bedrock ping separates its fields with it, and so does a count that is not a whole number.
+Bedrock ping separates its fields with it, and so does a count that is not a whole number. A count
+may be negative.
 
 Color codes show on Java Edition and through the query protocol. The server takes them out for
 Bedrock clients, whose server list shows a code as text.
