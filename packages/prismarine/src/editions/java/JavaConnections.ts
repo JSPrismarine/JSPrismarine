@@ -47,6 +47,8 @@ export interface JavaStatusSource {
     /** Players of both editions. */
     getOnlinePlayerCount(): number;
     getMaxPlayerCount(): number;
+    /** The icon as a PNG data URL, or undefined for none. */
+    getIcon(): string | undefined;
 }
 
 /** What the login reads of the server. */

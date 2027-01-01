@@ -642,6 +642,13 @@ End through portals and commands, and respawn in the dimension their spawn point
 their own experience and status effects, but cannot yet move items in a survival inventory.
 [The Java multiprotocol plan](../plans/java-multiprotocol.md) tracks that work.
 
+To show an icon beside the server in a Java client's server list, put a
+<!-- fact:server.iconSize -->64 by 64<!-- /fact --> pixel PNG named
+<!-- fact:server.iconFile -->`server-icon.png`<!-- /fact --> in the server's folder, beside
+`config.json`, as on a vanilla Java server, and restart. The server logs a file it cannot use and
+shows no icon. Bedrock's server list has no icons. An addon can change the icon while the server
+runs ([Change what the server list shows](jsprismarine-module.md#change-what-the-server-list-shows)).
+
 When another program holds `java-port`, the server does not start, and its error names the port.
 Free it, change `java-port`, or set `java-enabled` to `false`.
 

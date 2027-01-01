@@ -59,6 +59,7 @@ const recordingHost = () => {
         serverListStatus: record('serverListStatus', () =>
             JSON.stringify({ motd: '§aLobby', levelName: 'JSPrismarine', onlinePlayers: 3, maxPlayers: 20 })
         ),
+        serverListIcon: record('serverListIcon', () => 'data:image/png;base64,AA=='),
         updateServerList: record('updateServerList', () => undefined),
         resetServerList: record('resetServerList', () => undefined),
         pinServerListMotd: record('pinServerListMotd', () => undefined),
@@ -506,6 +507,7 @@ describe('@jsprismarine/server', () => {
             3,
             20
         ]);
+        expect(at(serverList, 'icon')).toBe('data:image/png;base64,AA==');
         const update = at(serverList, 'update');
         const reset = at(serverList, 'reset');
         if (typeof update !== 'function' || typeof reset !== 'function')
@@ -515,7 +517,7 @@ describe('@jsprismarine/server', () => {
         reset();
 
         expect(calls.filter(([name]) => name === 'updateServerList' || name === 'resetServerList')).toEqual([
-            ['updateServerList', options],
+            ['updateServerList', options, undefined, undefined],
             ['resetServerList']
         ]);
         expect(calls.filter(([name]) => name === 'serverListStatus')).toHaveLength(4);

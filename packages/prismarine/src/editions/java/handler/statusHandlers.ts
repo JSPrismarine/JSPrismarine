@@ -3,7 +3,13 @@
  * the pong.
  */
 import { ClientIntent, Intention } from '@jsprismarine/protocol/java/packet/handshake';
-import { PingRequest, PongResponse, StatusRequest, StatusResponse } from '@jsprismarine/protocol/java/packet/status';
+import {
+    PingRequest,
+    PongResponse,
+    STATUS_JSON_LIMIT,
+    StatusRequest,
+    StatusResponse
+} from '@jsprismarine/protocol/java/packet/status';
 import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
 import { JAVA_RELEASES } from '@jsprismarine/protocol/java/versions/javaReleases';
 
@@ -15,7 +21,7 @@ import { javaHandler } from './JavaPacketHandler';
 
 /**
  * The JSON of `status` as a `Status Response` carries it.
- * @param status - The server's name, MOTD and counts.
+ * @param status - The server's name, MOTD, counts and icon.
  * @param enforcesSecureChat - Whether chat must be signed.
  * @param newest - The newest release the server lets join, which the client's server list shows.
  * @param client - The IP address of the client that asked.
@@ -26,13 +32,22 @@ export const statusJson = (
     enforcesSecureChat: boolean,
     newest: JavaProtocol,
     client: string
-): string =>
-    JSON.stringify({
-        version: { name: newest.minecraftVersion, protocol: newest.protocolVersion },
-        players: { max: status.getMaxPlayerCount(), online: status.getOnlinePlayerCount() },
-        description: { text: status.getMotd(client) },
-        enforcesSecureChat
-    });
+): string => {
+    // Read once: each read for a client moves it on to the next MOTD of a rotation.
+    const text = status.getMotd(client);
+    const json = (favicon: string | undefined): string =>
+        JSON.stringify({
+            version: { name: newest.minecraftVersion, protocol: newest.protocolVersion },
+            players: { max: status.getMaxPlayerCount(), online: status.getOnlinePlayerCount() },
+            description: { text },
+            // JSON leaves the key out while there is no icon, as a vanilla server does.
+            favicon,
+            enforcesSecureChat
+        });
+    const whole = json(status.getIcon());
+    // A client hangs up on a longer response, so a long MOTD costs the icon and not the entry.
+    return whole.length > STATUS_JSON_LIMIT ? json(undefined) : whole;
+};
 
 /** The releases a server lets join, newest first: its own, or every release this server speaks. */
 const servedReleases = (options: JavaLoginOptions): readonly JavaProtocol[] => options.releases?.() ?? JAVA_RELEASES;

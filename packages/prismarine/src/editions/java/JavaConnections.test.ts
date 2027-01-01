@@ -109,7 +109,8 @@ import type { JavaResourcePackOffer } from './javaResourcePack';
 import type { JavaProfile } from './javaAuth';
 import { offlineUuid, serverHash } from '@jsprismarine/protocol/java/javaIdentity';
 import { JAVA_LOGIN_TIMEOUT_MS, JavaConnections } from './JavaConnections';
-import type { LoginTimer } from './JavaConnections';
+import type { JavaStatusSource, LoginTimer } from './JavaConnections';
+import { statusJson } from './handler/statusHandlers';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 
 /**
@@ -147,7 +148,12 @@ const JOIN_SETTINGS = {
     showDeathScreen: true,
     doLimitedCrafting: false
 };
-const status = { getMotd: () => 'A JSPrismarine server', getOnlinePlayerCount: () => 3, getMaxPlayerCount: () => 20 };
+const status = {
+    getMotd: () => 'A JSPrismarine server',
+    getOnlinePlayerCount: () => 3,
+    getMaxPlayerCount: () => 20,
+    getIcon: () => undefined
+};
 const quiet = { debug: () => {}, info: () => {}, warn: () => {} };
 /** The settings a client in Swedish sends, with a view distance of 6. */
 const SETTINGS = {
@@ -261,6 +267,26 @@ describe('JavaConnections', () => {
         });
         expect(await java.receive(PongResponse)).toEqual({ timestamp: 42n });
         await java.closed;
+    });
+
+    it("sends the server's icon in the status, and no favicon without one", () => {
+        const status = {
+            getMotd: () => 'x',
+            getOnlinePlayerCount: () => 0,
+            getMaxPlayerCount: () => 1,
+            getIcon: () => undefined
+        };
+        const sent = (source: JavaStatusSource): unknown =>
+            JSON.parse(statusJson(source, false, NEWEST_JAVA_RELEASE, '127.0.0.1'));
+
+        expect(sent({ ...status, getIcon: () => 'data:image/png;base64,AA==' })).toHaveProperty(
+            'favicon',
+            'data:image/png;base64,AA=='
+        );
+        expect(sent({ ...status, getIcon: () => undefined })).not.toHaveProperty('favicon');
+        // Both would pass the length a client reads, so the MOTD stays and the icon goes.
+        const long = { ...status, getMotd: () => 'x'.repeat(20_000), getIcon: () => 'y'.repeat(20_000) };
+        expect(sent(long)).not.toHaveProperty('favicon');
     });
 
     it('logs an offline player in under the UUID their name gives', async () => {

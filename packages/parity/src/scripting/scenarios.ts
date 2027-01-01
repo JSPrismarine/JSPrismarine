@@ -279,6 +279,7 @@ export const SCRIPT_SCENARIOS: readonly ScriptScenario[] = [
                         bossBars: { show: 'function' },
                         playerList: { reset: 'function', setDisplayName: 'function' },
                         serverList: {
+                            icon: 'undefined',
                             levelName: 'string',
                             maxPlayers: 'number',
                             motd: 'string',

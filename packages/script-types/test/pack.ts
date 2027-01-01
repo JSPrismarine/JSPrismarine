@@ -77,6 +77,9 @@ if (jsp !== undefined) {
         else jsp.serverList.unpinMotd();
         // @ts-expect-error An order the module does not name.
         jsp.serverList.update({ motd: { motds: ['One'], order: 'backwards' } });
+        const icon: string | undefined = jsp.serverList.icon;
+        jsp.serverList.update({ icon: icon ?? null });
+        jsp.serverList.update({ icon: new Uint8Array(64 * 64 * 4) });
         jsp.serverList.reset();
         // @ts-expect-error A count is a number.
         jsp.serverList.update({ onlinePlayers: '7' });

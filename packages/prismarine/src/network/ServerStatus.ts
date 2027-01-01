@@ -22,6 +22,11 @@ export interface ServerListFields {
     readonly onlinePlayers: number;
     /** How many players the list says may be online at once. */
     readonly maxPlayers: number;
+    /**
+     * The icon as a PNG data URL (`serverIcon.ts`), or undefined for none. Java Edition's
+     * multiplayer screen is the only list that shows one.
+     */
+    readonly icon?: string | undefined;
 }
 
 /** Everything the status holds: the fields an owner may change, and what only the server sets. */
@@ -56,6 +61,7 @@ const same = (a: ServerStatusSnapshot, b: ServerStatusSnapshot): boolean =>
     a.levelName === b.levelName &&
     a.onlinePlayers === b.onlinePlayers &&
     a.maxPlayers === b.maxPlayers &&
+    a.icon === b.icon &&
     a.protocol === b.protocol &&
     a.version === b.version &&
     a.gamemode === b.gamemode;
@@ -113,6 +119,11 @@ export class ServerStatus {
     /** The player limit shown now. */
     public getMaxPlayerCount(): number {
         return this.shown.maxPlayers;
+    }
+
+    /** The icon shown now, as a PNG data URL, or undefined when there is none. */
+    public getIcon(): string | undefined {
+        return this.shown.icon;
     }
 
     /**

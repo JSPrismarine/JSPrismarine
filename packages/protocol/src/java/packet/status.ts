@@ -11,13 +11,16 @@ import { defineJavaPacket } from './JavaPacket';
  */
 export const StatusRequest = defineJavaPacket('Status Request', 'status/serverbound/status_request', {});
 
+/** The most characters the JSON of a {@link StatusResponse} may have; a client refuses a longer one. */
+export const STATUS_JSON_LIMIT = 32_767;
+
 /**
  * `Status Response` (clientbound): the server's description as JSON, with its version, its player
  * count and its MOTD.
  * @javaSource ClientboundStatusResponsePacket.STREAM_CODEC
  */
 export const StatusResponse = defineJavaPacket('Status Response', 'status/clientbound/status_response', {
-    json: javaString(32_767)
+    json: javaString(STATUS_JSON_LIMIT)
 });
 
 /**

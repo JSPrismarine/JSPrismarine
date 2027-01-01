@@ -374,6 +374,30 @@ cannot fill its memory.
 level runs its own copy of a pack, and the pinned MOTD covers them all, whichever changes the list
 later. It stays through a `/reload`, until `serverList.unpinMotd()` or the server stops.
 
+`icon` changes the picture Java Edition's multiplayer screen shows beside the server, which is the
+server's <!-- fact:server.iconFile -->`server-icon.png`<!-- /fact --> until a pack changes it. Give it a <!-- fact:server.iconSize -->64 by 64<!-- /fact --> PNG as a
+`data:image/png;base64,` URL, or draw one: a `Uint8Array` of red, green, blue and alpha bytes, row
+by row from the top left. `null` shows none. A client asks for the icon when it refreshes its
+list, so a changing icon shows there and does not animate. This one fills from the bottom as
+players join:
+
+```js
+const SIZE = 64;
+const drawIcon = (share) => {
+    const pixels = new Uint8Array(SIZE * SIZE * 4);
+    for (let at = 0; at < pixels.length; at += 4) {
+        const row = Math.floor(at / 4 / SIZE);
+        pixels.set(SIZE - row <= share * SIZE ? [85, 255, 85, 255] : [40, 40, 40, 255], at);
+    }
+    return pixels;
+};
+
+jsp.serverList.update({ icon: drawIcon(jsp.serverList.onlinePlayers / jsp.serverList.maxPlayers) });
+```
+
+An icon of any other size or kind throws a `TypeError` and changes nothing. A JSPrismarine from
+before icons ignores the property, so check `'icon' in jsp.serverList` first.
+
 `maxPlayers` changes only what the list shows: the server still turns a player away at
 `max-players`. [The MOTD addon](../../addons/motd/README.md) renders the MOTD from
 templates with placeholders, colors and animations.

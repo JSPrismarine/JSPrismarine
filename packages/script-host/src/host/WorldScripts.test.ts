@@ -1084,8 +1084,10 @@ system.run(() => {
             public current(): ScriptServerListStatus {
                 return this.shown;
             }
-            public update(_owner: object, { motd, ...fields }: ScriptServerListChanges): void {
+            public readonly icons: ScriptServerListChanges['icon'][] = [];
+            public update(_owner: object, { motd, icon, ...fields }: ScriptServerListChanges): void {
                 this.calls.push(`update ${JSON.stringify({ ...(motd === undefined ? {} : { motd }), ...fields })}`);
+                if (icon !== undefined) this.icons.push(icon);
                 this.shown = { ...this.shown, ...fields, ...(typeof motd === 'string' ? { motd } : {}) };
             }
             public reset(): void {
@@ -1420,6 +1422,46 @@ system.run(() => {
                 'unpin',
                 'reset'
             ]);
+        });
+
+        it("takes the server list's icon as a PNG URL, drawn pixels or null, and refuses anything else", () => {
+            const members = new RecordingMembers();
+            const list = new RecordingServerList();
+            members.serverList = list;
+            const { scripts, log } = start(
+                [
+                    writePack(`import { system } from '@minecraft/server';
+                        const show = (label, icon) => {
+                            try { jsp.serverList.update({ icon }); } catch (error) { console.warn(label, String(error)); }
+                        };
+                        let jsp;
+                        import('@jsprismarine/server').then((module) => { jsp = module; });
+                        system.runTimeout(() => {
+                            console.warn('own', String(jsp.serverList.icon));
+                            show('png', 'data:image/png;base64,AQID');
+                            const pixels = new Uint8Array(64 * 64 * 4).fill(171);
+                            pixels[0] = 5;
+                            show('pixels', pixels);
+                            show('none', null);
+                            show('short', new Uint8Array(4));
+                            show('wide', new Uint32Array(64 * 64 * 4));
+                            show('text', 'https://example.org/icon.png');
+                        }, 1);`)
+                ],
+                { members }
+            );
+            scripts.flush();
+            scripts.flush();
+            scripts.shutdown();
+
+            const refusal =
+                'TypeError: serverList.update takes a `data:image/png;base64,` URL, a Uint8Array of 16384 bytes or null as its icon';
+            expect(log.printed()).toEqual(['own undefined', `short ${refusal}`, `wide ${refusal}`, `text ${refusal}`]);
+            const [png, drawn, none] = list.icons;
+            expect(list.icons).toHaveLength(3);
+            expect(png).toEqual({ png: Buffer.from([1, 2, 3]) });
+            expect(drawn).toEqual({ pixels: Buffer.alloc(64 * 64 * 4, 171).fill(5, 0, 1) });
+            expect(none).toBeNull();
         });
 
         it('gives every player list name back when the scripts stop, and only the ones still set', () => {

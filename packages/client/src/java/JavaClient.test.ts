@@ -36,7 +36,12 @@ const listen = async ({
 } = {}) => {
     const transport = new TcpTransport(new ConnectionIds(), quiet);
     new JavaConnections(transport, {
-        status: { getMotd: () => 'A JSPrismarine server', getOnlinePlayerCount: () => 3, getMaxPlayerCount: () => 20 },
+        status: {
+            getMotd: () => 'A JSPrismarine server',
+            getOnlinePlayerCount: () => 3,
+            getMaxPlayerCount: () => 20,
+            getIcon: () => undefined
+        },
         brand: 'JSPrismarine',
         onlineMode: () => onlineMode,
         compressionThreshold: () => 64,

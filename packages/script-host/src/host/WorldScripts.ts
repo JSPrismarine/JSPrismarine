@@ -1833,9 +1833,14 @@ export class WorldScripts {
             return this.serverList;
         };
         return {
-            serverListStatus: () => JSON.stringify(list().current()),
-            updateServerList: (options) => {
-                list().update(loaded, serverListOptions(this.engine, options, 'serverList.update'));
+            serverListStatus: () => {
+                // The icon is tens of kilobytes, so a read of it alone sends it.
+                const { icon: _icon, ...status } = list().current();
+                return JSON.stringify(status);
+            },
+            serverListIcon: () => list().current().icon,
+            updateServerList: (options, icon, pixels) => {
+                list().update(loaded, serverListOptions(this.engine, options, 'serverList.update', { icon, pixels }));
                 return undefined;
             },
             resetServerList: () => {
