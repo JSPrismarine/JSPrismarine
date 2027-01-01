@@ -79,6 +79,13 @@ interface MergedMember {
     path?: string;
 }
 
+interface TagFrame {
+    tag: string;
+    members: ArrayIterator<MergedMember>;
+    keys: Set<string>;
+    cacheable: boolean;
+}
+
 const normalize = (member: TagMember, source: TagSource): MergedMember => {
     const entry = typeof member === 'string' ? { id: member } : member;
     return {
@@ -131,9 +138,8 @@ export class Tags<T> {
      *
      * A later file appends to the tag unless it sets `replace`, which drops
      * everything earlier packs contributed. A `#namespace:tag` member expands
-     * to that tag's own members, transitively. A reference that closes a cycle
-     * is dropped and reported as `tag.cycle` rather than thrown, so one bad
-     * pack cannot stop a load.
+     * to that tag's own members, transitively. A reference back to a tag being
+     * expanded is dropped and reported as `tag.cycle` rather than thrown.
      */
     public rebuild(sources: Iterable<TagSource>): void {
         const merged = new Map<string, MergedMember[]>();
@@ -162,14 +168,15 @@ export class Tags<T> {
 
         const sets = new Map<string, HolderSet<T>>();
         const reverse = new Map<string, string[]>();
+        const resolved = new Map<string, ReadonlySet<string>>();
 
         for (const tag of merged.keys()) {
-            const keys = this.resolve(tag, merged, [], add);
+            const keys = resolved.get(tag) ?? this.resolve(tag, merged, resolved, add);
             sets.set(
                 tag,
                 new TagSet(
                     tag,
-                    keys.map((key) => this.registry.holder(key))
+                    Array.from(keys, (key) => this.registry.holder(key))
                 )
             );
             for (const key of keys) {
@@ -206,16 +213,40 @@ export class Tags<T> {
 
     /** Expands one tag into registry keys, dropping and reporting bad members. */
     private resolve(
-        tag: string,
+        root: string,
         merged: ReadonlyMap<string, MergedMember[]>,
-        path: readonly string[],
+        resolved: Map<string, ReadonlySet<string>>,
         add: Report
-    ): string[] {
-        const keys: string[] = [];
-        const present = new Set<string>();
-        const walked = [...path, tag];
+    ): ReadonlySet<string> {
+        const frames: TagFrame[] = [];
+        const active = new Map<string, number>();
+        const visited = new Set<string>();
+        const enter = (tag: string, members: MergedMember[]): TagFrame => {
+            const frame: TagFrame = { tag, members: members.values(), keys: new Set(), cacheable: true };
+            active.set(tag, frames.length);
+            visited.add(tag);
+            frames.push(frame);
+            return frame;
+        };
+        const first = enter(root, merged.get(root)!);
 
-        for (const member of merged.get(tag) ?? []) {
+        while (frames.length !== 0) {
+            const frame = frames[frames.length - 1]!;
+            const { tag, keys } = frame;
+            const next = frame.members.next();
+            if (next.done) {
+                frames.pop();
+                active.delete(tag);
+                if (frame.cacheable) resolved.set(tag, keys);
+                const parent = frames[frames.length - 1];
+                if (parent) {
+                    for (const key of keys) parent.keys.add(key);
+                    if (!frame.cacheable) parent.cacheable = false;
+                }
+                continue;
+            }
+
+            const member = next.value;
             if (!member.id.startsWith('#')) {
                 if (!this.registry.has(member.id)) {
                     if (!member.required) continue;
@@ -227,16 +258,15 @@ export class Tags<T> {
                         message: `tag ${tag} lists ${member.id}, which the ${this.registry.name} registry does not have`
                     });
                 }
-                if (!present.has(member.id)) {
-                    present.add(member.id);
-                    keys.push(member.id);
-                }
+                keys.add(member.id);
                 continue;
             }
 
             const referenced = member.id.slice(1);
-            if (walked.includes(referenced)) {
-                const loop = walked.slice(walked.indexOf(referenced));
+            const ancestor = active.get(referenced);
+            if (ancestor !== undefined) {
+                frame.cacheable = false;
+                const loop = frames.slice(ancestor).map((entry) => entry.tag);
                 add(
                     {
                         severity: 'error',
@@ -249,7 +279,8 @@ export class Tags<T> {
                 );
                 continue;
             }
-            if (!merged.has(referenced)) {
+            const members = merged.get(referenced);
+            if (!members) {
                 if (!member.required) continue;
                 add({
                     severity: 'error',
@@ -261,13 +292,18 @@ export class Tags<T> {
                 continue;
             }
 
-            for (const key of this.resolve(referenced, merged, walked, add)) {
-                if (present.has(key)) continue;
-                present.add(key);
-                keys.push(key);
+            const cached = resolved.get(referenced);
+            if (cached) {
+                for (const key of cached) keys.add(key);
+            } else if (visited.has(referenced)) {
+                // This cyclic dependency's members already contribute to this root.
+                // Its partial expansion cannot be reused from a different root.
+                frame.cacheable = false;
+            } else {
+                enter(referenced, members);
             }
         }
 
-        return keys;
+        return first.keys;
     }
 }
