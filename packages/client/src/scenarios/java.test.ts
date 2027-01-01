@@ -31,6 +31,7 @@ import {
     JavaEntityEvent,
     JavaEntityDataSerializer,
     PlayClientInformation,
+    PlayerInfoUpdateDisplayName,
     RemoveEntities,
     SetCarriedItem,
     SetCreativeModeSlot,
@@ -150,6 +151,33 @@ describe('a Java Edition client', () => {
             .find((entry) => entry.getName() === 'Alex');
 
         expect(alex?.getPlayer().locale).toBe('sv_SE');
+    });
+
+    it("updates and clears a listed player's tab-list name", async () => {
+        const session = sessionNamed('Alex');
+        const uuid = session.identity.uuid;
+
+        const renamed = untilJavaReceived(
+            loopback,
+            java.next(PlayerInfoUpdateDisplayName),
+            'the Java client never received the tab-list rename'
+        );
+        await session.setPlayerListName('Renamed');
+        expect(await renamed).toEqual({
+            actions: 0x20,
+            players: [{ uuid, displayName: 'Renamed' }]
+        });
+
+        const cleared = untilJavaReceived(
+            loopback,
+            java.next(PlayerInfoUpdateDisplayName),
+            'the Java client never received the tab-list reset'
+        );
+        await session.setPlayerListName();
+        expect(await cleared).toEqual({
+            actions: 0x20,
+            players: [{ uuid, displayName: null }]
+        });
     });
 
     it('moves its player on the server', async () => {
