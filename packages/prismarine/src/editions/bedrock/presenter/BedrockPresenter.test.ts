@@ -73,9 +73,12 @@ import { SetHealthPacket } from '@jsprismarine/protocol';
 import { PrismarineNetworkErrors } from '@jsprismarine/errors/prismarine/network';
 import ContainerOpenPacket from '@jsprismarine/protocol/bedrock/packet/ContainerOpenPacket';
 import InventoryContentPacket from '@jsprismarine/protocol/bedrock/packet/InventoryContentPacket';
+import InventorySlotPacket from '@jsprismarine/protocol/bedrock/packet/InventorySlotPacket';
+import MobEquipmentPacket from '@jsprismarine/protocol/bedrock/packet/MobEquipmentPacket';
 import HumanInventory from '../../../inventory/HumanInventory';
 import { WindowIds } from '../../../inventory/WindowIds';
 import { WindowTypes } from '../../../inventory/WindowTypes';
+import { Item } from '../../../item/Item';
 
 import PlayerStartItemCooldownPacket from '@jsprismarine/protocol/bedrock/packet/PlayerStartItemCooldownPacket';
 
@@ -913,13 +916,10 @@ describe('BedrockPresenter', () => {
     });
 
     describe("the player's own inventory", () => {
-        it('refuses to show the inventory without a session to read it from', async () => {
-            const { presenter: bedrock } = presenter();
+        const protocolContext = { protocolVersion: 2193 };
 
-            await expect(bedrock.showInventory()).rejects.toBeInstanceOf(PrismarineNetworkErrors.PresenterHasNoSession);
-        });
-
-        it('opens the inventory under the window the session opened, and sends its contents under it', async () => {
+        /** A presenter whose session holds `inventory`, recording every packet it sends. */
+        const inventoryPresenter = (inventory = new HumanInventory()) => {
             const sent: NetworkPacket[] = [];
             const opened: number[] = [];
             const bedrock = new BedrockPresenter(
@@ -929,8 +929,8 @@ describe('BedrockPresenter', () => {
                     runtimeId: 7n,
                     lastInputTick: () => 0n,
                     inventory: {
-                        inventory: () => new HumanInventory(),
-                        codecContext: () => ({ protocolVersion: 2193 }),
+                        inventory: () => inventory,
+                        codecContext: () => protocolContext,
                         equipment: () => ({}),
                         openWindow: (containerType) => {
                             opened.push(containerType);
@@ -939,6 +939,26 @@ describe('BedrockPresenter', () => {
                     }
                 }
             );
+            return { sent, opened, presenter: bedrock, inventory };
+        };
+
+        const contentsOf = (sent: readonly NetworkPacket[], windowId: number): InventoryContentPacket[] =>
+            sent.filter(
+                (packet): packet is InventoryContentPacket =>
+                    packet instanceof InventoryContentPacket && packet.windowId === windowId
+            );
+
+        const itemName = (descriptor: InventoryContentPacket['items'][number]): string =>
+            Item.fromStackDescriptor(protocolContext, descriptor).getName();
+
+        it('refuses to show the inventory without a session to read it from', async () => {
+            const { presenter: bedrock } = presenter();
+
+            await expect(bedrock.showInventory()).rejects.toBeInstanceOf(PrismarineNetworkErrors.PresenterHasNoSession);
+        });
+
+        it('opens the inventory under the window the session opened, and sends its contents under it', async () => {
+            const { sent, opened, presenter: bedrock } = inventoryPresenter();
 
             await bedrock.openOwnInventory();
 
@@ -949,6 +969,95 @@ describe('BedrockPresenter', () => {
             expect(opened).toEqual([WindowTypes.INVENTORY]);
             expect([open.windowId, open.containerEntityId]).toEqual([WindowIds.FIRST, 7n]);
             expect(contents.windowId).toBe(WindowIds.FIRST);
+        });
+
+        it('sends the off hand as window 119 when the inventory is shown, including 64 arrows', async () => {
+            const inventory = new HumanInventory();
+            inventory.container('offhand').set(0, new Item({ name: 'minecraft:arrow', count: 64 }));
+            inventory.container('inventory').set(0, new Item({ name: 'minecraft:stone', count: 3 }));
+            inventory.container('armor').set(1, new Item({ name: 'minecraft:diamond_chestplate', count: 1 }));
+            const { sent, presenter: bedrock } = inventoryPresenter(inventory);
+
+            await bedrock.showInventory();
+
+            const inventoryWindows = contentsOf(sent, WindowIds.INVENTORY);
+            const armorWindows = contentsOf(sent, WindowIds.ARMOR);
+            const offhandWindows = contentsOf(sent, WindowIds.OFFHAND);
+            expect(inventoryWindows).toHaveLength(1);
+            expect(armorWindows).toHaveLength(1);
+            expect(offhandWindows).toHaveLength(1);
+
+            const ownInventory = inventoryWindows[0];
+            const armor = armorWindows[0];
+            const offhand = offhandWindows[0];
+            if (ownInventory === undefined || armor === undefined || offhand === undefined) {
+                throw new Error('expected inventory, armor and offhand windows');
+            }
+
+            expect(ownInventory.items).toHaveLength(36);
+            expect(itemName(ownInventory.items[0]!)).toBe('minecraft:stone');
+            expect(ownInventory.items[0]?.stackSize).toBe(3);
+
+            expect(armor.windowId).toBe(WindowIds.ARMOR);
+            expect(itemName(armor.items[1]!)).toBe('minecraft:diamond_chestplate');
+
+            expect(offhand.containerId).toBe(0);
+            expect(offhand.items).toHaveLength(1);
+            expect(itemName(offhand.items[0]!)).toBe('minecraft:arrow');
+            expect(offhand.items[0]?.stackSize).toBe(64);
+            expect(offhand.items[0]?.stackNetId).toBeGreaterThan(0);
+
+            const hands = sent.filter((packet) => packet instanceof MobEquipmentPacket);
+            const mainHand = hands.find((packet) => packet.getPacketData()?.windowId === WindowIds.INVENTORY);
+            expect(mainHand).toBeInstanceOf(MobEquipmentPacket);
+        });
+
+        it('sends one empty offhand slot when the player holds nothing there', async () => {
+            const { sent, presenter: bedrock } = inventoryPresenter();
+
+            await bedrock.showInventory();
+
+            const [offhand] = contentsOf(sent, WindowIds.OFFHAND);
+            if (offhand === undefined) throw new Error('expected the offhand window');
+            expect(offhand.containerId).toBe(0);
+            expect(offhand.items).toHaveLength(1);
+            expect(offhand.items[0]?.stackSize).toBe(0);
+        });
+
+        it('sends the new off hand after it is filled or cleared, without opening a container', async () => {
+            const inventory = new HumanInventory();
+            const { sent, presenter: bedrock } = inventoryPresenter(inventory);
+
+            inventory.container('offhand').set(0, new Item({ name: 'minecraft:arrow', count: 64 }));
+            await bedrock.showInventory();
+            const filled = contentsOf(sent, WindowIds.OFFHAND).at(-1);
+            if (filled === undefined) throw new Error('expected the filled offhand window');
+            expect(itemName(filled.items[0]!)).toBe('minecraft:arrow');
+            expect(filled.items[0]?.stackSize).toBe(64);
+
+            sent.length = 0;
+            inventory.container('offhand').set(0, null);
+            await bedrock.showInventory();
+            const emptied = contentsOf(sent, WindowIds.OFFHAND).at(-1);
+            if (emptied === undefined) throw new Error('expected the emptied offhand window');
+            expect(emptied.items).toHaveLength(1);
+            expect(emptied.items[0]?.stackSize).toBe(0);
+        });
+
+        it("still shows one of the player's own slots, including the off hand", async () => {
+            const inventory = new HumanInventory();
+            inventory.container('offhand').set(0, new Item({ name: 'minecraft:shield', count: 1 }));
+            const { sent, presenter: bedrock } = inventoryPresenter(inventory);
+
+            await bedrock.showOwnSlot('offhand', 0);
+
+            expect(sent).toHaveLength(1);
+            const packet = sent[0];
+            if (!(packet instanceof InventorySlotPacket)) throw new Error('expected InventorySlotPacket');
+            expect(packet.windowId).toBe(WindowIds.OFFHAND);
+            expect(packet.inventorySlot).toBe(0);
+            expect(packet.item?.stackSize).toBe(1);
+            expect(packet.item?.stackNetId).toBeGreaterThan(0);
         });
     });
 });

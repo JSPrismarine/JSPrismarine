@@ -371,11 +371,14 @@ export class BedrockPresenter implements SessionPresenter {
     }
 
     /**
-     * Sends the player's own slots under `windowId`: the inventory, the hand it holds, and the
-     * armor, which is a window of its own. Every stack goes out with the id the client will name it
-     * by in its requests. The armor's `Full Container Name` has to say armor: the packet defaults
-     * to the player's combined hotbar and inventory, which named the wrong container for window
-     * 120, and a player would open their screen to four empty slots.
+     * Sends the player's own slots under `windowId`: the inventory, the hand it holds, the
+     * armor, which is a window of its own, and the off hand under window 119. Every stack goes
+     * out with the id the client will name it by in its requests. The armor's `Full Container
+     * Name` has to say armor: the packet defaults to the player's combined hotbar and inventory,
+     * which named the wrong container for window 120, and a player would open their screen to
+     * four empty slots. The off hand goes out as one slot with no container name, the same
+     * window {@link sendOwnWindows} sends after a screen opens. An empty off hand still sends
+     * that one empty slot, so a client that held something there is cleared.
      */
     private async sendOwnInventory(windowId: number): Promise<void> {
         const state = this.inventoryState();
@@ -407,10 +410,16 @@ export class BedrockPresenter implements SessionPresenter {
         armor.windowId = WindowIds.ARMOR;
         armor.containerId = ContainerUiId.ARMOR_CONTAINER;
 
+        const offhand = new InventoryContentPacket();
+        offhand.items = windowContents(inventory.container('offhand').items(), 1, context);
+        offhand.windowId = WindowIds.OFFHAND;
+        offhand.containerId = NO_CONTAINER_NAME;
+
         await Promise.all([
             this.connection.sendDataPacket(contents),
             this.connection.sendDataPacket(hand),
             this.connection.sendDataPacket(armor),
+            this.connection.sendDataPacket(offhand),
             ...armorPackets(this.state.runtimeId, state.equipment(), context).map((packet) =>
                 this.connection.sendDataPacket(packet)
             )

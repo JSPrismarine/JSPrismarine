@@ -175,9 +175,10 @@ describe('network', () => {
                 await session.sendInventory();
 
                 const contents = sent.filter((packet) => packet instanceof InventoryContentPacket);
-                expect(contents).toHaveLength(2);
+                expect(contents).toHaveLength(3);
                 const inventory = nth(contents, 0, 'InventoryContentPacket');
                 const armor = nth(contents, 1, 'InventoryContentPacket');
+                const offhand = nth(contents, 2, 'InventoryContentPacket');
 
                 expect(inventory.windowId).toBe(WindowIds.INVENTORY);
                 expect(inventory.containerId).toBe(ContainerUiId.COMBINED_HOTBAR_AND_INVENTORY);
@@ -185,6 +186,11 @@ describe('network', () => {
                 expect(armor.windowId).toBe(WindowIds.ARMOR);
                 expect(armor.containerId).toBe(ContainerUiId.ARMOR_CONTAINER);
                 expect(armor.items.map(itemName)).toContain('minecraft:diamond_chestplate');
+
+                expect(offhand.windowId).toBe(WindowIds.OFFHAND);
+                expect(offhand.containerId).toBe(0);
+                expect(offhand.items).toHaveLength(1);
+                expect(itemName(offhand.items[0]!)).toBe('minecraft:shield');
             });
 
             it('sends every stack with a stack network id of its own', async () => {
@@ -207,8 +213,8 @@ describe('network', () => {
                     .filter((packet) => packet instanceof InventoryContentPacket)
                     .flatMap((packet) => packet.items.map((item) => item.stackNetId))
                     .filter((id): id is number => id !== null);
-                // The stone, and the chestplate in the armor window.
-                expect(ids).toHaveLength(2);
+                // The stone, the chestplate in the armor window, and the shield in the off hand.
+                expect(ids).toHaveLength(3);
                 expect(ids.every((id) => id > 0)).toBe(true);
                 expect(new Set(ids).size).toBe(ids.length);
             });
