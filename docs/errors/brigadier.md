@@ -53,6 +53,15 @@ Thrown as `BrigadierErrors.CommandSyntax`, which extends `Error`.
 
 A command did not parse. The message is Brigadier's own, such as `Expected integer`, followed by where in the input it stopped, and is shown to whoever ran the command.
 
+## `BRIGADIER_CONFLICTING_COMMAND_REQUIREMENTS`
+
+`Cannot merge command node '{name}' with a different requirement`
+
+Thrown as `BrigadierErrors.ConflictingCommandRequirements`, which extends `Error`.
+
+Merging command nodes would discard an explicit permission requirement. Reuse the same
+predicate for both registrations, or register the commands under different names.
+
 ## `BRIGADIER_ROOT_NODE_AS_CHILD`
 
 `Cannot add a RootCommandNode as a child to any other CommandNode`
