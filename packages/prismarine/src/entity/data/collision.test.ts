@@ -10,6 +10,7 @@ import {
     bodyCanOccupy,
     bodyCanOccupyFrom,
     bodyIntersectsMedia,
+    bodyTouchesBlock,
     closestOpenFace,
     hasLineOfSight,
     isSupported,
@@ -48,6 +49,20 @@ describe('hasLineOfSight', () => {
 });
 
 describe('bodyIntersectsMedia', () => {
+    it.each([
+        { position: { x: 0.5, y: Number.MAX_SAFE_INTEGER + 1, z: 0.5 }, box: { width: 1, height: 1 } },
+        { position: { x: 0.5, y: 0, z: 0.5 }, box: { width: 64, height: 64 } }
+    ])('skips invalid or oversized cell ranges: $position $box', ({ position, box }) => {
+        let visits = 0;
+        const classify = (): boolean => {
+            visits += 1;
+            return true;
+        };
+        expect(bodyIntersectsMedia(position, box, classify, classify)).toEqual([false, false]);
+        expect(bodyTouchesBlock(position, box, classify)).toBe(false);
+        expect(visits).toBe(0);
+    });
+
     it('finds water and lava before ending the shared scan', () => {
         const waterVisits: string[] = [];
         const lavaVisits: string[] = [];
