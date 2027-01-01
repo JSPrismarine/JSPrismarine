@@ -224,10 +224,18 @@ export const meleeAttack = (attacker: StoreActor, target: StoreActor, options: M
                   knockbackLevels: shove,
                   damageType: options.damageType
               });
-    const landed = damage > NO_DAMAGE && (world.dataEntities().damageEntity(target, damage, source, 'melee') ?? false);
+    let canceled = false;
+    const landed =
+        damage > NO_DAMAGE &&
+        (world.dataEntities().damageEntity(target, damage, source, 'melee', () => {
+            canceled = true;
+        }) ??
+            false);
 
     // The sounds and the particles are occurrences in the change log, which replication sends.
     if (!landed) {
+        // A blow a listener canceled never happened, so nobody hears it.
+        if (canceled) return false;
         world.sendActorSound(attacker, LevelSoundEvent.ATTACK_NODAMAGE);
         return false;
     }
