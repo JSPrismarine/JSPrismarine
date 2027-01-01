@@ -1914,6 +1914,12 @@ export class WorldScripts {
                     player.present ? levels().transfer(player.id, name, toSpawn === true) : Promise.resolve(false)
                 );
             },
+            redirectJoinToSpawn: (value, level) => {
+                const member = 'levels.redirectJoinToSpawn';
+                const player = playerOf(value, member);
+                const name = text(level, member, 'level');
+                return JSON.stringify(player.present ? levels().redirectJoinToSpawn(player.id, name) : false);
+            },
             createLevel: (name, preset, seed, settle) => {
                 const member = 'levels.create';
                 const levelName = text(name, member, 'name');

@@ -118,6 +118,12 @@ export interface ScriptLevelMembers {
     arrivalOf(player: string): JsprismarineLevelArrivalCause | undefined;
     /** Moves a player to an attached level. @returns Whether the move landed. */
     transfer(player: string, level: string, toSpawn: boolean): Promise<boolean>;
+    /**
+     * Redirects a joining player to start at `level`'s spawn before `StartGame` is sent, so no
+     * teleport follows after the client has its coordinates. @returns Whether the redirect was
+     * applied.
+     */
+    redirectJoinToSpawn(player: string, level: string): boolean;
     create(name: string, preset: string | undefined, seed: string | undefined): Promise<ScriptLevelInfo>;
     attach(level: string): Promise<ScriptLevelInfo>;
     detach(level: string): Promise<void>;

@@ -390,6 +390,12 @@ export const JSPRISMARINE_SERVER = {
                 parameters: 'player: Player, level: string, options?: LevelTransferOptions',
                 returns: 'Promise<boolean>'
             },
+            redirectJoinToSpawn: {
+                summary:
+                    "Redirects a joining player to start at `level`'s spawn before `StartGame` is sent, so no teleport follows after the client has its coordinates. Throws a `TypeError` for a player who left or a level that is not attached.",
+                parameters: 'player: Player, level: string',
+                returns: 'boolean'
+            },
             create: {
                 summary:
                     'Creates a level, records it in `levels.json` and attaches it. Rejects for a name that is taken or not 1 to 64 letters, digits, `_` or `-`.',
@@ -1256,6 +1262,7 @@ export const JSPRISMARINE_HOST_FUNCTIONS = [
     'levelOf',
     'arrivalOf',
     'transferPlayer',
+    'redirectJoinToSpawn',
     'createLevel',
     'attachLevel',
     'detachLevel',
@@ -1320,6 +1327,7 @@ export const JSPRISMARINE_HOST_ACCESS: Readonly<
     levelOf: 'read',
     arrivalOf: 'read',
     transferPlayer: { writes: 'levels.transfer' },
+    redirectJoinToSpawn: { writes: 'levels.transfer' },
     createLevel: { writes: 'levels.create' },
     attachLevel: { writes: 'levels.attach' },
     detachLevel: { writes: 'levels.detach' },
@@ -1495,6 +1503,7 @@ const CALLABLE_SOURCES: Readonly<Record<Exclude<LiveMember, 'performance'>, stri
         '        list: () => info(host.levels()),',
         '        levelOf: (player) => info(host.levelOf(player)),',
         '        arrivalOf: (player) => freeze({ cause: host.arrivalOf(player) }),',
+        '        redirectJoinToSpawn: (player, level) => info(host.redirectJoinToSpawn(player, level)),',
         '        transfer: (player, level, options) =>',
         '            pending((settle) => host.transferPlayer(player, level, options === undefined ? undefined : options.toSpawn, settle)),',
         '        create: (name, options) =>',
@@ -1622,6 +1631,7 @@ export const LEVEL_HOST_FUNCTIONS = [
     'levelOf',
     'arrivalOf',
     'transferPlayer',
+    'redirectJoinToSpawn',
     'createLevel',
     'attachLevel',
     'detachLevel',

@@ -387,12 +387,17 @@ const arrive = (server: Jsprismarine, player: Player): void => {
     // out of sending players to the spawn.
     const lobbyDest = lobbyDestination(server);
     if (lobbyDest !== undefined && 'toSpawn' in lobbyDest.target && lobbyDest.target.toSpawn === true) {
-        server.levels.transfer(player, lobby.id, { toSpawn: true }).then(
-            (landed) => {
-                if (!landed) console.warn(`${LOG} ${player.name} could not be moved to the lobby, ${lobby.name}.`);
-            },
-            (error: unknown) => console.warn(`${LOG} ${error instanceof Error ? error.message : String(error)}`)
-        );
+        // Set the player's position directly to the lobby spawn as they join, before StartGame
+        // carries their coordinates, so no teleport follows. Fall back to a transfer when the
+        // lobby's spawn is not known yet.
+        if (!server.levels.redirectJoinToSpawn(player, lobby.id)) {
+            server.levels.transfer(player, lobby.id, { toSpawn: true }).then(
+                (landed) => {
+                    if (!landed) console.warn(`${LOG} ${player.name} could not be moved to the lobby, ${lobby.name}.`);
+                },
+                (error: unknown) => console.warn(`${LOG} ${error instanceof Error ? error.message : String(error)}`)
+            );
+        }
     }
 };
 

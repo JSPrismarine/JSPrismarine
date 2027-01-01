@@ -1840,6 +1840,10 @@ system.run(() => {
             public transfer(player: string, level: string, toSpawn: boolean): Promise<boolean> {
                 return this.later(`transfer ${player} ${level} ${toSpawn}`);
             }
+            public redirectJoinToSpawn(player: string, level: string): boolean {
+                this.started.push(`redirectJoinToSpawn ${player} ${level}`);
+                return true;
+            }
             public create(name: string, preset?: string, seed?: string): Promise<ScriptLevelInfo> {
                 return this.later(`create ${name} ${preset} ${seed}`);
             }

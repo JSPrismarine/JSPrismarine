@@ -3,6 +3,7 @@ import type { SelectorDialect } from '@jsprismarine/commands/selector';
 import type { GenerationPriority } from '@jsprismarine/chunkgen';
 import { CombatTracker } from './combatTracker';
 import { Vector3 } from '@jsprismarine/math';
+import { OVERWORLD_STEM_ID } from '@jsprismarine/worldgen';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
 import { Gametype } from '@jsprismarine/minecraft';
 import type { ItemStack } from '@jsprismarine/items';
@@ -54,6 +55,7 @@ import { applyPlayerRecord, recordedPosition } from '../world/playerRecord';
 import type { RespawnAnswer, RespawnRequest } from '../world/RespawnSearch';
 import { spawnTarget } from '../world/portal/DimensionTravel';
 import type { respawnPoint } from '../world/SpawnPlacement';
+import { requestedSpawnPosition } from '../world/SpawnPlacement';
 import { outsideTick } from '../world/TickContext';
 import { allSent } from '../network/allSent';
 import { tickCarriedMaps } from './carriedMaps';
@@ -2214,6 +2216,27 @@ export default class PlayerSession {
      */
     public setJoinSpawn(spawn: PlayerSpawn | null): void {
         this.joinSpawn = spawn;
+    }
+
+    /**
+     * Redirects a joining player to start at `level`'s spawn before `StartGame` is sent, so no
+     * teleport follows after the client has its coordinates. Meant to be called while the player
+     * is joining, before {@link StartGame} is sent.
+     * @param level - The level to start the player in.
+     * @returns Whether the redirect was applied: `false` while the level's spawn is not known yet,
+     *   in which case a transfer can move the player once it is.
+     */
+    public redirectJoinToSpawn(level: Level): boolean {
+        const overworld = level.loadedWorld(OVERWORLD_STEM_ID);
+        if (overworld === undefined) return false;
+        const spawn = overworld.getKnownSpawnPosition();
+        if (spawn === null) return false;
+        this.world = overworld;
+        const requested = requestedSpawnPosition(spawn);
+        const eyes = eyePositionAt(requested);
+        this.setJoinSpawn({ requested, position: eyes, relocated: false });
+        this.setPlayerPosition({ position: eyes, type: 'respawn' }, false);
+        return true;
     }
 
     /**

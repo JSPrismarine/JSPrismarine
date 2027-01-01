@@ -44,6 +44,11 @@ export class ManualLevels implements ScriptLevelMembers {
         if (this.find(level)?.attached !== true) throw new RangeError(`No attached level is named ${level}`);
         return true;
     }
+    public redirectJoinToSpawn(player: string, level: string): boolean {
+        this.calls.push(`redirectJoinToSpawn ${player} ${level}`);
+        if (this.find(level)?.attached !== true) throw new RangeError(`No attached level is named ${level}`);
+        return true;
+    }
     public async create(name: string, preset?: string, seed?: string): Promise<ScriptLevelInfo> {
         this.calls.push(`create ${name} ${preset} ${seed}`);
         if (this.find(name) !== undefined) throw new RangeError(`A level is named ${name} already`);

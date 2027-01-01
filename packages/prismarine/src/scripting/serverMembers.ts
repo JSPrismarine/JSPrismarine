@@ -310,6 +310,13 @@ export const scriptLevelMembers = (
             const session = sessionOf(player);
             return session === undefined ? false : transferToLevel(server, session, target, { toSpawn });
         },
+        redirectJoinToSpawn: (player, name) => {
+            const target = manager().getLevel(name) ?? manager().getLevelById(name);
+            if (target === undefined) throw new PrismarineWorldErrors.LevelNotAttached({ name });
+            const session = sessionOf(player);
+            if (session === undefined) return false;
+            return session.redirectJoinToSpawn(target);
+        },
         create: async (name, preset, seed) => attachedInfo(await createLevelWithDefaults(server, name, preset, seed)),
         attach: async (name) => attachedInfo(await manager().attachLevel(name)),
         detach: (name) => manager().detachLevel(name),

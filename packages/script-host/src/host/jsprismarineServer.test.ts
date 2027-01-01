@@ -82,6 +82,7 @@ const recordingHost = () => {
         levelOf: record('levelOf', () => JSON.stringify(arena)),
         arrivalOf: record('arrivalOf', () => 'transfer'),
         transferPlayer: record('transferPlayer', () => undefined),
+        redirectJoinToSpawn: record('redirectJoinToSpawn', () => 'true'),
         createLevel: record('createLevel', () => undefined),
         attachLevel: record('attachLevel', () => undefined),
         detachLevel: record('detachLevel', () => undefined),
