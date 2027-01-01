@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { flattenCommandTree } from './flatten';
-import { literal } from '@jsprismarine/brigadier';
+import { CommandSyntaxException, literal } from '@jsprismarine/brigadier';
+import { CommandPermissionLevel } from '@jsprismarine/minecraft';
 import { CommandRegistry } from './tree';
 
 const ran = () => 1;
@@ -66,6 +67,42 @@ describe('CommandRegistry', () => {
             // The dispatcher checks the alias node, never the root it redirects to.
             expect(parses(registry, 'halt', { allowed: ['stop'] })).toBe(false);
         });
+    });
+
+    it('enforces the resolved authority for fresh and cached commands, including aliases and redirects', () => {
+        type Source = { readonly permissionLevel: CommandPermissionLevel };
+        const registry = new CommandRegistry<Source>({
+            hasAuthority: (_name, source, required) => source.permissionLevel >= required,
+            permissionLevelOf: (name) => (name === 'restricted' ? CommandPermissionLevel.OWNER : undefined)
+        });
+        registry.register(literal<Source>('restricted').executes(ran), { aliases: ['alias'] });
+        registry.register(literal<Source>('run').redirect(registry.getRoot()));
+        const dispatcher = registry.getDispatcher();
+        const owner = { permissionLevel: CommandPermissionLevel.OWNER };
+        const guest = { permissionLevel: CommandPermissionLevel.ANY };
+
+        for (const line of ['restricted', 'alias', 'run alias']) {
+            const parsed = dispatcher.parse(line, owner);
+            expect(dispatcher.execute(parsed)).toEqual([1]);
+            expect(() => dispatcher.execute(line, guest)).toThrow(CommandSyntaxException);
+            expect(() => dispatcher.execute(parsed.copyFor(guest))).toThrow('Unknown command');
+            expect(() => dispatcher.execute(parsed, guest)).toThrow('Unknown command');
+        }
+    });
+
+    it('checks the host gate on the current source after a fork', () => {
+        type Source = { readonly allowed: boolean };
+        const registry = new CommandRegistry<Source>({
+            canUse: (name, source) => name !== 'restricted' || source.allowed
+        });
+        registry.register(literal<Source>('restricted').executes(ran));
+        registry.register(
+            literal<Source>('each').fork(registry.getRoot(), {
+                apply: () => [{ allowed: false }, { allowed: true }]
+            })
+        );
+
+        expect(registry.getDispatcher().execute('each restricted', { allowed: true })).toEqual([1]);
     });
 
     describe('with an include filter', () => {

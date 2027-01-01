@@ -52,6 +52,8 @@ export interface CommandDispatcherOptions {
      * {@link DEFAULT_FORK_LIMIT}.
      */
     readonly forkLimit?: number;
+    /** Rechecks node requirements before running callbacks, including after redirects. */
+    readonly checkRequirementsOnExecute?: boolean;
 }
 
 export default class CommandDispatcher<S> {
@@ -90,6 +92,10 @@ export default class CommandDispatcher<S> {
         this.consumer = consumer;
     }
 
+    /**
+     * Runs a command or a cached parse. When execution checks requirements, an explicit source
+     * replaces the cached parse's source for both authorization and execution.
+     */
     public execute(
         input: string | StringReader | ParseResults<S>,
         source: S | null = null
@@ -99,7 +105,9 @@ export default class CommandDispatcher<S> {
         let parse!: ParseResults<S>; // FIXME: This is a hack to make TypeScript happy.
         if (input instanceof StringReader) {
             if (source) parse = this.parse(input, source);
-        } else parse = input;
+        } else {
+            parse = this.options.checkRequirementsOnExecute && source !== null ? input.copyFor(source) : input;
+        }
 
         if (parse.getReader().canRead()) {
             if (parse.getExceptions().size === 1) {
@@ -126,6 +134,19 @@ export default class CommandDispatcher<S> {
         while (contexts !== null) {
             for (let i = 0; i < contexts.length; i++) {
                 let context = contexts[i]; // FIXME
+                if (context && this.options.checkRequirementsOnExecute) {
+                    const source = context.getSource();
+                    if (
+                        !context.getRootNode().canUse(source) ||
+                        context.getNodes().some((parsed) => !parsed.getNode().canUse(source))
+                    ) {
+                        this.consumer.onCommandComplete(context, false, 0);
+                        if (!forked) {
+                            throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownCommand().create();
+                        }
+                        continue;
+                    }
+                }
                 let child = context?.getChild();
                 if (context && child) {
                     forked = forked || context.isForked();
