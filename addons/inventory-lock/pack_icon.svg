@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <title>Inventory Lock</title>
+    <rect width="16" height="16" fill="#003829"/>
+    <path fill="#001a13" d="M5 1h6v1h-6zM4 2h1v1h-1zM11 2h1v1h-1zM3 3h1v1h-1zM6 3h4v1h-4zM12 3h1v1h-1zM3 4h1v1h-1zM5 4h1v1h-1zM10 4h1v1h-1zM12 4h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM2 6h12v1h-12zM2 7h1v1h-1zM13 7h1v1h-1zM2 8h1v1h-1zM13 8h1v1h-1zM2 9h1v1h-1zM7 9h2v1h-2zM13 9h1v1h-1zM2 10h1v1h-1zM7 10h2v1h-2zM13 10h1v1h-1zM2 11h1v1h-1zM7 11h2v1h-2zM13 11h1v1h-1zM2 12h1v1h-1zM7 12h2v1h-2zM13 12h1v1h-1zM2 13h1v1h-1zM13 13h1v1h-1zM2 14h12v1h-12z"/>
+    <path fill="#a9d9c6" d="M5 2h5v1h-5zM4 3h1v1h-1zM4 4h1v1h-1zM4 5h1v1h-1z"/>
+    <path fill="#5ca48a" d="M10 2h1v1h-1zM5 3h1v1h-1zM10 3h1v1h-1z"/>
+    <path fill="#2f7560" d="M11 3h1v1h-1zM11 4h1v1h-1zM11 5h1v1h-1z"/>
+    <path fill="#ffe49a" d="M3 7h9v1h-9zM3 8h1v1h-1zM3 9h1v1h-1zM3 10h1v1h-1zM3 11h1v1h-1zM3 12h1v1h-1z"/>
+    <path fill="#b07d22" d="M12 7h1v1h-1zM12 8h1v1h-1zM12 9h1v1h-1zM12 10h1v1h-1zM12 11h1v1h-1zM12 12h1v1h-1zM4 13h9v1h-9z"/>
+    <path fill="#f2c14e" d="M4 8h8v1h-8zM4 9h3v1h-3zM9 9h3v1h-3zM4 10h3v1h-3zM9 10h3v1h-3zM4 11h3v1h-3zM9 11h3v1h-3zM4 12h3v1h-3zM9 12h3v1h-3zM3 13h1v1h-1z"/>
+</svg>

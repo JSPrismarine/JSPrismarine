@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <title>Multiverse-Portals</title>
+    <rect width="16" height="16" fill="#003829"/>
+    <path fill="#001a13" d="M2 1h12v1h-12zM2 2h1v1h-1zM13 2h1v1h-1zM2 3h1v1h-1zM11 3h1v1h-1zM13 3h1v1h-1zM2 4h1v1h-1zM11 4h1v1h-1zM13 4h1v1h-1zM2 5h1v1h-1zM11 5h1v1h-1zM13 5h1v1h-1zM2 6h1v1h-1zM11 6h1v1h-1zM13 6h1v1h-1zM2 7h1v1h-1zM11 7h1v1h-1zM13 7h1v1h-1zM2 8h1v1h-1zM11 8h1v1h-1zM13 8h1v1h-1zM2 9h1v1h-1zM11 9h1v1h-1zM13 9h1v1h-1zM2 10h1v1h-1zM11 10h1v1h-1zM13 10h1v1h-1zM2 11h1v1h-1zM11 11h1v1h-1zM13 11h1v1h-1zM2 12h1v1h-1zM4 12h8v1h-8zM13 12h1v1h-1zM2 13h1v1h-1zM13 13h1v1h-1zM2 14h12v1h-12z"/>
+    <path fill="#a9d9c6" d="M3 2h9v1h-9zM3 3h1v1h-1zM3 4h1v1h-1zM3 5h1v1h-1zM3 6h1v1h-1zM3 7h1v1h-1zM3 8h1v1h-1zM3 9h1v1h-1zM3 10h1v1h-1zM3 11h1v1h-1zM3 12h1v1h-1z"/>
+    <path fill="#5ca48a" d="M12 2h1v1h-1zM4 3h7v1h-7zM4 4h1v1h-1zM4 5h1v1h-1zM4 6h1v1h-1zM4 7h1v1h-1zM4 8h1v1h-1zM4 9h1v1h-1zM4 10h1v1h-1zM4 11h1v1h-1zM3 13h1v1h-1z"/>
+    <path fill="#2f7560" d="M12 3h1v1h-1zM12 4h1v1h-1zM12 5h1v1h-1zM12 6h1v1h-1zM12 7h1v1h-1zM12 8h1v1h-1zM12 9h1v1h-1zM12 10h1v1h-1zM12 11h1v1h-1zM12 12h1v1h-1zM4 13h9v1h-9z"/>
+    <path fill="#f2c14e" d="M5 4h2v1h-2zM9 4h2v1h-2zM5 5h1v1h-1zM7 5h3v1h-3zM6 6h1v1h-1zM9 6h1v1h-1zM10 7h1v1h-1zM5 8h1v1h-1zM6 9h1v1h-1zM9 9h1v1h-1zM6 10h3v1h-3zM10 10h1v1h-1zM5 11h2v1h-2zM9 11h2v1h-2z"/>
+    <path fill="#ff6b3d" d="M7 4h2v1h-2zM6 5h1v1h-1zM10 5h1v1h-1zM5 6h1v1h-1zM10 6h1v1h-1zM5 7h1v1h-1zM10 8h1v1h-1zM5 9h1v1h-1zM10 9h1v1h-1zM5 10h1v1h-1zM9 10h1v1h-1zM7 11h2v1h-2z"/>
+    <path fill="#ffe49a" d="M7 6h2v1h-2zM6 7h1v1h-1zM9 7h1v1h-1zM6 8h1v1h-1zM9 8h1v1h-1zM7 9h2v1h-2z"/>
+    <path fill="#f4fbf7" d="M7 7h2v1h-2zM7 8h2v1h-2z"/>
+</svg>
