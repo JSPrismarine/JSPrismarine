@@ -406,9 +406,15 @@ export const JSPRISMARINE_SERVER = {
             },
             transfer: {
                 summary:
-                    "Moves the player to an attached level: to where they last were there, or to its spawn when they have never been in it or `toSpawn` is set. They leave their record behind and pick up the level's, except the parts a `player-data-groups` group shares. Resolves to whether the move landed. Rejects for a level that is not attached.",
+                    "Moves the player to an attached level: to where they last were there, to the place `location` names, or to its spawn when they have never been in it or `toSpawn` is set. In the level they are already in they go to its spawn, or to `location`, and keep what they carry. Otherwise they leave their record behind and pick up the level's, except the parts a `player-data-groups` group shares. Resolves to whether the move landed. Rejects for a level that is not attached and a dimension it lacks.",
                 parameters: 'player: Player, level: string, options?: LevelTransferOptions',
                 returns: 'Promise<boolean>'
+            },
+            sharedParts: {
+                summary:
+                    "The parts of a player's record the two levels share through a `player-data-groups` group, such as `inventory` and `armor`, which a player moving between them takes along. Empty for levels in no group together. Throws an `Error` for a level the server does not know.",
+                parameters: 'level: string, other: string',
+                returns: 'readonly string[]'
             },
             create: {
                 summary:
@@ -720,6 +726,23 @@ export const JSPRISMARINE_TYPES = {
                 type: 'boolean',
                 optional: true,
                 summary: "Sends the player to the level's spawn even when they were there before."
+            },
+            location: {
+                type: '{ readonly x: number; readonly y: number; readonly z: number }',
+                optional: true,
+                summary: "Where the player's feet go, in place of where they last were or the spawn."
+            },
+            dimension: {
+                type: 'string',
+                optional: true,
+                summary:
+                    'The dimension `location` is in, such as `minecraft:nether`. `minecraft:overworld` when left out.'
+            },
+            rotation: {
+                type: '{ readonly x: number; readonly y: number }',
+                optional: true,
+                summary:
+                    'The way the player faces at `location`, pitch as `x` and yaw as `y`. As they faced before when left out.'
             }
         }
     },
@@ -1310,6 +1333,7 @@ export const JSPRISMARINE_HOST_FUNCTIONS = [
     'currentLevel',
     'levelOf',
     'arrivalOf',
+    'sharedLevelParts',
     'transferPlayer',
     'createLevel',
     'attachLevel',
@@ -1377,6 +1401,7 @@ export const JSPRISMARINE_HOST_ACCESS: Readonly<
     currentLevel: 'read',
     levelOf: 'read',
     arrivalOf: 'read',
+    sharedLevelParts: 'read',
     transferPlayer: { writes: 'levels.transfer' },
     createLevel: { writes: 'levels.create' },
     attachLevel: { writes: 'levels.attach' },
@@ -1569,13 +1594,22 @@ const CALLABLE_SOURCES: Readonly<Record<Exclude<LiveMember, 'performance'>, stri
         '        new NewPromise((resolve, reject) =>',
         '            start((error, json) => (error === undefined ? resolve(info(json)) : reject(new NewError(error))))',
         '        );',
+        '    // Where the options send the player, as JSON, or undefined when they name no place.',
+        '    const placeOf = (options) => {',
+        '        if (options === undefined) return undefined;',
+        '        const { location, dimension, rotation } = options;',
+        '        if (location === undefined) return undefined;',
+        '        const { x, y, z } = location;',
+        '        return stringify({ location: { x, y, z }, dimension: dimension === undefined || typeof dimension === "string" ? dimension : null, rotation: rotation === undefined ? undefined : { x: rotation.x, y: rotation.y } });',
+        '    };',
         '    return freeze({',
         '        get current() { return info(host.currentLevel()); },',
         '        list: () => info(host.levels()),',
         '        levelOf: (player) => info(host.levelOf(player)),',
         '        arrivalOf: (player) => freeze({ cause: host.arrivalOf(player) }),',
+        '        sharedParts: (level, other) => info(host.sharedLevelParts(level, other)),',
         '        transfer: (player, level, options) =>',
-        '            pending((settle) => host.transferPlayer(player, level, options === undefined ? undefined : options.toSpawn, settle)),',
+        '            pending((settle) => host.transferPlayer(player, level, options === undefined ? undefined : options.toSpawn, placeOf(options), settle)),',
         '        create: (name, options) =>',
         '            pending((settle) =>',
         '                host.createLevel(name, options === undefined ? undefined : options.preset, options === undefined ? undefined : options.seed, settle)',
@@ -1700,6 +1734,7 @@ export const LEVEL_HOST_FUNCTIONS = [
     'currentLevel',
     'levelOf',
     'arrivalOf',
+    'sharedLevelParts',
     'transferPlayer',
     'createLevel',
     'attachLevel',

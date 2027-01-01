@@ -26,6 +26,7 @@ import type SessionManager from '../SessionManager';
 import { testKernel } from '../testing/kernel.test.helper';
 import { identityNamed } from '../testing/sessionIdentity.test.helper';
 import { stub } from '../testing/stub.test.helper';
+import type { Config } from '../config/Config';
 import type { WorldData } from '../config/JsonConfigTypes';
 import type { World } from '../world/World';
 import type { Level } from '../world/Level';
@@ -414,6 +415,16 @@ describe('scriptLevelMembers', () => {
     const members = (created: Array<{ name: string; world: WorldData }> = []) =>
         scriptLevelMembers(
             stub<Server>({
+                getConfig: () =>
+                    stub<Config>({
+                        getPlayerDataGroups: () => [
+                            {
+                                name: 'games',
+                                levels: ['Lobby', 'arena'],
+                                share: new Set(['inventory', 'armor'] as const)
+                            }
+                        ]
+                    }),
                 getSessionManager: () => stub<SessionManager>({ getSessions: () => [steve] }),
                 getWorldManager: () =>
                     stub<WorldManager>({
@@ -462,6 +473,13 @@ describe('scriptLevelMembers', () => {
     it('refuses to move a player to a level that is not attached, by name or UUID', async () => {
         await expect(members().transfer('7', 'archive', false)).rejects.toThrow('archive');
         await expect(members().transfer('7', archive.id, false)).rejects.toThrow(archive.id);
+    });
+
+    it('answers the parts two levels share, by name or UUID, and refuses a level it does not know', () => {
+        expect(members().sharedParts('lobby', arena.id)).toEqual(['inventory', 'armor']);
+        expect(members().sharedParts('LOBBY', arena.id.toUpperCase())).toEqual(['inventory', 'armor']);
+        expect(members().sharedParts('lobby', 'archive')).toEqual([]);
+        expect(() => members().sharedParts('lobby', 'nowhere')).toThrow('No level is named nowhere');
     });
 
     it("deletes a level through the server, answering nothing and passing on the server's refusal", async () => {

@@ -85,6 +85,19 @@ if (jsp !== undefined) {
         jsp.serverList.update({ onlinePlayers: '7' });
     }
 
+    if ('levels' in jsp) {
+        const player = { id: '-4294967295' };
+        const landed: Promise<boolean> = jsp.levels.transfer(player, 'arena', {
+            location: { x: 0, y: 64, z: 0 },
+            dimension: 'minecraft:nether',
+            rotation: { x: 0, y: 90 }
+        });
+        const shared: readonly string[] = jsp.levels.sharedParts('lobby', 'arena');
+        // @ts-expect-error A location has three coordinates.
+        void jsp.levels.transfer(player, 'arena', { location: { x: 0, z: 0 } });
+        void [landed, shared];
+    }
+
     if ('players' in jsp) {
         const player = { id: '-4294967295', name: 'Steve', isOp: () => false };
         const identity = jsp.players.identity(player);

@@ -78,6 +78,7 @@ import {
     ScriptBossBars,
     ScriptPlayerListNames,
     ScriptServerList,
+    levelPlaceOption,
     SERVER_PLACEHOLDER_OWNER,
     serverListOptions
 } from './jsprismarineMembers';
@@ -1927,12 +1928,17 @@ export class WorldScripts {
                     });
                 return cause;
             },
-            transferPlayer: (value, level, toSpawn, settle) => {
+            sharedLevelParts: (level, other) => {
+                const member = 'levels.sharedParts';
+                return JSON.stringify(levels().sharedParts(text(level, member, 'level'), text(other, member, 'other')));
+            },
+            transferPlayer: (value, level, toSpawn, place, settle) => {
                 const member = 'levels.transfer';
                 const player = playerOf(value, member);
                 const name = text(level, member, 'level');
+                const to = levelPlaceOption(place, member);
                 return start(settle, () =>
-                    player.present ? levels().transfer(player.id, name, toSpawn === true) : Promise.resolve(false)
+                    player.present ? levels().transfer(player.id, name, toSpawn === true, to) : Promise.resolve(false)
                 );
             },
             createLevel: (name, preset, seed, settle) => {

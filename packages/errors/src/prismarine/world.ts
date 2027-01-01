@@ -2445,6 +2445,39 @@ class LevelNotRegistered extends JSPrismarineError {
     }
 }
 
+/** No level, attached or detached, has that name or UUID. `/world list` shows them all. */
+class LevelNotKnown extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_LEVEL_NOT_KNOWN' {
+        return 'PRISMARINE_LEVEL_NOT_KNOWN';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'world' {
+        return 'world';
+    }
+    public static get template(): 'No level is named {name}' {
+        return 'No level is named {name}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/world#prismarine-level-not-known' {
+        return 'https://jsprismarine.dev/errors/prismarine/world#prismarine-level-not-known';
+    }
+
+    public override readonly code = 'PRISMARINE_LEVEL_NOT_KNOWN';
+    public override readonly docs = 'https://jsprismarine.dev/errors/prismarine/world#prismarine-level-not-known';
+    readonly #params: { readonly name: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly name: unknown }, options?: ErrorOptions) {
+        super(`No level is named ${String(params?.name)}`, options);
+        this.#params = params ?? { name: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
 /**
  * The level players join first, the one `level-name` names, cannot be deleted. Name another
  * level in `level-name` and restart the server first.
@@ -4630,6 +4663,7 @@ export const PrismarineWorldErrors = Object.freeze({
     InvalidNewLevelName,
     LevelNameTaken,
     LevelNotRegistered,
+    LevelNotKnown,
     EntryLevelCannotDelete,
     ConfigLevelCannotDelete,
     LevelFolderOutsideWorlds,

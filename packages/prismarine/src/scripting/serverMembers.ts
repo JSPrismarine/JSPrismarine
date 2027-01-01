@@ -17,6 +17,7 @@ import type {
     ScriptKnownPlayer,
     ScriptLevelInfo,
     ScriptLevelMembers,
+    ScriptLevelPlace,
     ScriptPermissionMembers,
     ScriptPlayerIdentity,
     ScriptPlayerMembers,
@@ -42,7 +43,9 @@ import type Server from '../Server';
 import type { Level } from '../world/Level';
 import type { LevelSummary } from '../world/levelSummaries';
 import { attachedSummary, createLevelWithDefaults, levelSummaries } from '../world/levelSummaries';
+import type { LevelPlace } from '../world/levelTransfer';
 import { transferToLevel } from '../world/levelTransfer';
+import { sharedParts } from '../world/playerDataGroups';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 
 /** The wire's color of each color a script names. */
@@ -299,6 +302,20 @@ export const scriptServerListMembers = (status: ServerStatus): ScriptServerListM
     pinMotd: (motd) => status.pinMotd(motd)
 });
 
+/** A script's place in a level as a move takes it, with the dimension as the level's stems name it. */
+const levelPlaceOf = (level: Level, { location, dimension, rotation }: ScriptLevelPlace): LevelPlace => ({
+    feet: location,
+    ...(dimension === undefined
+        ? {}
+        : {
+              stem:
+                  [...level.getStems().keys()].find(
+                      (stem) => stem === dimension || level.dimensionTypeOf(stem).bedrockName === dimension
+                  ) ?? dimension
+          }),
+    ...(rotation === undefined ? {} : { facing: { yaw: rotation.y, pitch: rotation.x } })
+});
+
 /**
  * `levels` of `@jsprismarine/server` over the world manager, for the runtime of one level.
  * @param server - The server whose levels they read and change.
@@ -327,11 +344,28 @@ export const scriptLevelMembers = (
             const session = sessionOf(player);
             return session === undefined ? undefined : manager().arrivalOf(session);
         },
-        transfer: async (player, name, toSpawn) => {
+        sharedParts: (name, other) => {
+            const [from, to] = [name, other].map((each) => {
+                const wanted = each.toLowerCase();
+                const known = levelSummaries(server);
+                const isNamed = (candidate: LevelSummary) => candidate.name.toLowerCase() === wanted;
+                const found =
+                    known.find((candidate) => candidate.attached && isNamed(candidate)) ??
+                    known.find((candidate) => candidate.id.toLowerCase() === wanted || isNamed(candidate));
+                if (found === undefined) throw new PrismarineWorldErrors.LevelNotKnown({ name: each });
+                return found.name;
+            });
+            return [...sharedParts(server.getConfig().getPlayerDataGroups(), from!, to!)];
+        },
+        transfer: async (player, name, toSpawn, place) => {
             const target = manager().getLevel(name) ?? manager().getLevelById(name);
             if (target === undefined) throw new PrismarineWorldErrors.LevelNotAttached({ name });
             const session = sessionOf(player);
-            return session === undefined ? false : transferToLevel(server, session, target, { toSpawn });
+            if (session === undefined) return false;
+            return transferToLevel(server, session, target, {
+                toSpawn,
+                place: place === undefined ? undefined : levelPlaceOf(target, place)
+            });
         },
         create: async (name, preset, seed) => attachedInfo(await createLevelWithDefaults(server, name, preset, seed)),
         attach: async (name) => attachedInfo(await manager().attachLevel(name)),

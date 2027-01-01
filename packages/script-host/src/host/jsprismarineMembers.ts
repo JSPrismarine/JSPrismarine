@@ -6,6 +6,7 @@
 import { ScriptHostErrors } from '@jsprismarine/errors/script-host';
 
 import type { ScriptEngine } from '../ScriptEngine';
+import { isRecord } from '../isRecord';
 import type { ScriptValue } from '../values';
 import { ScriptHandle } from '../values';
 import type {
@@ -133,6 +134,16 @@ export interface ScriptLevelInfo {
     readonly players: readonly string[];
 }
 
+/** A place in a level `levels.transfer` sends a player to. */
+export interface ScriptLevelPlace {
+    /** Where the player's feet go. */
+    readonly location: { readonly x: number; readonly y: number; readonly z: number };
+    /** The dimension, as the Script API names it. The Overworld when left out. */
+    readonly dimension?: string;
+    /** Pitch as `x` and yaw as `y`. */
+    readonly rotation?: { readonly x: number; readonly y: number };
+}
+
 /**
  * What `levels` in `@jsprismarine/server` reads and changes of the server's levels, for the
  * runtime of one level. A level is named by its name or its UUID, and players by their entity ids.
@@ -147,8 +158,10 @@ export interface ScriptLevelMembers {
     levelOf(player: string): ScriptLevelInfo | undefined;
     /** How a player came to be in their level, or undefined for a player who left. */
     arrivalOf(player: string): JsprismarineLevelArrivalCause | undefined;
-    /** Moves a player to an attached level. @returns Whether the move landed. */
-    transfer(player: string, level: string, toSpawn: boolean): Promise<boolean>;
+    /** The parts of a player's record two levels share. @throws For a level the server does not know. */
+    sharedParts(level: string, other: string): readonly string[];
+    /** Moves a player to an attached level, to `place` when given. @returns Whether the move landed. */
+    transfer(player: string, level: string, toSpawn: boolean, place?: ScriptLevelPlace): Promise<boolean>;
     create(name: string, preset: string | undefined, seed: string | undefined): Promise<ScriptLevelInfo>;
     attach(level: string): Promise<ScriptLevelInfo>;
     detach(level: string): Promise<void>;
@@ -368,6 +381,42 @@ const serverListRotation = (engine: ScriptEngine, value: ScriptHandle, member: s
         });
     }
     return { motds, order };
+};
+
+/** Whether a value is an object whose named fields are all finite numbers. */
+const hasNumbers = <Key extends string>(value: unknown, keys: readonly Key[]): value is Readonly<Record<Key, number>> =>
+    isRecord(value) && keys.every((key) => Number.isFinite(value[key]));
+
+/**
+ * The place `levels.transfer` options name, checked.
+ * @param json - The place as the module wrote it, or undefined when the options name none.
+ * @throws JspModuleArgument for a coordinate that is not a finite number or a dimension that is
+ *   not a string.
+ */
+export const levelPlaceOption = (json: ScriptValue, member: string): ScriptLevelPlace | undefined => {
+    if (typeof json !== 'string') return undefined;
+    const place: unknown = JSON.parse(json);
+    if (!isRecord(place)) return undefined;
+    const { location, dimension, rotation } = place;
+    if (!hasNumbers(location, ['x', 'y', 'z']))
+        throw new ScriptHostErrors.JspModuleArgument({
+            member,
+            expected: 'an object of finite numbers x, y and z',
+            argument: 'location'
+        });
+    if (dimension !== undefined && typeof dimension !== 'string')
+        throw new ScriptHostErrors.JspModuleArgument({ member, expected: 'a string', argument: 'dimension' });
+    if (rotation !== undefined && !hasNumbers(rotation, ['x', 'y']))
+        throw new ScriptHostErrors.JspModuleArgument({
+            member,
+            expected: 'an object of finite numbers x and y',
+            argument: 'rotation'
+        });
+    return {
+        location,
+        ...(dimension === undefined ? {} : { dimension }),
+        ...(rotation === undefined ? {} : { rotation })
+    };
 };
 
 /** The start of the only URL an icon may be given as. */

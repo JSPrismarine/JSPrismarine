@@ -3,14 +3,14 @@
  * memory world: it keeps a list of levels the test sets up, records each operation, and settles it
  * at once, the way the server settles one that finishes before the next flush.
  */
-import type { ScriptLevelInfo, ScriptLevelMembers } from '../host/jsprismarineMembers';
+import type { ScriptLevelInfo, ScriptLevelMembers, ScriptLevelPlace } from '../host/jsprismarineMembers';
 
 /** The UUID a level the double creates gets, by the order it was created in. */
 const createdId = (index: number): string => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
 
 /** Levels the test lists, of which the first is the one the runtime runs in. */
 export class ManualLevels implements ScriptLevelMembers {
-    /** Every operation, as `transfer <player> <level> <toSpawn>`, `create <name> <preset> <seed>`, `attach <level>`, `detach <level>` or `delete <level>`. */
+    /** Every operation, as `transfer <player> <level> <toSpawn> [place]`, `create <name> <preset> <seed>`, `attach <level>`, `detach <level>` or `delete <level>`. */
     public readonly calls: string[] = [];
     public levels: ScriptLevelInfo[];
 
@@ -39,8 +39,14 @@ export class ManualLevels implements ScriptLevelMembers {
     public arrivalOf(): 'join' {
         return 'join';
     }
-    public async transfer(player: string, level: string, toSpawn: boolean): Promise<boolean> {
-        this.calls.push(`transfer ${player} ${level} ${toSpawn}`);
+    /** No two levels share a part of a player's record. */
+    public sharedParts(): readonly string[] {
+        return [];
+    }
+    public async transfer(player: string, level: string, toSpawn: boolean, place?: ScriptLevelPlace): Promise<boolean> {
+        this.calls.push(
+            `transfer ${player} ${level} ${toSpawn}${place === undefined ? '' : ` ${JSON.stringify(place)}`}`
+        );
         if (this.find(level)?.attached !== true) throw new RangeError(`No attached level is named ${level}`);
         return true;
     }

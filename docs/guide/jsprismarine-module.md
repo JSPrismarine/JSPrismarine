@@ -900,9 +900,27 @@ A player who logs in and a player another level sends over both reach a level's 
 `playerSpawn` with `initialSpawn` set. `levels.arrivalOf(player).cause` tells them apart: `join`
 for a login in this level, `transfer` once a move from another level brought the player here.
 
-`current`, `list`, `levelOf` and `arrivalOf` answer at once. `transfer`, `create`, `attach`, `detach` and
-`delete` take a while, so each answers a promise that settles on a script tick after the server
-finishes. A promise rejects with the server's message for a level that is not attached, a name
+`transfer` also takes an exact place: `location` for the player's feet, `dimension` for the one it
+is in, and `rotation`. Without `location` the player goes to where they last were, or to the spawn
+with `toSpawn` or on a first visit. Between levels whose group shares the position, they keep the
+one they have. A player who is already in the level goes to its spawn without `location`, and keeps
+what they carry:
+
+```js
+await levels.transfer(player, 'arena', {
+    location: { x: 0.5, y: 70, z: 12.5 },
+    dimension: 'minecraft:overworld',
+    rotation: { x: 0, y: 180 }
+});
+```
+
+Each level keeps its own inventory for a player, unless a
+[`player-data-groups`](../data-driven/dimensions.md#the-runtime-model) group shares it.
+`levels.sharedParts(one, other)` names what two levels share, such as `inventory`, so a pack that
+hands out items in one level knows whether a player carries them into the next.
+
+The members of `levels` that read answer at once. Those that move a player or change a level take a
+while, so each answers a promise that settles on a script tick after the server finishes. A promise rejects with the server's message for a level that is not attached, a name
 that is taken, or a level that cannot be detached or deleted. Scripts run once in each level, so a
 pack every level loads sees each level's `current`. Detaching or deleting the pack's own level
 stops its scripts there, and that promise never settles.
