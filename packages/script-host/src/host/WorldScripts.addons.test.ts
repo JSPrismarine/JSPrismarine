@@ -58,7 +58,7 @@ describe.skipIf(!scriptHostAvailable())('the TPS bar addon', () => {
             world,
             packs: [pack],
             config: readScriptConfig(undefined),
-            log: { info: () => {}, warn: () => {}, error: (line) => errors.push(line) },
+            log: { info: () => {}, warn: () => {}, verbose: () => {}, error: (line) => errors.push(line) },
             randomSeed: () => 1n,
             ...(server === undefined ? {} : { members: server })
         });
@@ -433,7 +433,7 @@ describe.skipIf(!scriptHostAvailable())('the standard placeholders addon', () =>
             world,
             packs: [pack],
             config: readScriptConfig(undefined),
-            log: { info: () => {}, warn: () => {}, error: (line) => errors.push(line) },
+            log: { info: () => {}, warn: () => {}, verbose: () => {}, error: (line) => errors.push(line) },
             randomSeed: () => 1n,
             ...(server === undefined ? {} : { members: server })
         });

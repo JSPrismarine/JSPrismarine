@@ -71,7 +71,12 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's @minecraft/debug-utiliti
             packs: [writePack(PRELUDE + source)],
             config: readScriptConfig(undefined, () => {}),
             betaApis: true,
-            log: { info: () => {}, warn: (line) => lines.push(line), error: (line) => lines.push(line) },
+            log: {
+                info: () => {},
+                warn: (line) => lines.push(line),
+                verbose: () => {},
+                error: (line) => lines.push(line)
+            },
             randomSeed: () => 1n,
             server: TEST_SERVER
         });

@@ -151,6 +151,7 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's data-driven @minecraft/s
             log: {
                 info: (line: string) => infos.push(line),
                 warn: (line: string) => lines.push(line),
+                verbose: () => {},
                 error: (line: string) => lines.push(line)
             },
             randomSeed: () => 1n
@@ -455,11 +456,11 @@ new CustomForm(player(), 'Title')
     });
 
     it('does report a member that is still unimplemented', () => {
-        const { scripts, infos } = start(`
+        const { scripts, printed } = start(`
 const message = new ObservableString('x');
 message.getFilteredText(player());
 `);
         scripts.flush();
-        expect(infos().some((line) => line.includes('not implemented yet: getFilteredText'))).toBe(true);
+        expect(printed().some((line) => line.includes('missing: getFilteredText'))).toBe(true);
     });
 });

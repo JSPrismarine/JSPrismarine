@@ -211,6 +211,7 @@ export const startLevelScripts = async (
         log: {
             info: (message) => server.getLogger().info(message),
             warn: (message) => server.getLogger().warn(message),
+            verbose: (message) => server.getLogger().verbose(message),
             error: (message) => {
                 server.getLogger().error(message);
                 server.getKernel().events.post('scriptError', new ScriptErrorEvent(level, message));

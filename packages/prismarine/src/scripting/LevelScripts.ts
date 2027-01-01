@@ -216,6 +216,10 @@ export class LevelScripts {
                 options.log.warn(message);
                 printScriptLine(scriptDebugger, message, 'warn');
             },
+            verbose: (message) => {
+                options.log.verbose(message);
+                printScriptLine(scriptDebugger, message, 'verbose');
+            },
             error: (message) => {
                 options.log.error(message);
                 printScriptLine(scriptDebugger, message, 'error');
@@ -387,7 +391,11 @@ const debuggableScripts = (
 const SCRIPTING_PREFIX = '[Scripting] ';
 
 /** Shows a script line of the content log in an attached debugger's console. */
-const printScriptLine = (scriptDebugger: ScriptDebugger, message: string, level: 'info' | 'warn' | 'error'): void => {
+const printScriptLine = (
+    scriptDebugger: ScriptDebugger,
+    message: string,
+    level: 'info' | 'warn' | 'verbose' | 'error'
+): void => {
     if (message.startsWith(SCRIPTING_PREFIX)) scriptDebugger.print(message.slice(SCRIPTING_PREFIX.length), level);
 };
 

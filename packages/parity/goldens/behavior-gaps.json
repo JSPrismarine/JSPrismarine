@@ -4849,7 +4849,13 @@
     "scripting.components": {},
     "scripting.debug": {},
     "scripting.engine": {},
-    "scripting.entities": {},
+    "scripting.entities": {
+        "bds-record:player-client-feedback": {
+            "kind": "defect",
+            "reason": "playMusic returns no sound instance controls on JSPrismarine, where BDS hands back the sound's id, sound event id and recipient. Every other observation matches BDS.",
+            "reference": "issue #3314"
+        }
+    },
     "scripting.events": {
         "bds-record:entity-events": {
             "kind": "defect",
@@ -4893,6 +4899,11 @@
             "kind": "defect",
             "reason": "A playing sound's pause, resume, volume, pitch, fade, seek and stop, StructureManager.getPackStructureIds and placeJigsawStructure throw NotImplementedError on JSPrismarine, which sets no sound handle and loads no pack structures or Bedrock jigsaws. Dimension.poiManager's runtime condition error and placeFeature of a pack's feature match BDS.",
             "reference": "issues #3314 and #3315"
+        },
+        "bds-record:world-settings": {
+            "kind": "defect",
+            "reason": "playMusic returns no sound instance on JSPrismarine, where BDS hands back the sound's id and sound event id. Every other observation matches BDS.",
+            "reference": "issue #3314"
         }
     },
     "worldgen.structure-blocks": {

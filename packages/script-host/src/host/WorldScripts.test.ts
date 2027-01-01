@@ -48,6 +48,9 @@ class Log {
     public warn(message: string): void {
         this.lines.push(`warn ${message}`);
     }
+    public verbose(message: string): void {
+        this.lines.push(`verbose ${message}`);
+    }
     public error(message: string): void {
         this.lines.push(`error ${message}`);
     }
@@ -784,9 +787,8 @@ describe.skipIf(!scriptHostAvailable())('WorldScripts', () => {
         ]);
         const coverage = log.lines.find((line) => line.includes('Script API members'));
         expect(coverage).toMatch(
-            /^info \[Scripting\] \[probe\] uses 4 Script API members, 3 of them implemented \(@minecraft\/server 2\.12\.0: \d+ of \d+/
+            /^warn \[Scripting\] \[probe\] uses 4 Script API members, 3 of them implemented \(@minecraft\/server 2\.12\.0: \d+ of \d+\), missing: placeJigsaw/
         );
-        expect(log.lines).toContain('info [Scripting] [probe] not implemented yet: placeJigsaw');
     });
 
     it("binds each pack's API in the pack's own context, so its errors and objects are of that context", () => {

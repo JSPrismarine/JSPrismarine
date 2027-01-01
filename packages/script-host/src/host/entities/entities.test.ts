@@ -72,6 +72,7 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's entity and player member
             log: {
                 info: () => {},
                 warn: (line: string) => lines.push(line.replace(/^\[Scripting\] /, '')),
+                verbose: () => {},
                 error: (line: string) => lines.push(`error ${line}`)
             },
             randomSeed: () => 1n

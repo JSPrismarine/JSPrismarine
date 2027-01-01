@@ -99,6 +99,7 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's @minecraft/server-ui for
         const log = {
             info: () => {},
             warn: (line: string) => lines.push(line),
+            verbose: () => {},
             error: (line: string) => lines.push(line)
         };
         const scripts = new WorldScripts({

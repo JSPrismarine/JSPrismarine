@@ -68,6 +68,7 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's dynamic properties and s
             log: {
                 info: () => {},
                 warn: (line: string) => lines.push(line.replace(/^\[Scripting\] /, '')),
+                verbose: () => {},
                 error: (line: string) => lines.push(line)
             },
             randomSeed: () => 1n

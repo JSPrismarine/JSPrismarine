@@ -114,6 +114,7 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's @minecraft/server-net an
         const log = {
             info: () => {},
             warn: (line: string) => lines.push(line),
+            verbose: () => {},
             error: (line: string) => lines.push(line)
         };
         const { pack, config } = writePack(PRELUDE + source);

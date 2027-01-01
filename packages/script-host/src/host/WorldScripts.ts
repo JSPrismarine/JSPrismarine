@@ -151,6 +151,7 @@ export type GameTestCommand =
 export interface ScriptLog {
     info(message: string): void;
     warn(message: string): void;
+    verbose(message: string): void;
     error(message: string): void;
 }
 
@@ -3163,17 +3164,18 @@ export class WorldScripts {
     /** Prints how much of what the pack's scripts use is implemented (ADR 0022). */
     private reportCoverage(loaded: LoadedPack): void {
         const coverage = scanCoverage(packScripts(loaded.pack), loaded.shapes, loaded.implementations);
+        if (coverage.used.length === 0) return;
         const totals = loaded.shapes.map((shape) => {
             const { implemented, total } = implementationCoverage(shape, loaded.implementations);
             return `${shape.module} ${shape.version.version}: ${implemented} of ${total}`;
         });
-        this.options.log.info(
-            `[Scripting] [${loaded.pack.name}] uses ${coverage.used.length} Script API members, ` +
-                `${coverage.implemented.length} of them implemented (${totals.join('; ')})`
-        );
-        if (coverage.missing.length > 0) {
-            this.options.log.info(
-                `[Scripting] [${loaded.pack.name}] not implemented yet: ${coverage.missing.join(', ')}`
+        if (coverage.missing.length === 0) {
+            this.options.log.verbose(
+                `[Scripting] [${loaded.pack.name}] uses ${coverage.used.length} Script API members, all of them implemented (${totals.join('; ')})`
+            );
+        } else {
+            this.options.log.warn(
+                `[Scripting] [${loaded.pack.name}] uses ${coverage.used.length} Script API members, ${coverage.implemented.length} of them implemented (${totals.join('; ')}), missing: ${coverage.missing.join(', ')}`
             );
         }
     }

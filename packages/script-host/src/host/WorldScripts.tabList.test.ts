@@ -250,7 +250,12 @@ describe.skipIf(!scriptHostAvailable())('the tab list addon', () => {
             world,
             packs: extras.provider === undefined ? [pack] : [extras.provider, pack],
             config: readScriptConfig(undefined),
-            log: { info: () => {}, warn: (line) => warnings.push(line), error: (line) => errors.push(line) },
+            log: {
+                info: () => {},
+                warn: (line) => warnings.push(line),
+                verbose: () => {},
+                error: (line) => errors.push(line)
+            },
             randomSeed: () => 1n,
             ...(server === undefined ? {} : { members: server }),
             ...(extras.store === undefined ? {} : { addonConfig: extras.store })
