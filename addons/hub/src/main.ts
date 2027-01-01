@@ -14,7 +14,7 @@ import { SEEN_PROPERTY, sendsToLobby } from './arrival.ts';
 import type { DestinationAction } from './commands.ts';
 import { DESTINATION_ACTIONS, DESTINATION_PERMISSION, isDestinationAction, runDestinationCommand } from './commands.ts';
 import type { Config } from './config.ts';
-import { DEFAULT_CONFIG, readConfig } from './config.ts';
+import { DEFAULT_CONFIG, LOBBY_ID, readConfig } from './config.ts';
 import type { AddonDestination, Destination } from './destinations.ts';
 import { readRegistration, resolveDestinations, sameTarget, visibleTo } from './destinations.ts';
 import { HUB_SERVICE, HUB_SERVICE_VERSION, loadServices } from './services.ts';
@@ -361,6 +361,10 @@ const provideService = async (server: Jsprismarine): Promise<void> => {
     });
 };
 
+/** The hub's lobby destination, looked up among the resolved destinations. */
+const lobbyDestination = (server: Jsprismarine): Destination | undefined =>
+    destinations(server).find((destination) => destination.id === LOBBY_ID);
+
 /** What the hub does when a player appears in this level, by logging in or arriving from another. */
 const arrive = (server: Jsprismarine, player: Player): void => {
     const here = server.levels.current;
@@ -378,12 +382,18 @@ const arrive = (server: Jsprismarine, player: Player): void => {
         alwaysStartInLobby: config.alwaysStartInLobby
     });
     if (!toLobby) return;
-    server.levels.transfer(player, lobby.id, { toSpawn: true }).then(
-        (landed) => {
-            if (!landed) console.warn(`${LOG} ${player.name} could not be moved to the lobby, ${lobby.name}.`);
-        },
-        (error: unknown) => console.warn(`${LOG} ${error instanceof Error ? error.message : String(error)}`)
-    );
+    // The lobby's own destination decides whether the player starts at its spawn: consult its
+    // `toSpawn` rather than hard-coding it, so an override or a future lobby definition can opt
+    // out of sending players to the spawn.
+    const lobbyDest = lobbyDestination(server);
+    if (lobbyDest !== undefined && 'toSpawn' in lobbyDest.target && lobbyDest.target.toSpawn === true) {
+        server.levels.transfer(player, lobby.id, { toSpawn: true }).then(
+            (landed) => {
+                if (!landed) console.warn(`${LOG} ${player.name} could not be moved to the lobby, ${lobby.name}.`);
+            },
+            (error: unknown) => console.warn(`${LOG} ${error instanceof Error ? error.message : String(error)}`)
+        );
+    }
 };
 
 system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
