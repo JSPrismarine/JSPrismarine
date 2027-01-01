@@ -118,7 +118,17 @@ describe('multiverse', () => {
         // scenarios after it the server they expect (#4009).
         try {
             await jsp.command(`mv create ${WORLD} minecraft:flat 1`);
-            await jsp.until(attached, `/mv create never created ${WORLD}`, 400);
+            // A level is listed before its Overworld has loaded, and refuses a move until then.
+            await jsp.until(
+                () =>
+                    jsp.server
+                        .getWorldManager()
+                        .getLevel(WORLD)
+                        ?.loadedWorld('minecraft:overworld')
+                        ?.getKnownSpawnPosition() != null,
+                `/mv create never created ${WORLD}`,
+                400
+            );
             await jsp.command(`mv modify ${WORLD} alias ${ALIAS}`);
             await jsp.tick(5);
 
