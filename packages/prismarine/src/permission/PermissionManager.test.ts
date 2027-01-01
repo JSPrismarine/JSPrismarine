@@ -882,6 +882,7 @@ describe('permission', () => {
             it('keeps an operator change made while an edit reads a file that changed on disk', async () => {
                 const session = stub<PlayerSession>({
                     identity: steve,
+                    hasPlayer: () => true,
                     sendAvailableCommands: async () => {},
                     announceSettings: async () => {}
                 });
@@ -965,6 +966,7 @@ describe('permission', () => {
                 const sent: string[] = [];
                 const session = stub<PlayerSession>({
                     identity: steve,
+                    hasPlayer: () => true,
                     sendAvailableCommands: async () => void sent.push('commands'),
                     announceSettings: async () => void sent.push('settings')
                 });
@@ -1190,6 +1192,7 @@ describe('permission', () => {
             };
             const online = (name: string, uuid: string, sent: string[] = []) =>
                 stub<PlayerSession>({
+                    hasPlayer: () => true,
                     identity: identityNamed(name, uuid),
                     sendAvailableCommands: async () => void sent.push(`${name} commands`),
                     announceSettings: async () => void sent.push(`${name} settings`)
@@ -1213,6 +1216,20 @@ describe('permission', () => {
                 await opManager.disable();
                 expect(sent).toEqual(['erin commands', 'erin settings']);
                 expect(opsFile()).toEqual([{ name: 'erin', kind: 'offline', id: 'erin', level: 4 }]);
+            });
+
+            it('skips settings when the player leaves while commands are being sent', async () => {
+                const sent: string[] = [];
+                const erin = online('erin', '00000000-0000-0000-0000-00000000000a', sent);
+                const { opManager } = managerOf();
+                await opManager.enable();
+
+                const told = opManager.setOpNow(erin, true);
+                vi.spyOn(erin, 'hasPlayer').mockReturnValue(false);
+                await told;
+
+                expect(sent).toEqual(['erin commands']);
+                await opManager.disable();
             });
 
             it('leaves the file as it is for a player it cannot name, as BDS does for a simulated player', async () => {

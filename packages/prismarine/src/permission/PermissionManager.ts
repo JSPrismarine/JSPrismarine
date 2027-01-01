@@ -1083,7 +1083,7 @@ export class PermissionManager implements Service {
         return (async () => {
             // After the change, because the list holds only the commands the player may now run.
             await target.sendAvailableCommands();
-            await target.announceSettings();
+            if (target.hasPlayer()) await target.announceSettings();
         })();
     }
 
