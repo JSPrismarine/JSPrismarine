@@ -62,7 +62,7 @@ Renders the server list's MOTD from templates: colors, gradients, animations and
 
 | Version | Runs on | License |
 | ------- | ------- | ------- |
-| `1.1.0` | JSPrismarine `0.30.4` or newer | (MIT OR MPL-2.0) |
+| `1.1.1` | JSPrismarine `0.30.4` or newer | (MIT OR MPL-2.0) |
 
 ```text
 addon install motd
