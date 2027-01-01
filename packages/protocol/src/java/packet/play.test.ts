@@ -52,6 +52,7 @@ import {
     PlayerCommand,
     PlayerCommandAction,
     PlayerInfoAction,
+    PlayerInfoUpdateDisplayName,
     PlayerInfoUpdateGameMode,
     PlayerInput,
     PlayerInputFlag,
@@ -695,6 +696,26 @@ describe('the HUD packets', () => {
 
         expect(bodyOf(PlayerInfoUpdateGameMode, update)).toEqual([0x04, 1, ...new Array(15).fill(0), 2, 3]);
         expect(roundTrip(PlayerInfoUpdateGameMode, update)).toEqual(update);
+    });
+
+    it("writes a display name update as the action set's byte, then each player's UUID and name", () => {
+        const update = {
+            actions: PlayerInfoAction.UpdateDisplayName,
+            players: [{ uuid: '00000000-0000-0000-0000-000000000002', displayName: 'Renamed' }]
+        };
+
+        expect(bodyOf(PlayerInfoUpdateDisplayName, update)).toEqual([
+            0x20, // actions: UpdateDisplayName
+            1, // one player
+            ...new Array(15).fill(0),
+            2, // uuid ...0002
+            1, // display name present
+            0x08, // string tag
+            0x00,
+            0x07,
+            ...Buffer.from('Renamed') // field value
+        ]);
+        expect(roundTrip(PlayerInfoUpdateDisplayName, update)).toEqual(update);
     });
 });
 

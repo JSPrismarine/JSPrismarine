@@ -147,6 +147,7 @@ import {
     PlayerInfoAction,
     PlayerInfoAdd,
     PlayerInfoRemove,
+    PlayerInfoUpdateDisplayName,
     PlayerInfoUpdateGameMode,
     PlayerInput,
     PlayerAbilities,
@@ -739,6 +740,10 @@ const SAMPLES: readonly Sample[] = [
     sample(PlayerInfoUpdateGameMode, {
         actions: PlayerInfoAction.UpdateGameMode,
         players: [{ uuid: STEVE, gameMode: 3 }]
+    }),
+    sample(PlayerInfoUpdateDisplayName, {
+        actions: PlayerInfoAction.UpdateDisplayName,
+        players: [{ uuid: STEVE, displayName: 'Renamed' }]
     }),
     sample(PlayerInfoRemove, { uuids: [STEVE] }),
     sample(BlockUpdate, { position: { x: -1, y: -64, z: 33_554_431 }, state: 1 }),
@@ -1692,6 +1697,7 @@ describe('javaPacketsById', () => {
         expect(byId.get(javaPacketId(NEWEST_JAVA_RELEASE, PlayerInfoAdd))).toEqual([
             PlayerInfoAdd,
             PlayerInfoUpdateGameMode,
+            PlayerInfoUpdateDisplayName,
             PlayerInfoInitializeChat
         ]);
         expect([...byId.values()].flat().every(({ phase, bound }) => phase === 'play' && bound === 'clientbound')).toBe(
