@@ -9,6 +9,11 @@ export const ProtocolWireErrors = defineErrors('protocol/wire', {
      */
     ActorFlagsTooLong: 'Actor flag bit set runs past {maxFlagBytes} bytes',
     /**
+     * An inbound Bedrock chat message exceeded the server's byte limit. The server drops it; send
+     * a shorter message.
+     */
+    ChatMessageTooLong: 'Chat message is {length} bytes, limit is {max}',
+    /**
      * An entity link has a link type the protocol does not define, so the packet is malformed. The
      * connection is dropped; a modified client, or one that writes the protocol differently than
      * this server reads it, is the usual cause.

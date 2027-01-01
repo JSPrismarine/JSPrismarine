@@ -1,13 +1,14 @@
-import { TextPacketType } from '@jsprismarine/protocol';
+import {
+    MAX_CHAT_MESSAGE_BYTES,
+    MAX_CHAT_MESSAGE_LENGTH,
+    TextPacketType
+} from '@jsprismarine/protocol/bedrock/packet/TextPacket';
 import type TextPacket from '@jsprismarine/protocol/bedrock/packet/TextPacket';
 
 import { isAllowedChatCharacter } from '@jsprismarine/text/chatCharacters';
 import type { Intent } from '../../../input/Intent';
 import type { DecodeView } from './DecodeView';
 import type { PacketDecoder } from './PacketDecoder';
-
-/** What a Bedrock client's chat box lets a player type, and so the most the server takes. */
-const MAX_MESSAGE_LENGTH = 512;
 
 /** A client-side formatting code: the section sign and the character it colors. */
 const FORMATTING_CODE = /§./gu;
@@ -43,11 +44,16 @@ export default class TextDecoder implements PacketDecoder<TextPacket, 'chat'> {
             return [];
         }
 
-        const message = [...text.message.replace(FORMATTING_CODE, '')]
-            .filter(isAllowedChatCharacter)
-            .join('')
-            .trim()
-            .slice(0, MAX_MESSAGE_LENGTH);
+        // In-memory packets also pass through this decoder.
+        if (text.message.length > MAX_CHAT_MESSAGE_BYTES || Buffer.byteLength(text.message) > MAX_CHAT_MESSAGE_BYTES) {
+            return [];
+        }
+
+        let cleaned = '';
+        for (const character of text.message.replace(FORMATTING_CODE, '')) {
+            if (isAllowedChatCharacter(character)) cleaned += character;
+        }
+        const message = cleaned.trim().slice(0, MAX_CHAT_MESSAGE_LENGTH);
         if (message.length === 0) return [];
 
         return [{ kind: 'chat', message }];

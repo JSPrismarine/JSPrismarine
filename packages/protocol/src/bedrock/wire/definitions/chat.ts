@@ -30,6 +30,12 @@ export enum TextPacketType {
     TextObjectAnnouncement
 }
 
+/** The maximum length of a Bedrock chat line in UTF-16 code units. */
+export const MAX_CHAT_MESSAGE_LENGTH = 512;
+
+/** The inbound byte budget allows up to four UTF-8 bytes per chat box character. */
+export const MAX_CHAT_MESSAGE_BYTES = MAX_CHAT_MESSAGE_LENGTH * 4;
+
 /** The three shapes of the Body variant, as the docs name them. The value is the variant index on the wire. */
 const enum BodyVariant {
     MessageOnly = 0,
@@ -87,6 +93,15 @@ export interface TextBody {
     queue?: boolean;
 }
 
+/** Rejects an oversized client message before reading or decoding its UTF-8 bytes. */
+const readChatMessage: WireType<string>['read'] = (stream) => {
+    const length = stream.readUnsignedVarInt();
+    if (length > MAX_CHAT_MESSAGE_BYTES) {
+        throw new ProtocolWireErrors.ChatMessageTooLong({ length, max: MAX_CHAT_MESSAGE_BYTES });
+    }
+    return stream.read(length).toString('utf8');
+};
+
 /**
  * `Body`: the one part of a text packet that is not a flat field list.
  *
@@ -100,7 +115,7 @@ export interface TextBody {
  * Protocol 2259 appended `Queue?` to the MessageAndParams variant, a plain bool with a default
  * rather than an optional, so `carriesQueue` picks the layout.
  */
-const textBodyWith = (carriesQueue: boolean): WireType<TextBody> =>
+const textBodyWith = (carriesQueue: boolean, serverbound = false): WireType<TextBody> =>
     t.custom(
         carriesQueue ? 'TextPacket::Body[2259]' : 'TextPacket::Body',
         (stream, value) => {
@@ -131,17 +146,19 @@ const textBodyWith = (carriesQueue: boolean): WireType<TextBody> =>
             const variant = t.uint8.read(stream);
             const type: TextPacketType = t.uint8.read(stream);
 
+            const readMessage = serverbound && type === TextPacketType.Chat ? readChatMessage : t.string.read;
+
             switch (variant) {
                 case BodyVariant.MessageOnly:
-                    return { type, sourceName: '', message: t.string.read(stream), parameters: [] };
+                    return { type, sourceName: '', message: readMessage(stream), parameters: [] };
 
                 case BodyVariant.AuthorAndMessage: {
                     const sourceName = t.string.read(stream);
-                    return { type, sourceName, message: t.string.read(stream), parameters: [] };
+                    return { type, sourceName, message: readMessage(stream), parameters: [] };
                 }
 
                 case BodyVariant.MessageAndParams: {
-                    const message = t.string.read(stream);
+                    const message = readMessage(stream);
                     const parameters = t.list(t.string).read(stream);
                     if (!carriesQueue) return { type, sourceName: '', message, parameters };
                     return { type, sourceName: '', message, parameters, queue: t.bool.read(stream) };
@@ -170,6 +187,12 @@ export const textPacket = definePacket('TextPacket', {
     platformChatId: t.string,
     /** `Filtered Message`: absent rather than empty when there is nothing to filter to. */
     filtered: t.optional(t.string)
+});
+
+/** The same wire layout with a byte limit on the message field of incoming chat. */
+export const serverboundTextPacket = definePacket(textPacket.name, {
+    ...textPacket.fields,
+    body: versioned([UNTIL_2259, textBodyWith(false, true)], [SINCE_2259, textBodyWith(true, true)])
 });
 
 /** Sends chat, system text, or translated UI text with the fields required by its message type. */

@@ -57,7 +57,7 @@ describe('TextDecoder', () => {
     it('cuts a message longer than a chat box can hold', () => {
         const { view } = decodeView({ name: 'runner' });
 
-        expect(new TextDecoder().decode(chatPacket('a'.repeat(5000)), view)[0]?.message).toBe('a'.repeat(512));
+        expect(new TextDecoder().decode(chatPacket('a'.repeat(1024)), view)[0]?.message).toBe('a'.repeat(512));
     });
 
     it('decodes nothing for a message that is only whitespace', () => {

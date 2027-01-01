@@ -45,6 +45,42 @@ class ActorFlagsTooLong extends JSPrismarineError {
 }
 
 /**
+ * An inbound Bedrock chat message exceeded the server's byte limit. The server drops it; send
+ * a shorter message.
+ */
+class ChatMessageTooLong extends JSPrismarineError {
+    public static get code(): 'PROTOCOL_CHAT_MESSAGE_TOO_LONG' {
+        return 'PROTOCOL_CHAT_MESSAGE_TOO_LONG';
+    }
+    public static get domain(): 'protocol' {
+        return 'protocol';
+    }
+    public static get module(): 'wire' {
+        return 'wire';
+    }
+    public static get template(): 'Chat message is {length} bytes, limit is {max}' {
+        return 'Chat message is {length} bytes, limit is {max}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/protocol/wire#protocol-chat-message-too-long' {
+        return 'https://jsprismarine.dev/errors/protocol/wire#protocol-chat-message-too-long';
+    }
+
+    public override readonly code = 'PROTOCOL_CHAT_MESSAGE_TOO_LONG';
+    public override readonly docs = 'https://jsprismarine.dev/errors/protocol/wire#protocol-chat-message-too-long';
+    readonly #params: { readonly length: unknown; readonly max: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly length: unknown; readonly max: unknown }, options?: ErrorOptions) {
+        super(`Chat message is ${String(params?.length)} bytes, limit is ${String(params?.max)}`, options);
+        this.#params = params ?? { length: undefined, max: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * An entity link has a link type the protocol does not define, so the packet is malformed. The
  * connection is dropped; a modified client, or one that writes the protocol differently than
  * this server reads it, is the usual cause.
@@ -3253,6 +3289,7 @@ class JavaNumberFormatUnread extends JSPrismarineError {
 /** The errors the wire code of `@jsprismarine/protocol` throws. */
 export const ProtocolWireErrors = Object.freeze({
     ActorFlagsTooLong,
+    ChatMessageTooLong,
     UnknownActorLinkType,
     AttributeLayerNeedsNetworkStream,
     ConnectionRequestHasTrailingBytes,

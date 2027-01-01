@@ -5,6 +5,7 @@ import type { InetAddress } from '@jsprismarine/raknet';
 import type { ServerEventBus } from '../events/ServerEvents';
 import { DisconnectReason, PacketCompressionAlgorithm } from '@jsprismarine/minecraft';
 import { BatchCodec } from '@jsprismarine/protocol';
+import TextPacket from '@jsprismarine/protocol/bedrock/packet/TextPacket';
 import RaknetDisconnectEvent from '../events/raknet/RaknetDisconnectEvent';
 import type Server from '../Server';
 import type SessionManager from '../SessionManager';
@@ -440,6 +441,7 @@ export default class NetworkDispatcher<C extends TransportConnection> {
      */
     private decodePacket(packet: NetworkPacket<unknown>, connection: ClientConnection): boolean {
         try {
+            if (packet instanceof TextPacket) packet.serverbound = true;
             packet.decode(connection.codec.context);
             return true;
         } catch (error: unknown) {
