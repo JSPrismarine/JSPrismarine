@@ -113,12 +113,9 @@ export const bodyIntersectsMedia = (
     containsWater: (block: EntityPosition) => boolean,
     containsLava: (block: EntityPosition) => boolean
 ): readonly [water: boolean, lava: boolean] => {
-    const minX = Math.floor(position.x - box.width / 2 + COLLISION_EPSILON);
-    const maxX = Math.floor(position.x + box.width / 2 - COLLISION_EPSILON);
-    const minY = Math.floor(position.y + COLLISION_EPSILON);
-    const maxY = Math.floor(position.y + box.height - COLLISION_EPSILON);
-    const minZ = Math.floor(position.z - box.width / 2 + COLLISION_EPSILON);
-    const maxZ = Math.floor(position.z + box.width / 2 - COLLISION_EPSILON);
+    const cells = boundedCellsOfBody(position, box);
+    if (cells === undefined) return [false, false];
+    const { minX, minY, minZ, maxX, maxY, maxZ } = cells;
 
     let water = false;
     let lava = false;
@@ -160,6 +157,19 @@ export const cellsOfBody = (position: EntityPosition, box: EntityBox): CellRange
     maxZ: Math.floor(position.z + box.width / 2 - COLLISION_EPSILON)
 });
 
+/** Caps block reads for one body, with room for entity boxes spanning several blocks on each axis. */
+const MAX_BODY_SCAN_CELLS = 4096;
+
+/** The cells of a body that can be scanned with exact unit steps and bounded work. */
+export const boundedCellsOfBody = (position: EntityPosition, box: EntityBox): CellRange | undefined => {
+    const cells = cellsOfBody(position, box);
+    const { minX, minY, minZ, maxX, maxY, maxZ } = cells;
+    if (![minX, minY, minZ, maxX, maxY, maxZ].every(Number.isSafeInteger)) return undefined;
+    if (minX > maxX || minY > maxY || minZ > maxZ) return undefined;
+    const count = (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
+    return count <= MAX_BODY_SCAN_CELLS ? cells : undefined;
+};
+
 /** Whether a cell is one of a range's. */
 export const rangeHolds = (range: CellRange, x: number, y: number, z: number): boolean =>
     x >= range.minX && x <= range.maxX && y >= range.minY && y <= range.maxY && z >= range.minZ && z <= range.maxZ;
@@ -175,7 +185,9 @@ export const bodyTouchesBlock = (
     box: EntityBox,
     matches: (block: EntityPosition) => boolean
 ): boolean => {
-    const { minX, minY, minZ, maxX, maxY, maxZ } = cellsOfBody(position, box);
+    const cells = boundedCellsOfBody(position, box);
+    if (cells === undefined) return false;
+    const { minX, minY, minZ, maxX, maxY, maxZ } = cells;
     for (let x = minX; x <= maxX; x += 1)
         for (let y = minY; y <= maxY; y += 1)
             for (let z = minZ; z <= maxZ; z += 1) if (matches({ x, y, z })) return true;

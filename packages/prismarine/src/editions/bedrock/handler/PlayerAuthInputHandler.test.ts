@@ -260,6 +260,7 @@ describe('PlayerAuthInputHandler', () => {
         });
         let events = 0;
         const { context, settled } = inputContext(session, {
+            log: stub<Logger>({ debug: vi.fn() }),
             services: { events: stub<HandlerServices['events']>({ post: () => ++events }) }
         });
         const movement = {
@@ -270,6 +271,13 @@ describe('PlayerAuthInputHandler', () => {
             onGround: true,
             handledTeleport: false
         };
+
+        applyClientMovement(context, {
+            ...movement,
+            position: new Vector3(3, Number.MAX_SAFE_INTEGER + 1, -4)
+        });
+        expect(events).toBe(0);
+        expect(session.setPlayerPosition).not.toHaveBeenCalled();
 
         applyClientMovement(context, movement);
         applyClientMovement(context, movement);

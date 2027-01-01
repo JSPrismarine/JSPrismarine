@@ -23,6 +23,9 @@ export type MovementContext = Pick<InputContext, 'session' | 'log' | 'step'> & {
     readonly services: Pick<HandlerServices, 'events'>;
 };
 
+// Leave room for offsets from the reported position while keeping unit block steps exact.
+const CLIENT_POSITION_LIMIT = Number.MAX_SAFE_INTEGER / 2;
+
 /**
  * Applies a position the client reported in an input, and shows the move to everyone who can
  * see it.
@@ -37,6 +40,14 @@ export const applyClientMovement = (
     { session, log, services, step }: MovementContext,
     movement: ClientMovement
 ): undefined => {
+    const { position } = movement;
+    if (
+        ![position.getX(), position.getY(), position.getZ()].every((value) => Math.abs(value) <= CLIENT_POSITION_LIMIT)
+    ) {
+        log.debug(`Dropped a position from ${session.identity.name} outside the safe coordinate range`);
+        return;
+    }
+
     // What the move is compared with: the store player's pose. The session moves it.
     const player = session.getPlayer();
 

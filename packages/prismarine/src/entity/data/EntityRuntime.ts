@@ -216,7 +216,7 @@ import {
     bodyIntersectsMedia,
     bodyTouchesBlock,
     boxOverlapsCell,
-    cellsOfBody,
+    boundedCellsOfBody,
     floorUnder,
     hasLineOfSight as hasBlockLineOfSight,
     isSupported,
@@ -3534,7 +3534,8 @@ export class EntityRuntime implements EntityScene {
         if (this.host.stepOn === undefined) return;
         const before = this.touchedBlocks.get(entity.id);
         if (before?.position === entity.position) return;
-        const cells = cellsOfBody(entity.position, entity.facts.box);
+        const cells = boundedCellsOfBody(entity.position, entity.facts.box);
+        if (cells === undefined) return;
         this.touchedBlocks.set(entity.id, { position: entity.position, cells });
         for (let { minX: x } = cells; x <= cells.maxX; x += 1)
             for (let { minY: y } = cells; y <= cells.maxY; y += 1)
