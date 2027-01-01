@@ -24,7 +24,7 @@ reviews:
         summary specific, lowercase, under 72 characters, and without a trailing period. Wrap file
         names, member names, function calls, and command-line flags in backticks.
     review_status: true
-    review_details: false
+    review_details: true
     fail_commit_status: true
     collapse_walkthrough: false
     changed_files_summary: false
@@ -113,6 +113,7 @@ reviews:
         - "!**/coverage/**"
         - "!**/dist/**"
         - "!packages/bedrock-data/src/generated/**"
+        - "!packages/bedrock-data/src/resources/**"
         - "!pnpm-lock.yaml"
     path_instructions:
         - path: .github/common/**
@@ -220,14 +221,12 @@ reviews:
     finishing_touches:
         unit_tests:
             enabled: false
-        docstrings:
-            enabled: false
         simplify:
+            enabled: true
+        docstrings:
             enabled: false
     # Keep repository-specific checks advisory until their signal is proven.
     pre_merge_checks:
-        docstrings:
-            mode: off
         title:
             mode: off
         custom_checks:
@@ -251,7 +250,7 @@ reviews:
                   recorded reason, and a round-trip test covers it. Pass as not applicable when no
                   packet changes.
             - name: Docs values come from the code
-              mode: warning
+              mode: error
               instructions: >-
                   Apply when the diff changes Markdown outside docs/plans and docs/research, or the
                   code that owns a value a page states. Verify that versions, defaults, counts,
@@ -266,6 +265,10 @@ reviews:
                   Apply when the diff touches packages/bedrock-data/utils/, its pinned inputs, or
                   captures under packages/bedrock-data/src/jsp/. Verify the generated output was
                   regenerated rather than edited by hand. Pass as not applicable otherwise.
+        description:
+            mode: "warning"
+        docstrings:
+            mode: off
     # Enable analyzers used by this TypeScript monorepo; leave unrelated language tools disabled.
     tools:
         actionlint:
@@ -295,13 +298,13 @@ reviews:
         detekt:
             enabled: false
         dotenvLint:
-            enabled: false
+            enabled: true
         emberTemplateLint:
             enabled: false
         eslint:
             enabled: false
         fbinfer:
-            enabled: false
+            enabled: true
         flake8:
             enabled: false
         fortitudeLint:
@@ -321,7 +324,7 @@ reviews:
         luacheck:
             enabled: false
         markdownlint:
-            enabled: false
+            enabled: true
         oasdiff:
             enabled: false
         opengrep:
@@ -383,14 +386,35 @@ reviews:
         verilator:
             enabled: false
         yamllint:
-            enabled: false
+            enabled: true
         zizmor:
             enabled: true
+    auto_approvals:
+        enabled: true
+        allow_author_approval: false
+    review_info: true
+    commit_status: true
+    post_merge_actions:
+        - enabled: true
+          name: Close newly orphaned issues
+          prompt:
+              Look through relevant and/or somewhat similar topically GitHub issues
+              and automatically close any issues you are 100% certain have already
+              been resolved or are now no longer relevant (for example through code
+              removal, refactoring, architectural changes, etc.).
+        - enabled: false
+          name: "Notify discord about non-nightly `JSPrismarine` release"
+          prompt: |-
+              Read the PR title, description, and CodeRabbit summary and make sure that the PR is a "trigger-release-on-merge-pr".
+
+              A. If this PR contains user-facing features or critical fixes, wait for the `Release` workflow to finish the `📦 Publish standalone executables` job. If it successfully completed it then use the Discord MCP to post the release notes (the contents of `highlights.md` located with the workflow artifacts) and a link to the corresponding GitHub release in the `#announcements` channel otherwise proceed to option "B".
+
+              B. If the PR only contains internal refactors, dependency bumps, CI changes, or the `Release` workflow failed, do nothing.
 chat:
     # Only reply when CodeRabbit is explicitly mentioned.
     auto_reply: false
     art: false
-    allow_non_org_members: true
+    allow_non_org_members: false
     integrations:
         jira:
             usage: disabled
@@ -419,6 +443,11 @@ knowledge_base:
               applyTo: .agents/**,AGENTS.md
     # Keep upstream context focused on sources this repository consumes.
     linked_repositories:
+        - repository: CloudburstMC/Data
+          instructions: >-
+              Pinned Bedrock data download that packages/bedrock-data generates from.
+              Consult when reviewing generated data, palettes, or item and block
+              mappings.
         - repository: Mojang/bedrock-samples
           instructions: >-
               Vanilla Bedrock behavior and resource packs fetched by ensure:bedrock-pack. Consult
