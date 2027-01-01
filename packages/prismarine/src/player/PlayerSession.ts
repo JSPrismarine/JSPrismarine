@@ -105,7 +105,9 @@ import { recipeBookEntriesOf } from '../editions/bedrock/contentPayloads';
 import { knownOverworldSpawnOf, overworldSpawnOf, playerSpawnPositionPacket } from '../editions/bedrock/spawnPosition';
 import { playerListAddOf, playerListRemoveOf } from '../editions/bedrock/presenter/bedrockPlayerList';
 import { listedPlayerOf, setPlayerListName } from '../network/playerListEntry';
+import { broadcastSharedBatches } from '../network/MinecraftSession';
 import { BedrockPresenter } from '../editions/bedrock/presenter/BedrockPresenter';
+import { JavaPresenter } from '../editions/java/JavaPresenter';
 import type {
     MoveMode,
     SessionPresenter,
@@ -3076,26 +3078,53 @@ export default class PlayerSession {
     }
 
     /**
+     * Broadcasts a `PlayerList` packet to the Bedrock clients only, compressed once per codec.
+     * Java clients cannot decode Bedrock's `PlayerList` packet, so they are never part of the
+     * audience; their tab list is driven by the presenter instead.
+     * @param packet - The Add or Remove to send.
+     */
+    private async broadcastToBedrock(packet: NetworkPacket<unknown>): Promise<void> {
+        const sessions = this.server
+            .getSessionManager()
+            .getSessions()
+            .filter((session) => session.presenter.edition === 'bedrock');
+        if (sessions.length === 0) return;
+        await broadcastSharedBatches(
+            sessions.map((session) => session.getConnection()),
+            packet,
+            this.server.getConfig().getPacketCompressionLevel(),
+            (error) => this.server.getLogger().error(error)
+        );
+    }
+
+    /**
      * Adds the client to the player list of every player inside
      * the server and also to the player itself.
+     *
+     * Bedrock clients share one `PlayerList` Add, compressed once per codec. A Java client's tab
+     * list fills as players come into view, through the presenter's `showEntity`/`listProfile`, so
+     * there is nothing to broadcast here for them.
      */
     public async addToPlayerList(): Promise<void> {
         const entry = listedPlayerOf(this.shown());
 
         this.server.getSessionManager().getPlayerList().set(this.identity.uuid, entry);
 
-        await this.server.broadcastPacket(playerListAddOf([entry]));
+        await this.broadcastToBedrock(playerListAddOf([entry]));
     }
 
     /**
      * Removes a player from other players list
+     *
+     * Bedrock clients share one `PlayerList` Remove, compressed once per codec. A Java client's tab
+     * list entry is taken down with the entity, through the presenter's `hideEntity`.
      */
     public async removeFromPlayerList(): Promise<void> {
         const uuid = this.own().getUUID();
 
         this.server.getSessionManager().getPlayerList().delete(this.identity.uuid);
 
-        await this.server.broadcastPacket(playerListRemoveOf([uuid]));
+        await this.broadcastToBedrock(playerListRemoveOf([uuid]));
     }
 
     /**
@@ -3104,14 +3133,28 @@ export default class PlayerSession {
      * the login name.
      * @param name - The name to show, or the login name when left out.
      */
-    public setPlayerListName(name?: string): Promise<void> {
-        return setPlayerListName(
-            this.server.getSessionManager().getPlayerList(),
-            (packet) => this.server.broadcastPacket(packet),
+    public async setPlayerListName(name?: string): Promise<void> {
+        const list = this.server.getSessionManager().getPlayerList();
+        if (!list.has(this.identity.uuid)) return;
+        const sessions = this.server.getSessionManager().getSessions();
+        // Bedrock clients share one Remove and one Add, compressed once per codec. Java clients
+        // are told individually, through their presenter, so each receives its own edition's
+        // packet on the network level.
+        await setPlayerListName(
+            list,
+            (packet) => this.broadcastToBedrock(packet),
             this.shown(),
             this.identity.uuid,
             name
         );
+        const current = list.get(this.identity.uuid);
+        if (current === undefined) return;
+        const displayName = current.name === this.own().getName() ? undefined : current.name;
+        for (const session of sessions) {
+            if (session.presenter instanceof JavaPresenter) {
+                session.presenter.setListedName(this.identity.uuid.toString(), displayName);
+            }
+        }
     }
 
     /**
