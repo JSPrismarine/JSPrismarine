@@ -454,6 +454,79 @@ describe('buildCraftingData', () => {
     });
 });
 
+describe('recipe ids are lowercased on the wire', () => {
+    it('lowercases a shaped recipe id', () => {
+        const { shaped } = buildCraftingData([
+            compiled({
+                id: 'ShulkerBox_shulker_box_color',
+                type: 'minecraft:crafting_shaped',
+                station: 'crafting',
+                netId: 1,
+                shape: { width: 1, height: 1 },
+                ingredients: [accepts('minecraft:stick')],
+                result: { identifier: 'minecraft:torch', count: 1 }
+            })
+        ]);
+
+        expect(shaped[0]?.id).toBe('shulkerbox_shulker_box_color');
+    });
+
+    it('lowercases a transmute compound id and leaves the net id map with the original id', () => {
+        const { userDataShapeless, recipesByNetId } = buildCraftingData([
+            compiled({
+                id: 'shulkerBox_shulker_box_color',
+                type: 'minecraft:crafting_transmute',
+                station: 'crafting',
+                netId: 1,
+                ingredients: [
+                    accepts('minecraft:white_shulker_box', 'minecraft:red_dye'),
+                    accepts('minecraft:red_dye')
+                ],
+                result: { identifier: 'minecraft:red_shulker_box', count: 1 }
+            })
+        ]);
+
+        expect(userDataShapeless.map((entry) => entry.id)).toEqual([
+            'shulkerbox_shulker_box_color',
+            'shulkerbox_shulker_box_color_from_red_dye'
+        ]);
+        expect(recipesByNetId.get(1)).toEqual(['shulkerBox_shulker_box_color']);
+    });
+
+    it('lowercases a cooking compound id', () => {
+        const { shapeless } = buildCraftingData([
+            compiled({
+                id: 'WorkBench_recipeId_from_oak',
+                type: 'minecraft:smelting',
+                station: 'smelting',
+                netId: 1,
+                ingredients: [accepts('minecraft:oak_log')],
+                result: { identifier: 'minecraft:charcoal', count: 1 }
+            })
+        ]);
+
+        expect(shapeless.map((entry) => entry.id)).toEqual(['workbench_recipeid_from_oak']);
+    });
+
+    it('lowercases a potion mix id', () => {
+        const { potionMixes } = buildCraftingData(
+            [
+                compiled({
+                    id: 'minecraft:Brewing_Awkward',
+                    type: 'minecraft:brewing',
+                    station: 'brewing',
+                    netId: 1,
+                    ingredients: [accepts('minecraft:potion'), accepts('minecraft:nether_wart')],
+                    result: { identifier: 'minecraft:potion', data: 4, count: 1 }
+                })
+            ],
+            { items: () => 426 }
+        );
+
+        expect(potionMixes[0]?.id).toBe('minecraft:brewing_awkward');
+    });
+});
+
 describe('network ids', () => {
     const recipe = (id: string): Recipe => ({
         id,

@@ -352,7 +352,13 @@ export const buildCraftingData = (
             ingredientOf(ingredient, recipe.id, options, widened);
         const station = stationTags(recipe)[0] ?? recipe.station;
         const priority = options.priorityOf?.(recipe) ?? 0;
-        const base = { id: recipe.id, netId: recipe.netId, station };
+        // A Bedrock client refuses to register a recipe keyword with an uppercase
+        // letter ("Keywords in commands need to be lower case"), so the id it keys
+        // its recipe book on is lowercased on the wire. The net id map keeps the
+        // original recipe id, which is what craft requests and `content.recipes`
+        // look up by.
+        const id = recipe.id.toLowerCase();
+        const base = { id, netId: recipe.netId, station };
         const [first, second, third] = recipe.ingredients;
 
         const uuid =
@@ -446,7 +452,7 @@ export const buildCraftingData = (
                     stands(netId, recipe.id);
                     userDataShapeless.push({
                         ...base,
-                        id: index === 0 ? recipe.id : `${recipe.id}_from_${item.identifier.replace(/^.*:/, '')}`,
+                        id: index === 0 ? id : `${id}_from_${item.identifier.replace(/^.*:/, '')}`,
                         netId,
                         ingredients: [
                             {
@@ -490,7 +496,7 @@ export const buildCraftingData = (
                 }
 
                 potionMixes.push({
-                    id: recipe.id,
+                    id,
                     netId: recipe.netId,
                     inputId,
                     inputMeta: inputItem?.data ?? 0,
@@ -520,12 +526,12 @@ export const buildCraftingData = (
                 const ids = new Set<string>();
                 for (const [tagIndex, tag] of stationTags(recipe).entries()) {
                     for (const [inputIndex, { input, suffix }] of inputs.entries()) {
-                        let id = `${recipe.id}${tagIndex === 0 ? '' : `_${tag}`}${inputIndex === 0 ? '' : suffix}`;
-                        if (ids.has(id)) id = `${id}_${inputIndex}`;
-                        ids.add(id);
+                        let entryId = `${id}${tagIndex === 0 ? '' : `_${tag}`}${inputIndex === 0 ? '' : suffix}`;
+                        if (ids.has(entryId)) entryId = `${entryId}_${inputIndex}`;
+                        ids.add(entryId);
                         shapeless.push({
                             ...base,
-                            id,
+                            id: entryId,
                             netId: ids.size === 1 ? recipe.netId : nextNetId++,
                             station: tag,
                             ingredients: [input],
