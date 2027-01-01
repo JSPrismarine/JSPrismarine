@@ -74,6 +74,7 @@ and the optional keys <!-- fact:addons.listingKeys -->`title`, `tags`, `authors`
 - `screenshots` are files under `media/`, each a <!-- fact:addons.screenshotTypes -->`.png`, `.jpg`, `.jpeg` or `.webp`<!-- /fact --> with alt text that says
   what it shows. The pack leaves `media/` out, so servers never download images they cannot show.
 - <!-- fact:addons.iconFile -->`pack_icon.png`<!-- /fact -->, when the pack has one, is the addon's icon. It has to be a square PNG.
+  Keep the drawing it was made from beside it as <!-- fact:addons.iconSourceFile -->`pack_icon.svg`<!-- /fact -->. The pack leaves the drawing out.
 - `deprecated` says why owners should stop installing the addon, and `replacedBy` names the
   addon that replaces it by its install id, such as `warps-plus` or `owner/repo/warps-plus`.
   Servers warn with both when an owner installs or updates the addon.

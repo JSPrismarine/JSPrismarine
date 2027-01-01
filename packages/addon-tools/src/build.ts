@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -6,7 +7,14 @@ import { AddonToolsErrors } from '@jsprismarine/errors/addon-tools';
 import { readZip } from '@jsprismarine/packs/zip';
 
 import type { Addon, AddonListingFiles, AddonPack } from './addon';
-import { addonIndexEntry, addonListingFiles, listingFileList, packAddon, readAddon } from './addon';
+import {
+    ADDON_ICON_SOURCE_FILE,
+    addonIndexEntry,
+    addonListingFiles,
+    listingFileList,
+    packAddon,
+    readAddon
+} from './addon';
 import type { AddonIndex, AddonIndexEntry } from './addonIndex';
 import { compileAddon } from './compile';
 import { hasFacts, samePackOutsideFacts, sameReadmeOutsideFacts } from './readmeFacts';
@@ -146,11 +154,12 @@ interface BuiltAddon {
 
 /**
  * Keeps the published pack and README of a version whose build differs from them only in its
- * README's docs-fact values. Master's Regenerate workflow fills those values after the version may
+ * README's docs-fact values, or in the drawing of its icon, which packs once held. Master's Regenerate workflow fills those values after the version may
  * already be published, so the committed README can change under a published version without the
  * addon changing. Each file whose hash differs from the published one is downloaded and compared
  * with the facts' values emptied; when that is the only difference, the published bytes replace
- * the built ones, so the entry keeps its hashes. A README without facts downloads nothing. Any other difference is left for
+ * the built ones, so the entry keeps its hashes. An addon with neither facts nor a drawing
+ * downloads nothing. Any other difference is left for
  * {@link mergeAddonIndex} to refuse.
  *
  * @throws {Error} `PublishedFileUnavailable` when a file to compare cannot be downloaded.
@@ -158,14 +167,17 @@ interface BuiltAddon {
 const keepPublishedFiles = async (
     built: BuiltAddon,
     published: AddonIndexEntry,
+    hasDrawing: boolean,
     fetcher: typeof fetch
 ): Promise<BuiltAddon> => {
     let { pack, files } = built;
     // Without a fact in the README, nothing is left out of the comparison, so a hash that differs is a change.
-    if (!hasFacts(files.readme.bytes)) return built;
+    // A drawing of the icon in the folder was in packs of versions published before the tools left it out.
+    if (!hasFacts(files.readme.bytes) && !hasDrawing) return built;
     if (published.sha256 !== pack.sha256) {
         const bytes = await downloadPublished(published.url, fetcher);
-        if (sha256Of(bytes) === published.sha256 && samePackOutsideFacts(built.addon.files, readZip(bytes)))
+        const packed = new Map([...readZip(bytes)].filter(([file]) => file !== ADDON_ICON_SOURCE_FILE));
+        if (sha256Of(bytes) === published.sha256 && samePackOutsideFacts(built.addon.files, packed))
             pack = { ...pack, bytes, sha256: published.sha256 };
     }
     const readme = published.listing?.readme;
@@ -209,7 +221,14 @@ export const buildAddons = async (options: BuildAddonsOptions): Promise<BuildAdd
         const built: BuiltAddon = { addon, pack: packAddon(addon), files: addonListingFiles(addon) };
         const existing = publishedEntries.get(`${addon.name}@${addon.version}`);
         packs.push({
-            ...(existing ? await keepPublishedFiles(built, existing, fetcher) : built),
+            ...(existing
+                ? await keepPublishedFiles(
+                      built,
+                      existing,
+                      existsSync(path.join(addonsDirectory, addon.name, ADDON_ICON_SOURCE_FILE)),
+                      fetcher
+                  )
+                : built),
             commands: 'commands' in read ? read.commands : undefined
         });
     }

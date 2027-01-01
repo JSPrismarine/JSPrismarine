@@ -73,7 +73,9 @@ The marketplace reads everything from the addon's folder. Beside `description`, 
 - `authors` are the people who wrote the addon, as the page credits them.
 - <!-- fact:addons.iconFile -->`pack_icon.png`<!-- /fact --> in the folder is the addon's icon, the
   same file Bedrock shows for the pack. It has to be a square PNG; 256 by 256 pixels reads well on
-  a card and on the page. Without one, the card shows the title's first letter.
+  a card and on the page. Without one, the card shows the title's first letter. Keep the drawing it
+  was made from beside it as <!-- fact:addons.iconSourceFile -->`pack_icon.svg`<!-- /fact -->. The
+  pack leaves the drawing out. Older releases of the addon tools pack it, so update them first.
 - `screenshots` are images under <!-- fact:addons.mediaDirectory -->`media/`<!-- /fact -->, each a
   <!-- fact:addons.screenshotTypes -->`.png`, `.jpg`, `.jpeg` or `.webp`<!-- /fact --> with alt text
   that says what it shows to a reader who cannot see it. The page shows them in the order you list

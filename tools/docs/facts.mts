@@ -102,6 +102,7 @@ import { readAddonCommands } from '../../packages/addon-tools/src/scriptCommands
 import {
     ADDON_FILES,
     ADDON_ICON_FILE,
+    ADDON_ICON_SOURCE_FILE,
     ADDON_JSON_INSTALL_KEYS,
     ADDON_JSON_OPTIONAL_KEYS,
     ADDON_JSON_REQUIRED_KEYS,
@@ -1564,6 +1565,7 @@ async function addonFacts() {
         'addons.sourceEntries': list(ADDON_SOURCE_ENTRIES.map(inlineCode)),
         'addons.sourceMapExtension': inlineCode(ADDON_SOURCE_MAP_EXTENSION),
         'addons.iconFile': inlineCode(ADDON_ICON_FILE),
+        'addons.iconSourceFile': inlineCode(ADDON_ICON_SOURCE_FILE),
         'addons.screenshotTypes': list(ADDON_SCREENSHOT_TYPES.map(inlineCode), 'or'),
         'addons.releaseTag': inlineCode(ADDON_RELEASE_TAG),
         'addons.indexFile': inlineCode(ADDON_INDEX_FILE),
