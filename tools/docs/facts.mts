@@ -51,6 +51,18 @@ import {
     TARGET_FIELDS
 } from '../../addons/hub/src/config.ts';
 import { LOBBY_NAME } from '../../addons/hub/src/destinations.ts';
+import { COMMANDS, docOf, isCommandName, usageOf } from '../../addons/worldedit/src/commands.ts';
+import {
+    CONFIG_DOCS as WORLDEDIT_CONFIG_DOCS,
+    DEFAULT_CONFIG as WORLDEDIT_CONFIG
+} from '../../addons/worldedit/src/config.ts';
+import { EXISTING } from '../../addons/worldedit/src/pattern.ts';
+import { DIRECTIONS as WORLDEDIT_DIRECTIONS, RELATIVE_DIRECTIONS } from '../../addons/worldedit/src/region.ts';
+import {
+    SELECTION_SERVICE,
+    SELECTION_SERVICE_METHODS,
+    SELECTION_SERVICE_VERSION
+} from '../../addons/worldedit/src/services.ts';
 import { HUB_SERVICE, HUB_SERVICE_VERSION } from '../../addons/hub/src/services.ts';
 import { DEFAULT_INTERVAL, EVENTS as TAB_LIST_EVENTS } from '../../addons/tab-list/src/templates.ts';
 import {
@@ -1802,6 +1814,49 @@ function inventoryLockFacts() {
     };
 }
 
+/** WorldEdit's commands, config and service, read from the modules that decide them. */
+function worldEditFacts() {
+    const names = Object.keys(COMMANDS).filter(isCommandName);
+    return {
+        'addons.worldedit.wand': inlineCode(WORLDEDIT_CONFIG.wand),
+        'addons.worldedit.commands': `\n${table(
+            ['Command', 'Also', 'Permission', 'What it does'],
+            names.map((name) => {
+                const { aliases = [], permission, summary } = docOf(name);
+                return [inlineCode(usageOf(name)), aliases.map(inlineCode).join(', '), inlineCode(permission), summary];
+            })
+        )}\n`,
+        'addons.worldedit.flags': `\n${table(
+            ['Command', 'Flag', 'What it does'],
+            names.flatMap((name) =>
+                Object.entries(docOf(name).flags ?? {}).map(([flag, summary]) => [
+                    inlineCode(name),
+                    inlineCode(`-${flag}`),
+                    summary
+                ])
+            )
+        )}\n`,
+        'addons.worldedit.directions': list(Object.keys(WORLDEDIT_DIRECTIONS).map(inlineCode), 'or'),
+        'addons.worldedit.relativeDirections': list(RELATIVE_DIRECTIONS.map(inlineCode), 'or'),
+        'addons.worldedit.wandPermission': inlineCode(COMMANDS['//pos1'].permission),
+        'addons.worldedit.existing': inlineCode(EXISTING),
+        'addons.worldedit.config': `\n${table(
+            ['Key', 'Default', 'What it does'],
+            Object.entries(WORLDEDIT_CONFIG_DOCS).map(([key, summary]) => [
+                inlineCode(key),
+                inlineCode(JSON.stringify(Object.entries(WORLDEDIT_CONFIG).find(([name]) => name === key)?.[1])),
+                summary
+            ])
+        )}\n`,
+        'addons.worldedit.service': inlineCode(SELECTION_SERVICE),
+        'addons.worldedit.serviceVersion': inlineCode(SELECTION_SERVICE_VERSION),
+        'addons.worldedit.serviceMethods': `\n${table(
+            ['Method', 'What it does'],
+            Object.values(SELECTION_SERVICE_METHODS).map(({ usage, summary }) => [inlineCode(usage), summary])
+        )}\n`
+    };
+}
+
 /** The hub's commands, defaults and service, read from the modules that decide them. */
 function hubFacts() {
     return {
@@ -1994,6 +2049,7 @@ export async function loadFacts(): Promise<Facts> {
             ...tabListFacts(),
             ...motdFacts(),
             ...multiverseFacts(),
+            ...worldEditFacts(),
             ...inventoryLockFacts(),
             ...hubFacts(),
             ...leveldbFacts(),
