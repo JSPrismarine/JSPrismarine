@@ -149,7 +149,8 @@ const arrivalOf = async (
  * group, the parts the group shares come along from the player as they are, the position too
  * when it is shared. Their record in the level they leave is saved
  * as they leave, and their record in the level they arrive in, or a fresh one, is put on them as
- * they arrive. A move within the player's own level goes to its spawn, or to `place`.
+ * they arrive. A move within the player's own level goes to its spawn, or to `place`, and leaves
+ * everything they carry alone.
  *
  * @param server - The server.
  * @param session - The player.
@@ -201,6 +202,26 @@ export const transferToLevel = async (
             .getPlayerLevels()
             .set(keyOfPlayer(player), level === entry ? undefined : level.id);
         return true;
+    }
+
+    if (session.getWorld().getLevel() === level) {
+        // Another dimension of the level the player is in: they keep what they carry, as through a
+        // portal. Their record here is older than they are, so nothing of it is read.
+        const facing = { yaw: player.yaw, pitch: player.pitch };
+        const target =
+            place === undefined
+                ? spawnTarget(overworld, facing)
+                : arrivalTarget({
+                      ...(place.facing ?? facing),
+                      world: await level.world(place.stem ?? OVERWORLD_STEM_ID),
+                      position: new Vector3(place.feet.x, place.feet.y, place.feet.z)
+                  });
+        // Another move may take them to another level first. This one then has no record to put on
+        // them, so it is dropped rather than carried out with what they hold there.
+        return travel.moveTo(session, {
+            prepare: () => target.prepare(),
+            ready: () => (session.getWorld().getLevel() === level ? target.ready() : undefined)
+        });
     }
 
     const defaultGamemode = server.getConfig().getGamemode();
