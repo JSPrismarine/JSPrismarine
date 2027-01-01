@@ -363,6 +363,10 @@ jsp.serverList.update({ motd: { motds: ['§bWelcome!', '§eNow with minigames!']
 The server remembers the place of a limited number of clients by IP address, so a flood of pings
 cannot fill its memory.
 
+`serverList.pinMotd(motd)` shows one MOTD over every pack's, for something like maintenance. Each
+level runs its own copy of a pack, and the pinned MOTD covers them all, whichever changes the list
+later. It stays through a `/reload`, until `serverList.unpinMotd()` or the server stops.
+
 `maxPlayers` changes only what the list shows: the server still turns a player away at
 `max-players`. [The MOTD addon](../../addons/motd/README.md) renders the MOTD from
 templates with placeholders, colors and animations.

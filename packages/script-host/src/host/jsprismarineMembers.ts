@@ -76,6 +76,8 @@ export interface ScriptServerListStatus {
     readonly levelName: string;
     readonly onlinePlayers: number;
     readonly maxPlayers: number;
+    /** The MOTD pinned over every pack's, while there is one. */
+    readonly pinnedMotd?: string;
 }
 
 /** MOTDs each client gets in turn, one per refresh of its server list. */
@@ -87,7 +89,7 @@ export interface ScriptServerListRotation {
 
 /** What a pack changes of the server list: its fields, where the MOTD may also be a rotation. */
 export type ScriptServerListChanges = Partial<
-    Omit<ScriptServerListStatus, 'motd'> & { readonly motd: string | ScriptServerListRotation }
+    Omit<ScriptServerListStatus, 'motd' | 'pinnedMotd'> & { readonly motd: string | ScriptServerListRotation }
 >;
 
 /**
@@ -102,6 +104,8 @@ export interface ScriptServerListMembers {
     update(owner: object, fields: ScriptServerListChanges): void;
     /** Takes every change an owner made back. */
     reset(owner: object): void;
+    /** Shows a MOTD over every owner's, with no owner of its own, or takes it out when undefined. */
+    pinMotd(motd: string | undefined): void;
 }
 
 /** One level, as `levels` in `@jsprismarine/server` gives it. */
@@ -314,7 +318,7 @@ const isListOrder = (value: unknown): value is JsprismarineServerListOrder =>
     typeof value === 'string' && LIST_ORDERS.includes(value);
 
 /** Whether a value is a name the list can carry. RakNet's pong separates its fields with `;`, so one in a name would shift every field after it. */
-const isListName = (value: unknown): value is string => typeof value === 'string' && !value.includes(';');
+export const isListName = (value: unknown): value is string => typeof value === 'string' && !value.includes(';');
 
 /**
  * The rotation a pack passed as its `motd`, checked.
@@ -532,6 +536,11 @@ export class ScriptServerList {
     public update(owner: object, fields: ScriptServerListChanges): void {
         this.owners.add(owner);
         this.members.update(owner, fields);
+    }
+
+    /** Shows a MOTD over every pack's in every level, or takes it out when undefined. */
+    public pinMotd(motd: string | undefined): void {
+        this.members.pinMotd(motd);
     }
 
     /** Takes a pack's changes back. A pack that changed nothing is left alone. */

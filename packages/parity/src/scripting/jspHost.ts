@@ -302,7 +302,8 @@ const SCENARIO_MEMBERS: JsprismarineServerMembers = {
     serverList: {
         current: () => ({ motd: 'Dedicated Server', levelName: 'JSPrismarine', onlinePlayers: 0, maxPlayers: 10 }),
         update: () => {},
-        reset: () => {}
+        reset: () => {},
+        pinMotd: () => {}
     },
     // Permission files with nothing in them: everyone holds `default` alone, and a write changes nothing.
     permissions: {
