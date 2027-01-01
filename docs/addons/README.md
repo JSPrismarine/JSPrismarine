@@ -38,7 +38,7 @@ A lobby with a destination selector and /hub, and an inventory and bounds for it
 
 | Version | Runs on | License |
 | ------- | ------- | ------- |
-| `1.1.0` | JSPrismarine `0.30.4` or newer | (MIT OR MPL-2.0) |
+| `1.1.1` | JSPrismarine `0.30.4` or newer | (MIT OR MPL-2.0) |
 
 ```text
 addon install hub
@@ -74,7 +74,7 @@ Creates worlds, each a level of its own, and moves players between them, with pe
 
 | Version | Runs on | License |
 | ------- | ------- | ------- |
-| `1.2.0` | JSPrismarine `0.25.0` or newer | (MIT OR MPL-2.0) |
+| `1.2.1` | JSPrismarine `0.25.0` or newer | (MIT OR MPL-2.0) |
 
 ```text
 addon install multiverse
@@ -86,7 +86,7 @@ Turns any box of blocks into a portal to another world, a position or another po
 
 | Version | Runs on | License |
 | ------- | ------- | ------- |
-| `1.0.0` | JSPrismarine `0.30.4` or newer | (MIT OR MPL-2.0) |
+| `1.0.1` | JSPrismarine `0.30.4` or newer | (MIT OR MPL-2.0) |
 
 ```text
 addon install multiverse-portals
@@ -134,7 +134,7 @@ Selects, fills, replaces and copies blocks with a wand and //commands, and lends
 
 | Version | Runs on | License |
 | ------- | ------- | ------- |
-| `1.0.0` | JSPrismarine `0.30.4` or newer | (MIT OR MPL-2.0) |
+| `1.0.1` | JSPrismarine `0.30.4` or newer | (MIT OR MPL-2.0) |
 
 ```text
 addon install worldedit

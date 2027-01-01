@@ -29,6 +29,15 @@ Thrown as `ProtocolWireErrors.AttributeLayerNeedsNetworkStream`, which extends `
 An attribute layer packet was encoded onto a plain binary stream. This is a bug in the
 protocol codecs; report it with the stack trace.
 
+## `PROTOCOL_CHAT_MESSAGE_TOO_LONG`
+
+`Chat message is {length} bytes, limit is {max}`
+
+Thrown as `ProtocolWireErrors.ChatMessageTooLong`, which extends `Error`.
+
+An inbound Bedrock chat message exceeded the server's byte limit. The server drops it; send
+a shorter message.
+
 ## `PROTOCOL_CONNECTION_REQUEST_HAS_TRAILING_BYTES`
 
 `The connection request has {unread} unread bytes after the client data`
