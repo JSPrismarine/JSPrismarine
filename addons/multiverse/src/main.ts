@@ -111,17 +111,19 @@ const onTick = (caller: Caller, operation: () => void, player?: Player): void =>
         player
     );
 
-/** Takes the config file's value in, upgrades an older one to level names, and says what it left out. */
-const applyConfig = (server: Jsprismarine, value: unknown): void => {
-    const migrated = migrateConfig(
-        value,
-        (uuid): string | undefined => server.levels.list().find((level) => level.id === uuid)?.name
-    );
+/** Takes an upgraded config value in, persists it, and then commits it to runtime state. */
+const applyConfig = (
+    server: Jsprismarine,
+    migrated: { readonly value: unknown; readonly changed: boolean; readonly problems: readonly string[] }
+): void => {
+    // Persist before committing runtime state: if the write throws, `rawConfig` and `config`
+    // keep their old values and a later reload retries the migration instead of applying
+    // rules that never reached the file.
+    if (migrated.changed) server.config.write(migrated.value);
     rawConfig = migrated.value;
     config = readConfig(migrated.value);
     for (const problem of [...migrated.problems, ...config.problems])
         console.warn(`${LOG} addons/multiverse.config.json: ${problem}.`);
-    if (migrated.changed) server.config.write(migrated.value);
 };
 
 /** Takes a changed config file in, and puts the players here in this level's game mode when that changed. */
@@ -133,14 +135,14 @@ const changeConfig = (server: Jsprismarine, value: unknown): void => {
     );
     const before = worldRules(config, level).gamemode;
     if (worldRules(readConfig(migrated.value), level).gamemode === before) {
-        applyConfig(server, migrated.value);
+        applyConfig(server, migrated);
         return;
     }
     const players = world.getAllPlayers();
     // A mode changed in this tick has its event still to come, so it is remembered by the old rule first.
     for (const player of players)
         if (arrivedHere.has(player.id)) rememberGameMode(server, player, player.getGameMode());
-    applyConfig(server, migrated.value);
+    applyConfig(server, migrated);
     for (const player of players) applyGameMode(server, player);
 };
 
@@ -484,7 +486,10 @@ import('@jsprismarine/server').then(
     (server) => {
         if (!('config' in server) || !('levels' in server)) return;
         jsp = server;
-        applyConfig(jsp, server.config.value);
+        applyConfig(
+            server,
+            migrateConfig(server.config.value, (uuid) => server.levels.list().find((level) => level.id === uuid)?.name)
+        );
         server.config.afterEvents.change.subscribe(({ value }) => changeConfig(server, value));
     },
     () => {}

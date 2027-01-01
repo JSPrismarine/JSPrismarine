@@ -140,6 +140,33 @@ describe('AddonConfigFiles', () => {
         expect(files.read(pack!)).toEqual({ interval: 20, templates: { groups: { vip: 'x' } } });
     });
 
+    it('backs up a versioned config before replacing it, and not an unversioned one', () => {
+        const { addons, packs } = serverWith('tab-list');
+        const [pack] = packs;
+        const file = configPathOf(pack!);
+        const files = new AddonConfigFiles({ log });
+
+        // An unversioned write leaves no backup beside the file.
+        files.write(pack!, { interval: 20 });
+        expect(readdirSync(addons).sort()).toEqual(['tab-list', 'tab-list.config.json']);
+
+        // A versioned write over an existing file keeps the previous layout beside it.
+        files.write(pack!, { schemaVersion: 1, worlds: {} });
+        const names = readdirSync(addons).sort();
+        expect(names).toEqual(['tab-list', 'tab-list.config.json', 'tab-list.config.json.v1.bak']);
+        expect(readFileSync(file, 'utf8')).toBe('{\n    "schemaVersion": 1,\n    "worlds": {}\n}\n');
+        expect(readFileSync(path.join(addons, 'tab-list.config.json.v1.bak'), 'utf8')).toBe(
+            '{\n    "interval": 20\n}\n'
+        );
+
+        // A same-version write is an ordinary rule change, not a migration: no second backup.
+        files.write(pack!, { schemaVersion: 1, worlds: { sky: {} } });
+        expect(readdirSync(addons).sort()).toEqual(['tab-list', 'tab-list.config.json', 'tab-list.config.json.v1.bak']);
+        expect(readFileSync(file, 'utf8')).toBe(
+            '{\n    "schemaVersion": 1,\n    "worlds": {\n        "sky": {}\n    }\n}\n'
+        );
+    });
+
     it('writes beside the file and renames over it, so a failed write leaves the file as it was', () => {
         const { addons, packs } = serverWith('tab-list');
         const [pack] = packs;

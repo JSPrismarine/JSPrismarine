@@ -25,6 +25,7 @@ import { parse } from 'yaml';
 
 import {
     ACTIONS as MULTIVERSE_ACTIONS,
+    CONFIG_SCHEMA_VERSION,
     PLAYER_ACTIONS,
     PROPERTIES as MULTIVERSE_PROPERTIES
 } from '../../addons/multiverse/src/worlds.ts';
@@ -1763,6 +1764,7 @@ function standardPlaceholdersFacts() {
 function multiverseFacts() {
     return {
         'addons.multiverse.playerActions': list(PLAYER_ACTIONS.map(inlineCode)),
+        'addons.multiverse.schemaVersion': String(CONFIG_SCHEMA_VERSION),
         'addons.multiverse.operatorActions': list(
             MULTIVERSE_ACTIONS.filter((action) => !PLAYER_ACTIONS.includes(action)).map(inlineCode)
         ),

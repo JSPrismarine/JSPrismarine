@@ -6,6 +6,8 @@
  */
 import {
     chmodSync,
+    constants,
+    copyFileSync,
     existsSync,
     readFileSync,
     renameSync,
@@ -19,7 +21,10 @@ import path from 'node:path';
 import type { AddonConfigStore } from '@jsprismarine/script-host/host/addonConfig';
 import type { ScriptPack } from '@jsprismarine/script-host/host/pack';
 
+import { isRecord } from '../utils/isRecord';
+import { hasErrorCode } from '../utils/hasErrorCode';
 import { NEW_FILE_MODE } from '../config/JsonFile';
+import { backupPathOf } from '../config/FileMigrations';
 
 /**
  * The part of `fs.watch` the store uses: one watch per folder, closed when its last file is
@@ -53,6 +58,17 @@ export const DEFAULT_SETTLE_MS = 150;
 /** The config file of a pack: its folder's name with `.config.json`, beside the folder. */
 export const configPathOf = (pack: Pick<ScriptPack, 'directory'>): string =>
     `${path.resolve(pack.directory)}.config.json`;
+
+/** The schema version declared by the file at `filePath`, or undefined when it has none. */
+const schemaVersionOf = (filePath: string): number | undefined => {
+    if (!existsSync(filePath)) return undefined;
+    try {
+        const value: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
+        return isRecord(value) && typeof value.schemaVersion === 'number' ? value.schemaVersion : undefined;
+    } catch {
+        return undefined;
+    }
+};
 
 /** One folder's watch, shared by the files in it. The record outlives a watch that fails and is started again. */
 interface FolderWatch {
@@ -106,6 +122,25 @@ export class AddonConfigFiles implements AddonConfigStore {
     /** Writes the value to the pack's file as indented JSON. */
     public write(pack: ScriptPack, value: unknown): void {
         const file = configPathOf(pack);
+        // Keep the previous layout beside a versioned config before a migration replaces it, so a
+        // migration that re-shapes the file cannot silently lose the owner's rules. Matches how the
+        // server keeps `<file>.v<version>.bak` beside config.json. Ordinary same-version writes
+        // (for example `/mv modify`) are not backed up: the write-then-rename pattern already keeps
+        // the file intact on failure, and backing up every write would grow without bound.
+        if (isRecord(value) && typeof value.schemaVersion === 'number' && existsSync(file)) {
+            if (schemaVersionOf(file) !== value.schemaVersion) {
+                for (let attempt = 1; ; attempt += 1) {
+                    const backup = backupPathOf(file, value.schemaVersion, attempt);
+                    try {
+                        copyFileSync(file, backup, constants.COPYFILE_EXCL);
+                        chmodSync(backup, statSync(file).mode & 0o777);
+                        break;
+                    } catch (error: unknown) {
+                        if (!hasErrorCode(error, 'EEXIST')) throw error;
+                    }
+                }
+            }
+        }
         // Written beside the file and renamed over it, so a crash or a full disk mid-write leaves
         // the file the owner had rather than half of the new one. The temp file starts readable
         // by the server's user alone and takes the file's own mode before the rename, so a config

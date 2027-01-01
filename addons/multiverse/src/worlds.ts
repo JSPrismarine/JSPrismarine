@@ -140,16 +140,27 @@ export const migrateConfig = (
     if (!isRecord(listed)) {
         return { value: { ...value, schemaVersion: CONFIG_SCHEMA_VERSION }, changed: true, problems };
     }
-    const worlds: Record<string, unknown> = {};
+    // A null prototype keeps a level named `__proto__` as an own property instead of replacing
+    // the object's prototype, so no world is silently dropped by an inherited setter.
+    const worlds: Record<string, unknown> = Object.create(null);
     let changed = true; // the rewrite adds `schemaVersion` even when no world key changes
+    const names = new Set<string>();
     for (const [key, rules] of Object.entries(listed)) {
-        const name = isUuid(key) ? nameOf(key) : key;
+        const name = isUuid(key) ? nameOf(key.toLowerCase()) : key;
         if (name === undefined) {
             problems.push(`\`worlds.${key}\` names no level; its rules are left out`);
             changed = true;
             continue;
         }
         if (name !== key) changed = true;
+        if (names.has(name)) {
+            problems.push(
+                `\`worlds.${key}\` and an earlier world both name the level ${name}; the first one's rules are kept`
+            );
+            changed = true;
+            continue;
+        }
+        names.add(name);
         worlds[name] = migrateWorld(rules, nameOf);
     }
     return { value: { ...value, schemaVersion: CONFIG_SCHEMA_VERSION, worlds }, changed, problems };
@@ -160,7 +171,7 @@ const migrateWorld = (rules: unknown, nameOf: (uuid: string) => string | undefin
     if (!isRecord(rules)) return rules;
     const { respawnWorld, ...rest } = rules;
     if (typeof respawnWorld === 'string' && isUuid(respawnWorld)) {
-        const name = nameOf(respawnWorld);
+        const name = nameOf(respawnWorld.toLowerCase());
         if (name !== undefined) return { ...rest, respawnWorld: name };
     }
     return rules;
@@ -229,9 +240,14 @@ const worldFile = (world: World): Record<string, unknown> => {
  */
 export const configFile = (raw: unknown, worlds: ReadonlyMap<string, World>): Record<string, unknown> => {
     const base = isRecord(raw) ? raw : {};
+    // Mark the serialized format so a later read does not treat UUID-shaped level names as legacy
+    // UUID keys. A null prototype keeps a level named `__proto__` as an own property.
+    const worldsFile: Record<string, unknown> = Object.create(null);
+    for (const [name, world] of [...worlds]) worldsFile[name] = worldFile(world);
     return {
         ...base,
-        worlds: Object.fromEntries([...worlds].map(([name, world]) => [name, worldFile(world)]))
+        schemaVersion: CONFIG_SCHEMA_VERSION,
+        worlds: worldsFile
     };
 };
 

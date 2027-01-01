@@ -838,9 +838,9 @@ describe('BedrockPresenter', () => {
             const dimensions = sent.flatMap((packet) =>
                 packet instanceof ChangeDimensionPacket ? [packet.getPacketData()?.dimension] : []
             );
-            expect(dimensions).toEqual([1, 0, 0, 1]);
+            expect(dimensions).toEqual([0, 1]);
             // The session waits on the last screen, the real change's.
-            expect(shown.loadingScreen).toBe(8);
+            expect(shown.loadingScreen).toBe(6);
         });
 
         it('tells a dead player the block, then the eyes, and a living one the eyes alone', async () => {

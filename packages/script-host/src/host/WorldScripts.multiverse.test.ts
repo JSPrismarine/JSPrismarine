@@ -226,7 +226,11 @@ describe.skipIf(!scriptHostAvailable())('the Multiverse addon', () => {
         );
         tick(1);
 
-        expect(file()).toEqual({ note: 'mine', worlds: { [ARENA]: { alias: 'Skylands', respawnWorld: LOBBY } } });
+        expect(file()).toEqual({
+            note: 'mine',
+            schemaVersion: 1,
+            worlds: { arena: { alias: 'Skylands', respawnWorld: 'lobby' } }
+        });
         expect(mv(['who'])?.message?.split('\n')).toEqual([
             'lobby: Steve',
             'arena (Skylands): nobody',
