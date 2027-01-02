@@ -18,6 +18,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 
+import { PrismarineServerErrors } from '@jsprismarine/errors/prismarine/server';
 import type { AddonConfigStore } from '@jsprismarine/script-host/host/addonConfig';
 import type { ScriptPack } from '@jsprismarine/script-host/host/pack';
 
@@ -59,14 +60,17 @@ export const DEFAULT_SETTLE_MS = 150;
 export const configPathOf = (pack: Pick<ScriptPack, 'directory'>): string =>
     `${path.resolve(pack.directory)}.config.json`;
 
-/** The schema version declared by the file at `filePath`, or undefined when it has none. */
+/** Reads the version before a write, refusing to replace an unreadable config. */
 const schemaVersionOf = (filePath: string): number | undefined => {
-    if (!existsSync(filePath)) return undefined;
     try {
         const value: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
         return isRecord(value) && typeof value.schemaVersion === 'number' ? value.schemaVersion : undefined;
-    } catch {
-        return undefined;
+    } catch (error: unknown) {
+        if (hasErrorCode(error, 'ENOENT')) return undefined;
+        throw new PrismarineServerErrors.ConfigNotReadable(
+            { path: filePath, detail: 'the existing config is not readable JSON; fix it before writing' },
+            { cause: error }
+        );
     }
 };
 
@@ -119,16 +123,19 @@ export class AddonConfigFiles implements AddonConfigStore {
         }
     }
 
-    /** Writes the value to the pack's file as indented JSON. */
+    /** Writes the value to the pack's file as indented JSON, unless the existing file is unreadable. */
     public write(pack: ScriptPack, value: unknown): void {
         const file = configPathOf(pack);
+        // Read the file now rather than relying on the last good value: a user may have edited
+        // it since the read or before the watch has noticed it. This also guards unversioned writes.
+        const previousVersion = schemaVersionOf(file);
         // Keep the previous layout beside a versioned config before a migration replaces it, so a
         // migration that re-shapes the file cannot silently lose the owner's rules. Matches how the
         // server keeps `<file>.v<version>.bak` beside config.json. Ordinary same-version writes
         // (for example `/mv modify`) are not backed up: the write-then-rename pattern already keeps
         // the file intact on failure, and backing up every write would grow without bound.
         if (isRecord(value) && typeof value.schemaVersion === 'number' && existsSync(file)) {
-            if (schemaVersionOf(file) !== value.schemaVersion) {
+            if (previousVersion !== value.schemaVersion) {
                 for (let attempt = 1; ; attempt += 1) {
                     const backup = backupPathOf(file, value.schemaVersion, attempt);
                     try {

@@ -281,8 +281,9 @@ world.afterEvents.worldLoad.subscribe(async () => {
 The server watches the file and raises `change` on the flush after it changes on disk, with the
 new value. A file that fails to parse keeps the last value, and the content log says so once.
 `config.write(value)` rewrites the file, so an addon's command and the owner's editor change the
-same thing, and `change` fires for it too. On Bedrock Dedicated Server the member does not
-exist, so an addon that needs settings there keeps its defaults or reads
+same thing, and `change` fires for it too. If the existing file cannot be read as JSON, `write`
+throws and leaves the file unchanged until the owner repairs it. On Bedrock Dedicated Server the
+member does not exist, so an addon that needs settings there keeps its defaults or reads
 `config/<module uuid>/variables.json` through `@minecraft/server-admin`.
 
 ## Test it on a server

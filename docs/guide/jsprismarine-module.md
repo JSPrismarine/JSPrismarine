@@ -841,8 +841,9 @@ parsed JSON, frozen, or `undefined` while there is no file; `config.write(value)
 reports the change, by an editor or by `write`. The watch waits
 <!-- fact:scripting.configSettleMs -->150<!-- /fact --> milliseconds after the last write before it
 reads the file once, so an editor's burst of writes gives one event with the final text. A file
-that fails to parse keeps the last value, and the content log says so once. The member parses and
-nothing more, so the pack checks the shape.
+that fails to parse keeps the last value, and the content log says so once. `config.write` refuses
+to replace a file it cannot read as JSON, leaving the existing file for the owner to repair. The
+member parses and nothing more, so the pack checks the shape.
 [Writing an addon](writing-addons.md#configure-it) shows the pattern.
 
 ## Read and change permissions
