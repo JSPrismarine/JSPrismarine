@@ -6,11 +6,11 @@
             "name": "hub",
             "entry": {
                 "name": "hub",
-                "version": "1.0.1",
-                "description": "A lobby with a destination selector and /hub, which other addons and the config file add destinations to.",
-                "minServer": "0.28.1",
-                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/hub-1.0.1.mcpack",
-                "sha256": "ac72b3c93ac0750504ed073f406e70b6efb88ad2b127ae0bab693e74e969142d"
+                "version": "1.1.0",
+                "description": "A lobby with a destination selector and /hub, and an inventory and bounds for it or any other world.",
+                "minServer": "0.30.4",
+                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/hub-1.1.0.mcpack",
+                "sha256": "50a9652b19f5b1f9f47f1cb32f47d438e0219796699619d16ace7764df4f571d"
             },
             "listing": {
                 "title": "Hub",
@@ -22,15 +22,10 @@
                 "authors": [
                     "JSPrismarine"
                 ],
-                "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/hub-1.0.1.md",
-                    "sha256": "4c63ea6214fadcc102970ee6c8ea8a1ef992b7f08c69cf162441980678334486"
-                },
-                "screenshots": [],
                 "commands": [
                     {
                         "name": "jsp:hub",
-                        "description": "Opens the destination selector. Operators also change the destinations.",
+                        "description": "Opens the destination selector. Operators also change the destinations, and the inventory and bounds of a level.",
                         "permissionLevel": 0,
                         "cheatsRequired": false,
                         "parameters": [
@@ -39,7 +34,8 @@
                                 "type": "Enum",
                                 "optional": true,
                                 "values": [
-                                    "destination"
+                                    "destination",
+                                    "inventory"
                                 ]
                             },
                             {
@@ -52,7 +48,11 @@
                                     "remove",
                                     "edit",
                                     "move",
-                                    "reset"
+                                    "reset",
+                                    "save",
+                                    "clearonarrival",
+                                    "clearonleave",
+                                    "clear"
                                 ]
                             },
                             {
@@ -72,9 +72,24 @@
                             }
                         ]
                     }
-                ]
+                ],
+                "readme": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/hub-1.1.0.md",
+                    "sha256": "7819752aa01ec700f80c5aa65f3a2ab676512320548bfbd2bf6a94db7cd5dde5"
+                },
+                "icon": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/hub-1.1.0.png",
+                    "sha256": "5bf1d79c5567b16534e8b8ba670a7fbf3eb2397073701606bd6f9c21dce16bcc"
+                },
+                "screenshots": []
             },
             "versions": [
+                {
+                    "version": "1.1.0",
+                    "minServer": "0.30.4",
+                    "sha256": "50a9652b19f5b1f9f47f1cb32f47d438e0219796699619d16ace7764df4f571d",
+                    "published": "2027-01-01"
+                },
                 {
                     "version": "1.0.1",
                     "minServer": "0.28.1",
@@ -94,22 +109,17 @@
             "name": "inventory-lock",
             "entry": {
                 "name": "inventory-lock",
-                "version": "1.0.1",
+                "version": "1.1.0",
                 "description": "Locks player inventories with a per-world gamerule.",
-                "minServer": "0.27.0",
-                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/inventory-lock-1.0.1.mcpack",
-                "sha256": "de4d0235435a5fcd8edcfaaa8d768222bb83d244e55bd5a937abecaec7d432b4"
+                "minServer": "0.30.4",
+                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/inventory-lock-1.1.0.mcpack",
+                "sha256": "6f50c74a338332e4ceb6dcec9ca7b34c0c6c106ee80a248c4721e3d52d6ac0ab"
             },
             "listing": {
                 "title": "Inventory Lock",
                 "license": "(MIT OR MPL-2.0)",
                 "tags": [],
                 "authors": [],
-                "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/inventory-lock-1.0.1.md",
-                    "sha256": "9acf5b75f604506139fc961d3b3f442a4f51779de98b2f4eecd6bfd49a220ae0"
-                },
-                "screenshots": [],
                 "commands": [
                     {
                         "name": "jsp:invlock",
@@ -134,9 +144,24 @@
                             }
                         ]
                     }
-                ]
+                ],
+                "readme": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/inventory-lock-1.1.0.md",
+                    "sha256": "b2ea732a913601bca5660b8aafc216db4082d163ae80afba4dad962aea347427"
+                },
+                "icon": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/inventory-lock-1.1.0.png",
+                    "sha256": "294629d7b26a4c92f4db966a4eee26d05ce8cc06c96cc0de857d70937376ee0a"
+                },
+                "screenshots": []
             },
             "versions": [
+                {
+                    "version": "1.1.0",
+                    "minServer": "0.30.4",
+                    "sha256": "6f50c74a338332e4ceb6dcec9ca7b34c0c6c106ee80a248c4721e3d52d6ac0ab",
+                    "published": "2027-01-01"
+                },
                 {
                     "version": "1.0.1",
                     "minServer": "0.27.0",
@@ -156,11 +181,11 @@
             "name": "motd",
             "entry": {
                 "name": "motd",
-                "version": "1.1.0",
+                "version": "1.1.1",
                 "description": "Renders the server list's MOTD from templates: colors, gradients, animations and placeholders.",
                 "minServer": "0.30.4",
-                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/motd-1.1.0.mcpack",
-                "sha256": "9be6bbdaa7b14dde54a0cda166d0b3c124c2b812bba15c40d5ee4ad74b90d721"
+                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/motd-1.1.1.mcpack",
+                "sha256": "e27119a321f228ed41c032f9cbc44765b9e3c05b016a0b70e6ec7bc5169de7cc"
             },
             "listing": {
                 "title": "MOTD",
@@ -200,12 +225,18 @@
                     }
                 ],
                 "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/motd-1.1.0.md",
-                    "sha256": "2dcd50d7fdfdb414566a37786e949d23a071ea144d4494b640f04b9d38c5b8a9"
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/motd-1.1.1.md",
+                    "sha256": "175a68f0dd8e459f47ff58e1cb86fb4b8cab5ff938a09550a6eda13d6889566d"
                 },
                 "screenshots": []
             },
             "versions": [
+                {
+                    "version": "1.1.1",
+                    "minServer": "0.30.4",
+                    "sha256": "e27119a321f228ed41c032f9cbc44765b9e3c05b016a0b70e6ec7bc5169de7cc",
+                    "published": "2027-01-01"
+                },
                 {
                     "version": "1.1.0",
                     "minServer": "0.30.4",
@@ -225,11 +256,11 @@
             "name": "multiverse",
             "entry": {
                 "name": "multiverse",
-                "version": "1.1.1",
-                "description": "Creates worlds, each a level of its own, and moves players between them, with per-world game mode and access.",
+                "version": "1.2.0",
+                "description": "Creates worlds, each a level of its own, and moves players between them, with per-world game mode, damage, PvP, hunger and access.",
                 "minServer": "0.25.0",
-                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.1.1.mcpack",
-                "sha256": "442fe9bf8245c0e86185714b1531188268feca40edc7cd94f6036d8f3eb1b879"
+                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.2.0.mcpack",
+                "sha256": "40186259715cb04c77f4dc086f9e998a7b22f626d0f8470558bf658effe237ba"
             },
             "listing": {
                 "title": "Multiverse",
@@ -280,12 +311,22 @@
                     }
                 ],
                 "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.1.1.md",
-                    "sha256": "9a0253130b43806ff7a4a50a9b4c2a87c8eb35e716e09569f4b00d69261a113c"
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.2.0.md",
+                    "sha256": "36f23006c4a0efbc8f97e92197d09696c14614f10cdd86a9c1b52404d610e606"
+                },
+                "icon": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-1.2.0.png",
+                    "sha256": "d5de0a584c837ef8291b4072d8ac50b0a1d587ae0fac316d3fc25704f298fc92"
                 },
                 "screenshots": []
             },
             "versions": [
+                {
+                    "version": "1.2.0",
+                    "minServer": "0.25.0",
+                    "sha256": "40186259715cb04c77f4dc086f9e998a7b22f626d0f8470558bf658effe237ba",
+                    "published": "2027-01-01"
+                },
                 {
                     "version": "1.1.1",
                     "minServer": "0.25.0",
@@ -314,6 +355,46 @@
         },
         {
             "repository": "JSPrismarine/JSPrismarine",
+            "name": "multiverse-portals",
+            "entry": {
+                "name": "multiverse-portals",
+                "version": "1.0.0",
+                "description": "Turns any box of blocks into a portal to another world, a position or another portal.",
+                "minServer": "0.30.4",
+                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-portals-1.0.0.mcpack",
+                "sha256": "e10cb2dbf4f16e31a177406eb417cdb65ef4be383e32078aea56cd8c017ddafb"
+            },
+            "listing": {
+                "title": "Multiverse-Portals",
+                "license": "(MIT OR MPL-2.0)",
+                "tags": [
+                    "world"
+                ],
+                "authors": [
+                    "JSPrismarine"
+                ],
+                "commands": [],
+                "readme": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-portals-1.0.0.md",
+                    "sha256": "70ea5d273f38896f2a949cbb5413a779d513aa672d93e1823a3d242f1200590a"
+                },
+                "icon": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/multiverse-portals-1.0.0.png",
+                    "sha256": "2a4f99f629021926bcf45e7cde84136b319e86e2fbf283de650a4ff3a82af6d5"
+                },
+                "screenshots": []
+            },
+            "versions": [
+                {
+                    "version": "1.0.0",
+                    "minServer": "0.30.4",
+                    "sha256": "e10cb2dbf4f16e31a177406eb417cdb65ef4be383e32078aea56cd8c017ddafb",
+                    "published": "2027-01-01"
+                }
+            ]
+        },
+        {
+            "repository": "JSPrismarine/JSPrismarine",
             "name": "standard-placeholders",
             "entry": {
                 "name": "standard-placeholders",
@@ -328,6 +409,11 @@
                 "license": "(MIT OR MPL-2.0)",
                 "tags": [],
                 "authors": [],
+                "readme": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/standard-placeholders-1.0.2.md",
+                    "sha256": "bf66fa902470123fa3dfb9ee524f0604fdbb136195d329b08ea8b6a87077ab60"
+                },
+                "screenshots": [],
                 "commands": [
                     {
                         "name": "jsp:placeholders",
@@ -351,12 +437,7 @@
                             }
                         ]
                     }
-                ],
-                "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/standard-placeholders-1.0.2.md",
-                    "sha256": "bf66fa902470123fa3dfb9ee524f0604fdbb136195d329b08ea8b6a87077ab60"
-                },
-                "screenshots": []
+                ]
             },
             "versions": [
                 {
@@ -395,6 +476,11 @@
                 "license": "(MIT OR MPL-2.0)",
                 "tags": [],
                 "authors": [],
+                "readme": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/tab-list-1.0.2.md",
+                    "sha256": "139d84230447812f465c0a96962ea24559e10058e6fe21b00404e12d5886baac"
+                },
+                "screenshots": [],
                 "commands": [
                     {
                         "name": "jsp:tablist",
@@ -426,12 +512,7 @@
                             }
                         ]
                     }
-                ],
-                "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/tab-list-1.0.2.md",
-                    "sha256": "139d84230447812f465c0a96962ea24559e10058e6fe21b00404e12d5886baac"
-                },
-                "screenshots": []
+                ]
             },
             "versions": [
                 {
@@ -562,6 +643,545 @@
                     "minServer": "0.23.0",
                     "sha256": "611e8281c6f54aa0e1817711bbda8b1631bec8f624c95f72616193549d6d4afd",
                     "published": "2026-11-20"
+                }
+            ]
+        },
+        {
+            "repository": "JSPrismarine/JSPrismarine",
+            "name": "worldedit",
+            "entry": {
+                "name": "worldedit",
+                "version": "1.0.0",
+                "description": "Selects, fills, replaces and copies blocks with a wand and //commands, and lends its selections to other addons.",
+                "minServer": "0.30.4",
+                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/worldedit-1.0.0.mcpack",
+                "sha256": "e5fe5f826a0323ae73b78d02d1067bc30d6d145bc44ca7ab7b10315e90da7dc2"
+            },
+            "listing": {
+                "title": "WorldEdit",
+                "license": "(MIT OR MPL-2.0)",
+                "tags": [
+                    "world",
+                    "admin"
+                ],
+                "authors": [
+                    "JSPrismarine"
+                ],
+                "commands": [
+                    {
+                        "name": "worldedit:/wand",
+                        "description": "Gives you the wand.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": []
+                    },
+                    {
+                        "name": "worldedit:/pos1",
+                        "description": "Sets position 1 to the block you stand in, or to x,y,z.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "coordinates",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/pos2",
+                        "description": "Sets position 2.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "coordinates",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/hpos1",
+                        "description": "Sets position 1 to the block you look at.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": []
+                    },
+                    {
+                        "name": "worldedit:/hpos2",
+                        "description": "Sets position 2 to the block you look at.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": []
+                    },
+                    {
+                        "name": "worldedit:/sel",
+                        "description": "Clears the selection. cuboid is the only selector.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "selector",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/desel",
+                        "description": "Clears the selection. cuboid is the only selector.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "selector",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/deselect",
+                        "description": "Clears the selection. cuboid is the only selector.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "selector",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/size",
+                        "description": "Shows the size of the selection.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "flag_c",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/expand",
+                        "description": "Expands the selection, or with vert as the amount, to the full height of the world.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "amount",
+                                "type": "String",
+                                "optional": false
+                            },
+                            {
+                                "name": "reverseAmount",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "direction",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/contract",
+                        "description": "Contracts the selection toward a direction: //contract 10 down takes 10 blocks off the top.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "amount",
+                                "type": "String",
+                                "optional": false
+                            },
+                            {
+                                "name": "reverseAmount",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "direction",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/shift",
+                        "description": "Moves the selection, not the blocks in it.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "amount",
+                                "type": "String",
+                                "optional": false
+                            },
+                            {
+                                "name": "direction",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/outset",
+                        "description": "Expands the selection in every direction.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "amount",
+                                "type": "String",
+                                "optional": false
+                            },
+                            {
+                                "name": "flag_h",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "flag_v",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/inset",
+                        "description": "Contracts the selection in every direction.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "amount",
+                                "type": "String",
+                                "optional": false
+                            },
+                            {
+                                "name": "flag_h",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "flag_v",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/set",
+                        "description": "Sets every block in the selection.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "pattern",
+                                "type": "String",
+                                "optional": false
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/replace",
+                        "description": "Replaces the blocks the mask from names, or with one argument, every block but air.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "from",
+                                "type": "String",
+                                "optional": false
+                            },
+                            {
+                                "name": "to",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/re",
+                        "description": "Replaces the blocks the mask from names, or with one argument, every block but air.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "from",
+                                "type": "String",
+                                "optional": false
+                            },
+                            {
+                                "name": "to",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/rep",
+                        "description": "Replaces the blocks the mask from names, or with one argument, every block but air.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "from",
+                                "type": "String",
+                                "optional": false
+                            },
+                            {
+                                "name": "to",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/walls",
+                        "description": "Builds the four sides of the selection.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "pattern",
+                                "type": "String",
+                                "optional": false
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/faces",
+                        "description": "Builds the walls, the ceiling and the floor of the selection.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "pattern",
+                                "type": "String",
+                                "optional": false
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/outline",
+                        "description": "Builds the walls, the ceiling and the floor of the selection.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "pattern",
+                                "type": "String",
+                                "optional": false
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/move",
+                        "description": "Moves the blocks in the selection, and leaves air or the pattern replace.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "multiplier",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "offset",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "replace",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "flag_a",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "flag_s",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/stack",
+                        "description": "Repeats the blocks in the selection.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "count",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "offset",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "flag_a",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "flag_s",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/copy",
+                        "description": "Copies the selection to the clipboard.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": []
+                    },
+                    {
+                        "name": "worldedit:/cut",
+                        "description": "Cuts the selection to the clipboard, and leaves air or a pattern.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "leavePattern",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/paste",
+                        "description": "Pastes the clipboard, as far from you as it was when you copied it.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "flag_a",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "flag_o",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "flag_s",
+                                "type": "String",
+                                "optional": true
+                            },
+                            {
+                                "name": "flag_n",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:clearclipboard",
+                        "description": "Clears your clipboard.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": []
+                    },
+                    {
+                        "name": "worldedit:undo",
+                        "description": "Undoes your last edit.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "times",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/undo",
+                        "description": "Undoes your last edit.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "times",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:redo",
+                        "description": "Redoes the edit you undid.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "times",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:/redo",
+                        "description": "Redoes the edit you undid.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": [
+                            {
+                                "name": "times",
+                                "type": "String",
+                                "optional": true
+                            }
+                        ]
+                    },
+                    {
+                        "name": "worldedit:clearhistory",
+                        "description": "Clears your history.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": []
+                    },
+                    {
+                        "name": "worldedit:/clearhistory",
+                        "description": "Clears your history.",
+                        "permissionLevel": 0,
+                        "cheatsRequired": false,
+                        "parameters": []
+                    }
+                ],
+                "readme": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/worldedit-1.0.0.md",
+                    "sha256": "287c4f86b6ac9e5b99cdd4ad98386926cce2c893410976f234a837276dcaae61"
+                },
+                "icon": {
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/worldedit-1.0.0.png",
+                    "sha256": "f3166fad3bfd5c371efd033ef9431a295a843f2a898a65828f4b8f131cedddd9"
+                },
+                "screenshots": []
+            },
+            "versions": [
+                {
+                    "version": "1.0.0",
+                    "minServer": "0.30.4",
+                    "sha256": "e5fe5f826a0323ae73b78d02d1067bc30d6d145bc44ca7ab7b10315e90da7dc2",
+                    "published": "2027-01-01"
                 }
             ]
         }
