@@ -69,9 +69,10 @@ describe("PlayerSession's sends to its own client", () => {
             'UpdateAbilitiesPacket',
             'SetPlayerGameTypePacket',
             'UpdateAbilitiesPacket',
-            // sendInventory: the contents, the hand, the armor window, and what the player wears.
+            // sendInventory: the contents, the hand, the armor window, the off hand, and what the player wears.
             'InventoryContentPacket',
             'MobEquipmentPacket',
+            'InventoryContentPacket',
             'InventoryContentPacket',
             'MobArmorEquipmentPacket',
             'MobEquipmentPacket',

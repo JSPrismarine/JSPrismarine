@@ -201,8 +201,8 @@ const shownBlock = (player: LoopbackPlayer, x: number, y: number, z: number): st
     return runtimeId === undefined ? undefined : BlockRuntimeIds.getState(runtimeId | 0)?.name;
 };
 
-/** The windows a client is shown its inventory and armor in. */
-const WINDOWS = { inventory: 0, armor: 120 } as const;
+/** The windows a client is shown its inventory, armor and off hand in. */
+const WINDOWS = { inventory: 0, armor: 120, offhand: 119 } as const;
 
 /** The items of one of a player's windows as their client was shown them, as `slot name xcount`. */
 const held = (player: LoopbackPlayer, window: keyof typeof WINDOWS = 'inventory'): string[] =>
@@ -767,8 +767,7 @@ describe('the hub without clearing', () => {
                     '5 minecraft:torch x1'
                 ]);
                 expect(held(player, 'armor')).toEqual(['0 minecraft:diamond_helmet x1']);
-                // Read on the server: the client is not sent its off hand here (#4495).
-                expect(player.session()?.getInventory().equipment('offhand')?.getAmount()).toBe(64);
+                expect(held(player, 'offhand')).toEqual(['0 minecraft:arrow x64']);
                 await leaveAndWait(jsp, player);
             }
         } finally {
