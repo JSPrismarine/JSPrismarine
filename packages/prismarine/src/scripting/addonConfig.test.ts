@@ -127,6 +127,44 @@ describe('AddonConfigFiles', () => {
         expect(files.read(pack!)).toBeUndefined();
     });
 
+    it('refuses to overwrite a malformed config before it has ever parsed', () => {
+        const { addons, packs } = serverWith('motd');
+        const [pack] = packs;
+        const file = configPathOf(pack!);
+        const files = new AddonConfigFiles({ log });
+        const broken = '{ "motd": "Hello", "interval": 20, }';
+        writeFileSync(file, broken);
+        expect(files.read(pack!)).toBeUndefined();
+
+        expect(() => files.write(pack!, { motd: 'Hi' })).toThrow(
+            /Cannot read .*motd\.config\.json: the existing config is not readable JSON/
+        );
+        expect(readFileSync(file, 'utf8')).toBe(broken);
+        expect(readdirSync(addons).sort()).toEqual(['motd', 'motd.config.json']);
+    });
+
+    it('refuses to overwrite a malformed edit before a read notices it and resumes once repaired', () => {
+        const { addons, packs } = serverWith('motd');
+        const [pack] = packs;
+        const file = configPathOf(pack!);
+        const files = new AddonConfigFiles({ log });
+        const broken = '{ "motd": "Hello", "interval": 20, }';
+        writeFileSync(file, '{ "motd": "Hello", "interval": 20 }');
+        expect(files.read(pack!)).toEqual({ motd: 'Hello', interval: 20 });
+        writeFileSync(file, broken);
+        // The write must check the disk itself, even before a watch event or read notices the edit.
+        expect(() => files.write(pack!, { schemaVersion: 1, motd: 'Hi' })).toThrow(
+            /Cannot read .*motd\.config\.json: the existing config is not readable JSON/
+        );
+        expect(readFileSync(file, 'utf8')).toBe(broken);
+        expect(files.read(pack!)).toEqual({ motd: 'Hello', interval: 20 });
+        expect(readdirSync(addons).sort()).toEqual(['motd', 'motd.config.json']);
+
+        writeFileSync(file, '{ "motd": "Hello", "interval": 20 }');
+        files.write(pack!, { motd: 'Hi', interval: 20 });
+        expect(files.read(pack!)).toEqual({ motd: 'Hi', interval: 20 });
+    });
+
     it('writes the value as indented JSON, which it reads back', () => {
         const { packs } = serverWith('tab-list');
         const [pack] = packs;
