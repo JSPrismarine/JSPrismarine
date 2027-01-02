@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/structures",
-    "version": "0.30.3",
+    "version": "0.30.4",
     "description": "Structure templates: the Java and Bedrock template readers, placement transforms, processors and jigsaw assembly",
     "sideEffects": false,
     "publishConfig": {

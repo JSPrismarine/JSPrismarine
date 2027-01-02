@@ -1,5 +1,45 @@
 # @jsprismarine/script-host
 
+## 0.30.4
+
+### Patch Changes
+
+- [#4460](https://github.com/JSPrismarine/JSPrismarine/pull/4460) [`b7887c8`](https://github.com/JSPrismarine/JSPrismarine/commit/b7887c8d956390c7ef095a639e7771b6ba1add6b) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4475](https://github.com/JSPrismarine/JSPrismarine/pull/4475) [`4c1a46f`](https://github.com/JSPrismarine/JSPrismarine/commit/4c1a46f172b1f8123394fa91b5250f1e0abf4271) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4481](https://github.com/JSPrismarine/JSPrismarine/pull/4481) [`c788037`](https://github.com/JSPrismarine/JSPrismarine/commit/c788037fa3ced644eae4db4c60bc4307115839ac) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4493](https://github.com/JSPrismarine/JSPrismarine/pull/4493) [`12dfb50`](https://github.com/JSPrismarine/JSPrismarine/commit/12dfb5060d33e04007e012d710c59c728dbcf44f) Thanks [@filiphsps](https://github.com/filiphsps)! - Send a player to an exact place in another level from a script
+  
+  `levels.transfer` of `@jsprismarine/server` takes a `location`, a `dimension` and a `rotation`, where it could only go to the player's last position or the spawn. `levels.sharedParts` names the parts of a player's record two levels share through `player-data-groups`.
+
+- [#4484](https://github.com/JSPrismarine/JSPrismarine/pull/4484) [`e09f9c9`](https://github.com/JSPrismarine/JSPrismarine/commit/e09f9c91f04b743718d6594d51003235c768a530) Thanks [@filiphsps](https://github.com/filiphsps)! - Report addon Script API coverage at `verbose` when every member a pack names is implemented, and at `warn` when some are not (listing the missing members), instead of logging both at `info`. Packs that name no Script API members are no longer logged.
+
+- [#4493](https://github.com/JSPrismarine/JSPrismarine/pull/4493) [`077b880`](https://github.com/JSPrismarine/JSPrismarine/commit/077b8809dd99ab0f34212e65f75d94f867fea64e) Thanks [@filiphsps](https://github.com/filiphsps)! - Lock a player's inventory from a script
+  
+  `players.setInventoryLocked` of `@jsprismarine/server` keeps a player from moving, dropping, swapping or crafting with what they hold. The server refuses the move before it touches a stack and shows the client its slots again, on both editions.
+
+- [#4493](https://github.com/JSPrismarine/JSPrismarine/pull/4493) [`d761bef`](https://github.com/JSPrismarine/JSPrismarine/commit/d761bef72b9c00263879c8e9d697541984768cd6) Thanks [@filiphsps](https://github.com/filiphsps)! - Turn an entity the way `teleport`'s `rotation` option says
+  
+  `Entity.teleport` of `@minecraft/server` read only `dimension` from its options, so the entity kept the way it faced.
+
+- [#4493](https://github.com/JSPrismarine/JSPrismarine/pull/4493) [`d40e84a`](https://github.com/JSPrismarine/JSPrismarine/commit/d40e84a01f90d4ef5d83c092e6e9d365c66dc578) Thanks [@filiphsps](https://github.com/filiphsps)! - Show a server icon in Java Edition's multiplayer screen
+  
+  The server sends the 64 by 64 `server-icon.png` in its data folder with its status, as a vanilla Java server does. An addon reads the icon as `serverList.icon` of `@jsprismarine/server` and changes it with `serverList.update({ icon })`, which takes a PNG data URL, the picture's RGBA bytes, or `null` for none.
+  
+  `JavaStatusSource` of `@jsprismarine/prismarine` gains `getIcon`, so code that builds one of its own has to add it. Return `undefined` for no icon.
+
+- [#4492](https://github.com/JSPrismarine/JSPrismarine/pull/4492) [`90a7f6a`](https://github.com/JSPrismarine/JSPrismarine/commit/90a7f6a87264509a4aa23a45a9052abbcd1a4123) Thanks [@filiphsps](https://github.com/filiphsps)! - `serverList.update` in `@jsprismarine/server` takes several MOTDs as `motd: { motds, order }`. Each client gets another one every time it refreshes its server list, `in-order` or at `random`. The server remembers each client's place by IP address in a bank with a fixed number of slots, where a new client takes the slot of the one that asked longest ago, so a flood of pings cannot make it allocate more memory. RakNet exports the bank as `RefreshBank`, and `ServerName.update` takes a `rotation`. NetherNet's `HttpSignalingOptions.status` gets the client's IP address, and `NetherNetServer.setAdvertisement` also takes a function of it.
+
+- [#4492](https://github.com/JSPrismarine/JSPrismarine/pull/4492) [`0deac28`](https://github.com/JSPrismarine/JSPrismarine/commit/0deac2879d2f9902e833a5e0f3a855a01b0e2eba) Thanks [@filiphsps](https://github.com/filiphsps)! - `serverList.update` accepts negative `onlinePlayers` and `maxPlayers`, down to -2147483648.
+
+- [#4492](https://github.com/JSPrismarine/JSPrismarine/pull/4492) [`98fd01a`](https://github.com/JSPrismarine/JSPrismarine/commit/98fd01aeaa2f96cf25e779bab45b116675b1d82d) Thanks [@filiphsps](https://github.com/filiphsps)! - `serverList.pinMotd(motd)` in `@jsprismarine/server` shows one MOTD over the changes of every pack in every level, until `serverList.unpinMotd()` or a server stop. `serverList.pinnedMotd` reads it. A pack that every level loads runs once per level, and the copy that changed the list last used to win, so no pack could keep a maintenance notice up by itself.
+- Updated dependencies [[`aa57cdb`](https://github.com/JSPrismarine/JSPrismarine/commit/aa57cdb0733302a6c335189c800571492bd7fbb6), [`5b7817a`](https://github.com/JSPrismarine/JSPrismarine/commit/5b7817af99bbcdc24e86d51f3437db77f0547089), [`b7887c8`](https://github.com/JSPrismarine/JSPrismarine/commit/b7887c8d956390c7ef095a639e7771b6ba1add6b), [`4c1a46f`](https://github.com/JSPrismarine/JSPrismarine/commit/4c1a46f172b1f8123394fa91b5250f1e0abf4271), [`c788037`](https://github.com/JSPrismarine/JSPrismarine/commit/c788037fa3ced644eae4db4c60bc4307115839ac), [`12dfb50`](https://github.com/JSPrismarine/JSPrismarine/commit/12dfb5060d33e04007e012d710c59c728dbcf44f), [`d40e84a`](https://github.com/JSPrismarine/JSPrismarine/commit/d40e84a01f90d4ef5d83c092e6e9d365c66dc578)]:
+  - @jsprismarine/errors@0.30.4
+  - @jsprismarine/native-library@0.30.4
+  - @jsprismarine/text@0.30.4
+
 ## 0.30.3
 
 ### Patch Changes

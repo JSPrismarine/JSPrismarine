@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/molang",
-    "version": "0.30.3",
+    "version": "0.30.4",
     "description": "Molang parser, compiler and evaluator for Bedrock behavior packs",
     "sideEffects": false,
     "publishConfig": {

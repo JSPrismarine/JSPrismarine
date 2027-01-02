@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/console-protocol",
-    "version": "0.30.3",
+    "version": "0.30.4",
     "description": "Message types and links between the JSPrismarine server and its console",
     "sideEffects": false,
     "publishConfig": {

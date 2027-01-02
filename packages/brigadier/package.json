@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/brigadier",
-    "version": "0.30.3",
+    "version": "0.30.4",
     "description": "Mojang's Brigadier command parser and dispatcher, ported from Java",
     "sideEffects": false,
     "publishConfig": {

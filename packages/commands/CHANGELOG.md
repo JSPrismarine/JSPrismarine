@@ -1,5 +1,29 @@
 # @jsprismarine/commands
 
+## 0.30.4
+
+### Patch Changes
+
+- [#4483](https://github.com/JSPrismarine/JSPrismarine/pull/4483) [`56d882f`](https://github.com/JSPrismarine/JSPrismarine/commit/56d882f163e30cf74b048b857ae136fafbe94076) Thanks [@filiphsps](https://github.com/filiphsps)! - Fix custom addon-provided gamerules not being settable with `/gamerule`
+  
+  A namespaced custom gamerule registered by an addon, such as `inventorylock:locked`, had no literal branch in the `/gamerule` command tree, so typing `gamerule inventorylock:locked true` failed with a syntax error. The command tree now falls through to any rule name not already spelled by a literal, reading and writing it through the host. The host's `getGameRule` and `setGameRule` fall through to `CustomGameRules` for addon-registered rules that `GameRuleManager` does not hold.
+
+- [#4460](https://github.com/JSPrismarine/JSPrismarine/pull/4460) [`b7887c8`](https://github.com/JSPrismarine/JSPrismarine/commit/b7887c8d956390c7ef095a639e7771b6ba1add6b) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4475](https://github.com/JSPrismarine/JSPrismarine/pull/4475) [`4c1a46f`](https://github.com/JSPrismarine/JSPrismarine/commit/4c1a46f172b1f8123394fa91b5250f1e0abf4271) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4481](https://github.com/JSPrismarine/JSPrismarine/pull/4481) [`c788037`](https://github.com/JSPrismarine/JSPrismarine/commit/c788037fa3ced644eae4db4c60bc4307115839ac) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4500](https://github.com/JSPrismarine/JSPrismarine/pull/4500) [`633513e`](https://github.com/JSPrismarine/JSPrismarine/commit/633513e09d58f98147e1bda10107aefedd411413) Thanks [@coderabbitai](https://github.com/apps/coderabbitai)! - Enforce command authority when parsing and executing commands, including when a command is reached through a redirect or run from a cached parse. Preserve the server's named permission rules for built-in and script commands.
+
+- [#4487](https://github.com/JSPrismarine/JSPrismarine/pull/4487) [`4745e4e`](https://github.com/JSPrismarine/JSPrismarine/commit/4745e4ebcc1fdf31124add6f7ec9925940e01b81) Thanks [@filiphsps](https://github.com/filiphsps)! - Script commands' `Enum` parameter completes for Java Edition clients. A Java client completing a script command's enum argument now sees its registered values (`/placeholders <jsp:placeholders_action>` offers `list` and `parse`) instead of a blank placeholder, because the server answers its suggestion request with the registered values just as it does for built-in commands.
+- Updated dependencies [[`aa57cdb`](https://github.com/JSPrismarine/JSPrismarine/commit/aa57cdb0733302a6c335189c800571492bd7fbb6), [`5b7817a`](https://github.com/JSPrismarine/JSPrismarine/commit/5b7817af99bbcdc24e86d51f3437db77f0547089), [`b7887c8`](https://github.com/JSPrismarine/JSPrismarine/commit/b7887c8d956390c7ef095a639e7771b6ba1add6b), [`4c1a46f`](https://github.com/JSPrismarine/JSPrismarine/commit/4c1a46f172b1f8123394fa91b5250f1e0abf4271), [`c788037`](https://github.com/JSPrismarine/JSPrismarine/commit/c788037fa3ced644eae4db4c60bc4307115839ac), [`12dfb50`](https://github.com/JSPrismarine/JSPrismarine/commit/12dfb5060d33e04007e012d710c59c728dbcf44f), [`633513e`](https://github.com/JSPrismarine/JSPrismarine/commit/633513e09d58f98147e1bda10107aefedd411413), [`d40e84a`](https://github.com/JSPrismarine/JSPrismarine/commit/d40e84a01f90d4ef5d83c092e6e9d365c66dc578)]:
+  - @jsprismarine/errors@0.30.4
+  - @jsprismarine/brigadier@0.30.4
+  - @jsprismarine/mapping@0.30.4
+  - @jsprismarine/minecraft@0.30.4
+  - @jsprismarine/text@0.30.4
+
 ## 0.30.3
 
 ### Patch Changes
