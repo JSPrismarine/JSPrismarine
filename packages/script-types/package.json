@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/script-types",
-    "version": "0.30.3",
+    "version": "0.30.4",
     "description": "TypeScript declarations for @jsprismarine/server, the JSPrismarine-only module behavior pack scripts import",
     "sideEffects": false,
     "publishConfig": {

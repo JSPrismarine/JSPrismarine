@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/leveldb",
-    "version": "0.30.3",
+    "version": "0.30.4",
     "description": "LevelDB reader/writer for Minecraft: Bedrock Edition worlds, in pure TypeScript",
     "sideEffects": false,
     "publishConfig": {

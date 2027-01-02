@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/predicates",
-    "version": "0.30.3",
+    "version": "0.30.4",
     "description": "Java Edition predicate, item modifier and value provider evaluator for loot, advancements and enchantments.",
     "sideEffects": false,
     "publishConfig": {

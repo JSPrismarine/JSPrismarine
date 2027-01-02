@@ -1,5 +1,40 @@
 # @jsprismarine/protocol
 
+## 0.30.4
+
+### Patch Changes
+
+- [#4502](https://github.com/JSPrismarine/JSPrismarine/pull/4502) [`aa57cdb`](https://github.com/JSPrismarine/JSPrismarine/commit/aa57cdb0733302a6c335189c800571492bd7fbb6) Thanks [@coderabbitai](https://github.com/apps/coderabbitai)! - <!-- coderabbit-ai-generated:v1 -->
+  
+  
+  Limit incoming Bedrock chat messages before decoding UTF-8 and bound the work needed to clean each message.
+
+- [#4460](https://github.com/JSPrismarine/JSPrismarine/pull/4460) [`b7887c8`](https://github.com/JSPrismarine/JSPrismarine/commit/b7887c8d956390c7ef095a639e7771b6ba1add6b) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4475](https://github.com/JSPrismarine/JSPrismarine/pull/4475) [`4c1a46f`](https://github.com/JSPrismarine/JSPrismarine/commit/4c1a46f172b1f8123394fa91b5250f1e0abf4271) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4481](https://github.com/JSPrismarine/JSPrismarine/pull/4481) [`c788037`](https://github.com/JSPrismarine/JSPrismarine/commit/c788037fa3ced644eae4db4c60bc4307115839ac) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4493](https://github.com/JSPrismarine/JSPrismarine/pull/4493) [`d40e84a`](https://github.com/JSPrismarine/JSPrismarine/commit/d40e84a01f90d4ef5d83c092e6e9d365c66dc578) Thanks [@filiphsps](https://github.com/filiphsps)! - Show a server icon in Java Edition's multiplayer screen
+  
+  The server sends the 64 by 64 `server-icon.png` in its data folder with its status, as a vanilla Java server does. An addon reads the icon as `serverList.icon` of `@jsprismarine/server` and changes it with `serverList.update({ icon })`, which takes a PNG data URL, the picture's RGBA bytes, or `null` for none.
+  
+  `JavaStatusSource` of `@jsprismarine/prismarine` gains `getIcon`, so code that builds one of its own has to add it. Return `undefined` for no icon.
+
+- [#4482](https://github.com/JSPrismarine/JSPrismarine/pull/4482) [`3faab10`](https://github.com/JSPrismarine/JSPrismarine/commit/3faab10d142883ebdd00ad31886cdb45875d8824) Thanks [@filiphsps](https://github.com/filiphsps)! - Make the tab list work for Java Edition clients. Java's `Player Info Update` gains an `UpdateDisplayName` action, and the server sends tab-list additions, removals and display-name changes to each client in its own edition's packets instead of broadcasting Bedrock's `PlayerList` packet to every client.
+- Updated dependencies [[`aa57cdb`](https://github.com/JSPrismarine/JSPrismarine/commit/aa57cdb0733302a6c335189c800571492bd7fbb6), [`8e280ae`](https://github.com/JSPrismarine/JSPrismarine/commit/8e280aebf9d738d49deb422ef98f29cd4ea2f999), [`5b7817a`](https://github.com/JSPrismarine/JSPrismarine/commit/5b7817af99bbcdc24e86d51f3437db77f0547089), [`5626177`](https://github.com/JSPrismarine/JSPrismarine/commit/5626177fb86ce41f0f3c62b249e7a96bbe253971), [`b7887c8`](https://github.com/JSPrismarine/JSPrismarine/commit/b7887c8d956390c7ef095a639e7771b6ba1add6b), [`4c1a46f`](https://github.com/JSPrismarine/JSPrismarine/commit/4c1a46f172b1f8123394fa91b5250f1e0abf4271), [`c788037`](https://github.com/JSPrismarine/JSPrismarine/commit/c788037fa3ced644eae4db4c60bc4307115839ac), [`12dfb50`](https://github.com/JSPrismarine/JSPrismarine/commit/12dfb5060d33e04007e012d710c59c728dbcf44f), [`d40e84a`](https://github.com/JSPrismarine/JSPrismarine/commit/d40e84a01f90d4ef5d83c092e6e9d365c66dc578)]:
+  - @jsprismarine/errors@0.30.4
+  - @jsprismarine/blocks@0.30.4
+  - @jsprismarine/content@0.30.4
+  - @jsprismarine/binaryutils@0.30.4
+  - @jsprismarine/items@0.30.4
+  - @jsprismarine/math@0.30.4
+  - @jsprismarine/minecraft@0.30.4
+  - @jsprismarine/nbt@0.30.4
+  - @jsprismarine/packs@0.30.4
+  - @jsprismarine/recipes@0.30.4
+  - @jsprismarine/text@0.30.4
+
 ## 0.30.3
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/addon-tools",
-    "version": "0.30.3",
+    "version": "0.30.4",
     "description": "Build JSPrismarine addons: check each behavior pack, pack it into an .mcpack and write the index a server installs from",
     "sideEffects": false,
     "publishConfig": {

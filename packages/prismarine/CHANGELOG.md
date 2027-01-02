@@ -1,5 +1,132 @@
 # @jsprismarine/prismarine
 
+## 0.30.4
+
+### Patch Changes
+
+- [#4502](https://github.com/JSPrismarine/JSPrismarine/pull/4502) [`aa57cdb`](https://github.com/JSPrismarine/JSPrismarine/commit/aa57cdb0733302a6c335189c800571492bd7fbb6) Thanks [@coderabbitai](https://github.com/apps/coderabbitai)! - <!-- coderabbit-ai-generated:v1 -->
+  
+  
+  Limit incoming Bedrock chat messages before decoding UTF-8 and bound the work needed to clean each message.
+
+- [#4499](https://github.com/JSPrismarine/JSPrismarine/pull/4499) [`4440975`](https://github.com/JSPrismarine/JSPrismarine/commit/4440975edfce2081df55de14b37e689a2c051182) Thanks [@coderabbitai](https://github.com/apps/coderabbitai)! - <!-- coderabbit-ai-generated:v1 -->
+  
+  
+  Reject client positions outside the safe coordinate range and bound entity medium and block contact scans to prevent the server from hanging.
+
+- [#4483](https://github.com/JSPrismarine/JSPrismarine/pull/4483) [`56d882f`](https://github.com/JSPrismarine/JSPrismarine/commit/56d882f163e30cf74b048b857ae136fafbe94076) Thanks [@filiphsps](https://github.com/filiphsps)! - Fix custom addon-provided gamerules not being settable with `/gamerule`
+  
+  A namespaced custom gamerule registered by an addon, such as `inventorylock:locked`, had no literal branch in the `/gamerule` command tree, so typing `gamerule inventorylock:locked true` failed with a syntax error. The command tree now falls through to any rule name not already spelled by a literal, reading and writing it through the host. The host's `getGameRule` and `setGameRule` fall through to `CustomGameRules` for addon-registered rules that `GameRuleManager` does not hold.
+
+- [#4460](https://github.com/JSPrismarine/JSPrismarine/pull/4460) [`b7887c8`](https://github.com/JSPrismarine/JSPrismarine/commit/b7887c8d956390c7ef095a639e7771b6ba1add6b) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4475](https://github.com/JSPrismarine/JSPrismarine/pull/4475) [`4c1a46f`](https://github.com/JSPrismarine/JSPrismarine/commit/4c1a46f172b1f8123394fa91b5250f1e0abf4271) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4481](https://github.com/JSPrismarine/JSPrismarine/pull/4481) [`c788037`](https://github.com/JSPrismarine/JSPrismarine/commit/c788037fa3ced644eae4db4c60bc4307115839ac) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4493](https://github.com/JSPrismarine/JSPrismarine/pull/4493) [`53e2b15`](https://github.com/JSPrismarine/JSPrismarine/commit/53e2b15a0b50195f314d57ccfa3991abde3e7686) Thanks [@filiphsps](https://github.com/filiphsps)! - Run commands whose names start with a slash, such as `//set`, for Java Edition players
+  
+  A Java client drops the first slash of the line it sends, and the server dropped the second, so a behavior pack's `//set` ran as `/set`.
+
+- [#4493](https://github.com/JSPrismarine/JSPrismarine/pull/4493) [`12dfb50`](https://github.com/JSPrismarine/JSPrismarine/commit/12dfb5060d33e04007e012d710c59c728dbcf44f) Thanks [@filiphsps](https://github.com/filiphsps)! - Send a player to an exact place in another level from a script
+  
+  `levels.transfer` of `@jsprismarine/server` takes a `location`, a `dimension` and a `rotation`, where it could only go to the player's last position or the spawn. `levels.sharedParts` names the parts of a player's record two levels share through `player-data-groups`.
+
+- [#4489](https://github.com/JSPrismarine/JSPrismarine/pull/4489) [`b584326`](https://github.com/JSPrismarine/JSPrismarine/commit/b58432630d9f04d7aeefb95fe7a5d19fafd92f36) Thanks [@filiphsps](https://github.com/filiphsps)! - Multiverse keys `addons/multiverse.config.json` by each level's name instead of its UUID. A config an older release wrote, keyed by UUID, is upgraded in place on load and keeps its original beside the file. Bedrock same-dimension world changes now clear the client's cached chunks so biomes and lighting update when traveling between levels.
+
+- [#4493](https://github.com/JSPrismarine/JSPrismarine/pull/4493) [`0071ed8`](https://github.com/JSPrismarine/JSPrismarine/commit/0071ed8625ddcbd8a1605e5a44007d8581039b4f) Thanks [@filiphsps](https://github.com/filiphsps)! - Apply the `pvp` game rule to every blow a player is answerable for
+  
+  With `/gamerule pvp false` only melee hits between players were stopped, while arrows, tridents and harming potions still hurt. The rule now turns aside each of them, as Java's `ServerPlayer.hurtServer` does.
+
+- [#4500](https://github.com/JSPrismarine/JSPrismarine/pull/4500) [`633513e`](https://github.com/JSPrismarine/JSPrismarine/commit/633513e09d58f98147e1bda10107aefedd411413) Thanks [@coderabbitai](https://github.com/apps/coderabbitai)! - Enforce command authority when parsing and executing commands, including when a command is reached through a redirect or run from a cached parse. Preserve the server's named permission rules for built-in and script commands.
+
+- [#4493](https://github.com/JSPrismarine/JSPrismarine/pull/4493) [`f3a9092`](https://github.com/JSPrismarine/JSPrismarine/commit/f3a9092c568c18a0e84fc3aebc06ba965eeb50dd) Thanks [@filiphsps](https://github.com/filiphsps)! - Keep what a player carries when they go to the spawn of the level they are in
+  
+  `levels.transfer` of `@jsprismarine/server` with the player's own level, as `/mv spawn` runs it from the Nether or the End, put the record of their last save back on them, so anything picked up since was lost.
+
+- [#4484](https://github.com/JSPrismarine/JSPrismarine/pull/4484) [`e09f9c9`](https://github.com/JSPrismarine/JSPrismarine/commit/e09f9c91f04b743718d6594d51003235c768a530) Thanks [@filiphsps](https://github.com/filiphsps)! - Report addon Script API coverage at `verbose` when every member a pack names is implemented, and at `warn` when some are not (listing the missing members), instead of logging both at `info`. Packs that name no Script API members are no longer logged.
+
+- [#4487](https://github.com/JSPrismarine/JSPrismarine/pull/4487) [`4745e4e`](https://github.com/JSPrismarine/JSPrismarine/commit/4745e4ebcc1fdf31124add6f7ec9925940e01b81) Thanks [@filiphsps](https://github.com/filiphsps)! - Script commands' `Enum` parameter completes for Java Edition clients. A Java client completing a script command's enum argument now sees its registered values (`/placeholders <jsp:placeholders_action>` offers `list` and `parse`) instead of a blank placeholder, because the server answers its suggestion request with the registered values just as it does for built-in commands.
+
+- [#4493](https://github.com/JSPrismarine/JSPrismarine/pull/4493) [`077b880`](https://github.com/JSPrismarine/JSPrismarine/commit/077b8809dd99ab0f34212e65f75d94f867fea64e) Thanks [@filiphsps](https://github.com/filiphsps)! - Lock a player's inventory from a script
+  
+  `players.setInventoryLocked` of `@jsprismarine/server` keeps a player from moving, dropping, swapping or crafting with what they hold. The server refuses the move before it touches a stack and shows the client its slots again, on both editions.
+
+- [#4493](https://github.com/JSPrismarine/JSPrismarine/pull/4493) [`d761bef`](https://github.com/JSPrismarine/JSPrismarine/commit/d761bef72b9c00263879c8e9d697541984768cd6) Thanks [@filiphsps](https://github.com/filiphsps)! - Turn an entity the way `teleport`'s `rotation` option says
+  
+  `Entity.teleport` of `@minecraft/server` read only `dimension` from its options, so the entity kept the way it faced.
+
+- [#4493](https://github.com/JSPrismarine/JSPrismarine/pull/4493) [`d40e84a`](https://github.com/JSPrismarine/JSPrismarine/commit/d40e84a01f90d4ef5d83c092e6e9d365c66dc578) Thanks [@filiphsps](https://github.com/filiphsps)! - Show a server icon in Java Edition's multiplayer screen
+  
+  The server sends the 64 by 64 `server-icon.png` in its data folder with its status, as a vanilla Java server does. An addon reads the icon as `serverList.icon` of `@jsprismarine/server` and changes it with `serverList.update({ icon })`, which takes a PNG data URL, the picture's RGBA bytes, or `null` for none.
+  
+  `JavaStatusSource` of `@jsprismarine/prismarine` gains `getIcon`, so code that builds one of its own has to add it. Return `undefined` for no icon.
+
+- [#4492](https://github.com/JSPrismarine/JSPrismarine/pull/4492) [`90a7f6a`](https://github.com/JSPrismarine/JSPrismarine/commit/90a7f6a87264509a4aa23a45a9052abbcd1a4123) Thanks [@filiphsps](https://github.com/filiphsps)! - `serverList.update` in `@jsprismarine/server` takes several MOTDs as `motd: { motds, order }`. Each client gets another one every time it refreshes its server list, `in-order` or at `random`. The server remembers each client's place by IP address in a bank with a fixed number of slots, where a new client takes the slot of the one that asked longest ago, so a flood of pings cannot make it allocate more memory. RakNet exports the bank as `RefreshBank`, and `ServerName.update` takes a `rotation`. NetherNet's `HttpSignalingOptions.status` gets the client's IP address, and `NetherNetServer.setAdvertisement` also takes a function of it.
+
+- [#4492](https://github.com/JSPrismarine/JSPrismarine/pull/4492) [`98fd01a`](https://github.com/JSPrismarine/JSPrismarine/commit/98fd01aeaa2f96cf25e779bab45b116675b1d82d) Thanks [@filiphsps](https://github.com/filiphsps)! - `serverList.pinMotd(motd)` in `@jsprismarine/server` shows one MOTD over the changes of every pack in every level, until `serverList.unpinMotd()` or a server stop. `serverList.pinnedMotd` reads it. A pack that every level loads runs once per level, and the copy that changed the list last used to win, so no pack could keep a maintenance notice up by itself.
+
+- [#4492](https://github.com/JSPrismarine/JSPrismarine/pull/4492) [`dc05125`](https://github.com/JSPrismarine/JSPrismarine/commit/dc051257cd62f98d97b59e16fe0b18c5c6f50dda) Thanks [@filiphsps](https://github.com/filiphsps)! - Strip `§` and `&` formatting codes from the MOTD and the second name sent to Bedrock clients, over RakNet, NetherNet and LAN discovery. Bedrock draws its server list with Ore UI, which does not support color codes. Worse, it does not strip the control codes either, so a MOTD of `&dWelcome` literally rendered as `&dWelcome`. Java Edition clients and query tools still get the colors. An `&` counts as a code only before the lowercase letters and digits that template shorthand reads as one, so `Q&A` stays as written.
+
+- [#4493](https://github.com/JSPrismarine/JSPrismarine/pull/4493) [`706edb4`](https://github.com/JSPrismarine/JSPrismarine/commit/706edb44fb77987baf34573855b2bc7a0e916716) Thanks [@filiphsps](https://github.com/filiphsps)! - Make no sound for a melee blow a script or plugin cancels
+  
+  A swing canceled through the `entityHurt` before-event or the `entityDamage` plugin event still played the weak attack sound to everyone near.
+
+- [#4504](https://github.com/JSPrismarine/JSPrismarine/pull/4504) [`63af0c8`](https://github.com/JSPrismarine/JSPrismarine/commit/63af0c840644ef376c83e68df404e88f6b9aa4a4) Thanks [@hdphuc201](https://github.com/hdphuc201)! - Skip the operator settings update if the player leaves while the server sends the command list
+  
+  The server could try to read the departed player's game mode and leave a rejected promise unhandled.
+
+- [#4482](https://github.com/JSPrismarine/JSPrismarine/pull/4482) [`3faab10`](https://github.com/JSPrismarine/JSPrismarine/commit/3faab10d142883ebdd00ad31886cdb45875d8824) Thanks [@filiphsps](https://github.com/filiphsps)! - Make the tab list work for Java Edition clients. Java's `Player Info Update` gains an `UpdateDisplayName` action, and the server sends tab-list additions, removals and display-name changes to each client in its own edition's packets instead of broadcasting Bedrock's `PlayerList` packet to every client.
+
+- [#4486](https://github.com/JSPrismarine/JSPrismarine/pull/4486) [`793bf78`](https://github.com/JSPrismarine/JSPrismarine/commit/793bf7818e2796a59d79e41666ffc3b9629c3118) Thanks [@filiphsps](https://github.com/filiphsps)! - Format chat and join/leave names with permissions prefix/suffix/username meta, keep Bedrock player-list names real for command autocomplete, strip § codes for mobile/OreUI Bedrock clients, and allow permission level 5 with numeric meta values.
+- Updated dependencies [[`a9c186b`](https://github.com/JSPrismarine/JSPrismarine/commit/a9c186bfdbdcb58fce4680faff062740289d40f5), [`aa57cdb`](https://github.com/JSPrismarine/JSPrismarine/commit/aa57cdb0733302a6c335189c800571492bd7fbb6), [`8e280ae`](https://github.com/JSPrismarine/JSPrismarine/commit/8e280aebf9d738d49deb422ef98f29cd4ea2f999), [`5b7817a`](https://github.com/JSPrismarine/JSPrismarine/commit/5b7817af99bbcdc24e86d51f3437db77f0547089), [`5626177`](https://github.com/JSPrismarine/JSPrismarine/commit/5626177fb86ce41f0f3c62b249e7a96bbe253971), [`56d882f`](https://github.com/JSPrismarine/JSPrismarine/commit/56d882f163e30cf74b048b857ae136fafbe94076), [`b7887c8`](https://github.com/JSPrismarine/JSPrismarine/commit/b7887c8d956390c7ef095a639e7771b6ba1add6b), [`4c1a46f`](https://github.com/JSPrismarine/JSPrismarine/commit/4c1a46f172b1f8123394fa91b5250f1e0abf4271), [`c788037`](https://github.com/JSPrismarine/JSPrismarine/commit/c788037fa3ced644eae4db4c60bc4307115839ac), [`12dfb50`](https://github.com/JSPrismarine/JSPrismarine/commit/12dfb5060d33e04007e012d710c59c728dbcf44f), [`633513e`](https://github.com/JSPrismarine/JSPrismarine/commit/633513e09d58f98147e1bda10107aefedd411413), [`4745e4e`](https://github.com/JSPrismarine/JSPrismarine/commit/4745e4ebcc1fdf31124add6f7ec9925940e01b81), [`d40e84a`](https://github.com/JSPrismarine/JSPrismarine/commit/d40e84a01f90d4ef5d83c092e6e9d365c66dc578), [`90a7f6a`](https://github.com/JSPrismarine/JSPrismarine/commit/90a7f6a87264509a4aa23a45a9052abbcd1a4123), [`3faab10`](https://github.com/JSPrismarine/JSPrismarine/commit/3faab10d142883ebdd00ad31886cdb45875d8824)]:
+  - @jsprismarine/addon-tools@0.30.4
+  - @jsprismarine/errors@0.30.4
+  - @jsprismarine/protocol@0.30.4
+  - @jsprismarine/blocks@0.30.4
+  - @jsprismarine/brigadier@0.30.4
+  - @jsprismarine/content@0.30.4
+  - @jsprismarine/commands@0.30.4
+  - @jsprismarine/advancements@0.30.4
+  - @jsprismarine/auth@0.30.4
+  - @jsprismarine/bedrock-data@0.30.4
+  - @jsprismarine/binaryutils@0.30.4
+  - @jsprismarine/block-behaviors@0.30.4
+  - @jsprismarine/chunkgen@0.30.4
+  - @jsprismarine/color-parser@0.30.4
+  - @jsprismarine/console-protocol@0.30.4
+  - @jsprismarine/enchantments@0.30.4
+  - @jsprismarine/engine-systems@0.30.4
+  - @jsprismarine/entities@0.30.4
+  - @jsprismarine/entity-brains@0.30.4
+  - @jsprismarine/entity-goals@0.30.4
+  - @jsprismarine/features@0.30.4
+  - @jsprismarine/item-behaviors@0.30.4
+  - @jsprismarine/items@0.30.4
+  - @jsprismarine/java-packs@0.30.4
+  - @jsprismarine/kernel@0.30.4
+  - @jsprismarine/leveldb@0.30.4
+  - @jsprismarine/lighting@0.30.4
+  - @jsprismarine/logger@0.30.4
+  - @jsprismarine/loot@0.30.4
+  - @jsprismarine/management-protocol@0.30.4
+  - @jsprismarine/mapping@0.30.4
+  - @jsprismarine/math@0.30.4
+  - @jsprismarine/mcfunction@0.30.4
+  - @jsprismarine/minecraft@0.30.4
+  - @jsprismarine/native-network@0.30.4
+  - @jsprismarine/nbt@0.30.4
+  - @jsprismarine/nethernet@0.30.4
+  - @jsprismarine/packs@0.30.4
+  - @jsprismarine/predicates@0.30.4
+  - @jsprismarine/raknet@0.30.4
+  - @jsprismarine/recipes@0.30.4
+  - @jsprismarine/spawning@0.30.4
+  - @jsprismarine/structures@0.30.4
+  - @jsprismarine/text@0.30.4
+  - @jsprismarine/trading@0.30.4
+  - @jsprismarine/worldgen@0.30.4
+
 ## 0.30.3
 
 ### Patch Changes

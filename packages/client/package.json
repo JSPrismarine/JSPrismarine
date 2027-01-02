@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/client",
-    "version": "0.30.3",
+    "version": "0.30.4",
     "description": "Minecraft: Bedrock Edition client",
     "sideEffects": false,
     "publishConfig": {
